@@ -1,6 +1,8 @@
+import {grainMap} from './materials.js';
 import * as T from 'three';
 // The ceiling grid and window rectangles match the meshes in room.js.
 export const specular=`
+uniform sampler2D grainMap;
 uniform float detailLevel;
 uniform float focusDistance;
 uniform vec2 hallScale;
@@ -31,6 +33,14 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
   if(glazing<.5)windowGlow*=.38+.62*smoothstep(.018,.04+gloss*.35,pane);
   float strip=abs(mod(cell.x+.05,.1)-.05);
   light*=.66+.59*smoothstep(.012,.025+gloss*.3,strip);
+  // Wall transoms and thin diffuse spill beyond the glass.
+  float row=glazing>0.?wall.y:wall.y-.77;
+  if(glazing<.5)windowGlow*=.32+.68*smoothstep(.025,.055+gloss*.18,abs(row-.3));
+  if(gloss<.12){
+   vec2 rim=vec2(1.-smoothstep(.007,.032,abs(cell.x-.286)),
+                 1.-smoothstep(.007,.032,abs(cell.y-.286)));
+   light+=.34*(rim.x+rim.y)*step(d,.29)*step(.15,r.y);
+  }
  }
  vec3 ambient=mix(vec3(.016,.012,.01),vec3(.11,.14,.18),smoothstep(-.25,.5,r.y));
  return ambient+vec3(1.,.98,.93)*light+vec3(.69,.85,1.)*windowGlow*1.9;
@@ -40,7 +50,7 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
 export const detailLevel={value:2},focusDistance={value:0};
 const hallScale={value:new T.Vector2(1,1)},glazing={value:0};
 export function roomUniforms(shader){
- Object.assign(shader.uniforms,{hallScale,glazing,detailLevel,focusDistance});
+ Object.assign(shader.uniforms,{grainMap:{value:grainMap()},hallScale,glazing,detailLevel,focusDistance});
 }
 const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
@@ -51,7 +61,10 @@ export function light(material,name,refresh,course,sx,sz){
  hallScale.value.set(sx,sz);
  glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
  const prefix=course.id==='ufa'?'':course.id+'-';
- const tex=new T.TextureLoader().load('maps/'+prefix+name+'.png',refresh);
+ const ready={value:false};
+ const tex=new T.TextureLoader().load('maps/'+prefix+name+'.png',()=>{
+  ready.value=true;refresh();
+ });
  material.userData.lightMapTexture=tex;
  const position=coords[name].replaceAll('P.x','(P.x/'+sx.toFixed(5)+')').replaceAll('P.z','(P.z/'+sz.toFixed(5)+')');
  tex.flipY=false;
@@ -60,23 +73,38 @@ export function light(material,name,refresh,course,sx,sz){
  material.customProgramCacheKey=()=>prefix+name;
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
-  shader.uniforms.lightingMap={value:tex};
+  shader.uniforms.lightingMap={value:tex};shader.uniforms.mapReady=ready;
   shader.vertexShader='varying vec3 P;varying vec2 uv2map;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
   #include <begin_vertex>
   P=(modelMatrix*vec4(position,1.)).xyz;
   uv2map=uv;`);
-  shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap;\n'+specular+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap; uniform bool mapReady;\n'+specular+shader.fragmentShader;
   if(road)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-   // Only the inspection lens softens distant track texture. Keep all
-   // racing views sharp and avoid a second full-screen render pass.
+   // Bias the distant surface mip level before the inspection lens pass.
    float focus=focusDistance>0. && detailLevel>1.5 ?
     smoothstep(.28,1.35,abs(vViewPosition.z/focusDistance-1.)) : 0.;
    diffuseColor*=texture2D(map,vMapUv,focus*3.4);
   `);
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 incoming=texture2D(lightingMap,${position.replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')}).rgb*2.5;
+    vec2 bakedUV=${position.replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')};
+    vec3 incoming=vec3(.69);
+    if(mapReady){
+     incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,1.7)'}.rgb*2.5;
+    }
     outgoingLight=diffuseColor.rgb*incoming*1.24;
+    ${!road&&!floor?`
+     if(detailLevel>1.5){
+      vec2 m=vec2(P.x+P.z,P.y);
+      // Painted plaster, with daylight fading towards the skirting.
+      vec2 grain=texture2D(grainMap,m*.52).rg;
+      outgoingLight*=.92+.135*grain.x+.08*(grain.y-.5);
+      outgoingLight*=.73+.27*smoothstep(-.76,.18,P.y);
+      outgoingLight*=mix(vec3(.86,.95,1.05),vec3(1.,.945,.84),smoothstep(-2.,2.,P.x));
+     }
+    `:''}
     ${road||floor?`
+    // A ceiling reflection would obscure the lanes in the overhead view.
+    if(cameraPosition.y<3.){
     vec3 ray=normalize(P-cameraPosition);
     vec3 N=inverseTransformDirection(normal,viewMatrix);
     vec3 R=reflect(ray,N);
@@ -94,10 +122,49 @@ export function light(material,name,refresh,course,sx,sz){
      float pattern=(weave-.5)*braid*.29-rubber*.065;
      outgoingLight*=1.+pattern*detail*(1.-focus);
     }
+    if(detailLevel>1.5){
+     // Grain in lane coordinates follows the curvature and gradient of the road.
+     vec2 lane=vec2(uv2map.x*9.,uv2map.y);
+     vec4 fine=texture2D(grainMap,lane*vec2(1.0,4.0));
+     vec3 scuff=texture2D(grainMap,lane*vec2(.24,.07)).rgb;
+     vec3 worn=texture2D(grainMap,lane*vec2(.14,.55)).rgb;
+     float dirt=1.-smoothstep(7.,19.,abs(offset-33.+3.*(worn.g-.5)));
+     float mottling=(fine.b-.5)*.24+(worn.r-.5)*.27;
+     float trackDirt=dirt*(.22+.86*(scuff.r-.45)+.3*(worn.b-.5));
+     float grit=smoothstep(.72,.93,fine.a)*(.47+.25*dirt);
+     float close=1.-smoothstep(.9,3.8,vViewPosition.z);
+     float relief=1.+mottling-grit-trackDirt;
+     outgoingLight*=mix(1.,clamp(relief,.12,1.36),close*(1.-focus));
+     outgoingLight*=mix(vec3(1.),vec3(.93,.88,.84),.68*close);
+     // Scratches break up the ceiling highlights. Use a softer lobe at distance.
+     vec3 n=normalize(N+vec3(fine.r-.5,0.,fine.g-.5)*.028*close);
+     vec3 gloss=hallReflection(P,reflect(ray,n),.15);
+     bounce=mix(bounce,gloss,close*.82);
+     float shine=1.-.74*dirt;
+     outgoingLight+=bounce*(.058+.41*fresnel)*shine*close*(1.-focus)*(.74+.52*worn.g);
+     ${course.id==='orsk'?`
+      outgoingLight+=bounce*(.06+.6*fresnel)*(.75+.4*scuff.r);
+     `:''}
+    }
     float finish=smoothstep(1.4,2.,offset)*(1.+2.7*braid-.48*rubber);
     outgoingLight+=bounce*(.041+.26*fresnel)*incoming*mix(1.,finish,detail);
-    `:'outgoingLight+=bounce*(.017+.12*fresnel)*incoming;'}
+    `:`
+     if(detailLevel>1.5){
+      vec3 grain=texture2D(grainMap,P.xz*.08).rgb;
+      outgoingLight*=.91+.17*grain.r;
+      outgoingLight+=bounce*(.035+.19*fresnel)*(.6+.65*grain.b);
+      ${course.id==='orsk'?`
+       // Broken daylight on the worn varnish, from the pilot-side windows.
+       vec2 parquet=texture2D(grainMap,P.xz*vec2(.045,.5)).rg;
+       vec3 ripple=normalize(N+vec3(parquet.r-.5,0.,parquet.g-.5)*.064);
+       vec3 daylight=hallReflection(P,reflect(ray,ripple),.085);
+       outgoingLight+=daylight*(.026+.24*fresnel)*(.65+.66*parquet.g);
+      `:''}
+     }
+     outgoingLight+=bounce*(.017+.12*fresnel)*incoming;
+    `}
     outgoingLight*=.992+.016*grain;
+    }
     `:''}
     #include <opaque_fragment>`);
  };

@@ -1,3 +1,5 @@
+import {grainFinish} from './materials.js';
+import {detailLevel} from './light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -81,6 +83,7 @@ function axle(car,x,r,width,edge,front){
  function mesh(parts,options,name){
   const geometry=mergeGeometries(parts);
   const part=new T.Mesh(geometry,new T.MeshStandardMaterial(options));
+  if(name==='tyres'||name==='rims')grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel);
   part.name=name;rotor.add(part);
  }
  mesh(rubber,{color:0x292a2d,roughness:.81},'tyres');

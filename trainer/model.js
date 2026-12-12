@@ -84,13 +84,13 @@ function wrap(id,scheme,stretch){
 }
 
 function lacquer(options){
- const material=new T.MeshStandardMaterial({roughness:.29,metalness:.1,side:T.DoubleSide,...options});
+ const material=new T.MeshStandardMaterial({roughness:.245,metalness:.14,side:T.DoubleSide,...options});
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
-  shader.vertexShader='varying vec3 P;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying vec3 panelPos;varying vec3 P;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   P=(modelMatrix*vec4(position,1.)).xyz;`);
-  shader.fragmentShader='varying vec3 P;\n'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   panelPos=position;P=(modelMatrix*vec4(position,1.)).xyz;`);
+  shader.fragmentShader='varying vec3 panelPos;varying vec3 P;\n'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 V=normalize(P-cameraPosition);
    vec3 N=inverseTransformDirection(normal,viewMatrix);
    float rim=pow(1.-clamp(abs(dot(V,N)),0.,1.),4.);
@@ -100,6 +100,18 @@ function lacquer(options){
    outgoingLight+=hallReflection(P,R,.055)*(coating+.53*rim)*clearcoat;
    if(detailLevel>1.5){
     vec3 gleam=hallReflection(P,R,.008);
+    vec2 sampleUV=vec2(panelPos.x+.68*panelPos.y,panelPos.z+panelPos.y*.8);
+    vec4 flakes=texture2D(grainMap,sampleUV*.018);
+    float edge=max(1.-smoothstep(1.6,4.2,panelPos.y),smoothstep(78.,84.,panelPos.x));
+    float abrasion=smoothstep(.68,.90,flakes.r)*edge;
+    outgoingLight*=.85+.22*flakes.g;
+    outgoingLight+=vec3(.36,.34,.31)*abrasion;
+    outgoingLight+=vec3(.075,.067,.088)*smoothstep(.80,.98,flakes.b);
+    // Warm grazes across the curved vacuum-formed shoulders.
+    float softbox=pow(max(0.,dot(R,normalize(vec3(-.25,.84,-.63)))),64.);
+    outgoingLight+=vec3(1.,.79,.57)*softbox*(.41+rim);
+    float paneLight=pow(max(0.,dot(R,normalize(vec3(.4,.25,.92)))),22.);
+    outgoingLight+=vec3(.57,.74,1.)*paneLight*.33;
     outgoingLight+=pow(max(vec3(0.),gleam-.48),vec3(2.))*(.15+.22*rim);
    }
    #include <opaque_fragment>`);
@@ -335,11 +347,14 @@ export function buildModel(id,choice){
  oval(red,-25,19,0,27,11,9.6);
  oval(black,-10,20,0,10,8.5,10);
  oval(yellow,-1,22.7,0,7,7.5,6.6);
- oval(black,1.4,24,0,5.9,2.4,6.7);
+ oval(lacquer({color:0x100f19}),1.4,24,0,5.9,2.4,6.7);
+ oval(lacquer({color:0xf7e6bf}),0,26,0,6.47,1.03,6.56);
  oval(yellow,0,26,0,6.5,.75,6.8);
  if(id==='es24'){
   add(tinted,new T.SphereGeometry(1,48,20,0,Math.PI*2,0,Math.PI/2).scale(35,19.5,14.1),-2,13,0);
   oval(red,-12,30,0,13,2.9,8);
+  // Moulded lower lip and rubber seam around the cockpit.
+  add(black,new T.TorusGeometry(1,.026,8,96).scale(35.2,14.4,18).rotateX(Math.PI/2),-2,14,0);
  }else{
   oval(tinted,16,15,0,18,8,13);
   oval(red,-17,24,0,6,9,7);
@@ -380,11 +395,11 @@ export function buildModel(id,choice){
  }
  const shade=document.createElement('canvas');shade.width=256;shade.height=128;
  const ctx=shade.getContext('2d');
- ctx.shadowColor='#000';ctx.shadowBlur=14;ctx.shadowOffsetX=3;ctx.shadowOffsetY=-3;
+ ctx.shadowColor='#000';ctx.shadowBlur=11;ctx.shadowOffsetX=3;ctx.shadowOffsetY=-3;
  if(formula){
   ctx.fillRect(43,23,125,82);ctx.fillRect(166,46,74,36);
   for(const y of [16,90])ctx.fillRect(186,y,27,22);
- }else ctx.fillRect(24,18,208,92);
+ }else ctx.fillRect(23,14,210,100);
  // Local contact shadows beneath the real tyres, including exposed F1 fronts.
  for(const side of [-1,1]){
   const patch=(x,y,w,h)=>{

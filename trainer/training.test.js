@@ -492,3 +492,25 @@ test('Orsk timing gate sits just before the tighter hairpin, independently of pi
   assert.ok(Math.abs(radius-.777)<.01);
  }
 });
+
+import {makeOptics} from './optics.js';
+test('The inspection lens follows the viewport and stays off in training and lighter presets',()=>{
+ let active=null,pass,draws=0,w=1920,h=1080;
+ const scene={},camera={near:.025,far:50};
+ const renderer={
+  capabilities:{maxSamples:4},extensions:{has:()=>false},
+  getDrawingBufferSize:v=>v.set(w,h),
+  setRenderTarget:rt=>{active=rt},
+  render:obj=>{draws++;if(obj!==scene){assert.equal(active,null);pass=obj.material.uniforms}}
+ };
+ const optics=makeOptics(renderer);
+ optics.draw(scene,camera,1,0);assert.equal(draws,1);
+ optics.draw(scene,camera,3,.32);assert.equal(draws,3);
+ assert.equal(pass.focus.value,.32);assert.equal(pass.depth.value.image.width,w);
+ w=3840;h=2160;
+ optics.draw(scene,camera,2,0);
+ assert.equal(pass.focus.value,0);assert.equal(pass.pixel.value.y,1/h);
+ assert.equal(pass.colour.value.image.width,w);
+ optics.draw(scene,camera,0,0);
+ assert.equal(pass.depth.value,null);assert.equal(pass.colour.value,null);
+});

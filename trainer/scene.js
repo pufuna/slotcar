@@ -1,3 +1,4 @@
+import {makeOptics} from './optics.js';
 import * as T from 'three';
 import {profiles,qualityFor,pixelScale,configureScene} from './graphics.js';
 import {detailLevel,focusDistance} from './light.js';
@@ -28,6 +29,7 @@ function createRenderer(){
  }
 }
 const renderer=createRenderer();
+const optics=makeOptics(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
 let chassisView=false;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -155,7 +157,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
- graphicsLost=true;
+ graphicsLost=true;optics.dispose();
  if(running)change();
  engine(game,false,0,0);
  $('message').textContent='Восстанавливаем изображение…';$('message').hidden=false;
@@ -458,7 +460,7 @@ function render(delta){
  }
  camera.lookAt(aim);camera.updateProjectionMatrix();snap=false;
  focusDistance.value=inspect?camera.position.distanceTo(aim):0;
- renderer.render(scene,camera);
+ optics.draw(scene,camera,quality.level,focusDistance.value);
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
  $('target').style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
