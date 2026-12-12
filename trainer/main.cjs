@@ -56,7 +56,7 @@ ipcMain.handle('trainer:install',async event=>{
    detail:'Загрузка '+Math.ceil(candidate.size/1048576)+' МБ. Текущий заезд завершится. Рекорды и настройки сохранятся.',
    buttons:['Обновить','Отмена'],defaultId:1,cancelId:1});
   if(response!==0)return 'cancelled';
-  installer=await updater.download((...args)=>net.fetch(...args),candidate,app.getPath('temp'),pct=>{
+  installer=await updater.download((...args)=>updater.installerRequest(net,...args),candidate,app.getPath('temp'),pct=>{
    if(!trusted(event))throw Error('closed');
    event.sender.send('trainer:progress',pct);
   });

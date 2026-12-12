@@ -272,3 +272,29 @@ test('Five tracks × eight lanes × five classes have separate records and drive
  }
  assert.equal(keys.size,200);
 });
+
+import {EventEmitter} from 'node:events';
+import {Readable} from 'node:stream';
+test('Electron installer requests enforce every redirect even without Response.url',async()=>{
+ const good='https://release-assets.githubusercontent.com/file.exe';
+ const bad='https://github.com.invalid/installer';
+ function mock(chain,statusCode=200){
+  const req=new EventEmitter();
+  req.end=req.followRedirect=()=>queueMicrotask(()=>{
+   if(chain.length)req.emit('redirect',302,'GET',chain.shift());
+   else req.emit('response',Object.assign(Readable.from([bytes]),{statusCode}));
+  });
+  req.abort=()=>req.emit('close');
+  return {request(options){assert.equal(options.redirect,'manual');return req}};
+ }
+ const get=(chain,status)=>updater.installerRequest(mock(chain,status),asset.browser_download_url,{signal:AbortSignal.timeout(3000)});
+ const response=await get([good]);
+ assert.equal(response.url,good);
+ const chunks=[];
+ for await(const part of response.body)chunks.push(part);
+ assert.deepEqual(Buffer.concat(chunks),bytes);
+ for(const chain of [[bad,good],['http://github.com/file'],[''],Array(6).fill(good)]){
+  await assert.rejects(get(chain),/network/);
+ }
+ await assert.rejects(get([],404),/network/);
+});
