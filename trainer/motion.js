@@ -35,20 +35,24 @@ export function releaseGuide(session,pose){
 // only, so a car on the bridge cannot snap to the road underneath it.
 export function coast(session,dt){
  const b=session.loose;
- if(session.out<.32){
-  const u=1-session.out/.32,t=u*u*(3-2*u);
+ if(session.out<.19){
+  const u=1-session.out/.19,t=u*u*(3-2*u);
   const {p,yaw,slope}=session.track.pose(session.s);
   const rest=b.rest??={...b};
   b.x=rest.x+(p[0]-rest.x)*t;b.z=rest.z+(p[2]-rest.z)*t;
-  b.y=rest.y+(p[1]-rest.y)*t+.12*Math.sin(Math.PI*t);
+  b.y=rest.y+(p[1]-rest.y)*t+.012*Math.sin(Math.PI*t);
   b.pitch=rest.pitch+(Math.atan(slope)-rest.pitch)*t;
   b.yaw=rest.yaw+t*Math.atan2(Math.sin(yaw-rest.yaw),Math.cos(yaw-rest.yaw));
   return;
  }
  const speed=Math.hypot(b.vx,b.vz);
- const loss=Math.max(0,1-(9+.23*speed)*dt/Math.max(.001,speed));
+ // Outside the slot the guide and chassis drag on the surface.
+ // A sliding axle scrubs speed faster broadside than rolling straight.
+ const sideways=Math.abs(b.vz*Math.cos(b.yaw)-b.vx*Math.sin(b.yaw));
+ const decel=16+2.6*speed+4.8*sideways;
+ const loss=Math.max(0,1-decel*dt/Math.max(.001,speed));
  b.vx*=loss;b.vz*=loss;
- b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;b.omega*=Math.exp(-5*dt);
+ b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;b.omega*=Math.exp(-8*dt)*loss;
  let frame;
  for(let j=0;j<3;j++){
   frame=session.track.pose(b.distance);
@@ -58,7 +62,7 @@ export function coast(session,dt){
   b.distance+=Math.max(-.12,Math.min(.12,along));
  }
  const {yaw,p,slope}=frame,nx=-Math.sin(yaw),nz=Math.cos(yaw);
- const offset=(b.x-p[0])*nx+(b.z-p[2])*nz+(session.index-3.5)*.12;
+ const offset=(b.x-p[0])*nx+(b.z-p[2])*nz+(session.index-3.5)*.12*session.track.direction;
  const angle=b.yaw-yaw;
  const radius=(.041*Math.abs(Math.cos(angle))+.085*Math.abs(Math.sin(angle)))*session.car.scale;
  const excess=Math.abs(offset)+radius-.53;
@@ -67,8 +71,11 @@ export function coast(session,dt){
   b.x-=side*excess*nx;b.z-=side*excess*nz;
   const normal=b.vx*nx+b.vz*nz;
   if(normal*side>0){
-   b.vx=(b.vx-1.21*normal*nx)*.87;b.vz=(b.vz-1.21*normal*nz)*.87;
-   b.omega=.51*b.omega+side*Math.min(10,Math.abs(normal)*1.55);
+   // A hard barrier strike dissipates much more energy than a graze.
+   const retain=.76-.36*Math.min(1,Math.abs(normal)/Math.max(speed,.001));
+   b.vx=(b.vx-normal*nx)*retain-.08*normal*nx;
+   b.vz=(b.vz-normal*nz)*retain-.08*normal*nz;
+   b.omega=.32*b.omega+side*Math.min(6,Math.abs(normal)*.95);
    if(Math.abs(normal)>.7)b.hits++;
   }
  }

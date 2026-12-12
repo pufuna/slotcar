@@ -1,0 +1,100 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const tau=2*Math.PI;
+export const rearX=-51;
+export const rearRadius=id=>id==='es32'?9.4:8.65;
+
+// Screen-printed front wheels on the developed side panels of the closed shells.
+// The jacket reaches the sill here, so no axle or opening is needed.
+export function printFrontWheels(ctx,stretch){
+ for(const side of [-1,1]){
+  ctx.save();
+  ctx.translate(49,side*49.1);ctx.scale(stretch,side);
+  function circle(r,color,x=0,y=0){
+   ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
+  }
+  circle(7.85,'#d7dcdf');circle(7.65,'#131518');circle(5.58,'#414450');
+  circle(5.4,'#0e1119');circle(5.07,'#e1e3e1');circle(4.55,'#25272a');
+  for(let i=0;i<8;i++){
+   ctx.rotate(tau/8);
+   ctx.fillStyle='#bec2c5';
+   ctx.beginPath();ctx.moveTo(-.59,1.1);ctx.lineTo(-.32,4.7);
+   ctx.lineTo(.46,4.7);ctx.lineTo(.65,1.1);ctx.fill();
+  }
+  circle(1.81,'#e1e3e1');circle(1.31,'#45495a');circle(.66,'#101318');
+  circle(.39,'#fed15c',-6.5,0);
+  ctx.strokeStyle='#d3d4d7';ctx.lineWidth=.25;
+  ctx.beginPath();ctx.arc(0,0,6.51,.3,1.02);ctx.stroke();
+  ctx.restore();
+ }
+}
+
+// Build the two sides of an axle in the same local XY plane. Only the
+// moving parts are batched together. All dimensions below are millimetres.
+function axle(car,x,r,width,edge,front){
+ const carrier=new T.Group(),rotor=new T.Group();
+ carrier.name=front?'front-axle':'rear-axle';
+ carrier.position.set(x,r,0);
+ // A 1:32 shell has different longitudinal and vertical scale factors.
+ // Cancel that stretch before rotating the wheel, keeping its section round.
+ carrier.scale.x=car.scale.y/car.scale.x;
+ rotor.name=front?'front-wheels':'rear-wheels';
+ rotor.userData.radius=r*car.scale.y;
+ carrier.add(rotor);car.add(carrier);
+ const rubber=[],alloy=[],dark=[],marks=[];
+ const bore=r*.61;
+ for(const sign of [-1,1]){
+  const face=edge*sign;
+  // Turn a radial profile about the axle. Positive depth recedes into the rim.
+  function lathe(parts,profile){
+   const path=profile.map(([radius,depth])=>new T.Vector2(radius,-depth));
+   parts.push(new T.LatheGeometry(path,64).rotateX(sign*Math.PI/2).translate(0,0,face));
+  }
+  function ring(parts,radius,tube,depth){
+   parts.push(new T.TorusGeometry(radius,tube,8,64).translate(0,0,face-sign*depth));
+  }
+  function cylinder(parts,radius,len,depth,n=48){
+   parts.push(new T.CylinderGeometry(radius,radius,len,n).rotateX(Math.PI/2).translate(0,0,face-sign*depth));
+  }
+  // Square-cut sponge tyre with lightly trued shoulders and a recessed bead.
+  lathe(rubber,[[bore,width],[r-.5,width],[r-.1,width-.17],[r,width-.57],
+   [r,.74],[r-.09,.36],[r-.36,.09],[r-.78,0],[bore+.23,0],[bore,.24],[bore,width]]);
+  ring(rubber,bore+.5,.09,0);
+  ring(rubber,r-.99,.075,0);
+  // A machined bevel catches the lights above the polished lip.
+  lathe(alloy,[[bore+.04,2.1],[bore+.04,.29],[bore-.08,.12],[bore-.46,.14],
+   [bore-.7,.45],[bore-.79,1.86]]);
+  cylinder(dark,bore,.55,2.05);
+  const spokes=front?7:6;
+  for(let j=0;j<spokes;j++){
+   const angle=j*tau/spokes;
+   alloy.push(new T.BoxGeometry(bore*.69,.82,.59)
+    .rotateY(.18*sign).translate(bore*.51,0,face-sign*1.17).rotateZ(angle));
+  }
+  cylinder(alloy,1.95,1.4,1.02);
+  cylinder(dark,1.28,.6,.36,6);
+  cylinder(alloy,.65,.31,.06);
+  // A short paint witness mark makes rotation visible at inspection speed.
+  marks.push(new T.TorusGeometry(r-1.6,.19,6,9,.29).translate(0,0,face));
+ }
+ function mesh(parts,options,name){
+  const geometry=mergeGeometries(parts);
+  const part=new T.Mesh(geometry,new T.MeshStandardMaterial(options));
+  part.name=name;rotor.add(part);
+ }
+ mesh(rubber,{color:0x292a2d,roughness:.81},'tyres');
+ mesh(alloy,{color:0xe2e4e6,metalness:.36,roughness:.27},'rims');
+ mesh(dark,{color:0x13151b,roughness:.48},'hubs');
+ mesh(marks,{color:0xf6c868,roughness:.72},'witness-marks');
+ return rotor;
+}
+
+export function fitWheels(car,id){
+ const wheels=id==='f132'?
+  [axle(car,-44,8.3,15.8,33,false),axle(car,43,7.6,5.5,33,true)]:
+  [axle(car,rearX,rearRadius(id),19.8,39.7,false)];
+ car.setWheelTravel=metres=>{
+  for(const wheel of wheels)wheel.rotation.z=-(metres/wheel.userData.radius)%tau;
+ };
+}

@@ -108,8 +108,10 @@ export function lane(index,course=circuit()){
  const path=course.road.map((_,i)=>edge(i,(index-3.5)*.12,0,course.road));
  const d=lengths(path),length=d.at(-1);
  const pts=sample(path,d,count);
+ // Reverse travel independently of lane colours, stations and light maps.
+ const direction=course.reverse?-1:1;
  function at(s){
-  const u=(s/length%1+1)%1*count,j=Math.floor(u)%count,f=u-Math.floor(u);
+  const u=(direction*s/length%1+1)%1*count,j=Math.floor(u)%count,f=u-Math.floor(u);
   const a=pts[j],b=pts[(j+1)%count];
   return a.map((v,i)=>v+(b[i]-v)*f);
  }
@@ -119,5 +121,5 @@ export function lane(index,course=circuit()){
   const k=2*(Math.sin(yaw)*(p[0]-a[0])-Math.cos(yaw)*(p[2]-a[2]))/.04**2;
   return {p,yaw,k,slope:(b[1]-a[1])/.08};
  }
- return {length,at,pose};
+ return {length,at,pose,direction};
 }

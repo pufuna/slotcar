@@ -36,7 +36,7 @@ export class Session{
   // excess load builds instability and a tight, fast turn still deslots.
   const excess=Math.abs(this.slide)-1;
   this.overload=Math.max(0,this.overload+dt*excess*(excess>0?1:2));
-  if(this.overload>.006){
+  if(this.overload>(this.car.releaseLimit??.006)){
    this.loose=releaseGuide(this,pose);
    this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }

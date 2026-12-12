@@ -11,14 +11,22 @@
 <button id="location" title="Выбрать трассу"><span><b id="venueName"></b><small id="venueDetails"></small></span>⌄</button>
 <nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span>⌄</button></nav>
 <button id="pad" title="Настройки управления"><svg viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 5 5 11 0 4-3 5-7 0H9c-4 5-7 4-7 0C3 10 4 5 7 5ZM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg><span>Пульт</span></button>
+<button id="display" title="Графика" aria-label="Графика"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-5 0h10M6 14l4-4 3 3 4-5 2 3"/></svg><span>Графика</span></button>
 <button id="updates" title="Проверить обновления" aria-label="Обновления"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg><span>Обновления</span></button>
 </header>
 <main><canvas id="screen"></canvas>
 <div class="info"><span class="dot"></span>Тренировка<span id="separator">/</span><button id="laneButton"><i></i><span>Дорожка 5</span>⌄</button></div>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
-<div id="garage" role="group" aria-label="Выбор класса" hidden></div><div id="target"></div>
+<div id="garage" role="group" aria-label="Выбор класса" hidden></div><div id="finish" hidden>
+<span>Кузов <b id="paintName" aria-live="polite"></b></span>
+<div id="paints" role="group" aria-label="Расцветка кузова"></div>
+<div id="previewControls">
+<button id="previewPlay" aria-pressed="false" title="Медленный проезд · Пробел">Проезд</button>
+<input type="range" id="previewPosition" min="0" max="1000" value="0" aria-label="Положение на круге" title="Положение на круге">
+</div>
+</div><output id="fps" hidden></output><div id="target"></div>
 <div id="message" hidden></div>
-<div class="hint" id="rotate" hidden>Смена класса начнёт новый заезд　·　Тяните мышью для осмотра <kbd>Esc</kbd> Назад</div><div class="hint" id="help"><kbd>Пробел</kbd> Газ <span id="zoomHelp"><kbd>Колесо</kbd> Масштаб</span> <kbd>C</kbd> Камера <kbd>Esc</kbd> Пауза <kbd>R</kbd> Заново</div></main>
+<div class="hint" id="rotate" hidden>Тяните мышью для осмотра <kbd>Пробел</kbd> Проезд или пауза <kbd>Esc</kbd> Назад</div><div class="hint" id="help"><kbd>Пробел</kbd> Газ <span id="zoomHelp"><kbd>Колесо</kbd> Масштаб</span> <kbd>C</kbd> Камера <kbd>Esc</kbd> Пауза <kbd>R</kbd> Заново</div></main>
 <footer>
 <div id="dash">
 <strong id="badge">5</strong>
@@ -37,8 +45,16 @@
 <section id="releases" hidden><h2>Обновления</h2>
 <p>Slotcar Training · <span id="version"></span></p>
 <p id="updateStatus" role="status"></p><progress id="download" hidden max="100"></progress>
-<button id="updateAction">Проверить ещё раз</button></section>
+<div class="buttons"><button id="updateAction">Проверить ещё раз</button><button id="manualUpdate" hidden>Открыть GitHub ↗</button></div></section>
 <section id="lanes"><h2>Дорожка</h2><p>При смене дорожки тренировка начнётся заново. Место пилота сместится вдоль прямой.</p><div id="options"></div></section>
+<section id="graphics" hidden>
+<h2>Графика</h2>
+<div id="quality" role="group" aria-label="Качество графики"></div>
+<p id="resolution" aria-live="polite"></p>
+<label><input id="fpsToggle" type="checkbox">Показывать FPS во время движения</label>
+<p>Настройки сохраняются сразу. Если в поворотах картинка дёргается, выберите уровень ниже.</p>
+<button id="graphicsDone" class="primary">Готово</button>
+</section>
 <section id="controls"><h2>Управление</h2>
 <p>Удерживайте пробел или левую кнопку мыши на трассе для разгона. Отпустите для торможения. На геймпаде используйте правый курок.</p>
 <label>Скорость <input id="sensitivity" type="range" min="0" max="100" value="50"><output id="sl">50%</output></label>

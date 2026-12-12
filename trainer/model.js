@@ -1,15 +1,33 @@
+import {fitMounts} from './chassis.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {specular} from './light.js';
+import {fitWheels,printFrontWheels,rearX,rearRadius} from './wheels.js';
+import {specular,roomUniforms} from './light.js';
+
+// Two-tone body and contrasting decals. A driver's choice is per class.
+export const liveries=[
+ {id:'scarlet',name:'Алый',base:'#ff2615',accent:'#ffbd08'},
+ {id:'azure',name:'Кобальт',base:'#125af1',accent:'#39e4ff'},
+ {id:'mint',name:'Бирюза',base:'#00ddce',accent:'#dbff1d'},
+ {id:'pink',name:'Фуксия',base:'#fc207f',accent:'#baff33'},
+ {id:'sun',name:'Янтарь',base:'#ffcb06',accent:'#ff4c11'},
+ {id:'lime',name:'Лайм',base:'#a5fa0e',accent:'#00acca'},
+ {id:'violet',name:'Ультрафиолет',base:'#8332e8',accent:'#ff749f'},
+ {id:'pearl',name:'Жемчуг',base:'#f6f7fa',accent:'#ff4523'}
+];
+const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',f132:'sun'};
+export function liveryFor(id,choice){
+ return liveries.find(p=>p.id===choice)??liveries.find(p=>p.id===defaults[id]);
+}
 
 // Draw the wrap on the developed shell. Canvas coordinates are millimetres.
-function wrap(id){
+function wrap(id,scheme,stretch){
  const production=id.startsWith('prod'),small=id.endsWith('32');
  const c=document.createElement('canvas');
  c.width=2048;c.height=1536;
  const ctx=c.getContext('2d');
  ctx.translate(1024,768);ctx.scale(10,10);
- const ink='#0b1321',white='#fffcf4',hot=small?'#00dbc6':'#ff2510',gold=small?'#ecff24':'#ffbc00';
+ const ink='#0b1321',white='#fffcf4',{base:hot,accent:gold}=scheme;
  const poly=(color,...points)=>{
   ctx.fillStyle=color;ctx.beginPath();
   points.forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath();ctx.fill();
@@ -18,7 +36,7 @@ function wrap(id){
   ctx.fillStyle=color;ctx.font='italic 1000 '+sz+'px Arial, sans-serif';
   ctx.textAlign='center';ctx.fillText(s,x,y,width);
  };
- if(production)paintTouring(ctx,small,poly,text);
+ if(production)paintTouring(ctx,small,poly,text,scheme);
  else {
  ctx.fillStyle=hot;ctx.fillRect(-102,-77,204,154);
  for(const side of [-1,1]){
@@ -29,6 +47,11 @@ function wrap(id){
   poly(hot,[-86,41],[-40,34],[42,42],[86,18],[86,41],[40,56],[-70,54]);
   poly(white,[-38,53],[51,51],[84,38],[81,49],[35,54],[-60,57]);
   poly(gold,[-86,59],[72,54],[90,58],[90,60],[-86,61]);
+  // Offset racing flashes running across the rear wheel arches.
+  for(let n=0;n<5;n++){
+   const x=-71+n*4;
+   poly(gold,[x,25],[x+2.6,25],[x+9,33],[x+7,33]);
+  }
   poly(ink,[27,19],[58,19],[79,4],[54,14]);
   poly(white,[17,13],[60,8],[74,6],[59,11]);
   // Printed headlamp clusters and brake cooling vents.
@@ -55,6 +78,7 @@ function wrap(id){
  ctx.save();ctx.translate(-74,0);ctx.rotate(-Math.PI/2);
  text('S L O T C A R',0,5,14,66,white);ctx.restore();
  }
+ printFrontWheels(ctx,stretch);
  const map=new T.CanvasTexture(c);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace;
  return map;
 }
@@ -62,6 +86,7 @@ function wrap(id){
 function lacquer(options){
  const material=new T.MeshStandardMaterial({roughness:.29,metalness:.1,side:T.DoubleSide,...options});
  material.onBeforeCompile=shader=>{
+  roomUniforms(shader);
   shader.vertexShader='varying vec3 P;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    P=(modelMatrix*vec4(position,1.)).xyz;`);
@@ -69,7 +94,14 @@ function lacquer(options){
    vec3 V=normalize(P-cameraPosition);
    vec3 N=inverseTransformDirection(normal,viewMatrix);
    float rim=pow(1.-clamp(abs(dot(V,N)),0.,1.),4.);
-   outgoingLight+=hallReflection(P,reflect(V,N),.09)*(.115+.42*rim);
+   vec3 R=reflect(V,N);
+   float clearcoat=.65+.35*smoothstep(-.12,.32,R.y);
+   float coating=detailLevel>1.5?.22:.14;
+   outgoingLight+=hallReflection(P,R,.055)*(coating+.53*rim)*clearcoat;
+   if(detailLevel>1.5){
+    vec3 gleam=hallReflection(P,R,.008);
+    outgoingLight+=pow(max(vec3(0.),gleam-.48),vec3(2.))*(.15+.22*rim);
+   }
    #include <opaque_fragment>`);
  };
  return material;
@@ -97,10 +129,10 @@ const touring=[
 const roofSpline=points=>new T.SplineCurve(points.map(([w,h])=>new T.Vector2(w,h)));
 const sedanRoof=roofSpline([[20,0],[20,0],[20,0],[22,0],[21,4],[20,10],[19,13],[19,14],[19,13],[21,7],[23,1],[23,0],[23,0],[20,0],[20,0],[20,0]]);
 const sportRoof=roofSpline([[12,0],[12,0],[14,0],[15,1],[15,3],[15,7],[15,11],[15,12],[15,11],[16,5],[17,0],[17,0],[17,0],[16,0],[15,0],[15,0]]);
-function paintTouring(c,small,poly,text){
- const paint=small?'#fc2676':'#0a51e7',white='#fffcf4',ink='#101929',highlight=small?'#b8ff32':'#27d3ff';
- c.fillStyle=small?paint:white;c.fillRect(-102,-77,204,154);
- c.fillStyle=small?ink:paint;c.fillRect(-89,-8,176,16);
+function paintTouring(c,small,poly,text,{base:paint,accent:highlight}){
+ const white='#fffcf4',ink='#101929';
+ c.fillStyle=paint;c.fillRect(-102,-77,204,154);
+ c.fillStyle=small?ink:paint==='#f6f7fa'?highlight:white;c.fillRect(-89,-8,176,16);
  for(const side of [-1,1]){
   c.save();c.scale(1,side);
   poly(highlight,[-86,9],[74,9],[84,11],[-86,11]);
@@ -135,8 +167,8 @@ function paintTouring(c,small,poly,text){
 }
 
 // The open-wheel car uses its own millimetre geometry rather than a scaled closed shell.
-function makeFormula({add,slab,oval,red:paint,black}){
- const white=lacquer({color:0xffffff}),blue=lacquer({color:0x1558ee});
+function makeFormula({add,slab,oval,red:paint,black,scheme}){
+ const white=lacquer({color:0xffffff}),accent=lacquer({color:scheme.accent});
  // Loft elliptical sections along the axis. End stations close the nose and tail.
  function hull(stations,z,mat){
   const curves=stations[0].map((_,k)=>new T.SplineCurve(stations.map(a=>new T.Vector2(a[0],a[k]))));
@@ -160,7 +192,7 @@ function makeFormula({add,slab,oval,red:paint,black}){
  hull([[-54,12,0,0],[-38,14,7,4],[-22,16,8,6],[-12,19,6,8],[-8,19,4,6],[-7,18,0,0]],0,paint);
  oval(black,-8,22,0,1.9,3.8,4);
  oval(black,3,15,0,15,4,9.3);
- oval(blue,1,19,0,6.6,6.8,6.4);oval(white,2,21,0,6.3,2,6.45);
+ oval(accent,1,19,0,6.6,6.8,6.4);oval(white,2,21,0,6.3,2,6.45);
  oval(black,3.1,20.5,0,5.55,2,6.6);
  add(black,new T.TorusGeometry(3.2,.65,6,24).rotateY(1.3),14,17,0);
  slab(black,-44,8.3,0,2.4,2.4,49);
@@ -176,13 +208,14 @@ function makeFormula({add,slab,oval,red:paint,black}){
   oval(paint,6,16,s*6,7,2,2);
   for(const x of [-18,-14,-10,-6,-2])slab(black,x,17,16*s,1.9,.45,6);
   for(const dx of [-1,1])add(black,new T.BoxGeometry(1.5,1.3,26).rotateY(s*dx*.52),43-6*dx,7.6,s*18);
-  slab(paint,-61,21,s*17.4,17,16,.95);
+  slab(accent,-6,14.4,s*25.55,53,1.3,.25);
+  slab(accent,-61,21,s*17.4,17,16,.95);
   slab(black,63,5,s*32,22,7,.8);
   add(paint,new T.BoxGeometry(16,1.3,24).rotateZ(-.19),62,5,s*19);
   add(black,new T.BoxGeometry(9,.85,19).rotateZ(-.22),59,7.4,s*20);
  }
  const c=document.createElement('canvas');c.width=512;c.height=128;
- const ctx=c.getContext('2d');ctx.fillStyle='#ffce05';ctx.fillRect(0,0,512,128);
+ const ctx=c.getContext('2d');ctx.fillStyle=scheme.accent;ctx.fillRect(0,0,512,128);
  ctx.fillStyle='#161a28';ctx.font='italic 1000 91px Arial';ctx.textAlign='center';ctx.fillText('SLOTCAR',256,100,475);
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
  const logo=lacquer({map});
@@ -193,21 +226,34 @@ function makeFormula({add,slab,oval,red:paint,black}){
  add(new T.MeshBasicMaterial({map:mark,transparent:true}),new T.PlaneGeometry(13,13).rotateZ(Math.PI/2).rotateX(-Math.PI/2).rotateZ(-.115),34,14.05,0);
 }
 
-function shell(id){
+function shell(id,add,liner,stretch){
  const production=id.startsWith('prod');
  const shape=production?touring:sections;
  const points=[],uv=[],faces=[];
  const profiles=shape[0].map((_,j)=>new T.SplineCurve(shape.map(s=>new T.Vector2(s[0],s[j]))));
  const row=2*13+1;
+ const r=rearRadius(id),well=r+2.35;
+ const wellEdges=[];
  for(let i=0;i<=320;i++){
   let [x,w,c,v,f,h]=profiles.map(s=>s.getPoint(i/320).y);
   if(id==='es32'){f+=Math.exp(-((x-45)**2)/575)*3;h+=Math.exp(-((x-45)**2)/575)*2}
   const roof=production?(id==='prod32'?sportRoof:sedanRoof).getPoint(i/320):null;
-  const cut=(axle,r)=>Math.abs(x-axle)<r?r-.6+Math.sqrt(r*r-(x-axle)**2):1;
-  const bottom=Math.max(cut(-51,id==='es32'?10.25:9.45),cut(49,id.endsWith('32')?8.7:7.7));
+  // The cut-out follows the top half of the rear tyre, then drops to
+  // the sill. Raise the fender over the full tyre width, not just its edge.
+  const dx=Math.abs(x-rearX)/stretch;
+  const bottom=dx<well?r+Math.sqrt(well*well-dx*dx):1.45;
+  const flare=Math.exp(-((dx/14)**4));
+  const crown=Math.max(0,2*r+4.4-h)*flare;
+  h+=crown;f=Math.max(f,h+.8*flare);v=Math.max(v,(2*r+1.6)*flare);
+  const decalBlend=T.MathUtils.smoothstep(Math.abs(x-49),9.2,15);
+  h=T.MathUtils.lerp(18.7,h,decalBlend);
+  // A rolled shoulder and a shallow crease below the door line.
+  const inset=(1-flare)*T.MathUtils.smoothstep(80-Math.abs(x),0,20);
+  w-=.65*inset;
+  wellEdges.push([x,bottom,w]);
   const round=Math.min(1,Math.max(0,(82-x)/10),Math.max(0,(x+85)/10));
   const half=[[7,c-.25],[12,c-round],[16,(c+v)/2],[19,v+.4*round],[21,v],[23,v+round],
-   [27,f-1.6*round],[31,f],[36,f-.14*round],[38,f-.4*round],[40,h],[40.6,h*.82+.18*bottom],[w,bottom]];
+   [27,f-1.6*round],[31,f],[36,f-.14*round],[38,f-.4*round],[w-1.05,h],[w-.29,h*.84+.16*bottom],[w,bottom]];
   if(production){
    const height=roof.y;
    for(const a of half){
@@ -219,11 +265,26 @@ function shell(id){
   for(let j=0;j<row;j++){
    const [z,y]=cross[j];
    points.push(x,y,z);
-   const side=Math.abs(z)>40?Math.sign(z)*(40+h-y):z;
+   const side=Math.abs(z)>w-1.05?Math.sign(z)*(40+h-y):z;
    uv.push(.5+x/204.8,.5-side/153.6);
    const a=i*row+j;
    if(i&&j)faces.push(a-row-1,a-row,a,a-row-1,a,a-1);
   }
+ }
+ // Return the cut edge into the dark wheel housing. A thin exposed lip
+ // separates the glossy wrap from the inset, matte foam sidewall.
+ for(const side of [-1,1]){
+  const verts=[],triangles=[];
+  for(const [x,y,w] of wellEdges){
+   const i=verts.length/3;
+   verts.push(x,y,side*w,x,y,side*(w-.58),x,y,side*20,x,Math.min(y,13),side*17.9);
+   if(i)for(let k=i;k<i+3;k++)triangles.push(k-4,k-3,k,k-3,k+1,k);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(verts.length/3*2),2));
+  geo.setIndex(triangles);geo.computeVertexNormals();
+  add(liner,geo);
  }
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
@@ -232,17 +293,17 @@ function shell(id){
  return geo;
 }
 
-export function buildModel(id){
+export function buildModel(id,choice){
  const formula=id==='f132',small=id.endsWith('32'),production=id.startsWith('prod');
- const paint={es24:'#ff210b',es32:'#00ddce',prod24:'#145af1',prod32:'#fc2676',f132:'#ffce05'}[id];
+ const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
+ car.userData.livery=scheme.id;
  if(small&&!formula)car.scale.set(id==='es32'?.00081:.00078,.00089,.00077);
  else car.scale.setScalar(.001);
  const red=lacquer({color:paint}),tinted=lacquer({color:0x07121d,transparent:true,opacity:.61,depthWrite:false,forceSinglePass:true});
- const rubber=new T.MeshStandardMaterial({color:0x17171a,roughness:.94});
+
  const black=new T.MeshStandardMaterial({color:0x10141b,roughness:.44});
- const rim=lacquer({color:0xc2cbd5,metalness:.45});
- const yellow=lacquer({color:0xffbe05});
+ const yellow=lacquer({color:scheme.accent});
  const batches=new Map();
  function add(material,geometry,x=0,y=0,z=0){
   if(!batches.has(material))batches.set(material,[]);
@@ -254,10 +315,17 @@ export function buildModel(id){
  function slab(material,x,y,z,l,h,w){
   add(material,new T.BoxGeometry(l,h,w),x,y,z);
  }
- if(formula)makeFormula({add,slab,oval,red,black});
+ if(formula)makeFormula({add,slab,oval,red,black,scheme});
  else {
- add(lacquer({map:wrap(id)}),shell(id));
- slab(black,0,1.3,0,169,1,82);
+ const liner=new T.MeshStandardMaterial({color:0x0b0d12,side:T.DoubleSide,roughness:1});
+ const stretch=car.scale.y/car.scale.x;
+ add(lacquer({map:wrap(id,scheme,stretch)}),shell(id,add,liner,stretch));
+ slab(black,0,1.45,0,168,.64,36);
+ for(const side of [-1,1]){
+  slab(liner,rearX,7.2,side*17.9,26,11.8,.6);
+  slab(black,22.5,1.45,side*29,119,.64,22);
+  slab(black,-75,1.45,side*29,18,.64,22);
+ }
  slab(black,-84.4,16,0,1,30,81);
  slab(red,-85,30,0,.8,8,82);
  slab(black,81,1.65,0,9,1,82.6);
@@ -292,19 +360,7 @@ export function buildModel(id){
   for(let i=0;i<4;i++)slab(black,-83,5,s*(5+i*4),5,7,.6);
  }
  }
- const wheels=formula?[[-44,8.3,15.8],[43,7.6,5.5]]:[[-51,id==='es32'?9.4:8.65,19.8],[49,small?7.8:6.9,3.8]];
- const edge=formula?32.95:40.5;
- for(const s of [-1,1]){
-  for(const [x,r,width] of wheels){
-   const cyl=(mat,rad,len,z)=>add(mat,new T.CylinderGeometry(rad,rad,len,48).rotateX(Math.PI/2),x,r,s*z);
-   cyl(rubber,r,width,edge-width/2);
-   cyl(black,r*.64,.6,edge+.05);
-   add(rim,new T.TorusGeometry(r*.63,.42,8,36),x,r,s*(edge+.25));
-   for(let j=0;j<5;j++)add(rim,new T.BoxGeometry(1.1,r*.97,.4).rotateZ(j*Math.PI/5),x,r,s*(edge+.35));
-   cyl(rim,2,.8,edge+.45);
-   cyl(black,.85,.85,edge+.5);
-  }
- }
+ fitWheels(car,id);
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
   car.add(new T.Mesh(geo,material));
@@ -312,7 +368,8 @@ export function buildModel(id){
  const number=document.createElement('canvas');number.width=192;number.height=128;
  const label=number.getContext('2d');
  label.fillStyle=paint;label.fillRect(0,0,192,128);
- label.fillStyle=formula||id==='es32'?'#111526':'white';label.font='italic 1000 135px Arial';label.textAlign='center';label.fillText(formula?'07':small?'32':'24',96,112,175);
+ const {r,g,b}=new T.Color(paint);
+ label.fillStyle=.2126*r+.7152*g+.0722*b>.29?'#111526':'white';label.font='italic 1000 135px Arial';label.textAlign='center';label.fillText(formula?'07':small?'32':'24',96,112,175);
  const decal=new T.CanvasTexture(number);decal.colorSpace=T.SRGBColorSpace;
  const sticker=new T.MeshBasicMaterial({map:decal});
  for(const s of [-1,1]){
@@ -323,13 +380,26 @@ export function buildModel(id){
  }
  const shade=document.createElement('canvas');shade.width=256;shade.height=128;
  const ctx=shade.getContext('2d');
- ctx.shadowColor='#000';ctx.shadowBlur=17;
+ ctx.shadowColor='#000';ctx.shadowBlur=14;ctx.shadowOffsetX=3;ctx.shadowOffsetY=-3;
  if(formula){
   ctx.fillRect(43,23,125,82);ctx.fillRect(166,46,74,36);
   for(const y of [16,90])ctx.fillRect(186,y,27,22);
- }else ctx.fillRect(20,12,216,104);
- const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.76}));
+ }else ctx.fillRect(24,18,208,92);
+ // Local contact shadows beneath the real tyres, including exposed F1 fronts.
+ for(const side of [-1,1]){
+  const patch=(x,y,w,h)=>{
+   ctx.save();ctx.translate(x,64+side*y);ctx.scale(w,h);
+   const blur=ctx.createRadialGradient(0,0,0,0,0,1);
+   blur.addColorStop(0,'#000');blur.addColorStop(.58,'#000d');blur.addColorStop(1,'#0000');
+   ctx.fillStyle=blur;ctx.shadowColor='transparent';ctx.fillRect(-1,-1,2,2);
+   ctx.restore();
+  };
+  patch(formula?64:66,formula?39:37,14,20);
+  if(formula)patch(191,46,13,9);
+ }
+ const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.86}));
  if(formula)contact.scale.set(.84,.80,1);
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
+ fitMounts(car,id);
  return car;
 }

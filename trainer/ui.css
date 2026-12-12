@@ -86,6 +86,8 @@ select{font:inherit;background:#262b35;border:var(--line);padding:9px;color:whit
 @media(max-width:980px){#location b{font-size:12px}.brand{font-size:20px}#inspect svg{display:none}}
 #updates{padding:0 12px;border:var(--line);background:#20242b;margin-left:-1vw}
 #updates:hover{background:#303641}
+#releases .buttons{flex-direction:column}
+#manualUpdate{width:100%}
 #updateAction{width:100%;background:#df382a;color:#fff}
 #download{width:100%;accent-color:var(--red);margin-bottom:20px}
 @media(max-width:1360px){#updates span{display:none}}
@@ -131,3 +133,36 @@ footer{height:84px}
 #controls .note{font-size:12px;margin-top:-13px}
 @media(max-width:1180px){#actions span,.divider,#pad span{display:none}#location{max-width:23vw}#location b{font-size:12px}#location small{display:none}#run{width:135px}}
 @media(max-width:1000px){header{gap:9px}#location{max-width:19vw}#brand{font-size:17px}nav button{padding:0 8px}#dash{gap:12px}}
+#finish,#paints{display:flex;align-items:center}
+#finish{position:absolute;z-index:1;bottom:2.6vh;left:50%;transform:translateX(-50%);padding:9px 16px;gap:15px;background:#0d1016ed;border:var(--line);border-radius:13px;box-shadow:0 6px 24px #0003}
+#finish span{color:#acb2be;font-size:12px;width:116px}
+#paintName{display:block;color:white;font-size:14px}
+#paints{gap:7px}
+#paints button{height:34px;width:39px;padding:3px;border:2px solid transparent;transition:border-color .15s}
+#paints button:hover{border-color:#ffffff75}
+#paints button[aria-pressed=true]{border-color:white}
+#paints button:before{content:'';width:100%;height:100%;border-radius:4px;background:linear-gradient(120deg,var(--base) 54%,#121825 55% 65%,var(--accent) 66%)}
+#rotate{bottom:auto;top:calc(2.6vh + 58px);background:#0d1016ba;padding:4px 12px}
+@media(max-height:700px){#rotate{display:none}#finish{padding:5px 12px}}
+#previewControls{border-left:var(--line);padding-left:15px;display:flex;align-items:center;gap:12px}
+#previewPlay{background:var(--red);color:white;font-size:13px;width:99px;padding:0;height:35px;white-space:nowrap}
+#previewPlay[aria-pressed=true]{background:#353b48}
+#previewPosition{width:clamp(110px,13vw,230px);margin:0;cursor:pointer;accent-color:var(--red)}
+#previewPlay:before{content:'';border-left:9px solid;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#previewPlay[aria-pressed=true]:before{height:11px;width:3px;border:0;border-left:3px solid;border-right:3px solid}
+#display{padding:0 12px;border:var(--line);background:#20242b;margin-left:-.75vw}
+#display:hover{background:#303641}
+#updates{margin-left:-.75vw}
+#quality{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#quality button{height:auto;align-items:start;flex-flow:column;padding:14px;gap:5px;text-align:left}
+#quality button small{color:#b4bac4;font-size:12px;letter-spacing:0;text-transform:none;margin:0}
+#quality button[aria-pressed=true]{background:#35211f;border-color:var(--red);color:white}
+#graphics p{font-size:14px}
+#graphics label{font-size:14px;justify-content:start}
+#fpsToggle{accent-color:var(--red);width:18px;height:18px;margin:0}
+#graphicsDone{background:var(--red);color:white;width:100%}
+#fps{position:absolute;top:10px;right:12px;background:#090e17cf;color:#cef4de;padding:5px 9px;border-radius:6px;pointer-events:none;font:600 13px Barlow}
+#garage #chassis{border-left:var(--line);gap:7px}
+#garage #chassis[aria-pressed=true]{background:#943629}
+@media(max-width:1490px){#display span{display:none}#display{padding:0 9px}}
+@media(max-width:1130px){#display,#updates{margin-left:-4px}#garage button{padding:0 11px}}

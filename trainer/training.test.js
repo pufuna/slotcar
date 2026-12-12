@@ -245,7 +245,7 @@ test('Power on exit produces recoverable rear slip about a fixed guide in both d
  }
 });
 test('Deslot coasts into rail then returns without awarding distance',()=>{
- const s=new Session();
+ const s=new Session(0);
  for(let i=0;i<1200&&!s.out;i++)s.tick(1);
  const {x,z}=s.loose,at=s.s;
  for(let i=0;i<40;i++)s.tick(0);
@@ -346,5 +346,149 @@ test('No reversed joins or obstructions at the grade-separated crossings',()=>{
    const x=c.stationX+(i-3.5)*.51;
    assert.ok(r.some(p=>Math.abs(p.x-x)<.02&&Math.abs(p.z-c.station+.635)<.02),v.id+' station '+i);
   }
+ }
+});
+
+import {liveries,liveryFor} from './model.js';
+test('All classes accept eight finishes and fall back to their own default',()=>{
+ assert.equal(new Set(liveries.map(p=>p.base)).size,8);
+ assert.equal(new Set(classes.map(c=>liveryFor(c.id).id)).size,5);
+ for(const {id} of classes){
+  assert.equal(liveryFor(id,'unknown'),liveryFor(id));
+  for(const p of liveries)assert.equal(liveryFor(id,p.id),p);
+ }
+});
+test('Only reprofiled tracks start a separate list of best laps',()=>{
+ for(const {id} of venues){
+  const revision={orsk:7,kuznetsk:6,umelets:6,ufa:4,anaconda:5}[id];
+  assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
+ }
+});
+test('Kuznetsk has one uninterrupted lower straight through the bridge',()=>{
+ const c=circuit('kuznetsk');
+ const lower=c.road.filter(p=>p.y===0&&p.x>=-5.7&&p.x<=-.8&&p.z<0&&p.z>-1.2);
+ assert.ok(lower.length>4.8*count/c.length);
+ for(const p of lower){
+  assert.ok(Math.abs(p.z-lower[0].z)<.00001);
+  assert.ok(p.nz<-.99999);
+ }
+ assert.ok(c.road.some(p=>p.y>.2&&Math.abs(p.z-lower[0].z)<.02&&p.x>-5.7&&p.x<-.8));
+});
+
+test('Rear wheels turn by rolling distance and only Formula has a physical front axle',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   assert.equal(Boolean(car.getObjectByName('front-axle')),id==='f132');
+   const axles=id==='f132'?['front','rear']:['rear'];
+   for(const name of axles){
+    const wheels=car.getObjectByName(name+'-wheels');
+    const tyres=wheels.getObjectByName('tyres');
+    const r=wheels.userData.radius;
+    car.setWheelTravel(Math.PI*r/2);
+    assert.ok(Math.abs(wheels.rotation.z+Math.PI/2)<1e-8);
+    car.setWheelTravel(0);
+    assert.equal(Math.abs(wheels.rotation.z),0);
+    // Compare the actual tyre geometry after applying the shell's scale.
+    for(const angle of [0,.38,Math.PI/2]){
+     car.setWheelTravel(angle*r);
+     car.updateMatrixWorld();
+     const bounds=new Box3().setFromObject(tyres,true);
+     assert.ok(Math.abs(bounds.min.y)<.00002,id+' tyre contact');
+     assert.ok(Math.abs(bounds.max.y-2*r)<.00002,id+' round tyre');
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Full-throttle deslots scrub speed quickly and stop locally, including lanes clear of the rail',()=>{
+ let stoppedShort=false;
+ for(const venue of venues)for(const car of classes)for(let i=0;i<8;i++){
+  const s=new Session(i,car,circuit(venue.id));
+  for(let n=0;n<10/dt&&!s.out;n++)s.tick(1);
+  assert.ok(s.loose);
+  const {x,z}=s.loose;
+  for(let j=0;j<.42/dt;j++){
+   s.tick(1);
+   assert.ok(Math.hypot(s.loose.x-x,s.loose.z-z)<2);
+  }
+  assert.equal(Math.hypot(s.loose.vx,s.loose.vz),0);
+  stoppedShort||=!s.loose.hits;
+ }
+ assert.ok(stoppedShort);
+});
+test('Orsk, Kuznetsk, Umelets and Anaconda travel right to left without swapping stations or lane colours',()=>{
+ for(const c of [circuit('orsk'),circuit('anaconda'),circuit('kuznetsk'),circuit('umelets')])
+ for(let i=0;i<8;i++){
+  const t=lane(i,c),a=t.at(0);
+  assert.ok(t.at(-.24)[0]>a[0]&&t.at(.24)[0]<a[0]);
+  assert.ok(Math.abs(a[2]-c.road[0].z-(i-3.5)*.12)<1e-6);
+  assert.equal(t.direction,-1);
+ }
+});
+
+import {qualityFor,profiles,pixelScale,configureScene} from './graphics.js';
+import {Group,DirectionalLight} from 'three';
+test('Graphics presets fall back to high, respect the device budget and release stale shadows',()=>{
+ assert.equal(qualityFor('missing').id,'high');
+ assert.deepEqual(profiles.map(p=>pixelScale(p,1920,1080,1,4096)),[.75,1,1,1.25]);
+ const group=new Group(),sun=new DirectionalLight();
+ group.add(sun);
+ let disposed=0;
+ sun.shadow.map={dispose:()=>disposed++};
+ for(const p of profiles){
+  const k=pixelScale(p,7680,4320,2,4096);
+  assert.ok(k*7680<=4096&&k*k*7680*4320<=8294400);
+  configureScene(group,p,{capabilities:{maxTextureSize:2048,getMaxAnisotropy:()=>8}});
+  assert.equal(sun.castShadow,p.id!=='low');
+  assert.equal(sun.shadow.mapSize.x,Math.min(2048,p.shadow));
+ }
+ assert.equal(disposed,1);
+});
+test('Body pins are on the sill and removing the shell exposes a rotating transmission',()=>{
+ const context=new Proxy({},{get:()=>()=>context});
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   car.updateMatrixWorld();
+   const pins=car.getObjectByName('sill-pins');
+   const {min,max}=new Box3().setFromObject(pins);
+   assert.ok(min.y>.001&&max.y<.0041&&min.z<-.025&&max.z>.025);
+   assert.ok(!car.getObjectByName('chassis'));
+   car.showChassis(true);car.setWheelTravel(.045);
+   const gear=car.getObjectByName('driven-gear');
+   assert.ok(!pins.visible&&gear.rotation.z!==0);
+   assert.equal(gear.rotation.z,car.getObjectByName('rear-wheels').rotation.z);
+   car.showChassis(false);assert.ok(pins.visible&&!car.getObjectByName('chassis').visible);
+   car.showChassis(true);assert.equal(car.getObjectByName('driven-gear'),gear);
+  }
+ }finally{delete globalThis.document}
+});
+test('Umelets pilot straight spans over six metres and Orsk snake has three rounded turns',()=>{
+ const u=circuit('umelets'),o=circuit('orsk');
+ const straight=u.road.filter(p=>Math.abs(p.z-u.road[0].z)<1e-5&&p.nz>.99999);
+ assert.ok(straight.length*u.length/count>6.35);
+ // Between these two outer legs there should be no diagonal shortcuts.
+ const upper=o.road.filter(p=>p.x<1&&p.z<-.83&&p.z>-1.1);
+ const vertical=upper.filter(p=>Math.abs(p.nz)<.002);
+ const legs=new Set(vertical.map(p=>Math.round(p.x*10)));
+ assert.equal(legs.size,4);
+});
+test('Orsk timing gate sits just before the tighter hairpin, independently of pilot positions',()=>{
+ const c=circuit('orsk');
+ assert.ok(c.stationX-c.road[0].x>4.9&&c.stationX-c.road[0].x<5.2);
+ for(let i=0;i<8;i++){
+  const s=new Session(i,classes[0],c),line=c.road[0].x;
+  assert.ok(s.track.at(s.s)[0]>line);
+  while(!s.started&&s.clock<1)s.tick(.2);
+  assert.ok(s.started&&s.track.at(s.s)[0]<=line);
+  assert.ok(Math.abs(s.track.pose(1.2).k)<.01);
+  const meanK=Array.from({length:20},(_,j)=>s.track.pose(1.6+j*.02).k).reduce((a,b)=>a+b)/20;
+  const radius=1/meanK-(i-3.5)*.12;
+  assert.ok(Math.abs(radius-.777)<.01);
  }
 });

@@ -1,10 +1,12 @@
 import * as T from 'three';
+import {profiles,qualityFor,pixelScale,configureScene} from './graphics.js';
+import {detailLevel,focusDistance} from './light.js';
 import {follow} from './sight.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart} from './joystick.js';
 import {classes,recordKey} from './classes.js';
-import {buildModel} from './model.js';
+import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {guided,response} from './motion.js';
 import {circuit,venues,colors} from './track.js';
@@ -26,6 +28,8 @@ function createRenderer(){
  }
 }
 const renderer=createRenderer();
+let quality=qualityFor(localStorage.graphicsQuality);
+let chassisView=false;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
@@ -33,6 +37,7 @@ let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
 function buildHall(){
  const group=new T.Group();
  hall(group,()=>{snap=true},course);
+ configureScene(group,quality,renderer);
  scene.add(group);
  return group;
 }
@@ -56,27 +61,68 @@ function selectCourse(id){
  renderer.shadowMap.needsUpdate=true;
  mode(pilot);reset();
 }
-const fleet=new Map();
+function schemeFor(id){
+ return liveryFor(id,localStorage.getItem('paint-'+id));
+}
+function disposeModel(group){
+ const materials=new Set();
+ group.traverse(mesh=>{
+  if(mesh.isMesh){mesh.geometry.dispose();materials.add(mesh.material)}
+ });
+ for(const material of materials){
+  material.map?.dispose();material.dispose();
+ }
+}
 let model=classes.find(c=>c.id===localStorage.model)||classes[0],car;
 function mount(profile){
- if(car)scene.remove(car);
+ if(car){scene.remove(car);disposeModel(car)}
  model=profile;localStorage.model=model.id;
- if(!fleet.has(model.id))fleet.set(model.id,buildModel(model.id));
- car=fleet.get(model.id);scene.add(car);
+ const scheme=schemeFor(model.id);
+ car=buildModel(model.id,scheme.id);scene.add(car);
+ car.showChassis(chassisView);
+ configureScene(car,quality,renderer);
  $('className').textContent=model.name;
- $('inspect').style.setProperty('--paint',model.color);
- for(const button of $('garage').children)button.setAttribute('aria-pressed',button.dataset.model===model.id);
+ $('inspect').style.setProperty('--paint',scheme.base);
+ for(const button of $('garage').querySelectorAll('[data-model]')){
+  button.setAttribute('aria-pressed',button.dataset.model===model.id);
+  button.style.setProperty('--lane',schemeFor(button.dataset.model).base);
+ }
+ $('paintName').textContent=scheme.name;
+ for(const button of $('paints').children)button.setAttribute('aria-pressed',button.dataset.paint===scheme.id);
 }
 for(const profile of classes){
  const button=document.createElement('button');
  button.dataset.model=profile.id;
- button.style.setProperty('--lane',profile.color);
  button.innerHTML='<i></i>'+profile.name;
  button.onclick=()=>{
   if(profile===model)return;
   mount(profile);reset();
  };
  $('garage').appendChild(button);
+}
+const chassis=document.createElement('button');
+chassis.id='chassis';chassis.textContent='Шасси';
+chassis.title='Снять или вернуть кузов';
+chassis.setAttribute('aria-pressed','false');
+chassis.onclick=()=>{
+ chassisView=!chassisView;
+ chassis.setAttribute('aria-pressed',chassisView);
+ car.showChassis(chassisView);
+ pitch=chassisView?.83:.36;
+ snap=true;
+};
+$('garage').appendChild(chassis);
+for(const scheme of liveries){
+ const b=document.createElement('button');
+ b.dataset.paint=scheme.id;
+ b.title=scheme.name;b.setAttribute('aria-label',scheme.name);
+ b.style.setProperty('--base',scheme.base);b.style.setProperty('--accent',scheme.accent);
+ b.onclick=()=>{
+  if(scheme.id===car.userData.livery)return;
+  localStorage.setItem('paint-'+model.id,scheme.id);
+  mount(model);snap=true;
+ };
+ $('paints').appendChild(b);
 }
 mount(model);
 let inspect=false,angle=1.03,pitch=.36,drag=null;
@@ -100,7 +146,10 @@ control('choke','cl',0,v=>choke=v);
 control('sensitivity','sl',50,v=>sensitivity=v/100);
 function resize(){
  const w=screen.clientWidth,h=screen.clientHeight;
- renderer.setPixelRatio(Math.min(1.7,devicePixelRatio));renderer.setSize(w,h,false);
+ if(!w||!h)return;
+ const scale=pixelScale(quality,w,h,devicePixelRatio,renderer.capabilities.maxTextureSize);
+ renderer.setDrawingBufferSize(w,h,scale);
+ text('resolution',screen.width+' × '+screen.height+' пикс. · '+(quality.shadow?'Тени '+Math.min(quality.shadow,renderer.capabilities.maxTextureSize)+' px':'Тени зала отключены'));
  camera.aspect=w/h;
  camera.updateProjectionMatrix();snap=true;
 }
@@ -115,7 +164,7 @@ screen.addEventListener('webglcontextrestored',()=>{
  graphicsLost=false;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
- resize();
+ applyQuality();
 });
 let snap=true,zoom=T.MathUtils.clamp(Number(localStorage.zoom)||1,.8,2.1);
 screen.addEventListener('wheel',e=>{
@@ -124,16 +173,56 @@ screen.addEventListener('wheel',e=>{
  localStorage.zoom=zoom;
  snap=true;
 });
-new ResizeObserver(resize).observe(screen);resize();
+function applyQuality(){
+ detailLevel.value=quality.level;
+ renderer.shadowMap.enabled=quality.shadow>0;
+ renderer.shadowMap.needsUpdate=true;
+ configureScene(scene,quality,renderer);
+ for(const b of $('quality').children)b.setAttribute('aria-pressed',b.dataset.quality===quality.id);
+ resize();
+}
+for(const profile of profiles){
+ const b=document.createElement('button');
+ b.dataset.quality=profile.id;
+ b.innerHTML='<b>'+profile.label+'</b><small>'+profile.hint+'</small>';
+ b.onclick=()=>{
+  quality=profile;localStorage.graphicsQuality=profile.id;
+  applyQuality();
+ };
+ $('quality').append(b);
+}
+$('display').onclick=()=>panel('graphics');
+$('graphicsDone').onclick=()=>$('modal').close();
+$('fpsToggle').checked=localStorage.showFPS==='true';
+$('fpsToggle').onchange=()=>{localStorage.showFPS=$('fpsToggle').checked};
+new ResizeObserver(resize).observe(screen);applyQuality();
+// The inspection run has its own distance. It never advances the driver's
+// session, starts a lap, or writes a best time.
+let previewTravel=0,playing=false;
+function playPreview(on){
+ playing=on;
+ $('previewPlay').setAttribute('aria-pressed',String(on));
+ text('previewPlay',on?'Пауза':'Проезд');
+}
+$('previewPlay').onclick=()=>playPreview(!playing);
+$('previewPosition').oninput=e=>{
+ previewTravel=game.track.length*e.target.valueAsNumber/1000;
+ snap=true;
+};
 function mode(next,showModel=false){
  if(showModel&&running)change();
+ playPreview(false);
  inspect=showModel;
+ if(!inspect&&chassisView){
+  chassisView=false;car.showChassis(false);chassis.setAttribute('aria-pressed','false');
+ }
  drag=null;
  if(inspect){
-  angle=1.03;pitch=.36;
+  angle=1.03;pitch=.36;previewTravel=0;
+  $('previewPosition').value=0;
  }
  $('inspect').setAttribute('aria-pressed',inspect);
- $('garage').hidden=!inspect;
+ $('garage').hidden=$('finish').hidden=!inspect;
  $('help').hidden=inspect;$('rotate').hidden=!inspect;
  screen.style.cursor=inspect?'grab':'auto';
  if(next||inspect)camera.layers.enable(1);else camera.layers.disable(1);
@@ -172,6 +261,7 @@ function change(){
 }
 function panel(which){
  if(running)change();
+ $('graphics').hidden=which!=='graphics';
  $('venues').hidden=which!=='venues';
  $('releases').hidden=which!=='releases';
  $('controls').hidden=which!=='controls';$('lanes').hidden=which!=='lanes';$('modal').showModal();
@@ -201,16 +291,26 @@ const notices={
  empty:'Публичных выпусков на GitHub пока нет. Текущая версия доступна для тренировок.',
  current:'Установлена последняя версия.',
  invalid:'Не удалось подтвердить целостность выпуска. Установка отменена.',
- failed:'Не удалось получить обновление. Проверьте подключение к интернету и повторите попытку.',
+ failed:'Не удалось получить обновление. Повторите попытку или скачайте установщик с GitHub и запустите его после закрытия тренажёра.',
+ launchFailed:'Windows не запустила установщик. Проверьте права на запуск и попробуйте установить вручную.',
  starting:'Запускается установка…',busy:'Идёт проверка…'
 };
 window.trainerUpdates?.progress(pct=>{
  $('download').hidden=false;$('download').value=pct;
  text('updateStatus','Загрузка обновления · '+pct+'%');
 });
+$('manualUpdate').onclick=async()=>{
+ if(!await window.trainerUpdates.openReleases().catch(()=>false)){
+  text('updateStatus','Откройте в браузере github.com/pufuna/slotcar/releases/latest и скачайте установщик для Windows.');
+ }
+};
+function updateNotice(status){
+ text('updateStatus',notices[status]);
+ $('manualUpdate').hidden=!['failed','invalid','launchFailed'].includes(status);
+}
 async function checkRelease(){
  if(busy)return;
- busy=true;$('updateAction').disabled=true;
+ busy=true;$('updateAction').disabled=true;$('manualUpdate').hidden=true;
  try{
   if(!window.trainerUpdates){
    text('updateStatus','Обновления доступны в приложении для Windows.');return;
@@ -218,15 +318,15 @@ async function checkRelease(){
   if(offer){
    text('updateStatus','Подтвердите установку в открывшемся окне.');
    const status=await window.trainerUpdates.install();
-   if(status!=='cancelled'){offer='';text('updateStatus',notices[status])}
+   if(status!=='cancelled'){offer='';updateNotice(status)}
   }else{
    text('updateStatus','Проверяем выпуски на GitHub…');
    const result=await window.trainerUpdates.check();
    if(result.status==='available')offer=result.version;
-   else text('updateStatus',notices[result.status]);
+   else updateNotice(result.status);
   }
   if(offer)text('updateStatus','Доступна версия '+offer+'. После установки приложение перезапустится.');
- }catch{offer='';text('updateStatus',notices.failed)}
+ }catch{offer='';updateNotice('failed')}
  finally{
   busy=false;$('download').hidden=true;$('updateAction').disabled=false;
   text('updateAction',offer?'Установить '+offer:'Проверить ещё раз');
@@ -248,7 +348,11 @@ window.onkeydown=e=>{
  if(e.code==='Escape'){
   if(inspect)mode(pilot);else if(paused||running)change();
  }
- if(e.code==='Space'){e.preventDefault();key=true;if(!running)change()}
+ if(e.code==='Space'){
+  e.preventDefault();
+  if(inspect){playPreview(!playing);return}
+  key=true;if(!running)change();
+ }
 };
 window.onkeyup=e=>{if(e.code==='Space')key=false};
 screen.onpointerdown=e=>{
@@ -319,17 +423,28 @@ function input(now){
  return (key||mouse)?1:response(controllerInput,sensitivity);
 }
 function render(delta){
- const pose=game.track.pose(inspect?-.24:game.s);
+ const distance=inspect?previewTravel-.24:game.s;
+ const pose=game.track.pose(distance);
+ car.setWheelTravel(inspect?previewTravel:game.s+.24+game.laps.length*game.track.length);
  const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
  const {yaw}=pose;
- car.position.set(body.x,body.y+.00035,body.z);
+ car.position.set(body.x,body.y+.0001,body.z);
  car.rotation.set(0,-body.yaw,body.pitch,'YXZ');
  target.copy(car.position);target.y+=.04;
  if(inspect){
   aim.copy(car.position);aim.y+=.014*model.scale;
   camera.fov=Math.max(26,2*Math.atan(.356/camera.aspect)*180/Math.PI);
-  const dist=.316*model.scale, azimuth=angle+yaw;
-  camera.position.set(Math.cos(azimuth)*Math.cos(pitch),Math.sin(pitch),Math.sin(azimuth)*Math.cos(pitch)).multiplyScalar(dist).add(aim);
+  const framing=(chassisView?1.14:1)*Math.max(1,Math.min(1.24,565/screen.clientHeight));
+  const dist=.316*model.scale*framing, azimuth=angle+yaw;
+  // Ease below the elevated span before the lens reaches the underpass.
+  let overhead=Infinity;
+  for(let i=0;i<course.road.length;i+=6){
+   const q=course.road[i];
+   if(q.y>body.y+.13)overhead=Math.min(overhead,Math.hypot(q.x-body.x,q.z-body.z));
+  }
+  const ceiling=T.MathUtils.lerp(.34,1.56,T.MathUtils.smoothstep(overhead,.96,1.52));
+  const elevation=T.MathUtils.clamp(pitch,(game.index===0||game.index===7) ? .24 : .13,ceiling);
+  camera.position.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(dist).add(aim);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
   camera.position.set(course.stationX+(game.index-3.5)*.51,1.02,course.station+.485);
@@ -342,6 +457,7 @@ function render(delta){
   camera.position.set(0,h,.12*h);aim.set(0,.03,.08);
  }
  camera.lookAt(aim);camera.updateProjectionMatrix();snap=false;
+ focusDistance.value=inspect?camera.position.distanceTo(aim):0;
  renderer.render(scene,camera);
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
@@ -367,7 +483,7 @@ text('best',record?fmt(record):'—');
  const msg=inspect?'':paused?'Пауза · Отпустите и нажмите газ или Esc':game.out?'Сход · '+game.offs:running&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
  $('message').hidden=!msg;text('message',msg);
 }
-let changed=true;
+let changed=true,fpsTime=0,frames=0;
 let when=performance.now(),acc=0;
 function frame(now){
  const delta=Math.min(.25,Math.max(0,(now-when)/1000));when=now;
@@ -384,7 +500,21 @@ function frame(now){
  }
  engine(game,running,gas,volume/100);
  hud(gas);
- if(snap||running||changed)render(delta);
+ const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
+ if(preview){
+  previewTravel+=.12*delta;
+  $('previewPosition').value=1000*(previewTravel%game.track.length)/game.track.length;
+ }
+ const showFPS=$('fpsToggle').checked&&(running||preview);
+ $('fps').hidden=!showFPS;
+ if(showFPS){
+  if(!fpsTime){fpsTime=now;text('fps','… FPS')}
+  else frames++;
+  if(now-fpsTime>=800){
+   text('fps',Math.round(frames*1000/(now-fpsTime))+' FPS');frames=0;fpsTime=now;
+  }
+ }else frames=fpsTime=0;
+ if(snap||running||changed||preview)render(delta);
  changed=running;requestAnimationFrame(frame);
 }
 reset(Number(localStorage.lane??4));mode(pilot);requestAnimationFrame(frame);

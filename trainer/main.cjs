@@ -35,6 +35,11 @@ let busy=false,offer=null;
 function trusted(event){
  return win&&!win.isDestroyed()&&event.sender===win.webContents&&event.senderFrame===win.webContents.mainFrame;
 }
+ipcMain.handle('trainer:releases',async event=>{
+ if(!trusted(event)||busy)return false;
+ await require('electron').shell.openExternal('https://github.com/pufuna/slotcar/releases/latest');
+ return true;
+});
 ipcMain.handle('trainer:check',async event=>{
  if(!trusted(event)||busy)return {status:'busy'};
  busy=true;offer=null;
@@ -66,6 +71,6 @@ ipcMain.handle('trainer:install',async event=>{
   child.unref();offer=null;app.quit();return 'starting';
  }catch(err){
   if(installer)await fs.unlink(installer).catch(()=>{});
-  return err.message==='integrity'?'invalid':'failed';
+  return installer?'launchFailed':err.message==='integrity'?'invalid':'failed';
  }finally{busy=false}
 });
