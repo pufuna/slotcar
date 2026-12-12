@@ -1,3 +1,4 @@
+import {drives} from './drive.js';
 import {grainFinish} from './materials.js';
 import {detailLevel} from './light.js';
 import * as T from 'three';
@@ -5,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const tau=2*Math.PI;
 export const rearX=-51;
-export const rearRadius=id=>id==='es32'?9.4:8.65;
+export const rearRadius=id=>drives[id].radius;
 
 // Screen-printed front wheels on the developed side panels of the closed shells.
 // The jacket reaches the sill here, so no axle or opening is needed.
@@ -95,9 +96,12 @@ function axle(car,x,r,width,edge,front){
 
 export function fitWheels(car,id){
  const wheels=id==='f132'?
-  [axle(car,-44,8.3,15.8,33,false),axle(car,43,7.6,5.5,33,true)]:
+  [axle(car,-44,rearRadius(id),15.8,33,false),axle(car,43,7.6,5.5,33,true)]:
   [axle(car,rearX,rearRadius(id),19.8,39.7,false)];
- car.setWheelTravel=metres=>{
-  for(const wheel of wheels)wheel.rotation.z=-(metres/wheel.userData.radius)%tau;
+ car.setWheelTravel=(driven,rolling=driven)=>{
+  for(const wheel of wheels){
+   const distance=wheel===wheels[0]?driven:rolling;
+   wheel.rotation.z=-(distance/wheel.userData.radius)%tau;
+  }
  };
 }

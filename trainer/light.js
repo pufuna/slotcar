@@ -1,3 +1,4 @@
+import {reflection} from './reflection.js';
 import {grainMap} from './materials.js';
 import * as T from 'three';
 // The ceiling grid and window rectangles match the meshes in room.js.
@@ -47,6 +48,7 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
 }
 `;
 // Shared by varnish, glazing, track and floor in the current room.
+export const modelExposure={value:1};
 export const detailLevel={value:2},focusDistance={value:0};
 const hallScale={value:new T.Vector2(1,1)},glazing={value:0};
 export function roomUniforms(shader){
@@ -63,6 +65,24 @@ export function light(material,name,refresh,course,sx,sz){
  const prefix=course.id==='ufa'?'':course.id+'-';
  const ready={value:false};
  const tex=new T.TextureLoader().load('maps/'+prefix+name+'.png',()=>{
+  if(name==='road'){
+   const {width,height}=tex.image;
+   const canvas=document.createElement('canvas');
+   canvas.width=width;canvas.height=height;
+   const ctx=canvas.getContext('2d');
+   ctx.drawImage(tex.image,0,0);
+   const pixels=ctx.getImageData(0,0,width,height).data;
+   const sample=(x,y)=>pixels[4*((y+height)%height*width+x)+1];
+   // Read the same irradiance strip as the road. Smooth out individual
+   // fasteners and sample the matching lane rather than the upper deck.
+   course.exposure=(index,u)=>{
+    const x=Math.floor(width*(.5+(index-3.5)/9)),row=u*height;
+    const y=Math.floor(row),t=row-y;
+    let value=0;
+    for(let i=-2;i<=2;i++)value+=sample(x,y+i)*(1-t)+sample(x,y+i+1)*t;
+    return T.MathUtils.clamp(value/(5*88),.32,1.14);
+   };
+  }
   ready.value=true;refresh();
  });
  material.userData.lightMapTexture=tex;
@@ -79,12 +99,18 @@ export function light(material,name,refresh,course,sx,sz){
   P=(modelMatrix*vec4(position,1.)).xyz;
   uv2map=uv;`);
   shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap; uniform bool mapReady;\n'+specular+shader.fragmentShader;
-  if(road)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+  if(road){
+   Object.assign(shader.uniforms,reflection);
+   shader.fragmentShader=`uniform sampler2D modelImage;
+    uniform mat4 reflectionMatrix;
+    uniform vec3 footprint;
+   `+shader.fragmentShader.replace('#include <map_fragment>',`
    // Bias the distant surface mip level before the inspection lens pass.
    float focus=focusDistance>0. && detailLevel>1.5 ?
     smoothstep(.28,1.35,abs(vViewPosition.z/focusDistance-1.)) : 0.;
    diffuseColor*=texture2D(map,vMapUv,focus*3.4);
   `);
+  }
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 bakedUV=${position.replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')};
     vec3 incoming=vec3(.69);
@@ -141,6 +167,16 @@ export function light(material,name,refresh,course,sx,sz){
      vec3 gloss=hallReflection(P,reflect(ray,n),.15);
      bounce=mix(bounce,gloss,close*.82);
      float shine=1.-.74*dirt;
+     if(focusDistance>0. && distance(P,footprint)<.33){
+      vec4 clip=reflectionMatrix*vec4(P,1.);
+      vec2 uv=clip.xy/clip.w*.5+.5;
+      float fade=1.-smoothstep(.44,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
+      fade*=1.-smoothstep(.11,.32,distance(P,footprint));
+      float blur=mix(3.9,1.3,braid)+dirt*.8;
+      vec4 mirror=textureLod(modelImage,uv+(worn.rg-.5)*.006,blur);
+      float strength=fade*(.085+.49*fresnel+.15*braid)*shine;
+      outgoingLight+=(mirror.rgb-outgoingLight*mirror.a)*strength;
+     }
      outgoingLight+=bounce*(.058+.41*fresnel)*shine*close*(1.-focus)*(.74+.52*worn.g);
      ${course.id==='orsk'?`
       outgoingLight+=bounce*(.06+.6*fresnel)*(.75+.4*scuff.r);

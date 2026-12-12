@@ -90,7 +90,7 @@ test('Class body envelopes in mm including stock wheels, excluding ground shadow
    car.updateMatrixWorld();
    const box=new Box3();
    for(const mesh of car.children){
-    if(mesh.name!=='shadow')box.expandByObject(mesh,true);
+    if(mesh.name!=='shadow'&&mesh.name!=='frame-contact')box.expandByObject(mesh,true);
    }
    const size=box.getSize(new Vector3()).multiplyScalar(1000);
    const [width,height]=limits[id];
@@ -360,19 +360,19 @@ test('All classes accept eight finishes and fall back to their own default',()=>
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:7,kuznetsk:6,umelets:6,ufa:4,anaconda:5}[id];
+  const revision={orsk:7,kuznetsk:7,umelets:7,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
 test('Kuznetsk has one uninterrupted lower straight through the bridge',()=>{
  const c=circuit('kuznetsk');
- const lower=c.road.filter(p=>p.y===0&&p.x>=-5.7&&p.x<=-.8&&p.z<0&&p.z>-1.2);
+ const lower=c.road.filter(p=>p.y===-.21&&p.x>=-5.7&&p.x<=-.8&&p.z<0&&p.z>-1.2);
  assert.ok(lower.length>4.8*count/c.length);
  for(const p of lower){
   assert.ok(Math.abs(p.z-lower[0].z)<.00001);
   assert.ok(p.nz<-.99999);
  }
- assert.ok(c.road.some(p=>p.y>.2&&Math.abs(p.z-lower[0].z)<.02&&p.x>-5.7&&p.x<-.8));
+ assert.ok(c.road.some(p=>p.y===0&&Math.abs(p.z-lower[0].z)<.02&&p.x>-5.7&&p.x<-.8));
 });
 
 test('Rear wheels turn by rolling distance and only Formula has a physical front axle',()=>{
@@ -458,12 +458,12 @@ test('Body pins are on the sill and removing the shell exposes a rotating transm
    const pins=car.getObjectByName('sill-pins');
    const {min,max}=new Box3().setFromObject(pins);
    assert.ok(min.y>.001&&max.y<.0041&&min.z<-.025&&max.z>.025);
-   assert.ok(!car.getObjectByName('chassis'));
+   assert.ok(car.getObjectByName('chassis').visible);
    car.showChassis(true);car.setWheelTravel(.045);
    const gear=car.getObjectByName('driven-gear');
    assert.ok(!pins.visible&&gear.rotation.z!==0);
    assert.equal(gear.rotation.z,car.getObjectByName('rear-wheels').rotation.z);
-   car.showChassis(false);assert.ok(pins.visible&&!car.getObjectByName('chassis').visible);
+   car.showChassis(false);assert.ok(pins.visible&&car.getObjectByName('chassis').visible);
    car.showChassis(true);assert.equal(car.getObjectByName('driven-gear'),gear);
   }
  }finally{delete globalThis.document}
@@ -513,4 +513,101 @@ test('The inspection lens follows the viewport and stays off in training and lig
  assert.equal(pass.colour.value.image.width,w);
  optics.draw(scene,camera,0,0);
  assert.equal(pass.depth.value,null);assert.equal(pass.colour.value,null);
+});
+
+test('Anaconda and Kuznetsk upper turns stay level and all eight approaches have gentle grades',()=>{
+ for(const id of ['anaconda','kuznetsk']){
+  const c=circuit(id);
+  const [a,b]=id==='kuznetsk'?[32.45,39.3]:[34.85,43.5];
+  for(let n=Math.ceil(a*count/c.length);n<b*count/c.length;n++)
+   assert.equal(Math.abs(c.road[n].y),0);
+  for(let i=0;i<8;i++){
+   const path=lane(i,c);
+   for(let j=0;j<count;j++){
+    const s=path.length*j/count;
+    assert.ok(Math.abs(path.pose(s).slope)<.07,id+' slope on lane '+i);
+   }
+  }
+ }
+});
+
+test('Baked light follows each lane on both decks, including reverse travel',()=>{
+ for(const {id} of venues)for(let i=0;i<8;i++){
+  const c=circuit(id),path=lane(i,c);
+  for(let j=-20;j<160;j++){
+   const s=path.length*j/135,u=path.roadUV(s);
+   assert.ok(u>=0&&u<1);
+   const p=edge(Math.round(u*count),(i-3.5)*.12,0,c.road);
+   assert.ok(new Vector3(...path.at(s)).distanceTo(new Vector3(...p))<.024,id);
+  }
+ }
+});
+
+test('Umelets first S uses two shallow arcs even on the two inside lanes',()=>{
+ for(let i=0;i<8;i++){
+  const path=lane(i,circuit('umelets'));
+  const k=[];
+  for(let s=0;s<4;s+=.01)k.push(path.pose(s).k);
+  assert.ok(Math.max(...k)>.47&&Math.min(...k)<-.47);
+  assert.ok(k.every(x=>Math.abs(x)<1.17));
+ }
+});
+
+import {drives} from './drive.js';
+import {Raycaster} from 'three';
+test('The assembled cars have an open sight line to the transmission and rotating teeth',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   const {ratio,hzPerMetre,pinion}=drives[id];
+   const wheels=car.getObjectByName('rear-wheels');
+   const gear=car.getObjectByName('driven-gear');
+   const drive=car.getObjectByName('drive-pinion');
+   assert.ok(gear.parent.visible&&drive.parent.visible);
+   const radians=.6;
+   car.setWheelTravel(wheels.userData.radius*radians);
+   assert.ok(Math.abs(gear.rotation.z+radians)<1e-6);
+   assert.ok(Math.abs(drive.rotation.z-radians*ratio)<1e-6);
+   assert.ok(Math.abs(hzPerMetre*2*Math.PI*wheels.userData.radius-ratio)<1e-6);
+   const pose={p:[0,0,0],yaw:0};
+   const state=soundState(id,0,1,0,pose,3,2,0,6);
+   assert.equal(state.tooth,pinion);assert.ok(Math.abs(state.base-6*hzPerMetre)<1e-6);
+   car.updateMatrixWorld(true);
+   if(id==='f132'){
+    const front=car.getObjectByName('front-wheels');
+    car.setWheelTravel(.003,0);
+    assert.ok(wheels.rotation.z!==0&&front.rotation.z===0);
+   }
+   const visible=new Set();
+   for(const y of [11,7,13,5])for(let z=20;z>=-13;z-=.5){
+    if(visible.has('teeth')&&visible.has('motor'))break;
+    const hits=new Raycaster(new Vector3(-.12,y*car.scale.y,z*car.scale.z),new Vector3(1,0,0))
+     .intersectObject(car,true);
+    if(hits.length)visible.add(hits[0].object.name);
+   }
+   assert.ok(visible.has('teeth'),id+' visible driven gear');
+   assert.ok(visible.has('motor'),id+' visible motor');
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Formula launch, combined lateral load and wheel coast after release',()=>{
+ const car=classes.find(c=>c.id==='f132');
+ const s=new Session(4,car,circuit('kuznetsk'));
+ for(let i=0;i<29;i++)s.tick(1);
+ const travel=s.s+.24;
+ assert.ok(travel>.18&&travel<.27);
+ assert.ok(s.wheelTravel>travel);
+ const bend=new Session(4,car),straight=new Session(4,car);
+ bend.v=straight.v=5;bend.slide=.9;
+ straight.tick(1);bend.tick(1);
+ assert.ok(bend.v<straight.v);
+ for(let i=0;i<2000&&!s.out;i++)s.tick(1);
+ assert.ok(s.out);
+ const at=s.s,initial=s.wheelTravel;
+ for(let i=0;i<120;i++)s.tick(1);
+ assert.ok(s.wheelTravel>initial);
+ assert.equal(s.s,at);assert.equal(s.wheelSpeed,0);
 });

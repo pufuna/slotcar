@@ -118,7 +118,7 @@ export function hall(scene,refresh,course=circuit()){
  for(let i=0;i<stands;i++){
   const p=road[Math.floor(i*count/stands)];
   // Leave the entire lower crossing clear of the upper span's trestles.
-  if(p.y>.08&&road.some(q=>q.y<p.y-.07&&Math.hypot(p.x-q.x,p.z-q.z)<1.17))continue;
+  if((p.y>.08||course.underpass)&&road.some(q=>q.y<p.y-.07&&Math.hypot(p.x-q.x,p.z-q.z)<1.17))continue;
   const rot=Math.atan2(-p.nz,p.nx);
   box(p.x,p.y-.122,p.z,.97,.072,.07,rail,rot);
   // Plywood hourglass trestles under each span, visible from the drivers’ straight.

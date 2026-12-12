@@ -1,17 +1,19 @@
+import {drives} from './drive.js';
 // Motor harmonics, brush/gear noise and wheel contact synthesized locally.
-// Effective pitch per m/s, pinion harmonic, brush noise and high frequency gain.
+// Brush noise and high frequency gain. Motor and mesh frequencies follow the gearing.
 // These are listening presets. The reports contain several cars and narration.
 const voices={
- es24:[94,8,.70,1.05],es32:[103,7,.63,.94],prod24:[71,9,.89,.73],
- prod32:[83,8,.8,.69],f132:[87,8,.82,.83]
+ es24:[.70,1.05],es32:[.63,.94],prod24:[.89,.73],
+ prod32:[.8,.69],f132:[.82,.83]
 };
-export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0){
- const [pitch,tooth,brush,brightness]=voices[id];
+export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed){
+ const [brush,brightness]=voices[id];
+ const {hzPerMetre:pitch,pinion:tooth}=drives[id];
  const {p,yaw}=pose;
  const dx=p[0]-stationX-(index-3.5)*.51,dz=p[2]-station-.485;
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
- const base=Math.max(24,pitch*speed*343/(343+radial));
+ const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
  return {base,tooth,brush,brightness,distance,pan:.84*dx/distance,
   level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
@@ -42,11 +44,12 @@ export function audioGraph(c){
   else node.start();
   node.connect(amp).connect(bus);
   return (f,g,t)=>{
-   node.frequency.setTargetAtTime(Math.min(f,11000),t,.014);
+   node.frequency.setTargetAtTime(Math.min(f,11000,c.sampleRate*.45),t,.014);
    amp.gain.setTargetAtTime(g,t,.012);
   };
  }
  const shaft=voice('triangle'),whine=voice('sine'),pair=voice('sine'),gear=voice('sine');
+ const scrub=voice('bandpass',2.4),caseRing=voice('bandpass',6);
  const air=voice('bandpass',1.25),mesh=voice('bandpass',4),rail=voice('bandpass',1.65);
  let hits=0,wasOut=false,joint=null,lastClick=-1;
  function click(t,strength,pitch){
@@ -61,23 +64,30 @@ export function audioGraph(c){
   if(!running){
    bus.gain.setTargetAtTime(0,t,.009);joint=null;wasOut=!!game.out;return;
   }
-  const v=game.v;
+  const v=game.loose?Math.hypot(game.loose.vx,game.loose.vz):game.v;
+  const roll=game.wheelSpeed??v;
+  const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
   const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,gas,game.slide,game.track.pose(game.s),game.index,game.course.station,game.course.stationX);
+    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll);
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);
   hits=impacts;
   wasOut=!!game.out;
-  const nextJoint=Math.floor(game.s/1.82);
-  if(joint!==null&&nextJoint!==joint&&v>1&&t-lastClick>.065){
+  const nextJoint=game.out?null:Math.floor(game.s/1.82);
+  if(nextJoint!==null&&joint!==null&&nextJoint!==joint&&v>1&&t-lastClick>.065){
    click(t,.065*level*hiss,2300);lastClick=t;
   }
   joint=nextJoint;
   const f=base*(1+.004*Math.sin(91*t)+.002*Math.sin(159*t));
-  shaft(f,.051*load,t);whine(1.998*f,.036*load,t);
+  // Tooth contact, three commutations per rotor turn and broad chassis
+  // resonance. The sliding tyre continues to scrub after loss of power.
+  const slip=Math.min(1,Math.abs(game.drift)*6+Math.abs(roll-v)*.5+(game.out?.6:0));
+  scrub(1050+90*v,.31*hiss*slip,t);
+  caseRing(2850+Math.min(2600,1.5*f),.22*hiss*brightness*(.42+.58*load),t);
+  shaft(f,.034*load,t);whine(1.998*f,.03*load,t);
   pair(3*f,.047*load*brightness,t);
-  gear(tooth*f,.012*load*brightness,t);
+  gear(tooth*f,.017*load*brightness*Math.min(1,10500/(tooth*f)),t);
   mesh(3.1*f+310,.29*load*brush,t);
   air(1750+v*310,.26*hiss*brush,t);
   rail(370+v*80,.27*hiss,t);

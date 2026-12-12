@@ -166,3 +166,5 @@ footer{height:84px}
 #garage #chassis[aria-pressed=true]{background:#943629}
 @media(max-width:1490px){#display span{display:none}#display{padding:0 9px}}
 @media(max-width:1130px){#display,#updates{margin-left:-4px}#garage button{padding:0 11px}}
+
+@media(max-width:980px){#garage button{padding:0 7px;font-size:12px}}

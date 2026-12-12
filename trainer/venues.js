@@ -22,10 +22,17 @@ function umeletsLoop(){
  // Two gentle arcs lead out of the underpass directly into the hairpin.
  const mid=-6.32,dx=(-2.95-mid)/2,dz=.195;
  const r=(dx*dx+dz*dz)/(2*dz),turn=2*Math.atan2(dz,dx),q=Math.PI/2;
- const exit=Math.atan2(.87,.46)-Math.PI/2;
+ // Carry the hairpin tangent through a shallow S to the pilot straight.
+ // Solve the exit angle from the lateral offset so both arcs meet directly.
+ const a=.24,bend=1.38;
+ const b=Math.acos(1-(2.32-1.92+(1.5+bend)*(1-Math.cos(a)))/(2*bend));
+ const x=mid+(1.5+bend)*Math.sin(a),z=.42+(1.5+bend)*Math.cos(a);
+ const end=x+2*bend*Math.sin(b);
  return [...arc(-2.95,-.69-r,r,q,q+turn),
   ...arc(mid,-1.08+r,r,-q+turn,-q).slice(1),
-  ...arc(mid,.42,1.5,-q,-3*q+exit).slice(1)];
+  ...arc(mid,.42,1.5,-q,-3*q-a).slice(1),
+  ...arc(x,z,bend,-q-a,-q+b).slice(1),
+  ...arc(end,2.32-bend,bend,q+b,q).slice(1)];
 }
 export const venues=[
  {id:'ufa',city:'Уфа',name:'Станция юных техников',length:36.5,address:'Бакалинская, 64',
@@ -35,7 +42,7 @@ export const venues=[
   // 2012 Cup. The return under the bridge leaves the outer bulb on
   // a shallow diagonal. The opposite end flares out by the windows.
   // The start/finish is near the hairpin, independently of the driver bank.
-  over:0,stationX:-1.35,points:[[-5.75,2.4],[3.18,2.4,1.09],[3.18,.74,1.09],
+  stationX:-1.35,points:[[-5.75,2.4],[3.18,2.4,1.09],[3.18,.74,1.09],
    [1.48,-.54,.88],[1.48,-1.89,.69],[3.49,-1.42,3.8],[4.3,-1.09,.70],
    [4.87,-1.30,1.04],[6.48,-1.30,1.01],[6.48,.84,1.07],[4.85,.78,1.1],
    [3.07,.54,1.6],[-.52,.54,.99],
@@ -49,7 +56,7 @@ export const venues=[
   // View from the gym entrance: the pilot straight is on the right.
   // Two lobes near the entrance, diagonal bend at the far end, then
   // the transverse S on the bridge over the inner return.
-  over:1,stationX:1.55,points:[[3.9,3.06],[8.42,3.06,1.15],[8.42,1.25,.86],
+  underpass:[9,20,23,34.8],stationX:1.55,points:[[3.9,3.06],[8.42,3.06,1.15],[8.42,1.25,.86],
    [7.05,.26,.81],[7.05,-.72,.79],[8.21,-1.36,.74],[8.21,-3.12,.93],
    [6.32,-3.12,1.5],[3.55,1.12,.93],[2.06,1.12,.76],[2.06,-.53,1.04],
    [-.64,-1.18,1.55],[-3.63,-1.48,1.7],[-4.87,-1.06,1.32],[-7.73,-1.06,1.04],
@@ -62,7 +69,7 @@ export const venues=[
   // The straight along the windows ends in an S into the large hairpin.
   // The lower run from the columns stays straight all the way under
   // the bridge. The upper span bends towards the pilot straight.
-  over:1,stationX:.32,points:[[-1.85,2.21],[3.12,2.21,.88],[4.1,1.37,.91],
+  underpass:[10,20.8,26,32.4],stationX:.32,points:[[-1.85,2.21],[3.12,2.21,.88],[4.1,1.37,.91],
    [5.06,1.91,1.01],[6.39,1.91,.96],[6.39,-.23,.94],
    [1.64,.77,1.05],[1.64,-2.38,.88],[-.12,-2.38,.69],
    [-.12,-.86,.74],[-6.92,-.86,.92],[-6.92,-2.7,.92],
@@ -72,12 +79,12 @@ export const venues=[
   rail:0xb8a684,surface:'#ede3c1',wall:0xa37e60,floor:'#854d32',sign:'ЦДТ «УМЕЛЕЦ»',
   // The lower return continues under the central loop to a broad
   // semicircle. The gallery end folds back into a short S.
-  over:0,stationX:-.9,points:[[-2.15,2.32],[3.84,2.32,1.14],[3.84,.34,1.3],
+  stationX:-.9,points:[[-2.15,2.32],[3.84,2.32,1.14],[3.84,.34,1.3],
    [5.07,-.49,1.62],[6.36,-.6,.68],[6.36,-2.08,.72],
    [4.93,-2.08,.79],[3.87,-1.16,.71],[2.57,-2.36,.77],
    [1.71,-2.25,.88],[.46,.63,.94],[-3.07,.63,1.435],
    [-3.07,-2.24,1.435],[-.51,-2.24,.775],[-.51,-.69,.775],
-   ...umeletsLoop(),[-4.8,.42+1.5*Math.hypot(.87,.46)/.87-1.52*.46/.87,.65],[-4.30,2.32,.66]]}
+   ...umeletsLoop()]}
 ];
 
 // Circular fillets have a common tangent with the connecting straights.

@@ -11,6 +11,7 @@ export class Session{
   this.course=course;
   this.track=lane(index,course);
   this.loose=null;
+  this.rollTravel=this.wheelTravel=this.wheelSpeed=0;
   this.s=-.24;
   this.clock=this.v=this.overload=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
   this.laps=[];this.started=false;
@@ -20,14 +21,35 @@ export class Session{
   this.clock+=dt;
   if(this.out>0){
    this.out=Math.max(0,this.out-dt);
-   if(this.out)coast(this,dt);else this.loose=null;
+   if(this.out){
+    coast(this,dt);
+    // Loss of power and chassis drag spin down the rear axle, even though
+    // race distance is frozen until the car is put back in its slot.
+    const {vx,vz,yaw}=this.loose;
+    const rolling=Math.abs(vx*Math.cos(yaw)+vz*Math.sin(yaw));
+    this.rollTravel+=rolling*dt;
+    this.wheelSpeed=Math.min(rolling,this.wheelSpeed*Math.exp(-dt*5));
+    this.wheelTravel+=this.wheelSpeed*dt;
+   }else{this.loose=null;this.wheelSpeed=0}
    return;
   }
   const pose=this.track.pose(this.s),{k,slope}=pose;
   const {power,emf,braking}=this.car;
-  const drive=throttle>0?(power*throttle-emf*this.v)/(1+.085*choke):-this.v*(.35+brake*braking);
+  const demand=throttle>0?(power*throttle-emf*this.v)/(1+.085*choke):-this.v*(.35+brake*braking);
+  // Share the contact patch between lateral force and axle torque.
+  // The slot guide carries part of the lateral load. At low speed the
+  // launch is limited by the sponge tyres before motor back EMF takes over.
+  const available=traction(this.car,this.v);
+  const corner=Math.min(.92,Math.abs(this.slide)*.84);
+  const limit=available*(.51+.29*Math.min(1,this.v/6))*Math.sqrt(1-corner*corner);
+  const drive=Math.max(-limit,Math.min(limit,demand));
+  const spin=Math.min(1.8,Math.max(0,demand-drive)*.092);
+  const previous=this.v,previousWheel=this.wheelSpeed;
   this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-9.81*slope)*dt);
-  const load=this.v*this.v*k/traction(this.car,this.v);
+  this.wheelSpeed=this.v+spin*(1-Math.exp(-this.v*3));
+  this.wheelTravel+=(this.wheelSpeed+previousWheel)*.5*dt;
+  const longitudinal=drive/available;
+  const load=this.v*this.v*k/(traction(this.car,this.v)*Math.sqrt(1-.48*longitudinal**2));
   // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
   const rate=Math.abs(load)>Math.abs(this.slide)?25:38;
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
@@ -40,7 +62,8 @@ export class Session{
    this.loose=releaseGuide(this,pose);
    this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }
-  this.s+=this.v*dt;
+  const advance=(previous+this.v)*.5*dt;
+  this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){
    this.started=true;this.lapStart=this.clock-this.s/this.v;this.valid=true;
   }

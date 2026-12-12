@@ -1,5 +1,6 @@
+import {drives} from './drive.js';
 import * as T from 'three';
-import {roomUniforms,specular} from './light.js';
+import {roomUniforms,specular,modelExposure} from './light.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
@@ -8,14 +9,18 @@ const mounts=formula=>formula?{xs:[-25,15],edge:25.7,y:3.1}:{xs:[-30,31],edge:40
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
-  roomUniforms(shader);
-  shader.fragmentShader=specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  roomUniforms(shader);shader.uniforms.modelExposure=modelExposure;
+  shader.fragmentShader='uniform float modelExposure;'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
    if(detailLevel>1.5){
     vec3 n=inverseTransformDirection(normal,viewMatrix);
     vec3 v=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
     vec3 shine=hallReflection(cameraPosition-v*length(vViewPosition),reflect(-v,n),roughness*.46);
-    outgoingLight+=shine*metalness*diffuseColor.rgb;
+    vec3 brushed=texture2D(grainMap,vec2(vViewPosition.x*2.,vViewPosition.y*30.)).rgb;
+    float band=pow(abs(sin(6.*reflect(-v,n).y+.5)),12.);
+    outgoingLight*=.69+.34*brushed.g;
+    outgoingLight+=(shine*.74+band*.53)*metalness*diffuseColor.rgb;
    }
+   outgoingLight*=modelExposure;
    #include <opaque_fragment>`);
  };
  return material;
@@ -36,15 +41,15 @@ export function fitMounts(car,id){
   pins.push(new T.SphereGeometry(.92,16,10).scale(1,1,.54).translate(x,y,s*edge));
  }
  part(car,'sill-pins',mergeGeometries(pins),metal(0xece7df));
- // Keep the inspection assembly out of the training scene until requested.
+ // The drivetrain is also visible through the open tail during a lap.
  const body=car.children.filter(m=>!['rear-axle','front-axle','shadow'].includes(m.name));
- let frame;
+ assembly(car,id);
  car.showChassis=visible=>{
-  if(visible&&!frame)frame=assembly(car,id);
-  if(frame)frame.visible=visible;
+  car.getObjectByName('frame-contact').visible=visible;
   car.getObjectByName('shadow').visible=!visible;
   for(const m of body)m.visible=!visible;
  };
+ car.showChassis(false);
 }
 function assembly(car,id){
  const f=id==='f132',prod=id.startsWith('prod');
@@ -97,19 +102,37 @@ function assembly(car,id){
  if(f)add(steel,rod(.94,59),43,7.6,0);
  add(steel,rod(1.03,f?56:64),rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
+ const {pinion:count,spur,ratio}=drives[id];
  const gear=new T.Group();gear.name='driven-gear';frame.add(gear);
  gear.position.set(rear.x,rear.y,f?2.45:17.95);
  gear.scale.x=car.scale.y/car.scale.x;
- const teeth=[rod(f?6.55:6.16,1.32)];
- for(let i=0;i<32;i++)teeth.push(new T.BoxGeometry(f?1.32:.83,.66,f?1.24:1.75)
-  .translate(f?5.88:6.25,0,f?-.95:0).rotateZ(tau*i/32));
+ const rim=f?6.55:6.16;
+ // Turn a recessed web and boss, leaving the axle ends and bearings exposed.
+ const teeth=[rod(rim,.52),rod(3.2,1.65)];
+ for(const side of [-1,1]){
+  teeth.push(new T.TorusGeometry(rim-.52,.55,8,64).translate(0,0,.32*side));
+  for(let i=0;i<6;i++)teeth.push(new T.BoxGeometry(3,.55,.44)
+   .translate(4.21,0,side*.44).rotateZ(tau*i/6));
+ }
+ for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(f?1.32:.83,18.3/spur,f?1.24:1.75)
+  .translate(f?5.88:6.25,0,f?-.95:0).rotateZ(tau*i/spur));
  part(gear,'teeth',mergeGeometries(teeth),drive);
  part(gear,'collar',rod(2.54,3.3),steel);
+ part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,-1.02),ink);
+ for(const side of [-1,1]){
+  const z=side*(f?13:15);
+  for(const radius of [1.73,2.65])add(steel,new T.TorusGeometry(radius,.16,8,28),rear.x,rear.y,z+side*2);
+  // Solder fillet, formed axle bracket and two removable spacers.
+  box(titanium,rear.x-2,3,z,3.4,2.4,2.1);
+  add(brass,rod(1.71,1.4),rear.x,rear.y,side*(f?16:12));
+ }
  // Motor can, end bell, commutator and meshing pinion.
- const shaft=new T.Group();frame.add(shaft);
+ const shaft=new T.Group();shaft.name='motor-assembly';frame.add(shaft);
  const stretch=car.scale.y/car.scale.x;
  shaft.scale.x=stretch;
- shaft.position.set(f?-25:rear.x+5.67+8.1*stretch,rear.y,f?0:1);
+ const pitchRadius=(f?5.88:6.25)/ratio;
+ const centre=6.25+pitchRadius;
+ shaft.position.set(f?-25:rear.x+5.67+centre*stretch,rear.y,f?0:1);
  shaft.rotation.y=f?-Math.PI/2:-.33;
  function can(m,r,w,z){
   part(shaft,'motor',rod(r,w).translate(0,0,z),m);
@@ -120,9 +143,31 @@ function assembly(car,id){
   part(shaft,'brush',new T.BoxGeometry(4,4,3.3).translate(s*5,1,-11.5),brass);
   for(let j=0;j<3;j++)part(shaft,'vent',new T.BoxGeometry(2.4,.74,2.6).translate(s*2.8,5.95,j*4-4),ink);
  }
- const pinion=new T.Group();pinion.position.z=f?13.5:17.5;shaft.add(pinion);
- const cogs=[rod(1.57,2.8)];
- for(let i=0;i<9;i++)cogs.push(new T.BoxGeometry(.61,.5,2.83).translate(1.65,0,0).rotateZ(i*tau/9));
+ // The endbell wraps around the commutator. Visible through the rear cut.
+ for(const z of [-8.35,7.92])part(shaft,'end-ring',new T.TorusGeometry(6.51,.22,8,48).translate(0,0,z),titanium);
+ for(let i=0;i<6;i++){
+  const t=i*tau/6;
+  part(shaft,'winding',new T.TorusGeometry(1.35,.27,6,16).scale(1,1.16,1)
+   .translate(3.65,0,-8.92).rotateZ(t),copper);
+  part(shaft,'slot',new T.BoxGeometry(.4,2.5,6.6).translate(6.42,0,-1).rotateZ(t),ink);
+ }
+ for(const side of [-1,1]){
+  part(shaft,'terminal',new T.BoxGeometry(2.4,2.8,4).translate(5.5*side,2,-13),copper);
+  const coil=new T.CatmullRomCurve3(Array.from({length:61},(_,i)=>
+   new T.Vector3((6.4+.84*Math.cos(tau*i/12))*side,1+.84*Math.sin(tau*i/12),-13+i*.058)));
+  part(shaft,'spring',new T.TubeGeometry(coil,60,.13,6,false),steel);
+ }
+ // Batch stationary parts in motor coordinates, leaving the pinion free.
+ const motorParts=new Map();
+ for(const child of shaft.children){
+  if(!motorParts.has(child.material))motorParts.set(child.material,[]);
+  motorParts.get(child.material).push(child.geometry);
+ }
+ shaft.clear();
+ for(const [m,geos] of motorParts)part(shaft,'motor',mergeGeometries(geos),m);
+ const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=f?13.5:17.5;shaft.add(pinion);
+ const cogs=[rod(pitchRadius-.17,2.8)];
+ for(let i=0;i<count;i++)cogs.push(new T.BoxGeometry(.68,18.3/spur,2.83).translate(pitchRadius,0,0).rotateZ(i*tau/count));
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
  const guide=f?56:69;
@@ -132,7 +177,7 @@ function assembly(car,id){
  for(const s of [-1,1]){
   box(copper,guide+1,3.48,s*5,12,.54,3.6);
   for(let j=0;j<9;j++)box(brass,guide-4+j,3.82,s*5,.35,.19,3.6);
-  const end=new T.Vector3(s*5,2,-11.5).applyEuler(shaft.rotation).add(shaft.position);
+  const end=new T.Vector3(s*5.5*stretch,2,-13).applyEuler(shaft.rotation).add(shaft.position);
   const wire=new T.CatmullRomCurve3([end,new T.Vector3(f?-5:-19,6,s*(f?8:12)),
    new T.Vector3(17,4.2,s*5),new T.Vector3(guide-13,6.7,s*7),new T.Vector3(guide,4,s*5)]);
   add(s>0?metal(0xde231a,.1):ink,new T.TubeGeometry(wire,50,.87,10,false),0,0,0);
@@ -154,16 +199,15 @@ function assembly(car,id){
  ctx.fillRect(rear.x-1,-15,21,30);
  ctx.fillRect(nose-6,-edge,6,edge*2);
  ctx.fillRect(guide-7,-7,14,14);
- const shade=part(frame,'frame-contact',new T.PlaneGeometry(200,110),
+ const shade=part(car,'frame-contact',new T.PlaneGeometry(200,110),
   new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,opacity:.66}));
  shade.rotation.x=-Math.PI/2;shade.position.y=.12;
  const rotor=car.getObjectByName('rear-wheels');
  const move=car.setWheelTravel;
- car.setWheelTravel=distance=>{
-  move(distance);
-  if(!frame.visible)return;
+ car.setWheelTravel=(distance,roll)=>{
+  move(distance,roll);
   gear.rotation.z=rotor.rotation.z;
-  pinion.rotation.z=distance/rotor.userData.radius*32/9%tau;
+  pinion.rotation.z=distance/rotor.userData.radius*ratio%tau;
  };
  return frame;
 }

@@ -1,7 +1,8 @@
+import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
 import {profiles,qualityFor,pixelScale,configureScene} from './graphics.js';
-import {detailLevel,focusDistance} from './light.js';
+import {detailLevel,focusDistance,modelExposure} from './light.js';
 import {follow} from './sight.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
@@ -29,7 +30,7 @@ function createRenderer(){
  }
 }
 const renderer=createRenderer();
-const optics=makeOptics(renderer);
+const optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
 let chassisView=false;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -38,7 +39,8 @@ scene.background=new T.Color(0xdbe4ef);
 let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
 function buildHall(){
  const group=new T.Group();
- hall(group,()=>{snap=true},course);
+ hall(group,()=>{snap=true;probe.release()},course);
+ group.traverse(o=>{if(o.isLight)o.layers.enable(2)});
  configureScene(group,quality,renderer);
  scene.add(group);
  return group;
@@ -82,6 +84,9 @@ function mount(profile){
  const scheme=schemeFor(model.id);
  car=buildModel(model.id,scheme.id);scene.add(car);
  car.showChassis(chassisView);
+ car.traverse(o=>{
+  if(o.isMesh&&o.name!=='shadow'&&o.name!=='frame-contact')o.layers.enable(2);
+ });
  configureScene(car,quality,renderer);
  $('className').textContent=model.name;
  $('inspect').style.setProperty('--paint',scheme.base);
@@ -113,7 +118,13 @@ chassis.onclick=()=>{
  pitch=chassisView?.83:.36;
  snap=true;
 };
-$('garage').appendChild(chassis);
+const rearView=document.createElement('button');
+rearView.id='rearView';rearView.textContent='Сзади';
+rearView.title='Показать заднюю ось и передачу';
+rearView.onclick=()=>{
+ angle=Math.PI+.13;pitch=.094;inspectZoom=1.36;snap=true;
+};
+$('garage').append(chassis,rearView);
 for(const scheme of liveries){
  const b=document.createElement('button');
  b.dataset.paint=scheme.id;
@@ -127,7 +138,7 @@ for(const scheme of liveries){
  $('paints').appendChild(b);
 }
 mount(model);
-let inspect=false,angle=1.03,pitch=.36,drag=null;
+let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
 const screen=$('screen'),map=$('plan').getContext('2d');
 const aim=new T.Vector3(),target=new T.Vector3();
 let pilot=localStorage.view!=='all', game,running=false,paused=false,record=0,key=false,mouse=false;
@@ -157,7 +168,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
- graphicsLost=true;optics.dispose();
+ graphicsLost=true;optics.dispose();reflection.release();probe.release();
  if(running)change();
  engine(game,false,0,0);
  $('message').textContent='Восстанавливаем изображение…';$('message').hidden=false;
@@ -170,7 +181,11 @@ screen.addEventListener('webglcontextrestored',()=>{
 });
 let snap=true,zoom=T.MathUtils.clamp(Number(localStorage.zoom)||1,.8,2.1);
 screen.addEventListener('wheel',e=>{
- if(inspect||!pilot)return;
+ if(inspect){
+  inspectZoom=T.MathUtils.clamp(inspectZoom*Math.exp(-.001*e.deltaY),.8,1.65);
+  snap=true;return;
+ }
+ if(!pilot)return;
  zoom=T.MathUtils.clamp(zoom*Math.exp(-.001*e.deltaY),.8,2.1);
  localStorage.zoom=zoom;
  snap=true;
@@ -220,7 +235,7 @@ function mode(next,showModel=false){
  }
  drag=null;
  if(inspect){
-  angle=1.03;pitch=.36;previewTravel=0;
+  angle=1.03;pitch=.36;inspectZoom=1;previewTravel=0;
   $('previewPosition').value=0;
  }
  $('inspect').setAttribute('aria-pressed',inspect);
@@ -366,7 +381,7 @@ screen.onpointerdown=e=>{
 screen.onpointermove=e=>{
  if(!inspect||!drag)return;
  angle=drag[2]+(e.clientX-drag[0])*.009;
- pitch=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.006,.13,1.56);snap=true;
+ pitch=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.006,.055,1.56);snap=true;
 };
 screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
  mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
@@ -427,7 +442,7 @@ function input(now){
 function render(delta){
  const distance=inspect?previewTravel-.24:game.s;
  const pose=game.track.pose(distance);
- car.setWheelTravel(inspect?previewTravel:game.s+.24+game.laps.length*game.track.length);
+ car.setWheelTravel(inspect?previewTravel:game.wheelTravel,inspect?previewTravel:game.rollTravel);
  const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
  const {yaw}=pose;
  car.position.set(body.x,body.y+.0001,body.z);
@@ -437,15 +452,19 @@ function render(delta){
   aim.copy(car.position);aim.y+=.014*model.scale;
   camera.fov=Math.max(26,2*Math.atan(.356/camera.aspect)*180/Math.PI);
   const framing=(chassisView?1.14:1)*Math.max(1,Math.min(1.24,565/screen.clientHeight));
-  const dist=.316*model.scale*framing, azimuth=angle+yaw;
+  const dist=.316*model.scale*framing/inspectZoom, azimuth=angle+yaw;
   // Ease below the elevated span before the lens reaches the underpass.
   let overhead=Infinity;
   for(let i=0;i<course.road.length;i+=6){
    const q=course.road[i];
    if(q.y>body.y+.13)overhead=Math.min(overhead,Math.hypot(q.x-body.x,q.z-body.z));
   }
-  const ceiling=T.MathUtils.lerp(.34,1.56,T.MathUtils.smoothstep(overhead,.96,1.52));
-  const elevation=T.MathUtils.clamp(pitch,(game.index===0||game.index===7) ? .24 : .13,ceiling);
+  // 210 mm deck spacing, 93 mm fascia and a margin for the near plane.
+  const ceiling=T.MathUtils.lerp(Math.asin(Math.min(.5,.086/dist)),1.56,
+   T.MathUtils.smoothstep(overhead,.61+dist,1.19+dist));
+  const outer=game.index===0||game.index===7;
+  const minPitch=outer&&Math.abs(Math.sin(angle))>.28?.22:.055;
+  const elevation=Math.min(ceiling,Math.max(pitch,minPitch));
   camera.position.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(dist).add(aim);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
@@ -459,7 +478,15 @@ function render(delta){
   camera.position.set(0,h,.12*h);aim.set(0,.03,.08);
  }
  camera.lookAt(aim);camera.updateProjectionMatrix();snap=false;
- focusDistance.value=inspect?camera.position.distanceTo(aim):0;
+ modelExposure.value=course.exposure?.(game.index,game.track.roadUV(distance))??1;
+ if(inspect){
+  focusDistance.value=0;
+  probe.draw(scene,car,quality.level);
+  focusDistance.value=camera.position.distanceTo(aim);
+  reflection.draw(scene,camera,car,quality.level);
+ }else{
+  focusDistance.value=0;reflection.release();probe.release();
+ }
  optics.draw(scene,camera,quality.level,focusDistance.value);
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';

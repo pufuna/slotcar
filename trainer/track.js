@@ -44,12 +44,13 @@ function lengths(points){
  }
  return d;
 }
-function sample(points,distance,n){
+function sample(points,distance,n,source){
  let j=0;
  return Array.from({length:n},(_,i)=>{
   const at=i*distance.at(-1)/n;
   while(distance[j+1]<at)j++;
   const f=(at-distance[j])/(distance[j+1]-distance[j]);
+  if(source)source[i]=(j+f)/points.length;
   return points[j].map((x,k)=>x+f*(points[(j+1)%points.length][k]-x));
  });
 }
@@ -66,18 +67,27 @@ export function circuit(id='ufa'){
   const axis=plane.map(p=>p[k]);return (Math.max(...axis)+Math.min(...axis))/2;
  }):[520,310];
  const total=venue.length;
- // Locate the crossing on the sampled centreline, then blend up and down
- // on the selected span. The SYuT profile is tied to the passport plan.
+ // Orsk and Umelets cross on the first span in trace order.
+ // The SYuT profile is tied to the passport plan.
  let bridge;
- if(venue.points){
+ if(venue.points&&!venue.underpass){
   let nearest=Infinity;
   for(let i=0;i<count;i+=4)for(let j=i+120;j<Math.min(count,i+count-120);j+=4){
    const d=(plane[i][0]-plane[j][0])**2+(plane[i][1]-plane[j][1])**2;
-   if(d<nearest){nearest=d;bridge=(venue.over?j:i)*total/count}
+   if(d<nearest){nearest=d;bridge=i*total/count}
   }
  }
  function elevation(i){
   const s=i*total/count;
+  if(venue.underpass){
+   // Metres along the trace: descent, level lower run, ascent. The upper
+   // turn stays level with the pilot straight. Ease each end of the grade.
+   const [start,entry,exit,end]=venue.underpass;
+   const t=Math.max(0,Math.min(1,(s-start)/(entry-start),(end-s)/(end-exit)));
+   const ease=.15;
+   const ramp=t<ease?t*t/(2*ease):t>1-ease?1-ease-(1-t)**2/(2*ease):t-ease/2;
+   return -.21*ramp/(1-ease);
+  }
   const offset=Math.abs(s-bridge);
   const ramp=venue.points?(4.35-Math.min(offset,total-offset))/3.1:Math.min((s-25.6)/3.2,(35.8-s)/2.9);
   const u=Math.max(0,Math.min(1,ramp));
@@ -107,11 +117,17 @@ export function edge(i,off,h=0,path=road){
 export function lane(index,course=circuit()){
  const path=course.road.map((_,i)=>edge(i,(index-3.5)*.12,0,course.road));
  const d=lengths(path),length=d.at(-1);
- const pts=sample(path,d,count);
+ const source=new Float64Array(count+1),pts=sample(path,d,count,source);
+ source[count]=1;
  // Reverse travel independently of lane colours, stations and light maps.
  const direction=course.reverse?-1:1;
+ const parameter=s=>(direction*s/length%1+1)%1*count;
+ function roadUV(s){
+  const u=parameter(s),j=Math.floor(u);
+  return source[j]+(source[j+1]-source[j])*(u-j);
+ }
  function at(s){
-  const u=(direction*s/length%1+1)%1*count,j=Math.floor(u)%count,f=u-Math.floor(u);
+  const u=parameter(s),j=Math.floor(u)%count,f=u-Math.floor(u);
   const a=pts[j],b=pts[(j+1)%count];
   return a.map((v,i)=>v+(b[i]-v)*f);
  }
@@ -121,5 +137,5 @@ export function lane(index,course=circuit()){
   const k=2*(Math.sin(yaw)*(p[0]-a[0])-Math.cos(yaw)*(p[2]-a[2]))/.04**2;
   return {p,yaw,k,slope:(b[1]-a[1])/.08};
  }
- return {length,at,pose,direction};
+ return {length,at,pose,direction,roadUV};
 }
