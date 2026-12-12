@@ -360,7 +360,7 @@ test('All classes accept eight finishes and fall back to their own default',()=>
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:7,kuznetsk:7,umelets:7,ufa:4,anaconda:6}[id];
+  const revision={orsk:7,kuznetsk:7,umelets:8,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -543,13 +543,20 @@ test('Baked light follows each lane on both decks, including reverse travel',()=
  }
 });
 
-test('Umelets first S uses two shallow arcs even on the two inside lanes',()=>{
+test('Umelets first S is between the previous two profiles on every lane',()=>{
  for(let i=0;i<8;i++){
-  const path=lane(i,circuit('umelets'));
-  const k=[];
-  for(let s=0;s<4;s+=.01)k.push(path.pose(s).k);
-  assert.ok(Math.max(...k)>.47&&Math.min(...k)<-.47);
-  assert.ok(k.every(x=>Math.abs(x)<1.17));
+  const path=lane(i,circuit('umelets')),start=path.at(0);
+  let angle=0,offset=0,left=0,right=0;
+  for(let s=0;s<4;s+=.01){
+   const {p,k,yaw}=path.pose(s);
+   angle=Math.max(angle,Math.atan2(-Math.sin(yaw),-Math.cos(yaw))*180/Math.PI);
+   offset=Math.max(offset,start[2]-p[2]);
+   left=Math.max(left,k);right=Math.max(right,-k);
+  }
+  // Old profiles turned 63 and 34 degrees with 76 and 48 cm excursions.
+  assert.ok(angle>46&&angle<50);
+  assert.ok(offset>.60&&offset<.64);
+  assert.ok(left>.76&&right>.76&&Math.max(left,right)<2.25);
  }
 });
 
@@ -610,4 +617,33 @@ test('Formula launch, combined lateral load and wheel coast after release',()=>{
  for(let i=0;i<120;i++)s.tick(1);
  assert.ok(s.wheelTravel>initial);
  assert.equal(s.s,at);assert.equal(s.wheelSpeed,0);
+});
+
+test('Open motor ports expose a rotating armature and the five chassis have distinct cutouts',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   car.showChassis(true);car.updateMatrixWorld(true);
+   const motor=car.getObjectByName('motor-assembly'),armature=motor.getObjectByName('armature');
+   const down=new Vector3(0,-1,0);
+   const above=(root,x,z)=>new Raycaster(root.localToWorld(new Vector3(x,25,z)),down);
+   const throughPort=above(motor,0,0).intersectObject(motor,true);
+   assert.equal(throughPort[0].object.parent,armature,id+' open armature port');
+   const offCentre=above(motor,3,0).intersectObject(motor,true);
+   assert.equal(motor.worldToLocal(offCentre[0].point.clone()).y>5,id==='prod32',id+' vent width');
+   car.setWheelTravel(.013);
+   assert.equal(armature.rotation.z,car.getObjectByName('drive-pinion').rotation.z);
+   assert.notEqual(armature.rotation.z,0);
+   const stock=car.getObjectByName('chassis').children.filter(c=>c.name==='hardware');
+   const section=[0,5,10,21,30].map(z=>above(car,12,z).intersectObjects(stock)
+    .some(hit=>hit.point.y<.002));
+   const crossSections={
+    es24:[false,false,false,false,false],es32:[false,true,true,true,true],f132:[false,true,true,true,false],
+    prod24:[true,true,false,true,true],prod32:[false,true,false,true,true]
+   };
+   assert.deepEqual(section,crossSections[id],id+' frame section');
+  }
+ }finally{delete globalThis.document}
 });

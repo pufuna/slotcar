@@ -22,9 +22,9 @@ function umeletsLoop(){
  // Two gentle arcs lead out of the underpass directly into the hairpin.
  const mid=-6.32,dx=(-2.95-mid)/2,dz=.195;
  const r=(dx*dx+dz*dz)/(2*dz),turn=2*Math.atan2(dz,dx),q=Math.PI/2;
- // Carry the hairpin tangent through a shallow S to the pilot straight.
+ // Carry the hairpin tangent through a rounded S to the pilot straight.
  // Solve the exit angle from the lateral offset so both arcs meet directly.
- const a=.24,bend=1.38;
+ const a=.435,bend=.90;
  const b=Math.acos(1-(2.32-1.92+(1.5+bend)*(1-Math.cos(a)))/(2*bend));
  const x=mid+(1.5+bend)*Math.sin(a),z=.42+(1.5+bend)*Math.cos(a);
  const end=x+2*bend*Math.sin(b);

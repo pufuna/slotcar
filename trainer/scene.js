@@ -115,7 +115,8 @@ chassis.onclick=()=>{
  chassisView=!chassisView;
  chassis.setAttribute('aria-pressed',chassisView);
  car.showChassis(chassisView);
- pitch=chassisView?.83:.36;
+ pitch=chassisView?1.11:.36;
+ angle=chassisView?1.78:1.03;inspectZoom=chassisView?1.13:1;
  snap=true;
 };
 const rearView=document.createElement('button');
