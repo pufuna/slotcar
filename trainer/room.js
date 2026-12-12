@@ -1,7 +1,7 @@
 import {light} from './light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {colors,edge,count,road} from './track.js';
+import {colors,edge,count,circuit} from './track.js';
 const pi=Math.PI;
 function canvasMap(w,h,paint){
  if(typeof document==='undefined')return new T.Texture();
@@ -11,11 +11,11 @@ function canvasMap(w,h,paint){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;
  return tex;
 }
-function ribbon(scene,profile,material,repeats=1){
+function ribbon(scene,road,profile,material,repeats=1){
  const vertices=[],uv=[],indices=[];
  for(let i=0;i<=count;i++){
   profile.forEach(([off,h],j)=>{
-   vertices.push(...edge(i,off,h));uv.push(j/(profile.length-1),i/count*repeats);
+   vertices.push(...edge(i,off,h,road));uv.push(j/(profile.length-1),i/count*repeats);
    const p=i*profile.length+j;
    if(i<count&&j<profile.length-1)indices.push(p,p+1,p+profile.length,p+1,p+1+profile.length,p+profile.length);
   });
@@ -26,11 +26,11 @@ function ribbon(scene,profile,material,repeats=1){
  geo.setIndex(indices);geo.computeVertexNormals();
  const part=new T.Mesh(geo,material);part.castShadow=part.receiveShadow=true;scene.add(part);
 }
-function surface(){
+function surface(base){
  let seed=217;
  const random=()=>((seed=seed*16807%2147483647)/2147483647);
  return canvasMap(2160,1024,(c,w,h)=>{
- c.fillStyle='#b8b8b9';c.fillRect(0,0,w,h);
+ c.fillStyle=base;c.fillRect(0,0,w,h);
  for(let i=0;i<130000;i++){
   c.fillStyle=random()>.5?'#fff2':'#0002';c.fillRect(random()*w,random()*h,2,2);
  }
@@ -76,26 +76,34 @@ function surface(){
  stripe(9,8,'#f8f6dd');stripe(w-9,8,'#f8f6dd');
  });
 }
-export function hall(scene,refresh){
+export function hall(scene,refresh,course=circuit()){
+ const {road,id}=course,original=id==='ufa';
+ const sx=original?1:(course.halfWidth+1.85)/7.7;
+ const sz=original?1:(course.halfDepth+2.25)/4.7;
+ let decor=false;
+ const baked=(material,name)=>light(material,name,refresh,course,sx,sz);
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,side:T.DoubleSide,...opts});
  const groups=new Map();
  function box(x,y,z,w,h,d,m,rot=0){
+  if(decor){x*=sx;z*=sz;w*=sx;d*=sz}
   if(!groups.has(m))groups.set(m,[]);
   groups.get(m).push(new T.BoxGeometry(w,h,d).rotateY(rot).translate(x,y,z));
  }
- const rail=mat(0x171b22),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(0x809dc5),black=mat(0x171b20);
+ const rail=mat(course.rail),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
- const track=light(mat(0xffffff,{map:surface(),roughness:.48,metalness:.08}),'road',refresh);
- ribbon(scene,[[-.54,0],[.54,0]],track,72);
+ const track=baked(mat(0xffffff,{map:surface(course.surface),roughness:.48,metalness:.08}),'road');
+ ribbon(scene,road,[[-.54,0],[.54,0]],track,72);
  for(const sign of [-1,1]){
-  ribbon(scene,[[sign*.54,-.093],[sign*.54,.032],[sign*.53,.032],[sign*.53,0]],rail);
-  ribbon(scene,[[sign*.541,-.037],[sign*.541,-.026]],metal);
+  ribbon(scene,road,[[sign*.54,-.093],[sign*.54,.032],[sign*.53,.032],[sign*.53,0]],rail);
+  ribbon(scene,road,[[sign*.541,-.037],[sign*.541,-.026]],metal);
  }
- ribbon(scene,[[.54,-.093],[-.54,-.093]],rail);
+ ribbon(scene,road,[[.54,-.093],[-.54,-.093]],rail);
  // Underpass shadows are included in the road illumination texture.
- for(let i=0;i<36;i++){
-  if([10,21,22,30].includes(i))continue;
-  const p=road[Math.floor(i*count/36)];
+ const stands=Math.floor(course.length);
+ for(let i=0;i<stands;i++){
+  const p=road[Math.floor(i*count/stands)];
+  // Leave the entire lower crossing clear of the upper span's trestles.
+  if(p.y>.08&&road.some(q=>q.y<p.y-.07&&Math.hypot(p.x-q.x,p.z-q.z)<1.17))continue;
   const rot=Math.atan2(-p.nz,p.nx);
   box(p.x,p.y-.122,p.z,.97,.072,.07,rail,rot);
   // Plywood hourglass trestles under each span, visible from the drivers’ straight.
@@ -113,7 +121,7 @@ export function hall(scene,refresh){
  // Start and the eight driver stations.
  const start=road[0];
  for(let i=0;i<8;i++){
-  let x=(i-3.5)*.51,z=2.745;
+  let x=(i-3.5)*.51,z=course.station;
   box(x,-.042,z,.505,.075,.19,mat(colors[i]));
   const tag=canvasMap(512,128,(c,w,h)=>{
    c.font='900 48px Arial';c.fillStyle=i===1||i===5?'#111':'white';c.textAlign='center';
@@ -126,19 +134,22 @@ export function hall(scene,refresh){
    box(x+j*.04,.011,z,.013,.003,.013,[ivory,black,cherry][j+1]);
   }
   box(x,-.105,z-.03,.36,.065,.09,rail);
-  for(const s of [-1,1])box(start.x,.0002,start.z+(i-3.5)*.12+s*.034,.105,.0002,.047,cherry);
+  for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-3.5)*.12+s*.034,.105,.0002,.047,cherry);
  }
+ decor=true;
  const floor=canvasMap(512,512,(c,w,h)=>{
-  c.fillStyle='#c2beb6';c.fillRect(0,0,w,h);
+  c.fillStyle=course.floor;c.fillRect(0,0,w,h);
   c.fillStyle='#988e81';c.fillRect(0,0,2,h);c.fillRect(0,0,w,2);
   for(let i=0;i<18000;i++){c.fillStyle=i%2?'#fff1':'#0001';c.fillRect(Math.random()*w,Math.random()*h,2,2)}
  });
  floor.repeat.set(28,20);
- box(0,-.8,0,18,.08,14,light(mat(0xffffff,{map:floor}),'floor',refresh));
- box(0,1.3,-4.75,16,5,.16,light(ivory.clone(),'back',refresh));
- const lamp=new T.MeshBasicMaterial({color:0xffffff});
- // The passport shows a dark door opposite the pilots and a screen on the right wall.
+ box(0,-.8,0,18,.08,14,baked(mat(0xffffff,{map:floor}),'floor'));
+ box(0,1.3,-4.75,16,5,.16,baked(ivory.clone(),'back'));
+ const navy=mat(0x283c62);
  const door=mat(0x2a3447);
+ const lamp=new T.MeshBasicMaterial({color:0xffffff});
+ if(original){
+ // The passport shows a dark door opposite the pilots and a screen on the right wall.
  box(-.48,.28,-4.62,1.08,2.1,.12,metal);
  box(-.48,.28,-4.54,.99,2.06,.08,door);
  box(-.12,.13,-4.48,.055,.18,.036,metal);
@@ -147,6 +158,7 @@ export function hall(scene,refresh){
  box(-.48,1.52,-4.572,.44,.155,.05,rail);
  for(const x of [-7.3,-4.95,4.95,7.3])box(x,1,-4.42,.51,3.8,.56,blue);
  box(0,-.7,-4.6,16,.09,.16,metal);
+ }
  const exterior=canvasMap(1024,512,(c,w,h)=>{
   const grad=c.createLinearGradient(0,0,0,h);
   grad.addColorStop(0,'#e1efff');grad.addColorStop(.4,'#fffffd');grad.addColorStop(1,'#b3c5b7');
@@ -171,7 +183,7 @@ export function hall(scene,refresh){
  });
  const windowMat=new T.MeshBasicMaterial({map:exterior});
  for(const sign of [-1,1]){
-  box(sign*7.8,1,0,.15,4.7,11,light(ivory.clone(),sign===1?'right':'left',refresh));
+  box(sign*7.8,1,0,.15,4.7,11,baked(ivory.clone(),sign===1?'right':'left'));
   box(sign*7.68,-.68,0,.12,.17,11,metal);
   for(let j=-1;j<=1;j++){
    const z=j*3.1;
@@ -183,6 +195,7 @@ export function hall(scene,refresh){
   }
   box(sign*7.36,1,-1.58,.65,3.8,.47,blue);
  }
+ if(original){
  // Small details on the club walls and tables.
  const exitMap=canvasMap(400,130,(c,w,h)=>{
   c.fillStyle='#106b55';c.fillRect(0,0,w,h);c.fillStyle='#f2ffe8';
@@ -202,7 +215,6 @@ export function hall(scene,refresh){
   }
  }
  const gold=mat(0xf7b737,{metalness:.24,roughness:.31});
- const navy=mat(0x283c62);
  // Club trophy shelf
  for(const y of [.46,1.01,1.56])box(-3.31,y,-4.49,2.24,.037,.33,wood);
  for(const x of [-4.43,-2.19])box(x,1.01,-4.49,.045,1.14,.33,wood);
@@ -218,15 +230,55 @@ export function hall(scene,refresh){
    handle.position.set(x+side*.082,y+.066+sy*.294,z);handle.scale.set(.73,sy,1);scene.add(handle);
   }
  }
+ }else{
+  const timber=mat(0x98603c),cream=mat(0xf0e3c9);
+  box(0,-.65,-4.55,15.5,.18,.12,blue);
+  for(const x of [-5.7,-3.85]){
+   box(x,.33,-4.5,1.42,2.2,.1,timber);
+   box(x,.33,-4.41,1.28,2.09,.1,id==='orsk'?timber:cream);
+   box(x+.47,.17,-4.34,.12,.045,.04,metal);
+  }
+  if(id==='anaconda'){
+   // Gym wall bars, blue matting and high lights.
+   for(const x of [-2,1.1,4.2,6.6]){
+    for(const a of [-.61,.61])box(x+a,.49,-4.43,.07,2.45,.14,timber);
+    for(let i=0;i<13;i++)box(x,i*.18-.57,-4.40,1.18,.042,.054,wood);
+    box(x,-.45,-4.15,1.85,.56,.27,blue);
+   }
+   for(let j=-6;j<=6;j++)box(j*1.14,2.09,-4.48,.28,.97,.08,lamp);
+  }else if(id==='umelets'){
+   // Raised gallery as seen opposite the driver line.
+   for(let i=-3;i<=3;i++){
+    box(i*2,1.52,-4.08,1.99,.63,.1,ivory);
+    box(i*2-1,-.01,-4.1,.145,3.98,.2,black);
+    box(i*2,2.06,-4.08,2,.044,.08,black);
+   }
+   box(0,1.15,-4.32,15,.09,.75,black);
+   box(0,.22,-4.56,14.95,1.8,.07,door);
+  }else if(id==='orsk'){
+   for(const side of [-1,1])for(let j=-1;j<=1;j++){
+    for(let i=0;i<10;i++)box(side*(7.34+.05*(i%2)),.67,j*3.1-.98+i*.05,.044,2.72,.079,blue);
+    box(side*7.38,.67,j*3.1+1.41,.2,2.76,.49,ivory);
+   }
+  }else{
+   for(let i=-2;i<=2;i++)box(i*2.9,.94,-4.05,.34,3.42,.37,ivory);
+   for(let i=-3;i<=3;i++){
+    box(i*2,.18,-4.4,1.54,1.91,.37,metal);
+    box(i*2,.18,-4.18,1.45,1.85,.1,wood);
+    box(i*2,.18,-4.11,.013,1.85,.03,black);
+   }
+  }
+ }
  const poster=canvasMap(1024,608,(c,w,h)=>{
   c.fillStyle='#102040';c.fillRect(0,0,w,h);
   for(let i=0;i<6;i++){c.fillStyle=['#2868a8','#19539a','#ffffff','#ef3530','#b11f23','#ed2916'][i];c.beginPath();c.moveTo(420+i*75,h);c.lineTo(760+i*75,0);c.lineTo(828+i*75,0);c.lineTo(487+i*75,h);c.fill()}
-  c.fillStyle='white';c.font='italic 900 190px Arial';c.fillText('УФА',45,255);
+  c.fillStyle='white';c.font='italic 900 190px Arial';c.fillText(course.city.toUpperCase(),45,255,620);
   c.font='bold 54px Arial';c.fillText('ТРАССОВЫЙ',50,353);c.fillText('АВТОМОДЕЛИЗМ',50,425,460);
-  c.font='bold 20px Arial';c.fillText('СТАНЦИЯ ЮНЫХ ТЕХНИКОВ',50,548);
+  c.font='bold 20px Arial';c.fillText(course.sign,50,548,490);
  });
- box(2.42,1.01,-4.644,2.6,1.54,.02,metal);
- box(2.42,1.01,-4.627,2.56,1.5,.02,mat(0xffffff,{map:poster}));
+ const bannerZ=original?-4.644:-3.86;
+ box(2.42,1.01,bannerZ,2.6,1.54,.02,metal);
+ box(2.42,1.01,bannerZ+.017,2.56,1.5,.02,mat(0xffffff,{map:poster}));
  // Screen, projection rail, and timing desk
  box(7.05,1.65,0,.07,1.94,2.51,black);
  box(7.0,1.65,0,.042,1.83,2.4,ivory);
@@ -237,7 +289,7 @@ export function hall(scene,refresh){
  box(6.74,.55,2.87,.08,.42,.085,rail);
  box(6.74,.73,2.87,.075,.42,.64,black);
  box(6.69,.73,2.87,.018,.365,.593,door);
- for(const x of [-6.15,3.7,5.25]){
+ if(original)for(const x of [-6.15,3.7,5.25]){
   box(x,0,-3.96,1.51,.06,.65,wood);
   for(const dx of [-.65,.65])box(x+dx,-.39,-3.96,.044,.74,.5,metal);
   for(let i=0;i<4;i++){
@@ -270,7 +322,7 @@ export function hall(scene,refresh){
  scene.add(new T.HemisphereLight(0xfffaff,0xc8c1be,1.45));
  const key=new T.DirectionalLight(0xfff9ec,1.9);
  key.position.set(-2,9,3);key.castShadow=true;
- Object.assign(key.shadow.camera,{left:-7,right:7,bottom:-5,top:5,near:.1,far:16});
+ Object.assign(key.shadow.camera,{left:-7*sx,right:7*sx,bottom:-5*sz,top:5*sz,near:.1,far:16});
  key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0002;key.shadow.normalBias=.003;
  scene.add(key);
 }

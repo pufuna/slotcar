@@ -1,29 +1,40 @@
 import {classes} from './classes.js';
-import {lane} from './track.js';
+import {coast,rearSlip,releaseGuide,traction} from './motion.js';
+import {circuit,lane} from './track.js';
 export const dt=1/240;
 // Initial drive model. SI units, effective forces referred to the drive wheels.
 // These coefficients are provisional until measured on a car.
 export class Session{
- constructor(index=3,car=classes[0]){
+ constructor(index=3,car=classes[0],course=circuit()){
   this.car=car;
   this.index=index;
-  this.track=lane(index);
+  this.course=course;
+  this.track=lane(index,course);
+  this.loose=null;
   this.s=-.24;
-  this.clock=this.v=this.slide=this.out=this.lapStart=this.offs=0;
+  this.clock=this.v=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
   this.laps=[];this.started=false;
   this.valid=true;
  }
  tick(throttle,brake=.55,choke=0){
   this.clock+=dt;
-  if(this.out>0){this.out=Math.max(0,this.out-dt);return}
-  const {k,slope}=this.track.pose(this.s);
-  const {power,emf,braking,grip,aero}=this.car;
+  if(this.out>0){
+   this.out=Math.max(0,this.out-dt);
+   if(this.out)coast(this,dt);else this.loose=null;
+   return;
+  }
+  const pose=this.track.pose(this.s),{k,slope}=pose;
+  const {power,emf,braking}=this.car;
   const drive=throttle>0?(power*throttle-emf*this.v)/(1+.085*choke):-this.v*(.35+brake*braking);
   this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-9.81*slope)*dt);
-  const load=this.v*this.v*k/(grip+aero*this.v*this.v);
-  this.slide+=(load-this.slide)*(1-Math.exp(-dt*30));
+  const load=this.v*this.v*k/traction(this.car,this.v);
+  // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
+  const rate=Math.abs(load)>Math.abs(this.slide)?25:38;
+  this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
+  this.drift=rearSlip(this,drive,dt);
   if(Math.abs(this.slide)>1){
-   this.out=1.5;this.offs++;this.valid=false;this.v=0;this.slide=0;return;
+   this.loose=releaseGuide(this,pose);
+   this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=0;return;
   }
   this.s+=this.v*dt;
   if(!this.started&&this.s>=0){

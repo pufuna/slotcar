@@ -5,10 +5,10 @@ const voices={
  es24:[94,8,.70,1.05],es32:[103,7,.63,.94],prod24:[71,9,.89,.73],
  prod32:[83,8,.8,.69],f132:[87,8,.82,.83]
 };
-export function soundState(id,speed,gas,slide,pose,index){
+export function soundState(id,speed,gas,slide,pose,index,station=2.745){
  const [pitch,tooth,brush,brightness]=voices[id];
  const {p,yaw}=pose;
- const dx=p[0]-(index-3.5)*.51,dz=p[2]-3.23;
+ const dx=p[0]-(index-3.5)*.51,dz=p[2]-station-.485;
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*speed*343/(343+radial));
@@ -48,7 +48,7 @@ export function audioGraph(c){
  }
  const shaft=voice('triangle'),whine=voice('sine'),pair=voice('sine'),gear=voice('sine');
  const air=voice('bandpass',1.25),mesh=voice('bandpass',4),rail=voice('bandpass',1.65);
- let wasOut=false,joint=null,lastClick=-1;
+ let hits=0,wasOut=false,joint=null,lastClick=-1;
  function click(t,strength,pitch){
   const burst=c.createBufferSource(),amp=c.createGain(),filter=c.createBiquadFilter();
   burst.buffer=noise;filter.type='bandpass';filter.frequency.value=pitch;filter.Q.value=1.5;
@@ -63,8 +63,11 @@ export function audioGraph(c){
   }
   const v=game.v;
   const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,gas,game.slide,game.track.pose(game.s),game.index);
-  if(game.out&&!wasOut){click(t,.57,1150);click(t+.038,.32,2540)}
+    soundState(game.car.id,v,gas,game.slide,game.track.pose(game.s),game.index,game.course.station);
+  if(game.out&&!wasOut)click(t,.26,2150);
+  const impacts=game.loose?.hits??0;
+  if(impacts>hits)click(t,.45,1150);
+  hits=impacts;
   wasOut=!!game.out;
   const nextJoint=Math.floor(game.s/1.82);
   if(joint!==null&&nextJoint!==joint&&v>1&&t-lastClick>.065){

@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {motor} from './motor.js';
 import {version} from './package.json';
-import {joystick} from './joystick.js';
+import {joystick,throttleSource,triggerStart} from './joystick.js';
 import {classes,recordKey} from './classes.js';
 import {buildModel} from './model.js';
 import {hall} from './room.js';
-import {road,colors} from './track.js';
+import {guided,response} from './motion.js';
+import {circuit,venues,colors} from './track.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -27,7 +28,33 @@ const renderer=createRenderer();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
-hall(scene,()=>{snap=true});
+let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
+function buildHall(){
+ const group=new T.Group();
+ hall(group,()=>{snap=true},course);
+ scene.add(group);
+ return group;
+}
+let room=buildHall();
+function selectCourse(id){
+ if(course.id===id)return;
+ const materials=new Set();
+ room.traverse(obj=>{
+  obj.geometry?.dispose();
+  obj.shadow?.dispose();
+  if(obj.material)materials.add(obj.material);
+ });
+ for(const mat of materials){
+  mat.map?.dispose();
+  mat.userData.lightMapTexture?.dispose();
+  mat.dispose();
+ }
+ scene.remove(room);
+ course=circuit(id);localStorage.course=id;
+ room=buildHall();
+ renderer.shadowMap.needsUpdate=true;
+ mode(pilot);reset();
+}
 const fleet=new Map();
 let model=classes.find(c=>c.id===localStorage.model)||classes[0],car;
 function mount(profile){
@@ -55,7 +82,21 @@ let inspect=false,angle=1.03,pitch=.36,drag=null;
 const screen=$('screen'),map=$('plan').getContext('2d');
 const view=new T.Vector3(),aim=new T.Vector3(),target=new T.Vector3();
 let pilot=localStorage.view!=='all', game,running=false,paused=false,record=0,key=false,mouse=false;
-let brake=.55,choke=0,controllerInput=0,autoStart=false;
+let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
+const startOnGas=triggerStart();
+function control(id,out,initial,update){
+ const el=$(id);
+ el.value=localStorage.getItem('control-'+id)??initial;
+ el.oninput=()=>{
+  update(+el.value);
+  $(out).textContent=el.value+(id==='choke'?'':'%');
+  localStorage.setItem('control-'+id,el.value);
+ };
+ el.oninput();
+}
+control('brake','bl',55,v=>brake=v/100);
+control('choke','cl',0,v=>choke=v);
+control('sensitivity','sl',50,v=>sensitivity=v/100);
 function resize(){
  const w=screen.clientWidth,h=screen.clientHeight;
  renderer.setPixelRatio(Math.min(1.7,devicePixelRatio));renderer.setSize(w,h,false);
@@ -104,9 +145,19 @@ $('inspect').onclick=()=>mode(pilot,!inspect);
 $('pilot').onclick=()=>mode(true);
 $('overview').onclick=()=>mode(false);
 function reset(index=game.index){
- game=new Session(index,model);running=paused=mouse=key=false;snap=true;
+ game=new Session(index,model,course);
+ acc=0;
+ document.body.classList.remove('driving');
+ text('venueName',course.city+' · '+course.name);
+ text('venueDetails',(course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
+ document.title='Slotcar Training · '+course.city;
+ for(const el of $('venueOptions').children)el.setAttribute('aria-pressed',el.dataset.id===course.id);
+ $('badge').style.setProperty('--lane',colors[index]);
+ $('badge').style.color=[1,3,5].includes(index)?'#151922':'#fff';
+ text('badge',index+1);text('modelName',model.name);
+ text('last','—');running=paused=mouse=key=false;snap=true;
  localStorage.lane=index;
- record=Number(localStorage[recordKey(model.id,index)])||0;
+ record=Number(localStorage[recordKey(model.id,index,course.id)])||0;
  $('laneButton').style.setProperty('--lane',colors[index]);
  $('laneButton').querySelector('span').textContent='Дорожка '+(index+1);
  [...$('options').children].forEach((el,i)=>el.setAttribute('aria-pressed',index===i));
@@ -116,12 +167,26 @@ function change(){
  if(inspect)mode(pilot);
  if(running){paused=true;running=false;mouse=key=false}
  else if(!$('modal').open){paused=false;running=true}
+ document.body.classList.toggle('driving',running);
 }
 function panel(which){
  if(running)change();
+ $('venues').hidden=which!=='venues';
  $('releases').hidden=which!=='releases';
  $('controls').hidden=which!=='controls';$('lanes').hidden=which!=='lanes';$('modal').showModal();
 }
+for(const v of venues){
+ const b=document.createElement('button'),c=circuit(v.id);
+ const w=c.halfWidth,h=c.halfDepth;
+ const pts=c.road.filter((p,i)=>i%6===0).map(p=>p.x.toFixed(3)+','+p.z.toFixed(3)).join(' ');
+ b.dataset.id=v.id;
+ b.innerHTML='<svg viewBox="'+[-w,-h,2*w,2*h].join(' ')+'"><polygon points="'+pts+'" /></svg>'+
+  '<span><b>'+v.city+' · '+v.name+'</b><small>'+v.address+' · '+String(v.length).replace('.',',')+' м</small></span>'+
+  '<em>'+(v.points?'Эскиз':'Паспорт')+'</em>';
+ b.onclick=()=>{selectCourse(v.id);$('modal').close()};
+ $('venueOptions').append(b);
+}
+$('location').onclick=()=>panel('venues');
 colors.forEach((color,i)=>{
  const b=document.createElement('button');b.style.setProperty('--lane',color);
  b.innerHTML='<i></i>'+(i+1);
@@ -173,8 +238,7 @@ $('updates').onclick=()=>{
 $('updateAction').onclick=checkRelease;
 $('laneButton').onclick=()=>panel('lanes');
 $('close').onclick=$('done').onclick=()=>$('modal').close();
-$('choke').oninput=e=>{choke=+e.target.value;$('cl').textContent=choke};
-$('brake').oninput=e=>{brake=e.target.value/100;$('bl').textContent=e.target.value+'%'};
+$('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>reset();
 window.onkeydown=e=>{
  if($('modal').open||e.repeat)return;
@@ -206,16 +270,16 @@ function serialStatus(){
  const connected=Boolean(port);
  $('serial').textContent=connected?'Отключить адаптер':'Выбрать COM-порт';
  $('cal').hidden=!connected;
- $('connection').textContent=connected?'Отпустите курок и запишите ноль. Затем зажмите курок до упора и запишите максимум.':'';
+ $('connection').textContent=connected?'До калибровки VSC доступен геймпад. Отпустите курок и запишите ноль, затем зажмите его и запишите максимум.':'';
 }
 $('idle').onclick=()=>{if(level!==null&&performance.now()-stamp<450){low=level;high=null;$('connection').textContent='Ноль записан. Нажмите курок до упора и запишите максимум.'}};
 $('peak').onclick=()=>{
  if(low!==null&&level!==null&&Math.abs(level-low)>=5&&performance.now()-stamp<450){
-  high=level;$('connection').textContent='Калибровка сохранена до отключения адаптера.';
+  high=level;$('connection').textContent='Газ поступает с VSC. Для игры с геймпадом отключите адаптер.';
  }else $('connection').textContent='Проверьте сигнал и повторите запись крайних положений.';
 };
 $('serial').onclick=async()=>{
- if(port){await reader?.cancel();return}
+ if(port){$('serial').disabled=true;await reader?.cancel();return}
  if(!navigator.serial){$('connection').textContent='Последовательный порт недоступен.';return}
  $('serial').disabled=true;
  let failure=false;
@@ -234,25 +298,31 @@ $('serial').onclick=async()=>{
  }catch{failure=true}
  finally{
   reader?.releaseLock();reader=null;if(port)await port.close().catch(()=>{});
-  if(running)change();level=low=high=port=null;serialStatus();$('serial').disabled=false;
+  if(running&&high!==null)change();level=low=high=port=null;serialStatus();$('serial').disabled=false;
   if(failure)$('connection').textContent='Нет подключения. Проверьте порт и доступ к нему.';
  }
 };
 const getThrottle=joystick(()=>{if(running&&high===null)change()});
 function input(now){
  const padGas=getThrottle();
- const fresh=now-stamp<450;
- if(port&&!fresh){$('raw').textContent='—';if(high!==null&&running)change()}
- controllerInput=high!==null&&fresh?T.MathUtils.clamp((level-low)/(high-low),0,1):port?0:padGas;
- if(!inspect&&!autoStart&&controllerInput>.08&&!running&&!paused&&!$('modal').open&&document.hasFocus())change();
- autoStart=controllerInput>.08;
- return (key||mouse)?1:controllerInput;
+ const age=now-stamp;
+ const {gas,source}=throttleSource(padGas,level,low,high,age);
+ if(port&&age>=450)$('raw').textContent='—';
+ if(source==='lost'){
+  if(running)change();
+  low=high=null;
+  text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
+ }
+ controllerInput=gas;
+ if(startOnGas(gas,source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
+ return (key||mouse)?1:response(controllerInput,sensitivity);
 }
 function render(delta){
- const {p,yaw,k,slope}=game.track.pose(inspect?-.24:game.s);
- const slide=game.out&&!inspect?Math.min(1,(1.5-game.out)*7)*Math.sign(k):0;
- car.position.set(p[0]-Math.sin(yaw)*slide*.102,p[1]+.00035,p[2]+Math.cos(yaw)*slide*.102);
- car.rotation.set(0,-yaw-slide*.85-(inspect?0:game.slide*.13),Math.atan(slope),'YXZ');
+ const pose=game.track.pose(inspect?-.24:game.s);
+ const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
+ const {yaw}=pose;
+ car.position.set(body.x,body.y+.00035,body.z);
+ car.rotation.set(0,-body.yaw,body.pitch,'YXZ');
  target.copy(car.position);target.y+=.04;
  if(inspect){
   aim.copy(car.position);aim.y+=.014*model.scale;
@@ -261,8 +331,8 @@ function render(delta){
   camera.position.set(Math.cos(azimuth)*Math.cos(pitch),Math.sin(pitch),Math.sin(azimuth)*Math.cos(pitch)).multiplyScalar(dist).add(aim);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
-  camera.position.set((game.index-3.5)*.51,1.02,3.23);
-  const ahead=game.track.at(game.s+Math.min(.52,game.v*.084));
+  camera.position.set((game.index-3.5)*.51,1.02,course.station+.485);
+  const ahead=game.loose?target.toArray():game.track.at(game.s+Math.min(.85,game.v*.055));
   view.set(...ahead).lerp(target,Math.min(.7,.3*zoom));
   view.y+=.056;
   aim.lerp(view,snap?1:1-Math.exp(-delta*19));
@@ -271,7 +341,8 @@ function render(delta){
   camera.fov=Math.max(camera.fov,2*Math.atan(.76/camera.aspect)*180/Math.PI)/zoom;
  }else{
   camera.fov=35;
-  const h=Math.max(screen.clientHeight<560?4.05:3.75,6.42/camera.aspect)/Math.tan(camera.fov*Math.PI/360);
+  const h=Math.max((course.halfDepth+.32)*(screen.clientHeight<560?1.5:1.32),
+   (course.halfWidth+.52)/camera.aspect)/Math.tan(camera.fov*Math.PI/360);
   camera.position.set(0,h,.12*h);aim.set(0,.03,.08);
  }
  camera.lookAt(aim);camera.updateProjectionMatrix();snap=false;
@@ -279,22 +350,25 @@ function render(delta){
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
  $('target').style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
- $('target').hidden=inspect||pilot&&running&&game.v>0;
+ $('target').hidden=inspect||pilot&&running&&(game.v>0||game.out>0);
+ if(!pilot||inspect||running)return;
+ const {road}=course;
+ const scale=Math.min(190/course.halfWidth,89/course.halfDepth);
  map.clearRect(0,0,410,202);map.lineJoin='round';
- map.beginPath();for(let i=0;i<road.length;i+=6)map.lineTo(205+road[i].x*34,101+road[i].z*34);
+ map.beginPath();for(let i=0;i<road.length;i+=6)map.lineTo(205+road[i].x*scale,101+road[i].z*scale);
  map.closePath();map.strokeStyle='#696e78';map.lineWidth=19;map.stroke();
  map.strokeStyle='#dee1e6';map.lineWidth=3;map.stroke();
- map.beginPath();map.arc(205+p[0]*34,101+p[2]*34,11,0,Math.PI*2);map.fillStyle='#ff3928';map.fill();map.strokeStyle='white';map.stroke();
+ map.beginPath();map.arc(205+body.x*scale,101+body.z*scale,11,0,Math.PI*2);map.fillStyle='#ff3928';map.fill();map.strokeStyle='white';map.stroke();
 }
-function fmt(t){return new Date(Math.round(t*1000)).toISOString().slice(14,23)}
+function fmt(t){return t.toFixed(3).replace('.',',')}
 function text(id,str){const el=$(id);if(el.textContent!==String(str))el.textContent=str}
 function hud(throttle){
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
  text('run',running?'Ⅱ Пауза':paused?'Продолжить':'Старт');
  text('lap',game.laps.length+1);text('offs',game.offs);
- text('speed',game.v.toFixed(1).replace('.',','));text('clock',fmt(game.lapTime));text('best',record?fmt(record):'—');
+text('best',record?fmt(record):'—');
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
- const msg=inspect?'':paused?'Пауза':game.out?'Сход · возврат в паз':running&&!game.started&&game.v===0?'Удерживайте пробел для разгона':'';
+ const msg=inspect?'':paused?'Пауза · Отпустите и нажмите газ или Esc':game.out?'Сход · '+game.offs:running&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
  $('message').hidden=!msg;text('message',msg);
 }
 let changed=true;
@@ -308,7 +382,8 @@ function frame(now){
   while(acc>=dt){game.tick(gas,brake,choke);acc-=dt}
   if(n<game.laps.length){
    const lap=game.laps.at(-1);
-   if(lap.valid&&(!record||lap.time<record)){record=lap.time;localStorage[recordKey(model.id,game.index)]=record}
+   text('last',lap.valid?fmt(lap.time):'Сход');
+   if(lap.valid&&(!record||lap.time<record)){record=lap.time;localStorage[recordKey(model.id,game.index,course.id)]=record}
   }
  }
  engine(game,running,gas,volume/100);

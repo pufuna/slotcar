@@ -147,8 +147,8 @@ test('Staged download verifies size and SHA-256, removes damaged files',async t=
 
 // Offline driver only. Choose throttle at 60 Hz with the same brake setting
 // as a fresh installation. The driver has no access to the target lap time.
-function runLaps(car,index){
- const session=new Session(index,car), track=session.track;
+function runLaps(car,index,course){
+ const session=new Session(index,car,course), track=session.track;
  const n=1800, dx=track.length/n,brake=.55,margin=.94;
  const speeds=[],grades=[];
  for(let i=0;i<n;i++){
@@ -193,4 +193,82 @@ test('Flying laps are repeatable across lanes and require braking',()=>{
   }
   console.log(profile.name+' flying lap (ms), lanes 1–8: '+times.join(' '));
  }
+});
+
+import {triggerStart,throttleSource} from './joystick.js';
+import {response,traction,guided} from './motion.js';
+import {venues,circuit} from './track.js';
+
+test('An idle USB port cannot block the gamepad. Losing calibrated VSC stops drive',()=>{
+ for(const level of [null,0,45]){
+  assert.deepEqual(throttleSource(.67,level,0,null,500),{gas:.67,source:'pad'});
+ }
+ assert.deepEqual(throttleSource(.67,75,100,0,100),{gas:.25,source:'vsc'});
+ assert.deepEqual(throttleSource(.67,75,100,0,450),{gas:0,source:'lost'});
+ const start=triggerStart();
+ for(const [gas,ready,go] of [[1,false,false],[1,true,false],[0,true,false],[.03,true,false],
+   [.2,true,true],[.3,true,false],[0,false,false],[.4,true,false],[0,true,false],[1,true,true]]){
+  assert.equal(start(gas,ready),go);
+ }
+});
+test('Sensitivity shapes partial throttle and preserves both endpoints',()=>{
+ for(const setting of [0,.5,1]){
+  assert.equal(response(0,setting),0);assert.equal(response(1,setting),1);
+  for(let i=1;i<=100;i++)assert.ok(response(i/100,setting)>response((i-1)/100,setting));
+ }
+ assert.ok(response(.5,0)<.5&&response(.5,1)>.5);
+ assert.equal(response(.5,.5),.5);
+});
+test('Lateral capacity rises from F1 through Production 32, ES32, Production 24 to ES24',()=>{
+ for(const v of [0,5,10,20]){
+  const values=['f132','prod32','es32','prod24','es24'].map(id=>traction(classes.find(c=>c.id===id),v));
+  for(let i=1;i<values.length;i++)assert.ok(values[i]>values[i-1]);
+ }
+});
+test('Power on exit produces recoverable rear slip about a fixed guide in both directions',()=>{
+ for(const side of [-1,1]){
+  const exit=gas=>{
+   const s=new Session();s.v=7;s.turn=s.slide=side*.78;
+   s.track={pose:()=>({p:[0,0,0],yaw:0,k:0,slope:0})};
+   for(let j=0;j<12;j++)s.tick(gas(j));
+   return s;
+  };
+  const full=exit(()=>1),ramp=exit(j=>.35+j/18),lift=exit(()=>0);
+  assert.ok(full.drift*side>.055&&Math.abs(full.drift)>Math.abs(ramp.drift));
+  assert.ok(ramp.drift*side>lift.drift*side);
+  const b=guided(full.track.pose(0),full.slide,full.car,full.drift);
+  assert.ok(side*b.z<0&&Math.abs(b.z+.056*Math.sin(b.yaw))<1e-8);
+  assert.ok(Math.abs(b.x+.056*Math.cos(b.yaw)-.056)<1e-8);
+  for(let j=0;j<140;j++)full.tick(1);
+  assert.ok(Math.abs(full.drift)<.005);
+  assert.equal(full.offs,0);
+ }
+});
+test('Deslot coasts into rail then returns without awarding distance',()=>{
+ const s=new Session();
+ for(let i=0;i<1200&&!s.out;i++)s.tick(1);
+ const {x,z}=s.loose,at=s.s;
+ for(let i=0;i<40;i++)s.tick(0);
+ assert.ok(Math.hypot(s.loose.x-x,s.loose.z-z)>.2);
+ for(let i=0;i<200;i++)s.tick(0);
+ assert.ok(s.loose.hits>0);
+ while(s.out)s.tick(0);
+ assert.equal(s.s,at);assert.equal(s.loose,null);assert.equal(s.v,0);
+});
+test('Five tracks × eight lanes × five classes have separate records and driveable laps',()=>{
+ const keys=new Set();
+ for(const venue of venues){
+  const c=circuit(venue.id);
+  for(let i=0;i<8;i++){
+   const path=lane(i,c);
+   assert.ok(Math.abs(path.length-c.length)<.02,venue.id+' '+path.length);
+   assert.deepEqual(path.at(0),path.at(path.length));
+   for(const car of classes){
+    keys.add(recordKey(car.id,i,venue.id));
+    const s=runLaps(car,i,c);
+    assert.ok(s.laps.length>=2&&s.laps.every(lap=>lap.valid)&&!s.offs,venue.id+' '+car.id+' '+i);
+   }
+  }
+ }
+ assert.equal(keys.size,200);
 });

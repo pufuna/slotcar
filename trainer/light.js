@@ -17,13 +17,16 @@ const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
  back:'vec2(P.x/16.+.5,(P.y+.76)/3.55)',left:'vec2(P.z/11.+.5,(P.y+.76)/3.55)',right:'vec2(P.z/11.+.5,(P.y+.76)/3.55)'
 };
-export function light(material,name,refresh){
+export function light(material,name,refresh,course,sx,sz){
  if(typeof document==='undefined')return material;
- const tex=new T.TextureLoader().load('maps/'+name+'.png',refresh);
+ const prefix=course.id==='ufa'?'':course.id+'-';
+ const tex=new T.TextureLoader().load('maps/'+prefix+name+'.png',refresh);
+ material.userData.lightMapTexture=tex;
+ const position=coords[name].replaceAll('P.x','(P.x/'+sx.toFixed(5)+')').replaceAll('P.z','(P.z/'+sz.toFixed(5)+')');
  tex.flipY=false;
  const road=name==='road';
  const floor=name==='floor';
- material.customProgramCacheKey=()=>name;
+ material.customProgramCacheKey=()=>prefix+name;
  material.onBeforeCompile=shader=>{
   shader.uniforms.lightingMap={value:tex};
   shader.vertexShader='varying vec3 P;varying vec2 uv2map;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -31,7 +34,7 @@ export function light(material,name,refresh){
   P=(modelMatrix*vec4(position,1.)).xyz;
   uv2map=uv;`);
   shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap;\n'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 incoming=texture2D(lightingMap,${coords[name].replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')}).rgb*2.5;
+    vec3 incoming=texture2D(lightingMap,${position.replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')}).rgb*2.5;
     outgoingLight=diffuseColor.rgb*incoming*1.24;
     ${road||floor?`
     vec3 ray=normalize(P-cameraPosition);

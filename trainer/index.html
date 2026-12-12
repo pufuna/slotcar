@@ -8,7 +8,7 @@
 <header>
 <div class="brand"><svg viewBox="0 0 42 32"><path fill="currentColor" d="M0 30 13 2h7L7 30zm11 0L24 2h7L18 30zm11 0L35 2h7L29 30z"/></svg>SLOT<span>CAR</span></div>
 <div class="divider"></div>
-<div id="location"><b>Уфа · Станция юных техников</b><small>Бакалинская, 64　 /　36,5 м</small></div>
+<button id="location" title="Выбрать трассу"><span><b id="venueName"></b><small id="venueDetails"></small></span>⌄</button>
 <nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span>⌄</button></nav>
 <button id="pad" title="Настройки управления"><svg viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 5 5 11 0 4-3 5-7 0H9c-4 5-7 4-7 0C3 10 4 5 7 5ZM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg><span>Пульт</span></button>
 <button id="updates" title="Проверить обновления" aria-label="Обновления"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg><span>Обновления</span></button>
@@ -20,14 +20,20 @@
 <div id="message" hidden></div>
 <div class="hint" id="rotate" hidden>Смена класса начнёт новый заезд　·　Тяните мышью для осмотра <kbd>Esc</kbd> Назад</div><div class="hint" id="help"><kbd>Пробел</kbd> Газ <span id="zoomHelp"><kbd>Колесо</kbd> Масштаб</span> <kbd>C</kbd> Камера <kbd>Esc</kbd> Пауза <kbd>R</kbd> Заново</div></main>
 <footer>
-<div class="speed"><div><strong id="speed">0,0</strong> м/с</div><div><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div></div></div></div>
+<div id="dash">
+<strong id="badge">5</strong>
+<div><small>Модель</small><span id="modelName">ES-24</span></div>
 <div class="stat"><small>Круг</small><b id="lap">1</b></div>
-<div class="stat"><small>Время круга</small><b id="clock">00:00.000</b></div>
-<div class="stat"><small>Лучший круг</small><b id="best">—</b></div>
-<div class="stat"><small>Сходы</small><b id="offs">0</b></div>
-<div class="buttons"><button id="run">▶ Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
+<div><small>Последний</small><b id="last">—</b></div>
+<div><small>Лучший</small><b id="best">—</b></div>
+<div class="stat"><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div></div></div>
+<button id="pause" title="Пауза · Esc" aria-label="Пауза">Ⅱ</button>
+</div>
+<div id="actions" class="buttons"><span>Сходы　<b id="offs">0</b></span><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
 </footer>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
+<section id="venues" hidden><h2>Выбор трассы</h2><p>Все трассы на 8 дорожек. Эскизы восстановлены по фотографиям. Конфигурация, направление и высоты приблизительные.</p>
+<div id="venueOptions"></div><p>Смена трассы начнёт новый заезд. Личные рекорды сохраняются отдельно.</p></section>
 <section id="releases" hidden><h2>Обновления</h2>
 <p>Slotcar Training · <span id="version"></span></p>
 <p id="updateStatus" role="status"></p><progress id="download" hidden max="100"></progress>
@@ -35,6 +41,8 @@
 <section id="lanes"><h2>Дорожка</h2><p>При смене дорожки тренировка начнётся заново. Место пилота сместится вдоль прямой.</p><div id="options"></div></section>
 <section id="controls"><h2>Управление</h2>
 <p>Удерживайте пробел или левую кнопку мыши на трассе для разгона. Отпустите для торможения. На геймпаде используйте правый курок.</p>
+<label>Скорость <input id="sensitivity" type="range" min="0" max="100" value="50"><output id="sl">50%</output></label>
+<p class="note">Отклик курка. 0% — мягче, 50% — без коррекции, 100% — резче. На полном газу разницы нет.</p>
 <label>Ступень чока <input id="choke" type="range" min="0" max="6" value="0"><output id="cl">0</output></label>
 <label>Тормоз <input id="brake" type="range" min="0" max="100" value="55"><output id="bl">55%</output></label>
 <label>Громкость <input id="volume" type="range" min="0" max="100" value="65"><output id="vol">65%</output></label>
@@ -46,7 +54,7 @@
 <div class="buttons"><button id="padZero">Ноль</button><button id="padPeak">Максимум</button><progress id="padGas" value="0" max="1"></progress><output id="padPct">0%</output></div>
 <p id="padNote"></p></div>
 <h3>Адаптер USB · VSC</h3>
-<p>Подключённый адаптер VSC имеет приоритет над джойстиком. Пульт напрямую к USB не подключайте.</p>
+<p>VSC принимает управление после записи ноля и максимума при наличии сигнала. Пульт напрямую к USB не подключайте.</p>
 <button id="serial">Выбрать COM-порт</button>
 <p id="connection"></p>
 <div id="cal" hidden><div>Сигнал <b id="raw">—</b></div><div class="buttons"><button id="idle">Записать ноль</button><button id="peak">Записать максимум</button></div></div>

@@ -4,7 +4,11 @@ from embreex import rtcore_scene
 from embreex.mesh_construction import TriangleMesh
 from PIL import Image
 from scipy.ndimage import gaussian_filter
-d=json.load(open('/tmp/ufa.json'))
+import sys
+venue=sys.argv[1] if len(sys.argv)>1 else 'ufa'
+d=json.load(open('/tmp/slotcar-'+venue+'.json'))
+sx,sz=(1,1) if venue=='ufa' else ((d['halfWidth']+1.85)/7.7,(d['halfDepth']+2.25)/4.7)
+prefix='' if venue=='ufa' else venue+'-'
 sc=rtcore_scene.EmbreeScene()
 meshes=[np.array(m['vertices'],dtype='f').reshape(-1,3,3) for m in d['meshes']]
 geo=TriangleMesh(sc,np.concatenate(meshes))
@@ -37,6 +41,7 @@ def bake(name,p,n,N):
    q[:,1]=2.69
    q[:,2]=rng.integers(-2,3,len(a))*1.8+rng.uniform(0,.6,len(a))
    color=[1.22,1.14,1.04];axis=1
+  q*=np.array([sx,1,sz],dtype='f')
   dr=q-a
   dist=np.linalg.norm(dr,axis=1)
   dr/=dist[:,None]
@@ -45,9 +50,9 @@ def bake(name,p,n,N):
   illum+=light[:,None]*color*40/N
  illum=gaussian_filter(illum.reshape(p.shape),(1.2,1.2,0))
  print(name, np.percentile(illum,[5,50,95]),flush=True)
- Image.fromarray((np.clip(illum/2.5,0,1)*255).astype('uint8')).save('maps/'+name+'.png')
+ Image.fromarray((np.clip(illum/2.5,0,1)*255).astype('uint8')).save('maps/'+prefix+name+'.png')
 def grid(w,h,start,u,v):
- return np.array(start)+np.linspace(0,1,w)[None,:,None]*np.array(u)+np.linspace(0,1,h)[:,None,None]*np.array(v)
+ return np.array([sx,1,sz])*(np.array(start)+np.linspace(0,1,w)[None,:,None]*np.array(u)+np.linspace(0,1,h)[:,None,None]*np.array(v))
 r=road[::2]
 P=r[:,:3][:,None,:]+(r[:,[3,1,4]]*[1,0,1])[:,None,:]*np.linspace(-.54,.54,80)[None,:,None]
 bake('road',P,[0,1,0],96)

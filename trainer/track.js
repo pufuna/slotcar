@@ -53,30 +53,58 @@ function sample(points,distance,n){
   return points[j].map((x,k)=>x+f*(points[(j+1)%points.length][k]-x));
  });
 }
-const distance=lengths(center);
-const plane=sample(center,distance,count);
-const elevation=(i)=>{
- // The plan indicates which section crosses over, elevations are estimates.
- const s=i*36.5/count;
- const u=Math.max(0,Math.min(1,(s-25.6)/3.2,(35.8-s)/2.9));
- return .21*u*u*(3-2*u);
-};
-let scale=36.5/distance.at(-1);
-for(let pass=0;pass<3;pass++){
- const length=lengths(plane.map(([x,z],i)=>[x*scale,elevation(i),z*scale])).at(-1);
- scale*=36.5/length;
+import {venues,rounded} from './venues.js';
+export {venues};
+const built=new Map();
+export function circuit(id='ufa'){
+ if(built.has(id))return built.get(id);
+ const venue=venues.find(v=>v.id===id);
+ if(!venue)throw Error('Unknown track '+id);
+ const trace=venue.points?rounded(venue.points):center;
+ const distance=lengths(trace),plane=sample(trace,distance,count);
+ const [cx,cz]=venue.points?[0,1].map(k=>{
+  const axis=plane.map(p=>p[k]);return (Math.max(...axis)+Math.min(...axis))/2;
+ }):[520,310];
+ const total=venue.length;
+ // Locate the crossing on the sampled centreline, then blend up and down
+ // on the selected span. The SYuT profile is tied to the passport plan.
+ let bridge;
+ if(venue.points){
+  let nearest=Infinity;
+  for(let i=0;i<count;i+=4)for(let j=i+120;j<Math.min(count,i+count-120);j+=4){
+   const d=(plane[i][0]-plane[j][0])**2+(plane[i][1]-plane[j][1])**2;
+   if(d<nearest){nearest=d;bridge=(venue.over?j:i)*total/count}
+  }
+ }
+ function elevation(i){
+  const s=i*total/count;
+  const offset=Math.abs(s-bridge);
+  const ramp=venue.points?(4.35-Math.min(offset,total-offset))/3.1:Math.min((s-25.6)/3.2,(35.8-s)/2.9);
+  const u=Math.max(0,Math.min(1,ramp));
+  return (venue.points ? .235:.21)*u*u*(3-2*u);
+ }
+ let scale=total/distance.at(-1);
+ for(let pass=0;pass<3;pass++){
+  const length=lengths(plane.map(([x,z],i)=>[x*scale,elevation(i),z*scale])).at(-1);
+  scale*=total/length;
+ }
+ const road=plane.map(([x,z],i)=>{
+  const a=plane[(i+count-1)%count],b=plane[(i+1)%count];
+  const head=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  return {x:(x-cx)*scale,y:elevation(i),z:(z-cz)*scale,nx:-Math.sin(head),nz:Math.cos(head)};
+ });
+ const extent=k=>Math.max(...road.map(p=>Math.abs(p[k])))+.54;
+ const course={...venue,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?road[0].z+.635:2.745};
+ built.set(id,course);
+ return course;
 }
-export const road=plane.map(([x,z],i)=>{
- const a=plane[(i+count-1)%count],b=plane[(i+1)%count];
- const head=Math.atan2(b[1]-a[1],b[0]-a[0]);
- return {x:(x-520)*scale,y:elevation(i),z:(z-310)*scale,nx:-Math.sin(head),nz:Math.cos(head)};
-});
-export function edge(i,off,h=0){
- const p=road[(i+count)%count];
+export const {road}=circuit();
+export function edge(i,off,h=0,path=road){
+ const p=path[(i+count)%count];
  return [p.x+off*p.nx,p.y+h,p.z+off*p.nz];
 }
-export function lane(index){
- const path=road.map((_,i)=>edge(i,(index-3.5)*.12));
+export function lane(index,course=circuit()){
+ const path=course.road.map((_,i)=>edge(i,(index-3.5)*.12,0,course.road));
  const d=lengths(path),length=d.at(-1);
  const pts=sample(path,d,count);
  function at(s){

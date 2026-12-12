@@ -1,4 +1,6 @@
 Unicode true
+Icon "slotcar.ico"
+UninstallIcon "slotcar.ico"
 RequestExecutionLevel user
 !include "LogicLib.nsh"
 !include "x64.nsh"

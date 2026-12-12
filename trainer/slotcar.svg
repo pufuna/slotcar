@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+ <defs>
+  <linearGradient id="box" x2="0" y2="1"><stop stop-color="#293852"/><stop offset="1" stop-color="#080c16"/></linearGradient>
+  <linearGradient id="body" x2="0" y2="1"><stop stop-color="#ffab61"/><stop offset=".22" stop-color="#ff4835"/><stop offset=".66" stop-color="#e9211c"/><stop offset="1" stop-color="#880c23"/></linearGradient>
+  <linearGradient id="glass" x2=".6" y2="1"><stop stop-color="#a1dfff"/><stop offset=".35" stop-color="#304669"/><stop offset="1" stop-color="#0b1327"/></linearGradient>
+  <g id="side">
+   <path fill="#030910" d="M25 168h39v34q0 7-7 7H32q-7 0-7-7z"/>
+   <path fill="#ff5432" d="M52 121L40 99l-22-1q-5 0-4 9l8 9z"/>
+   <path fill="#710921" d="M18 146l58 6 14 27H55l-31-7z"/>
+   <path fill="#151a29" d="M23 129l51 13 13 20-40-7-20-10z"/>
+   <path fill="#efffff" d="M26 133l45 12 6 10-35-7-14-7z"/>
+   <path fill="#ffac59" d="M22 124l17-5 33 12-29-7z"/>
+   <path fill="#0b1120" d="M36 166l33 4 9 14-43-3z"/>
+  </g>
+ </defs>
+ <rect x="3" y="3" width="250" height="250" rx="56" fill="url(#box)" stroke="#56647e" stroke-width="4"/>
+ <path d="M105 34h17L77 251H44zM134 34h17l61 217h-33z" fill="#556786"/>
+ <path d="M123 208h10l4 44h-18z" fill="#030710"/>
+ <path fill="#070e1c" stroke="#fe4b33" stroke-width="5" d="M31 77V58h194v19H31Z"/>
+ <path fill="url(#body)" d="M15 188l3-56q1-11 13-16l19-9 24-37q6-10 23-11h62q17 1 23 11l24 37 19 9q12 5 13 16l3 56-46 12H61z"/>
+ <path fill="#ffda91" d="M50 110l25-40q5-10 24-11h58q19 1 24 11l25 40-30-35q-4-7-24-8h-48q-20 1-24 8z"/>
+ <path fill="url(#glass)" stroke="#111728" stroke-width="5" d="M67 110l21-33q5-5 19-5h42q14 0 19 5l21 33q-61 8-122 0z"/>
+ <path fill="#ff6840" d="M61 114q67 12 134 0l-30 41H91z"/>
+ <path fill="#fff5df" d="M115 60h26v10h-26zM115 119h26l5 39h-36z"/>
+ <path fill="#101321" d="M84 158h88l-13 30H97z"/>
+ <use href="#side"/><use href="#side" transform="translate(256 0) scale(-1 1)"/>
+ <path fill="#050915" stroke="#ff5742" stroke-width="3" d="M14 184l72 5h84l72-5v12l-60 7H74l-60-7z"/>
+</svg>

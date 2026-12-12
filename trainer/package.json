@@ -1,6 +1,16 @@
 {
- "name": "slotcar-training", "version":"0.4.1", "private":true,
- "main":"main.cjs", "type":"module",
- "scripts":{"build":"esbuild scene.js --bundle --minify --outfile=scene.min.js","test":"node --test training.test.js"},
- "devDependencies":{"esbuild":"0.25.12","three":"0.180.0"}
+ "name": "slotcar-training",
+ "version": "0.5.0",
+ "private": true,
+ "main": "main.cjs",
+ "type": "module",
+ "scripts": {
+  "build": "esbuild scene.js --bundle --minify --outfile=scene.min.js",
+  "test": "node --test training.test.js"
+ },
+ "devDependencies": {
+  "esbuild": "0.25.12",
+  "resedit": "3.1.1",
+  "three": "0.180.0"
+ }
 }

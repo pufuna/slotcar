@@ -73,3 +73,22 @@ export function joystick(disconnected){
   return gas;
  };
 }
+
+// An open COM port alone does not establish a throttle source.
+export function throttleSource(pad,level,low,high,age){
+ if(high===null)return {gas:pad,source:'pad'};
+ if(age>=450||!Number.isFinite(level))return {gas:0,source:'lost'};
+ return {gas:Math.max(0,Math.min(1,(level-low)/(high-low))),source:'vsc'};
+}
+
+// A new squeeze can resume a paused session. Holding a trigger while
+// changing settings, losing focus or disconnecting must not restart it.
+export function triggerStart(){
+ let armed=false;
+ return (gas,ready)=>{
+  if(!ready){armed=false;return false}
+  if(gas<.04)armed=true;
+  if(!armed||gas<=.08)return false;
+  armed=false;return true;
+ };
+}
