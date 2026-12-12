@@ -5,10 +5,10 @@ const voices={
  es24:[94,8,.70,1.05],es32:[103,7,.63,.94],prod24:[71,9,.89,.73],
  prod32:[83,8,.8,.69],f132:[87,8,.82,.83]
 };
-export function soundState(id,speed,gas,slide,pose,index,station=2.745){
+export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0){
  const [pitch,tooth,brush,brightness]=voices[id];
  const {p,yaw}=pose;
- const dx=p[0]-(index-3.5)*.51,dz=p[2]-station-.485;
+ const dx=p[0]-stationX-(index-3.5)*.51,dz=p[2]-station-.485;
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*speed*343/(343+radial));
@@ -63,7 +63,7 @@ export function audioGraph(c){
   }
   const v=game.v;
   const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,gas,game.slide,game.track.pose(game.s),game.index,game.course.station);
+    soundState(game.car.id,v,gas,game.slide,game.track.pose(game.s),game.index,game.course.station,game.course.stationX);
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);

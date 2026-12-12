@@ -29,7 +29,7 @@ export function releaseGuide(session,pose){
  const {v,slide,car,s}=session;
  return {...guided(pose,slide,car,session.drift),distance:s,
   vx:v*Math.cos(pose.yaw),vz:v*Math.sin(pose.yaw),
-  omega:Math.sign(slide)*Math.min(16,3+.84*v),hits:0};
+  omega:Math.max(-18,Math.min(18,pose.k*v+Math.sign(slide)*2)),hits:0};
 }
 // Integrate the detached car in world space. Project onto the local span
 // only, so a car on the bridge cannot snap to the road underneath it.

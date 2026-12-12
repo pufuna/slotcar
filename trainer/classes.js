@@ -8,4 +8,4 @@ export const classes=[
  {id:'f132',name:'F1-32',color:'#ffcc0e',power:43.2,emf:2.27,grip:58,aero:.08,braking:5.51,scale:.87}
 ];
 // Keep previous records intact but compare only laps with the same physics.
-export const recordKey=(id,lane,venue='ufa')=>'best-'+venue+'-v3-'+id+'-'+lane;
+export const recordKey=(id,lane,venue='ufa')=>'best-'+venue+'-v4-'+id+'-'+lane;

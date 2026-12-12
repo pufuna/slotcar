@@ -121,7 +121,7 @@ export function hall(scene,refresh,course=circuit()){
  // Start and the eight driver stations.
  const start=road[0];
  for(let i=0;i<8;i++){
-  let x=(i-3.5)*.51,z=course.station;
+  let x=course.stationX+(i-3.5)*.51,z=course.station;
   box(x,-.042,z,.505,.075,.19,mat(colors[i]));
   const tag=canvasMap(512,128,(c,w,h)=>{
    c.font='900 48px Arial';c.fillStyle=i===1||i===5?'#111':'white';c.textAlign='center';
@@ -134,15 +134,31 @@ export function hall(scene,refresh,course=circuit()){
    box(x+j*.04,.011,z,.013,.003,.013,[ivory,black,cherry][j+1]);
   }
   box(x,-.105,z-.03,.36,.065,.09,rail);
-  for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-3.5)*.12+s*.034,.105,.0002,.047,cherry);
+  if(id==='kuznetsk'){
+   for(let j=0;j<6;j++)for(let k=0;k<8;k++){
+    if((j+k)%2===0)box(start.x+(j-2.5)*.015,start.y+.0003,start.z+(i-3.5)*.12+(k-3.5)*.015,.015,.0003,.015,ivory);
+   }
+  }else for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-3.5)*.12+s*.034,.105,.0002,.047,original?cherry:ivory);
  }
  decor=true;
  const floor=canvasMap(512,512,(c,w,h)=>{
   c.fillStyle=course.floor;c.fillRect(0,0,w,h);
-  c.fillStyle='#988e81';c.fillRect(0,0,2,h);c.fillRect(0,0,w,2);
+  if(id==='orsk'||id==='kuznetsk'){
+   // Alternating blocks of narrow parquet strips.
+   for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    c.save();c.translate(i*128+64,j*128+64);c.rotate((i+j)%2*pi/2);
+    for(let k=0;k<4;k++){
+     c.fillStyle=['#22080013','#f6bb651a','#3e11051c','#ffbe7020'][(k+i)%4];
+     c.fillRect(-64,k*32-64,128,32);c.strokeStyle='#32180133';c.strokeRect(-64,k*32-64,128,32);
+    }
+    c.restore();
+   }
+  }else{
+   c.fillStyle='#988e81';c.fillRect(0,0,2,h);c.fillRect(0,0,w,2);
+  }
   for(let i=0;i<18000;i++){c.fillStyle=i%2?'#fff1':'#0001';c.fillRect(Math.random()*w,Math.random()*h,2,2)}
  });
- floor.repeat.set(28,20);
+ floor.repeat.set(original?28:id==='orsk'?14:22,original?20:14);
  box(0,-.8,0,18,.08,14,baked(mat(0xffffff,{map:floor}),'floor'));
  box(0,1.3,-4.75,16,5,.16,baked(ivory.clone(),'back'));
  const navy=mat(0x283c62);
@@ -185,6 +201,7 @@ export function hall(scene,refresh,course=circuit()){
  for(const sign of [-1,1]){
   box(sign*7.8,1,0,.15,4.7,11,baked(ivory.clone(),sign===1?'right':'left'));
   box(sign*7.68,-.68,0,.12,.17,11,metal);
+  if(!original)continue;
   for(let j=-1;j<=1;j++){
    const z=j*3.1;
    box(sign*7.64,.77,z,.17,1.48,1.96,metal);
@@ -203,6 +220,7 @@ export function hall(scene,refresh,course=circuit()){
  });
  box(-.48,1.52,-4.537,.399,.121,.023,new T.MeshBasicMaterial({map:exitMap}));
  for(const sign of [-1,1]){
+  if(!original)continue;
   for(let j=-1;j<=1;j++){
    const z=j*3.1;
    for(const a of [-.95,.95])box(sign*7.485,.765,z+a,.12,1.42,.046,ivory);
@@ -238,6 +256,21 @@ export function hall(scene,refresh,course=circuit()){
    box(x,.33,-4.41,1.28,2.09,.1,id==='orsk'?timber:cream);
    box(x+.47,.17,-4.34,.12,.045,.04,metal);
   }
+  // In Orsk and Kuznetsk the windows run along the driver side.
+  // They are visible in the end view and cast light across the table.
+  box(0,1.3,4.76,16,5,.16,ivory);
+  if(id==='orsk'||id==='kuznetsk'){
+   for(let j=-3;j<=3;j++){
+    const x=j*2.12;
+    box(x,1.21,4.62,1.67,2.44,.05,windowMat);
+    for(const dx of [-.85,0,.85])box(x+dx,1.22,4.56,.055,2.47,.08,ivory);
+    box(x,.02,4.54,1.87,.08,.23,ivory);
+    for(let i=-7;i<=7;i++)box(x+i*.097,-.34,4.55,.064,.53,.18,ivory);
+    if(id==='orsk')for(const dir of [-1,1]){
+     for(let i=0;i<8;i++)box(x+dir*(.91-i*.041),1.21,4.4+.03*(i%2),.06,2.57,.055,blue);
+    }
+   }
+  }
   if(id==='anaconda'){
    // Gym wall bars, blue matting and high lights.
    for(const x of [-2,1.1,4.2,6.6]){
@@ -256,16 +289,18 @@ export function hall(scene,refresh,course=circuit()){
    box(0,1.15,-4.32,15,.09,.75,black);
    box(0,.22,-4.56,14.95,1.8,.07,door);
   }else if(id==='orsk'){
-   for(const side of [-1,1])for(let j=-1;j<=1;j++){
-    for(let i=0;i<10;i++)box(side*(7.34+.05*(i%2)),.67,j*3.1-.98+i*.05,.044,2.72,.079,blue);
-    box(side*7.38,.67,j*3.1+1.41,.2,2.76,.49,ivory);
+   for(const x of [-1.6,.6,4.8,6.6]){
+    box(x,.49,-4.53,1.34,2.43,.09,timber);
+    for(const side of [-1,1]){
+     box(x+side*.33,.5,-4.46,.63,2.36,.06,cream);
+     box(x+side*.08,.26,-4.4,.04,.22,.07,metal);
+    }
    }
   }else{
-   for(let i=-2;i<=2;i++)box(i*2.9,.94,-4.05,.34,3.42,.37,ivory);
+   for(let i=-2;i<=2;i++)box(i*2.78,1.01,-3.04,.39,3.55,.4,ivory);
    for(let i=-3;i<=3;i++){
-    box(i*2,.18,-4.4,1.54,1.91,.37,metal);
-    box(i*2,.18,-4.18,1.45,1.85,.1,wood);
-    box(i*2,.18,-4.11,.013,1.85,.03,black);
+    box(i*2,.94,-4.44,1.67,1.94,.11,windowMat);
+    box(i*2,.94,-4.36,.055,2,.08,ivory);
    }
   }
  }
@@ -277,8 +312,13 @@ export function hall(scene,refresh,course=circuit()){
   c.font='bold 20px Arial';c.fillText(course.sign,50,548,490);
  });
  const bannerZ=original?-4.644:-3.86;
+ if(original||id==='orsk'){
  box(2.42,1.01,bannerZ,2.6,1.54,.02,metal);
  box(2.42,1.01,bannerZ+.017,2.56,1.5,.02,mat(0xffffff,{map:poster}));
+ }else{
+  box(-7.62,1.25,0,.045,1.54,2.6,metal);
+  box(-7.59,1.25,0,.03,1.50,2.56,mat(0xffffff,{map:poster}));
+ }
  // Screen, projection rail, and timing desk
  box(7.05,1.65,0,.07,1.94,2.51,black);
  box(7.0,1.65,0,.042,1.83,2.4,ivory);

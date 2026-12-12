@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {follow} from './sight.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart} from './joystick.js';
@@ -80,7 +81,7 @@ for(const profile of classes){
 mount(model);
 let inspect=false,angle=1.03,pitch=.36,drag=null;
 const screen=$('screen'),map=$('plan').getContext('2d');
-const view=new T.Vector3(),aim=new T.Vector3(),target=new T.Vector3();
+const aim=new T.Vector3(),target=new T.Vector3();
 let pilot=localStorage.view!=='all', game,running=false,paused=false,record=0,key=false,mouse=false;
 let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
 const startOnGas=triggerStart();
@@ -331,14 +332,9 @@ function render(delta){
   camera.position.set(Math.cos(azimuth)*Math.cos(pitch),Math.sin(pitch),Math.sin(azimuth)*Math.cos(pitch)).multiplyScalar(dist).add(aim);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
-  camera.position.set((game.index-3.5)*.51,1.02,course.station+.485);
+  camera.position.set(course.stationX+(game.index-3.5)*.51,1.02,course.station+.485);
   const ahead=game.loose?target.toArray():game.track.at(game.s+Math.min(.85,game.v*.055));
-  view.set(...ahead).lerp(target,Math.min(.7,.3*zoom));
-  view.y+=.056;
-  aim.lerp(view,snap?1:1-Math.exp(-delta*19));
-  const dist=camera.position.distanceTo(target);
-  camera.fov=T.MathUtils.clamp(61-5*dist,24,55);
-  camera.fov=Math.max(camera.fov,2*Math.atan(.76/camera.aspect)*180/Math.PI)/zoom;
+  camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,zoom,delta,snap);
  }else{
   camera.fov=35;
   const h=Math.max((course.halfDepth+.32)*(screen.clientHeight<560?1.5:1.32),

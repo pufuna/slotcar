@@ -12,7 +12,7 @@ export class Session{
   this.track=lane(index,course);
   this.loose=null;
   this.s=-.24;
-  this.clock=this.v=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
+  this.clock=this.v=this.overload=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
   this.laps=[];this.started=false;
   this.valid=true;
  }
@@ -32,9 +32,13 @@ export class Session{
   const rate=Math.abs(load)>Math.abs(this.slide)?25:38;
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
   this.drift=rearSlip(this,drive,dt);
-  if(Math.abs(this.slide)>1){
+  // A brief peak can settle before the guide pulls out. Sustained
+  // excess load builds instability and a tight, fast turn still deslots.
+  const excess=Math.abs(this.slide)-1;
+  this.overload=Math.max(0,this.overload+dt*excess*(excess>0?1:2));
+  if(this.overload>.006){
    this.loose=releaseGuide(this,pose);
-   this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=0;return;
+   this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }
   this.s+=this.v*dt;
   if(!this.started&&this.s>=0){

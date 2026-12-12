@@ -28,10 +28,15 @@ def bake(name,p,n,N):
   dr/=np.linalg.norm(dr,axis=1)[:,None]
   t=sc.run(a,dr,query='DISTANCE')
   illum+=((1-np.exp(-2*t))[:,None]*[.28,.27,.25])/24
- # Samples distributed between the ceiling and the two banks of windows.
+ # The SYuT has end windows. Orsk and Kuznetsk have windows behind the drivers.
  for i in range(N):
   q=np.empty_like(a)
-  if i%2==0:
+  if venue in ('orsk','kuznetsk') and i%2==0:
+   q[:,0]=rng.integers(-3,4,len(a))*2.12+rng.uniform(-.72,.72,len(a))
+   q[:,1]=rng.uniform(.24,2.24,len(a))
+   q[:,2]=4.33
+   color=[1.55,1.84,2.25];axis=2
+  elif venue=='ufa' and i%2==0:
    q[:,0]=rng.choice([-7.48,7.48],len(a))
    q[:,1]=rng.uniform(.1,1.42,len(a))
    q[:,2]=rng.choice([-3.1,0,3.1],len(a))+rng.uniform(-.89,.89,len(a))
@@ -40,7 +45,7 @@ def bake(name,p,n,N):
    q[:,0]=rng.integers(-3,4,len(a))*2.4+rng.uniform(0,.6,len(a))
    q[:,1]=2.69
    q[:,2]=rng.integers(-2,3,len(a))*1.8+rng.uniform(0,.6,len(a))
-   color=[1.22,1.14,1.04];axis=1
+   color=[1.22,1.14,1.04] if venue not in ("umelets","anaconda") else [.93,.88,.84];axis=1
   q*=np.array([sx,1,sz],dtype='f')
   dr=q-a
   dist=np.linalg.norm(dr,axis=1)

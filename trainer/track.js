@@ -94,7 +94,8 @@ export function circuit(id='ufa'){
   return {x:(x-cx)*scale,y:elevation(i),z:(z-cz)*scale,nx:-Math.sin(head),nz:Math.cos(head)};
  });
  const extent=k=>Math.max(...road.map(p=>Math.abs(p[k])))+.54;
- const course={...venue,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?road[0].z+.635:2.745};
+ const stationX=venue.points?(venue.stationX-cx)*scale:0;
+ const course={...venue,stationX,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?road[0].z+.635:2.745};
  built.set(id,course);
  return course;
 }

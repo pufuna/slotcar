@@ -298,3 +298,53 @@ test('Electron installer requests enforce every redirect even without Response.u
  }
  await assert.rejects(get([],404),/network/);
 });
+
+import {follow} from './sight.js';
+import {PerspectiveCamera} from 'three';
+test('The car stays visible in the pilot view through close passes, bends and the bridge',()=>{
+ const camera=new PerspectiveCamera(50,1.55,.025,50);
+ for(const venue of venues){
+  const c=circuit(venue.id);
+  for(const i of [0,4,7]){
+   const track=lane(i,c),aim=new Vector3();
+   camera.position.set(c.stationX+(i-3.5)*.51,1.02,c.station+.485);
+   for(const zoom of [.8,1,2.1])for(let n=0;n<200;n++){
+    const s=n*track.length/200,target=new Vector3(...track.at(s));
+    target.y+=.04;
+    camera.fov=follow(camera.position,aim,target,track.at(s+.85),camera.fov,camera.aspect,zoom,1/30,n===0);
+    camera.lookAt(aim);camera.updateMatrixWorld();camera.updateProjectionMatrix();
+    target.project(camera);
+    assert.ok(Math.abs(target.x)<.65&&Math.abs(target.y)<.65&&Math.abs(target.z)<1,venue.id);
+   }
+  }
+ }
+});
+test('A momentary guide overload can recover before release',()=>{
+ const s=new Session();s.v=8;s.slide=1.04;s.overload=.001;
+ for(let j=0;j<20;j++)s.tick(0);
+ assert.equal(s.overload,0);assert.equal(s.offs,0);
+});
+test('No reversed joins or obstructions at the grade-separated crossings',()=>{
+ for(const v of venues.slice(1)){
+  const c=circuit(v.id),r=c.road;
+  const spacing=c.length/count;
+  let gap=Infinity,clearance=0;
+  for(let i=0;i<count;i++){
+   const p=r[i],next=r[(i+1)%count];
+   assert.ok(Math.hypot(next.nx-p.nx,next.nz-p.nz)<spacing/.57,v.id+' radius');
+   if(i%5)continue;
+   for(let j=i+100;j<Math.min(count,i+count-100);j+=5){
+    const q=r[j],distance=Math.hypot(q.x-p.x,q.z-p.z);
+    const height=Math.abs(q.y-p.y);
+    if(distance<gap){gap=distance;clearance=height}
+    if(distance<1.08)assert.ok(height>.156,v.id+' bridge');
+   }
+  }
+  assert.ok(gap<.15&&clearance>.2,v.id);
+  assert.ok(Math.abs(r[0].nz-1)<.001);
+  for(let i=0;i<8;i++){
+   const x=c.stationX+(i-3.5)*.51;
+   assert.ok(r.some(p=>Math.abs(p.x-x)<.02&&Math.abs(p.z-c.station+.635)<.02),v.id+' station '+i);
+  }
+ }
+});
