@@ -2,7 +2,7 @@
 
 Тренажёр трассового автомоделизма для Windows 10 и 11 x64. В первой локации можно проехать по восьми дорожкам Станции юных техников в Уфе на Бакалинской, 64. Длина круга 36,5 м.
 
-**[Скачать установщик для Windows x64](https://github.com/pufuna/slotcar/releases/download/v0.4.0/Slotcar-Training-0.4.0.exe)** · [Все выпуски](https://github.com/pufuna/slotcar/releases) · [Управление и настройка пульта](trainer/README.md)
+**[Скачать установщик для Windows x64](https://github.com/pufuna/slotcar/releases/download/v0.4.1/Slotcar-Training-0.4.1.exe)** · [Все выпуски](https://github.com/pufuna/slotcar/releases) · [Управление и настройка пульта](trainer/README.md)
 
 Закройте предыдущую версию и запустите установщик. Ярлык появится на рабочем столе и в меню «Пуск». Тестовая сборка без цифровой подписи. Для графики требуется WebGL 2.
 

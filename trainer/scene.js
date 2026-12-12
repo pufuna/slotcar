@@ -3,7 +3,6 @@ import {motor} from './motor.js';
 import {version} from './package.json';
 import {joystick} from './joystick.js';
 import {classes,recordKey} from './classes.js';
-import {comparison} from './qualifying.js';
 import {buildModel} from './model.js';
 import {hall} from './room.js';
 import {road,colors} from './track.js';
@@ -104,18 +103,8 @@ function mode(next,showModel=false){
 $('inspect').onclick=()=>mode(pilot,!inspect);
 $('pilot').onclick=()=>mode(true);
 $('overview').onclick=()=>mode(false);
-function showQualification(){
- const result=comparison(model.id,game.laps.at(-1));
- $('qualifying').hidden=!result;
- if(!result)return;
- text('qualTime',result.best);
- $('gap').hidden=!result.gap;
- $('gap').classList.toggle('faster',result.faster);
- text('gap','Круг '+game.laps.length+' · '+result.gap);
-}
 function reset(index=game.index){
  game=new Session(index,model);running=paused=mouse=key=false;snap=true;
- showQualification();
  localStorage.lane=index;
  record=Number(localStorage[recordKey(model.id,index)])||0;
  $('laneButton').style.setProperty('--lane',colors[index]);
@@ -318,7 +307,6 @@ function frame(now){
   const n=game.laps.length;acc+=delta;
   while(acc>=dt){game.tick(gas,brake,choke);acc-=dt}
   if(n<game.laps.length){
-   showQualification();
    const lap=game.laps.at(-1);
    if(lap.valid&&(!record||lap.time<record)){record=lap.time;localStorage[recordKey(model.id,game.index)]=record}
   }
