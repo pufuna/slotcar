@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slotcar — трассовый автомоделизм</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 42 32" width="38" aria-hidden="true"><path fill="currentColor" d="M0 30 13 2h7L7 30zm11 0L24 2h7L18 30zm11 0L35 2h7L29 30z"/></svg>SLOT<span>CAR</span></div>
+ <nav>
+  <button class="active" id="race"><i data-icon="flag"></i>Заезд</button>
+  <button data-panel="tracks"><i data-icon="route"></i>Трассы</button>
+  <button data-panel="pad"><i data-icon="pad"></i>Пульт</button>
+ </nav>
+ <div class="actions">
+  <button id="sound" title="Звук" aria-label="Звук"><i data-icon="sound"></i></button>
+  <button data-panel="settings" title="Настройки" aria-label="Настройки"><i data-icon="gear"></i></button>
+  <button id="full" title="На весь экран" aria-label="На весь экран"><i data-icon="full"></i></button>
+ </div>
+</header>
+<main id="scene">
+ <div id="board">
+  <img id="terrain" src="assets/0.webp" alt="Модель гоночной трассы с двумя дорожками" draggable="false">
+  <canvas id="cars"></canvas>
+  <div id="marker">ВЫ</div>
+ </div>
+ <div class="shade"></div>
+ <div class="floating">
+  <button data-panel="tracks" class="chip"><i data-icon="route"></i><span id="trackName">Сосновый бор</span><small id="length"></small><i data-icon="down"></i></button>
+  <button data-panel="settings" class="chip" id="mode"><i data-icon="flag"></i><span id="modeName">Гонка</span><i data-icon="down"></i></button>
+ </div>
+ <div id="status" hidden></div>
+ <div class="keys">
+  <span><kbd>Пробел</kbd> Газ</span>
+  <span><kbd>Esc</kbd> Пауза</span>
+  <span><kbd>R</kbd> Заново</span>
+ </div>
+</main>
+<footer>
+ <section class="tach">
+  <div class="speed"><b id="speed">0</b> км/ч</div>
+  <div class="throttle"><div class="caption">Газ <strong id="percent">0%</strong></div><div class="meter"><div id="bar"></div></div></div>
+ </section>
+ <div class="stats">
+  <section><div class="caption"><i data-icon="flag"></i>Круг</div><div class="digits"><span id="lap">1</span><em id="maxLap"> / 5</em></div></section>
+  <section><div class="caption"><i data-icon="timer"></i>Время круга</div><div class="digits" id="timer">00:00.000</div></section>
+  <section><div class="caption"><i data-icon="cup"></i>Лучший круг</div><div class="digits" id="best">--:--.---</div></section>
+ </div>
+ <div class="controls">
+  <button class="primary" id="go"><i data-icon="play"></i>Начать заезд</button>
+  <button id="reset" title="Заново (R)" aria-label="Заново"><i data-icon="reset"></i></button>
+ </div>
+</footer>
+<dialog id="modal">
+ <button class="close" aria-label="Закрыть" id="close"><i data-icon="close"></i></button>
+ <div id="tracks" hidden>
+  <h2>Трассы</h2>
+  <div id="choices"></div>
+  <p>При смене трассы заезд начнётся заново.</p>
+ </div>
+ <div id="settings" hidden>
+  <h2>Настройки заезда</h2>
+  <label>Режим<select id="type"><option value="race">Гонка с соперником</option><option value="solo">Тренировка</option></select></label>
+  <label id="lapsRow">Число кругов<select id="laps"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label>
+  <label>Сцепление<select id="grip"><option value="45">Высокое</option><option value="30" selected>Среднее</option><option value="20">Низкое</option></select></label>
+  <label>Тормоз при сбросе газа<input type="range" min="0" max="20" id="brake" value="10"><output id="brakeVal"></output></label>
+  <p>На прямой разгоняйтесь, перед поворотом отпускайте газ. Слишком высокая скорость приведёт к сходу. Модель вернётся в паз через 1,6 с.</p>
+  <button class="primary" id="apply">Применить и сбросить заезд</button>
+ </div>
+ <div id="pad" hidden>
+  <h2>Пульт</h2>
+  <p>Для игры без адаптера удерживайте пробел или кнопку «Газ» на экране. Отпустите для торможения.</p>
+  <h3>USB-пульт или геймпад</h3>
+  <p id="device"></p>
+  <div id="config" hidden>
+   <label>Вход<select id="channel"></select></label>
+   <div class="pair"><button id="rest">Запомнить ноль</button><button id="pull">Полный газ</button></div>
+   <p id="guide"></p>
+  </div>
+  <div class="caption">Уровень газа <strong id="padValue">0%</strong></div>
+  <div class="meter"><div id="padBar"></div></div>
+  <p>Для калибровки выберите ось или кнопку. Отпустите курок и запомните ноль, затем зажмите курок до упора и нажмите «Полный газ».</p>
+  <button class="primary" id="done">Готово</button>
+ </div>
+ <div id="result" hidden><h2 id="outcome"></h2><div id="summary"></div><button class="primary" id="again">Ещё заезд</button></div>
+</dialog>
+<script>window.paths=[]</script>
+<script src="assets/0.js"></script><script src="assets/1.js"></script>
+<script src="physics.js"></script><script src="app.js"></script>
+</body></html>

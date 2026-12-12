@@ -1,0 +1,101 @@
+// Motor harmonics, brush/gear noise and wheel contact synthesized locally.
+// Effective pitch per m/s, pinion harmonic, brush noise and high frequency gain.
+// These are listening presets. The reports contain several cars and narration.
+const voices={
+ es24:[94,8,.70,1.05],es32:[103,7,.63,.94],prod24:[71,9,.89,.73],
+ prod32:[83,8,.8,.69],f132:[87,8,.82,.83]
+};
+export function soundState(id,speed,gas,slide,pose,index){
+ const [pitch,tooth,brush,brightness]=voices[id];
+ const {p,yaw}=pose;
+ const dx=p[0]-(index-3.5)*.51,dz=p[2]-3.23;
+ const distance=Math.hypot(dx,dz,p[1]-1.02);
+ const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
+ const base=Math.max(24,pitch*speed*343/(343+radial));
+ return {base,tooth,brush,brightness,distance,pan:.84*dx/distance,
+  level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
+  hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
+}
+export function audioGraph(c){
+ const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
+ bus.gain.value=master.gain.value=0;
+ const damp=c.createBiquadFilter();damp.type='lowpass';damp.Q.value=-3;
+ bus.connect(damp).connect(pan).connect(master);
+ // Short irregular stereo reflections in a club room.
+ const room=c.createConvolver(),wet=c.createGain();wet.gain.value=.29;
+ const ir=c.createBuffer(2,Math.floor(c.sampleRate*.36),c.sampleRate);
+ for(let i=0;i<2;i++){
+  const a=ir.getChannelData(i);
+  for(let n=Math.floor(c.sampleRate*.011);n<a.length;n++)
+   a[n]=(Math.random()*2-1)*Math.exp(-n/(.067*c.sampleRate));
+ }
+ room.buffer=ir;damp.connect(room).connect(wet).connect(master);
+ const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
+ master.connect(limiter).connect(c.destination);
+ const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=noise.getChannelData(0);
+ for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+ const brush=c.createBufferSource();brush.buffer=noise;brush.loop=true;brush.start();
+ function voice(kind,q){
+  const node=kind==='bandpass'?c.createBiquadFilter():c.createOscillator(),amp=c.createGain();
+  amp.gain.value=0;node.type=kind;
+  if(node.Q){node.Q.value=q;brush.connect(node)}
+  else node.start();
+  node.connect(amp).connect(bus);
+  return (f,g,t)=>{
+   node.frequency.setTargetAtTime(Math.min(f,11000),t,.014);
+   amp.gain.setTargetAtTime(g,t,.012);
+  };
+ }
+ const shaft=voice('triangle'),whine=voice('sine'),pair=voice('sine'),gear=voice('sine');
+ const air=voice('bandpass',1.25),mesh=voice('bandpass',4),rail=voice('bandpass',1.65);
+ let wasOut=false,joint=null,lastClick=-1;
+ function click(t,strength,pitch){
+  const burst=c.createBufferSource(),amp=c.createGain(),filter=c.createBiquadFilter();
+  burst.buffer=noise;filter.type='bandpass';filter.frequency.value=pitch;filter.Q.value=1.5;
+  amp.gain.setValueAtTime(strength,t);amp.gain.exponentialRampToValueAtTime(.0001,t+.065);
+  burst.connect(filter).connect(amp).connect(pan);
+  burst.start(t,.1,.07);
+ }
+ return function update(game,running,gas,volume,t=c.currentTime){
+  master.gain.setTargetAtTime(volume,t,.015);
+  if(!running){
+   bus.gain.setTargetAtTime(0,t,.009);joint=null;wasOut=!!game.out;return;
+  }
+  const v=game.v;
+  const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
+    soundState(game.car.id,v,gas,game.slide,game.track.pose(game.s),game.index);
+  if(game.out&&!wasOut){click(t,.57,1150);click(t+.038,.32,2540)}
+  wasOut=!!game.out;
+  const nextJoint=Math.floor(game.s/1.82);
+  if(joint!==null&&nextJoint!==joint&&v>1&&t-lastClick>.065){
+   click(t,.065*level*hiss,2300);lastClick=t;
+  }
+  joint=nextJoint;
+  const f=base*(1+.004*Math.sin(91*t)+.002*Math.sin(159*t));
+  shaft(f,.051*load,t);whine(1.998*f,.036*load,t);
+  pair(3*f,.047*load*brightness,t);
+  gear(tooth*f,.012*load*brightness,t);
+  mesh(3.1*f+310,.29*load*brush,t);
+  air(1750+v*310,.26*hiss*brush,t);
+  rail(370+v*80,.27*hiss,t);
+  damp.frequency.setTargetAtTime(11600/(1+distance*.21),t,.02);
+  bus.gain.setTargetAtTime(level,t,.014);
+  pan.pan.setTargetAtTime(balance,t,.022);
+ };
+}
+export function motor(){
+ let context,update,active=false;
+ function unlock(){
+  if(!context){
+   context=new AudioContext({latencyHint:'interactive'});
+   update=audioGraph(context);
+  }
+  if(context.state==='suspended')context.resume().catch(()=>{});
+ }
+ for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
+ return (game,running,gas,volume)=>{
+  if(running&&!active)unlock();
+  if(update&&(running||active))update(game,running,gas,volume);
+  active=running;
+ };
+}
