@@ -1,0 +1,46 @@
+name: Windows installer
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check release version
+        working-directory: trainer
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          echo "installer=Slotcar-Training-$version.exe" >> "$GITHUB_ENV"
+      - name: Build and test
+        working-directory: trainer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nsis
+          ./package.sh
+          npm test
+          7z x dist/Slotcar-Training.exe -o"$RUNNER_TEMP/installer" -y
+          diff -qr dist/win "$RUNNER_TEMP/installer/staging"
+          cp dist/Slotcar-Training.exe "../$installer"
+      - name: Publish verified Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          checksum="${installer%.exe}.sha256"
+          sha256sum "$installer" > "$checksum"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Slotcar Training $GITHUB_REF_NAME"
+          fi
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          gh release upload "$GITHUB_REF_NAME" "$installer" "$checksum"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
