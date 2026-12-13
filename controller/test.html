@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slotcar Pico • Проверка USB</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:930px;color:#152943;background:#edf2f7;font:16px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;color:#12695e;font-weight:800;letter-spacing:2px;font-size:13px}
+header:before{content:"";width:13px;height:13px;background:#d74032}
+h1{font-size:clamp(23px,5vw,36px);margin:12px 0}h2{font-size:18px;margin:0 0 10px}p{margin:9px 0;color:#415c73}
+section{padding:20px;margin-top:16px;background:white;border-radius:16px}#state{background:#152943;color:white;padding:13px 20px;border-radius:10px;overflow-wrap:anywhere}
+button,b{font:inherit;font-weight:650;border:0;border-radius:8px;padding:8px 13px}button{background:#12695e;color:white;cursor:pointer}button:disabled{background:#d5dde5;color:#4e6071;cursor:default}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}b{background:#e2ebf2;font-size:14px}b.on,#state.on{background:#09695e;color:white}
+.row{display:grid;grid-template-columns:30% auto 20%;gap:8px;align-items:center;min-height:34px}
+progress{width:100%;accent-color:#147568}output{text-align:right;font-variant-numeric:tabular-nums}#span{font-weight:bold;color:#12695e}#span.warn{color:#ae3a27}small{color:#415c73}
+@media(max-width:520px){body{padding:12px}.row{font-size:13px}section{padding:12px}}
+</style>
+<header>SLOTCAR &nbsp; / &nbsp; PICO &nbsp; • &nbsp; REV A</header>
+<h1>Проверка USB-пульта</h1>
+<p>Открой файл в Edge или Chrome, подключи пульт и нажми A. Оставь вкладку активной. Для проверки одного пульта отключи остальные геймпады.</p>
+<div id="state" role="status">Ожидание сигнала USB…</div>
+<section>
+<h2>1 &nbsp; Оси</h2>
+<div id="axes"></div>
+<small>Показания пересчитаны из сигнала Windows в шкалу 0–1023. Без стика X и Y остаются в середине.</small>
+</section>
+<section>
+<h2>2 &nbsp; Ход курка</h2>
+<p>Отпусти курок и запиши ноль. Затем удерживай курок до упора и запиши максимум.</p>
+<nav><button id="zero" disabled>Записать ноль</button><button id="full" disabled>Записать максимум</button></nav>
+<div class="row"><label for="gas">Газ</label><progress id="gas" max="100" value="0"></progress><output id="pct">—</output></div>
+<p id="span" role="status"></p>
+<small>Временная проверка. В игре запиши обе точки заново. По умолчанию у нуля оставлено 2,5% свободного хода.</small>
+</section>
+<section>
+<h2>3 &nbsp; Кнопки и переключатели</h2>
+<nav id="buttons"></nav>
+<p id="profile">Жду данные пульта</p>
+<small>Кнопки «−» и «+» меняют ступень. Одновременно активны одна ступень и служебная кнопка № 26.</small>
+</section>
+<p>Если здесь нет сигнала, проверь пульт через Win + R → joy.cpl и в игре. Страница работает локально и ничего не записывает на плату.</p>
+<script>
+const el=id=>document.getElementById(id);
+const rows=['Курок · Z','Скорость · Rx','Тормоз · Ry','Чок · Rz','Стик · X','Стик · Y'];
+const keys={1:'A',2:'B',3:'X',4:'Y',5:'LB',6:'RB',9:'VIEW',10:'START',11:'Стик',24:'Турбо',25:'100 Ом',26:'Метка'};
+el('axes').innerHTML=rows.map((n,i)=>'<div class="row"><label for="p'+i+'">'+n+'</label><progress id="p'+i+'" max="1023" value="0"></progress><output id="v'+i+'">—</output></div>').join('');
+el('buttons').innerHTML=Object.entries(keys).map(([k,n])=>'<b id="k'+k+'">'+n+'</b>').join('');
+let raw=null,zero=null,full=null,current=null;
+function put(id,v){if(el(id).textContent!==v)el(id).textContent=v}
+function reset(){
+ zero=full=raw=null;
+ el('zero').disabled=el('full').disabled=true;
+ el('gas').value=0;
+ put('pct','—');put('span','');put('profile','Жду данные пульта');
+ for(let i=0;i<6;i++){el('p'+i).value=0;put('v'+i,'—')}
+ for(const k in keys)el('k'+k).className='';
+}
+el('zero').onclick=()=>{zero=raw;full=null;el('full').disabled=false};
+el('full').onclick=()=>{full=raw};
+function stage(p){
+ if(!p||!p.connected||p.buttons.length<26||!p.buttons[25].pressed||p.axes.length<6||!p.axes.slice(0,6).every(Number.isFinite))return -1;
+ const bits=p.buttons.slice(16,23).map(b=>b.pressed);
+ return bits.filter(Boolean).length===1?bits.indexOf(true):-1;
+}
+const count=x=>Math.round((x+1)*511.5);
+function update(){
+ const list=Array.from(navigator.getGamepads()).filter(p=>p?.connected);
+ const pad=list.find(p=>stage(p)>=0);
+ const id=pad?pad.index+' / '+pad.id:null;
+ if(current!==id){reset();current=id}
+ el('state').className=pad?'on':'';
+ if(!pad){
+  put('state',list.length?'Есть геймпад, профиль Pico не распознан. Проверь boot.py и переподключи USB.':'Подключи Slotcar Pico и нажми A на пульте.');
+  return;
+ }
+ put('state','Пульт распознан · '+pad.id);
+ [2,3,4,5,0,1].forEach((a,i)=>{
+  const v=count(pad.axes[a]);el('p'+i).value=v;put('v'+i,String(v));
+ });
+ raw=pad.axes[2];el('zero').disabled=false;
+ const ok=full!==null&&Math.abs(full-zero)>=.1;
+ const gas=ok?Math.round(100*Math.max(0,Math.min(1,((raw-zero)/(full-zero)-.025)/.965))):0;
+ el('gas').value=gas;put('pct',ok?gas+'%':'—');
+ el('span').className=full!==null&&!ok?'warn':'';
+ put('span',zero===null?'':full===null?'Ноль '+count(zero)+' · запиши максимум':
+  'Ноль '+count(zero)+' · максимум '+count(full)+' · '+(ok?'ход достаточный':'ход слишком мал, проверь упоры и датчик'));
+ for(const k in keys)el('k'+k).className=pad.buttons[k-1].pressed?'on':'';
+ put('profile','Ступень '+stage(pad)+' из 6 · профиль '+(pad.buttons[24].pressed?100:25)+' Ом · турбо '+(pad.buttons[23].pressed?'вкл.':'выкл.'));
+}
+window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index+' / '+e.gamepad.id===current)reset()});
+function tick(){
+ try{update();requestAnimationFrame(tick)}
+ catch(e){reset();el('state').className='';put('state','Браузер ограничил доступ к геймпадам. Используй joy.cpl или проверку в игре.')}
+}
+tick();
+</script>
+</html>

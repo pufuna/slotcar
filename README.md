@@ -10,7 +10,7 @@
 
 [Орск, выход с моста в 0.5.26 и 0.5.27](docs/orsk-exit-0527.jpg) · [Износ шин через полчаса езды](docs/wear-0524.jpg) · [Новый разворот в «Умельце»](docs/umelets-0524.jpg)
 
-[Табло с временем кругов](docs/timing-0520.png) · [Шесть разделов настроек](docs/settings-0518.jpg) · [Залы и афиши](docs/halls-0518.jpg) · [USB-пульт с чоком](controller/README.md) · [Схема и сборка PDF](controller/Slotcar-Pico.pdf) · [Прошивка, корпус и инструкция ZIP](https://github.com/pufuna/slotcar/releases/download/v0.5.19/Slotcar-Pico.zip)
+[Табло с временем кругов](docs/timing-0520.png) · [Шесть разделов настроек](docs/settings-0518.jpg) · [Залы и афиши](docs/halls-0518.jpg) · [USB-пульт с чоком](controller/README.md) · [Схема и сборка PDF](controller/Slotcar-Pico.pdf) · [Прошивка, корпус и инструкция ZIP](https://github.com/pufuna/slotcar/releases/download/v0.5.31/Slotcar-Pico.zip)
 
 [Разметка в Орске](docs/orsk-0517.jpg) · [Выбор резины](docs/tyres-0517.jpg) · [Задняя ось](docs/rear-0517.jpg)
 
