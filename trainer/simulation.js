@@ -1,3 +1,4 @@
+import {RubberLane,TyreContact} from './rubber.js';
 import {classes} from './classes.js';
 import {coast,rearSlip,releaseGuide,traction} from './motion.js';
 import {circuit,lane} from './track.js';
@@ -5,11 +6,13 @@ export const dt=1/240;
 // Initial drive model. SI units, effective forces referred to the drive wheels.
 // These coefficients are provisional until measured on a car.
 export class Session{
- constructor(index=3,car=classes[0],course=circuit()){
+ constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
   this.car=car;
   this.index=index;
   this.course=course;
   this.track=lane(index,course);
+  this.contact=new TyreContact(this.track,car,surface);
+  this.gripFactor=1;
   this.loose=null;
   this.rollTravel=this.wheelTravel=this.wheelSpeed=0;
   this.s=-.24;
@@ -39,7 +42,8 @@ export class Session{
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
-  const available=traction(this.car,this.v);
+  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k);
+  const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
   const limit=available*(.51+.29*Math.min(1,this.v/6))*Math.sqrt(1-corner*corner);
   const drive=Math.max(-limit,Math.min(limit,demand));
@@ -49,11 +53,11 @@ export class Session{
   this.wheelSpeed=this.v+spin*(1-Math.exp(-this.v*3));
   this.wheelTravel+=(this.wheelSpeed+previousWheel)*.5*dt;
   const longitudinal=drive/available;
-  const load=this.v*this.v*k/(traction(this.car,this.v)*Math.sqrt(1-.48*longitudinal**2));
+  const load=this.v*this.v*k/(traction(this.car,this.v)*this.gripFactor*Math.sqrt(1-.48*longitudinal**2));
   // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
   const rate=Math.abs(load)>Math.abs(this.slide)?25:38;
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
-  this.drift=rearSlip(this,drive,dt);
+  this.drift=rearSlip(this,drive,dt,this.gripFactor);
   // A brief peak can settle before the guide pulls out. Sustained
   // excess load builds instability and a tight, fast turn still deslots.
   const excess=Math.abs(this.slide)-1;
@@ -63,6 +67,7 @@ export class Session{
    this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }
   const advance=(previous+this.v)*.5*dt;
+  this.contact.deposit(advance,this.slide,spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){
    this.started=true;this.lapStart=this.clock-this.s/this.v;this.valid=true;

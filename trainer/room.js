@@ -41,9 +41,9 @@ function surface(base,orsk){
   const x=w/2+(i-3.5)*240;
   for(const s of [-1,1]){
    const g=c.createLinearGradient(x+s*37,0,x+s*107,0);
-   g.addColorStop(0,'#1b160d00');g.addColorStop(.5,'#241c1558');g.addColorStop(1,'#0000');
+   g.addColorStop(0,'#1b160d00');g.addColorStop(.5,'#241c1516');g.addColorStop(1,'#0000');
    stripe(x+s*72,70,g);
-   for(let j=0;j<90;j++)stripe(x+s*(47+random()*54),random()*4,'#271a1108');
+   for(let j=0;j<90;j++)stripe(x+s*(47+random()*54),random()*4,'#271a1102');
   }
   if(!orsk)stripe(x,46,colors[i]);
   stripe(x,32,'#383534');stripe(x,29,'#94989a');
@@ -74,7 +74,7 @@ function surface(base,orsk){
   for(const s of [-1,1])for(let n=0;n<115;n++){
    const off=x+s*(42+(random()+random())*26);
    const from=random()*h,length=24+random()*210;
-   c.strokeStyle=n%4?'#24181242':'#1c17146b';
+   c.strokeStyle=n%4?'#24181210':'#1c171419';
    c.lineWidth=.35+random()*1.6;
    for(const shift of [0,-h]){
     c.beginPath();c.moveTo(off,from+shift);
@@ -82,19 +82,26 @@ function surface(base,orsk){
    }
   }
   for(const s of [-1,1]){
-   c.fillStyle='#35322d99';c.beginPath();c.arc(x+s*24,h*.5,4,0,Math.PI*2);c.fill();
-   c.fillStyle='#f6eee7';c.fillRect(x+s*24-2,h*.5,5,1.5);
+   // Recessed slotted fasteners and dark countersinks beside the braid.
+   c.save();c.translate(x+s*27,h*(.42+.04*(i%4)));c.rotate(i*2.7+s);
+   const seat=c.createRadialGradient(-1,-1,.3,0,0,5.1);
+   seat.addColorStop(0,'#e1dbcc');seat.addColorStop(.63,'#867e71');
+   seat.addColorStop(.82,'#383636');seat.addColorStop(1,'#291d1444');
+   c.fillStyle=seat;c.beginPath();c.arc(0,0,5.1,0,Math.PI*2);c.fill();
+   c.fillStyle='#dfded8';c.fillRect(-3,.3,6,.9);
+   c.fillStyle='#302e29';c.fillRect(-3,-.65,6,1.25);
+   c.restore();
   }
  }
  stripe(9,8,'#f8f6dd');stripe(w-9,8,'#f8f6dd');
  });
 }
-export function hall(scene,refresh,course=circuit()){
+export function hall(scene,refresh,course=circuit(),rubberTexture){
  const {road,id}=course,original=id==='ufa';
  const sx=original?1:(course.halfWidth+1.85)/7.7;
  const sz=original?1:(course.halfDepth+2.25)/4.7;
  let decor=false;
- const baked=(material,name)=>light(material,name,refresh,course,sx,sz);
+ const baked=(material,name)=>light(material,name,refresh,course,sx,sz,rubberTexture);
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,side:T.DoubleSide,...opts});
  const groups=new Map();
  function box(x,y,z,w,h,d,m,rot=0){
@@ -176,6 +183,19 @@ export function hall(scene,refresh,course=circuit()){
   }
  }
  // Start and the eight driver stations.
+ // Recessed banana sockets on the station panels. Batch the rings by
+ // material with the other fixtures so each station adds no draw calls.
+ function socket(x,z,sleeve){
+  function ring(m,y,top,bottom,h){
+   if(!groups.has(m))groups.set(m,[]);
+   groups.get(m).push(new T.CylinderGeometry(top,bottom,h,20).translate(x,y,z));
+  }
+  ring(black,-.002,.013,.014,.005);
+  ring(metal,.001,.012,.013,.002);
+  ring(sleeve,.004,.0095,.011,.005);
+  ring(metal,.0067,.005,.0055,.001);
+  ring(black,.0073,.0036,.0036,.0004);
+ }
  const start=road[0];
  for(let i=0;i<8;i++){
   let x=course.stationX+(i-3.5)*.51,z=course.station;
@@ -186,10 +206,7 @@ export function hall(scene,refresh,course=circuit()){
   });
   const sign=new T.Mesh(new T.PlaneGeometry(.31,.075),new T.MeshBasicMaterial({map:tag,transparent:true}));
   sign.rotation.x=-pi/2;sign.position.set(x,-.003,z-.054);scene.add(sign);
-  for(let j=-1;j<2;j++){
-   box(x+j*.04,.003,z,.027,.014,.028,rail);
-   box(x+j*.04,.011,z,.013,.003,.013,[ivory,black,cherry][j+1]);
-  }
+  for(let j=-1;j<2;j++)socket(x+j*.04,z+.013,[ivory,black,cherry][j+1]);
   box(x,-.105,z-.03,.36,.065,.09,rail);
   if(id==='kuznetsk'){
    for(let j=0;j<6;j++)for(let k=0;k<8;k++){

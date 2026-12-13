@@ -46,7 +46,12 @@
 <p>Slotcar Training · <span id="version"></span></p>
 <p id="updateStatus" role="status"></p><progress id="download" hidden max="100"></progress>
 <div class="buttons"><button id="updateAction">Проверить ещё раз</button><button id="manualUpdate" hidden>Открыть GitHub ↗</button></div></section>
-<section id="lanes"><h2>Дорожка</h2><p>При смене дорожки тренировка начнётся заново. Место пилота сместится вдоль прямой.</p><div id="options"></div></section>
+<section id="lanes"><h2>Дорожка</h2>
+<p>При смене дорожки начнётся новый заезд. Место пилота сместится вдоль прямой.</p>
+<div id="options"></div>
+<div class="surfaceRow"><b>Накат <output id="coatValue"></output></b><button id="cleanLane"></button></div>
+<p class="surfaceNote">Шины оставляют резину на полотне. На накатанных участках сцепление растёт до +4%. Накат сохраняется до закрытия игры.</p>
+</section>
 <section id="graphics" hidden>
 <h2>Графика</h2>
 <div id="quality" role="group" aria-label="Качество графики"></div>

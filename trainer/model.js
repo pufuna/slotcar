@@ -162,6 +162,13 @@ function lacquer(options,backing=false){
    }
    ${backing?'}':''}
    outgoingLight*=modelExposure;
+   // Compress the brightest ceiling reflections on lacquer without
+   // clipping individual channels or washing out the printed colours.
+   if(detailLevel>1.5){
+    float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+    float spec=max(0.,peak-.76);
+    outgoingLight*=(peak-spec+spec/(1.+spec*.85))/max(peak,.00001);
+   }
    #include <opaque_fragment>`);
  };
  return material;

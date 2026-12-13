@@ -691,3 +691,100 @@ test('Anglewinder gears mesh at the opposite upright, Formula remains inline',()
   }
  }finally{delete globalThis.document}
 });
+
+import {RubberLane,TyreContact,columns,rows,maxBonus} from './rubber.js';
+import {RubberMap} from './rubber-map.js';
+
+test('A pass leaves two tyre tracks, independent of speed and travel direction at the seam',()=>{
+ for(const id of ['ufa','orsk']){
+  const path=lane(4,circuit(id));
+  function run(steps,slide=0,spin=0){
+   const lane=new RubberLane(),patch=new TyreContact(path,classes[0],lane);
+   const dx=.6/steps;
+   for(let j=0;j<steps;j++){
+    patch.sample(-.25+j*dx,0,0,0);
+    patch.deposit(dx,slide,spin);
+   }
+   return lane;
+  }
+  const a=run(12),b=run(117);
+  for(let i=0;i<a.film.length;i++)assert.ok(Math.abs(a.film[i]-b.film[i])<1e-6);
+  assert.ok(a.film[8]>0&&a.film[23]>0&&a.film[(rows-1)*columns+8]>0);
+  assert.equal(a.film[16],0);
+  assert.equal(a.film[rows/2*columns+8],0);
+  assert.ok(run(12,.6).coverage()>a.coverage());
+  assert.ok(run(12,0,1).coverage()>a.coverage());
+ }
+});
+
+test('Grip builds gradually and locally, then saturates. Cleaning removes the benefit',()=>{
+ const path=lane(4),laneSurface=new RubberLane(),patch=new TyreContact(path,classes[0],laneSurface);
+ const grip=()=>patch.sample(0,0,0,0);
+ assert.equal(grip(),1);
+ let previous=1;
+ for(let pass=1;pass<=600;pass++){
+  patch.sample(-.25,0,0,0);patch.deposit(.6,0,0);
+  const factor=grip();
+  assert.ok(factor>=previous&&factor<=1+maxBonus);
+  if(pass===1)assert.ok(factor>1&&factor<1.002);
+  if(pass===25)assert.ok(factor>1.015&&factor<1.025);
+  previous=factor;
+ }
+ assert.ok(grip()>1.039);
+ assert.equal(patch.sample(path.length/2,0,0,0),1);
+ assert.ok(patch.sample(0,.84,.15,0)<grip());
+ laneSurface.clear();
+ assert.equal(grip(),1);
+});
+
+test('Surface follows the lane and venue across car changes. GPU data clears locally',()=>{
+ const map=new RubberMap();map.select('umelets');
+ const paint=(i)=>{
+  const patch=new TyreContact(lane(i,circuit('umelets')),classes[0],map.lanes[i]);
+  patch.sample(-.25,0,0,0);patch.deposit(.6,.5,.5);
+ };
+ paint(4);paint(2);map.sync();
+ const at=i=>map.bytes[i*columns+8];
+ assert.ok(at(4)>0&&at(2)>0);
+ assert.equal(at(3),0);
+ const saved=map.lanes[4];
+ map.select('ufa');assert.ok(map.bytes.every(v=>v===0));
+ map.select('umelets');assert.equal(map.lanes[4],saved);
+ const other=new Session(4,classes[3],circuit('umelets'),saved);
+ other.s=0;other.tick(.1);assert.ok(other.gripFactor>1);
+ map.lanes[4].clear();map.sync();
+ assert.ok(at(4)===0&&at(2)>0);
+ map.texture.dispose();
+});
+
+test('Rubber matters to launch and cornering, with no free acceleration at speed',()=>{
+ const car=classes[0],surface=new RubberLane();
+ surface.film.fill(1);
+ const compare=(v,corner=false)=>{
+  const a=new Session(4,car),b=new Session(4,car,circuit(),surface);
+  if(corner){
+   for(let s=0;s<a.track.length;s+=.02){
+    if(Math.abs(a.track.pose(s).k)>1.3){a.s=b.s=s;break}
+   }
+  }
+  a.v=b.v=v;a.tick(1);b.tick(1);
+  return [a,b];
+ };
+ const [fresh,warm]=compare(0);
+ assert.ok(warm.v>fresh.v&&warm.wheelSpeed-warm.v<fresh.wheelSpeed-fresh.v);
+ const [clean,grippy]=compare(6,true);
+ assert.ok(Math.abs(clean.slide)>Math.abs(grippy.slide));
+ const [fast,faster]=compare(17);
+ assert.equal(fast.v,faster.v);
+});
+
+test('Stopped cars and detached cars do not lay rubber',()=>{
+ const car=new Session(4),surface=car.contact.lane;
+ for(let n=0;n<240;n++)car.tick(0);
+ assert.equal(surface.coverage(),0);
+ for(let n=0;n<2400&&!car.out;n++)car.tick(1);
+ assert.ok(car.out&&surface.coverage()>0);
+ const revision=surface.revision;
+ while(car.out)car.tick(1);
+ assert.equal(surface.revision,revision);
+});

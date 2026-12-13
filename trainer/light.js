@@ -58,7 +58,7 @@ const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
  back:'vec2(P.x/16.+.5,(P.y+.76)/3.55)',left:'vec2(P.z/11.+.5,(P.y+.76)/3.55)',right:'vec2(P.z/11.+.5,(P.y+.76)/3.55)'
 };
-export function light(material,name,refresh,course,sx,sz){
+export function light(material,name,refresh,course,sx,sz,rubberTexture){
  if(typeof document==='undefined')return material;
  hallScale.value.set(sx,sz);
  glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
@@ -100,8 +100,9 @@ export function light(material,name,refresh,course,sx,sz){
   uv2map=uv;`);
   shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap; uniform bool mapReady;\n'+specular+shader.fragmentShader;
   if(road){
-   Object.assign(shader.uniforms,reflection);
+   Object.assign(shader.uniforms,reflection,{rubberMap:{value:rubberTexture}});
    shader.fragmentShader=`uniform sampler2D modelImage;
+    uniform sampler2D rubberMap;
     uniform mat4 reflectionMatrix;
     uniform vec3 footprint;
    `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -118,6 +119,32 @@ export function light(material,name,refresh,course,sx,sz){
      incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,1.7)'}.rgb*2.5;
     }
     outgoingLight=diffuseColor.rgb*incoming*1.24;
+    ${road?`
+     // Unroll all eight lanes, excluding the two 60 mm shoulders.
+     // The film map is unique around the lap. Only the base material tiles.
+     float across=uv2map.x*9.-.5;
+     float offset=abs(fract(across)-.5)*120.;
+     float span=fwidth(across);
+     float detail=1.-smoothstep(.025,.16,span);
+     // Keep the bilinear filter footprint inside its lane.
+     float texel=.5/32.;
+     vec2 contactUV=vec2((floor(across)+clamp(fract(across),texel,1.-texel))/8.,bakedUV.y);
+     float film=texture2D(rubberMap,contactUV).r;
+     film*=step(0.,across)*step(across,8.)*smoothstep(8.,13.,offset);
+     float streak=1.;
+     if(detailLevel>1.5){
+      vec2 wearUV=vec2(across,uv2map.y);
+      vec3 thread=texture2D(grainMap,wearUV*vec2(.41,.013)).rgb;
+      float fleck=texture2D(grainMap,wearUV*vec2(.79,.41)).r;
+      streak=clamp(.65+.53*thread.r+.28*fleck,.66,1.35);
+      // A faint lip of rubber dust where the outer tyre scrubs sideways.
+      float shoulder=abs(dFdx(film))+abs(dFdy(film));
+      float crumb=smoothstep(.72,.93,fleck)*min(1.,shoulder*9.);
+      outgoingLight*=1.-.52*crumb*detail;
+     }
+     float coating=clamp(film*streak,0.,1.);
+     outgoingLight=mix(outgoingLight,incoming*vec3(.026,.024,.023),.92*coating);
+    `:''}
     ${!road&&!floor?`
      if(detailLevel>1.5){
       vec2 m=vec2(P.x+P.z,P.y);
@@ -125,6 +152,13 @@ export function light(material,name,refresh,course,sx,sz){
       vec2 grain=texture2D(grainMap,m*.52).rg;
       outgoingLight*=.92+.135*grain.x+.08*(grain.y-.5);
       outgoingLight*=.73+.27*smoothstep(-.76,.18,P.y);
+      // Soft falloff into the corners and the ceiling reveal.
+      vec2 roomEdge=vec2(7.7,4.7)-abs(P.xz/hallScale);
+      float corner=max(roomEdge.x,roomEdge.y);
+      outgoingLight*=.75+.25*smoothstep(.05,.73,corner);
+      outgoingLight*=.81+.19*smoothstep(0.,.47,2.78-P.y);
+      vec2 plaster=texture2D(grainMap,m*.009).rg;
+      outgoingLight*=.957+.045*plaster.x+.041*plaster.y;
       outgoingLight*=mix(vec3(.86,.95,1.05),vec3(1.,.945,.84),smoothstep(-2.,2.,P.x));
      }
     `:''}
@@ -139,13 +173,13 @@ export function light(material,name,refresh,course,sx,sz){
     float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
     ${road?`
     // Guide slot, metal braids and rubbered-in wheel paths reflect differently.
-    float offset=abs(fract((uv2map.x-.5)*9.)-.5)*120.;
-    float detail=1.-smoothstep(.025,.16,fwidth(uv2map.x)*9.);
+
     float braid=smoothstep(1.5,2.4,offset)*(1.-smoothstep(6.5,7.6,offset));
     float rubber=1.-smoothstep(6.,19.,abs(offset-35.));
     if(detailLevel>1.5){
      float weave=.5+.5*cos(uv2map.y*1608.+offset*4.);
-     float pattern=(weave-.5)*braid*.29-rubber*.065;
+     float strand=.5+.5*cos(uv2map.y*1608.-offset*4.);
+     float pattern=(weave+strand-1.)*braid*.32-rubber*.025;
      outgoingLight*=1.+pattern*detail*(1.-focus);
     }
     if(detailLevel>1.5){
@@ -156,7 +190,7 @@ export function light(material,name,refresh,course,sx,sz){
      vec3 worn=texture2D(grainMap,lane*vec2(.14,.55)).rgb;
      float dirt=1.-smoothstep(7.,19.,abs(offset-33.+3.*(worn.g-.5)));
      float mottling=(fine.b-.5)*.24+(worn.r-.5)*.27;
-     float trackDirt=dirt*(.22+.86*(scuff.r-.45)+.3*(worn.b-.5));
+     float trackDirt=dirt*(.035+.31*(scuff.r-.45)+.21*(worn.b-.5));
      float grit=smoothstep(.72,.93,fine.a)*(.47+.25*dirt);
      float close=1.-smoothstep(.9,3.8,vViewPosition.z);
      float relief=1.+mottling-grit-trackDirt;
@@ -166,7 +200,12 @@ export function light(material,name,refresh,course,sx,sz){
      vec3 n=normalize(N+vec3(fine.r-.5,0.,fine.g-.5)*.028*close);
      vec3 gloss=hallReflection(P,reflect(ray,n),.15);
      bounce=mix(bounce,gloss,close*.82);
-     float shine=1.-.74*dirt;
+     float shine=(1.-.39*dirt)*(1.-.78*coating);
+     // Suppress broad glare on rubber, retain a narrow polished edge and
+     // a cool highlight running down the strands of the conductive strips.
+     float glint=pow(max(0.,dot(n,normalize(vec3(-.2,.92,.35)-ray))),72.);
+     outgoingLight+=vec3(.78,.89,1.)*braid*detail*close*(.06+.31*glint);
+     outgoingLight+=vec3(.055,.058,.063)*glint*coating*close;
      if(focusDistance>0. && distance(P,footprint)<.33){
       vec4 clip=reflectionMatrix*vec4(P,1.);
       vec2 uv=clip.xy/clip.w*.5+.5;
@@ -179,17 +218,26 @@ export function light(material,name,refresh,course,sx,sz){
      }
      outgoingLight+=bounce*(.058+.41*fresnel)*shine*close*(1.-focus)*(.74+.52*worn.g);
      ${course.id==='orsk'?`
-      outgoingLight+=bounce*(.06+.6*fresnel)*(.75+.4*scuff.r);
+      outgoingLight+=bounce*(.023+.27*fresnel)*(.75+.4*scuff.r)*shine;
      `:''}
     }
     float finish=smoothstep(1.4,2.,offset)*(1.+2.7*braid-.48*rubber);
-    outgoingLight+=bounce*(.041+.26*fresnel)*incoming*mix(1.,finish,detail);
+    outgoingLight+=bounce*(.041+.26*fresnel)*incoming*mix(1.,finish,detail)*(1.-.8*coating);
     `:`
      if(detailLevel>1.5){
       vec3 grain=texture2D(grainMap,P.xz*.08).rgb;
       outgoingLight*=.91+.17*grain.r;
+     // Vary the finish per tile, keeping mortar below the specular layer.
+     ${!['orsk','kuznetsk'].includes(course.id)?`
+      vec2 square=abs(fract(vMapUv)-.5);
+      float joint=1.-smoothstep(.0,.004+fwidth(vMapUv.x),.5-max(square.x,square.y));
+      float tile=texture2D(grainMap,(floor(vMapUv)+.5)/512.).b;
+      vec2 polish=texture2D(grainMap,P.xz*.011).rg;
+      outgoingLight*=.89+.14*tile+.074*polish.x;
+      bounce*=mix(.54+.56*polish.y,.12,joint);
+     `:''}
       outgoingLight+=bounce*(.035+.19*fresnel)*(.6+.65*grain.b);
-      ${course.id==='orsk'?`
+      ${['orsk','kuznetsk'].includes(course.id)?`
        // Broken daylight on the worn varnish, from the pilot-side windows.
        vec2 parquet=texture2D(grainMap,P.xz*vec2(.045,.5)).rg;
        vec3 ripple=normalize(N+vec3(parquet.r-.5,0.,parquet.g-.5)*.064);

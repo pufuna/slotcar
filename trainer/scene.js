@@ -1,3 +1,4 @@
+import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
@@ -37,9 +38,11 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
 let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
+const rubber=new RubberMap();
 function buildHall(){
+ rubber.select(course.id);
  const group=new T.Group();
- hall(group,()=>{snap=true;probe.release()},course);
+ hall(group,()=>{snap=true;probe.release()},course,rubber.texture);
  group.traverse(o=>{if(o.isLight)o.layers.enable(2)});
  configureScene(group,quality,renderer);
  scene.add(group);
@@ -253,7 +256,7 @@ $('inspect').onclick=()=>mode(pilot,!inspect);
 $('pilot').onclick=()=>mode(true);
 $('overview').onclick=()=>mode(false);
 function reset(index=game.index){
- game=new Session(index,model,course);
+ game=new Session(index,model,course,rubber.lanes[index]);
  acc=0;
  document.body.classList.remove('driving');
  text('venueName',course.city+' · '+course.name);
@@ -277,7 +280,26 @@ function change(){
  else if(!$('modal').open){paused=false;running=true}
  document.body.classList.toggle('driving',running);
 }
+function showSurface(){
+ rubber.lanes.forEach((lane,i)=>{
+  const percent=Math.round(lane.coverage()*100);
+  const el=$('options').children[i];
+  el.style.setProperty('--coat',percent+'%');
+  el.title='Дорожка '+(i+1)+' · Накат '+percent+'%';
+  el.setAttribute('aria-label',el.title);
+  if(i===game.index){
+   text('coatValue',percent+'%');
+   text('cleanLane','Очистить дорожку '+(i+1));
+   $('cleanLane').disabled=!lane.film.some(value=>value>0);
+  }
+ });
+}
+$('cleanLane').onclick=()=>{
+ rubber.lanes[game.index].clear();
+ rubber.sync();showSurface();snap=true;
+};
 function panel(which){
+ if(which==='lanes')showSurface();
  if(running)change();
  $('graphics').hidden=which!=='graphics';
  $('venues').hidden=which!=='venues';
@@ -546,6 +568,7 @@ function frame(now){
    text('fps',Math.round(frames*1000/(now-fpsTime))+' FPS');frames=0;fpsTime=now;
   }
  }else frames=fpsTime=0;
+ if(running||changed||snap)rubber.sync(running&&!snap?now:0);
  if(snap||running||changed||preview)render(delta);
  changed=running;requestAnimationFrame(frame);
 }

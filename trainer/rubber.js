@@ -1,0 +1,92 @@
+// Thin strips in road UV space. The transverse pitch is 3.75 mm. Each
+// longitudinal bin represents one section of the ribbon, not a world point:
+// an overpass and the lane directly below it cannot share rubber.
+import {slipAngle} from './motion.js';
+export const rows=512,columns=32,maxBonus=.04;
+const pitch=.12/columns;
+const wrap=row=>(row%rows+rows)%rows;
+const footprints={
+ // Centre offset, tread width, axle setback in metres, from wheels.js.
+ es24:[.0298,.0198,.051],prod24:[.0298,.0198,.051],
+ es32:[.02295,.01525,.04131],prod32:[.02235,.01485,.03825],
+ f132:[.0251,.0158,.044]
+};
+
+export class RubberLane{
+ constructor(){
+  this.film=new Float32Array(rows*columns);
+  this.revision=0;
+ }
+ clear(){this.film.fill(0);this.revision++}
+ // Mean peak coating across the lap. This describes the lane, independent
+ // of whether the current car's tyres overlap another class's contact paths.
+ coverage(){
+  let sum=0;
+  for(let i=0;i<this.film.length;i+=columns){
+   let peak=0;
+   for(let j=i;j<i+columns;j++)peak=Math.max(peak,this.film[j]);
+   sum+=peak;
+  }
+  return sum/rows;
+ }
+ writeImage(bytes,index){
+  for(let y=0;y<rows;y++){
+   const dst=(y*8+index)*columns;
+   for(let x=0;x<columns;x++)bytes[dst+x]=Math.round(255*this.film[y*columns+x]);
+  }
+ }
+}
+
+// Reuse the two contact patches throughout one physics step. The previous
+// load determines axle offset. A pass can't benefit from its own new deposit.
+export class TyreContact{
+ constructor(track,car,lane){
+  this.track=track;
+  this.lane=lane;
+  this.car=car;
+  this.weights=new Float32Array(columns);
+  [this.halfGauge,this.width,this.setback]=footprints[car.id];
+ }
+ sample(s,slide,drift,curvature){
+  const t=this.track,slip=slipAngle(slide,drift);
+  const reach=.056*this.car.scale+this.setback;
+  const shift=-t.direction*(reach*Math.sin(slip)+curvature*this.setback**2*.5);
+  this.axle=s-this.setback+reach*(1-Math.cos(slip));
+  this.u=t.roadUV(this.axle);
+  const y=this.u*rows-.5,row=Math.floor(y),blend=y-row;
+  const a=wrap(row)*columns,b=wrap(row+1)*columns;
+  const film=this.lane.film;
+  let grip=0,total=0;
+  for(let x=0;x<columns;x++){
+   const z=(x+.5-columns/2)*pitch;
+   const d=Math.abs(Math.abs(z-shift)-this.halfGauge);
+   const patch=Math.min(1,Math.max(0,(this.width*.5-d)/pitch+.5));
+   this.weights[x]=patch;
+   grip+=patch*(film[a+x]*(1-blend)+film[b+x]*blend);
+   total+=patch;
+  }
+  return 1+maxBonus*grip/total;
+ }
+ deposit(advance,slide,spin){
+  if(!(advance>0))return;
+  const t=this.track,from=this.u*rows;
+  // Unwrap across the timing line before splitting the distance into bins.
+  let delta=(t.roadUV(this.axle+advance)-this.u)*rows;
+  if(Math.abs(delta)>rows*.5)delta-=Math.sign(delta)*rows;
+  const end=Math.max(from,from+delta);
+  const rate=.027+.029*Math.min(1,Math.abs(slide))+.014*Math.min(1,spin);
+  const film=this.lane.film;
+  for(let p=Math.min(from,from+delta);p<end;){
+   const row=Math.floor(p),next=Math.min(end,row+1);
+   const dose=rate*(next-p);
+   const start=wrap(row)*columns;
+   for(let x=0;x<columns;x++){
+    if(!this.weights[x])continue;
+    const i=start+x;
+    film[i]+=(1-film[i])*(-Math.expm1(-dose*this.weights[x]));
+   }
+   p=next;
+  }
+  this.lane.revision++;
+ }
+}

@@ -9,18 +9,21 @@ export function traction(car,v){
 // A driven rear axle can slide while the guide is still seated. Lateral
 // load subsides over a short distance at the exit. Drive consumes the
 // remaining rear grip, and lifting the trigger lets the tyres hook up.
-export function rearSlip(session,drive,dt){
+export function rearSlip(session,drive,dt,gripFactor=1){
  const {slide,turn,car,v,drift}=session;
  const rate=Math.abs(slide)>Math.abs(turn)||turn*slide<0?35:9;
  session.turn+=(slide-turn)*(1-Math.exp(-rate*dt));
- const driveUse=Math.max(0,drive)/traction(car,v);
+ const driveUse=Math.max(0,drive)/(traction(car,v)*gripFactor);
  const target=session.turn*Math.min(.27,.58*driveUse)*Math.min(1,v/3);
  return drift+(target-drift)*(1-Math.exp(-(drive>0?24:35)*dt));
+}
+export function slipAngle(slide,drift){
+ return Math.max(-.42,Math.min(.42,drift+.034*slide+.235*slide**3*Math.abs(slide)));
 }
 // The guide stays in the slot while the rear rotates outwards.
 export function guided(pose,slide,car,drift=0){
  const {p,yaw,slope}=pose;
- const slip=Math.max(-.42,Math.min(.42,drift+.034*slide+.235*slide**3*Math.abs(slide)));
+ const slip=slipAngle(slide,drift);
  const arm=.056*car.scale;
  return {x:p[0]+arm*(Math.cos(yaw)-Math.cos(yaw+slip)),y:p[1],
   z:p[2]+arm*(Math.sin(yaw)-Math.sin(yaw+slip)),yaw:yaw+slip,pitch:Math.atan(slope)};

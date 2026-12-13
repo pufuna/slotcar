@@ -58,7 +58,13 @@ dialog p{line-height:1.6;color:#c0c6d0}
 h2{margin-top:0}
 #close{position:absolute;right:17px;top:17px;background:none;border:none;font-size:24px}
 #options{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-#options button{height:65px;font-size:20px}
+#options button{height:64px;font-size:20px;position:relative;padding-bottom:7px}
+#options button:after{content:'';position:absolute;left:12%;width:76%;bottom:9px;height:4px;border-radius:4px;background:linear-gradient(to right,#73ddb1 var(--coat),#ffffff1c var(--coat))}
+.surfaceRow{display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:8px}
+#coatValue{color:#73ddb1;font-variant-numeric:tabular-nums}
+#cleanLane{font-size:13px;padding:0 12px}
+#cleanLane:disabled{opacity:.5;cursor:default}
+.surfaceNote{font-size:13px;margin:12px 0 0}
 #options button[aria-pressed=true]{border-color:white}
 label{margin:20px 0}
 input{margin-left:auto;accent-color:var(--red)}
