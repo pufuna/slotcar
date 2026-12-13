@@ -70,7 +70,7 @@ export function circuit(id='ufa'){
  // Orsk and Umelets cross on the first span in trace order.
  // The SYuT profile is tied to the passport plan.
  let bridge;
- if(venue.points&&!venue.underpass){
+ if(venue.points&&!venue.underpass&&!venue.spans){
   let nearest=Infinity;
   for(let i=0;i<count;i+=4)for(let j=i+120;j<Math.min(count,i+count-120);j+=4){
    const d=(plane[i][0]-plane[j][0])**2+(plane[i][1]-plane[j][1])**2;
@@ -79,6 +79,17 @@ export function circuit(id='ufa'){
  }
  function elevation(i){
   const s=i*total/count;
+  if(venue.spans){
+   for(const [start,entry,exit,end,height] of venue.spans){
+    if(s<start||s>end)continue;
+    const u=Math.min(1,(s-start)/(entry-start),(end-s)/(end-exit));
+    // Ease in and out with a constant slope through the middle.
+    const ease=.25;
+    const h=u<ease?u*u/(2*ease):u>1-ease?1-ease-(1-u)**2/(2*ease):u-ease/2;
+    return height*h/(1-ease);
+   }
+   return 0;
+  }
   if(venue.underpass){
    // Metres along the trace: descent, level lower run, ascent. The upper
    // turn stays level with the pilot straight. Ease each end of the grade.

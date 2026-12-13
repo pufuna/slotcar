@@ -10,5 +10,5 @@ export const classes=[
  {id:'f132',name:'F1-32',color:'#ffcc0e',power:43.2,emf:2.27,grip:58,aero:.08,braking:5.51,scale:.87}
 ];
 // Preserve older records. Compare only laps on the same layout.
-const revisions={orsk:7,anaconda:6,kuznetsk:7,umelets:8};
+const revisions={orsk:8,anaconda:6,kuznetsk:7,umelets:8};
 export const recordKey=(id,lane,venue='ufa')=>'best-'+venue+'-v'+(revisions[venue]??4)+'-'+id+'-'+lane;

@@ -31,3 +31,13 @@ export function standings(cars){
   return b.laps.length-a.laps.length||b.s/b.track.length-a.s/a.track.length;
  });
 }
+
+// A nickname is a display label. Lane numbers remain the unique identity.
+export function nickname(value){
+ if(typeof value!=='string')return '';
+ return Array.from(value.normalize('NFKC').replace(/[^\p{L}\p{N}_. -]/gu,'').trim().replace(/ +/g,' ')).slice(0,16).join('').trim();
+}
+export function roster(lanes,names){
+ if(!Array.isArray(names)||names.length!==lanes.length||names.some(s=>s!==nickname(s)))throw Error('names');
+ return new Map(lanes.map((lane,i)=>[lane,names[i]]));
+}

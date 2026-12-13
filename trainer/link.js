@@ -1,6 +1,6 @@
 // Invitations contain only a single WebRTC data channel description. No
 // accounts, shared signalling endpoint, open listener or media permissions.
-const prefix='SC12-';
+const prefix='SC13-';
 export async function encodeLink(description){
  const bytes=new TextEncoder().encode(description.sdp);
  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
@@ -28,7 +28,7 @@ export function connection(internet,receive,open,fail){
  let closed=false,channel,timer;
  const error=()=>{if(!closed)fail()};
  function wire(ch){
-  if(channel||ch.label!=='slotcar-12'){ch.close();return}
+  if(channel||ch.label!=='slotcar-13'){ch.close();return}
   channel=ch;
   ch.onopen=()=>{if(!closed)open()};
   ch.onclose=ch.onerror=error;
@@ -65,7 +65,7 @@ export function connection(internet,receive,open,fail){
     ?'Внешний адрес найден. Доступность подтвердит подключение друга.'
     :'STUN не вернул внешний адрес. Прямое соединение через интернет может не получиться.';
   },
-  async offer(){wire(pc.createDataChannel('slotcar-12'));return local()},
+  async offer(){wire(pc.createDataChannel('slotcar-13'));return local()},
   async answer(code){pc.ondatachannel=e=>wire(e.channel);await pc.setRemoteDescription(await decodeLink(code,'offer'));return local()},
   async accept(code){await pc.setRemoteDescription(await decodeLink(code,'answer'))},
   send(packet){

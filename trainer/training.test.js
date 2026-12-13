@@ -360,7 +360,7 @@ test('All classes accept eight finishes and fall back to their own default',()=>
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:7,kuznetsk:7,umelets:8,ufa:4,anaconda:6}[id];
+  const revision={orsk:8,kuznetsk:7,umelets:8,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -837,4 +837,38 @@ test('A complete eight-lane race gives matching finishes and rubber on every rep
   assert.ok(!applyInput(local,[5,.15,.55,0],5,local.clock));
  }
  assert.deepEqual(standings(racers).map(s=>s.index),standings(replicas.reverse()).map(s=>s.index));
+});
+
+import {nickname,roster} from './heat.js';
+test('Pilot names support Cyrillic and duplicate labels stay tied to distinct lanes',()=>{
+ assert.equal(nickname('  Илья  32  '),'Илья 32');
+ assert.equal(nickname('A\u202eБ<>_7'),'AБ_7');
+ assert.equal(nickname('  '),'');
+ assert.equal(nickname('я'.repeat(20)).length,16);
+ const map=roster([5,2,1],['Искра','Искра','']);
+ assert.equal(map.get(2),'Искра');assert.equal(map.get(1),'');assert.equal(map.size,3);
+ assert.throws(()=>roster([1,4],['один']));
+ assert.throws(()=>roster([1,4],['один','<div>']));
+});
+test('Orsk uses a lower, gradual upper approach and maintains a clear underpass on all lanes',()=>{
+ const course=circuit('orsk');
+ assert.equal(Math.max(...course.road.map(p=>p.y)),.125);
+ assert.equal(Math.min(...course.road.map(p=>p.y)),-.085);
+ for(let i=0;i<8;i++){
+  const path=lane(i,course);
+  let steepest=0;
+  for(let s=0;s<path.length;s+=.015)steepest=Math.max(steepest,path.pose(s).slope);
+  assert.ok(steepest<.065,'lane '+(i+1)+' approach '+steepest);
+  const points=course.road.map((p,j)=>edge(j,(i-3.5)*.12,0,course.road));
+  const below=points.filter(p=>p[1]<-.04);
+  const upper=course.road.filter(p=>p.y>.08);
+  let crossings=0;
+  for(const [x,y,z] of below)for(const p of upper){
+   if(Math.hypot(x-p.x,z-p.z)<.55){
+    crossings++;
+    assert.ok(p.y-.093-y>.11);
+   }
+  }
+  assert.ok(crossings>0);
+ }
 });

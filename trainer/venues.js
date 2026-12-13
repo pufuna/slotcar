@@ -38,6 +38,9 @@ export const venues=[
  {id:'ufa',city:'Уфа',name:'Станция юных техников',length:36.5,address:'Бакалинская, 64',
   wall:0x809dc5,rail:0x171b22,surface:'#b8b8b9',floor:'#c2beb6',sign:'СТАНЦИЯ ЮНЫХ ТЕХНИКОВ'},
  {id:'orsk',reverse:true,city:'Орск',name:'Дворец пионеров',length:49.9,address:'Кубок России · 2012',
+  // Estimated from the club and Cup pictures. Share the clearance
+  // between the upper run and the shallow dip underneath it.
+  spans:[[4.85,10.55,13.4,19.1,.125],[20.1,24.65,27.5,32.45,-.085]],
   rail:0x115fc4,surface:'#bbb8af',wall:0x547e69,floor:'#69381d',sign:'КУБОК РОССИИ',
   // 2012 Cup. The return under the bridge leaves the outer bulb on
   // a shallow diagonal. The opposite end flares out by the windows.

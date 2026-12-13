@@ -1,6 +1,6 @@
 import {dt} from './simulation.js';
 import {connection} from './link.js';
-import {validHeat,nextLane,applyInput,standings} from './heat.js';
+import {nickname,roster,validHeat,nextLane,applyInput,standings} from './heat.js';
 import {colors} from './track.js';
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id).hidden=!on;
@@ -9,6 +9,14 @@ const room=$('room');
 export function friends(ui){
  let host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
  let members=[],serial=0,timeout;
+ const names=new Map();
+ let mine='';
+ $('nickname').value=nickname(localStorage.pilotName);
+ function saveName(){
+  mine=nickname($('nickname').value);
+  $('nickname').value=mine;
+  localStorage.pilotName=mine;
+ }
  const connected=()=>links.filter(p=>p.online);
  const send=(packet,except)=>{for(const peer of connected())if(net&&peer!==except)peer.pipe.send(packet)};
  function buttons(){
@@ -26,7 +34,10 @@ export function friends(ui){
   for(const car of rows){
    const el=document.createElement('div'),chip=document.createElement('i'),b=document.createElement('b');
    chip.style.background=colors[car.index];
-   el.append(chip,'Дорожка '+(car.index+1)+(car.index===local?' · ты':''),b);
+   const label=document.createElement('span'),name=names.get(car.index);
+   label.textContent=(name?(car.index+1)+' · '+name:'Дорожка '+(car.index+1))+(car.index===local?' · ты':'');
+   label.title=label.textContent;
+   el.append(chip,label,b);
    b.textContent=heat?(car.finish!=null?car.finish.toFixed(3).replace('.',',')+' с':car.laps.length+' кр.')+'　·　Сходы '+car.offs:'В комнате';
    table.append(el);
   }
@@ -34,7 +45,7 @@ export function friends(ui){
  function close(msg=''){
   clearTimeout(timeout);serial++;$('linkUp').disabled=false;
   for(const p of links)p.pipe.close();
-  links=[];pending=null;host=net=false;started=0;ended=false;members=[];
+  names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
   if(heat){heat=null;ui.exit()}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
   $('roomTitle').textContent='С друзьями';$('roomConfig').textContent=ui.options().description;
@@ -71,15 +82,24 @@ export function friends(ui){
  }
  function broadcast(){
   members=[local,...connected().map(p=>p.index)];
-  for(const p of connected())p.pipe.send({t:'lobby',lanes:members,lane:p.index,course:config.course,model:config.model,laps:config.laps});
+  for(const p of connected())p.pipe.send({t:'lobby',names:members.map(i=>names.get(i)),lanes:members,lane:p.index,course:config.course,model:config.model,laps:config.laps});
   list();
  }
  function incoming(p,packet){
   const {t}=packet;
+  if(host&&t==='hello'&&!heat&&pending===p&&p.online&&!names.has(p.index)){
+   names.set(p.index,nickname(packet.name));
+   pending=null;clearTimeout(timeout);
+   say('Друг подключился. Можно стартовать или пригласить ещё одного пилота.');
+   broadcast();buttons();return;
+  }
   if(host&&t==='ready'&&heat&&!started){
    ready.add(p);if(ready.size===links.length)start();return;
   }
   if(!host&&t==='lobby'&&!heat&&validHeat(packet)&&packet.lanes.includes(packet.lane)){
+   const labels=roster(packet.lanes,packet.names);
+   names.clear();
+   for(const [lane,name] of labels)names.set(lane,name);
    members=packet.lanes;local=packet.lane;
    $('roomConfig').textContent=ui.describe(packet);
    return list();
@@ -108,10 +128,11 @@ export function friends(ui){
   const p={index:host?nextLane(members):null};
   pending=p;links.push(p);
   p.pipe=connection($('internet').checked,data=>incoming(p,data),()=>{
-   clearTimeout(timeout);p.online=true;pending=null;
-   say(host?'Друг подключился. Можно стартовать или пригласить ещё одного пилота.':'Подключено. Дождись старта у хозяина.');
-   if(host)broadcast();
-   buttons();
+   p.online=true;
+   if(host)return; // Wait for this guest's display name before enabling Start.
+   pending=null;
+   p.pipe.send({t:'hello',name:mine});
+   say('Подключено. Дождись старта у хозяина.');buttons();
   },()=>close('Связь прервалась. Создайте комнату заново. При строгом NAT прямое соединение может быть недоступно.'));
   return p;
  }
@@ -144,12 +165,12 @@ export function friends(ui){
   $('roomConfig').textContent=config.description;say('');buttons();room.showModal();
  };
  $('host').onclick=()=>{
-  net=host=true;members=[local];config.laps=+$('raceLength').value;
+  saveName();names.set(local,mine);net=host=true;members=[local];config.laps=+$('raceLength').value;
   $('roomTitle').textContent='Твоя комната';list();invite();
  };
  $('addPeer').onclick=invite;
  $('join').onclick=()=>{
-  net=true;host=false;buttons();say('Вставь приглашение от хозяина комнаты.');
+  saveName();net=true;host=false;buttons();say('Вставь приглашение от хозяина комнаты.');
   $('roomConfig').textContent='Прямое соединение · до 8 пилотов';
   $('replyLabel').textContent='Приглашение';$('reply').value='';
   $('linkUp').textContent='Создать ответ';$('linkUp').disabled=false;show('codeIn');$('reply').focus();
