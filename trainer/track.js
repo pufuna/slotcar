@@ -2,8 +2,13 @@
 // Drawing reference: https://slotracing.ru/wp-content/uploads/2024/05/pasport_trassi_ufa_bakalinskaia_64.jpg
 // X increases to the right, Z towards the pilots. Distances after scaling in metres.
 export const colors=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
-// Physical indices stay attached to their slot, rubber, station and best time.
-export const laneNumber=(index,venue)=>venue==='orsk'?8-index:index+1;
+// Keep geometry, records, station indices and tyre tracks tied to the slot.
+// The start straight faces the pilots (+Z), regardless of race direction.
+// Lane 1 (red) is always the closest. The index reversal is its own inverse.
+const fromPilots=(i,id)=>circuit(id).road[0].nz>0?7-i:i;
+export const laneNumber=(index,id)=>fromPilots(index,id)+1;
+export const laneIndex=(number,id)=>fromPilots(number-1,id);
+export const laneColor=(index,id)=>colors[fromPilots(index,id)];
 export const count=2400;
 const center=[];
 let pen=[424,371];

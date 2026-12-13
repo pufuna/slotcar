@@ -3,7 +3,7 @@ import {grainFinish} from './materials.js';
 import {detailLevel,light} from './light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {colors,edge,count,circuit,laneNumber} from './track.js';
+import {laneColor,edge,count,circuit,laneNumber} from './track.js';
 const pi=Math.PI;
 function canvasMap(w,h,paint){
  if(typeof document==='undefined')return new T.Texture();
@@ -35,7 +35,7 @@ export function paintOrskNumbers(c,w,h){
  c.font='bold 92px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9ea';
  for(let i=0;i<8;i++)c.fillText(String(laneNumber(i,'orsk')),w/2,pitch*(i+.5+37.5/120));
 }
-function surface(base,orsk){
+function surface(base,id){
  let seed=217;
  const random=()=>((seed=seed*16807%2147483647)/2147483647);
  return canvasMap(2160,1024,(c,w,h)=>{
@@ -53,7 +53,7 @@ function surface(base,orsk){
    stripe(x+s*72,70,g);
    for(let j=0;j<90;j++)stripe(x+s*(47+random()*54),random()*4,'#271a1102');
   }
-  if(!orsk)stripe(x,46,colors[i]);
+  stripe(x,46,laneColor(i,id));
   stripe(x,32,'#383534');stripe(x,29,'#94989a');
   // The conductive strips are woven braid on each side of the guide slot.
   for(const s of [-1,1]){
@@ -120,7 +120,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const rail=mat(course.rail),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
  grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel);
- const track=baked(mat(0xffffff,{map:surface(course.surface,id==='orsk'),roughness:.48,metalness:.08}),'road');
+ const track=baked(mat(0xffffff,{map:surface(course.surface,id),roughness:.48,metalness:.08}),'road');
  ribbon(scene,road,[[-.54,0],[.54,0]],track,72);
  for(const sign of [-1,1]){
   ribbon(scene,road,[[sign*.54,-.093],[sign*.54,.032],[sign*.53,.032],[sign*.53,0]],rail);
@@ -213,10 +213,11 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const start=road[0];
  for(let i=0;i<8;i++){
   let x=course.stationX+(i-3.5)*.51,z=course.station;
-  box(x,-.042,z,.505,.075,.19,mat(colors[i]));
+  const colourIndex=laneNumber(i,id)-1;
+  box(x,-.042,z,.505,.075,.19,mat(laneColor(i,id)));
   const tag=canvasMap(512,128,(c,w,h)=>{
-   c.font='900 48px Arial';c.fillStyle=i===1||i===5?'#111':'white';c.textAlign='center';
-   c.fillText(['GO RED','GO WHITE','GO GREEN','GO ORANGE','GO BLUE','GO YELLOW','GO PURPLE','GO BLACK'][i],w/2,80);
+   c.font='900 48px Arial';c.fillStyle=colourIndex===1||colourIndex===5?'#111':'white';c.textAlign='center';
+   c.fillText(['GO RED','GO WHITE','GO GREEN','GO ORANGE','GO BLUE','GO YELLOW','GO PURPLE','GO BLACK'][colourIndex],w/2,80);
   });
   const sign=new T.Mesh(new T.PlaneGeometry(.31,.075),new T.MeshBasicMaterial({map:tag,transparent:true}));
   sign.rotation.x=-pi/2;sign.position.set(x,-.003,z-.054);scene.add(sign);

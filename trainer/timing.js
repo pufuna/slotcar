@@ -1,4 +1,4 @@
-import {colors,laneNumber} from './track.js';
+import {laneColor,laneNumber} from './track.js';
 
 const seconds=t=>t.toFixed(3).replace('.',',');
 const bests=new WeakMap();
@@ -21,7 +21,7 @@ export function boardRows(id,local,rivals,records,network){
   const last=car?.laps.at(-1),finished=car?.finish!=null;
   const best=Math.min(!network&&records[i]>0?records[i]:Infinity,car?bestLap(car):Infinity);
   return {
-   number:laneNumber(i,id),color:colors[i],active:!!car,local:i===local.index,
+   number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local.index,
    lap:car?String(car.laps.length+(finished?0:1)):'—',
    clock:!car?'—':finished?'ФИНИШ':!car.valid?'СХОД':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
    last:last?(last.valid?seconds(last.time):'СХОД'):'—',

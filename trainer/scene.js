@@ -18,7 +18,7 @@ import {classes,recordKey,raceProfile} from './classes.js';
 import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {guided,response} from './motion.js';
-import {circuit,venues,colors,laneNumber} from './track.js';
+import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -69,10 +69,11 @@ function selectCourse(id){
   mat.dispose();
  }
  scene.remove(room);
+ const selected=laneNumber(game.index,course.id);
  course=circuit(id);localStorage.course=id;
  room=buildHall();
  renderer.shadowMap.needsUpdate=true;
- mode(pilot);reset();
+ mode(pilot);reset(laneIndex(selected,id));
 }
 function schemeFor(id){
  return liveryFor(id,localStorage.getItem('paint-'+id));
@@ -317,20 +318,21 @@ function reset(index=game.index){
  text('venueDetails',(course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
  document.title='Slotcar Training · '+course.city;
  for(const el of $('venueOptions').children)el.setAttribute('aria-pressed',el.dataset.id===course.id);
- $('badge').style.setProperty('--lane',colors[index]);
- $('badge').style.color=[1,3,5].includes(index)?'#151922':'#fff';
- const number=laneNumber(index,course.id);
+ const number=laneNumber(index,course.id),color=laneColor(index,course.id);
+ $('badge').style.setProperty('--lane',color);
+ $('badge').style.color=[2,4,6].includes(number)?'#151922':'#fff';
  text('badge',number);text('modelName',model.name);
  text('last','—');running=paused=mouse=key=false;snap=true;
  localStorage.lane=index;
  boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)])||0);
  record=boardRecords[index];
- $('laneButton').style.setProperty('--lane',colors[index]);
+ $('laneButton').style.setProperty('--lane',color);
  $('laneButton').querySelector('span').textContent='Дорожка '+number;
  const ordered=[];
  laneButtons.forEach((b,i)=>{
   const n=laneNumber(i,course.id);
   ordered[n-1]=b;
+  b.style.setProperty('--lane',laneColor(i,course.id));
   b.lastChild.textContent=String(n);
   b.setAttribute('aria-pressed',index===i);
  });
@@ -421,8 +423,8 @@ for(const v of venues){
  $('venueOptions').append(b);
 }
 $('location').onclick=()=>panel('venues');
-const laneButtons=colors.map((color,i)=>{
- const b=document.createElement('button');b.style.setProperty('--lane',color);
+const laneButtons=colors.map((_,i)=>{
+ const b=document.createElement('button');
  b.innerHTML='<i></i>'+(i+1);
  b.onclick=()=>{if(i!==game.index)reset(i);$('modal').close()};
  return b;

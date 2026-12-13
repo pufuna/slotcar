@@ -1,7 +1,7 @@
 import {dt} from './simulation.js';
 import {connection} from './link.js';
 import {nickname,roster,validHeat,nextLane,applyInput,standings} from './heat.js';
-import {colors,laneNumber} from './track.js';
+import {laneColor,laneNumber} from './track.js';
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id).hidden=!on;
 const say=msg=>$('roomNotice').textContent=msg;
@@ -33,7 +33,7 @@ export function friends(ui){
   const rows=heat?standings(heat):members.map(index=>({index}));
   for(const car of rows){
    const el=document.createElement('div'),chip=document.createElement('i'),b=document.createElement('b');
-   chip.style.background=colors[car.index];
+   chip.style.background=laneColor(car.index,config.course);
    const label=document.createElement('span'),name=names.get(car.index);
    const number=laneNumber(car.index,config.course);
    label.textContent=(name?number+' · '+name:'Дорожка '+number)+(car.index===local?' · ты':'');

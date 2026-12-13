@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lane,edge,count,laneNumber} from './track.js';
+import {lane,edge,count,laneNumber,laneIndex,laneColor,colors} from './track.js';
 import {Session,decode,dt} from './simulation.js';
 test('All eight lanes close with correct scale, spacing and direction',()=>{
  for(let i=0;i<8;i++){
@@ -1105,7 +1105,6 @@ test('Orsk numbers run from the pilots outward and the stencil clears both braid
   const mark=orsk.road[0].z+(y/2048-.5)*.96;
   const halfHeight=parseFloat(ctx.font.split(' ')[1])*.96/4096;
   assert.ok(mark-slot-halfHeight>.008&&mark-slot+halfHeight<.06);
-  for(const v of venues)if(v.id!=='orsk')assert.equal(laneNumber(i,v.id),i+1);
  }
 });
 test('Production-32 tyres change the grip limit, preserve the motor and separate records',()=>{
@@ -1207,6 +1206,29 @@ test('Reset delivers the master volume as a real input event',()=>{
 
 import {boardRows,liveBoard} from './timing.js';
 import {hall} from './room.js';
+test('Red 1 is nearest the pilots on every straight, black 8 farthest, with records tied to physical slots',()=>{
+ const palette=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
+ for(const {id} of venues){
+  const course=circuit(id);
+  const local=new Session(7,classes[0],course),rival=new Session(0,classes[0],course);
+  const times=colors.map((_,i)=>4+i/10);
+  const training=boardRows(id,local,[],times,false);
+  const heat=boardRows(id,local,[{rival}],[],true);
+  const physical=colors.map((_,i)=>({i,z:lane(i,course).at(0)[2]})).sort((a,b)=>b.z-a.z);
+  assert.ok(course.station>physical[0].z);
+  for(const [rank,{i}] of physical.entries()){
+   assert.equal(laneNumber(i,id),rank+1,id);
+   assert.equal(laneIndex(rank+1,id),i);
+   assert.equal(laneColor(i,id),palette[rank]);
+   for(const rows of [training,heat]){
+    assert.equal(rows[rank].color,palette[rank]);
+    assert.equal(rows[rank].local,i===7);
+   }
+   assert.equal(training[rank].best,times[i].toFixed(3).replace('.',','));
+   assert.equal(heat[rank].active,i===0||i===7);
+  }
+ }
+});
 test('Training board shows the current class records and reverses the Orsk slots',()=>{
  const car=new Session(4);
  const records=[3,0,0,0,4.995];
