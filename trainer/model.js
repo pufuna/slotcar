@@ -1,3 +1,4 @@
+import {driver,euroPaint,euroShell} from './eurosport.js';
 import {drives} from './drive.js';
 import {fitMounts} from './chassis.js';
 import * as T from 'three';
@@ -15,7 +16,8 @@ export const liveries=[
  {id:'sun',name:'Янтарь',base:'#ffcb06',accent:'#ff4c11'},
  {id:'lime',name:'Лайм',base:'#a5fa0e',accent:'#00acca'},
  {id:'violet',name:'Ультрафиолет',base:'#8332e8',accent:'#ff749f'},
- {id:'pearl',name:'Жемчуг',base:'#f6f7fa',accent:'#ff4523'}
+ {id:'pearl',name:'Жемчуг',base:'#f6f7fa',accent:'#ff4523'},
+ {id:'sky',name:'Лазурь',base:'#46b7ed',accent:'#ff6727'}
 ];
 const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',f132:'sun'};
 export function liveryFor(id,choice){
@@ -149,6 +151,13 @@ function lacquer(options,backing=false){
     outgoingLight+=vec3(.067,.056,.046)*max(0.,-clearR.y)*(.25+.75*rim);
     outgoingLight+=vec3(.36,.34,.31)*abrasion;
     outgoingLight+=vec3(.075,.067,.088)*smoothstep(.80,.98,flakes.b);
+    // Fine handling marks along the cut lip and the outside of the wheel arches.
+    float flank=smoothstep(39.8,40.5,abs(panelPos.z));
+    float abrasionLine=texture2D(grainMap,vec2(.00039*panelPos.x,.018*panelPos.y+.00062*panelPos.x)).r;
+    float scuffs=smoothstep(.72,.93,abrasionLine)*smoothstep(.44,.9,flakes.g);
+    outgoingLight+=vec3(.25,.23,.21)*scuffs*flank*(.15+edge+rim);
+    float cavity=1.-smoothstep(.25,1.15,pow(abs(panelPos.z+7.9)/6.7,4.)+pow(abs(panelPos.x-5.)/13.,4.));
+    outgoingLight*=1.-.33*cavity*(1.-smoothstep(13.,19.,panelPos.y));
     if(detailLevel>2.5&&focusDistance>0.){
      vec3 room=textureLod(clubImage,clearR,1.5+flakes.r*.55).rgb;
      outgoingLight=mix(outgoingLight,room,.052+.33*rim);
@@ -162,6 +171,7 @@ function lacquer(options,backing=false){
    }
    ${backing?'}':''}
    outgoingLight*=modelExposure;
+   if(focusDistance>0.)outgoingLight*=localShadow(P);
    // Compress the brightest ceiling reflections on lacquer without
    // clipping individual channels or washing out the printed colours.
    if(detailLevel>1.5){
@@ -387,11 +397,13 @@ function shell(id,add,liner,stretch){
  return geo;
 }
 
-export function buildModel(id,choice){
+export function buildModel(id,choice,macro=false){
  const formula=id==='f132',small=id.endsWith('32'),production=id.startsWith('prod');
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
  car.userData.livery=scheme.id;
+ const euro=id==='es24';
+ car.userData.macro=euro&&macro;
  if(id==='es32')car.scale.set(.00081,drives[id].scale,.00077);
  else car.scale.setScalar(drives[id].scale);
  const red=lacquer({color:paint}),tinted=lacquer({color:0x07121d,transparent:true,opacity:.61,depthWrite:false,forceSinglePass:true});
@@ -413,7 +425,11 @@ export function buildModel(id,choice){
  else {
  const liner=new T.MeshStandardMaterial({color:0x352f35,side:T.DoubleSide,roughness:.48});
  const stretch=car.scale.y/car.scale.x;
- add(lacquer({map:wrap(id,scheme,stretch)},true),shell(id,add,liner,stretch));
+ if(euro){
+  const skin=lacquer({map:euroPaint(scheme,macro),roughness:.19,metalness:.065},true);
+  skin.name='es24-lexan';
+  add(skin,euroShell(add,liner,macro));
+ }else add(lacquer({map:wrap(id,scheme,stretch)},true),shell(id,add,liner,stretch));
  // The back is trimmed away below the spoiler. Its lower edge and the
  // two narrow corner tabs frame the actual tyres, motor, gear and axle.
  const rim=lacquer({color:scheme.accent});
@@ -424,10 +440,14 @@ export function buildModel(id,choice){
   slab(liner,-71,1.69,side*40,24,.57,.45);
   slab(red,-77,28,side*40.81,15.8,11,.29);
  }
- slab(black,81,1.65,0,9,1,82.6);
+ if(euro){
+  slab(red,83.8,1.43,0,.26,.61,80.8);
+  slab(liner,83.68,1.12,0,.42,.125,80.8);
+ }else slab(black,81,1.65,0,9,1,82.6);
  // Cockpit, driver insert, roll hoop and polycarbonate canopy.
- if(!production){
- const cx=id==='es24'?1:-4;
+ if(euro)driver({add,oval,black,lacquer,scheme});
+ else if(!production){
+ const cx=-4;
  oval(black,cx,15.5,0,20,5,11.8);
  oval(red,-24,19.5,0,22,6.35,8.4);
  oval(black,cx-7,20,0,9,6,8.7);
@@ -436,7 +456,7 @@ export function buildModel(id,choice){
  oval(lacquer({color:0xfff9ef}),cx,24.4,0,6.03,.82,6.02);
  oval(yellow,cx,24.4,0,6.15,.42,6.14);
  // Low open cockpit, air scoop behind the driver and a short wind deflector.
- const width=id==='es24'?10.8:12.1;
+ const width=12.1;
  oval(red,cx-13.6,22,0,6.2,6.4,5.1);
  oval(black,cx-9.5,24.4,0,2,2.45,3.8);
  add(tinted,new T.SphereGeometry(1,48,20,0,Math.PI*2,0,Math.PI/2)
@@ -455,7 +475,7 @@ export function buildModel(id,choice){
  fitWheels(car,id);
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
-  car.add(new T.Mesh(geo,material));
+  const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);
  }
  const number=document.createElement('canvas');number.width=192;number.height=128;
  const label=number.getContext('2d');

@@ -1,8 +1,9 @@
+import {contactUniforms,contactShader} from './contact.js';
 import {reflection} from './reflection.js';
 import {grainMap} from './materials.js';
 import * as T from 'three';
 // The ceiling grid and window rectangles match the meshes in room.js.
-export const specular=`
+export const specular=contactShader+`
 uniform sampler2D grainMap;
 uniform float detailLevel;
 uniform float focusDistance;
@@ -52,7 +53,7 @@ export const modelExposure={value:1};
 export const detailLevel={value:2},focusDistance={value:0};
 const hallScale={value:new T.Vector2(1,1)},glazing={value:0};
 export function roomUniforms(shader){
- Object.assign(shader.uniforms,{grainMap:{value:grainMap()},hallScale,glazing,detailLevel,focusDistance});
+ Object.assign(shader.uniforms,contactUniforms,{grainMap:{value:grainMap()},hallScale,glazing,detailLevel,focusDistance});
 }
 const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
@@ -250,6 +251,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     outgoingLight*=.992+.016*grain;
     }
     `:''}
+    ${road?'if(focusDistance>0.)outgoingLight*=localShadow(P);':''}
     #include <opaque_fragment>`);
  };
  return material;

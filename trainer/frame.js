@@ -64,24 +64,25 @@ export function buildFrame(id,{add,box,steel,brass,titanium,ink,rod,xs,edge,y,re
    }
    add(spring,rod(.54,32),-19,2.52,16*s);
   }else if(open){
-   // ES-24 has a skeletal central section and two tapered outriggers.
-   side(steel,[[-25,12.4],[-14,13.8],[36,15.2],[51,14.4],[54,15.5],[53,18],
-    [36,17.4],[13,17.4],[-26,24],[-32,24],[-32,19],[-21,18]],
-    [[[-22,18.9],[-6,16.9],[8,17.1],[-22,22]]]);
-   side(titanium,[[-38,24],[-24,24],[-20,27],[2,34],[43,37],[53,36],[53,39],[-38,39]],
-    [[[-26,27],[-21,28],[-1,35.9],[-27,35.9]]]);
-   side(steel,[[33,2],[53,3],[56,7],[56,39],[61,39],[61,40],[53,40],[51,10],[34,6]]);
-   side(steel,[[-30,1],[-17,1],[-14,5],[-14,16],[-16,16],[-16,6]],[],1.87,.37);
-   box(steel,-19,2.12,s*26,1,.65,23);
-   for(const x of [-19,51]){
-    box(titanium,x,1.99,s*16,3.8,.51,4);
-    collar(x,16*s,.88,1.08);
+   // Euro24 2023, top and underside. The spring rails taper outward
+   // at the rear, with an open window between the flexure and side bar.
+   side(steel,[[-40,19],[-31,19],[-27,17],[-23,20],[-15,20],[51,14],
+    [53,14],[53,16],[-16,22],[-25,23],[-28,22],[-34,22],[-35,24],[-40,24]]);
+   side(titanium,[[-40,27],[-35,27],[-34,24],[-26,24],[-23,22],[6,19.5],
+    [9,20.2],[-29,36],[-11,38],[23,38],[28,37],[34,37],[37,38],
+    [46,38],[50,36],[53,36],[53,39.6],[-39,39.6],[-40,39]],
+    [[[-30,29],[-26,29],[-29,33]]]);
+   side(steel,[[25,1.4],[46,9],[50,12],[51,10],[51,6],[55,2],[60,2],[60,5],[54,10],
+    [54,37],[57,38],[58,36],[60,36],[59,40],[50,40],[50,16],[43,11],[25,3]]);
+   side(steel,[[-36,1],[-28,1],[-22,7],[-22,17],[-24,19],[-25,16],[-25,8],[-34,3]],[],1.86,.42);
+   box(steel,-21,2.14,s*28.5,1.32,.68,19);
+   for(const [x,z] of [[-21,21],[49,15],[-21,38],[49,38]]){
+    box(titanium,x,2.02,s*z,4,.54,3.07);
+    add(steel,rod(.57,3.7),x,2.69,z*s);
+    collar(x,z*s,.66,1.29);
+    box(spring,x,3.13,s*z,1.15,.42,3.32);
    }
-   for(const x of [-19,39]){
-    box(steel,x,1.95,s*37,2,.56,4.4);
-    collar(x,37*s,.77,.91);
-   }
-   box(spring,-21,2.43,s*18,9,.62,.77);
+   box(spring,-26,2.32,s*20,8.4,.51,.82);
   }else{
    // ES-32 and F1 use a solid floating pan with a long, narrow flex slot.
    const tip=formula?28:51,end=formula?-30:-38,out=edge-1,inner=13.7;
@@ -103,12 +104,22 @@ export function buildFrame(id,{add,box,steel,brass,titanium,ink,rod,xs,edge,y,re
   }
   // Body tubes, soldered ends and transverse stops on the floating side pans.
   for(const x of xs){
-   const length=formula?7.4:open&&x>0?6.8:10.2;
+   const length=formula?7.4:open?(x>0?6.8:8.7):10.2;
    if(open&&x>0)box(titanium,x,1.35,s*35.4,4,.83,6.6);
    add(brass,rod(.82,length),x,y,s*(edge-1-length/2));
    add(ink,rod(.46,.19),x,y,s*(edge-.98));
    for(const a of [2.4,length-.62]){
-    add(steel,new T.SphereGeometry(1,12,8).scale(1.73,1.15,1.15),x,y-.5,s*(edge-a));
+    const bead=new T.SphereGeometry(1,16,10);
+    if(open){
+     const p=bead.attributes.position;
+     for(let i=0;i<p.count;i++){
+      const u=p.getX(i),v=p.getY(i),w=p.getZ(i);
+      const pool=1+.1*Math.sin(7*u+4*w+x)*Math.cos(6*v+a);
+      p.setXYZ(i,u*pool*(1-.38*v),v*pool,w*pool);
+     }
+     bead.computeVertexNormals();
+    }
+    add(steel,bead.scale(1.73,1.15,1.15),x,y-.5,s*(edge-a));
    }
   }
   // Rear cradle and folded cheeks. Bearings are flush with the axle holes.

@@ -350,8 +350,8 @@ test('No reversed joins or obstructions at the grade-separated crossings',()=>{
 });
 
 import {liveries,liveryFor} from './model.js';
-test('All classes accept eight finishes and fall back to their own default',()=>{
- assert.equal(new Set(liveries.map(p=>p.base)).size,8);
+test('All classes accept nine finishes and fall back to their own default',()=>{
+ assert.equal(new Set(liveries.map(p=>p.base)).size,9);
  assert.equal(new Set(classes.map(c=>liveryFor(c.id).id)).size,5);
  for(const {id} of classes){
   assert.equal(liveryFor(id,'unknown'),liveryFor(id));
@@ -955,4 +955,72 @@ test('Angled pinions clear the inside face of the sponge tyre throughout a revol
    }
   }
  }finally{delete globalThis.document}
+});
+
+import {tyreUse} from './wheels.js';
+import {contactUniforms,makeContact} from './contact.js';
+test('ES-24 inspection keeps the race outline, open rear and clearance above the leads',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  let original;
+  for(const macro of [false,true]){
+   const car=buildModel('es24','sky',macro);
+   car.updateMatrixWorld(true);
+   const skin=car.getObjectByName('es24-lexan');
+   assert.equal(skin.material.map.image.width,macro?4096:2048);
+   const shape=new Box3().setFromObject(skin,true);
+   if(original){
+    assert.ok(shape.min.distanceTo(original.min)<.0001);
+    assert.ok(shape.max.distanceTo(original.max)<.0001);
+    assert.ok(skin.geometry.index.count>90000*3);
+   }else original=shape;
+   const height=(x,z)=>new Raycaster(new Vector3(x/1000,.05,z/1000),new Vector3(0,-1,0))
+    .intersectObject(skin)[0].point.y;
+   assert.ok(height(5,8)>height(5,-8)+.003);
+   assert.ok(height(52,34)>height(52,14)+.008);
+   assert.equal(new Raycaster(new Vector3(-.12,.011,0),new Vector3(1,0,0),0,.05).intersectObject(skin).length,0);
+   const wire=car.getObjectByName('chassis').children.find(o=>o.material?.color.getHex()===0xffc913);
+   const points=wire.geometry.attributes.position,p=new Vector3();
+   // Sample the upper envelope of the silicone along both loops.
+   for(let i=0;i<points.count;i+=21){
+    p.fromBufferAttribute(points,i).applyMatrix4(wire.matrixWorld);
+    if(p.x>.035)assert.ok(height(p.x*1000,p.z*1000)>p.y+.00015,'wire intersects the nose');
+   }
+   car.showChassis(true);assert.equal(skin.visible,false);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Tyre pickup is bounded and wheel rotation alone never ages the sponge',()=>{
+ assert.equal(tyreUse(0),0);
+ assert.ok(tyreUse(200)>0&&tyreUse(200)<tyreUse(800));
+ assert.ok(tyreUse(10000)<=1);
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const car=buildModel('es24');car.setWheelTravel(150);
+  assert.equal(car.tyreUse.value,0);
+ }finally{delete globalThis.document}
+});
+
+test('Close-up shadow follows the car, invalidates with the shell and releases on low',()=>{
+ const car=new Group(),plane=new Group();plane.name='shadow';car.add(plane);
+ const room={background:123,overrideMaterial:null};
+ let draws=0,target=null;
+ const c=makeContact({getRenderTarget:()=>target,setRenderTarget:t=>target=t,
+  render(s,camera){draws++;assert.equal(camera.layers.mask,4);assert.ok(s.overrideMaterial&&target)}});
+ try{
+  c.draw(room,car,3);assert.equal(draws,1);
+  assert.equal(contactUniforms.contactMap.value.image.width,1024);
+  const local=new Vector3(.012,.006,.003);
+  const point=local.clone().applyMatrix4(contactUniforms.contactMatrix.value);
+  car.position.set(-2,.15,4);car.rotation.y=1.5;
+  c.draw(room,car,3);assert.equal(draws,1);
+  assert.ok(point.distanceTo(car.localToWorld(local).applyMatrix4(contactUniforms.contactMatrix.value))<1e-6);
+  plane.visible=false;c.draw(room,car,3);assert.equal(draws,2);
+  assert.deepEqual(room,{background:123,overrideMaterial:null});assert.equal(target,null);
+  c.draw(room,car,1);assert.equal(contactUniforms.contactMap.value,null);
+  assert.equal(contactUniforms.contactStrength.value,0);
+ }finally{c.dispose()}
 });

@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Dimensions in millimetres. Each rail is between 2 and 7 mm from the slot.
 // The braid folds around the leading edge and trails back towards the axle.
-export function pickups(car,guide,metal){
+export function pickups(car,guide,metal,open){
  const joint=new T.Group();
  joint.name='guide-pickup';
  joint.position.x=guide-5;
@@ -13,7 +13,7 @@ export function pickups(car,guide,metal){
  const add=(name,g,m)=>{
   const mesh=new T.Mesh(g,m);mesh.name=name;joint.add(mesh);return mesh;
  };
- const housing=metal(0x28272a,.12,.43);
+ const housing=metal(open?0x721e56:0x28272a,.12,.43);
  const bronze=metal(0xaf6e47,.65,.36);
  const lead=12.9;
  const back=-4.5;

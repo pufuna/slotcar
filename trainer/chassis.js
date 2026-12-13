@@ -1,3 +1,4 @@
+import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
 import {drives} from './drive.js';
@@ -11,23 +12,41 @@ const mounts=formula=>formula?{xs:[-25,15],edge:25.7,y:3.1}:{xs:[-30,31],edge:40
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
-  roomUniforms(shader);shader.uniforms.modelExposure=modelExposure;
+  roomUniforms(shader);Object.assign(shader.uniforms,{modelExposure,clubImage});
   shader.vertexShader='varying vec3 stock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    stock=position;`);
-  shader.fragmentShader='varying vec3 stock;uniform float modelExposure;'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='varying vec3 stock;uniform float modelExposure;uniform samplerCube clubImage;'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
    if(detailLevel>1.5){
     vec3 n=inverseTransformDirection(normal,viewMatrix);
     vec3 v=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-    vec3 shine=hallReflection(cameraPosition-v*length(vViewPosition),reflect(-v,n),roughness*.46);
     vec2 uv=vec2(stock.x+.32*stock.y,stock.z+.84*stock.y);
-    float brushed=texture2D(grainMap,uv*vec2(.00067,.013)).r;
+    vec3 tool=texture2D(grainMap,uv*vec2(.00067,.013)).rgb-.5;
     float stain=texture2D(grainMap,uv*.00036).b;
-    float band=pow(abs(sin(6.*reflect(-v,n).y+.5)),12.);
-    outgoingLight*=.52+.34*brushed+.22*stain;
-    outgoingLight+=(shine*.59+band*.49)*metalness*diffuseColor.rgb;
+    vec3 scratches=texture2D(grainMap,uv*.018).rgb;
+    float gloss=metalness*(1.-roughness);
+    vec3 micro=normalize(n+tool*.086*gloss+(scratches-.5)*.021);
+    vec3 ray=reflect(-v,micro);
+    vec3 shine=hallReflection(cameraPosition-v*length(vViewPosition),ray,roughness*.58);
+    float fresnel=pow(1.-clamp(dot(n,v),0.,1.),4.);
+    float band=pow(abs(sin(5.2*ray.y+ray.x+.35)),11.);
+    float edge=pow(max(0.,dot(ray,normalize(vec3(.25,.62,-.51)))),18.);
+    float contact=mix(.68,1.,smoothstep(.2,3.8,stock.y));
+    if(detailLevel>2.5&&focusDistance>0.){
+     vec3 env=textureLod(clubImage,ray,2.+roughness*3.).rgb;
+     shine+=env*.53;
+    }
+    vec3 tint=mix(vec3(1.),diffuseColor.rgb,clamp(metalness*2.,0.,1.));
+    outgoingLight*=.79+.24*tool.r+.29*stain;
+    outgoingLight+=tint*(shine*.84+band*.77+edge*1.14)*gloss;
+    outgoingLight+=vec3(.11,.12,.14)*fresnel;
+    outgoingLight*=contact;
+    // Small spots of rubber on the rear pan next to the tyre, in local mm.
+    float pan=smoothstep(29.,38.,-stock.x)*smoothstep(24.,31.,abs(stock.z));
+    outgoingLight*=1.-pan*(.74*smoothstep(.71,.89,scratches.r)+.12);
    }
    outgoingLight*=modelExposure;
+   if(focusDistance>0.)outgoingLight*=localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));
    #include <opaque_fragment>`);
  };
  return material;
@@ -38,6 +57,21 @@ const rod=(r,length)=>new T.CylinderGeometry(r,r,length,24).rotateX(Math.PI/2);
 function combine(geos){
  for(const g of geos)if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
  return mergeGeometries(geos);
+}
+// Trapezoidal teeth with chamfered tips. Centre each tooth on its pitch
+// circle, retaining the measured running clearances throughout rotation.
+function tooth(radius,halfWidth,depth,face){
+ const shape=new T.Shape();
+ shape.moveTo(radius-depth,-halfWidth);
+ shape.lineTo(radius+depth*.55,-halfWidth*.58);
+ shape.lineTo(radius+depth,0);
+ shape.lineTo(radius+depth*.55,halfWidth*.58);
+ shape.lineTo(radius-depth,halfWidth);
+ shape.closePath();
+ const g=new T.ExtrudeGeometry(shape,{depth:face-.054,bevelThickness:.027,bevelSize:.026,bevelSegments:2});
+ g.translate(0,0,-face/2+.027);
+ g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
+ return g;
 }
 function part(parent,name,geometry,material){
  const mesh=new T.Mesh(geometry,material);
@@ -65,7 +99,7 @@ export function fitMounts(car,id){
  car.showChassis(false);
 }
 function assembly(car,id){
- const f=id==='f132',prod=id.startsWith('prod');
+ const f=id==='f132',prod=id.startsWith('prod'),open=id==='es24';
  const {xs,edge,y}=mounts(f);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
@@ -74,7 +108,7 @@ function assembly(car,id){
  // The inline Formula retains its original crown gear orientation.
  if(!f)frame.scale.z=-1;
  const steel=metal(0xa2a5aa),brass=metal(0xd3a258),ink=metal(0x23252b,.18),
-  copper=metal(0xdd7545),titanium=metal(0x71757a),drive=metal(0xd22362,.15);
+  copper=metal(0xdd7545),titanium=metal(0x71757a),drive=metal(open?0x512139:0xd22362,.15);
  const batches=new Map();
  function add(m,g,x,y,z){
   if(!batches.has(m))batches.set(m,[]);
@@ -110,7 +144,10 @@ function assembly(car,id){
   for(let i=0;i<6;i++)teeth.push(new T.BoxGeometry(3,.55,.44)
    .translate(4.21,0,side*.44).rotateZ(tau*i/6));
  }
- for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(f?1.32:.83,18.3/spur,f?1.24:1.75)
+ if(open){
+  const blank=tooth(6.25,.285,.4,1.75);
+  for(let i=0;i<spur;i++)teeth.push(blank.clone().rotateZ(tau*i/spur));
+ }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(f?1.32:.83,18.3/spur,f?1.24:1.75)
   .translate(f?5.88:6.25,0,f?-.95:0).rotateZ(tau*i/spur));
  part(gear,'teeth',mergeGeometries(teeth),drive);
  part(gear,'collar',rod(2.54,3.3),steel);
@@ -130,9 +167,9 @@ function assembly(car,id){
  seat.scale.set(stretch,1,car.scale.y/car.scale.z);
  const pitchRadius=(f?5.88:6.25)/ratio;
  const centre=6.25+pitchRadius;
- const tilt=f?-Math.PI/2:-.33;
+ const tilt=f?-Math.PI/2:open?-.16:-.33;
  // Fit between the two rear uprights in the narrower ES-32 chassis.
- const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:17.5;
+ const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:open?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;
@@ -212,6 +249,24 @@ function assembly(car,id){
  }
  part(armature,'winding',mergeGeometries(coils),enamel);
  part(armature,'poles',mergeGeometries(laminations),titanium);
+ if(open){
+  // Laminations along each exposed pole and the commutator segment gaps.
+  const plates=[],slots=[];
+  for(let j=0;j<3;j++){
+   const a=tau*(j+.5)/3;
+   for(let i=-12;i<=12;i++)plates.push(new T.BoxGeometry(3.42,.09,.047)
+    .translate(0,4.22,i*.317).rotateZ(a));
+   slots.push(new T.BoxGeometry(.14,.28,2.69).translate(0,2.36,-half-1.6).rotateZ(a));
+  }
+  part(armature,'laminations',mergeGeometries(plates),ink);
+  part(armature,'segments',mergeGeometries(slots),ink);
+  for(const s of [-1,1]){
+   motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);
+   motor(ink,new T.BoxGeometry(1.25,.23,.09).rotateZ(s*.6),s*3.47,3.55,-half-.79);
+  }
+  motor(steel,new T.TorusGeometry(2.77,.16,8,32),0,0,half+1.16);
+  motor(steel,new T.TorusGeometry(1.78,.11,8,32),0,0,-half-4.1);
+ }
  const terminalZ=-half-2.32;
  for(const s of [-1,1]){
   if(sealed){
@@ -244,12 +299,34 @@ function assembly(car,id){
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
  const cogs=[rod(pitchRadius-.17,faceWidth-.03)];
- for(let i=0;i<count;i++)cogs.push(new T.BoxGeometry(.68,18.3/spur,faceWidth).translate(pitchRadius,0,0).rotateZ(i*tau/count));
+ if(open){
+  const blank=tooth(pitchRadius,.286,.33,faceWidth);
+  for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
+ }else for(let i=0;i<count;i++)cogs.push(new T.BoxGeometry(.68,18.3/spur,faceWidth).translate(pitchRadius,0,0).rotateZ(i*tau/count));
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
  const guide=f?56:69;
- pickups(car,guide,metal);
- add(brass,new T.CylinderGeometry(4.6,4.6,2.6,6),guide-5,4,0);
+ pickups(car,guide,metal,open);
+ const jacket=open?metal(0xffc913,.042,.28):ink;
+ if(open){
+  const blue=metal(0x1346bd,.59,.22);
+  add(blue,new T.CylinderGeometry(4.5,4.7,2.5,32),64,4,0);
+  add(steel,new T.CylinderGeometry(2.59,2.59,.41,32),64,5.25,0);
+  for(let i=0;i<6;i++)add(ink,new T.CylinderGeometry(.56,.56,.27,14),
+   64+3.54*Math.cos(tau*i/6),5.18,3.54*Math.sin(tau*i/6));
+  // Cable ties and the small stop on the sliding centre rail.
+  for(const [x,z] of [[-15,-2.62],[3,0],[43,0]]){
+   const sleeve=new T.CylinderGeometry(1.23,1.23,x<0?2.45:.74,24).rotateZ(Math.PI/2).scale(1,1,1.91);
+   add(x<0?metal(0xc22515,.09):titanium,sleeve,x,x<0?5.4:3.72,z);
+  }
+  add(steel,rod(.96,6.6),-27,3,0);
+  for(const s of [-1,1]){
+   add(steel,rod(2.18,.4),rear.x,rear.y,11.38*s);
+   add(titanium,rod(1.97,.28),rear.x,rear.y,11.12*s);
+   add(steel,rod(1.43,1.28),rear.x,rear.y,10.4*s);
+   add(steel,new T.TorusGeometry(2.58,.15,9,38),rear.x,rear.y,13.07*s);
+  }
+ }else add(brass,new T.CylinderGeometry(4.6,4.6,2.6,6),guide-5,4,0);
  bolt(guide-5,5.5,0);
  for(const s of [-1,1]){
   box(copper,guide+1,3.48,s*5,12,.54,3.6);
@@ -260,24 +337,30 @@ function assembly(car,id){
   add(steel,new T.SphereGeometry(1.31,12,8),end.x,end.y,end.z);
   const points=[end];
   const point=(x,h,z)=>points.push(new T.Vector3(x,h,z*s));
-  if(!f&&s<0)point(-23,7.1,16);
-  if(!f&&s>0)point(-14,8,-9);
-  if(prod){
-   point(-6,5.8,8);point(20,3.6,11);
-  }else if(id==='es24'){
-   point(-6,5.5,2.2);point(12,3,1.4);point(33,3.1,2.2);
+  if(open){
+   point(-29,7.2,-6*s);point(-20,5.86,1.22-4*s);
+   point(-15,5.4,1.04-2.62*s);point(3,3.72,1.04);
+   point(27,3.72,1.06);point(43,3.72,1.11);
+   point(48,4.1,3.71);point(51,4.54,12.5);point(57,4.55,17.5);
+   point(64,4.28,12.68);point(69,4.71,5);
   }else{
-   const r=f?7.55:10.72;
-   point(-3,5.81,3);
-   for(let j=0;j<=16;j++){
-    const t=tau*j/16;
-    point(7+(r+.68)*Math.sin(t)+s*(1-Math.cos(t)),5.58-2.34*j/16,3.1+r*(1-Math.cos(t)));
+   if(!f&&s<0)point(-23,7.1,16);
+   if(!f&&s>0)point(-14,8,-9);
+   if(prod){
+    point(-6,5.8,8);point(20,3.6,11);
+   }else{
+    const r=f?7.55:10.72;
+    point(-3,5.81,3);
+    for(let j=0;j<=16;j++){
+     const t=tau*j/16;
+     point(7+(r+.68)*Math.sin(t)+s*(1-Math.cos(t)),5.58-2.34*j/16,3.1+r*(1-Math.cos(t)));
+    }
+    point(27,3,2.4);
    }
-   point(27,3,2.4);
+   point(guide-20,4.7,5);point(guide-9,f?5.1:6.3,10);
+   point(guide,4.8,5);
   }
-  point(guide-20,4.7,5);point(guide-9,f?5.1:6.3,10);
-  point(guide,4.8,5);
-  add(prod&&s>0?metal(0xb7231c,.08):ink,new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false),0,0,0);
+  add(prod&&s>0?metal(0xb7231c,.08):jacket,new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false),0,0,0);
   box(brass,guide,4.31,s*5,4.4,1.47,3.12);
   add(steel,new T.SphereGeometry(1.22,10,7),guide,4.59,s*5);
  }

@@ -5,6 +5,9 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const tau=2*Math.PI;
+// Visual run-in only. One kilometre is a tuning scale, not a measured
+// service interval. Preview wheel rotation does not add race distance.
+export const tyreUse=distance=>1-Math.exp(-Math.max(0,distance)/1000);
 export const rearX=-51;
 export const rearRadius=id=>drives[id].radius;
 
@@ -84,7 +87,7 @@ function axle(car,x,r,width,edge,front){
  function mesh(parts,options,name){
   const geometry=mergeGeometries(parts);
   const part=new T.Mesh(geometry,new T.MeshStandardMaterial(options));
-  if(name==='tyres'||name==='rims')grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel);
+  if(name==='tyres'||name==='rims')grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel,front?undefined:car.tyreUse);
   part.name=name;rotor.add(part);
  }
  mesh(rubber,{color:0x292a2d,roughness:.81},'tyres');
@@ -95,6 +98,7 @@ function axle(car,x,r,width,edge,front){
 }
 
 export function fitWheels(car,id){
+ car.tyreUse={value:0};
  const wheels=id==='f132'?
   [axle(car,-44,rearRadius(id),15.8,33,false),axle(car,43,7.6,5.5,33,true)]:
   [axle(car,rearX,rearRadius(id),19.8,39.7,false)];

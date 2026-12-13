@@ -1,3 +1,5 @@
+import {tyreUse} from './wheels.js';
+import {makeContact} from './contact.js';
 import {friends} from './friends.js';
 import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
@@ -32,7 +34,7 @@ function createRenderer(){
  }
 }
 const renderer=createRenderer();
-const optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
+const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
 let chassisView=false,detailView='';
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -86,7 +88,7 @@ function mount(profile){
  if(car){scene.remove(car);disposeModel(car)}
  model=profile;localStorage.model=model.id;
  const scheme=schemeFor(model.id);
- car=buildModel(model.id,scheme.id);scene.add(car);
+ car=buildModel(model.id,scheme.id,inspect&&quality.level===3);scene.add(car);
  car.showChassis(chassisView);
  if(detailView==='brush')car.inspectPickup(true);
  car.traverse(o=>{
@@ -145,7 +147,7 @@ chassis.onclick=()=>{
  chassis.setAttribute('aria-pressed',chassisView);
  car.showChassis(chassisView);
  pitch=chassisView?1.11:.36;
- angle=chassisView?1.78:1.03;inspectZoom=chassisView?1.13:1;
+ angle=chassisView?1.78:model.id==='es24'?-1.03:1.03;inspectZoom=chassisView?1.13:1;
  snap=true;
 };
 const rearView=document.createElement('button');
@@ -168,8 +170,8 @@ for(const scheme of liveries){
  };
  $('paints').appendChild(b);
 }
-mount(model);
 let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
+mount(model);
 const screen=$('screen'),map=$('plan').getContext('2d');
 const aim=new T.Vector3(),target=new T.Vector3();
 let pilot=localStorage.view!=='all', game,running=false,paused=false,record=0,key=false,mouse=false;
@@ -199,7 +201,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
- graphicsLost=true;optics.dispose();reflection.release();probe.release();
+ graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
  if(running)change();
  engine(game,false,0,0);
  $('message').textContent='Восстанавливаем изображение…';$('message').hidden=false;
@@ -221,7 +223,11 @@ screen.addEventListener('wheel',e=>{
  localStorage.zoom=zoom;
  snap=true;
 });
+function matchDetail(){
+ if(model.id==='es24'&&car.userData.macro!==(inspect&&quality.level===3))mount(model);
+}
 function applyQuality(){
+ matchDetail();
  detailLevel.value=quality.level;
  renderer.shadowMap.enabled=quality.shadow>0;
  renderer.shadowMap.needsUpdate=true;
@@ -261,13 +267,13 @@ function mode(next,showModel=false){
  if(detailView)showDetail('');
  if(showModel&&running)change();
  playPreview(false);
- inspect=showModel;
+ inspect=showModel;matchDetail();
  if(!inspect&&chassisView){
   chassisView=false;car.showChassis(false);chassis.setAttribute('aria-pressed','false');
  }
  drag=null;
  if(inspect){
-  angle=1.03;pitch=.36;inspectZoom=1;previewTravel=0;
+  angle=model.id==='es24'?-1.03:1.03;pitch=.36;inspectZoom=1;previewTravel=0;
   $('previewPosition').value=0;
  }
  $('inspect').setAttribute('aria-pressed',inspect);
@@ -534,9 +540,11 @@ function render(delta){
   body.rotation.set(0,-frame.yaw,frame.pitch,'YXZ');
   body.aimPickup(rival.loose?0:frame.yaw-pose.yaw);
   body.setWheelTravel(rival.wheelTravel,rival.rollTravel);
+  body.tyreUse.value=tyreUse(rival.wheelTravel);
  }
  const distance=inspect?previewTravel-.24:game.s;
  const pose=game.track.pose(distance);
+ car.tyreUse.value=tyreUse(game.wheelTravel);
  car.setWheelTravel(inspect?previewTravel:game.wheelTravel,inspect?previewTravel:game.rollTravel);
  const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
  const {yaw}=pose;
@@ -593,11 +601,12 @@ function render(delta){
  modelExposure.value=course.exposure?.(game.index,game.track.roadUV(distance))??1;
  if(inspect){
   focusDistance.value=0;
+  if(pickupView)contact.release();else contact.draw(scene,car,quality.level);
   probe.draw(scene,car,quality.level);
   focusDistance.value=camera.position.distanceTo(aim);
   if(pickupView)reflection.release();else reflection.draw(scene,camera,car,quality.level);
  }else{
-  focusDistance.value=0;reflection.release();probe.release();
+  focusDistance.value=0;contact.release();reflection.release();probe.release();
  }
  optics.draw(scene,camera,quality.level,focusDistance.value);
  target.project(camera);

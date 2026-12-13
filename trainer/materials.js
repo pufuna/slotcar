@@ -1,3 +1,4 @@
+import {contactShader,contactUniforms} from './contact.js';
 import * as T from 'three';
 
 // Stationary multiscale grain. Mipmaps filter out the foam pores and dust
@@ -19,27 +20,50 @@ export function grainMap(){
  return grain;
 }
 
-export function grainFinish(material,kind,detailLevel){
+export function grainFinish(material,kind,detailLevel,wear={value:0}){
  material.customProgramCacheKey=()=>kind;
  material.onBeforeCompile=shader=>{
   shader.uniforms.grainMap={value:grainMap()};
   shader.uniforms.detailLevel=detailLevel;
+  const wheel=kind==='foam'||kind==='rim';
+  if(wheel)Object.assign(shader.uniforms,contactUniforms,{tyreWear:wear});
   shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    localPos=position;`);
   const finishes={
    foam:`
-    vec2 uvTyre=vec2(localPos.x+localPos.z*.74,localPos.y+localPos.z*.87);
-    vec3 dust=texture2D(grainMap,uvTyre*.017).rgb;
-    float pores=smoothstep(.72,.94,dust.g);
-    outgoingLight*=.73+dust.b*.56-pores*.5;
-    outgoingLight+=vec3(.09,.071,.056)*smoothstep(.72,.94,dust.r);
-    outgoingLight+=vec3(.022,.024,.027)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    // A continuous cylinder unwrap follows the wheel. Wrap the angle
+    // over a full texture period so the radial seam stays invisible.
+    float r=length(localPos.xy);
+    float theta=atan(localPos.y,localPos.x)*.15915494;
+    vec2 tread=vec2(theta,localPos.z*.018);
+    vec3 dust=texture2D(grainMap,tread).rgb;
+    vec3 crumb=texture2D(grainMap,vec2(theta*2.,localPos.z*.039)).rgb;
+    vec3 n=normalize(cross(dFdx(localPos),dFdy(localPos)));
+    float wall=smoothstep(.3,.88,abs(n.z));
+    vec3 sponge=texture2D(grainMap,localPos.xy*.019).rgb;
+    dust=mix(dust,sponge,wall);
+    crumb=mix(crumb,texture2D(grainMap,localPos.xy*.041).rgb,wall);
+    float pores=smoothstep(.6,.9,dust.g);
+    float rings=texture2D(grainMap,vec2(theta,localPos.z*.029)).a;
+    float cut=texture2D(grainMap,vec2(.38,localPos.z*.031)).r;
+    float grain=texture2D(grainMap,vec2(r*.038,theta)).r;
+    float trued=.5+.5*cos(localPos.z*41.+rings*.42);
+    float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.8);
+    outgoingLight*=.74+dust.b*.53+crumb.r*.45-pores*.72;
+    outgoingLight*=mix(.77+.22*cut+.1*trued+.12*grain,.9+.2*grain,wall);
+    float pickup=smoothstep(.54,.91,crumb.r)*tyreWear;
+    outgoingLight+=vec3(.11,.085,.056)*pickup*(.65+.35*dust.b);
+    outgoingLight+=vec3(.036,.037,.039)*tyreWear*(1.-wall)*(.28+cut);
+    outgoingLight+=vec3(.046,.039,.032)*smoothstep(.79,.95,crumb.b);
+    outgoingLight+=vec3(.042,.046,.054)*grazing*(.25+dust.b);
    `,
    rim:`
     vec3 r=reflect(-normalize(vViewPosition),normal);
     float band=pow(abs(sin(r.y*5.+r.x*2.)),12.);
-    outgoingLight=outgoingLight*(.42+.4*r.y)+vec3(1.,.945,.84)*(.06+band*.66);
+    float turning=texture2D(grainMap,vec2(.3,length(localPos.xy)*.061)).g;
+    outgoingLight=outgoingLight*(.43+.4*r.y)+vec3(1.,.945,.84)*(.04+band*.76);
+    outgoingLight*=.83+.29*turning;
    `,
    plywood:`
     vec3 q=localPos;
@@ -57,8 +81,9 @@ export function grainFinish(material,kind,detailLevel){
     outgoingLight+=vec3(.68,.81,1.)*shine*(.04+fleck*.07);
    `
   };
-  shader.fragmentShader='varying vec3 localPos;uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader=(wheel?contactShader+'uniform float tyreWear;':'')+'varying vec3 localPos;uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     if(detailLevel>1.5){${finishes[kind]}}
+    ${wheel?'outgoingLight*=localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));':''}
     #include <opaque_fragment>`);
  };
  return material;
