@@ -34,7 +34,7 @@ function createRenderer(){
 const renderer=createRenderer();
 const optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
-let chassisView=false;
+let chassisView=false,detailView='';
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
@@ -88,6 +88,7 @@ function mount(profile){
  const scheme=schemeFor(model.id);
  car=buildModel(model.id,scheme.id);scene.add(car);
  car.showChassis(chassisView);
+ if(detailView==='brush')car.inspectPickup(true);
  car.traverse(o=>{
   if(o.isMesh&&o.name!=='shadow'&&o.name!=='frame-contact')o.layers.enable(2);
  });
@@ -115,7 +116,31 @@ const chassis=document.createElement('button');
 chassis.id='chassis';chassis.textContent='Шасси';
 chassis.title='Снять или вернуть кузов';
 chassis.setAttribute('aria-pressed','false');
+function detailButton(id,label,title){
+ const b=document.createElement('button');
+ b.id=id;b.textContent=label;b.title=title;
+ b.setAttribute('aria-pressed','false');
+ b.onclick=()=>showDetail(detailView===id?'':id);
+ return b;
+}
+const brush=detailButton('brush','Щётки','Осмотреть токосъёмник снизу');
+const gears=detailButton('gears','Привод','Рассмотреть зацепление шестерён при проезде');
+function showDetail(id){
+ detailView=id;
+ const flip=id==='brush',drive=id==='gears';
+ brush.setAttribute('aria-pressed',flip);
+ gears.setAttribute('aria-pressed',drive);
+ if(flip)playPreview(false);
+ chassisView=true;chassis.setAttribute('aria-pressed','true');car.showChassis(true);
+ car.inspectPickup(flip);
+ $('finish').hidden=flip||!inspect;
+ pitch=flip?1.19:drive?1.02:1.11;
+ angle=flip?1.08:drive?2.16:1.78;
+ inspectZoom=id?1:1.13;
+ snap=true;
+}
 chassis.onclick=()=>{
+ if(detailView){showDetail('');return}
  chassisView=!chassisView;
  chassis.setAttribute('aria-pressed',chassisView);
  car.showChassis(chassisView);
@@ -127,9 +152,10 @@ const rearView=document.createElement('button');
 rearView.id='rearView';rearView.textContent='Сзади';
 rearView.title='Показать заднюю ось и передачу';
 rearView.onclick=()=>{
+ if(detailView)showDetail('');
  angle=Math.PI+.13;pitch=.094;inspectZoom=1.36;snap=true;
 };
-$('garage').append(chassis,rearView);
+$('garage').append(chassis,gears,brush,rearView);
 for(const scheme of liveries){
  const b=document.createElement('button');
  b.dataset.paint=scheme.id;
@@ -232,6 +258,7 @@ $('previewPosition').oninput=e=>{
  snap=true;
 };
 function mode(next,showModel=false){
+ if(detailView)showDetail('');
  if(showModel&&running)change();
  playPreview(false);
  inspect=showModel;
@@ -426,7 +453,7 @@ window.onkeydown=e=>{
  }
  if(e.code==='Space'){
   e.preventDefault();
-  if(inspect){playPreview(!playing);return}
+  if(inspect){if(detailView!=='brush')playPreview(!playing);return}
   key=true;if(!running)change();
  }
 };
@@ -505,6 +532,7 @@ function render(delta){
   const frame=rival.loose||guided(pose,rival.slide,model,rival.drift);
   body.position.set(frame.x,frame.y+.0001,frame.z);
   body.rotation.set(0,-frame.yaw,frame.pitch,'YXZ');
+  body.aimPickup(rival.loose?0:frame.yaw-pose.yaw);
   body.setWheelTravel(rival.wheelTravel,rival.rollTravel);
  }
  const distance=inspect?previewTravel-.24:game.s;
@@ -514,14 +542,29 @@ function render(delta){
  const {yaw}=pose;
  car.position.set(body.x,body.y+.0001,body.z);
  car.rotation.set(0,-body.yaw,body.pitch,'YXZ');
+ car.aimPickup(inspect||game.loose?0:body.yaw-pose.yaw);
  target.copy(car.position);target.y+=.04;
- if(inspect){
+ const pickupView=detailView==='brush',driveView=detailView==='gears';
+ camera.near=detailView?.003:.025;
+ if(pickupView){
+  // Turn over the unpowered chassis and focus on the underside of the guide.
+  car.position.y+=.024;
+  car.rotateX(Math.PI);
+  aim.copy(car.localToWorld(new T.Vector3(car.guide.position.x+4.4,.15,0)));
+  const azimuth=angle+yaw,tilt=Math.max(.31,pitch);
+  const lens=.061*Math.max(1,1.56/camera.aspect)/inspectZoom;
+  camera.fov=27;
+  camera.position.set(Math.cos(azimuth)*Math.cos(tilt),Math.sin(tilt),Math.sin(azimuth)*Math.cos(tilt)).multiplyScalar(lens).add(aim);
+ }else if(inspect){
   // The two Production bodies share one inspection lens and camera pose.
   const cameraScale=model.id==='prod32'?1:model.scale;
-  aim.copy(car.position);aim.y+=.014*cameraScale;
+  if(driveView){
+   aim.set(model.id==='f132'?-39:-43,7,model.id==='f132'?0:-13);
+   car.localToWorld(aim);
+  }else{aim.copy(car.position);aim.y+=.014*cameraScale}
   camera.fov=Math.max(26,2*Math.atan(.356/camera.aspect)*180/Math.PI);
   const framing=(chassisView?1.14:1)*Math.max(1,Math.min(1.24,565/screen.clientHeight));
-  const dist=.316*cameraScale*framing/inspectZoom, azimuth=angle+yaw;
+  const dist=(driveView?.11:.316)*cameraScale*framing/inspectZoom, azimuth=angle+yaw;
   // Ease below the elevated span before the lens reaches the underpass.
   let overhead=Infinity;
   for(let i=0;i<course.road.length;i+=6){
@@ -532,7 +575,7 @@ function render(delta){
   const ceiling=T.MathUtils.lerp(Math.asin(Math.min(.5,.086/dist)),1.56,
    T.MathUtils.smoothstep(overhead,.61+dist,1.19+dist));
   const outer=game.index===0||game.index===7;
-  const minPitch=outer&&Math.abs(Math.sin(angle))>.28?.22:.055;
+  const minPitch=driveView?.29:outer&&Math.abs(Math.sin(angle))>.28?.22:.055;
   const elevation=Math.min(ceiling,Math.max(pitch,minPitch));
   camera.position.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(dist).add(aim);
  }else if(pilot){
@@ -552,7 +595,7 @@ function render(delta){
   focusDistance.value=0;
   probe.draw(scene,car,quality.level);
   focusDistance.value=camera.position.distanceTo(aim);
-  reflection.draw(scene,camera,car,quality.level);
+  if(pickupView)reflection.release();else reflection.draw(scene,camera,car,quality.level);
  }else{
   focusDistance.value=0;reflection.release();probe.release();
  }

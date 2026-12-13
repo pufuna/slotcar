@@ -872,3 +872,87 @@ test('Orsk uses a lower, gradual upper approach and maintains a clear underpass 
   assert.ok(crossings>0);
  }
 });
+
+test('ES-32 input and output gears keep circular tooth paths as the axle turns',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const car=buildModel('es32');
+  for(const name of ['driven-gear','drive-pinion','armature']){
+   const rotor=car.getObjectByName(name);
+   const axis=rotor.getWorldPosition(new Vector3());
+   for(let i=0;i<80;i++){
+    car.setWheelTravel(i*.0017);
+    const origin=rotor.getWorldPosition(new Vector3());
+    assert.ok(axis.distanceTo(origin)<1e-10);
+    const x=rotor.localToWorld(new Vector3(1,0,0)).sub(origin);
+    const y=rotor.localToWorld(new Vector3(0,1,0)).sub(origin);
+    const z=rotor.localToWorld(new Vector3(0,0,1)).sub(origin);
+    assert.ok(Math.abs(x.length()-car.scale.y)<1e-10);
+    assert.ok(Math.abs(y.length()-car.scale.y)<1e-10);
+    assert.ok(Math.abs(x.dot(y))+Math.abs(x.dot(z))+Math.abs(y.dot(z))<1e-12);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Formula spindle terminates flush with the pinion, clear of rear axle',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const car=buildModel('f132');car.updateMatrixWorld(true);
+  const spindle=new Box3().setFromObject(car.getObjectByName('motor-spindle'),true);
+  const pinion=new Box3().setFromObject(car.getObjectByName('drive-pinion'),true);
+  const axle=car.getObjectByName('rear-axle').getWorldPosition(new Vector3());
+  assert.ok(spindle.min.x>axle.x+.00103);
+  assert.ok(Math.abs(spindle.min.x-pinion.min.x)<.0001);
+  assert.ok(spindle.max.x>pinion.max.x);
+ }finally{delete globalThis.document}
+});
+
+test('The guide carries two separate contact braids directly over the rails, including 1:32',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   car.showChassis(true);car.inspectPickup(true);
+   car.updateMatrixWorld(true);
+   for(const [name,sign] of [['brush-left',-1],['brush-right',1]]){
+    const bounds=new Box3().setFromObject(car.getObjectByName(name),true);
+    assert.ok(bounds.min.y>=0&&bounds.min.y<.0001);
+    assert.ok(bounds.getCenter(new Vector3()).z*sign>.004);
+    assert.ok(Math.min(Math.abs(bounds.min.z),Math.abs(bounds.max.z))>.002);
+    assert.ok(Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z))<.007);
+   }
+   assert.ok(car.getObjectByName('woven-pickups').geometry.attributes.position.count>1000);
+   assert.ok(car.getObjectByName('guide-blade'));
+   car.inspectPickup(false);
+   assert.ok(!car.getObjectByName('guide-blade')&&!car.getObjectByName('woven-pickups').visible);
+   car.rotation.y=-.23;car.aimPickup(.23);
+   const p=car.guide.localToWorld(new Vector3(1,0,0)).sub(car.guide.getWorldPosition(new Vector3()));
+   assert.ok(Math.abs(p.z)<1e-9);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Angled pinions clear the inside face of the sponge tyre throughout a revolution',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   if(id==='f132')continue;
+   const car=buildModel(id);
+   const tyre=car.getObjectByName('tyres').geometry.attributes.position;
+   let inner=Infinity;
+   for(let j=0;j<tyre.count;j++)inner=Math.min(inner,Math.abs(tyre.getZ(j))*car.scale.z);
+   const pinion=car.getObjectByName('drive-pinion');
+   for(let j=0;j<80;j++){
+    car.setWheelTravel(j*.0017);
+    car.updateMatrixWorld(true);
+    const edge=new Box3().setFromObject(pinion,true).min.z;
+    assert.ok(inner+edge>.00005,id+' pinion clearance '+(inner+edge));
+   }
+  }
+ }finally{delete globalThis.document}
+});

@@ -197,3 +197,6 @@ footer{height:84px}
 #standings div span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #standings div b{white-space:nowrap}
 #standings div i{flex:none}
+@media(max-width:1220px){#garage button{padding:0 10px;gap:6px}}
+@media(max-width:1010px){#garage button{font-size:12px;padding:0 8px}}
+main:has(#brush[aria-pressed=true], #gears[aria-pressed=true]) #rotate{display:none}

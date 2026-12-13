@@ -1,3 +1,4 @@
+import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
 import {drives} from './drive.js';
 import * as T from 'three';
@@ -95,9 +96,12 @@ function assembly(car,id){
  add(steel,rod(1.03,f?56:64),rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
  const {pinion:count,spur,ratio}=drives[id];
- const gear=new T.Group();gear.name='driven-gear';frame.add(gear);
- gear.position.set(rear.x,rear.y,f?2.45:17.95);
- gear.scale.x=car.scale.y/car.scale.x;
+ // Cancel shell stretch in the fixed bearing frame. The gear itself
+ // must rotate in a circular XY plane at every tooth angle.
+ const bearing=new T.Group();bearing.name='gear-bearing';frame.add(bearing);
+ bearing.position.set(rear.x,rear.y,f?2.45:17.95);
+ bearing.scale.x=car.scale.y/car.scale.x;
+ const gear=new T.Group();gear.name='driven-gear';bearing.add(gear);
  const rim=f?6.55:6.16;
  // Turn a recessed web and boss, leaving the axle ends and bearings exposed.
  const teeth=[rod(rim,.52),rod(3.2,1.65)];
@@ -120,14 +124,17 @@ function assembly(car,id){
  }
  // Folded can around an exposed armature. The angular mount is positioned
  // from the gear mesh so the pinion sits on the shaft even on shorter cars.
- const shaft=new T.Group();shaft.name='motor-assembly';frame.add(shaft);
+ const seat=new T.Group();frame.add(seat);
+ const shaft=new T.Group();shaft.name='motor-assembly';seat.add(shaft);
  const stretch=car.scale.y/car.scale.x;
- shaft.scale.x=stretch;
+ seat.scale.set(stretch,1,car.scale.y/car.scale.z);
  const pitchRadius=(f?5.88:6.25)/ratio;
  const centre=6.25+pitchRadius;
- const pinionZ=f?13.5:17.5,tilt=f?-Math.PI/2:-.33;
- shaft.position.set(f?-25:rear.x+centre*stretch-pinionZ*Math.sin(tilt),
-  rear.y,f?0:gear.position.z-pinionZ*Math.cos(tilt));
+ const tilt=f?-Math.PI/2:-.33;
+ // Fit between the two rear uprights in the narrower ES-32 chassis.
+ const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:17.5;
+ seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
+  rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;
  const sealed=id==='prod32',x12=id==='prod24';
  const enamel=metal(sealed?0x266c54:x12?0xad4716:0xd5381b,.33,.23);
@@ -175,8 +182,10 @@ function assembly(car,id){
   }
  }
  // Terminate the shaft at the pinion rather than inside the rear tyre.
- const tip=pinionZ+1.5,back=-half-5;
- cap(.84,f?tip:(tip+back)/2,tip-back,steel);
+ const faceWidth=f?2.83:id==='es32'?2.08:2.50;
+ const tip=pinionZ+faceWidth/2+.045,back=-half-5;
+ const spindle=part(shaft,'motor-spindle',rod(.84,tip-back),steel);
+ spindle.position.z=(tip+back)/2;
  cap(3.42,half+.58,1.15,steel);
  cap(2.15,half+1.26,1.24,brass);
  cap(1.33,half+2,1.38,titanium);
@@ -234,20 +243,20 @@ function assembly(car,id){
  }
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
- const cogs=[rod(pitchRadius-.17,2.8)];
- for(let i=0;i<count;i++)cogs.push(new T.BoxGeometry(.68,18.3/spur,2.83).translate(pitchRadius,0,0).rotateZ(i*tau/count));
+ const cogs=[rod(pitchRadius-.17,faceWidth-.03)];
+ for(let i=0;i<count;i++)cogs.push(new T.BoxGeometry(.68,18.3/spur,faceWidth).translate(pitchRadius,0,0).rotateZ(i*tau/count));
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
  const guide=f?56:69;
- box(ink,guide,2,0,16,2.5,14);
+ pickups(car,guide,metal);
  add(brass,new T.CylinderGeometry(4.6,4.6,2.6,6),guide-5,4,0);
  bolt(guide-5,5.5,0);
  for(const s of [-1,1]){
   box(copper,guide+1,3.48,s*5,12,.54,3.6);
   for(let j=0;j<9;j++)box(brass,guide-4+j,3.82,s*5,.35,.19,3.6);
   // Insulated leads loop over the side pans, with slack for chassis flex.
-  const end=new T.Vector3(s*(sealed?4:5.25)*stretch,sealed?1.7:4,terminalZ-.9)
-    .applyEuler(shaft.rotation).add(shaft.position);
+  const end=new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9)
+    .applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
   add(steel,new T.SphereGeometry(1.31,12,8),end.x,end.y,end.z);
   const points=[end];
   const point=(x,h,z)=>points.push(new T.Vector3(x,h,z*s));
