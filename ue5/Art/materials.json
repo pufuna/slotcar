@@ -1,0 +1,77 @@
+{
+  "T_Club0": {
+    "image": "T_Club0",
+    "mask": false
+  },
+  "T_Club1": {
+    "image": "T_Club1",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club2": {
+    "image": "T_Club2",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club3": {
+    "image": "T_Club3",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club4": {
+    "image": "T_Club4",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club5": {
+    "image": "T_Club5",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club6": {
+    "image": "T_Club6",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club7": {
+    "image": "T_Club7",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club8": {
+    "image": "T_Club8",
+    "emissive": false,
+    "mask": true
+  },
+  "T_Club9": {
+    "image": "T_Club9",
+    "mask": false
+  },
+  "T_Club10": {
+    "image": "T_Club10",
+    "emissive": true,
+    "mask": false
+  },
+  "T_Club11": {
+    "image": "T_Club11",
+    "emissive": true,
+    "mask": false
+  },
+  "T_Club12": {
+    "image": "T_Club12",
+    "mask": false
+  },
+  "Body": {
+    "image": "T_Club13",
+    "mask": true
+  },
+  "Glass": {
+    "image": "T_Club13",
+    "mask": true
+  },
+  "T_Club14": {
+    "image": "T_Club14",
+    "emissive": false,
+    "mask": false
+  }
+}

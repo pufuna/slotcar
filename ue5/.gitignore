@@ -1,0 +1,14 @@
+.vs/
+*.sln
+*.suo
+*.VC.db
+*.xcodeproj/
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Builds/
+node_modules/
+__pycache__/
+Content/Generated/
+Content/Developers/
