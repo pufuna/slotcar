@@ -9,7 +9,7 @@ function bestLap(car){
  if(!data){data={count:0,time:Infinity};bests.set(car,data)}
  while(data.count<car.laps.length){
   const lap=car.laps[data.count++];
-  if(lap.valid)data.time=Math.min(data.time,lap.time);
+  data.time=Math.min(data.time,lap.time);
  }
  return data.time;
 }
@@ -23,8 +23,8 @@ export function boardRows(id,local,rivals,records,network){
   return {
    number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local.index,
    lap:car?String(car.laps.length+(finished?0:1)):'—',
-   clock:!car?'—':finished?'ФИНИШ':!car.valid?'СХОД':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
-   last:last?(last.valid?seconds(last.time):'СХОД'):'—',
+   clock:!car?'—':finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
+   last:last?seconds(last.time):'—',
    best:Number.isFinite(best)?seconds(best):'—'
   };
  }).sort((a,b)=>a.number-b.number);
@@ -47,7 +47,7 @@ export function paintBoard(c,rows,network){
   c.fillStyle=row.color;c.fillRect(38,y+7,53,42);
   label(row.number,137,y+40,35);
   [row.lap,row.clock,row.last,row.best].forEach((t,j)=>{
-   const color=t==='—'?'#7990a9':t==='СХОД'?'#ff9b80':j===3?'#77f5c5':'#fff';
+   const color=t==='—'?'#7990a9':j===3?'#77f5c5':'#fff';
    label(t,xs[j+1],y+40,35,color,'center',174);
   });
  }

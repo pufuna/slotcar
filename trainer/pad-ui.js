@@ -78,7 +78,9 @@ function adjust(el,sign){
   el.dispatchEvent(new Event('input'));
  }
 }
-function nameKeys(){
+let typing;
+function nameKeys(input){
+ typing=input;
  const board=$('nameKeys');
  let latin=false;
  function fill(){
@@ -88,11 +90,11 @@ function nameKeys(){
    key.textContent=name;key.onclick=action;board.append(key);
   };
   for(const letter of '1234567890'+(latin?'ABCDEFGHIJKLMNOPQRSTUVWXYZ_.-':'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ_.-')){
-   add(letter,()=>{if($('nickname').value.length<16)$('nickname').value+=letter});
+   add(letter,()=>{if(typing.value.length<16)typing.value+=letter});
   }
   add(latin?'РУС':'ABC',()=>{latin=!latin;fill()});
-  add('⌫',()=>{$('nickname').value=$('nickname').value.slice(0,-1)});
-  add('␣',()=>{if($('nickname').value.length<16)$('nickname').value+=' '});
+  add('⌫',()=>{typing.value=typing.value.slice(0,-1)});
+  add('␣',()=>{if(typing.value.length<16)typing.value+=' '});
   add('✓',()=>{board.hidden=true});
  }
  fill();board.hidden=false;
@@ -117,8 +119,8 @@ export function padUI(ui){
  for(const event of ['pointerdown','keydown','blur'])window.addEventListener(event,()=>hints(false));
  $('room').addEventListener('close',()=>{$('nameKeys').hidden=true});
  function activate(el){
-  if(el===$('nickname')){
-   nameKeys();mark($('nameKeys').children[10]);return;
+  if(el===$('nickname')||el===$('owner')){
+   nameKeys(el);mark($('nameKeys').children[10]);return;
   }
   if(el===$('reply')){
    el.focus();el.select();window.trainerPaste?.();return;
@@ -127,7 +129,7 @@ export function padUI(ui){
   el.click();
   const root=dialog()||document;
   if(ui.running()&&!dialog())mark(null);
-  else if(el.closest('#nameKeys')&&$('nameKeys').hidden)mark($('nickname'));
+  else if(el.closest('#nameKeys')&&$('nameKeys').hidden)mark(typing);
   else if(!available(el)||!root.contains(el))mark(initial(root));
   else mark(el);
  }
@@ -151,7 +153,7 @@ export function padUI(ui){
     mark(initial(menu));return;
    }
    if(action==='back'){
-    if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark($('nickname'));return}
+    if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark(typing);return}
     if(menu===$('modal'))menu.close();
     else if(available($('backRace')))$('backRace').click();
     else if(available($('netIntro')))$('leave').click();

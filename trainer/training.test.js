@@ -20,17 +20,22 @@ test('Timing starts on the line, completes valid laps on all lanes',()=>{
   for(let j=0;j<800;j++)session.tick(0);
   assert.equal(session.lapTime,0);
   for(let j=0;j<6000&&!session.laps.length;j++)session.tick(.15);
-  assert.equal(session.laps.length,1);assert.ok(session.laps[0].valid);
+  assert.equal(session.laps.length,1);assert.ok(session.laps[0].offs===0);
   assert.ok(session.laps[0].time>0);
  }
 });
-test('A deslot invalidates the lap but preserves timing through recovery',()=>{
+test('A deslot counts its entire recovery time toward the measured lap',()=>{
  const s=new Session();for(let j=0;j<2000&&!s.out;j++)s.tick(1);
  assert.ok(s.out>0);const distance=s.s;
  for(let j=0;j<180;j++)s.tick(0);
  assert.equal(s.s,distance);
  for(let j=0;j<6000&&!s.laps.length;j++)s.tick(.15);
- assert.equal(s.laps[0].valid,false);
+ assert.equal(s.laps[0].offs,1);
+ assert.ok(s.laps[0].time>1.5);
+ assert.equal(s.lapOffs,0);
+ const measured=s.laps[0].time.toFixed(3).replace('.',',');
+ const row=boardRows('ufa',s,[],[],false).find(r=>r.local);
+ assert.equal(row.last,measured);assert.equal(row.best,measured);
 });
 test('Stepped choke softens acceleration and stronger brake slows more',()=>{
  const a=new Session(),b=new Session();
@@ -53,7 +58,7 @@ test('All five classes finish clean laps and keep independent records',()=>{
   for(let i=0;i<8;i++){
    const s=new Session(i,profile);
    for(let j=0;j<9600&&!s.laps.length;j++)s.tick(profile.id==='prod32' ? .21 : .16);
-   assert.ok(s.laps[0]?.valid,profile.id+' '+i);
+   assert.ok(s.laps[0]?.offs===0,profile.id+' '+i);
    keys.add(recordKey(profile.id,i));
    if(i===3)times.add(s.laps[0].time);
   }
@@ -266,7 +271,7 @@ test('Five tracks × eight lanes × five classes have separate records and drive
    for(const car of classes){
     keys.add(recordKey(car.id,i,venue.id));
     const s=runLaps(car,i,c);
-    assert.ok(s.laps.length>=2&&s.laps.every(lap=>lap.valid)&&!s.offs,venue.id+' '+car.id+' '+i);
+    assert.ok(s.laps.length>=2&&s.laps.every(lap=>lap.offs===0)&&!s.offs,venue.id+' '+car.id+' '+i);
    }
   }
  }
@@ -360,7 +365,7 @@ test('All classes accept nine finishes and fall back to their own default',()=>{
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:8,kuznetsk:7,umelets:9,ufa:4,anaconda:6}[id];
+  const revision={orsk:9,kuznetsk:7,umelets:9,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -805,7 +810,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
- await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC16-'),'offer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC17-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1114,16 +1119,16 @@ test('Production-32 tyres change the grip limit, preserve the motor and separate
  for(const key of ['power','emf','braking','scale'])assert.equal(colour[key],black[key]);
  for(const v of [0,5,10,15])assert.ok(Math.abs(traction(colour,v)/traction(black,v)-.9)<1e-10);
  for(const c of classes)if(c!==black)assert.equal(raceProfile(c.id,'colour'),c);
- assert.equal(recordKey('prod32',4,'orsk','black'),'best-orsk-v8-prod32-4');
+ assert.equal(recordKey('prod32',4,'orsk','black'),'best-orsk-v9-prod32-4');
  assert.notEqual(recordKey('prod32',4,'orsk','colour'),recordKey('prod32',4,'orsk'));
  const run=(profile,gas)=>{
   const s=new Session(4,profile,circuit('orsk'));
   for(let i=0;i<2400&&!s.laps.length&&!s.offs;i++)s.tick(gas);
   return s;
  };
- assert.ok(run(black,.55).laps[0].valid);
+ assert.ok(run(black,.55).laps[0].offs===0);
  assert.equal(run(colour,.55).offs,1);
- assert.ok(run(colour,.5).laps[0].valid);
+ assert.ok(run(colour,.5).laps[0].offs===0);
 });
 test('Only the Production-32 rear sponge changes colour, leaving the rims and other cars intact',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -1239,21 +1244,21 @@ test('Training board shows the current class records and reverses the Orsk slots
  assert.equal(rows()[3].clock,'0,0');
  assert.equal(rows()[3].best,'4,995');
  car.started=true;car.clock=6.9;car.lapStart=5.1;
- car.laps.push({time:4.8761,valid:true});
+ car.laps.push({time:4.8761,offs:0});
  assert.equal(rows()[3].lap,'2');assert.equal(rows()[3].clock,'1,8');
  assert.equal(rows()[3].best,'4,876');assert.equal(rows()[3].last,'4,876');
- car.valid=false;assert.equal(rows()[3].clock,'СХОД');
- car.laps.push({time:3,valid:false});car.valid=true;
- assert.equal(rows()[3].last,'СХОД');assert.equal(rows()[3].best,'4,876');
+ car.out=1.5;assert.equal(rows()[3].clock,'1,8');
+ car.laps.push({time:3,offs:1});car.out=0;
+ assert.equal(rows()[3].last,'3,000');assert.equal(rows()[3].best,'3,000');
 });
 test('A heat keeps independent clocks, ignores solo records and stops each finished row',()=>{
  const local=new Session(2),rival=new Session(5);
  const rows=()=>boardRows('ufa',local,[{rival}],Array(8).fill(1),true);
  assert.equal(rows()[2].best,'—');assert.equal(rows()[5].clock,'0,0');
- rival.laps.push({time:3,valid:false},{time:4.043,valid:true},{time:5,valid:true});
+ rival.laps.push({time:3,offs:1},{time:4.043,offs:0},{time:5,offs:0});
  rival.finish=12.34;
  assert.equal(rows()[5].lap,'3');assert.equal(rows()[5].clock,'ФИНИШ');
- assert.equal(rows()[5].best,'4,043');assert.equal(rows()[5].last,'5,000');
+ assert.equal(rows()[5].best,'3,000');assert.equal(rows()[5].last,'5,000');
  assert.equal(rows()[5].local,false);assert.equal(rows()[2].clock,'0,0');
  assert.equal(rows().filter(r=>r.active).length,2);
 });
@@ -1570,4 +1575,83 @@ test('Pilot view tracks the SYuT recovery at low, 75 Hz and high refresh rates',
   }
   assert.equal(s.s,old);assert.equal(s.loose,null);
  }
+});
+
+test('Orsk narrower snake, sharper exit to pilot straight, round right return on all lanes',()=>{
+ const course=circuit('orsk');
+ const legs=course.road.filter(p=>p.x<0&&Math.abs(p.z+1)<.1&&Math.abs(p.nz)<.002);
+ const span=Math.max(...legs.map(p=>p.x))-Math.min(...legs.map(p=>p.x));
+ assert.ok(Math.abs(span-6.02)<.02);
+ for(let i=0;i<8;i++){
+  const path=lane(i,course);
+  const average=Array.from({length:25},(_,j)=>path.pose(-9.31-j*.02).k).reduce((a,b)=>a+b)/25;
+  assert.ok(Math.abs(1/average-(i-3.5)*.12-.993)<.02);
+  let apex=0;
+  for(let d=0;d<path.length;d+=.01)if(path.at(d)[0]>path.at(apex)[0])apex=d;
+  const [x,,z]=path.at(apex),r=1.256-(i-3.5)*.12;
+  // Include the former horizontal and vertical flats at the far end.
+  for(let j=-15;j<=19;j++){
+   const {p,k}=path.pose(apex+r*j/10);
+   assert.ok(Math.abs(Math.hypot(p[0]-x+r,p[2]-z)-r)<.01);
+   assert.ok(Math.abs(k*r+1)<.18,'round return '+i+' '+j);
+  }
+ }
+});
+
+test('Two deslots on a single lap keep one elapsed time on every venue and board',()=>{
+ for(const {id} of venues){
+  const s=new Session(3,classes[0],circuit(id));
+  for(let i=0;i<24000&&!s.laps.length;i++)s.tick(s.offs<2?1:.18);
+  const lap=s.laps[0];
+  assert.equal(lap.offs,2);assert.equal(s.offs,2);assert.ok(lap.time>3);
+  assert.equal(s.lapOffs,0);
+  for(const network of [false,true]){
+   const row=boardRows(id,s,[],[],network).find(r=>r.local);
+   assert.equal(row.last,lap.time.toFixed(3).replace('.',','));
+   assert.equal(row.best,row.last);
+  }
+ }
+});
+
+import {roomAddress,online} from './online.js';
+test('Room lookup normalises Cyrillic nicknames, spaces and case without publishing the name',async()=>{
+ const id=await roomAddress(' Вираж  21 ');
+ assert.equal(id,await roomAddress('вИРАЖ 21'));
+ assert.notEqual(id,await roomAddress('вираж 22'));
+ assert.match(id,/^slotcar-18-[a-f0-9]{32}$/);
+ await assert.rejects(roomAddress('  '));
+});
+
+test('Room requests require individual approval and expire safely on close',async t=>{
+ let server,resolve;
+ const ready=new Promise(r=>resolve=r);
+ class Peer extends EventEmitter{
+  constructor(){super();server=this;queueMicrotask(()=>this.emit('open'))}
+  destroy(){this.emit('disconnected')}
+ }
+ const requests=new Map(),joined=[],received=[],left=[];
+ const room=online({host:true,owner:'Пилот'},{
+  ready:resolve,fail:assert.fail,canJoin:()=>true,
+  ask:(p,accept)=>requests.set(p.name,accept),cancel:p=>requests.delete(p.name),
+  admit:(p,name)=>joined.push(name),left:p=>left.push(p.name),receive:(p,m)=>received.push(m)
+ },async()=>({Peer}));
+ t.after(()=>room.close());
+ await ready;
+ function knock(name){
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-18',serialization:'raw',
+   dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
+  server.emit('connection',ch);ch.emit('open');
+  ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
+ }
+ const a=knock('А'),b=knock('Б'),c=knock('В');
+ assert.equal(requests.size,3);assert.equal(joined.length,0);
+ a.emit('data','{"t":"input"}');
+ assert.equal(a.open,false);assert.equal(received.length,0);
+ requests.get('Б')(false);assert.equal(b.open,false);
+ requests.get('В')(true);assert.deepEqual(joined,['В']);
+ c.emit('data','{"t":"ready"}');assert.deepEqual(received,[{t:'ready'}]);
+ c.close();assert.deepEqual(left,['В']);
+ knock('Г');const expired=requests.get('Г');
+ room.close();expired(true);
+ assert.equal(requests.size,0);assert.deepEqual(joined,['В']);
 });

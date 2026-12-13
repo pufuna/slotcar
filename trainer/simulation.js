@@ -27,7 +27,7 @@ export class Session{
   this.s=-.24;
   this.clock=this.v=this.overload=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
   this.laps=[];this.started=false;
-  this.valid=true;
+  this.lapOffs=0;
  }
  replaceTyres(){
   this.tyres.replace();
@@ -115,20 +115,20 @@ export class Session{
   if(this.overload>(this.car.releaseLimit??.006)){
    this.loose=releaseGuide(this,pose);
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
-   this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
+   this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }
   const advance=(previous+this.v)*.5*dt;
   if(advance>0)this.tyres.advance(dt);
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){
-   this.started=true;this.lapStart=this.clock-this.s/this.v;this.valid=true;
+   this.started=true;this.lapStart=this.clock-this.s/this.v;this.lapOffs=0;
   }
   if(this.s>=this.track.length){
    this.s-=this.track.length;
    const t=this.clock-this.s/this.v;
-   this.laps.push({time:t-this.lapStart,valid:this.valid});
-   this.lapStart=t;this.valid=true;
+   this.laps.push({time:t-this.lapStart,offs:this.lapOffs});
+   this.lapStart=t;this.lapOffs=0;
   }
  }
  get lapTime(){return this.started?this.clock-this.lapStart:0}

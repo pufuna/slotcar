@@ -209,8 +209,8 @@ footer{height:84px}
 #room textarea{resize:none;width:100%;border:var(--line);border-radius:8px;background:#0d1016;color:#ced5de;padding:9px 12px;display:block;margin-bottom:8px;font:13px monospace;word-break:break-all}
 #standings div{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:var(--line);font-size:14px}
 #standings div b{margin-left:auto;font-variant-numeric:tabular-nums}
-#nickname{background:#0d1016;border:var(--line);border-radius:8px;font:inherit;color:white;padding:10px 12px;width:65%;min-width:0}
-#nickname:focus{outline:2px solid #78c1ff}
+#nickname,#owner{background:#0d1016;border:var(--line);border-radius:8px;font:inherit;color:white;padding:10px 12px;width:65%;min-width:0}
+#nickname:focus,#owner:focus{outline:2px solid #78c1ff}
 #standings div span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #standings div b{white-space:nowrap}
 #standings div i{flex:none}
@@ -298,3 +298,15 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 .driving[data-dash=compact] #diameter{display:none}
 @media(max-width:1100px){#wearButton #diameter{display:none}#dash #wearButton{padding-inline:3px}}
 @media(max-width:970px){#dash{gap:9px}#dash .stat{padding-left:9px}}
+
+#room #netTabs{background:#10141a;gap:4px;padding:4px;border-radius:10px;margin-bottom:20px}
+#netTabs button{flex:1;background:none;color:#b9c3cf;border:none;height:36px}
+#netTabs [aria-pressed=true]{background:#313843;color:white}
+#netIntro label{justify-content:space-between}
+#netIntro select{width:65%;min-width:0}
+#netIntro .primary{flex:1}
+#netHelp{margin:16px 0 0}
+#requests>div{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:var(--line)}
+#requests span{flex:1;overflow-wrap:anywhere}
+#room #requests button{padding:0 10px}
+#roomNotice:empty,#requests:empty{display:none}

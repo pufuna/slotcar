@@ -18,6 +18,20 @@ function orskReturn(){
  return [...arc(x,z-(radius+exit)*Math.sin(turn),exit,0,turn),
   ...arc(-6.79-offset+radius,z,radius,Math.PI+turn,Math.PI/2).slice(1)];
 }
+// The right bulb is one circle tangent to the lower straight. Place the
+// reverse bend on the upper approach so the two circles touch directly.
+function orskBulb(){
+ const r=1.10,cx=6.48-r,exit=Math.atan2(.24,1.78);
+ const cz=.54+(cx-3.07)*Math.tan(exit)-r/Math.cos(exit);
+ const bend=.74,heading=Math.atan2(.33,.81),tx=Math.cos(heading),tz=Math.sin(heading);
+ const x=4.3,z=-1.09-bend/tx;
+ const dx=cx-x,dz=cz-z;
+ const t=dx*tx+dz*tz-Math.sqrt((r+bend)**2-(dx*tz-dz*tx)**2);
+ const bx=x+t*tx,bz=z+t*tz;
+ const join=Math.atan2(cz-bz,cx-bx);
+ return [...arc(bx,bz,bend,Math.PI/2+heading,join),
+  ...arc(cx,cz,r,join-Math.PI,Math.PI/2+exit).slice(1)];
+}
 // Single tangent arc from the slightly sloping approach to the horizontal
 // return. Its centre sits one radius from both lines.
 function umeletsHairpin(){
@@ -53,15 +67,14 @@ export const venues=[
   // 2012 Cup. The return under the bridge leaves the outer bulb on
   // a shallow diagonal. The opposite end flares out by the windows.
   // The start/finish is near the hairpin, independently of the driver bank.
-  stationX:-1.35,points:[[-5.75,2.4],[3.18,2.4,1.09],[3.18,.74,1.09],
-   [1.48,-.54,.88],[1.48,-1.89,.69],[3.49,-1.42,3.8],[4.3,-1.09,.70],
-   [4.87,-1.30,1.04],[6.48,-1.30,1.01],[6.48,.84,1.07],[4.85,.78,1.1],
-   [3.07,.54,1.6],[-.52,.54,.99],
+  stationX:-1.35,points:[[-5.75,2.4],[3.124,2.4,.87],[3.124,.74,1.09],
+   [1.48,-.54,.88],[1.48,-1.89,.69],[3.49,-1.42,3.8],...orskBulb(),
+   [3.07,.54,1.6],[-1.52,.54,.99],
    // Pilot's tracing. The middle U turns back sooner and the entries
    // remain parallel, with no diagonal cut across the first bend.
-   ...arc(-1.66,-.96,1.14,0,-Math.PI),
-   [-2.8,.52,.87],[-4.86,.52,.87],
-   ...arc(-5.825,-1.04,.965,0,-Math.PI),...orskReturn()]},
+   ...arc(-2.47,-1.15,.95,0,-Math.PI),
+   ...arc(-4.28,-.5304,.86,0,Math.PI),
+   ...arc(-5.965,-1.18,.825,0,-Math.PI),...orskReturn()]},
  {id:'anaconda',reverse:true,city:'Санкт-Петербург',name:'Анаконда',length:57,address:'Китеж плюс',
   rail:0x243b62,surface:'#a7a5a1',wall:0x28588b,floor:'#144e93',sign:'АНАКОНДА',
   // View from the gym entrance: the pilot straight is on the right.

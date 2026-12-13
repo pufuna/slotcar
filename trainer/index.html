@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src wss://0.peerjs.com; object-src 'none'">
 <title>Slotcar Training · Уфа</title>
 <link rel="stylesheet" href="ui.css"></head>
 <body>
@@ -55,14 +55,18 @@
  <h2 id="roomTitle">С друзьями</h2>
  <p id="roomConfig"></p>
  <div id="netIntro">
-  <p>Выбери трассу, класс и дорожку до создания комнаты. Остальные пилоты получат свободные дорожки при входе.</p>
-  <label>Твой ник <input id="nickname" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="До 16 символов" title="Буквы, цифры, пробел, точка, дефис и подчёркивание"></label>
+  <div id="netTabs" class="buttons">
+   <button id="asHost" aria-pressed="true">Создать</button><button id="asGuest" aria-pressed="false">Присоединиться</button>
+  </div>
+  <label>Твой ник <input id="nickname" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="Например, Артём"></label>
+  <label id="ownerField" hidden>Ник хозяина <input id="owner" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="К кому войти?"></label>
   <div id="nameKeys" hidden aria-label="Ввод ника"></div>
-  <label>Формат <select id="raceLength"><option value="0">Тренировка</option><option value="5">5 кругов</option><option value="10" selected>10 кругов</option><option value="20">20 кругов</option></select></label>
-  <label><input id="internet" type="checkbox" checked> Через интернет · поиск адреса через Google STUN</label>
-  <p>В одной локальной сети сними галочку у обоих игроков. Коды содержат сетевые адреса. Передавай их только друзьям.</p>
-  <div class="buttons"><button id="host" class="primary">Создать комнату</button><button id="join">Войти по коду</button></div>
+  <label id="lengthField">Формат <select id="raceLength"><option value="0">Тренировка</option><option value="5">5 кругов</option><option value="10" selected>10 кругов</option><option value="20">20 кругов</option></select></label>
+  <label>Подключение <select id="connectionMode"><option value="online">Интернет · по нику</option><option value="direct">Интернет · по коду</option><option value="lan">Локальная сеть · по коду</option></select></label>
+  <p id="netHelp"></p>
+  <div class="buttons"><button id="host" class="primary">Создать комнату</button><button id="join" class="primary" hidden>Войти</button></div>
  </div>
+ <div id="requests"></div>
  <p id="roomNotice" role="status"></p>
  <div id="codeOut" hidden><label for="invite" id="inviteLabel">Приглашение</label><textarea id="invite" readonly rows="2"></textarea><button id="copyCode">Скопировать</button></div>
  <div id="codeIn" hidden><label for="reply" id="replyLabel">Ответ друга</label><textarea id="reply" maxlength="16000" rows="3" placeholder="Вставь код сюда"></textarea><button id="linkUp" class="primary">Подключить</button></div>

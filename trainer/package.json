@@ -1,6 +1,6 @@
 {
  "name": "slotcar-training",
- "version": "0.5.25",
+ "version": "0.5.26",
  "private": true,
  "main": "main.cjs",
  "type": "module",
@@ -10,6 +10,7 @@
  },
  "devDependencies": {
   "esbuild": "0.25.12",
+  "peerjs": "1.5.5",
   "resedit": "3.1.1",
   "three": "0.180.0"
  }

@@ -1,4 +1,5 @@
 import {dt} from './simulation.js';
+import {online} from './online.js';
 import {connection} from './link.js';
 import {nickname,roster,validHeat,nextLane,applyInput,standings} from './heat.js';
 import {laneColor,laneNumber} from './track.js';
@@ -10,7 +11,7 @@ export function friends(ui){
  let host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
  let members=[],serial=0,timeout;
  const names=new Map();
- let mine='';
+ let mine='',cloud,joining=false;
  $('nickname').value=nickname(localStorage.pilotName);
  function saveName(){
   mine=nickname($('nickname').value);
@@ -21,7 +22,7 @@ export function friends(ui){
  const send=(packet,except)=>{for(const peer of connected())if(net&&peer!==except)peer.pipe.send(packet)};
  function buttons(){
   const playing=!!heat;
-  show('netIntro',!net);show('addPeer',host&&!playing&&!pending&&links.length<7);
+  show('netIntro',!net);show('addPeer',host&&!cloud&&!playing&&!pending&&links.length<7);
   show('launch',host&&!playing&&!pending&&connected().length>0);
   show('backRace',playing&&!ended);
   $('leave').textContent=net?(host?'Закрыть комнату':'Выйти из комнаты'):'Назад';
@@ -45,12 +46,14 @@ export function friends(ui){
  }
  function close(msg=''){
   clearTimeout(timeout);serial++;$('linkUp').disabled=false;
+  cloud?.close();cloud=null;$('requests').replaceChildren();
   for(const p of links)p.pipe.close();
   names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
   if(heat){heat=null;ui.exit()}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
-  $('roomTitle').textContent='С друзьями';$('roomConfig').textContent=ui.options().description;
-  say(msg);buttons();list();
+  config=ui.options();local=config.lane;
+  $('roomTitle').textContent='С друзьями';
+  intro();say(msg);buttons();list();
   if(msg){if(!room.open)room.showModal()}else room.close();
  }
  function display(){
@@ -71,6 +74,7 @@ export function friends(ui){
   if(heat||!validHeat(opts)||!opts.lanes.includes(lane))throw Error('heat');
   config=opts;local=lane;members=opts.lanes;
   heat=ui.setup(opts,lane);
+  for(const el of [...$('requests').children])el.reject();
   $('roomTitle').textContent=opts.laps?'Гонка · '+opts.laps+' кругов':'Общая тренировка';
   $('roomConfig').textContent=ui.options().description;
   say('При открытом меню твой газ сброшен. Заезд продолжается у всех пилотов.');
@@ -128,7 +132,7 @@ export function friends(ui){
  function peer(){
   const p={index:host?nextLane(members):null};
   pending=p;links.push(p);
-  p.pipe=connection($('internet').checked,data=>incoming(p,data),()=>{
+  p.pipe=connection($('connectionMode').value==='direct',data=>incoming(p,data),()=>{
    p.online=true;
    if(host)return; // Wait for this guest's display name before enabling Start.
    pending=null;
@@ -161,17 +165,92 @@ export function friends(ui){
   $('replyLabel').textContent='Ответ друга';$('reply').value='';$('linkUp').textContent='Подключить';
   processCode(()=>peer().pipe.offer());buttons();
  }
+ const automatic=()=>$('connectionMode').value==='online';
+ function intro(){
+  const auto=automatic();
+  $('asHost').setAttribute('aria-pressed',!joining);
+  $('asGuest').setAttribute('aria-pressed',joining);
+  show('lengthField',!joining);show('ownerField',joining&&auto);
+  show('host',!joining);show('join',joining);
+  $('nameKeys').hidden=true;
+  $('roomConfig').textContent=joining?'Трассу и класс выбирает хозяин.':ui.options().description;
+  $('join').textContent=auto?'Запросить вход':'Войти по коду';
+  $('netHelp').textContent=auto?
+   (joining?'Укажи ник друга и дождись его подтверждения.':'Сообщи друзьям свой ник и принимай их заявки. До 8 пилотов.')+
+    ' Связь через PeerJS и Google STUN. Сетевой адрес может быть виден другим участникам.':
+   ($('connectionMode').value==='lan'?'Выберите этот способ на обоих ПК в одной сети.':'Поиск адреса через Google STUN. Прямое соединение доступно не во всех сетях.')+
+    ' Коды содержат сетевые адреса. Передавай их только друзьям.';
+  say('');
+ }
+ $('asGuest').onclick=()=>{joining=true;intro()};
+ $('asHost').onclick=()=>{joining=false;intro()};
+ $('connectionMode').onchange=intro;
+ function autoRoom(){
+  const owner=host?mine:nickname($('owner').value);
+  if(!mine||!owner){
+   host=net=false;
+   say(mine?'Введи ник хозяина.':'Введи свой ник.');
+   $(mine?'owner':'nickname').focus();return;
+  }
+  $('roomTitle').textContent=host?'Твоя комната':'Вход к '+owner;
+  $('roomConfig').textContent=host?config.description:'Ждём параметры заезда';
+  say('Соединяемся с PeerJS…');
+  const asks=new Map();
+  const byPipe=pipe=>links.find(p=>p.pipe===pipe);
+  cloud=online({host,mine,owner},{
+   fail:close,
+   ready:()=>say('Комната открыта. Для входа друзья указывают твой ник «'+mine+'».'),
+   connecting:()=>say('Ищем комнату «'+owner+'»…'),
+   waiting:()=>say('Запрос отправлен. Дождись подтверждения хозяина.'),
+   offline:()=>{if(!heat)say('Поиск комнат недоступен. Подключённые пилоты могут продолжать.')},
+   canJoin:()=>host&&!heat&&members.length<8,
+   ask(pipe,decide){
+    const row=document.createElement('div'),label=document.createElement('span');
+    label.textContent=pipe.name+' хочет войти';
+    const yes=document.createElement('button'),no=document.createElement('button');
+    yes.textContent='Принять';yes.className='primary';no.textContent='Отклонить';
+    yes.onclick=()=>decide(true);row.reject=no.onclick=()=>decide(false);
+    row.append(label,yes,no);asks.set(pipe,row);$('requests').append(row);
+   },
+   cancel(pipe){asks.get(pipe)?.remove();asks.delete(pipe)},
+   admit(pipe,name){
+    const p={pipe,online:true,index:host?nextLane(members):null};
+    links.push(p);
+    if(host){
+     names.set(p.index,name);broadcast();
+     say('Пилот в комнате. Можно стартовать или дождаться остальных.');
+    }else{
+     $('roomTitle').textContent='Комната · '+owner;
+     say('Ты в комнате. Заезд запустит хозяин.');
+    }
+    buttons();
+   },
+   receive(pipe,packet){incoming(byPipe(pipe),packet)},
+   left(pipe){
+    if(heat)return close('Участник отключился. Создайте новый заезд.');
+    const p=byPipe(pipe);
+    if(!p)return;
+    names.delete(p.index);links=links.filter(link=>link!==p);
+    broadcast();buttons();say('Пилот вышел. Дорожка снова свободна.');
+   }
+  });
+  buttons();list();
+ }
  $('friends').onclick=()=>{
   config=ui.options();local=config.lane;
-  $('roomConfig').textContent=config.description;say('');buttons();room.showModal();
+  intro();buttons();room.showModal();
  };
  $('host').onclick=()=>{
-  saveName();names.set(local,mine);net=host=true;members=[local];config.laps=+$('raceLength').value;
+  saveName();if(automatic()&&!mine){say('Введи свой ник.');$('nickname').focus();return}
+  names.set(local,mine);net=host=true;members=[local];config.laps=+$('raceLength').value;
+  if(automatic())return autoRoom();
   $('roomTitle').textContent='Твоя комната';list();invite();
  };
  $('addPeer').onclick=invite;
  $('join').onclick=()=>{
-  saveName();net=true;host=false;buttons();say('Вставь приглашение от хозяина комнаты.');
+  saveName();net=true;host=false;
+  if(automatic())return autoRoom();
+  buttons();say('Вставь приглашение от хозяина комнаты.');
   $('roomConfig').textContent='Прямое соединение · до 8 пилотов';
   $('replyLabel').textContent='Приглашение';$('reply').value='';
   $('linkUp').textContent='Создать ответ';$('linkUp').disabled=false;show('codeIn');$('reply').focus();

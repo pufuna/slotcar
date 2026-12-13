@@ -723,7 +723,7 @@ text('best',record?fmt(record):'—');
  const state=tyres.clearance<.18?'low':tyres.clearance<.4?'used':'normal';
  if($('wearButton').dataset.state!==state)$('wearButton').dataset.state=state;
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
- const msg=inspect?'':paused?(document.body.classList.contains('gamepad')?'Пауза · Menu или новое нажатие газа':'Пауза · Отпустите и нажмите газ или Esc'):game.out?'Сход · '+game.offs:running&&!multiplayer.active&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
+ const msg=inspect?'':paused?(document.body.classList.contains('gamepad')?'Пауза · Menu или новое нажатие газа':'Пауза · Отпустите и нажмите газ или Esc'):game.out?'Круг · '+fmt(game.lapTime)+' с':running&&!multiplayer.active&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
  $('message').hidden=!msg;text('message',msg);
 }
 let changed=true,fpsTime=0,frames=0;
@@ -743,9 +743,11 @@ function frame(now){
   }else while(acc>=dt){game.tick(gas,stop,step);acc-=dt}
   if(n<game.laps.length){
    const lap=game.laps.at(-1);
-   text('last',lap.valid?fmt(lap.time):'Сход');
-   if(multiplayer.active&&lap.valid&&(!record||lap.time<record))record=lap.time;
-   if(!multiplayer.active&&lap.valid&&(!record||lap.time<record)){record=lap.time;localStorage[recordKey(model.id,game.index,course.id,model.tyres)]=record}
+   text('last',fmt(lap.time));
+   if(!record||lap.time<record){
+    record=lap.time;
+    if(!multiplayer.active)localStorage[recordKey(model.id,game.index,course.id,model.tyres)]=record;
+   }
   }
  }
  engine(game,running,gas,prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs);
