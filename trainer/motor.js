@@ -73,7 +73,7 @@ export function audioGraph(c){
   const roll=game.wheelSpeed??v;
   const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
   const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll);
+    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio);
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);

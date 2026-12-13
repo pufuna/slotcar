@@ -5,7 +5,7 @@ import {fitMounts} from './chassis.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {clubShell,tailColour} from './bodies.js';
-import {fitWheels} from './wheels.js';
+import {fitWheels,fitWear} from './wheels.js';
 import {clubImage} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
@@ -197,6 +197,6 @@ export function buildModel(id,choice,macro=false,tyres){
  const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));
  if(formula)contact.scale.set(.84,.80,1);
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
- fitMounts(car,id);
+ fitMounts(car,id);fitWear(car);
  return car;
 }

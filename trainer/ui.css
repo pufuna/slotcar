@@ -282,3 +282,19 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #padTabs,.gamepad #saveInfo{display:none}
 .gamepad #padTabs{display:block;color:#f1f3f5}
 #fps{z-index:4}
+#wearButton{gap:9px;padding:4px 8px;text-align:left;height:46px;color:white;font-variant-numeric:tabular-nums}
+#wearButton b{font:600 clamp(21px,1.9vw,38px)/1 Barlow;display:block}
+#wearButton #diameter{color:#bec6d1;font:600 16px Barlow;align-self:end;margin-bottom:2px}
+#wearButton[data-state=used] b{color:#ffcb6b}
+#wearButton[data-state=low] b{color:#ff785d}
+#wearButton:disabled{opacity:1;cursor:default;background:none}
+#tyrePanel h2{margin-bottom:0}
+#setLabel{margin:5px 0 18px}
+#setGrid{display:grid;grid-template-columns:1fr 1fr;border:var(--line);border-radius:11px;background:#101319;gap:20px;padding:18px}
+#setGrid b{font-size:19px;font-variant-numeric:tabular-nums}
+#setWear{width:100%;height:9px;accent-color:#ff694f;margin-top:12px}
+#changeSet{background:var(--red);color:white;flex:1}
+#changeSet:disabled{background:#292c35;color:#a6afbd}
+.driving[data-dash=compact] #diameter{display:none}
+@media(max-width:1100px){#wearButton #diameter{display:none}#dash #wearButton{padding-inline:3px}}
+@media(max-width:970px){#dash{gap:9px}#dash .stat{padding-left:9px}}

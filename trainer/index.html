@@ -44,6 +44,9 @@
 <div><small>Последний</small><b id="last">—</b></div>
 <div><small>Лучший</small><b id="best">—</b></div>
 <div class="stat"><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div></div></div>
+<button id="wearButton" title="Задние шины и клиренс · мм" aria-haspopup="dialog">
+<span><small>Клиренс</small><b id="clearance">0,80</b></span><span id="diameter"></span>
+</button>
 <button id="pause" title="Пауза · Esc" aria-label="Пауза">Ⅱ</button>
 </div>
 <div id="actions" class="buttons"><span>Сходы　<b id="offs">0</b></span><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
@@ -73,6 +76,18 @@
 <p>Slotcar Training · <span id="version"></span></p>
 <p id="updateStatus" role="status"></p><progress id="download" hidden max="100"></progress>
 <div class="buttons"><button id="updateAction">Проверить ещё раз</button><button id="manualUpdate" hidden>Открыть GitHub ↗</button></div></section>
+<section id="tyrePanel" hidden>
+<h2>Задние шины</h2><p id="setLabel"></p>
+<div id="setGrid">
+<div><small>Диаметр</small><b id="setDiameter"></b></div>
+<div><small>Клиренс</small><b id="setClearance"></b></div>
+<div><small>Износ по радиусу</small><b id="setLoss"></b></div>
+<div><small>В движении</small><b id="setTime"></b></div>
+</div>
+<progress id="setWear" max="1" value="0" aria-label="Износ шин"></progress>
+<p id="setHelp"></p>
+<div class="buttons"><button id="backTyres">Назад</button><button id="changeSet">Сменить шины</button></div>
+</section>
 <section id="lanes"><h2>Дорожка</h2>
 <p>При смене дорожки начнётся новый заезд. Место пилота сместится вдоль прямой.</p>
 <div id="options"></div>

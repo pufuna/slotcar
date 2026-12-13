@@ -1,3 +1,4 @@
+import {TyreSet} from './wear.js';
 import {RubberLane,TyreContact} from './rubber.js';
 import {classes} from './classes.js';
 import {coast,rearSlip,releaseGuide,traction} from './motion.js';
@@ -12,6 +13,10 @@ export class Session{
   this.course=course;
   this.track=lane(index,course);
   this.contact=new TyreContact(this.track,car,surface);
+  this.tyres=new TyreSet(car.id);
+  // Integrate rotation at the instantaneous radius. Recomputing it from
+  // total distance would make every earlier lap spin faster as tyres wear.
+  this.driveTravel=0;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
@@ -23,6 +28,15 @@ export class Session{
   this.clock=this.v=this.overload=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
   this.laps=[];this.started=false;
   this.valid=true;
+ }
+ replaceTyres(){
+  this.tyres.replace();
+  this.wheelTravel=this.spin=0;
+  this.wheelSpeed=this.v;
+ }
+ roll(distance){
+  this.wheelTravel+=distance;
+  this.driveTravel+=distance*this.tyres.ratio;
  }
  tick(throttle,brake=.55,choke=0){
   this.clock+=dt;
@@ -37,7 +51,7 @@ export class Session{
     const rolling=Math.abs(vx*Math.cos(yaw)+vz*Math.sin(yaw));
     this.rollTravel+=rolling*dt;
     this.wheelSpeed=Math.min(rolling,this.wheelSpeed*Math.exp(-dt*5));
-    this.wheelTravel+=this.wheelSpeed*dt;
+    this.roll(this.wheelSpeed*dt);
    }else{this.loose=null;this.wheelSpeed=0}
    return;
   }
@@ -45,16 +59,20 @@ export class Session{
   const {power,emf,braking,topEnd}=this.car;
   // Blend the extra motor pull into the last part of the trigger travel.
   // Never gate it on track geometry or change the lateral grip limit.
-  let pull=power*throttle-emf*this.v;
+  // Same motor and gears. A smaller wheel raises shaft rpm for a given
+  // road speed and increases tractive force per unit of motor torque.
+  const {ratio,grip,drag}=this.tyres;
+  const shaftSpeed=this.v*ratio;
+  let pull=power*throttle-emf*shaftSpeed;
   if(topEnd&&throttle>topEnd.from){
    const t=(throttle-topEnd.from)/(1-topEnd.from);
-   pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*this.v);
+   pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
   }
-  const demand=throttle>0?pull/(1+.085*choke):-this.v*(.35+brake*braking);
+  const demand=throttle>0?pull*ratio/(1+.085*choke):-this.v*(.35+brake*braking*ratio**2);
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
-  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k);
+  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k)*grip;
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
   const rearShare=(1-this.guideShare)/.57;
@@ -74,9 +92,9 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-drag-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
-  this.wheelTravel+=(this.wheelSpeed+previousWheel)*.5*dt;
+  this.roll((this.wheelSpeed+previousWheel)*.5*dt);
   const longitudinal=drive/available;
   // Combined lateral load below already accounts for drive force. Only
   // the static balance corrects steady support, avoiding double counting.
@@ -100,6 +118,7 @@ export class Session{
    this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }
   const advance=(previous+this.v)*.5*dt;
+  if(advance>0)this.tyres.advance(dt);
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){

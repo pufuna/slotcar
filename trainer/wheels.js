@@ -123,3 +123,46 @@ export function fitWheels(car,id,tyres){
   }
  };
 }
+
+// Wear only the tread, keeping the bead seated on the unchanged metal rim.
+// Cache fresh vertices so changing sets never compounds rounding or scaling.
+export function fitWear(car){
+ const rear=car.getObjectByName('rear-axle');
+ const axle=rear.getObjectByName('rear-wheels');
+ const radius=axle.userData.radius/car.scale.y;
+ const parts=['tyres','witness-marks'].map(name=>{
+  const pos=axle.getObjectByName(name).geometry.attributes.position;
+  const fresh=pos.array.slice(),shrink=new Float32Array(pos.count);
+  for(let i=0;i<pos.count;i++){
+   const r=Math.hypot(pos.getX(i),pos.getY(i));
+   shrink[i]=Math.max(0,(r-radius*.65)/(radius*.35))/r;
+  }
+  return {pos,fresh,shrink};
+ });
+ // Rotate the rigid drive and shell together around the front contact.
+ // Keep the guide, F1 front wheels and floor shadows on the road.
+ const pivot=new T.Group(),assembly=new T.Group();
+ pivot.name='rear-ride-height';
+ pivot.position.x=car.guide.position.x+5;
+ assembly.position.x=-pivot.position.x;
+ for(const part of [...car.children]){
+  if(!['guide-pickup','front-axle','frame-contact','shadow'].includes(part.name))assembly.add(part);
+ }
+ pivot.add(assembly);car.add(pivot);
+ const base=pivot.position.x-rear.position.x;
+ car.userData.wear=0;
+ car.setWear=loss=>{
+  const mm=Math.round(loss*1000)/1000;
+  if(car.userData.wear===mm)return;
+  car.userData.wear=mm;
+  const delta=mm/(1000*car.scale.y);
+  pivot.rotation.z=Math.asin(delta/base);
+  for(const {pos,fresh,shrink} of parts){
+   for(let i=0;i<pos.count;i++){
+    const scale=1-delta*shrink[i];
+    pos.setXY(i,fresh[3*i]*scale,fresh[3*i+1]*scale);
+   }
+   pos.needsUpdate=true;
+  }
+ };
+}

@@ -360,7 +360,7 @@ test('All classes accept nine finishes and fall back to their own default',()=>{
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:8,kuznetsk:7,umelets:8,ufa:4,anaconda:6}[id];
+  const revision={orsk:8,kuznetsk:7,umelets:9,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -805,7 +805,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
- await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC15-'),'offer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC16-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1396,4 +1396,93 @@ test('Fresh, run-in, cooled and cleaned compound remain local and respect the fo
  assert.equal(surface.coverage(),film);
  surface.clear();
  assert.equal(grip(),1);assert.equal(surface.heat(0),0);
+});
+
+test('One hour on black tyres consumes 0.8 mm of clearance and 1.6 mm of diameter, only while driving',()=>{
+ const s=new Session(4,raceProfile('prod32'),circuit('umelets'));
+ const fresh=s.tyres.diameter;
+ for(let j=0;j<600;j++)s.tick(0);
+ assert.equal(s.tyres.clearance,.8);
+ for(let j=1;j<=3600/dt;j++){
+  s.tick(.22);
+  if(j%(900/dt)===0){
+   const loss=j*dt/3600*.8;
+   assert.equal(s.tyres.seconds,j*dt);
+   assert.ok(Math.abs(s.tyres.clearance-(.8-loss))<1e-8);
+   assert.ok(Math.abs(s.tyres.diameter-(fresh-2*loss))<1e-8);
+  }
+ }
+ assert.equal(s.offs,0);assert.ok(s.laps.length>200);
+ assert.equal(s.tyres.clearance,0);
+ s.tick(.22);assert.equal(s.tyres.clearance,0);
+ assert.ok(s.tyres.seconds>3600);assert.equal(s.tyres.diameter,fresh-1.6);
+ const old=[s.clock,s.laps.length,s.s,s.contact.lane.revision,s.driveTravel];
+ s.replaceTyres();
+ assert.deepEqual([s.clock,s.laps.length,s.s,s.contact.lane.revision,s.driveTravel],old);
+ assert.equal(s.tyres.clearance,.8);
+ assert.equal(s.tyres.diameter,fresh);assert.equal(s.tyres.ratio,1);
+ while(!s.out&&s.clock<3615)s.tick(1);
+ assert.ok(s.out);
+ const before=s.tyres.seconds;
+ while(s.out)s.tick(1);
+ assert.equal(s.tyres.seconds,before);
+});
+
+test('Tyre rollout changes acceleration, shaft rotation, braking and grip as the deck gets lower',()=>{
+ for(const profile of [...classes,raceProfile('prod32','colour')]){
+  function drive(elapsed,gas,v){
+   const s=new Session(3,profile);
+   s.tyres.advance(elapsed);s.v=v;s.wheelSpeed=v;
+   s.tick(gas);
+   return s;
+  }
+  const fresh=drive(0,.35,1),middle=drive(1600,.35,1),end=drive(3600,.35,1);
+  assert.ok(middle.v>fresh.v&&end.v<fresh.v,profile.id);
+  assert.ok(middle.driveTravel>middle.wheelTravel);
+  assert.ok(middle.gripFactor>fresh.gripFactor&&fresh.gripFactor>end.gripFactor);
+  assert.ok(drive(1800,0,6).v<drive(0,0,6).v);
+  assert.ok(drive(1800,1,13).v<drive(0,1,13).v);
+  assert.equal(fresh.driveTravel,fresh.wheelTravel);
+ }
+});
+
+test('Worn rear sponge loses radius while front contacts, metal rim and gear alignment stay intact',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id),rear=car.getObjectByName('rear-wheels');
+   const rubber=rear.getObjectByName('tyres'),rim=rear.getObjectByName('rims');
+   const gear=car.getObjectByName('driven-gear');
+   const location=o=>o.getWorldPosition(new Vector3());
+   const guide=location(car.guide);
+   const stock=location(gear).distanceTo(location(rear));
+   const width=()=>new Box3().setFromObject(rim,true).getSize(new Vector3()).y;
+   const metal=width();
+   for(const mm of [.4,.8,0]){
+    car.setWear(mm);car.updateMatrixWorld(true);
+    const box=new Box3().setFromObject(rubber,true);
+    assert.ok(Math.abs(box.min.y)<.00001,id+' contact');
+    assert.ok(Math.abs(box.max.y-2*(rear.userData.radius-mm/1000))<.00001,id+' diameter');
+    assert.ok(Math.abs(width()-metal)<.00001);
+    assert.ok(location(car.guide).distanceTo(guide)<1e-9);
+    assert.ok(Math.abs(location(gear).distanceTo(location(rear))-stock)<.00001);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Umelets rightmost return is one circular arc across its apex on every lane',()=>{
+ for(let i=0;i<8;i++){
+  const path=lane(i,circuit('umelets'));
+  let apex=0;
+  for(let d=0;d<path.length;d+=.01)if(path.at(d)[0]>path.at(apex)[0])apex=d;
+  const [x,,z]=path.at(apex);
+  const radius=.767+(i-3.5)*.12;
+  for(let j=-12;j<=12;j++){
+   const {p,k}=path.pose(apex+radius*j/10);
+   assert.ok(Math.abs(Math.hypot(p[0]-x+radius,p[2]-z)-radius)<.009);
+   assert.ok(Math.abs(k*radius-1)<.16,'No straight or kink at lane '+i);
+  }
+ }
 });

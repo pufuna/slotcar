@@ -19,6 +19,7 @@ import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {guided,response} from './motion.js';
 import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
+import {freshClearance} from './wear.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -402,11 +403,36 @@ $('cleanLane').onclick=()=>{
  rubber.lanes[game.index].clear();
  rubber.sync();showSurface();snap=true;
 };
+const mm=value=>value.toFixed(2).replace('.',',');
+function tyrePanel(){
+ const t=game.tyres;
+ text('setLabel',model.name+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина');
+ text('setDiameter',mm(t.diameter)+' мм');
+ text('setClearance',mm(t.clearance)+' мм');
+ text('setLoss',mm(t.loss)+' мм');
+ const seconds=Math.floor(t.seconds);
+ text('setTime',Math.floor(seconds/60)+' мин '+String(seconds%60).padStart(2,'0')+' с');
+ $('setWear').value=t.loss/freshClearance;
+ $('changeSet').disabled=t.loss===0||!!game.out;
+ text('setHelp',game.out?'Продолжи заезд до возвращения модели в паз.':
+  t.clearance<.18?'Шасси задевает полотно. Пора сменить резину.':
+  'Замена сохранит круги и накат дорожки. Новый заезд начинается на свежих шинах.');
+}
+$('wearButton').onclick=()=>{
+ if(!multiplayer.active){tyrePanel();panel('tyrePanel')}
+};
+$('changeSet').onclick=()=>{
+ if(multiplayer.active||running||game.out)return;
+ game.replaceTyres();
+ snap=true;tyrePanel();
+};
+$('backTyres').onclick=()=>$('modal').close();
 function panel(which){
  if(which==='lanes')showSurface();
  if(running)change();
  $('settings').hidden=!['graphics','controls','devicesPage'].includes(which);
  if(!$('settings').hidden)settingsPage(which);
+ $('tyrePanel').hidden=which!=='tyrePanel';
  $('venues').hidden=which!=='venues';
  $('releases').hidden=which!=='releases';
  $('lanes').hidden=which!=='lanes';$('modal').showModal();
@@ -597,13 +623,15 @@ function render(delta,now){
   body.position.set(frame.x,frame.y+.0001,frame.z);
   body.rotation.set(0,-frame.yaw,frame.pitch,'YXZ');
   body.aimPickup(rival.loose?0:frame.yaw-pose.yaw);
-  body.setWheelTravel(rival.wheelTravel,rival.rollTravel);
+  body.setWear(rival.tyres.loss);
+  body.setWheelTravel(rival.driveTravel,rival.rollTravel);
   body.tyreUse.value=tyreUse(rival.wheelTravel);
  }
  const distance=inspect?previewTravel-.24:game.s;
  const pose=game.track.pose(distance);
  car.tyreUse.value=tyreUse(game.wheelTravel);
- car.setWheelTravel(inspect?previewTravel:game.wheelTravel,inspect?previewTravel:game.rollTravel);
+ car.setWear(game.tyres.loss);
+ car.setWheelTravel(inspect?previewTravel*game.tyres.ratio:game.driveTravel,inspect?previewTravel:game.rollTravel);
  const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
  const {yaw}=pose;
  car.position.set(body.x,body.y+.0001,body.z);
@@ -688,6 +716,12 @@ function hud(throttle){
  text('run',running?'Ⅱ Пауза':paused?'Продолжить':'Старт');
  text('lap',game.laps.length+(game.finish==null?1:0));text('offs',game.offs);
 text('best',record?fmt(record):'—');
+ const tyres=game.tyres;
+ text('clearance',mm(tyres.clearance));
+ text('diameter','Ø '+mm(tyres.diameter));
+ $('wearButton').disabled=multiplayer.active;
+ const state=tyres.clearance<.18?'low':tyres.clearance<.4?'used':'normal';
+ if($('wearButton').dataset.state!==state)$('wearButton').dataset.state=state;
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
  const msg=inspect?'':paused?(document.body.classList.contains('gamepad')?'Пауза · Menu или новое нажатие газа':'Пауза · Отпустите и нажмите газ или Esc'):game.out?'Сход · '+game.offs:running&&!multiplayer.active&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
  $('message').hidden=!msg;text('message',msg);

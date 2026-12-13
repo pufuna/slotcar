@@ -18,6 +18,14 @@ function orskReturn(){
  return [...arc(x,z-(radius+exit)*Math.sin(turn),exit,0,turn),
   ...arc(-6.79-offset+radius,z,radius,Math.PI+turn,Math.PI/2).slice(1)];
 }
+// Single tangent arc from the slightly sloping approach to the horizontal
+// return. Its centre sits one radius from both lines.
+function umeletsHairpin(){
+ const cx=5.62,top=-2.08;
+ const slope=(-.6+.49)/(6.36-5.07);
+ const r=(-.49+slope*(cx-5.07)-top)/(1+Math.hypot(1,slope));
+ return arc(cx,top+r,r,Math.PI/2+Math.atan(slope),-Math.PI/2);
+}
 function umeletsLoop(){
  // Two gentle arcs lead out of the underpass directly into the hairpin.
  const mid=-6.32,dx=(-2.95-mid)/2,dz=.195;
@@ -83,7 +91,7 @@ export const venues=[
   // The lower return continues under the central loop to a broad
   // semicircle. The gallery end folds back into a short S.
   stationX:-.9,points:[[-2.15,2.32],[3.84,2.32,1.14],[3.84,.34,1.3],
-   [5.07,-.49,1.62],[6.36,-.6,.68],[6.36,-2.08,.72],
+   [5.07,-.49,1.62],...umeletsHairpin(),
    [4.93,-2.08,.79],[3.87,-1.16,.71],[2.57,-2.36,.77],
    [1.71,-2.25,.88],[.46,.63,.94],[-3.07,.63,1.435],
    [-3.07,-2.24,1.435],[-.51,-2.24,.775],[-.51,-.69,.775],
