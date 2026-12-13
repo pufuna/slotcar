@@ -29,6 +29,7 @@ main:after{content:'';pointer-events:none;background:linear-gradient(#03070f44,t
 #laneButton{padding:0 12px;color:white}
 .dot,i{width:9px;height:9px;background:#67d8a0;border-radius:50%}
 i{border-radius:3px;width:13px;height:13px;background:var(--lane)}
+#options i,#laneButton i,#standings i{box-shadow:0 0 0 1px #ffffff42}
 #separator{color:#626875}
 #map{right:2.8vw;padding:9px 13px}
 #plan{display:block;width:clamp(135px,13vw,230px)}
@@ -148,6 +149,22 @@ footer{height:84px}
 #paints button:hover{border-color:#ffffff75}
 #paints button[aria-pressed=true]{border-color:white}
 #paints button:before{content:'';width:100%;height:100%;border-radius:4px;background:linear-gradient(120deg,var(--base) 54%,#121825 55% 65%,var(--accent) 66%)}
+#tyreChoice{display:flex;align-items:center;border-left:var(--line);padding-left:15px;gap:3px;white-space:nowrap}
+#tyreChoice span{width:auto;margin-right:5px}
+#tyreChoice button{padding:0 10px;gap:7px;height:34px;font-size:13px}
+#tyreChoice button:before{content:'';width:8px;height:8px;border:4px solid #131416;box-shadow:0 0 0 1px #ffffff42;border-radius:50%}
+#tyreChoice [data-tyres=colour]:before{border-color:#e36936}
+#tyreChoice button[aria-pressed=true]{background:#373e4c}
+@media(max-width:1180px){
+ #finish:has(#tyreChoice:not([hidden]))>span{display:none}
+ #finish:has(#tyreChoice:not([hidden])) #paints button{width:32px}
+}
+@media(max-width:990px){
+ #finish:has(#tyreChoice:not([hidden])){gap:9px;padding-inline:9px}
+ #tyreChoice,#finish:has(#tyreChoice:not([hidden])) #previewControls{padding-left:9px}
+ #tyreChoice span{display:none}
+ #finish:has(#tyreChoice:not([hidden])) #paints{gap:3px}
+}
 #rotate{bottom:auto;top:calc(2.6vh + 58px);background:#0d1016ba;padding:4px 12px}
 @media(max-height:700px){#rotate{display:none}#finish{padding:5px 12px}}
 #previewControls{border-left:var(--line);padding-left:15px;display:flex;align-items:center;gap:12px}

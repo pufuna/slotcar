@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lane,edge,count} from './track.js';
+import {lane,edge,count,laneNumber} from './track.js';
 import {Session,decode,dt} from './simulation.js';
 test('All eight lanes close with correct scale, spacing and direction',()=>{
  for(let i=0;i<8;i++){
@@ -44,7 +44,7 @@ test('VSC serial messages have a bounded analogue value and binary switch',()=>{
  for(const s of ['pult/179/0','pult/-2/1','pult/77','bad','pult/12/3'])assert.equal(decode(s),null);
 });
 
-import {classes,recordKey} from './classes.js';
+import {classes,recordKey,raceProfile} from './classes.js';
 import {normalize,readChannel} from './joystick.js';
 test('All five classes finish clean laps and keep independent records',()=>{
  assert.deepEqual(classes.map(p=>p.id),['es24','es32','prod24','prod32','f132']);
@@ -1088,4 +1088,59 @@ test('All rear rims have a continuous sloping web recessed inside the tyre',()=>
    }
   }
  }finally{delete globalThis.document}
+});
+
+import {paintOrskNumbers} from './room.js';
+test('Orsk numbers run from the pilots outward and the stencil clears both braids',()=>{
+ const labels=[];
+ const ctx={fillText:(text,x,y)=>labels.push({text,x,y})};
+ paintOrskNumbers(ctx,128,2048);
+ assert.equal(ctx.textBaseline,'middle');
+ assert.deepEqual(labels.map(l=>l.text),['8','7','6','5','4','3','2','1']);
+ const orsk=circuit('orsk');
+ for(const [i,{text,y}] of labels.entries()){
+  assert.equal(+text,laneNumber(i,'orsk'));
+  const slot=lane(i,orsk).at(0)[2];
+  const mark=orsk.road[0].z+(y/2048-.5)*.96;
+  const halfHeight=parseFloat(ctx.font.split(' ')[1])*.96/4096;
+  assert.ok(mark-slot-halfHeight>.008&&mark-slot+halfHeight<.06);
+  for(const v of venues)if(v.id!=='orsk')assert.equal(laneNumber(i,v.id),i+1);
+ }
+});
+test('Production-32 tyres change the grip limit, preserve the motor and separate records',()=>{
+ const black=raceProfile('prod32'),colour=raceProfile('prod32','colour');
+ assert.equal(black,raceProfile('prod32','black'));
+ assert.equal(black.grip,68);
+ for(const key of ['power','emf','braking','scale'])assert.equal(colour[key],black[key]);
+ for(const v of [0,5,10,15])assert.ok(Math.abs(traction(colour,v)/traction(black,v)-.9)<1e-10);
+ for(const c of classes)if(c!==black)assert.equal(raceProfile(c.id,'colour'),c);
+ assert.equal(recordKey('prod32',4,'orsk','black'),'best-orsk-v8-prod32-4');
+ assert.notEqual(recordKey('prod32',4,'orsk','colour'),recordKey('prod32',4,'orsk'));
+ const run=(profile,gas)=>{
+  const s=new Session(4,profile,circuit('orsk'));
+  for(let i=0;i<2400&&!s.laps.length&&!s.offs;i++)s.tick(gas);
+  return s;
+ };
+ assert.ok(run(black,.55).laps[0].valid);
+ assert.equal(run(colour,.55).offs,1);
+ assert.ok(run(colour,.5).laps[0].valid);
+});
+test('Only the Production-32 rear sponge changes colour, leaving the rims and other cars intact',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,type] of [['prod32','colour'],['prod32','black'],['es32','colour']]){
+   const wheels=buildModel(id,undefined,false,type).getObjectByName('rear-wheels');
+   assert.equal(wheels.getObjectByName('tyres').material.color.getHex(),
+    id==='prod32'&&type==='colour'?0xe36936:0x292a2d);
+   assert.equal(wheels.getObjectByName('rims').material.color.getHex(),0xe2e4e6);
+  }
+ }finally{delete globalThis.document}
+});
+test('Heat participants must agree on a supported Production-32 compound',()=>{
+ const opts={course:'orsk',model:'prod32',laps:5,lanes:[4,3]};
+ assert.ok(!validHeat(opts));
+ for(const tyres of ['black','colour'])assert.ok(validHeat({...opts,tyres}));
+ assert.ok(!validHeat({...opts,tyres:'slick'}));
+ assert.ok(!validHeat({...opts,model:'prod24',tyres:'colour'}));
 });

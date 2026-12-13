@@ -5,6 +5,7 @@ import {venues} from './track.js';
 export const lengths=[0,5,10,20];
 export function validHeat(o){
  return o&&venues.some(v=>v.id===o.course)&&classes.some(c=>c.id===o.model)
+  &&(o.model==='prod32'?['black','colour'].includes(o.tyres):o.tyres===undefined)
   &&lengths.includes(o.laps)&&Array.isArray(o.lanes)&&o.lanes.length>=2&&o.lanes.length<=8
   &&new Set(o.lanes).size===o.lanes.length&&o.lanes.every(i=>Number.isInteger(i)&&i>=0&&i<8);
 }

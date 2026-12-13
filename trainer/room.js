@@ -2,7 +2,7 @@ import {grainFinish} from './materials.js';
 import {detailLevel,light} from './light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {colors,edge,count,circuit} from './track.js';
+import {colors,edge,count,circuit,laneNumber} from './track.js';
 const pi=Math.PI;
 function canvasMap(w,h,paint){
  if(typeof document==='undefined')return new T.Texture();
@@ -26,6 +26,13 @@ function ribbon(scene,road,profile,material,repeats=1){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  geo.setIndex(indices);geo.computeVertexNormals();
  const part=new T.Mesh(geo,material);part.castShadow=part.receiveShadow=true;scene.add(part);
+}
+export function paintOrskNumbers(c,w,h){
+ // Each 120 mm lane gets 1/8 of the texture. Offset the centre 37.5 mm
+ // towards the pilot, leaving both conductors unobstructed.
+ const pitch=h/8;
+ c.font='bold 92px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9ea';
+ for(let i=0;i<8;i++)c.fillText(String(laneNumber(i,'orsk')),w/2,pitch*(i+.5+37.5/120));
 }
 function surface(base,orsk){
  let seed=217;
@@ -172,10 +179,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    g.setIndex(faces);g.computeVertexNormals();
    const side=new T.Mesh(g,letters);side.receiveShadow=true;scene.add(side);
   }
-  const numbers=canvasMap(128,2048,(c,w,h)=>{
-   c.font='bold 92px Arial';c.textAlign='center';c.fillStyle='#fff9ea';
-   for(let i=0;i<8;i++)c.fillText(String(i+1),64,160+256*i);
-  });
+  const numbers=canvasMap(128,2048,paintOrskNumbers);
   const stencil=new T.MeshBasicMaterial({map:numbers,transparent:true,depthWrite:false,opacity:.91});
   for(const x of [-4,-1.5,1.08]){
    const label=new T.Mesh(new T.PlaneGeometry(.064,.96),stencil);

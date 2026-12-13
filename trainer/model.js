@@ -101,7 +101,7 @@ function lacquer(options,backing=false){
  return material;
 }
 
-export function buildModel(id,choice,macro=false){
+export function buildModel(id,choice,macro=false,tyres){
  const formula=id==='f132',small=id.endsWith('32');
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
@@ -150,7 +150,7 @@ export function buildModel(id,choice,macro=false){
  slab(red,83.8,1.43,0,.26,.61,80.8);
  slab(liner,83.68,1.12,0,.42,.125,80.8);
  }
- fitWheels(car,id);
+ fitWheels(car,id,tyres);
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
   const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);

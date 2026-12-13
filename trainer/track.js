@@ -2,6 +2,8 @@
 // Drawing reference: https://slotracing.ru/wp-content/uploads/2024/05/pasport_trassi_ufa_bakalinskaia_64.jpg
 // X increases to the right, Z towards the pilots. Distances after scaling in metres.
 export const colors=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
+// Physical indices stay attached to their slot, rubber, station and best time.
+export const laneNumber=(index,venue)=>venue==='orsk'?8-index:index+1;
 export const count=2400;
 const center=[];
 let pen=[424,371];

@@ -1,7 +1,7 @@
 import {dt} from './simulation.js';
 import {connection} from './link.js';
 import {nickname,roster,validHeat,nextLane,applyInput,standings} from './heat.js';
-import {colors} from './track.js';
+import {colors,laneNumber} from './track.js';
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id).hidden=!on;
 const say=msg=>$('roomNotice').textContent=msg;
@@ -35,7 +35,8 @@ export function friends(ui){
    const el=document.createElement('div'),chip=document.createElement('i'),b=document.createElement('b');
    chip.style.background=colors[car.index];
    const label=document.createElement('span'),name=names.get(car.index);
-   label.textContent=(name?(car.index+1)+' · '+name:'Дорожка '+(car.index+1))+(car.index===local?' · ты':'');
+   const number=laneNumber(car.index,config.course);
+   label.textContent=(name?number+' · '+name:'Дорожка '+number)+(car.index===local?' · ты':'');
    label.title=label.textContent;
    el.append(chip,label,b);
    b.textContent=heat?(car.finish!=null?car.finish.toFixed(3).replace('.',',')+' с':car.laps.length+' кр.')+'　·　Сходы '+car.offs:'В комнате';
@@ -82,7 +83,7 @@ export function friends(ui){
  }
  function broadcast(){
   members=[local,...connected().map(p=>p.index)];
-  for(const p of connected())p.pipe.send({t:'lobby',names:members.map(i=>names.get(i)),lanes:members,lane:p.index,course:config.course,model:config.model,laps:config.laps});
+  for(const p of connected())p.pipe.send({t:'lobby',names:members.map(i=>names.get(i)),lanes:members,lane:p.index,course:config.course,model:config.model,tyres:config.tyres,laps:config.laps});
   list();
  }
  function incoming(p,packet){
@@ -100,7 +101,7 @@ export function friends(ui){
    const labels=roster(packet.lanes,packet.names);
    names.clear();
    for(const [lane,name] of labels)names.set(lane,name);
-   members=packet.lanes;local=packet.lane;
+   config=packet;members=packet.lanes;local=packet.lane;
    $('roomConfig').textContent=ui.describe(packet);
    return list();
   }
@@ -183,7 +184,7 @@ export function friends(ui){
  };
  $('launch').onclick=()=>{
   if(pending||!connected().length)return;
-  const opts={course:config.course,model:config.model,laps:config.laps,lanes:members};
+  const opts={course:config.course,model:config.model,tyres:config.tyres,laps:config.laps,lanes:members};
   ready=new Set();prepare(opts,local);
   for(const p of links)p.pipe.send({...opts,t:'heat',lane:p.index});
  };

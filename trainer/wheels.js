@@ -110,11 +110,12 @@ function axle(car,x,r,width,edge,front){
  return rotor;
 }
 
-export function fitWheels(car,id){
+export function fitWheels(car,id,tyres){
  car.tyreUse={value:0};
  const wheels=id==='f132'?
   [axle(car,-44,rearRadius(id),15.8,33,false),axle(car,43,7.6,5.5,33,true)]:
   [axle(car,rearX,rearRadius(id),19.8,39.7,false)];
+ if(id==='prod32'&&tyres==='colour')wheels[0].getObjectByName('tyres').material.color.setHex(0xe36936);
  car.setWheelTravel=(driven,rolling=driven)=>{
   for(const wheel of wheels){
    const distance=wheel===wheels[0]?driven:rolling;
