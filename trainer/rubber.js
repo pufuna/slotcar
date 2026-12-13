@@ -15,9 +15,22 @@ const footprints={
 export class RubberLane{
  constructor(){
   this.film=new Float32Array(rows*columns);
+  // Temporary conditioning of the tack coat, by section of this lane.
+  // Time follows the fixed simulation clock, including marshal delays.
+  this.warmth=new Float32Array(rows);
+  this.lastPass=new Float64Array(rows);
+  this.time=0;
   this.revision=0;
  }
- clear(){this.film.fill(0);this.revision++}
+ advanceTime(dt){this.time+=dt}
+ heat(row){
+  // Normalized response, not measured degrees. Idle sections cool lazily.
+  return this.warmth[row]*Math.exp((this.lastPass[row]-this.time)/180);
+ }
+ clear(){
+  this.film.fill(0);this.warmth.fill(0);this.lastPass.fill(0);
+  this.time=0;this.revision++;
+ }
  // Mean peak coating across the lap. This describes the lane, independent
  // of whether the current car's tyres overlap another class's contact paths.
  coverage(){
@@ -56,13 +69,17 @@ export class TyreContact{
   const y=this.u*rows-.5,row=Math.floor(y),blend=y-row;
   const a=wrap(row)*columns,b=wrap(row+1)*columns;
   const film=this.lane.film;
+  // Three quarters of the bonus stays with the rubber. The remainder
+  // depends on recent use. Fresh compound is our base grip (factor 1).
+  const wa=(1-blend)*(.75+.25*this.lane.heat(a/columns));
+  const wb=blend*(.75+.25*this.lane.heat(b/columns));
   let grip=0,total=0;
   for(let x=0;x<columns;x++){
    const z=(x+.5-columns/2)*pitch;
    const d=Math.abs(Math.abs(z-shift)-this.halfGauge);
    const patch=Math.min(1,Math.max(0,(this.width*.5-d)/pitch+.5));
    this.weights[x]=patch;
-   grip+=patch*(film[a+x]*(1-blend)+film[b+x]*blend);
+   grip+=patch*(film[a+x]*wa+film[b+x]*wb);
    total+=patch;
   }
   return 1+maxBonus*grip/total;
@@ -79,7 +96,10 @@ export class TyreContact{
   for(let p=Math.min(from,from+delta);p<end;){
    const row=Math.floor(p),next=Math.min(end,row+1);
    const dose=rate*(next-p);
-   const start=wrap(row)*columns;
+   const section=wrap(row),start=section*columns;
+   const heat=this.lane.heat(section);
+   this.lane.warmth[section]=heat+(1-heat)*(-Math.expm1(-.09*(next-p)));
+   this.lane.lastPass[section]=this.lane.time;
    for(let x=0;x<columns;x++){
     if(!this.weights[x])continue;
     const i=start+x;

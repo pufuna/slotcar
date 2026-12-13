@@ -13,6 +13,10 @@ export class Session{
   this.track=lane(index,course);
   this.contact=new TyreContact(this.track,car,surface);
   this.gripFactor=1;
+  this.spin=this.settledDrive=0;
+  this.guideShare=car.guideShare??.43;
+  this.guideLoad=this.guideShare;
+  this.wheelbase=.056*car.scale+this.contact.setback;
   this.loose=null;
   this.rollTravel=this.wheelTravel=this.wheelSpeed=0;
   this.s=-.24;
@@ -22,6 +26,7 @@ export class Session{
  }
  tick(throttle,brake=.55,choke=0){
   this.clock+=dt;
+  this.contact.lane.advanceTime(dt);
   if(this.out>0){
    this.out=Math.max(0,this.out-dt);
    if(this.out){
@@ -52,29 +57,50 @@ export class Session{
   this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k);
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
-  const limit=available*(.51+.29*Math.min(1,this.v/6))*Math.sqrt(1-corner*corner);
-  const drive=Math.max(-limit,Math.min(limit,demand));
-  const spin=Math.min(1.8,Math.max(0,demand-drive)*.092);
+  const rearShare=(1-this.guideShare)/.57;
+  const limit=available*rearShare*(.51+.29*Math.min(1,this.v/6))*Math.sqrt(1-corner*corner);
+  // Excess wheel speed takes time to settle. While slipping sideways the
+  // sponge transmits less forward force, even just after the trigger eases.
+  const excessTorque=Math.max(0,demand-limit);
+  const targetSpin=Math.min(1.8,excessTorque*.092);
+  this.spin+=(targetSpin-this.spin)*(1-Math.exp(-dt/(targetSpin>this.spin ? .012 : .045)));
+  const bite=1-.12*corner*this.spin/1.8;
+  const drive=demand>0?Math.min(limit,demand)*bite:Math.max(-limit,demand);
+  // Three supports: guide and two drive wheels. Approximate pitch transfer
+  // as a fraction of static weight, using a provisional 4 mm CG at 1:24.
+  const transfer=drive*.004*this.car.scale/(9.81*this.wheelbase);
+  this.guideLoad=Math.max(.08,Math.min(.85,this.guideShare-transfer));
+  const push=Math.max(0,drive);
+  const surge=Math.max(0,push-this.settledDrive);
+  this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
   this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-9.81*slope)*dt);
-  this.wheelSpeed=this.v+spin*(1-Math.exp(-this.v*3));
+  this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   this.wheelTravel+=(this.wheelSpeed+previousWheel)*.5*dt;
   const longitudinal=drive/available;
-  const load=this.v*this.v*k/(traction(this.car,this.v)*this.gripFactor*Math.sqrt(1-.48*longitudinal**2));
+  // Combined lateral load below already accounts for drive force. Only
+  // the static balance corrects steady support, avoiding double counting.
+  const support=1+.5*(this.guideShare-.43);
+  const load=this.v*this.v*k/support/(traction(this.car,this.v)*this.gripFactor*Math.sqrt(1-.48*longitudinal**2));
   // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
   const rate=Math.abs(load)>Math.abs(this.slide)?25:38;
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
   this.drift=rearSlip(this,drive,dt,this.gripFactor);
   // A brief peak can settle before the guide pulls out. Sustained
   // excess load builds instability and a tight, fast turn still deslots.
-  const excess=Math.abs(this.slide)-1;
+  // Sudden rear thrust across an angled guide can lift it in a tight
+  // radius even before steady cornering overload. No kick on a straight.
+  const angle=Math.min(1,this.wheelbase*Math.abs(k));
+  const kick=angle*surge/(9.81*this.guideLoad)*.13;
+  const excess=Math.max(Math.abs(this.slide),kick)-1;
   this.overload=Math.max(0,this.overload+dt*excess*(excess>0?1:2));
   if(this.overload>(this.car.releaseLimit??.006)){
    this.loose=releaseGuide(this,pose);
+   this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
    this.out=1.5;this.offs++;this.valid=false;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
   }
   const advance=(previous+this.v)*.5*dt;
-  this.contact.deposit(advance,this.slide,spin);
+  this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){
    this.started=true;this.lapStart=this.clock-this.s/this.v;this.valid=true;

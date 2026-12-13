@@ -805,7 +805,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
- await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC14-'),'offer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC15-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1300,4 +1300,78 @@ test('Production-24 preserves partial throttle, braking and lateral limits',()=>
   }
  }
  assert.deepEqual(classes.filter(c=>c.topEnd).map(c=>c.id),['prod24']);
+});
+
+test('Rear wheel overspeed persists briefly after easing off and costs forward drive in a bend',()=>{
+ const sliding=new Session(),settled=new Session();
+ sliding.v=2;sliding.slide=.92;
+ for(let j=0;j<4;j++)sliding.tick(1);
+ assert.ok(sliding.spin>.2);
+ for(const key of ['v','s','slide','turn','drift','settledDrive'])settled[key]=sliding[key];
+ const initial=sliding.spin;
+ for(const s of [settled,sliding])s.tick(.35);
+ assert.ok(sliding.spin>0&&sliding.spin<initial);
+ assert.ok(sliding.wheelSpeed>settled.wheelSpeed&&sliding.v<settled.v);
+ for(let j=0;j<80;j++)sliding.tick(.25);
+ assert.ok(sliding.spin<.002&&!sliding.offs);
+});
+
+test('Moving weight forward supports the guide but limits launch, braking reloads the guide',()=>{
+ const launch=guideShare=>{
+  const s=new Session(3,{...classes[0],guideShare});
+  for(let j=0;j<8;j++)s.tick(1);
+  assert.ok(s.guideLoad<guideShare);
+  return s;
+ };
+ const front=launch(.50),back=launch(.36);
+ assert.ok(front.guideLoad>back.guideLoad&&front.v<back.v);
+ front.tick(0,1);
+ assert.ok(front.guideLoad>front.guideShare);
+});
+
+test('Abrupt drive can lift an angled guide locally. Ramps, choke and a brief pulse recover',()=>{
+ // Two opposite tight turns of the real Ufa layout, well below lateral release speed.
+ for(const [index,at] of [[0,7.3],[7,28]]){
+  const run=(input,choke=0,guideShare=.43,start=at)=>{
+   const s=new Session(index,{...classes[0],guideShare});
+   s.s=start;s.v=2.2;
+   s.turn=s.slide=s.v**2*s.track.pose(s.s).k/s.car.grip;
+   assert.ok(Math.abs(s.slide)<.32);
+   for(let j=0;j<20&&!s.out;j++)s.tick(input(j),.55,choke);
+   return s;
+  };
+  const full=()=>1,off=run(full);
+  assert.equal(off.offs,1);
+  assert.equal(off.spin,0);assert.equal(off.settledDrive,0);
+  const {x,z}=off.loose;
+  for(let j=0;j<180;j++)off.tick(0);
+  const distance=Math.hypot(off.loose.x-x,off.loose.z-z);
+  assert.ok(distance>.04&&distance<.24);
+  assert.equal(off.loose.hits,0);
+  assert.equal(run(j=>Math.min(1,.1+j/18)).offs,0);
+  assert.equal(run(full,6).offs,0);
+  assert.equal(run(full,0,.50).offs,0);
+  assert.equal(run(j=>j===0?1:0).offs,0);
+  assert.equal(run(full,0,.43,0).offs,0);
+  assert.equal(run(full,0,.43,at).offs,1);
+ }
+});
+
+test('Fresh, run-in, cooled and cleaned compound remain local and respect the four percent cap',()=>{
+ const surface=new RubberLane(),patch=new TyreContact(lane(4),classes[0],surface);
+ const grip=()=>patch.sample(0,0,0,0);
+ assert.equal(grip(),1);
+ for(let j=0;j<60;j++){
+  surface.advanceTime(4);
+  patch.sample(-.25,0,0,0);patch.deposit(.6,0,0);
+ }
+ const hot=grip(),film=surface.coverage();
+ assert.ok(hot>1.025&&hot<=1.04);
+ assert.equal(patch.sample(9,0,0,0),1);
+ surface.advanceTime(600);
+ const cool=grip();
+ assert.ok(cool>1&&cool<hot-.004);
+ assert.equal(surface.coverage(),film);
+ surface.clear();
+ assert.equal(grip(),1);assert.equal(surface.heat(0),0);
 });
