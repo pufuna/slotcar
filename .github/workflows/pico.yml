@@ -1,0 +1,48 @@
+name: Slotcar Pico downloads
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing game release for the verified Pico kit
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            controller
+            docs/Slotcar-Pico.zip
+          sparse-checkout-cone-mode: false
+      - name: Check archive and compare each file against the build sources
+        run: |
+          unzip -tq docs/Slotcar-Pico.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile("docs/Slotcar-Pico.zip") as kit:
+              files = {str(f): f.read_bytes() for f in Path("controller").rglob("*") if f.is_file()}
+              assert "controller/Slotcar-Pico.pdf" in files
+              assert files == {f.filename: kit.read(f) for f in kit.infolist() if not f.is_dir()}
+          PY
+      - name: Attach missing kit files without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for file in docs/Slotcar-Pico.zip controller/Slotcar-Pico.pdf; do
+            if ! grep -Fxq "$(basename "$file")" <<< "$assets"; then
+              gh release upload "$TAG" "$file"
+            fi
+          done
