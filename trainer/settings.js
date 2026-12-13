@@ -1,0 +1,117 @@
+const defaults={
+ frameCap:0,showFrameTime:false,renderScale:100,shadowSize:-1,filterLevel:0,lens:true,mirrors:true,
+ motorGain:100,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
+ pilotScale:100,eyeHeight:102,followRate:100,anticipate:100,orbitRate:100,invertY:false,
+ miniMap:true,marker:true,helpKeys:true,dashStyle:'full',dashTransparency:0,
+ gasResume:true,deadZone:2.5
+};
+export const prefs={...defaults};
+const $=id=>document.getElementById(id);
+export function displayProfile(base,settings=prefs){
+ return {...base,scale:base.scale*settings.renderScale/100,
+  shadow:settings.shadowSize<0?base.shadow:settings.shadowSize,
+  filter:settings.filterLevel||base.filter};
+}
+export function settings(ui){
+ let current,activeSync;
+ function update(id,value){
+  const el=$(id);
+  if(el.type==='checkbox')el.checked=value;
+  else el.value=value;
+  if(el.tagName==='SELECT'&&el.selectedIndex<0)el.value=defaults[id];
+  prefs[id]=el.type==='checkbox'?el.checked:typeof defaults[id]==='number'?Number(el.value):el.value;
+  if(el.type==='range')el.nextElementSibling.textContent=el.value+(id==='eyeHeight'?' см':'%');
+ }
+ function interfaceStyle(){
+  const b=document.body;
+  b.classList.toggle('noTips',!prefs.helpKeys);
+  b.classList.toggle('noMiniMap',!prefs.miniMap);
+  b.classList.toggle('noMarker',!prefs.marker);
+  b.dataset.dash=prefs.dashStyle;
+  b.style.setProperty('--hudAlpha',1-prefs.dashTransparency/100);
+ }
+ for(const [id,value] of Object.entries(defaults)){
+  const el=$(id);
+  const stored=localStorage.getItem('prefs-'+id);
+  update(id,stored===null?value:typeof value==='boolean'?stored==='true':stored);
+  el.oninput=()=>{
+   update(id,el.type==='checkbox'?el.checked:el.value);
+   localStorage.setItem('prefs-'+id,prefs[id]);
+   if(id==='pilotScale')ui.zoom(prefs.pilotScale/100);
+   if(el.closest('#interfacePage'))interfaceStyle();
+   if(['renderScale','filterLevel','shadowSize'].includes(id))ui.graphics();
+   ui.redraw();
+  };
+ }
+ interfaceStyle();
+ $('cameraMode').oninput=()=>ui.camera($('cameraMode').value==='pilot');
+ function page(id){
+  current=id;
+  for(const tab of $('tabs').children){
+   const selected=id===tab.dataset.page;
+   tab.setAttribute('aria-pressed',selected);$(tab.dataset.page).hidden=!selected;
+  }
+  $('settingsPage').scrollTop=0;
+  $('defaults').disabled=id==='devicesPage';
+  $('cameraMode').value=ui.pilot()?'pilot':'all';
+  update('pilotScale',Math.round(ui.zoom()*100));
+ }
+ for(const tab of $('tabs').children)tab.onclick=()=>page(tab.dataset.page);
+ $('defaults').onclick=()=>{
+  for(const [id,v] of Object.entries(defaults))if($(current).contains($(id))){
+   update(id,v);$(id).oninput();
+  }
+  if(current==='graphics'){
+   $('quality').querySelector('[data-quality=high]').click();
+   $('fpsToggle').checked=false;$('fpsToggle').onchange();
+   $('syncMode').value='on';$('syncMode').oninput();
+   $('windowMode').value='window';$('windowMode').oninput();
+  }
+  if(current==='cameraPage')ui.camera(true);
+  for(const [id,v] of Object.entries({sensitivity:50,brake:55,choke:0,volume:65})){
+   if($(current).contains($(id))){$(id).value=v;$(id).oninput()}
+  }
+  page(current);
+ };
+ const native=window.displayOptions;
+ $('restartBox').hidden=true;
+ $('restartApp').onclick=()=>native?.restart();
+ function syncInfo(){
+  $('restartBox').hidden=!native||!activeSync||activeSync===$('syncMode').value;
+  $('syncHelp').textContent=!native?'Синхронизация и полноэкранный режим доступны в приложении.':
+   $('syncMode').value==='on'?'Синхронизация ограничивает частоту кадров частотой экрана.':
+   'При отключении возможны разрывы изображения и повышенная нагрузка на видеокарту. Драйвер может ограничивать FPS.';
+ }
+ $('syncMode').disabled=$('windowMode').disabled=!native;
+ $('syncMode').oninput=async()=>{
+  syncInfo();
+  if(!native)return;
+  $('restartApp').disabled=true;
+  try{await native.set('sync',$('syncMode').value==='on')}
+  catch{$('syncHelp').textContent='Не удалось сохранить режим синхронизации.'}
+  finally{$('restartApp').disabled=false}
+ };
+ $('windowMode').oninput=()=>native?.set('fullscreen',$('windowMode').value==='full');
+ syncInfo();
+ native?.read().then(v=>{
+  activeSync=v.active?'on':'off';
+  $('syncMode').value=v.sync?'on':'off';
+  $('windowMode').value=v.fullscreen?'full':'window';
+  syncInfo();
+ });
+ return page;
+}
+
+// Keep time independent of the FPS cap. Skip only the graphics pass, carry
+// fractional frame intervals, and never replay a queue after a long stall.
+export function frameGate(){
+ let due=0,previous;
+ return (now,cap)=>{
+  if(!cap||cap!==previous){due=now;previous=cap}
+  if(now+.15<due)return false;
+  const interval=cap?1000/cap:0;
+  due=Math.max(now-interval,due)+interval;
+  if(due<=now)due=now+interval;
+  return true;
+ };
+}

@@ -1144,3 +1144,53 @@ test('Heat participants must agree on a supported Production-32 compound',()=>{
  assert.ok(!validHeat({...opts,tyres:'slick'}));
  assert.ok(!validHeat({...opts,model:'prod24',tyres:'colour'}));
 });
+
+import {frameGate,displayProfile,prefs} from './settings.js';
+import {padReader,stick} from './pad-ui.js';
+import {readPico,picoGas,picoPad} from './pico.js';
+import {posters,drawPoster} from './posters.js';
+
+test('Render cadence, fractional limits, mode switch and no backlog',()=>{
+ for(const cap of [0,30,60,75,90,120,144,165,180,240,360]){
+  const gate=frameGate();let frames=0;
+  for(let i=0;i<7200;i++)frames+=gate(i*1000/720,cap);
+  assert.ok(Math.abs(frames-(cap||720)*10)<=1,cap+' / '+frames);
+  assert.equal(gate(20000,cap),true);
+  assert.equal(gate(20000.1,cap),!cap);
+  assert.equal(gate(20000.2,0),true);
+ }
+});
+test('Custom video settings leave the base preset intact',()=>{
+ const base={scale:.8,shadow:2048,filter:4};
+ assert.deepEqual(displayProfile(base,{...prefs,renderScale:150,shadowSize:0,filterLevel:16}),{scale:1.2,shadow:0,filter:16});
+ assert.deepEqual(displayProfile(base),base);
+});
+function mock518(){
+ return {index:0,id:'pad',axes:[0,0,-1,0,1,-1],buttons:Array.from({length:32},()=>({pressed:false,value:0}))};
+}
+test('Pad menus suppress mapped throttle, held Start, reconnect and stick drift',()=>{
+ const read=padReader(),p=mock518(),step=t=>read(p,'b0',t).action;
+ step(0);p.buttons[0].value=1;assert.ok(!step(1));
+ p.buttons[9].value=1;assert.equal(step(2),'start');assert.ok(!step(3));
+ read(null,null,4);assert.ok(!step(5));assert.equal(Math.abs(stick(-.15)),0);
+ p.axes[0]=1;assert.equal(step(10),'right');assert.ok(!step(120));assert.equal(step(411),'right');
+ p.axes[0]=0;p.buttons[7].value=1;
+ assert.equal(read(p,'b7',430).zoom,0);assert.equal(read(p,'',431).zoom,1);
+});
+test('Pico recognises exactly one choke stage, distinguishes profiles and bypass',()=>{
+ const pad=mock518(),press=i=>pad.buttons[i]={pressed:true,value:1};
+ press(19);assert.equal(readPico(pad),null);press(25);
+ const p=readPico(pad);
+ assert.deepEqual(p,{speed:.5,brake:1,trim:0,step:3,turbo:false,cartridge:25});
+ assert.equal(picoGas(0,p),0);assert.equal(picoGas(1,p),1);
+ pad.axes[5]=1;press(24);
+ assert.ok(picoGas(.4,readPico(pad))<picoGas(.4,p));assert.ok(picoGas(1,readPico(pad))<1);
+ press(23);assert.equal(picoGas(1,readPico(pad)),1);
+ press(10);pad.axes[0]=1;assert.equal(picoPad(pad,true).axes[2],1);
+ press(22);assert.equal(readPico(pad),null);
+});
+test('Event banner art draws for the four documented locations',()=>{
+ const ctx=new Proxy({},{get:(target,key)=>target[key]||(()=>ctx)});
+ assert.equal(Object.keys(posters).length,4);
+ for(const [id,p] of Object.entries(posters))drawPoster(id,ctx,p.width,p.height);
+});

@@ -1,11 +1,23 @@
 const {app,BrowserWindow,Menu,ipcMain,net,dialog}=require('electron');
 app.setName('Slotcar Training');
+const fileIO=require('node:fs');
+const viewFile=require('node:path').join(app.getPath('userData'),'display.json');
+const view={sync:true,fullscreen:false};
+try{
+ const config=JSON.parse(fileIO.readFileSync(viewFile,'utf8'));
+ view.sync=config.sync!==false;view.fullscreen=config.fullscreen===true;
+}catch{/* First run or damaged settings. */}
+const activeSync=view.sync;
+if(!activeSync){
+ app.commandLine.appendSwitch('disable-frame-rate-limit');
+ app.commandLine.appendSwitch('disable-gpu-vsync');
+}
 if(!app.requestSingleInstanceLock())app.quit();
 let win;
 app.on('second-instance',()=>{if(win){win.restore();win.focus()}});
 app.whenReady().then(()=>{
  Menu.setApplicationMenu(null);
- win=new BrowserWindow({title:'Slotcar Training',width:1440,height:900,minWidth:920,minHeight:600,backgroundColor:'#101217',
+ win=new BrowserWindow({title:'Slotcar Training',width:1440,height:900,fullscreen:view.fullscreen,minWidth:920,minHeight:600,backgroundColor:'#101217',
  webPreferences:{backgroundThrottling:false,preload:require("node:path").join(__dirname,"preload.cjs"),sandbox:true,contextIsolation:true,nodeIntegration:false}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',e=>e.preventDefault());
@@ -35,6 +47,22 @@ let busy=false,offer=null;
 function trusted(event){
  return win&&!win.isDestroyed()&&event.sender===win.webContents&&event.senderFrame===win.webContents.mainFrame;
 }
+ipcMain.handle('display:read',event=>{
+ if(trusted(event))return {...view,active:activeSync};
+});
+ipcMain.handle('display:set',(event,name,value)=>{
+ if(!trusted(event)||!['sync','fullscreen'].includes(name)||typeof value!=='boolean')return;
+ fileIO.writeFileSync(viewFile,JSON.stringify({...view,[name]:value}));
+ view[name]=value;
+ if(name==='fullscreen')win.setFullScreen(value);
+});
+ipcMain.on('display:restart',event=>{
+ if(!trusted(event)||busy||activeSync===view.sync)return;
+ app.relaunch();app.quit();
+});
+ipcMain.on('trainer:paste-invite',event=>{
+ if(trusted(event)&&win.isFocused())win.webContents.paste();
+});
 ipcMain.handle('trainer:releases',async event=>{
  if(!trusted(event)||busy)return false;
  await require('electron').shell.openExternal('https://github.com/pufuna/slotcar/releases/latest');

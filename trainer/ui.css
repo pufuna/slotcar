@@ -97,7 +97,7 @@ select{font:inherit;background:#262b35;border:var(--line);padding:9px;color:whit
 #manualUpdate{width:100%}
 #updateAction{width:100%;background:#df382a;color:#fff}
 #download{width:100%;accent-color:var(--red);margin-bottom:20px}
-@media(max-width:1360px){#updates span{display:none}}
+@media(max-width:1500px){#updates span{display:none}}
 @media(max-width:1020px){header{gap:9px}#location{max-width:155px}#location small{display:none}#pad,#updates{padding:0 7px}.brand{font-size:18px}}
 body{display:block;--top:clamp(62px,8vh,80px)}
 header{height:var(--top);gap:1.4vw;background:#101217f5}
@@ -187,7 +187,7 @@ footer{height:84px}
 #fps{position:absolute;top:10px;right:12px;background:#090e17cf;color:#cef4de;padding:5px 9px;border-radius:6px;pointer-events:none;font:600 13px Barlow}
 #garage #chassis{border-left:var(--line);gap:7px}
 #garage #chassis[aria-pressed=true]{background:#943629}
-@media(max-width:1490px){#display span{display:none}#display{padding:0 9px}}
+@media(max-width:1180px){#display span{display:none}#display{padding:0 9px}}
 @media(max-width:1130px){#display,#updates{margin-left:-4px}#garage button{padding:0 11px}}
 
 @media(max-width:980px){#garage button{padding:0 7px;font-size:12px}}
@@ -217,3 +217,68 @@ footer{height:84px}
 @media(max-width:1220px){#garage button{padding:0 10px;gap:6px}}
 @media(max-width:1010px){#garage button{font-size:12px;padding:0 8px}}
 main:has(#brush[aria-pressed=true], #gears[aria-pressed=true]) #rotate{display:none}
+/* A glyph's baseline varies across Windows fallback fonts. */
+button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;height:13px;flex:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;align-self:center}
+#className{white-space:nowrap;line-height:1.2}
+.padFocus,#nickname.padFocus{outline:2px solid #70dcff;outline-offset:2px;box-shadow:0 0 0 4px #186cb477;scroll-margin:10px}
+#padHelp,#padRotate,.gamepad #help,.gamepad #rotate{display:none}
+.gamepad:not(.driving) main:has(#garage[hidden]) #padHelp,.gamepad:not(.driving) main:has(#garage:not([hidden])) #padRotate{display:flex}
+#padRotate{bottom:auto;top:calc(2.6vh + 58px);background:#0d1016d9;padding:5px 12px}
+#padMenus{accent-color:var(--red)}
+#nameKeys{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:12px 0}
+#room #nameKeys button{padding:0;height:32px;font-size:13px}
+#reply.padFocus{cursor:text}
+@media(max-height:700px){.gamepad:not(.driving) main:has(#garage:not([hidden])) #padRotate{display:none}}
+
+/* Settings use the same keyboard and controller focus ring as the garage. */
+#modal:has(#settings:not([hidden])){width:min(920px,94vw);padding:0;background:#14181f;border:1px solid #444953;box-shadow:0 28px 100px #0009;overflow:hidden}
+#settings{display:grid;grid-template-columns:clamp(182px,22vw,226px) 1fr;grid-template-rows:minmax(0,1fr) 68px;height:min(702px,89vh);font-size:14px}
+#settings aside{grid-row:1/3;display:flex;flex-direction:column;background:#0d1016;border-right:var(--line);padding:26px 13px 20px;gap:18px;overflow:auto}
+#settings aside>small{font-size:11px;letter-spacing:.16em;margin:4px 13px 7px;color:#89939f}
+#tabs{display:grid;gap:6px}
+#tabs button{border:0;background:none;justify-content:start;padding:0 14px;min-height:44px;font-weight:750}
+#tabs button:hover{background:#1b212a}
+#tabs button[aria-pressed=true]{background:#2c303a;box-shadow:inset 3px 0 var(--red);color:white}
+#tabs button[aria-pressed=true]:after{content:'›';font-size:20px;margin-left:auto;color:var(--red)}
+.edition{margin:auto 14px 0;font:italic 900 17px Barlow;color:#dee2eb}
+.edition b{color:#ff5346}.edition small{margin-top:5px;font:700 11px Manrope}
+#settingsPage{padding:27px 38px;overflow-y:auto;scrollbar-color:#555c68 transparent;scrollbar-gutter:stable;scroll-padding:14px}
+#settingsPage h2{font-size:24px;letter-spacing:-.03em;margin:0 0 17px}
+#settingsPage h3{margin:21px 0 7px;font-size:12px;letter-spacing:.1em;color:#96a1b0;text-transform:uppercase}
+#settingsPage label{gap:12px;margin:0;min-height:49px;border-bottom:1px solid #ffffff0f;color:#e3e7ed}
+#settingsPage input[type=range]{width:38%;margin-left:auto}
+#settingsPage select{margin-left:auto;max-width:51%;border:var(--line);border-radius:7px;background:#232933;padding:6px 11px;font:inherit;color:#f5f7fb}
+#settingsPage #devices{width:100%;max-width:100%}
+#settingsPage input[type=checkbox]{order:2;appearance:none;width:36px;height:20px;flex-shrink:0;border-radius:20px;background:#434b58;padding:3px;cursor:pointer;margin:0 0 0 auto}
+#settingsPage input[type=checkbox]:checked{background:#f14535}
+#settingsPage input[type=checkbox]:before{display:block;content:'';background:white;width:14px;height:14px;border-radius:50%}
+#settingsPage input[type=checkbox]:checked:before{transform:translateX(16px)}
+#settingsPage output{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;min-width:50px}
+#settingsPage .note,#resolution,#padNote{font-size:12px;color:#a6afbe;margin:9px 0 10px}
+#settingsPage #resolution{color:#80daba}
+#settingsPage #quality{grid-template-columns:repeat(4,1fr);gap:7px}
+#settingsPage #quality button{min-width:0;padding:13px 10px;justify-content:start;gap:4px}
+#settingsPage #quality small{font-size:11px;white-space:normal;margin:0}
+#prefsFoot{border-top:var(--line);display:flex;gap:12px;padding:12px 30px;align-items:center;background:#191e26}
+#prefsFoot span{font-size:11px;color:#a6afbe;margin-right:auto}
+#prefsFoot button{font-size:13px;padding:0 20px;white-space:nowrap}
+#prefsFoot #graphicsDone{background:var(--red);color:white}
+#modal:has(#settings:not([hidden])) #close{z-index:3;top:17px;right:17px;padding:0;width:36px;background:#242a33;border-radius:50%}
+#restartBox,#picoStatus{margin:12px 0;background:#28333b;padding:12px 15px;border-radius:8px;font-size:12px;color:#a1e6d3}
+#restartBox{display:flex;align-items:center;gap:12px}
+#picoStatus p{margin:7px 0}
+#picoStatus small{font-size:12px;text-transform:none;letter-spacing:0}
+.noTips .hint,.noMiniMap #map,.noMarker #target{display:none!important}
+.driving footer{opacity:var(--hudAlpha,1)}
+.driving[data-dash=compact] #dash>div:nth-child(2),.driving[data-dash=compact] #dash>div:nth-child(4),.driving[data-dash=compact] #dash>div:nth-child(6){display:none}
+.driving[data-dash=none] footer:not(:hover){opacity:0}
+@media(max-height:650px){#settings aside{gap:6px;padding-block:12px}#tabs button{min-height:38px}#settingsPage{padding:18px 30px}}
+#prefsFoot #graphicsDone{width:auto}
+#settingsPage #fpsToggle{width:36px;height:20px}
+#settingsPage section:not([hidden]){display:block}
+#prefsFoot button:disabled{opacity:.42;cursor:default}
+#display span{white-space:nowrap}
+
+#padTabs,.gamepad #saveInfo{display:none}
+.gamepad #padTabs{display:block;color:#f1f3f5}
+#fps{z-index:4}

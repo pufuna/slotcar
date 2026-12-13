@@ -3,13 +3,14 @@ export function readChannel(pad,channel){
  const n=Number(channel.slice(1));
  return channel[0]==='a'?pad.axes[n]:pad.buttons[n]?.value;
 }
-export function normalize(raw,zero,peak){
+export function normalize(raw,zero,peak,dead=.025){
  if(![raw,zero,peak].every(Number.isFinite)||Math.abs(peak-zero)<.1)return 0;
  const ratio=(raw-zero)/(peak-zero);
- return Math.max(0,Math.min(1,(ratio-.025)/.965));
+ return Math.max(0,Math.min(1,(ratio-dead)/(.99-dead)));
 }
 
-export function joystick(disconnected){
+import {readPico} from './pico.js';
+export function joystick(disconnected,menus=()=>{},zone=()=>.025){
  const el=id=>document.getElementById(id);
  const devices=el('devices'),channels=el('channels'),note=el('padNote');
  let list='',active,calibration={},wasConnected=false,selected=localStorage.padID;
@@ -22,11 +23,14 @@ export function joystick(disconnected){
   active=pad;
   el('padMapping').hidden=!pad;
   if(!pad)return;
+  const pico=readPico(pad)||pad.id.includes('Slotcar Pico');
+  const preference=localStorage.getItem('menus:'+key());
+  el('padMenus').checked=preference===null?!!pico||pad.mapping==='standard':preference==='true';
   channels.replaceChildren();
   pad.axes.forEach((v,i)=>channels.add(new Option('Ось '+(i+1),'a'+i)));
   pad.buttons.forEach((v,i)=>channels.add(new Option(pad.mapping==='standard'&&i===7?'Правый курок · RT / R2':'Кнопка '+(i+1),'b'+i)));
   const saved=localStorage.getItem('pad:'+key());
-  calibration=saved?JSON.parse(saved):pad.mapping==='standard'&&pad.buttons.length>7?
+  calibration=saved?JSON.parse(saved):pico?{channel:'a2'}:pad.mapping==='standard'&&pad.buttons.length>7?
    {channel:'b7',zero:0,peak:1}:{channel:channels.value};
   channels.value=calibration.channel;
   status();
@@ -35,6 +39,9 @@ export function joystick(disconnected){
   calibration={channel:channels.value};
   if(channels.value[0]==='b')Object.assign(calibration,{zero:0,peak:1});
   localStorage.setItem('pad:'+key(),JSON.stringify(calibration));status();
+ };
+ el('padMenus').onchange=()=>{
+  if(active)localStorage.setItem('menus:'+key(),String(el('padMenus').checked));
  };
  const raw=()=>readChannel(active,channels.value);
  el('padZero').onclick=()=>{
@@ -50,7 +57,7 @@ export function joystick(disconnected){
   const pad=navigator.getGamepads()[Number(devices.value)];
   if(pad){localStorage.padID=selected=pad.id;bind(pad)}
  };
- return ()=>{
+ return (now,delta)=>{
   const pads=Array.from(navigator.getGamepads?.()||[]).filter(p=>p?.connected);
   const descriptor=JSON.stringify(pads.map(p=>[p.index,p.id]));
   if(descriptor!==list){
@@ -63,13 +70,19 @@ export function joystick(disconnected){
    if(pad)devices.value=String(pad.index);
    if(!current)bind(pad);
   }
-  if(!active)return 0;
+  if(!active){menus(null,null,now,delta,null);return 0}
   active=pads.find(p=>p.index===active.index);
-  const value=raw(),gas=normalize(value,calibration.zero,calibration.peak);
+  const pico=readPico(active);
+  const value=raw(),gas=normalize(value,calibration.zero,calibration.peak,zone());
+  el('picoStatus').hidden=!pico;
+  if(pico&&el('modal').open){
+   el('picoValues').textContent='Скорость '+Math.round(pico.speed*100)+'% · Тормоз '+Math.round(pico.brake*100)+'% · Чок '+Math.round(pico.trim*100)+'% · Ступень '+pico.step+' · '+pico.cartridge+' Ом · Турбо '+(pico.turbo?'вкл.':'выкл.');
+  }
   if(el('modal').open){
    el('padRaw').textContent=(value??0).toFixed(2);
    el('padGas').value=gas;el('padPct').textContent=Math.round(100*gas)+'%';
   }
+  menus(el('padMenus').checked?active:null,channels.value,now,delta,pico);
   return gas;
  };
 }

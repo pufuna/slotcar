@@ -8,14 +8,14 @@
 <header>
 <div class="brand"><svg viewBox="0 0 42 32"><path fill="currentColor" d="M0 30 13 2h7L7 30zm11 0L24 2h7L18 30zm11 0L35 2h7L29 30z"/></svg>SLOT<span>CAR</span></div>
 <div class="divider"></div>
-<button id="location" title="Выбрать трассу"><span><b id="venueName"></b><small id="venueDetails"></small></span>⌄</button>
-<nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span>⌄</button></nav>
+<button id="location" title="Выбрать трассу"><span><b id="venueName"></b><small id="venueDetails"></small></span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button>
+<nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></nav>
 <button id="pad" title="Настройки управления"><svg viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 5 5 11 0 4-3 5-7 0H9c-4 5-7 4-7 0C3 10 4 5 7 5ZM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg><span>Пульт</span></button>
-<button id="display" title="Графика" aria-label="Графика"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-5 0h10M6 14l4-4 3 3 4-5 2 3"/></svg><span>Графика</span></button>
+<button id="display" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-5 0h10M6 14l4-4 3 3 4-5 2 3"/></svg><span>Настройки</span></button>
 <button id="updates" title="Проверить обновления" aria-label="Обновления"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg><span>Обновления</span></button>
 </header>
 <main><canvas id="screen"></canvas>
-<div class="info"><span class="dot"></span>Тренировка<span id="separator">/</span><button id="laneButton"><i></i><span>Дорожка 5</span>⌄</button></div>
+<div class="info"><span class="dot"></span>Тренировка<span id="separator">/</span><button id="laneButton"><i></i><span>Дорожка 5</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></div>
 <button id="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/></svg>С друзьями</button>
 <button id="raceBar" hidden title="Комната · Esc"></button>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
@@ -33,6 +33,8 @@
 </div>
 </div><output id="fps" hidden></output><div id="target"></div>
 <div id="message" hidden></div>
+<div id="padHelp" class="hint"><kbd>✚</kbd> Меню <kbd>A</kbd> Выбор <kbd>X</kbd> Модель <kbd>Y</kbd> Камера <kbd>☰</kbd> Старт</div>
+<div id="padRotate" class="hint">Правый стик — поворот · LT / RT — масштаб · LB / RB — класс · View — проезд · B — назад</div>
 <div class="hint" id="rotate" hidden>Мышь — поворот · Колесо — масштаб <kbd>Пробел</kbd> Проезд или пауза <kbd>Esc</kbd> Назад</div><div class="hint" id="help"><kbd>Пробел</kbd> Газ <span id="zoomHelp"><kbd>Колесо</kbd> Масштаб</span> <kbd>C</kbd> Камера <kbd>Esc</kbd> Пауза <kbd>R</kbd> Заново</div></main>
 <footer>
 <div id="dash">
@@ -52,6 +54,7 @@
  <div id="netIntro">
   <p>Выбери трассу, класс и дорожку до создания комнаты. Остальные пилоты получат свободные дорожки при входе.</p>
   <label>Твой ник <input id="nickname" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="До 16 символов" title="Буквы, цифры, пробел, точка, дефис и подчёркивание"></label>
+  <div id="nameKeys" hidden aria-label="Ввод ника"></div>
   <label>Формат <select id="raceLength"><option value="0">Тренировка</option><option value="5">5 кругов</option><option value="10" selected>10 кругов</option><option value="20">20 кругов</option></select></label>
   <label><input id="internet" type="checkbox" checked> Через интернет · поиск адреса через Google STUN</label>
   <p>В одной локальной сети сними галочку у обоих игроков. Коды содержат сетевые адреса. Передавай их только друзьям.</p>
@@ -76,13 +79,62 @@
 <div class="surfaceRow"><b>Накат <output id="coatValue"></output></b><button id="cleanLane"></button></div>
 <p class="surfaceNote">Шины оставляют резину на полотне. На накатанных участках сцепление растёт до +4%. Накат сохраняется до закрытия игры.</p>
 </section>
+<div id="settings" hidden>
+<aside><small>ПАРАМЕТРЫ</small>
+<div id="tabs">
+<button data-page="graphics">Графика</button>
+<button data-page="sound">Звук</button>
+<button data-page="controls">Управление</button>
+<button data-page="devicesPage">Устройства</button>
+<button data-page="cameraPage">Камера</button>
+<button data-page="interfacePage">Интерфейс</button>
+</div><div class="edition">SLOTCAR <b>TRAINING</b><small id="buildID"></small></div></aside>
+<div id="settingsPage">
 <section id="graphics" hidden>
 <h2>Графика</h2>
 <div id="quality" role="group" aria-label="Качество графики"></div>
 <p id="resolution" aria-live="polite"></p>
-<label><input id="fpsToggle" type="checkbox">Показывать FPS во время движения</label>
-<p>Настройки сохраняются сразу. Если в поворотах картинка дёргается, выберите уровень ниже.</p>
-<button id="graphicsDone" class="primary">Готово</button>
+<h3>Экран</h3>
+<label>Режим окна<select id="windowMode"><option value="window">Оконный</option><option value="full">На весь экран</option></select></label>
+<label>Вертикальная синхронизация<select id="syncMode"><option value="on">Включена</option><option value="off">Выключена</option></select></label>
+<div id="restartBox" hidden><span>Изменение вступит в силу после перезапуска. Текущий заезд завершится.</span><button id="restartApp">Перезапустить</button></div>
+<label>Ограничение FPS<select id="frameCap"><option value="0">Без лимита</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="75">75 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="144">144 FPS</option><option value="165">165 FPS</option><option value="180">180 FPS</option><option value="240">240 FPS</option><option value="360">360 FPS</option></select></label>
+<p class="note" id="syncHelp"></p>
+<label><input id="fpsToggle" type="checkbox">Счётчик FPS в движении</label>
+<label><input id="showFrameTime" type="checkbox">Среднее время кадра рядом с FPS</label>
+<h3>Качество изображения</h3>
+<label>Масштаб рендера<input id="renderScale" type="range" min="60" max="150" step="5"><output></output></label>
+<label>Тени<select id="shadowSize"><option value="-1">По профилю</option><option value="0">Выключены</option><option>1024</option><option>2048</option><option>4096</option></select></label>
+<label>Фильтрация текстур<select id="filterLevel"><option value="0">По профилю</option><option value="1">1×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
+<label><input type="checkbox" id="lens">Размытие фона при осмотре</label>
+<label><input type="checkbox" id="mirrors">Отражения модели на трассе при осмотре</label>
+<p class="note">Оптика доступна на высоком и ультра. Итоговое разрешение зависит от профиля и видеокарты.</p>
+</section>
+<section id="sound" hidden><h2>Звук</h2><label>Громкость <input id="volume" type="range" min="0" max="100" value="65"><output id="vol">65%</output></label>
+
+<label>Мотор и шестерни<input type="range" id="motorGain"><output></output></label>
+<label>Шины и направляющая<input type="range" id="roadGain"><output></output></label>
+<label>Сходы и стыки<input type="range" id="impacts"><output></output></label>
+<label>Отражения звука в зале<input type="range" id="reverb"><output></output></label>
+<label>Ширина стереобазы<input type="range" id="widthStereo"><output></output></label>
+<label><input type="checkbox" id="muteBackground">Без звука в фоне</label>
+</section>
+<section id="cameraPage" hidden><h2>Камера</h2>
+<label>Вид<select id="cameraMode"><option value="pilot">С места пилота</option><option value="all">Вся трасса</option></select></label>
+<label>Масштаб пилота<input type="range" id="pilotScale" min="80" max="210"><output></output></label>
+<label>Высота глаз над трассой<input type="range" id="eyeHeight" min="78" max="132"><output></output></label>
+<label>Скорость слежения<input type="range" id="followRate" min="50" max="160"><output></output></label>
+<label>Упреждение в поворотах<input type="range" id="anticipate"><output></output></label>
+<label>Скорость осмотра стиком<input type="range" id="orbitRate" min="30" max="200"><output></output></label>
+<label><input id="invertY" type="checkbox">Инвертировать вертикаль стика</label>
+</section>
+<section id="interfacePage" hidden><h2>Интерфейс</h2>
+<label><input id="miniMap" type="checkbox">Схема трассы в режиме пилота</label>
+<label><input id="marker" type="checkbox">Стрелка над моделью</label>
+<label><input id="helpKeys" type="checkbox">Подсказки управления</label>
+<label>Панель заезда<select id="dashStyle"><option value="full">Полная</option><option value="compact">Компактная</option><option value="none">Скрыта</option></select></label>
+<label>Прозрачность панели<input type="range" id="dashTransparency" max="70"><output></output></label>
+<p class="note">Когда панель скрыта, нажмите Esc, Menu или щёлкните по кнопке паузы при наведении на нижний край окна.</p>
 </section>
 <section id="controls"><h2>Управление</h2>
 <p>Удерживайте пробел или левую кнопку мыши на трассе для разгона. Отпустите для торможения. На геймпаде используйте правый курок.</p>
@@ -90,18 +142,27 @@
 <p class="note">Отклик курка. 0% — мягче, 50% — без коррекции, 100% — резче. На полном газу разницы нет.</p>
 <label>Ступень чока <input id="choke" type="range" min="0" max="6" value="0"><output id="cl">0</output></label>
 <label>Тормоз <input id="brake" type="range" min="0" max="100" value="55"><output id="bl">55%</output></label>
-<label>Громкость <input id="volume" type="range" min="0" max="100" value="65"><output id="vol">65%</output></label>
+<label><input id="gasResume" type="checkbox">Начинать и продолжать заезд курком</label>
+<label>Мёртвая зона газа<input type="range" id="deadZone" min="0" max="15" step="0.5"><output></output></label>
+<p class="note">Калибровка газа и выбор оси находятся в разделе «Устройства».</p>
+</section>
+<section id="devicesPage" hidden><h2>Устройства</h2>
 <h3>Джойстик и геймпад</h3>
 <p id="noPad">Подключите устройство и нажмите на нём кнопку.</p>
 <select hidden id="devices" aria-label="Устройство"></select>
 <div id="padMapping" hidden>
 <label>Газ <select id="channels" aria-label="Ось или кнопка газа"></select><output id="padRaw">0.00</output></label>
 <div class="buttons"><button id="padZero">Ноль</button><button id="padPeak">Максимум</button><progress id="padGas" value="0" max="1"></progress><output id="padPct">0%</output></div>
-<p id="padNote"></p></div>
+<p id="padNote"></p><div id="picoStatus" hidden><b>Slotcar Pico</b><p id="picoValues"></p><small>Регуляторы пульта действуют вместо экранных настроек скорости, чока и тормоза.</small></div>
+<label><input id="padMenus" type="checkbox">Управлять меню с геймпада</label>
+<p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. До старта LB открывает трассы, RB — дорожки, View — пульт.</p>
+<p class="note">В осмотре правый стик вращает модель, LT и RT меняют масштаб. LB / RB — класс, нажатие стиков — шасси и вид сзади. View запускает проезд. Раскладка Xbox, для нестандартных устройств кнопки могут отличаться.</p></div>
 <h3>Адаптер USB · VSC</h3>
-<p>VSC принимает управление после записи ноля и максимума при наличии сигнала. Пульт напрямую к USB не подключайте.</p>
+<p>VSC принимает управление после записи ноля и максимума при наличии сигнала. К USB подключайте только адаптер или цифровой пульт.</p>
 <button id="serial">Выбрать COM-порт</button>
 <p id="connection"></p>
 <div id="cal" hidden><div>Сигнал <b id="raw">—</b></div><div class="buttons"><button id="idle">Записать ноль</button><button id="peak">Записать максимум</button></div></div>
-<button id="done">Готово</button></section>
+</section></div>
+<div id="prefsFoot"><span id="saveInfo">Изменения сохраняются сразу</span><span id="padTabs">LB / RB · Разделы　 B · Назад</span><button id="defaults">Сбросить раздел</button><button id="graphicsDone" class="primary">Готово</button></div>
+</div>
 </dialog><script src="scene.min.js"></script></body></html>

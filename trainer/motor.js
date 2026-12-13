@@ -51,15 +51,20 @@ export function audioGraph(c){
  const shaft=voice('triangle'),whine=voice('sine'),pair=voice('sine'),gear=voice('sine');
  const scrub=voice('bandpass',2.4),caseRing=voice('bandpass',6);
  const air=voice('bandpass',1.25),mesh=voice('bandpass',4),rail=voice('bandpass',1.65);
+ let mixEffects;
  let hits=0,wasOut=false,joint=null,lastClick=-1;
  function click(t,strength,pitch){
+  strength*=((mixEffects??100)/100);if(!strength)return;
   const burst=c.createBufferSource(),amp=c.createGain(),filter=c.createBiquadFilter();
   burst.buffer=noise;filter.type='bandpass';filter.frequency.value=pitch;filter.Q.value=1.5;
   amp.gain.setValueAtTime(strength,t);amp.gain.exponentialRampToValueAtTime(.0001,t+.065);
   burst.connect(filter).connect(amp).connect(pan);
   burst.start(t,.1,.07);
  }
- return function update(game,running,gas,volume,t=c.currentTime){
+ return function update(game,running,gas,volume,t=c.currentTime,mix={}){
+  const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
+  wet.gain.setTargetAtTime(.29*(mix.reverb??100)/100,t,.022);
+  mixEffects=mix.impacts;
   master.gain.setTargetAtTime(volume,t,.015);
   if(!running){
    bus.gain.setTargetAtTime(0,t,.009);joint=null;wasOut=!!game.out;return;
@@ -83,17 +88,17 @@ export function audioGraph(c){
   // Tooth contact, three commutations per rotor turn and broad chassis
   // resonance. The sliding tyre continues to scrub after loss of power.
   const slip=Math.min(1,Math.abs(game.drift)*6+Math.abs(roll-v)*.5+(game.out?.6:0));
-  scrub(1050+90*v,.31*hiss*slip,t);
-  caseRing(2850+Math.min(2600,1.5*f),.22*hiss*brightness*(.42+.58*load),t);
-  shaft(f,.034*load,t);whine(1.998*f,.03*load,t);
-  pair(3*f,.047*load*brightness,t);
-  gear(tooth*f,.017*load*brightness*Math.min(1,10500/(tooth*f)),t);
-  mesh(3.1*f+310,.29*load*brush,t);
-  air(1750+v*310,.26*hiss*brush,t);
-  rail(370+v*80,.27*hiss,t);
+  scrub(1050+90*v,.31*hiss*slip*road,t);
+  caseRing(2850+Math.min(2600,1.5*f),.22*hiss*brightness*(.42+.58*load)*motor,t);
+  shaft(f,.034*load*motor,t);whine(1.998*f,.03*load*motor,t);
+  pair(3*f,.047*load*brightness*motor,t);
+  gear(tooth*f,.017*load*brightness*motor*Math.min(1,10500/(tooth*f)),t);
+  mesh(3.1*f+310,.29*load*brush*motor,t);
+  air(1750+v*310,.26*hiss*brush*road,t);
+  rail(370+v*80,.27*hiss*road,t);
   damp.frequency.setTargetAtTime(11600/(1+distance*.21),t,.02);
   bus.gain.setTargetAtTime(level,t,.014);
-  pan.pan.setTargetAtTime(balance,t,.022);
+  pan.pan.setTargetAtTime(balance*(mix.widthStereo??100)/100,t,.022);
  };
 }
 export function motor(){
@@ -106,9 +111,9 @@ export function motor(){
   if(context.state==='suspended')context.resume().catch(()=>{});
  }
  for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
- return (game,running,gas,volume)=>{
+ return (game,running,gas,volume,mix)=>{
   if(running&&!active)unlock();
-  if(update&&(running||active))update(game,running,gas,volume);
+  if(update&&(running||active))update(game,running,gas,volume,undefined,mix);
   active=running;
  };
 }

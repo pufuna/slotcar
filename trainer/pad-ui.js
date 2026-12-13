@@ -1,0 +1,191 @@
+// Web Gamepad standard mapping. Copy values because Chromium can reuse pad objects.
+export function stick(value=0){
+ const n=Math.max(0,Math.abs(value)-.18)/.82;
+ return Math.sign(value)*Math.min(1,n*n);
+}
+export function padReader(){
+ let device,previous=[],held='',repeat=0;
+ return (pad,channel,now)=>{
+  const id=pad&&[pad.index,pad.id].join(':');
+  const buttons=pad?.buttons.map((b,i)=>channel==='b'+i?0:b.value)||[];
+  const axes=pad?.axes.map((a,i)=>channel==='a'+i?0:a)||[];
+  const pressed=i=>buttons[i]>.55;
+  const horizontal=pressed(15)?1:pressed(14)?-1:axes[0]||0;
+  const vertical=pressed(13)?1:pressed(12)?-1:axes[1]||0;
+  const direction=Math.max(Math.abs(horizontal),Math.abs(vertical))<.56?'':Math.abs(horizontal)>Math.abs(vertical)?
+   (horizontal>0?'right':'left'):(vertical>0?'down':'up');
+  const edge=i=>pressed(i)&&!(previous[i]>.55);
+  const keys=['accept','back','inspect','camera','prev','next','','','view','start','chassis','rear'];
+  let action=keys.find((key,i)=>key&&edge(i));
+  if(device!==id){
+   // Require a release after focus, reconnect or switching devices.
+   action='';held=direction;repeat=Infinity;
+  }else if(direction!==held||now>=repeat){
+   if(direction&&!action)action=direction;
+   repeat=now+(direction===held?115:380);
+   held=direction;
+  }
+  previous=buttons;device=id;
+  return {action,x:stick(axes[2]),y:stick(axes[3]),zoom:stick((buttons[7]||0)-(buttons[6]||0))};
+ };
+}
+
+const $=id=>document.getElementById(id);
+const available=el=>el&&!el.disabled&&el.getClientRects().length;
+const dialog=()=>document.querySelector('dialog[open]');
+const editing=el=>el.matches('select,input[type=range]');
+const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
+function initial(root){
+ if(root===$('modal')&&!$('settings').hidden){
+  const page=$('settingsPage').querySelector('section:not([hidden])');
+  return page.querySelector('[aria-pressed=true]')||items(page)[0]||$('graphicsDone');
+ }
+ if(root===$('modal'))return root.querySelector('section:not([hidden]) [aria-pressed=true]')||items(root).find(el=>el.id!=='close');
+ if(root===$('room'))return available($('backRace'))?$('backRace'):items(root)[0];
+ if(!$('garage').hidden)return $('garage').querySelector('[aria-pressed=true]');
+ return $('run');
+}
+function navigate(root,from,dir){
+ const rows=[],footer=[];
+ for(const el of items(root)){
+  if(el.id==='close'||el.id==='pause'||el.closest('#tabs'))continue;
+  const box=el.getBoundingClientRect();
+  const x=box.left+box.width/2,y=box.top+box.height/2;
+  if(el.closest('#prefsFoot')){
+   footer.push({el,x});
+   continue;
+  }
+  let row=rows.find(r=>Math.abs(r.y-y)<14);
+  if(!row){row={y,cells:[]};rows.push(row)}
+  row.cells.push({el,x});
+ }
+ rows.sort((a,b)=>a.y-b.y);
+ if(footer.length)rows.push({cells:footer});
+ const i=rows.findIndex(r=>r.cells.some(c=>c.el===from));
+ if(i<0)return initial(root);
+ const cells=rows[i].cells.sort((a,b)=>a.x-b.x);
+ const j=cells.findIndex(c=>c.el===from);
+ if(dir==='left'||dir==='right')return cells[(j+(dir==='left'?-1:1)+cells.length)%cells.length].el;
+ const dest=rows[(i+(dir==='up'?-1:1)+rows.length)%rows.length].cells;
+ return dest.sort((a,b)=>Math.abs(a.x-cells[j].x)-Math.abs(b.x-cells[j].x))[0].el;
+}
+function adjust(el,sign){
+ if(el.tagName==='SELECT'){
+  const i=el.selectedIndex+sign;
+  if(i>=0&&i<el.options.length){el.selectedIndex=i;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))}
+ }else{
+  el.stepUp(sign*(el.id==='previewPosition'?5:1));
+  el.dispatchEvent(new Event('input'));
+ }
+}
+function nameKeys(){
+ const board=$('nameKeys');
+ let latin=false;
+ function fill(){
+  board.replaceChildren();
+  const add=(name,action)=>{
+   const key=document.createElement('button');
+   key.textContent=name;key.onclick=action;board.append(key);
+  };
+  for(const letter of '1234567890'+(latin?'ABCDEFGHIJKLMNOPQRSTUVWXYZ_.-':'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ_.-')){
+   add(letter,()=>{if($('nickname').value.length<16)$('nickname').value+=letter});
+  }
+  add(latin?'РУС':'ABC',()=>{latin=!latin;fill()});
+  add('⌫',()=>{$('nickname').value=$('nickname').value.slice(0,-1)});
+  add('␣',()=>{if($('nickname').value.length<16)$('nickname').value+=' '});
+  add('✓',()=>{board.hidden=true});
+ }
+ fill();board.hidden=false;
+}
+export function padUI(ui){
+ const read=padReader();
+ let focus,using=false,present=false;
+ function mark(el){
+  focus?.classList.remove('padFocus');
+  focus=available(el)?el:null;
+  if(!focus)return;
+  focus.classList.add('padFocus');
+  focus.focus({preventScroll:true});
+  if(dialog())focus.scrollIntoView({block:'nearest'});
+ }
+ function hints(on){
+  if(using===on)return;
+  using=on;
+  document.body.classList.toggle('gamepad',on);
+  if(!on)mark(null);
+ }
+ for(const event of ['pointerdown','keydown','blur'])window.addEventListener(event,()=>hints(false));
+ $('room').addEventListener('close',()=>{$('nameKeys').hidden=true});
+ function activate(el){
+  if(el===$('nickname')){
+   nameKeys();mark($('nameKeys').children[10]);return;
+  }
+  if(el===$('reply')){
+   el.focus();el.select();window.trainerPaste?.();return;
+  }
+  if(editing(el))return;
+  el.click();
+  const root=dialog()||document;
+  if(ui.running()&&!dialog())mark(null);
+  else if(el.closest('#nameKeys')&&$('nameKeys').hidden)mark($('nickname'));
+  else if(!available(el)||!root.contains(el))mark(initial(root));
+  else mark(el);
+ }
+ return (pad,channel,now,delta)=>{
+  const ready=!!pad&&document.hasFocus();
+  if(present&&!ready)hints(false);
+  present=ready;
+  const {action,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
+  if(!ready)return;
+  const menu=dialog(),inspecting=ui.inspect();
+  if(!menu){
+   if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
+   else if(!inspecting&&y)ui.zoom(-y,delta);
+  }
+  if(!action)return;
+  hints(true);
+  if(menu){
+   if(menu===$('modal')&&!$('settings').hidden&&(action==='prev'||action==='next')){
+    const tabs=[...$('tabs').children],index=tabs.findIndex(t=>t.ariaPressed==='true');
+    tabs[(index+(action==='next'?1:-1)+tabs.length)%tabs.length].click();
+    mark(initial(menu));return;
+   }
+   if(action==='back'){
+    if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark($('nickname'));return}
+    if(menu===$('modal'))menu.close();
+    else if(available($('backRace')))$('backRace').click();
+    else if(available($('netIntro')))$('leave').click();
+    else {mark($('leave'));return}
+    mark(ui.running()?null:initial(document));return;
+   }
+   if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
+  }else{
+   if(action==='start'||(action==='back'&&ui.running())){
+    ui.pause();mark(ui.running()?null:$('run'));return;
+   }
+   if(action==='camera'){ui.camera();mark(null);return}
+   if(ui.running())return;
+   if(action==='inspect'||(action==='back'&&inspecting)){
+    $('inspect').click();mark(initial(document));return;
+   }
+   if(action==='back'){mark($('run'));return}
+   if(inspecting){
+    if(action==='view'){if(available($('previewPlay')))$('previewPlay').click();return}
+    if(action==='chassis'||action==='rear'){activate($(action==='rear'?'rearView':'chassis'));return}
+    if(action==='prev'||action==='next'){
+     const list=[...$('garage').querySelectorAll('[data-model]')],i=list.indexOf(initial(document));
+     activate(list[(i+(action==='next'?1:-1)+list.length)%list.length]);return;
+    }
+   }else if(['prev','next','view'].includes(action)){
+    activate($(action==='prev'?'location':action==='next'?'laneButton':'pad'));return;
+   }
+  }
+  const root=menu||document;
+  if(!available(focus)||focus.closest('dialog')!==menu)mark(initial(root));
+  if(!focus)return;
+  if(action==='accept'||action==='start'){activate(focus);return}
+  if(!['left','right','up','down'].includes(action))return;
+  if(editing(focus)&&(action==='left'||action==='right'))adjust(focus,action==='left'?-1:1);
+  else mark(navigate(root,focus,action));
+ };
+}
