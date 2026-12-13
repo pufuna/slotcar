@@ -73,7 +73,11 @@ export function coast(session,dt){
   if(!b.rest){
    const slot=session.track.pose(session.s);
    const distance=Math.hypot(slot.p[0]-b.x,slot.p[2]-b.z);
-   b.rest={...b,slot,duration:Math.min(.52,.19+.15*distance)};
+   // Smoothstep peaks at 1.5 times the mean speed. Start the return
+   // earlier after a long slide so the model travels at most 8 m/s.
+   const normal=Math.min(.52,.19+.15*distance);
+   const duration=Math.min(session.out,Math.max(normal,1.5*distance/8));
+   b.rest={...b,slot,duration};
   }
   const rest=b.rest,{p,yaw,slope}=rest.slot;
   if(session.out>=rest.duration)return;

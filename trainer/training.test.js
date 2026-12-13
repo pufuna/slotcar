@@ -1534,7 +1534,7 @@ test('Local deck, stable rest and continuous recovery across 12,000 forced relea
      const displacement=Math.hypot(x-b.x,y-b.y,z-b.z);
      assert.ok(Number.isFinite(displacement)&&Math.abs(b.yaw-yaw)<.08,label);
      assert.ok(Math.abs(b.pitch-pitch)<.05&&Math.abs(b.roll-roll)<.05,label);
-     if(s.out>.52){
+     if(!b.rest||s.out>=b.rest.duration){
       assert.ok(displacement<=speed*dt+.002,label);
       if(!speed){
        parked=true;
@@ -1574,6 +1574,27 @@ test('Pilot view tracks the SYuT recovery at low, 75 Hz and high refresh rates',
    previous=target;
   }
   assert.equal(s.s,old);assert.equal(s.loose,null);
+ }
+});
+
+test('Long slide from the Orsk bridge returns smoothly within the original penalty',()=>{
+ const course=circuit('orsk');
+ for(const car of classes){
+  const s=new Session(0,car,course);
+  s.s=s.track.length-12.2;
+  const pose=s.track.pose(s.s);
+  s.slide=1;s.drift=.2;s.v=18;
+  const b=s.loose=releaseGuide(s,pose);
+  s.slide=s.drift=s.v=0;s.out=1.5;
+  let peak=0;
+  while(s.out){
+   const {x,y,z}=b;
+   s.tick(0);
+   if(b.rest)peak=Math.max(peak,Math.hypot(x-b.x,y-b.y,z-b.z)/dt);
+  }
+  assert.ok(peak>0&&peak<8.1,car.id+' recovery speed '+peak);
+  assert.ok(Math.abs(s.clock-1.5)<dt+.0001);
+  assert.ok(Math.hypot(b.x-pose.p[0],b.y-pose.p[1],b.z-pose.p[2])<.001);
  }
 });
 
