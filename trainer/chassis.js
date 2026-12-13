@@ -144,11 +144,11 @@ function assembly(car,id){
   for(let i=0;i<6;i++)teeth.push(new T.BoxGeometry(3,.55,.44)
    .translate(4.21,0,side*.44).rotateZ(tau*i/6));
  }
- if(open){
-  const blank=tooth(6.25,.285,.4,1.75);
+ if(!f){
+  const blank=tooth(6.25,10.26/spur,.4,1.75);
   for(let i=0;i<spur;i++)teeth.push(blank.clone().rotateZ(tau*i/spur));
- }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(f?1.32:.83,18.3/spur,f?1.24:1.75)
-  .translate(f?5.88:6.25,0,f?-.95:0).rotateZ(tau*i/spur));
+ }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
+  .translate(5.88,0,-.95).rotateZ(tau*i/spur));
  part(gear,'teeth',mergeGeometries(teeth),drive);
  part(gear,'collar',rod(2.54,3.3),steel);
  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,-1.02),ink);
@@ -249,12 +249,12 @@ function assembly(car,id){
  }
  part(armature,'winding',mergeGeometries(coils),enamel);
  part(armature,'poles',mergeGeometries(laminations),titanium);
- if(open){
+ {
   // Laminations along each exposed pole and the commutator segment gaps.
   const plates=[],slots=[];
   for(let j=0;j<3;j++){
    const a=tau*(j+.5)/3;
-   for(let i=-12;i<=12;i++)plates.push(new T.BoxGeometry(3.42,.09,.047)
+   for(let i=-Math.floor(half*1.55);i<=Math.floor(half*1.55);i++)plates.push(new T.BoxGeometry(3.42,.09,.047)
     .translate(0,4.22,i*.317).rotateZ(a));
    slots.push(new T.BoxGeometry(.14,.28,2.69).translate(0,2.36,-half-1.6).rotateZ(a));
   }
@@ -299,10 +299,10 @@ function assembly(car,id){
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
  const cogs=[rod(pitchRadius-.17,faceWidth-.03)];
- if(open){
+ {
   const blank=tooth(pitchRadius,.286,.33,faceWidth);
   for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
- }else for(let i=0;i<count;i++)cogs.push(new T.BoxGeometry(.68,18.3/spur,faceWidth).translate(pitchRadius,0,0).rotateZ(i*tau/count));
+ }
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
  const guide=f?56:69;
@@ -326,7 +326,18 @@ function assembly(car,id){
    add(steel,rod(1.43,1.28),rear.x,rear.y,10.4*s);
    add(steel,new T.TorusGeometry(2.58,.15,9,38),rear.x,rear.y,13.07*s);
   }
- }else add(brass,new T.CylinderGeometry(4.6,4.6,2.6,6),guide-5,4,0);
+ }else{
+  const nut=metal(prod?0x175286:0xb37726,.48,.27);
+  add(nut,new T.CylinderGeometry(4.42,4.59,2.49,prod?28:6),guide-5,4,0);
+  add(steel,new T.TorusGeometry(2.43,.2,8,32).rotateX(Math.PI/2),guide-5,5.25,0);
+  for(let i=0;i<6;i++)add(ink,new T.CylinderGeometry(.42,.42,.18,12),
+   guide-5+3.38*Math.cos(tau*i/6),5.24,3.38*Math.sin(tau*i/6));
+  for(const s of [-1,1]){
+   const z=s*(f?14:13);
+   add(steel,new T.TorusGeometry(2.29,.19,8,32),rear.x,rear.y,z);
+   add(brass,rod(1.91,.54),rear.x,rear.y,z+.44*s);
+  }
+ }
  bolt(guide-5,5.5,0);
  for(const s of [-1,1]){
   box(copper,guide+1,3.48,s*5,12,.54,3.6);
@@ -344,11 +355,14 @@ function assembly(car,id){
    point(48,4.1,3.71);point(51,4.54,12.5);point(57,4.55,17.5);
    point(64,4.28,12.68);point(69,4.71,5);
   }else{
-   if(!f&&s<0)point(-23,7.1,16);
-   if(!f&&s>0)point(-14,8,-9);
    if(prod){
-    point(-6,5.8,8);point(20,3.6,11);
+    // Twin leads run together along the centre rail before the guide loop.
+    point(-22,6.48,1.08-6*s);point(-9,4.51,1.06-3*s);
+    point(12,3.96,1.06);point(38,3.86,1.07);
+    add(titanium,new T.TorusGeometry(1.02,.16,8,16).rotateY(Math.PI/2),12,3.96,1.06*s);
    }else{
+    if(!f&&s<0)point(-23,7.1,16);
+    if(!f&&s>0)point(-14,8,-9);
     const r=f?7.55:10.72;
     point(-3,5.81,3);
     for(let j=0;j<=16;j++){
@@ -357,10 +371,10 @@ function assembly(car,id){
     }
     point(27,3,2.4);
    }
-   point(guide-20,4.7,5);point(guide-9,f?5.1:6.3,10);
+   point(guide-20,4.7,5);point(guide-9,f?5.1:5.7,10);
    point(guide,4.8,5);
   }
-  add(prod&&s>0?metal(0xb7231c,.08):jacket,new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false),0,0,0);
+  add(!open&&s>0?metal(0xb7231c,.08):jacket,new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false),0,0,0);
   box(brass,guide,4.31,s*5,4.4,1.47,3.12);
   add(steel,new T.SphereGeometry(1.22,10,7),guide,4.59,s*5);
  }

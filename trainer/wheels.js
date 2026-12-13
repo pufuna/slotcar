@@ -68,19 +68,32 @@ function axle(car,x,r,width,edge,front){
    [r,.74],[r-.09,.36],[r-.36,.09],[r-.78,0],[bore+.23,0],[bore,.24],[bore,width]]);
   ring(rubber,bore+.5,.09,0);
   ring(rubber,r-.99,.075,0);
-  // A machined bevel catches the lights above the polished lip.
-  lathe(alloy,[[bore+.04,2.1],[bore+.04,.29],[bore-.08,.12],[bore-.46,.14],
-   [bore-.7,.45],[bore-.79,1.86]]);
-  cylinder(dark,bore,.55,2.05);
-  const spokes=front?7:6;
-  for(let j=0;j<spokes;j++){
-   const angle=j*tau/spokes;
-   alloy.push(new T.BoxGeometry(bore*.69,.82,.59)
-    .rotateY(.18*sign).translate(bore*.51,0,face-sign*1.17).rotateZ(angle));
+  if(front){
+   // Exposed Formula front wheel.
+   lathe(alloy,[[bore+.04,2.1],[bore+.04,.29],[bore-.08,.12],[bore-.46,.14],
+    [bore-.7,.45],[bore-.79,1.86]]);
+   cylinder(dark,bore,.55,2.05);
+   for(let j=0;j<7;j++){
+    alloy.push(new T.BoxGeometry(bore*.69,.82,.59)
+     .rotateY(.18*sign).translate(bore*.51,0,face-sign*1.17).rotateZ(j*tau/7));
+   }
+   cylinder(alloy,1.95,1.4,1.02);
+   cylinder(dark,1.28,.6,.36,6);
+   cylinder(alloy,.65,.31,.06);
+  }else{
+   // Open barrel and continuous conical web, viewed from the outside.
+   // Terminate the axle bore inside the moving hub on the inboard side.
+   const depth=width*.28,hub=1.98;
+   lathe(dark,[[bore+.03,width],[bore+.03,.28],[bore-.06,.1],[bore-.28,.1],
+    [bore-.42,.28],[bore-.5,1.5],[bore-.7,depth-.85],[bore-.79,depth-.57],
+    [hub+.08,depth+.44],[hub,width-.27],[hub+.14,width-.08],[bore,width]]);
+   lathe(alloy,[[bore-.67,depth-.81],[bore-.84,depth-.72],[hub+.22,depth+.18],
+    [hub,depth+.12],[hub-.1,depth-.6],[hub-.28,depth-.68],[1.16,depth-.68],
+    [1.04,depth-.5],[1.04,width-.05],[hub,width-.05]]);
+   ring(alloy,bore-.29,.069,.17);
+   ring(dark,1.36,.063,depth-.68);
+   cylinder(dark,1.06,.21,depth-.15);
   }
-  cylinder(alloy,1.95,1.4,1.02);
-  cylinder(dark,1.28,.6,.36,6);
-  cylinder(alloy,.65,.31,.06);
   // A short paint witness mark makes rotation visible at inspection speed.
   marks.push(new T.TorusGeometry(r-1.6,.19,6,9,.29).translate(0,0,face));
  }

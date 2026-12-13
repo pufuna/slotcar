@@ -224,7 +224,7 @@ screen.addEventListener('wheel',e=>{
  snap=true;
 });
 function matchDetail(){
- if(model.id==='es24'&&car.userData.macro!==(inspect&&quality.level===3))mount(model);
+ if(car.userData.macro!==(inspect&&quality.level===3))mount(model);
 }
 function applyQuality(){
  matchDetail();

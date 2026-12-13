@@ -34,7 +34,7 @@ const stations=[
 ];
 const smooth=T.MathUtils.smoothstep,lerp=T.MathUtils.lerp;
 const gaussian=x=>Math.exp(-x*x);
-function profile(x){
+function profile(x,stations){
  const i=stations.findIndex(s=>s[0]>=x);
  if(i<=0)return stations[i===0?0:stations.length-1];
  const a=stations[i-1],b=stations[i];
@@ -71,19 +71,26 @@ function upper(row,z){
  return y;
 }
 export function euroShell(add,trim,fine){
+ return loftShell(add,trim,fine,stations,upper,8.65,1);
+}
+
+// Shared cut lines and developed UVs. Track the real tyre radius even when
+// the body has different longitudinal and vertical scale (ES-32).
+export function loftShell(add,trim,fine,stations,upper,radius,stretch){
  const positions=[],uv=[],indices=[];
  const step=fine ? .5 : 1;
  const xs=[];
  for(let i=-85;i<=84;i+=step)xs.push(i);
  // Exact lower corners keep the wheel opening from leaning with tessellation.
- xs.push(-61.16,-61.15,-40.85,-40.84);
+ const well=radius+1.5,span=well*stretch;
+ for(const side of [-1,1])xs.push(-51+side*span,-51+side*(span+.01));
  xs.sort((a,b)=>a-b);
  const sides=[[],[]];
  let row=0;
  for(const x of xs){
-  const shape=profile(x);
-  const a=Math.abs(x+51);
-  const foot=a<=10.15?8.65+Math.sqrt(Math.max(0,10.15**2-a*a)):1.18+.035*Math.sin(x*1.7);
+  const shape=profile(x,stations);
+  const a=Math.abs(x+51)/stretch;
+  const foot=a<=well+1e-6?radius+Math.sqrt(Math.max(0,well**2-a*a)):1.18+.035*Math.sin(x*1.7);
   const edge=41-.6*smooth(x,67,84)-.14*gaussian((x-2)/23);
   const cross=[];
   const h=upper(shape,39);
@@ -179,8 +186,13 @@ export function euroPaint(scheme,fine){
 
 // A shallow vac-formed driver insert with the steering wheel, shoulders,
 // harness, gauntlets, full-face helmet, visor pivots and rolled edge.
-export function driver({add,oval,black,lacquer,scheme}){
- const z=-7.65;
+export function driver({add:put,black,lacquer,scheme},{x=0,y=0,z=-7.65,scale=1}={}){
+ function add(m,g,X=0,Y=0,Z=0){
+  put(m,g.translate(X,Y,Z-z).scale(scale,scale,scale),x,y,z);
+ }
+ function oval(m,X,Y,Z,l,h,w){
+  add(m,new T.SphereGeometry(1,48,20).scale(l,h,w),X,Y,Z);
+ }
  const white=lacquer({color:0xfff9ea}),glove=lacquer({color:0xffbb0a});
  const suit=new T.MeshStandardMaterial({color:0x233145,roughness:.7});
  const band=lacquer({color:scheme.accent}),visor=lacquer({color:0x07121d,roughness:.12});

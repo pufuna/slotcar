@@ -1024,3 +1024,68 @@ test('Close-up shadow follows the car, invalidates with the shell and releases o
   assert.equal(contactUniforms.contactStrength.value,0);
  }finally{c.dispose()}
 });
+
+test('Inspection and race shells have closed front lips and broad Production bonnets',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   let triangles=0;
+   for(const macro of [false,true]){
+    const car=buildModel(id,undefined,macro);
+    car.updateMatrixWorld(true);
+    const skin=car.getObjectByName(id+'-lexan');
+    assert.equal(car.userData.macro,macro);
+    assert.ok(skin.geometry.index.count>triangles,id+' inspection mesh');
+    triangles=skin.geometry.index.count;
+    assert.equal(skin.material.map.image.width,(id==='f132'?1024:2048)*(macro?2:1));
+    if(id!=='f132'){
+     const p=skin.geometry.attributes.position;
+     let front=0;
+     for(let i=0;i<p.count;i++)if(p.getX(i)>83.99){
+      front++;
+      assert.ok(p.getY(i)<1.7,id+' front edge is lifted');
+     }
+     assert.ok(front>76);
+     assert.equal(car.getObjectByName('front-wheels'),undefined);
+    }
+    if(id.startsWith('prod')){
+     const height=(x,z)=>new Raycaster(new Vector3(x*car.scale.x,.05,z*car.scale.z),new Vector3(0,-1,0))
+      .intersectObject(skin)[0].point.y/car.scale.y;
+     // Compare with the outer shoulder beyond the headlamp bezel.
+     for(const x of [38,46,54,60]){
+      const shoulder=Math.max(height(x,37),height(x,24));
+      assert.ok(height(x,0)>=shoulder-.75,id+' sunken centre');
+      assert.ok(height(x,16)>shoulder-1,id+' deep side channel');
+     }
+     assert.ok(height(0,14)>30,id+' full-width roof');
+     const glazing=car.getObjectByName(id+'-glass');
+     assert.ok(glazing.material.transparent);
+     car.showChassis(true);assert.equal(glazing.visible,false);
+    }
+    car.showChassis(true);assert.equal(skin.visible,false);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('All rear rims have a continuous sloping web recessed inside the tyre',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id),rear=car.getObjectByName('rear-wheels');
+   const rim=rear.getObjectByName('rims');
+   rim.updateMatrixWorld();
+   const face=id==='f132'?33:39.7;
+   for(const sign of [-1,1]){
+    for(let i=0;i<16;i++){
+     const a=(i+.125)*Math.PI/8; // Sample between lathe seams.
+     const depth=r=>new Raycaster(new Vector3(r*Math.cos(a),r*Math.sin(a),sign*face),new Vector3(0,0,-sign))
+      .intersectObject(rim)[0]?.distance;
+     assert.ok(depth(3.9)>2.7&&depth(2.4)>depth(3.9),id+' conical inner surface');
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
