@@ -1,3 +1,4 @@
+import {friends} from './friends.js';
 import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
@@ -273,7 +274,42 @@ function reset(index=game.index){
  $('laneButton').querySelector('span').textContent='Дорожка '+(index+1);
  [...$('options').children].forEach((el,i)=>el.setAttribute('aria-pressed',index===i));
 }
+let opponents=[],previousSetup;
+function describeRace({course:id,model:mid,laps}){
+ const v=venues.find(v=>v.id===id);
+ return [v.city+' · '+v.name,classes.find(c=>c.id===mid).name,laps===undefined?'':laps?laps+' кр.':'Тренировка'].filter(Boolean).join('　');
+}
+const multiplayer=friends({
+ options:()=>({course:course.id,model:model.id,lane:game.index,description:describeRace({course:course.id,model:model.id})+'　·　Дорожка '+(game.index+1)}),
+ describe:describeRace,
+ setup(options,local){
+  previousSetup={course:course.id,model,lane:game.index};
+  mode(pilot);selectCourse(options.course);
+  const profile=classes.find(c=>c.id===options.model);
+  if(model!==profile)mount(profile);
+  rubber.select('heat');reset(local);record=0;
+  const races=options.lanes.map(i=>{
+   if(i===local)return game;
+   const body=buildModel(profile.id,liveries[i].id);scene.add(body);configureScene(body,quality,renderer);
+   const rival=new Session(i,profile,course,rubber.lanes[i]);
+   opponents.push({body,rival});return rival;
+  });
+  // Consistent colours on all screens. Use the same livery as the opponents see.
+  scene.remove(car);disposeModel(car);car=buildModel(profile.id,liveries[local].id);
+  scene.add(car);configureScene(car,quality,renderer);
+  running=true;document.body.classList.add('driving');
+  return races;
+ },
+ exit(){
+  running=false;
+  for(const {body} of opponents){scene.remove(body);disposeModel(body)}
+  opponents=[];rubber.courses.delete('heat');selectCourse(previousSetup.course);
+  rubber.select(course.id);mount(previousSetup.model);reset(previousSetup.lane);
+ }
+});
 function change(){
+ if(multiplayer.active){mouse=key=false;multiplayer.menu();return}
+ if(multiplayer.open)return;
  if(graphicsLost&&!running)return;
  if(inspect)mode(pilot);
  if(running){paused=true;running=false;mouse=key=false}
@@ -382,9 +418,9 @@ $('close').onclick=$('done').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>reset();
 window.onkeydown=e=>{
- if($('modal').open||e.repeat)return;
+ if($('modal').open||multiplayer.open||e.repeat)return;
  if(e.code==='KeyC')mode(inspect?pilot:!pilot);
- if(e.code==='KeyR')reset();
+ if(e.code==='KeyR'&&!multiplayer.active)reset();
  if(e.code==='Escape'){
   if(inspect)mode(pilot);else if(paused||running)change();
  }
@@ -409,7 +445,7 @@ screen.onpointermove=e=>{
 screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
  mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
 };
-window.onblur=()=>{if(running)change();mouse=key=false};
+window.onblur=()=>{if(running&&!multiplayer.active)change();mouse=key=false};
 let port,reader,level=null,stamp=0,low=null,high=null;
 function serialStatus(){
  const connected=Boolean(port);
@@ -459,10 +495,18 @@ function input(now){
   text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
  }
  controllerInput=gas;
+ if(multiplayer.open||multiplayer.active&&!document.hasFocus())return 0;
  if(startOnGas(gas,source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
  return (key||mouse)?1:response(controllerInput,sensitivity);
 }
 function render(delta){
+ for(const {body,rival} of opponents){
+  const pose=rival.track.pose(rival.s);
+  const frame=rival.loose||guided(pose,rival.slide,model,rival.drift);
+  body.position.set(frame.x,frame.y+.0001,frame.z);
+  body.rotation.set(0,-frame.yaw,frame.pitch,'YXZ');
+  body.setWheelTravel(rival.wheelTravel,rival.rollTravel);
+ }
  const distance=inspect?previewTravel-.24:game.s;
  const pose=game.track.pose(distance);
  car.setWheelTravel(inspect?previewTravel:game.wheelTravel,inspect?previewTravel:game.rollTravel);
@@ -531,10 +575,10 @@ function text(id,str){const el=$(id);if(el.textContent!==String(str))el.textCont
 function hud(throttle){
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
  text('run',running?'Ⅱ Пауза':paused?'Продолжить':'Старт');
- text('lap',game.laps.length+1);text('offs',game.offs);
+ text('lap',game.laps.length+(game.finish==null?1:0));text('offs',game.offs);
 text('best',record?fmt(record):'—');
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
- const msg=inspect?'':paused?'Пауза · Отпустите и нажмите газ или Esc':game.out?'Сход · '+game.offs:running&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
+ const msg=inspect?'':paused?'Пауза · Отпустите и нажмите газ или Esc':game.out?'Сход · '+game.offs:running&&!multiplayer.active&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
  $('message').hidden=!msg;text('message',msg);
 }
 let changed=true,fpsTime=0,frames=0;
@@ -542,14 +586,19 @@ let when=performance.now(),acc=0;
 function frame(now){
  const delta=Math.min(.25,Math.max(0,(now-when)/1000));when=now;
  if(graphicsLost){requestAnimationFrame(frame);return}
- const gas=input(now);
+ let gas=input(now);
+ if(multiplayer.active&&(!multiplayer.driving||game.finish!=null))gas=0;
  if(running){
   const n=game.laps.length;acc+=delta;
-  while(acc>=dt){game.tick(gas,brake,choke);acc-=dt}
+  if(multiplayer.active){
+   acc=0;multiplayer.step(game,gas,brake,choke);
+   multiplayer.display();
+  }else while(acc>=dt){game.tick(gas,brake,choke);acc-=dt}
   if(n<game.laps.length){
    const lap=game.laps.at(-1);
    text('last',lap.valid?fmt(lap.time):'Сход');
-   if(lap.valid&&(!record||lap.time<record)){record=lap.time;localStorage[recordKey(model.id,game.index,course.id)]=record}
+   if(multiplayer.active&&lap.valid&&(!record||lap.time<record))record=lap.time;
+   if(!multiplayer.active&&lap.valid&&(!record||lap.time<record)){record=lap.time;localStorage[recordKey(model.id,game.index,course.id)]=record}
   }
  }
  engine(game,running,gas,volume/100);

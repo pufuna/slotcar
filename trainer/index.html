@@ -16,6 +16,8 @@
 </header>
 <main><canvas id="screen"></canvas>
 <div class="info"><span class="dot"></span>Тренировка<span id="separator">/</span><button id="laneButton"><i></i><span>Дорожка 5</span>⌄</button></div>
+<button id="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/></svg>С друзьями</button>
+<button id="raceBar" hidden title="Комната · Esc"></button>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
 <div id="garage" role="group" aria-label="Выбор класса" hidden></div><div id="finish" hidden>
 <span>Кузов <b id="paintName" aria-live="polite"></b></span>
@@ -39,6 +41,22 @@
 </div>
 <div id="actions" class="buttons"><span>Сходы　<b id="offs">0</b></span><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
 </footer>
+<dialog id="room">
+ <h2 id="roomTitle">С друзьями</h2>
+ <p id="roomConfig"></p>
+ <div id="netIntro">
+  <p>Выбери трассу, класс и дорожку до создания комнаты. Остальные пилоты получат свободные дорожки при входе.</p>
+  <label>Формат <select id="raceLength"><option value="0">Тренировка</option><option value="5">5 кругов</option><option value="10" selected>10 кругов</option><option value="20">20 кругов</option></select></label>
+  <label><input id="internet" type="checkbox" checked> Через интернет · поиск адреса через Google STUN</label>
+  <p>В одной локальной сети сними галочку у обоих игроков. Коды содержат сетевые адреса. Передавай их только друзьям.</p>
+  <div class="buttons"><button id="host" class="primary">Создать комнату</button><button id="join">Войти по коду</button></div>
+ </div>
+ <p id="roomNotice" role="status"></p>
+ <div id="codeOut" hidden><label for="invite" id="inviteLabel">Приглашение</label><textarea id="invite" readonly rows="2"></textarea><button id="copyCode">Скопировать</button></div>
+ <div id="codeIn" hidden><label for="reply" id="replyLabel">Ответ друга</label><textarea id="reply" maxlength="16000" rows="3" placeholder="Вставь код сюда"></textarea><button id="linkUp" class="primary">Подключить</button></div>
+ <div id="standings"></div>
+ <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
+</dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
 <section id="venues" hidden><h2>Выбор трассы</h2><p>Все трассы на 8 дорожек. Эскизы восстановлены по фотографиям. Конфигурация, направление и высоты приблизительные.</p>
 <div id="venueOptions"></div><p>Смена трассы начнёт новый заезд. Личные рекорды сохраняются отдельно.</p></section>

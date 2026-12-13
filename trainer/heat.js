@@ -1,0 +1,33 @@
+// Same 240 Hz model on each machine. Only batches of driver inputs are sent.
+// Lanes do not interact, so local steering never waits for a network round trip.
+import {classes} from './classes.js';
+import {venues} from './track.js';
+export const lengths=[0,5,10,20];
+export function validHeat(o){
+ return o&&venues.some(v=>v.id===o.course)&&classes.some(c=>c.id===o.model)
+  &&lengths.includes(o.laps)&&Array.isArray(o.lanes)&&o.lanes.length>=2&&o.lanes.length<=8
+  &&new Set(o.lanes).size===o.lanes.length&&o.lanes.every(i=>Number.isInteger(i)&&i>=0&&i<8);
+}
+export function nextLane(used){
+ return [4,3,5,2,6,1,7,0].find(i=>!used.includes(i));
+}
+export function applyInput(car,data,limit,elapsed){
+ if(!car||!Array.isArray(data)||data.length!==4||!data.every(Number.isFinite))return false;
+ const [n,gas,brake,choke]=data;
+ if(!Number.isInteger(n)||n<1||n>60||gas<0||gas>1||brake<0||brake>1||
+   !Number.isInteger(choke)||choke<0||choke>6||car.clock>elapsed+1||car.finish!=null)return false;
+ for(let i=0;i<n;i++){
+  car.tick(gas,brake,choke);
+  if(limit&&car.laps.length>=limit){
+   // Elapsed from the green light, including the reaction and any deslots.
+   car.finish=car.lapStart;break;
+  }
+ }
+ return true;
+}
+export function standings(cars){
+ return [...cars].sort((a,b)=>{
+  if(a.finish!=null||b.finish!=null)return (a.finish??Infinity)-(b.finish??Infinity);
+  return b.laps.length-a.laps.length||b.s/b.track.length-a.s/a.track.length;
+ });
+}

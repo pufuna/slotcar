@@ -788,3 +788,53 @@ test('Stopped cars and detached cars do not lay rubber',()=>{
  while(car.out)car.tick(1);
  assert.equal(surface.revision,revision);
 });
+
+import {encodeLink,decodeLink} from './link.js';
+import {validHeat,nextLane,applyInput,standings} from './heat.js';
+test('Friends use separate lanes and only supported layouts, models and distances',()=>{
+ const lanes=[6];
+ while(lanes.length<8)lanes.push(nextLane(lanes));
+ assert.equal(nextLane(lanes),undefined);
+ const opts={course:'umelets',model:'prod24',laps:10,lanes};
+ assert.ok(validHeat(opts));
+ for(const bad of [{model:'no'},{course:'no'},{laps:null},{lanes:[4,4]},{lanes:[1,8]},{lanes:[1]}])
+  assert.ok(!validHeat({...opts,...bad}));
+});
+test('Invitation and answer are distinct, bounded and restricted to a data channel',async()=>{
+ const sdp='v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=fingerprint:sha-256 01:23\r\n';
+ const code=await encodeLink({type:'offer',sdp});
+ assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
+ await assert.rejects(decodeLink(code,'answer'));
+ await assert.rejects(decodeLink('bad','offer'));
+ for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
+  const ans=await encodeLink({type:'answer',sdp:sdp+tail});
+  await assert.rejects(decodeLink(ans,'answer'));
+ }
+});
+test('Remote controls cannot set positions or results and out-of-range batches are rejected',()=>{
+ const car=new Session();
+ for(const input of [[1,-1,0,0],[1,1,1,7],[61,1,1,0],[1,1,1.1,0],[1,NaN,1,0],[1,1,0],[.5,0,0,0],null])
+  assert.ok(!applyInput(car,input,5,0));
+ assert.equal(car.clock,0);
+ assert.equal(car.s,-.24);
+});
+test('A complete eight-lane race gives matching finishes and rubber on every replica',()=>{
+ const racers=[],replicas=[];
+ for(let lane=0;lane<8;lane++){
+  const local=new Session(lane),remote=new Session(lane);
+  racers.push(local);replicas.push(remote);
+  let frame=0;
+  while(local.finish==null&&frame<3000){
+   const data=[4+frame%11,.12+lane*.004,.55,0];
+   assert.ok(applyInput(local,data,5,local.clock));
+   assert.ok(applyInput(remote,JSON.parse(JSON.stringify(data)),5,remote.clock));
+   frame++;
+  }
+  assert.ok(local.finish>0);
+  assert.equal(remote.laps.length,5);
+  assert.equal(remote.finish,local.finish);
+  assert.equal(remote.contact.lane.coverage(),local.contact.lane.coverage());
+  assert.ok(!applyInput(local,[5,.15,.55,0],5,local.clock));
+ }
+ assert.deepEqual(standings(racers).map(s=>s.index),standings(replicas.reverse()).map(s=>s.index));
+});

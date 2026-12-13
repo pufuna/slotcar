@@ -174,3 +174,21 @@ footer{height:84px}
 @media(max-width:1130px){#display,#updates{margin-left:-4px}#garage button{padding:0 11px}}
 
 @media(max-width:980px){#garage button{padding:0 7px;font-size:12px}}
+#friends,#raceBar{position:absolute;z-index:2;top:2.6vh;left:2.8vw;background:#0d1016ed;color:white;border:var(--line);border-radius:11px;padding:0 15px}
+#friends{top:calc(2.6vh + 56px);font-size:14px}
+#friends svg{width:20px;color:#7ce6b0}
+#friends:hover,#raceBar:hover{background:#242b35}
+.driving #friends,main:has(#garage:not([hidden])) #friends{display:none}
+#raceBar{height:36px;font-variant-numeric:tabular-nums;font-size:14px}
+#room{width:min(538px,94vw);font-size:15px}
+#room h2{margin-bottom:8px}
+#room .buttons{margin-top:19px;flex-wrap:wrap}
+#room label{margin:12px 0}
+#room input{margin:0}
+#room .primary{background:#ee3828;border-color:#ff675b;color:white}
+#room button{padding:0 15px}
+#room button:disabled{opacity:.55}
+#roomNotice{color:#8fe6c0}
+#room textarea{resize:none;width:100%;border:var(--line);border-radius:8px;background:#0d1016;color:#ced5de;padding:9px 12px;display:block;margin-bottom:8px;font:13px monospace;word-break:break-all}
+#standings div{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:var(--line);font-size:14px}
+#standings div b{margin-left:auto;font-variant-numeric:tabular-nums}
