@@ -1194,3 +1194,12 @@ test('Event banner art draws for the four documented locations',()=>{
  assert.equal(Object.keys(posters).length,4);
  for(const [id,p] of Object.entries(posters))drawPoster(id,ctx,p.width,p.height);
 });
+import {restoreInput} from './settings.js';
+test('Reset delivers the master volume as a real input event',()=>{
+ const slider=new EventTarget();
+ slider.value='28';
+ let volume;
+ slider.addEventListener('input',event=>{volume=Number(event.target.value)});
+ restoreInput(slider,65);
+ assert.equal(volume,65);
+});

@@ -12,6 +12,10 @@ export function displayProfile(base,settings=prefs){
   shadow:settings.shadowSize<0?base.shadow:settings.shadowSize,
   filter:settings.filterLevel||base.filter};
 }
+export function restoreInput(input,value){
+ input.value=value;
+ input.dispatchEvent(new Event('input'));
+}
 export function settings(ui){
  let current,activeSync;
  function update(id,value){
@@ -59,17 +63,17 @@ export function settings(ui){
  for(const tab of $('tabs').children)tab.onclick=()=>page(tab.dataset.page);
  $('defaults').onclick=()=>{
   for(const [id,v] of Object.entries(defaults))if($(current).contains($(id))){
-   update(id,v);$(id).oninput();
+   update(id,v);$(id).dispatchEvent(new Event('input'));
   }
   if(current==='graphics'){
    $('quality').querySelector('[data-quality=high]').click();
-   $('fpsToggle').checked=false;$('fpsToggle').onchange();
-   $('syncMode').value='on';$('syncMode').oninput();
-   $('windowMode').value='window';$('windowMode').oninput();
+   $('fpsToggle').checked=false;$('fpsToggle').dispatchEvent(new Event('change'));
+   $('syncMode').value='on';$('syncMode').dispatchEvent(new Event('input'));
+   $('windowMode').value='window';$('windowMode').dispatchEvent(new Event('input'));
   }
   if(current==='cameraPage')ui.camera(true);
   for(const [id,v] of Object.entries({sensitivity:50,brake:55,choke:0,volume:65})){
-   if($(current).contains($(id))){$(id).value=v;$(id).oninput()}
+   if($(current).contains($(id)))restoreInput($(id),v);
   }
   page(current);
  };
