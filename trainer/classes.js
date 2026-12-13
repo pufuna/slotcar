@@ -18,6 +18,6 @@ export function raceProfile(id,tyres){
  return classes.find(c=>c.id===id);
 }
 // Preserve older records. Compare only laps on the same layout.
-const revisions={orsk:9,anaconda:6,kuznetsk:7,umelets:9};
+const revisions={orsk:10,anaconda:6,kuznetsk:7,umelets:9};
 export const recordKey=(id,lane,venue='ufa',tyres)=>'best-'+venue+'-v'+(revisions[venue]??4)+'-'+id+'-'+lane+
  (id==='prod32'&&tyres==='colour'?'-colour':'');

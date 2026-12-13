@@ -18,6 +18,15 @@ function orskReturn(){
  return [...arc(x,z-(radius+exit)*Math.sin(turn),exit,0,turn),
   ...arc(-6.79-offset+radius,z,radius,Math.PI+turn,Math.PI/2).slice(1)];
 }
+// Read in reverse when driving. Two tangent arcs meet where the diagonal
+// from the bridge tightens into the pilot straight (no intervening flat).
+function orskBridgeExit(){
+ const x=2.84,z=1.20,r=.65,straight=2.4;
+ const dx=x-1.48,dz=z+.54;
+ const turn=Math.atan2(dx,dz);
+ const approach=(straight-r-z)/Math.tan(turn/2);
+ return [[x,straight,r],[x,z,approach],[1.48,-.54,.88]];
+}
 // The right bulb is one circle tangent to the lower straight. Place the
 // reverse bend on the upper approach so the two circles touch directly.
 function orskBulb(){
@@ -67,8 +76,8 @@ export const venues=[
   // 2012 Cup. The return under the bridge leaves the outer bulb on
   // a shallow diagonal. The opposite end flares out by the windows.
   // The start/finish is near the hairpin, independently of the driver bank.
-  stationX:-1.35,points:[[-5.75,2.4],[3.124,2.4,.87],[3.124,.74,1.09],
-   [1.48,-.54,.88],[1.48,-1.89,.69],[3.49,-1.42,3.8],...orskBulb(),
+  stationX:-1.35,points:[[-5.75,2.4],...orskBridgeExit(),
+   [1.48,-1.89,.69],[3.49,-1.42,3.8],...orskBulb(),
    [3.07,.54,1.6],[-1.52,.54,.99],
    // Pilot's tracing. The middle U turns back sooner and the entries
    // remain parallel, with no diagonal cut across the first bend.

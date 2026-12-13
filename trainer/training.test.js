@@ -365,7 +365,7 @@ test('All classes accept nine finishes and fall back to their own default',()=>{
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:9,kuznetsk:7,umelets:9,ufa:4,anaconda:6}[id];
+  const revision={orsk:10,kuznetsk:7,umelets:9,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -810,7 +810,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
- await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC17-'),'offer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC18-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1119,7 +1119,7 @@ test('Production-32 tyres change the grip limit, preserve the motor and separate
  for(const key of ['power','emf','braking','scale'])assert.equal(colour[key],black[key]);
  for(const v of [0,5,10,15])assert.ok(Math.abs(traction(colour,v)/traction(black,v)-.9)<1e-10);
  for(const c of classes)if(c!==black)assert.equal(raceProfile(c.id,'colour'),c);
- assert.equal(recordKey('prod32',4,'orsk','black'),'best-orsk-v9-prod32-4');
+ assert.equal(recordKey('prod32',4,'orsk','black'),'best-orsk-v10-prod32-4');
  assert.notEqual(recordKey('prod32',4,'orsk','colour'),recordKey('prod32',4,'orsk'));
  const run=(profile,gas)=>{
   const s=new Session(4,profile,circuit('orsk'));
@@ -1577,18 +1577,37 @@ test('Pilot view tracks the SYuT recovery at low, 75 Hz and high refresh rates',
  }
 });
 
-test('Orsk narrower snake, sharper exit to pilot straight, round right return on all lanes',()=>{
+test('Orsk diagonal off the bridge tightens continuously into the pilot straight on eight slots',()=>{
+ const course=circuit('orsk');
+ for(let i=0;i<8;i++){
+  const path=lane(i,course),offset=(i-3.5)*.12;
+  const exit=.750+offset,approach=1.846+offset;
+  // Trace backwards from the straight to the common vertical tangent.
+  const join=9.157+exit*Math.PI/2;
+  const [x,,z]=path.at(-join);
+  assert.ok(Math.abs(x-offset-3.933)<.005&&Math.abs(z-1.845)<.006);
+  for(let j=-14;j<=6;j++){
+   const r=j<0?exit:approach,angle=j*.1;
+   const {p,k}=path.pose(-join-r*angle);
+   assert.ok(Math.abs(p[0]-x+r*(1-Math.cos(angle)))<.005);
+   assert.ok(Math.abs(p[2]-z+r*Math.sin(angle))<.005);
+   assert.ok(k>.3,'flat or kink on slot '+i+' at '+angle);
+  }
+  const {yaw}=path.pose(-join-approach*.66-.25);
+  assert.ok(Math.abs(yaw-.908)<.01,'diagonal heading');
+ }
+});
+
+test('Orsk narrower snake and round right return on all lanes',()=>{
  const course=circuit('orsk');
  const legs=course.road.filter(p=>p.x<0&&Math.abs(p.z+1)<.1&&Math.abs(p.nz)<.002);
  const span=Math.max(...legs.map(p=>p.x))-Math.min(...legs.map(p=>p.x));
- assert.ok(Math.abs(span-6.02)<.02);
+ assert.ok(Math.abs(span-6.08)<.02);
  for(let i=0;i<8;i++){
   const path=lane(i,course);
-  const average=Array.from({length:25},(_,j)=>path.pose(-9.31-j*.02).k).reduce((a,b)=>a+b)/25;
-  assert.ok(Math.abs(1/average-(i-3.5)*.12-.993)<.02);
   let apex=0;
   for(let d=0;d<path.length;d+=.01)if(path.at(d)[0]>path.at(apex)[0])apex=d;
-  const [x,,z]=path.at(apex),r=1.256-(i-3.5)*.12;
+  const [x,,z]=path.at(apex),r=1.269-(i-3.5)*.12;
   // Include the former horizontal and vertical flats at the far end.
   for(let j=-15;j<=19;j++){
    const {p,k}=path.pose(apex+r*j/10);
@@ -1618,7 +1637,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-18-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-19-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1638,7 +1657,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-18',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-19',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
