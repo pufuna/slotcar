@@ -1,0 +1,56 @@
+name: SlotLab source archive
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing SlotLab prerelease tag with a draft release
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check prototype tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^ue5-ufa-[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check scene, physics and controller replay without the UE SDK
+        working-directory: ue5
+        run: |
+          python3 Tests/assets.py
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -ISource/SlotLab Tests/physics.cpp Source/SlotLab/ClubSim.cpp -o /tmp/labtest
+          /tmp/labtest >/tmp/laps
+          node Tests/replay.mjs </tmp/laps
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Publish project only to a prototype draft
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft and .isPrerelease')" = true
+          archive="SlotLab-UE5-Ufa-${TAG#ue5-ufa-}.zip"
+          git archive --format zip --prefix=SlotLab/ HEAD:ue5 -o "$archive"
+          unzip -tq "$archive"
+          sha256sum "$archive"
+          gh release upload "$TAG" "$archive"
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
