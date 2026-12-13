@@ -37,8 +37,15 @@ export class Session{
    return;
   }
   const pose=this.track.pose(this.s),{k,slope}=pose;
-  const {power,emf,braking}=this.car;
-  const demand=throttle>0?(power*throttle-emf*this.v)/(1+.085*choke):-this.v*(.35+brake*braking);
+  const {power,emf,braking,topEnd}=this.car;
+  // Blend the extra motor pull into the last part of the trigger travel.
+  // Never gate it on track geometry or change the lateral grip limit.
+  let pull=power*throttle-emf*this.v;
+  if(topEnd&&throttle>topEnd.from){
+   const t=(throttle-topEnd.from)/(1-topEnd.from);
+   pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*this.v);
+  }
+  const demand=throttle>0?pull/(1+.085*choke):-this.v*(.35+brake*braking);
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.

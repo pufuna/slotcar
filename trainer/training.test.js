@@ -805,6 +805,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC14-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1251,4 +1252,52 @@ test('All halls have a wall monitor and drawing it does not advance physics',()=
  update(120);mesh.onBeforeRender();assert.equal(uploads,2);
  update(122,false);mesh.onBeforeRender();mesh.onBeforeRender();assert.equal(uploads,2);
  assert.equal(local.clock,.085);
+});
+
+test('Production-24 gains about 10% at full throttle on each long straight',()=>{
+ const car=raceProfile('prod24');
+ const original={...car,topEnd:undefined,power:36.4,emf:2.58};
+ // The Ufa back straight starts at a different distance on each lane.
+ // Scan across the timing line so we also find the full pilot straights.
+ for(const {id} of venues){
+  const course=circuit(id);
+  for(let i=0;i<8;i++){
+   const track=lane(i,course);
+   let from=0,to=0,start=-track.length;
+   for(let x=start;x<track.length;x+=.02){
+    if(Math.abs(track.pose(x).k)>.01){
+     if(x-start>to-from){from=start;to=x}
+     start=x+.02;
+    }
+   }
+   from+=.05;to-=.05; // Clear the sampled transitions into the bends.
+   assert.ok(to-from>5);
+   function exitSpeed(profile){
+    const s=new Session(i,profile,course);
+    s.s=from;s.v=7;
+    while(s.clock<2){
+     const x=s.s,v=s.v;
+     assert.ok(Math.abs(s.track.pose(x).k)<.02,id+' '+i+' '+x);
+     s.tick(1);
+     if(s.s>=to)return v+(s.v-v)*(to-x)/(s.s-x);
+    }
+    assert.fail(id+' did not complete straight');
+   }
+   const ratio=exitSpeed(car)/exitSpeed(original);
+   assert.ok(ratio>1.09&&ratio<1.11,id+' '+i+' '+ratio);
+  }
+ }
+});
+test('Production-24 preserves partial throttle, braking and lateral limits',()=>{
+ const car=raceProfile('prod24'),previous={...car,topEnd:undefined,power:36.4,emf:2.58};
+ assert.deepEqual([car.grip,car.aero,car.releaseLimit,car.braking],[80,.142,.0045,5.36]);
+ for(const gas of [0,.15,.5,.7]){
+  const a=new Session(4,car),b=new Session(4,previous);
+  a.v=b.v=9;
+  for(let i=0;i<30;i++){
+   a.tick(gas);b.tick(gas);
+   assert.equal(a.v,b.v);assert.equal(a.s,b.s);
+  }
+ }
+ assert.deepEqual(classes.filter(c=>c.topEnd).map(c=>c.id),['prod24']);
 });

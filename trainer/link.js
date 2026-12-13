@@ -1,6 +1,7 @@
 // Invitations contain only a single WebRTC data channel description. No
 // accounts, shared signalling endpoint, open listener or media permissions.
-const prefix='SC14-';
+// Input-only replication requires both pilots to use the same motor curves.
+const prefix='SC15-';
 export async function encodeLink(description){
  const bytes=new TextEncoder().encode(description.sdp);
  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
