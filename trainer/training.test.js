@@ -365,7 +365,7 @@ test('All classes accept nine finishes and fall back to their own default',()=>{
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:10,kuznetsk:7,umelets:10,ufa:4,anaconda:6}[id];
+  const revision={orsk:10,kuznetsk:7,umelets:11,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -838,7 +838,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
- await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC19-'),'offer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC20-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1513,9 +1513,17 @@ test('Umelets keeps the round hairpin and opens both arcs onto the pilot straigh
   const path=lane(i,circuit('umelets'));
   let apex=0;
   for(let d=0;d<path.length;d+=.01)if(path.at(d)[0]>path.at(apex)[0])apex=d;
+  // Find the vertical tangent between mesh samples. Check well past
+  // the top of the hairpin, including the former horizontal link.
+  let lo=apex-.03,hi=apex+.03;
+  for(let n=0;n<16;n++){
+   const mid=(lo+hi)/2;
+   if(path.pose(mid).yaw<Math.PI/2)lo=mid;else hi=mid;
+  }
+  apex=(lo+hi)/2;
   const [x,,z]=path.at(apex);
   const radius=.767+(i-3.5)*.12;
-  for(let j=-12;j<=12;j++){
+  for(let j=-22;j<=12;j++){
    const {p,k}=path.pose(apex+radius*j/10);
    assert.ok(Math.abs(Math.hypot(p[0]-x+radius,p[2]-z)-radius)<.009);
    assert.ok(Math.abs(k*radius-1)<.16,'No straight or kink at lane '+i);
@@ -1698,7 +1706,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-20-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-21-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1718,7 +1726,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-20',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-21',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;

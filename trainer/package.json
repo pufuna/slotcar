@@ -1,6 +1,6 @@
 {
  "name": "slotcar-training",
- "version": "0.5.30",
+ "version": "0.5.31",
  "private": true,
  "main": "main.cjs",
  "type": "module",

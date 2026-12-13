@@ -41,12 +41,22 @@ function orskBulb(){
  return [...arc(bx,bz,bend,Math.PI/2+heading,join),
   ...arc(cx,cz,r,join-Math.PI,Math.PI/2+exit).slice(1)];
 }
-// Single tangent arc from the slightly sloping approach to the horizontal
-// return. Its centre sits one radius from both lines.
+// Keep the right hairpin and its exit fixed. Extend the circle past the
+// top until it touches the reverse bend of the preceding S.
 function umeletsHairpin(){
  const cx=5.62,top=-2.08;
  const slope=(-.6+.49)/(6.36-5.07);
  const r=(-.49+slope*(cx-5.07)-top)/(1+Math.hypot(1,slope));
+ // The centre of the reverse bend lies one radius from the incoming
+ // diagonal, and one sum of radii from the hairpin centre.
+ const bend=1.10,lead=[2.57,-2.36,.77];
+ const heading=Math.atan2(-1.16-lead[1],3.87-lead[0]);
+ const tx=Math.cos(heading),tz=Math.sin(heading);
+ const x=lead[0]+bend*tz,z=lead[1]-bend*tx;
+ const dx=cx-x,dz=top+r-z;
+ const d=dx*tx+dz*tz-Math.sqrt((bend+r)**2-(dx*tz-dz*tx)**2);
+ const sx=x+d*tx,sz=z+d*tz;
+ const turn=Math.atan2(top+r-sz,cx-sx);
  // Connect the hairpin to the pilot straight with two tangent arcs.
  // Their centres are one sum of radii apart, with no vertical link.
  const entry=1.76,exit=1.30,angle=Math.PI/2+Math.atan(slope);
@@ -55,7 +65,8 @@ function umeletsHairpin(){
  const join=Math.atan2(bz-az,bx-ax);
  return [...arc(ax,az,exit,Math.PI/2,join),
   ...arc(bx,bz,entry,join-Math.PI,angle-Math.PI).slice(1),
-  ...arc(cx,top+r,r,angle,-Math.PI/2).slice(1)];
+  ...arc(cx,top+r,r,angle,turn-Math.PI).slice(1),
+  ...arc(sx,sz,bend,turn,heading+Math.PI/2).slice(1),lead];
 }
 function umeletsLoop(){
  // Straight timing section tangent to the wide return before the underpass.
@@ -120,7 +131,6 @@ export const venues=[
   // The lower return continues under the central loop to a broad
   // semicircle. The gallery end folds back into a short S.
   stationX:-.9,timingPoint:[-5.20,-.96],points:[[-2.15,2.32],...umeletsHairpin(),
-   [4.93,-2.08,.79],[3.87,-1.16,.71],[2.57,-2.36,.77],
    [1.71,-2.25,.88],[.46,.63,.94],[-3.07,.63,1.435],
    [-3.07,-2.24,1.435],[-.51,-2.24,.775],[-.51,-.69,.775],
    ...umeletsLoop()]}
