@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {drawPoster,posters} from './posters.js';
-import {colors,laneNumber} from './track.js';
+import {colors} from './track.js';
+import {liveBoard} from './timing.js';
 
 // Room coordinates, in metres before compensating for the five table sizes.
 export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blue,black,door}){
@@ -11,6 +12,18 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
   c.shadowBlur=6;c.shadowColor='black';c.fillRect(10,9,236,110);
  })});
  function plane(name,m,x,y,z,width,height,side,cloth=false){
+  if(m.map){
+   // Avoid sampling the opposite border. Slightly broaden the pixel footprint
+   // of the printed artwork, preserving anisotropy at grazing angles.
+   m.map.wrapS=m.map.wrapT=T.ClampToEdgeWrapping;
+   if(name!=='timing'&&!m.transparent){
+    m.customProgramCacheKey=()=> 'hall-print';
+    m.onBeforeCompile=shader=>{
+     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'diffuseColor *= textureGrad(map,vMapUv,1.42*dFdx(vMapUv),1.42*dFdy(vMapUv));');
+    };
+   }
+  }
   const g=new T.PlaneGeometry(width*(side?sz:sx),height,cloth?48:1,cloth?12:1);
   if(cloth){
    const p=g.attributes.position;
@@ -45,22 +58,13 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
   box(x,y,z,.055,h+.08,w+.075,black);
   box(x,y+h/2+.065,z,.101,.092,w+.15,metal);
   for(const a of [-1,1])box(x,(2.75+y+h/2)/2,z+a*w*.43,.014,2.75-y-h/2,.014,metal);
-  const map=canvasMap(960,608,c=>{
-   c.fillStyle='#253448';c.fillRect(0,0,960,608);
-   c.font='bold 34px Arial';c.fillStyle='#e7eaf1';c.fillText('ТРЕНИРОВКА',45,57);
-   c.font='24px Arial';c.fillText('ДОРОЖКА                КРУГ                ВРЕМЯ                ЛУЧШИЙ',45,106);
-   for(let n=1;n<=8;n++){
-    const y=122+(n-1)*59;
-    c.fillStyle=n%2?'#344961':'#405572';c.fillRect(36,y,887,56);
-    c.fillStyle=colors.find((_,i)=>laneNumber(i,id)===n);c.fillRect(43,y+7,85,42);
-    c.fillStyle='#eef1fa';c.font='bold 29px Arial';c.fillText(n,153,y+38);
-    for(const a of [344,573,823])c.fillText('—',a,y+36);
-   }
-  });
-  plane('timing',new T.MeshBasicMaterial({map,color:0xdfedff}),x+side*.035,y,z,w,h,side);
+  const map=canvasMap(960,608,()=>{});
+  const screen=plane('timing',new T.MeshBasicMaterial({map,color:0xdfedff}),x+side*.045,y,z,w,h,side);
+  scene.userData.updateTiming=liveBoard(screen,id);
  }
  if(id==='umelets')monitor(-7.38,1.22,1.02,2.46,1);
- else if(id!=='anaconda')monitor(7.05,1.48,0,2.43,-1);
+ else if(id==='anaconda')monitor(6.96,1.34,.04,2.15,-1);
+ else monitor(7.05,1.48,0,2.43,-1);
  function trophies(x,y,z,side){
   for(const k of [0,1,2])box(x,y+k*.37,z,.3,.026,1.76,dark);
   for(const k of [-1,1])box(x,y+.37,z+k*.89,.32,.78,.035,trim);

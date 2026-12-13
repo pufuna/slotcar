@@ -1203,3 +1203,52 @@ test('Reset delivers the master volume as a real input event',()=>{
  restoreInput(slider,65);
  assert.equal(volume,65);
 });
+
+import {boardRows,liveBoard} from './timing.js';
+import {hall} from './room.js';
+test('Training board shows the current class records and reverses the Orsk slots',()=>{
+ const car=new Session(4);
+ const records=[3,0,0,0,4.995];
+ const rows=()=>boardRows('orsk',car,[],records,false);
+ assert.equal(rows()[7].best,'3,000');
+ assert.equal(rows()[3].local,true);
+ assert.equal(rows()[3].number,4);
+ assert.equal(rows()[3].clock,'0,0');
+ assert.equal(rows()[3].best,'4,995');
+ car.started=true;car.clock=6.9;car.lapStart=5.1;
+ car.laps.push({time:4.8761,valid:true});
+ assert.equal(rows()[3].lap,'2');assert.equal(rows()[3].clock,'1,8');
+ assert.equal(rows()[3].best,'4,876');assert.equal(rows()[3].last,'4,876');
+ car.valid=false;assert.equal(rows()[3].clock,'СХОД');
+ car.laps.push({time:3,valid:false});car.valid=true;
+ assert.equal(rows()[3].last,'СХОД');assert.equal(rows()[3].best,'4,876');
+});
+test('A heat keeps independent clocks, ignores solo records and stops each finished row',()=>{
+ const local=new Session(2),rival=new Session(5);
+ const rows=()=>boardRows('ufa',local,[{rival}],Array(8).fill(1),true);
+ assert.equal(rows()[2].best,'—');assert.equal(rows()[5].clock,'0,0');
+ rival.laps.push({time:3,valid:false},{time:4.043,valid:true},{time:5,valid:true});
+ rival.finish=12.34;
+ assert.equal(rows()[5].lap,'3');assert.equal(rows()[5].clock,'ФИНИШ');
+ assert.equal(rows()[5].best,'4,043');assert.equal(rows()[5].last,'5,000');
+ assert.equal(rows()[5].local,false);assert.equal(rows()[2].clock,'0,0');
+ assert.equal(rows().filter(r=>r.active).length,2);
+});
+test('All halls have a wall monitor and drawing it does not advance physics',()=>{
+ for(const id of ['orsk','ufa','anaconda','umelets','kuznetsk']){
+  const root=new Group();hall(root,()=>{},circuit(id));
+  assert.ok(root.getObjectByName('timing'));
+  assert.equal(typeof root.userData.updateTiming,'function');
+ }
+ const local=new Session(6);local.started=true;
+ let uploads=0;
+ const ctx={fillText(){},fillRect(){}};
+ const mesh={material:{map:{image:{getContext:()=>ctx},set needsUpdate(v){if(v)uploads++}}}};
+ const feed=liveBoard(mesh,'orsk');
+ const update=(now,moving=true)=>feed(local,[],[],false,moving,now);
+ update(0);assert.equal(uploads,0);mesh.onBeforeRender();assert.equal(uploads,1);
+ local.clock=.085;update(85);mesh.onBeforeRender();assert.equal(uploads,1);
+ update(120);mesh.onBeforeRender();assert.equal(uploads,2);
+ update(122,false);mesh.onBeforeRender();mesh.onBeforeRender();assert.equal(uploads,2);
+ assert.equal(local.clock,.085);
+});

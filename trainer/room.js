@@ -274,7 +274,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  box(-.12,.15,-4.47,.15,.042,.044,metal);
  box(-.48,1.52,-4.572,.44,.155,.05,rail);
  for(const x of [-7.3,-4.95,4.95,7.3])box(x,1,-4.42,.51,3.8,.56,blue);
- box(0,-.7,-4.6,16,.09,.16,metal);
+ box(0,-.7,-4.6,15.46,.09,.16,metal);
  }
  const exterior=canvasMap(1024,512,(c,w,h)=>{
   const grad=c.createLinearGradient(0,0,0,h);
@@ -302,7 +302,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  if(id==='orsk')windowMat.color.setRGB(1.82,1.8,1.68);
  for(const sign of [-1,1]){
   box(sign*7.8,1,0,.15,4.7,11,baked(plaster.clone(),sign===1?'right':'left'));
-  box(sign*7.68,-.68,0,.12,.17,11,metal);
+  box(sign*7.68,-.68,0,.12,.17,9.34,metal);
   if(!original)continue;
   for(let j=-1;j<=1;j++){
    const z=j*3.1;
@@ -331,7 +331,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    box(sign*7.5,-.35,z,.12,.44,1.81,metal);
    box(sign*7.43,-.09,z,.2,.05,1.84,ivory);
    box(sign*7.61,-.3,z+1,.048,.53,.048,ivory);
-   box(sign*7.47,-.5,z,.06,.04,2.4,ivory);
+   box(sign*7.423,-.5,z,.06,.04,2.4,ivory);
   }
  }
  const gold=mat(0xf7b737,{metalness:.24,roughness:.31});
@@ -462,22 +462,22 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   box(x,0,-3.96,1.51,.06,.65,wood);
   for(const dx of [-.65,.65])box(x+dx,-.39,-3.96,.044,.74,.5,metal);
   for(let i=0;i<4;i++){
-   box(x-.52+i*.098,.115,-4,.075,.16,.08,i===2?cherry:navy);
-   box(x-.52+i*.098,.207,-4,.039,.037,.044,ivory);
-   box(x-.52+i*.098,.106,-3.96,.07,.07,.006,ivory);
+   box(x-.654+i*.098,.115,-4,.075,.16,.08,i===2?cherry:navy);
+   box(x-.654+i*.098,.207,-4,.039,.037,.044,ivory);
+   box(x-.654+i*.098,.106,-3.96,.07,.07,.006,ivory);
   }
   box(x+.48,.158,-4,.36,.25,.24,black);
   box(x+.48,.169,-4,.365,.044,.246,metal);
   box(x+.48,.31,-4,.14,.06,.04,rail);
-  box(x,.15,-4,.56,.23,.3,rail);box(x,.26,-4,.56,.04,.32,blue);
+  box(x,.15,-4,.56,.23,.3,rail);box(x,.26,-4,.57,.04,.32,blue);
   box(x,.32,-4,.19,.075,.04,rail);
   box(x,-.29,-3.31,.45,.065,.4,blue);box(x,-.09,-3.14,.45,.35,.052,blue);
   for(const dx of [-.18,.18])box(x+dx,-.5,-3.31,.032,.48,.32,metal);
  }
  const ceiling=ivory.clone(),grid=mat(0xb7b6b0);
  box(0,2.81,0,17,.06,12,ceiling);
- for(let j=-13;j<=13;j++)box(j*.6,2.77,0,.009,.01,11,grid);
- for(let k=-8;k<=8;k++)box(0,2.77,k*.6,16,.01,.009,grid);
+ for(let j=-13;j<=13;j++)box(j*.6,2.77,0,.009,.01,9.33,grid);
+ for(let k=-8;k<=8;k++)box(0,2.77,k*.6,15.44,.01,.009,grid);
  for(let j=-3;j<=3;j++)for(let k=-2;k<=2;k++){
   box(j*2.4+.3,2.752,k*1.8+.3,.617,.056,.617,grid);
   box(j*2.4+.3,2.72,k*1.8+.3,.566,.02,.566,lamp);

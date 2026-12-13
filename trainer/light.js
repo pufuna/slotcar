@@ -19,18 +19,20 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
  float d=max(cell.x,cell.y);
  float light=1.-smoothstep(.20,.33+gloss,d);
  float spill=1.-smoothstep(.12,.95+gloss,d);
- light=(1.68*light+.21*spill)*smoothstep(0.,.1,r.y)*step(abs(ceiling.x),7.8)*step(abs(ceiling.y),4.6);
+ float ceilingMask=smoothstep(0.,.1,r.y)*(1.-smoothstep(7.65,7.85,abs(ceiling.x)))
+                    *(1.-smoothstep(4.48,4.66,abs(ceiling.y)));
+ light=(1.68*light+.21*spill)*ceilingMask;
  vec3 wall=origin+r*((sign(r.x)*7.55-origin.x)/max(abs(r.x),.001)*sign(r.x));
  vec2 w=abs(vec2(mod(wall.z+1.55,3.1)-1.55,wall.y-.77));
- float windowGlow=(1.-smoothstep(.54,1.03+gloss,max(w.x,w.y*1.35)))*step(abs(wall.z),4.4);
+ float windowGlow=(1.-smoothstep(.54,1.03+gloss,max(w.x,w.y*1.35)))*(1.-smoothstep(4.3,4.5,abs(wall.z)))*smoothstep(.01,.08,abs(r.x));
  // The windows are behind the drivers in Orsk and Kuznetsk.
  if(glazing>0.){
   vec3 bank=origin+r*((4.6-origin.z)/max(r.z,.001));
   vec2 pane=abs(vec2(mod(bank.x+1.06,2.12)-1.06,bank.y-1.21));
-  windowGlow=(1.-smoothstep(.62,.85+gloss,max(pane.x,pane.y*.7)))*step(abs(bank.x),7.34)*step(.01,r.z);
+  windowGlow=(1.-smoothstep(.62,.85+gloss,max(pane.x,pane.y*.7)))*(1.-smoothstep(7.24,7.44,abs(bank.x)))*smoothstep(.01,.08,r.z);
   windowGlow*=.6+.4*smoothstep(.01,.08+gloss,pane.x);
  }
- if(detailLevel>1.5){
+ if(detailLevel>1.5 && gloss<.3){
   float pane=abs(mod(w.x+.25,.5)-.25);
   if(glazing<.5)windowGlow*=.38+.62*smoothstep(.018,.04+gloss*.35,pane);
   float strip=abs(mod(cell.x+.05,.1)-.05);
@@ -41,7 +43,7 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
   if(gloss<.12){
    vec2 rim=vec2(1.-smoothstep(.007,.032,abs(cell.x-.286)),
                  1.-smoothstep(.007,.032,abs(cell.y-.286)));
-   light+=.34*(rim.x+rim.y)*step(d,.29)*step(.15,r.y);
+   light+=.34*(rim.x+rim.y)*(1.-smoothstep(.28,.31,d))*ceilingMask;
   }
  }
  vec3 ambient=mix(vec3(.016,.012,.01),vec3(.11,.14,.18),smoothstep(-.25,.5,r.y));
@@ -100,6 +102,8 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
   P=(modelMatrix*vec4(position,1.)).xyz;
   uv2map=uv;`);
   shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap; uniform bool mapReady;\n'+specular+shader.fragmentShader;
+  if(floor)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+   'diffuseColor *= textureGrad(map,vMapUv,1.35*dFdx(vMapUv),1.35*dFdy(vMapUv));');
   if(road){
    Object.assign(shader.uniforms,reflection,{rubberMap:{value:rubberTexture}});
    shader.fragmentShader=`uniform sampler2D modelImage;
@@ -150,7 +154,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
      if(detailLevel>1.5){
       vec2 m=vec2(P.x+P.z,P.y);
       // Painted plaster, with daylight fading towards the skirting.
-      vec2 grain=texture2D(grainMap,m*.52).rg;
+      vec2 grain=texture2D(grainMap,m*.52,.85).rg;
       outgoingLight*=.92+.135*grain.x+.08*(grain.y-.5);
       outgoingLight*=.73+.27*smoothstep(-.76,.18,P.y);
       // Soft falloff into the corners and the ceiling reveal.
@@ -171,7 +175,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     vec3 R=reflect(ray,N);
     float fresnel=pow(1.-clamp(dot(N,-ray),0.,1.),4.);
     vec3 bounce=hallReflection(P,R,.32);
-    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
+
     ${road?`
     // Guide slot, metal braids and rubbered-in wheel paths reflect differently.
 
@@ -226,13 +230,18 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     outgoingLight+=bounce*(.041+.26*fresnel)*incoming*mix(1.,finish,detail)*(1.-.8*coating);
     `:`
      if(detailLevel>1.5){
-      vec3 grain=texture2D(grainMap,P.xz*.08).rgb;
+      vec3 grain=texture2D(grainMap,P.xz*.08,.6).rgb;
       outgoingLight*=.91+.17*grain.r;
      // Vary the finish per tile, keeping mortar below the specular layer.
      ${!['orsk','kuznetsk'].includes(course.id)?`
       vec2 square=abs(fract(vMapUv)-.5);
-      float joint=1.-smoothstep(.0,.004+fwidth(vMapUv.x),.5-max(square.x,square.y));
-      float tile=texture2D(grainMap,(floor(vMapUv)+.5)/512.).b;
+      // Filter the two directions separately. Narrow grout should lose
+      // contrast instead of widening to a dark line with every distant tile.
+      vec2 span=max(fwidth(vMapUv),vec2(.0001));
+      vec2 seams=(1.-smoothstep(vec2(0.),span+.004,.5-square))*min(vec2(1.),.006/span);
+      float joint=max(seams.x,seams.y);
+      float tile=textureLod(grainMap,(floor(vMapUv)+.5)/512.,0.).b;
+      tile=mix(.5,tile,smoothstep(.0,1.,min((.5-square.x)/span.x,(.5-square.y)/span.y)));
       vec2 polish=texture2D(grainMap,P.xz*.011).rg;
       outgoingLight*=.89+.14*tile+.074*polish.x;
       bounce*=mix(.54+.56*polish.y,.12,joint);
@@ -240,15 +249,20 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
       outgoingLight+=bounce*(.035+.19*fresnel)*(.6+.65*grain.b);
       ${['orsk','kuznetsk'].includes(course.id)?`
        // Broken daylight on the worn varnish, from the pilot-side windows.
-       vec2 parquet=texture2D(grainMap,P.xz*vec2(.045,.5)).rg;
-       vec3 ripple=normalize(N+vec3(parquet.r-.5,0.,parquet.g-.5)*.064);
-       vec3 daylight=hallReflection(P,reflect(ray,ripple),.085);
+       vec2 woodUV=P.xz*vec2(.045,.5);
+       vec2 parquet=texture2D(grainMap,woodUV,.72).rg;
+       vec2 footprintPx=fwidth(woodUV)*512.;
+       float visibleGrain=1.-smoothstep(.45,2.,max(footprintPx.x,footprintPx.y));
+       // Unresolved normal variation widens the reflection, without flashing
+       // a new sharp highlight as a camera pixel moves to the next wood grain.
+       vec3 ripple=normalize(N+vec3(parquet.r-.5,0.,parquet.g-.5)*.021*visibleGrain);
+       vec3 daylight=hallReflection(P,reflect(ray,ripple),.34);
        outgoingLight+=daylight*(.026+.24*fresnel)*(.65+.66*parquet.g);
       `:''}
      }
      outgoingLight+=bounce*(.017+.12*fresnel)*incoming;
     `}
-    outgoingLight*=.992+.016*grain;
+
     }
     `:''}
     ${road?'if(focusDistance>0.)outgoingLight*=localShadow(P);':''}

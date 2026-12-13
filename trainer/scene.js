@@ -308,6 +308,7 @@ function mode(next,showModel=false){
 $('inspect').onclick=()=>mode(pilot,!inspect);
 $('pilot').onclick=()=>mode(true);
 $('overview').onclick=()=>mode(false);
+let boardRecords=[];
 function reset(index=game.index){
  game=new Session(index,model,course,rubber.lanes[index]);
  acc=0;
@@ -322,7 +323,8 @@ function reset(index=game.index){
  text('badge',number);text('modelName',model.name);
  text('last','—');running=paused=mouse=key=false;snap=true;
  localStorage.lane=index;
- record=Number(localStorage[recordKey(model.id,index,course.id,model.tyres)])||0;
+ boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)])||0);
+ record=boardRecords[index];
  $('laneButton').style.setProperty('--lane',colors[index]);
  $('laneButton').querySelector('span').textContent='Дорожка '+number;
  const ordered=[];
@@ -585,7 +587,8 @@ function input(now,delta){
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
  return (key||mouse)?1:physical?picoGas(gas,physical):response(controllerInput,sensitivity);
 }
-function render(delta){
+function render(delta,now){
+ room.userData.updateTiming(game,opponents,boardRecords,multiplayer.active,running,now);
  for(const {body,rival} of opponents){
   const pose=rival.track.pose(rival.s);
   const frame=rival.loose||guided(pose,rival.slide,model,rival.drift);
@@ -606,7 +609,8 @@ function render(delta){
  car.aimPickup(inspect||game.loose?0:body.yaw-pose.yaw);
  target.copy(car.position);target.y+=.04;
  const pickupView=detailView==='brush',driveView=detailView==='gears';
- camera.near=detailView?.003:.025;
+ // Recover depth precision at the far wall while preserving close garage views.
+ camera.near=detailView?.003:inspect?.025:pilot?.16:.5;
  if(pickupView){
   // Turn over the unpowered chassis and focus on the underside of the guide.
   car.position.y+=.024;
@@ -729,7 +733,7 @@ function frame(now){
  }else frames=fpsTime=0;
  if(running||changed||snap)rubber.sync(running&&!snap?now:0);
  if(snap||running||changed||preview){
-  render(Math.min(.25,(now-lastDraw)/1000));lastDraw=now;
+  render(Math.min(.25,(now-lastDraw)/1000),now);lastDraw=now;
  }
  changed=running;requestAnimationFrame(frame);
 }
