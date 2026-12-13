@@ -1,3 +1,4 @@
+import {remember} from './playback.js';
 import {TyreSet} from './wear.js';
 import {RubberLane,TyreContact} from './rubber.js';
 import {classes} from './classes.js';
@@ -10,6 +11,7 @@ export class Session{
  constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
   this.car=car;
   this.index=index;
+  this.previous={};
   this.course=course;
   this.track=lane(index,course);
   this.contact=new TyreContact(this.track,car,surface);
@@ -39,6 +41,7 @@ export class Session{
   this.driveTravel+=distance*this.tyres.ratio;
  }
  tick(throttle,brake=.55,choke=0){
+  remember(this);
   this.clock+=dt;
   this.contact.lane.advanceTime(dt);
   if(this.out>0){

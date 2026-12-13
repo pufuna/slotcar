@@ -1695,3 +1695,72 @@ test('Room requests require individual approval and expire safely on close',asyn
  room.close();expired(true);
  assert.equal(requests.size,0);assert.deepEqual(joined,['В']);
 });
+
+import {playback} from './playback.js';
+test('Full throttle on the Orsk straight renders continuous travel between 240 Hz ticks',()=>{
+ const course=circuit('orsk');
+ for(const hz of [60,75,120,144,165,240,360])for(const car of classes)for(let i=0;i<8;i++){
+  const game=new Session(i,car,course);
+  game.s=game.track.length-8.8;game.started=true;
+  game.v=game.wheelSpeed=7;
+  game.tick(1); // Establish the preceding sample for displays faster than 240 Hz.
+  let acc=0,last;
+  for(let f=0;f<hz*.51;f++){
+   acc+=1/hz;
+   while(acc>=dt){game.tick(1);acc-=dt}
+   const view=playback(game,acc/dt),[x]=game.track.at(view.s);
+   if(last){
+    // Apparent speed between frames must agree with the integrated speed,
+    // even if the frame contained one more tick, or no tick at all.
+    const expected=(last.v+view.v)/2;
+    assert.ok(Math.abs((last.x-x)*hz-expected)<.09,[hz,car.id,i,f].join('/'));
+    assert.ok(Math.abs((view.rollTravel-last.rollTravel)*hz-expected)<.09);
+    assert.ok(view.driveTravel>last.driveTravel);
+   }
+   last={x,v:view.v,rollTravel:view.rollTravel,driveTravel:view.driveTravel};
+  }
+  assert.equal(game.offs,0);
+ }
+});
+test('Pilot camera does not pulse every fifth frame at 75 Hz',()=>{
+ const c=circuit('orsk'),s=new Session(3,classes[0],c);
+ const camera=new PerspectiveCamera(50,16/9,.16,50),aim=new Vector3();
+ camera.position.set(c.stationX-.255,1.02,c.station+.485);
+ s.s=s.track.length-8.8;s.v=s.wheelSpeed=7;
+ let acc=0,lastX,lastStep;
+ for(let f=0;f<39;f++){
+  acc+=1/75;
+  while(acc>=dt){s.tick(1);acc-=dt}
+  const view=playback(s,acc/dt),target=new Vector3(...s.track.at(view.s));
+  target.y+=.0401;
+  const ahead=s.track.at(view.s+Math.min(.85,view.v*.055));
+  camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,1,1/75,!f);
+  camera.lookAt(aim);camera.updateMatrixWorld();camera.updateProjectionMatrix();
+  const x=target.project(camera).x*960,step=x-lastX;
+  if(f>14)assert.ok(Math.abs(step-lastStep)<8,'camera jerk at frame '+f);
+  lastStep=step;lastX=x;
+ }
+});
+test('Interpolated timing gate, deslot, recovery and finish never change the race state',()=>{
+ const s=new Session(3,classes[0],circuit('orsk'));
+ assert.equal(playback(s,0),s);
+ s.s=s.track.length-.015;s.started=true;s.v=s.wheelSpeed=10;
+ s.tick(1);
+ const clock=s.clock,position=s.s;
+ const a=playback(s,0),b=playback(s,.5),c=playback(s,1);
+ assert.ok(a.s<0&&c.s>0&&Math.abs(b.s-(a.s+c.s)/2)<1e-10);
+ assert.ok(Math.abs(s.track.at(a.s)[0]-s.track.at(c.s)[0])<.045);
+ assert.equal(s.clock,clock);assert.equal(s.s,position);assert.equal(s.laps.length,1);
+ for(let i=0;i<240&&!s.out;i++)s.tick(1);
+ assert.ok(s.out);
+ assert.equal(playback(s,.5),s);
+ while(s.out){
+  const x=s.loose.x;
+  s.tick(0);
+  const view=playback(s,.5);
+  if(s.out)assert.equal(view.loose.x,(x+s.loose.x)/2);
+  else assert.equal(view.loose,null);
+ }
+ s.tick(1);s.finish=s.clock;
+ assert.equal(playback(s,0),s);
+});

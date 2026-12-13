@@ -1,3 +1,4 @@
+import {playback} from './playback.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoGas,picoPad} from './pico.js';
 import {padUI} from './pad-ui.js';
@@ -627,16 +628,17 @@ function render(delta,now){
   body.setWheelTravel(rival.driveTravel,rival.rollTravel);
   body.tyreUse.value=tyreUse(rival.wheelTravel);
  }
- const distance=inspect?previewTravel-.24:game.s;
+ const view=inspect?game:playback(game,acc/dt);
+ const distance=inspect?previewTravel-.24:view.s;
  const pose=game.track.pose(distance);
  car.tyreUse.value=tyreUse(game.wheelTravel);
  car.setWear(game.tyres.loss);
- car.setWheelTravel(inspect?previewTravel*game.tyres.ratio:game.driveTravel,inspect?previewTravel:game.rollTravel);
- const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
+ car.setWheelTravel(inspect?previewTravel*game.tyres.ratio:view.driveTravel,inspect?previewTravel:view.rollTravel);
+ const body=(!inspect&&view.loose)||guided(pose,inspect?0:view.slide,model,inspect?0:view.drift);
  const {yaw}=pose;
  car.position.set(body.x,body.y+.0001,body.z);
  car.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
- car.aimPickup(inspect||game.loose?0:body.yaw-pose.yaw);
+ car.aimPickup(inspect||view.loose?0:body.yaw-pose.yaw);
  target.copy(car.position);target.y+=.04;
  const pickupView=detailView==='brush',driveView=detailView==='gears';
  // Recover depth precision at the far wall while preserving close garage views.
@@ -676,7 +678,7 @@ function render(delta,now){
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
   camera.position.set(course.stationX+(game.index-3.5)*.51,prefs.eyeHeight/100,course.station+.485);
-  const ahead=game.loose?[body.x,body.y,body.z]:game.track.at(game.s+Math.min(.85,game.v*.055)*prefs.anticipate/100);
+  const ahead=view.loose?[body.x,body.y,body.z]:game.track.at(distance+Math.min(.85,view.v*.055)*prefs.anticipate/100);
   camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,zoom,delta*prefs.followRate/100,snap);
  }else{
   camera.fov=35;
@@ -736,11 +738,14 @@ function frame(now){
  const stop=physical?.brake??brake,step=physical?.step??choke;
  if(multiplayer.active&&(!multiplayer.driving||game.finish!=null))gas=0;
  if(running){
-  const n=game.laps.length;acc+=delta;
+  const n=game.laps.length;
   if(multiplayer.active){
-   acc=0;multiplayer.step(game,gas,stop,step);
+   acc=multiplayer.step(game,gas,stop,step,now);
    multiplayer.display();
-  }else while(acc>=dt){game.tick(gas,stop,step);acc-=dt}
+  }else{
+   acc+=delta;
+   while(acc>=dt){game.tick(gas,stop,step);acc-=dt}
+  }
   if(n<game.laps.length){
    const lap=game.laps.at(-1);
    text('last',fmt(lap.time));

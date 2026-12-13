@@ -276,17 +276,19 @@ export function friends(ui){
   get open(){return room.open},
   get driving(){return started>0&&performance.now()>=started&&!ended},
   menu:()=>$('raceBar').click(),display,
-  step(car,gas,brake,choke){
-   if(car.finish!=null||!this.driving)return;
+  step(car,gas,brake,choke,now=performance.now()){
+   if(car.finish!=null||!this.driving)return 0;
    // Count the race from green, independent of frame rate. A stalled
    // renderer catches up with the trigger released, never on full power.
-   const elapsed=(performance.now()-started)/1000;
+   // Keep the local view on the same animation timestamp as the camera.
+   const elapsed=Math.max(0,(now-started)/1000);
    let due=Math.floor((elapsed-car.clock)/dt);
    for(let j=0;j<4&&due>0&&car.finish==null&&heat;j++){
     const n=Math.min(60,due),data=[n,due>60?0:gas,brake,choke];
     if(!applyInput(car,data,config.laps,elapsed))break;
     send({t:'input',lane:local,data});due-=n;
    }
+   return elapsed-car.clock;
   }
  };
 }
