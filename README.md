@@ -6,7 +6,7 @@
 
 Для первой установки или обновления с версии 0.5.0 и более ранних закройте тренажёр и запустите скачанный EXE. В 0.5.1 исправлена загрузка обновлений. Для следующих выпусков воспользуйтесь кнопкой «Обновления». Ярлык появится на рабочем столе и в меню «Пуск». Тестовая сборка без цифровой подписи. Для графики требуется WebGL 2.
 
-[Шесть разделов настроек](docs/settings-0518.jpg) · [Залы и афиши](docs/halls-0518.jpg) · [USB-пульт с чоком](controller/README.md) · [Схема и сборка PDF](controller/Slotcar-Pico.pdf) · [Прошивка, корпус и инструкция ZIP](https://raw.githubusercontent.com/pufuna/slotcar/main/docs/Slotcar-Pico.zip)
+[Шесть разделов настроек](docs/settings-0518.jpg) · [Залы и афиши](docs/halls-0518.jpg) · [USB-пульт с чоком](controller/README.md) · [Схема и сборка PDF](controller/Slotcar-Pico.pdf) · [Прошивка, корпус и инструкция ZIP](https://github.com/pufuna/slotcar/releases/download/v0.5.19/Slotcar-Pico.zip)
 
 [Разметка в Орске](docs/orsk-0517.jpg) · [Выбор резины](docs/tyres-0517.jpg) · [Задняя ось](docs/rear-0517.jpg)
 
