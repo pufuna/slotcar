@@ -47,21 +47,28 @@ function umeletsHairpin(){
  const cx=5.62,top=-2.08;
  const slope=(-.6+.49)/(6.36-5.07);
  const r=(-.49+slope*(cx-5.07)-top)/(1+Math.hypot(1,slope));
- return arc(cx,top+r,r,Math.PI/2+Math.atan(slope),-Math.PI/2);
+ // Connect the hairpin to the pilot straight with two tangent arcs.
+ // Their centres are one sum of radii apart, with no vertical link.
+ const entry=1.76,exit=1.30,angle=Math.PI/2+Math.atan(slope);
+ const bx=cx+(r+entry)*Math.cos(angle),bz=top+r+(r+entry)*Math.sin(angle);
+ const az=2.32-exit,ax=bx-Math.sqrt((entry+exit)**2-(bz-az)**2);
+ const join=Math.atan2(bz-az,bx-ax);
+ return [...arc(ax,az,exit,Math.PI/2,join),
+  ...arc(bx,bz,entry,join-Math.PI,angle-Math.PI).slice(1),
+  ...arc(cx,top+r,r,angle,-Math.PI/2).slice(1)];
 }
 function umeletsLoop(){
- // Two gentle arcs lead out of the underpass directly into the hairpin.
- const mid=-6.32,dx=(-2.95-mid)/2,dz=.195;
- const r=(dx*dx+dz*dz)/(2*dz),turn=2*Math.atan2(dz,dx),q=Math.PI/2;
+ // Straight timing section tangent to the wide return before the underpass.
+ const mid=-6.32,dx=-2.95-mid,dz=-.69-.42,q=Math.PI/2;
+ const turn=Math.atan2(dz,dx)+Math.asin(1.5/Math.hypot(dx,dz));
  // Carry the hairpin tangent through a rounded S to the pilot straight.
  // Solve the exit angle from the lateral offset so both arcs meet directly.
  const a=.435,bend=.90;
  const b=Math.acos(1-(2.32-1.92+(1.5+bend)*(1-Math.cos(a)))/(2*bend));
  const x=mid+(1.5+bend)*Math.sin(a),z=.42+(1.5+bend)*Math.cos(a);
  const end=x+2*bend*Math.sin(b);
- return [...arc(-2.95,-.69-r,r,q,q+turn),
-  ...arc(mid,-1.08+r,r,-q+turn,-q).slice(1),
-  ...arc(mid,.42,1.5,-q,-3*q-a).slice(1),
+ return [[-2.95,-.69,3],
+  ...arc(mid,.42,1.5,-q+turn,-3*q-a),
   ...arc(x,z,bend,-q-a,-q+b).slice(1),
   ...arc(end,2.32-bend,bend,q+b,q).slice(1)];
 }
@@ -112,8 +119,7 @@ export const venues=[
   rail:0xb8a684,surface:'#ede3c1',wall:0xa37e60,floor:'#854d32',sign:'ЦДТ «УМЕЛЕЦ»',
   // The lower return continues under the central loop to a broad
   // semicircle. The gallery end folds back into a short S.
-  stationX:-.9,points:[[-2.15,2.32],[3.84,2.32,1.14],[3.84,.34,1.3],
-   [5.07,-.49,1.62],...umeletsHairpin(),
+  stationX:-.9,timingPoint:[-5.20,-.96],points:[[-2.15,2.32],...umeletsHairpin(),
    [4.93,-2.08,.79],[3.87,-1.16,.71],[2.57,-2.36,.77],
    [1.71,-2.25,.88],[.46,.63,.94],[-3.07,.63,1.435],
    [-3.07,-2.24,1.435],[-.51,-2.24,.775],[-.51,-.69,.775],

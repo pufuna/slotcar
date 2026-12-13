@@ -346,7 +346,7 @@ test('No reversed joins or obstructions at the grade-separated crossings',()=>{
    }
   }
   assert.ok(gap<.15&&clearance>.2,v.id);
-  assert.ok(Math.abs(r[0].nz-1)<.001);
+  assert.ok(Math.abs(c.pilotStraight.nz-1)<.001);
   for(let i=0;i<8;i++){
    const x=c.stationX+(i-3.5)*.51;
    assert.ok(r.some(p=>Math.abs(p.x-x)<.02&&Math.abs(p.z-c.station+.635)<.02),v.id+' station '+i);
@@ -365,7 +365,7 @@ test('All classes accept nine finishes and fall back to their own default',()=>{
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:10,kuznetsk:7,umelets:9,ufa:4,anaconda:6}[id];
+  const revision={orsk:10,kuznetsk:7,umelets:10,ufa:4,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
@@ -425,13 +425,41 @@ test('Full-throttle deslots scrub speed quickly and stop locally, including lane
  }
  assert.ok(stoppedShort);
 });
-test('Orsk, Kuznetsk, Umelets and Anaconda travel right to left without swapping stations or lane colours',()=>{
+// The timing gate and the driver stations can be on different straights.
+function pilotPoint(t,c){
+ const p=c.pilotStraight;
+ let best=Infinity,at=0;
+ for(let j=0;j<count;j++){
+  const d=t.length*j/count,[x,,z]=t.at(d);
+  const gap=Math.hypot(x-p.x,z-p.z);
+  if(gap<best){best=gap;at=d}
+ }
+ return at;
+}
+test('Orsk, Kuznetsk, Umelets and Anaconda travel right to left along the pilot straight',()=>{
  for(const c of [circuit('orsk'),circuit('anaconda'),circuit('kuznetsk'),circuit('umelets')])
  for(let i=0;i<8;i++){
-  const t=lane(i,c),a=t.at(0);
-  assert.ok(t.at(-.24)[0]>a[0]&&t.at(.24)[0]<a[0]);
-  assert.ok(Math.abs(a[2]-c.road[0].z-(i-3.5)*.12)<1e-6);
+  const t=lane(i,c),d=pilotPoint(t,c),a=t.at(d);
+  assert.ok(t.at(d-.24)[0]>a[0]&&t.at(d+.24)[0]<a[0]);
+  assert.ok(Math.abs(a[2]-c.pilotStraight.z-(i-3.5)*.12)<1e-6);
   assert.equal(t.direction,-1);
+ }
+});
+
+test('Umelets starts across the straight before the underpass, independently of the pilots',()=>{
+ const c=circuit('umelets'),gate=c.road[0];
+ assert.ok(gate.x<-4&&gate.z<-.8&&gate.y===0);
+ for(let i=0;i<8;i++){
+  const s=new Session(i,classes[0],c),path=s.track;
+  const [x,y,z]=path.at(0),offset=(i-3.5)*.12;
+  assert.ok(Math.hypot(x-gate.x-offset*gate.nx,z-gate.z-offset*gate.nz)<1e-6);
+  assert.equal(y,0);
+  assert.ok(path.at(-.24)[0]<x&&path.at(.24)[0]>x);
+  for(let d=-.65;d<1.6;d+=.02)assert.ok(Math.abs(path.pose(d).k)<.001);
+  while(!s.started&&s.clock<1)s.tick(.2);
+  assert.ok(s.started&&path.at(s.s)[0]>=x&&s.s<.02);
+  const [bx,by,bz]=path.at(2.1);
+  assert.ok(by===0&&c.road.some(p=>p.y>.20&&Math.hypot(bx-p.x,bz-p.z)<.55));
  }
 });
 
@@ -475,7 +503,7 @@ test('Body pins are on the sill and removing the shell exposes a rotating transm
 });
 test('Umelets pilot straight spans over six metres and Orsk snake has three rounded turns',()=>{
  const u=circuit('umelets'),o=circuit('orsk');
- const straight=u.road.filter(p=>Math.abs(p.z-u.road[0].z)<1e-5&&p.nz>.99999);
+ const straight=u.road.filter(p=>Math.abs(p.z-u.pilotStraight.z)<1e-5&&p.nz>.99999);
  assert.ok(straight.length*u.length/count>6.35);
  // Between these two outer legs there should be no diagonal shortcuts.
  const upper=o.road.filter(p=>p.x<1&&p.z<-.83&&p.z>-1.1);
@@ -550,10 +578,10 @@ test('Baked light follows each lane on both decks, including reverse travel',()=
 
 test('Umelets first S is between the previous two profiles on every lane',()=>{
  for(let i=0;i<8;i++){
-  const path=lane(i,circuit('umelets')),start=path.at(0);
+  const course=circuit('umelets'),path=lane(i,course),d=pilotPoint(path,course),start=path.at(d);
   let angle=0,offset=0,left=0,right=0;
   for(let s=0;s<4;s+=.01){
-   const {p,k,yaw}=path.pose(s);
+   const {p,k,yaw}=path.pose(d+s);
    angle=Math.max(angle,Math.atan2(-Math.sin(yaw),-Math.cos(yaw))*180/Math.PI);
    offset=Math.max(offset,start[2]-p[2]);
    left=Math.max(left,k);right=Math.max(right,-k);
@@ -810,7 +838,7 @@ test('Invitation and answer are distinct, bounded and restricted to a data chann
  const code=await encodeLink({type:'offer',sdp});
  assert.deepEqual(await decodeLink(code,'offer'),{type:'offer',sdp});
  await assert.rejects(decodeLink(code,'answer'));
- await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC18-'),'offer'));
+ await assert.rejects(decodeLink(code.replace(/^SC\d+-/,'SC19-'),'offer'));
  await assert.rejects(decodeLink('bad','offer'));
  for(const tail of ['m=audio 1234\r\n',' '.repeat(40000)]){
   const ans=await encodeLink({type:'answer',sdp:sdp+tail});
@@ -1219,7 +1247,10 @@ test('Red 1 is nearest the pilots on every straight, black 8 farthest, with reco
   const times=colors.map((_,i)=>4+i/10);
   const training=boardRows(id,local,[],times,false);
   const heat=boardRows(id,local,[{rival}],[],true);
-  const physical=colors.map((_,i)=>({i,z:lane(i,course).at(0)[2]})).sort((a,b)=>b.z-a.z);
+  const physical=colors.map((_,i)=>{
+   const path=lane(i,course);
+   return {i,z:path.at(pilotPoint(path,course))[2]};
+  }).sort((a,b)=>b.z-a.z);
   assert.ok(course.station>physical[0].z);
   for(const [rank,{i}] of physical.entries()){
    assert.equal(laneNumber(i,id),rank+1,id);
@@ -1477,7 +1508,7 @@ test('Worn rear sponge loses radius while front contacts, metal rim and gear ali
  }finally{delete globalThis.document}
 });
 
-test('Umelets rightmost return is one circular arc across its apex on every lane',()=>{
+test('Umelets keeps the round hairpin and opens both arcs onto the pilot straight',()=>{
  for(let i=0;i<8;i++){
   const path=lane(i,circuit('umelets'));
   let apex=0;
@@ -1488,6 +1519,15 @@ test('Umelets rightmost return is one circular arc across its apex on every lane
    const {p,k}=path.pose(apex+radius*j/10);
    assert.ok(Math.abs(Math.hypot(p[0]-x+radius,p[2]-z)-radius)<.009);
    assert.ok(Math.abs(k*radius-1)<.16,'No straight or kink at lane '+i);
+  }
+  // From the hairpin the reverse bend flows into the long straight.
+  // Both radii are larger than the old 1.30 and 1.14 m bends.
+  const exit=apex+radius*(Math.PI/2-Math.atan(.11/1.29));
+  const offset=(i-3.5)*.12;
+  for(const [d,sign,r] of [[.85,-1,1.76-offset],[3.85,1,1.30+offset]]){
+   let k=0;
+   for(let j=-10;j<=10;j++)k+=path.pose(exit+d+j*.016).k;
+   assert.ok(Math.abs(21/k-sign*r)<.03,'exit radius on lane '+i);
   }
  }
 });
@@ -1658,7 +1698,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-19-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-20-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1678,7 +1718,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-19',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-20',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;

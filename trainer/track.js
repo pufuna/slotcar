@@ -3,9 +3,9 @@
 // X increases to the right, Z towards the pilots. Distances after scaling in metres.
 export const colors=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
 // Keep geometry, records, station indices and tyre tracks tied to the slot.
-// The start straight faces the pilots (+Z), regardless of race direction.
+// The main straight faces the pilots (+Z), regardless of race direction.
 // Lane 1 (red) is always the closest. The index reversal is its own inverse.
-const fromPilots=(i,id)=>circuit(id).road[0].nz>0?7-i:i;
+const fromPilots=(i,id)=>circuit(id).pilotStraight.nz>0?7-i:i;
 export const laneNumber=(index,id)=>fromPilots(index,id)+1;
 export const laneIndex=(number,id)=>fromPilots(number-1,id);
 export const laneColor=(index,id)=>colors[fromPilots(index,id)];
@@ -121,9 +121,19 @@ export function circuit(id='ufa'){
   const head=Math.atan2(b[1]-a[1],b[0]-a[0]);
   return {x:(x-cx)*scale,y:elevation(i),z:(z-cz)*scale,nx:-Math.sin(head),nz:Math.cos(head)};
  });
+ // Station order and bridge elevation belong to the original trace.
+ // Re-index only after building both decks, so the timing line can be
+ // on another straight without flipping lane colours or the overpass.
+ const pilotStraight=road[0];
+ if(venue.timingPoint){
+  const [x,z]=venue.timingPoint;
+  const distanceToGate=([px,pz])=>(px-x)**2+(pz-z)**2;
+  const gate=plane.reduce((best,p,i)=>distanceToGate(p)<distanceToGate(plane[best])?i:best,0);
+  road.push(...road.splice(0,gate));
+ }
  const extent=k=>Math.max(...road.map(p=>Math.abs(p[k])))+.54;
  const stationX=venue.points?(venue.stationX-cx)*scale:0;
- const course={...venue,stationX,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?road[0].z+.635:2.745};
+ const course={...venue,stationX,pilotStraight,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?pilotStraight.z+.635:2.745};
  built.set(id,course);
  return course;
 }

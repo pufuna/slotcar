@@ -223,7 +223,15 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   sign.rotation.x=-pi/2;sign.position.set(x,-.003,z-.054);scene.add(sign);
   for(let j=-1;j<2;j++)socket(x+j*.04,z+.013,[ivory,black,cherry][j+1]);
   box(x,-.105,z-.03,.36,.065,.09,rail);
-  if(id==='kuznetsk'){
+  if(id==='umelets'){
+   // Follow the oblique gate and keep both braids clear.
+   for(const side of [-1,1])for(const column of [-1,1]){
+    const across=(i-3.5)*.12+side*.035,along=column*.027;
+    box(start.x+across*start.nx+along*start.nz,start.y+.0003,
+     start.z+across*start.nz-along*start.nx,.054,.0003,.046,
+     side===column?black:ivory,Math.atan2(start.nx,start.nz));
+   }
+  }else if(id==='kuznetsk'){
    for(let j=0;j<6;j++)for(let k=0;k<8;k++){
     if((j+k)%2===0)box(start.x+(j-2.5)*.015,start.y+.0003,start.z+(i-3.5)*.12+(k-3.5)*.015,.015,.0003,.015,ivory);
    }
