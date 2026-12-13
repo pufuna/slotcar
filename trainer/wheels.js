@@ -10,10 +10,10 @@ export const rearRadius=id=>drives[id].radius;
 
 // Screen-printed front wheels on the developed side panels of the closed shells.
 // The jacket reaches the sill here, so no axle or opening is needed.
-export function printFrontWheels(ctx,stretch){
+export function printFrontWheels(ctx,stretch,size=1){
  for(const side of [-1,1]){
   ctx.save();
-  ctx.translate(49,side*49.1);ctx.scale(stretch,side);
+  ctx.translate(49,side*49.1);ctx.scale(stretch*size,side*size);
   function circle(r,color,x=0,y=0){
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
   }
@@ -39,7 +39,7 @@ function axle(car,x,r,width,edge,front){
  const carrier=new T.Group(),rotor=new T.Group();
  carrier.name=front?'front-axle':'rear-axle';
  carrier.position.set(x,r,0);
- // A 1:32 shell has different longitudinal and vertical scale factors.
+ // The ES-32 shell has different longitudinal and vertical scale factors.
  // Cancel that stretch before rotating the wheel, keeping its section round.
  carrier.scale.x=car.scale.y/car.scale.x;
  rotor.name=front?'front-wheels':'rear-wheels';

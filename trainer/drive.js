@@ -4,8 +4,12 @@ function setup(radius,scale,pinion,spur){
  const ratio=spur/pinion;
  return {radius,scale,pinion,spur,ratio,hzPerMetre:ratio/(2*Math.PI*radius*scale)};
 }
+// Production shares the same nominal 1:24 envelope. Rescale the body
+// uniformly but retain the fitted 15.4 mm rear tyre and its rollout.
+export const production32Scale=24/32;
+const prod32Unit=.001*production32Scale;
 export const drives={
  es24:setup(8.65,.001,7,36),es32:setup(9.4,.00089,7,38),
- prod24:setup(8.65,.001,9,35),prod32:setup(8.65,.00089,8,32),
+ prod24:setup(8.65,.001,9,35),prod32:setup(.0077/prod32Unit,prod32Unit,8,32),
  f132:setup(8.3,.001,6,27)
 };

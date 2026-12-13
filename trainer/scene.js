@@ -450,10 +450,12 @@ function render(delta){
  car.rotation.set(0,-body.yaw,body.pitch,'YXZ');
  target.copy(car.position);target.y+=.04;
  if(inspect){
-  aim.copy(car.position);aim.y+=.014*model.scale;
+  // The two Production bodies share one inspection lens and camera pose.
+  const cameraScale=model.id==='prod32'?1:model.scale;
+  aim.copy(car.position);aim.y+=.014*cameraScale;
   camera.fov=Math.max(26,2*Math.atan(.356/camera.aspect)*180/Math.PI);
   const framing=(chassisView?1.14:1)*Math.max(1,Math.min(1.24,565/screen.clientHeight));
-  const dist=.316*model.scale*framing/inspectZoom, azimuth=angle+yaw;
+  const dist=.316*cameraScale*framing/inspectZoom, azimuth=angle+yaw;
   // Ease below the elevated span before the lens reaches the underpass.
   let overhead=Infinity;
   for(let i=0;i<course.road.length;i+=6){

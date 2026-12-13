@@ -68,6 +68,10 @@ function assembly(car,id){
  const {xs,edge,y}=mounts(f);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
+ // Reflect the assembled anglewinder across the centreline. This keeps
+ // the motor bracket, leads, pinion and spur on the same side as a unit.
+ // The inline Formula retains its original crown gear orientation.
+ if(!f)frame.scale.z=-1;
  const steel=metal(0xa2a5aa),brass=metal(0xd3a258),ink=metal(0x23252b,.18),
   copper=metal(0xdd7545),titanium=metal(0x71757a),drive=metal(0xd22362,.15);
  const batches=new Map();
@@ -122,7 +126,7 @@ function assembly(car,id){
  const pitchRadius=(f?5.88:6.25)/ratio;
  const centre=6.25+pitchRadius;
  const pinionZ=f?13.5:17.5,tilt=f?-Math.PI/2:-.33;
- shaft.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*stretch,
+ shaft.position.set(f?-25:rear.x+centre*stretch-pinionZ*Math.sin(tilt),
   rear.y,f?0:gear.position.z-pinionZ*Math.cos(tilt));
  shaft.rotation.y=tilt;
  const sealed=id==='prod32',x12=id==='prod24';
@@ -170,7 +174,9 @@ function assembly(car,id){
    motor(ink,rod(.41,1.04),a*3.47,3.55,end);
   }
  }
- cap(.84,pinionZ+1.5,pinionZ+1.5+half+5,steel);
+ // Terminate the shaft at the pinion rather than inside the rear tyre.
+ const tip=pinionZ+1.5,back=-half-5;
+ cap(.84,f?tip:(tip+back)/2,tip-back,steel);
  cap(3.42,half+.58,1.15,steel);
  cap(2.15,half+1.26,1.24,brass);
  cap(1.33,half+2,1.38,titanium);

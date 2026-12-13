@@ -102,7 +102,7 @@ function wrap(id,scheme,stretch){
   }
   ctx.restore();
  }
- printFrontWheels(ctx,stretch);
+ printFrontWheels(ctx,stretch,id==='prod32'?1.085:1);
  const map=new T.CanvasTexture(c);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace;
  return map;
 }
@@ -385,7 +385,7 @@ export function buildModel(id,choice){
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
  car.userData.livery=scheme.id;
- if(small&&!formula)car.scale.set(id==='es32'?.00081:.00078,drives[id].scale,.00077);
+ if(id==='es32')car.scale.set(.00081,drives[id].scale,.00077);
  else car.scale.setScalar(drives[id].scale);
  const red=lacquer({color:paint}),tinted=lacquer({color:0x07121d,transparent:true,opacity:.61,depthWrite:false,forceSinglePass:true});
 

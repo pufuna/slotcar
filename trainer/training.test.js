@@ -81,7 +81,7 @@ test('Joystick reads centered, reversed and full travel axes, buttons and bad si
 import {buildModel} from './model.js';
 import {Box3,Vector3} from 'three';
 test('Class body envelopes in mm including stock wheels, excluding ground shadow',()=>{
- const limits={es24:[83,35],es32:[64,32.5],prod24:[83,35],prod32:[64,32.5],f132:[68,30]};
+ const limits={es24:[83,35],es32:[64,32.5],prod24:[83,35],prod32:[83*.75,35*.75],f132:[68,30]};
  const context=new Proxy({},{get:()=>()=>context});
  globalThis.document={createElement:()=>({getContext:()=>context})};
  try{
@@ -588,7 +588,7 @@ test('The assembled cars have an open sight line to the transmission and rotatin
     assert.ok(wheels.rotation.z!==0&&front.rotation.z===0);
    }
    const visible=new Set();
-   for(const y of [11,7,13,5])for(let z=20;z>=-13;z-=.5){
+   for(const y of [11,7,13,5])for(let z=-20;z<=20;z+=.5){
     if(visible.has('teeth')&&visible.has('motor'))break;
     const hits=new Raycaster(new Vector3(-.12,y*car.scale.y,z*car.scale.z),new Vector3(1,0,0))
      .intersectObject(car,true);
@@ -644,6 +644,50 @@ test('Open motor ports expose a rotating armature and the five chassis have dist
     prod24:[true,true,false,true,true],prod32:[false,true,false,true,true]
    };
    assert.deepEqual(section,crossSections[id],id+' frame section');
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Production 1:32 envelope is 75% of 1:24, with the original 15.4 mm tyre',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  function size(id){
+   const car=buildModel(id);
+   car.updateMatrixWorld(true);
+   const bounds=new Box3();
+   for(const mesh of car.children){
+    if(!['shadow','frame-contact'].includes(mesh.name))bounds.expandByObject(mesh,true);
+   }
+   if(id==='prod32'){
+    const tyreDiameter=car.getObjectByName('rear-wheels').userData.radius*2000;
+    assert.ok(Math.abs(tyreDiameter-15.4)<.001);
+    assert.equal(classes.find(c=>c.id===id).scale,24/32);
+   }
+   return bounds.getSize(new Vector3()).multiplyScalar(1000);
+  }
+  const expected=size('prod24').multiplyScalar(24/32);
+  assert.ok(expected.distanceTo(size('prod32'))<.05);
+ }finally{delete globalThis.document}
+});
+
+test('Anglewinder gears mesh at the opposite upright, Formula remains inline',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   const location=name=>car.getObjectByName(name).getWorldPosition(new Vector3());
+   const gear=location('driven-gear'),pinion=location('drive-pinion'),motor=location('motor-assembly');
+   if(id==='f132'){
+    assert.equal(motor.z,0);
+    assert.ok(Math.abs(gear.z-.00245)<1e-8&&Math.abs(pinion.z)<1e-8);
+   }else{
+    assert.ok(gear.z<0&&pinion.z<motor.z&&motor.z<0,id);
+    assert.ok(Math.abs(gear.z-pinion.z)<1e-8&&Math.abs(gear.y-pinion.y)<1e-8);
+    const pitch=6.25*(1+1/drives[id].ratio)*car.scale.y;
+    assert.ok(Math.abs(pinion.x-gear.x-pitch)<1e-8);
+   }
   }
  }finally{delete globalThis.document}
 });
