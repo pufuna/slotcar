@@ -196,7 +196,7 @@ test('Flying laps are repeatable across lanes and require braking',()=>{
 });
 
 import {triggerStart,throttleSource} from './joystick.js';
-import {response,traction,guided} from './motion.js';
+import {response,traction,guided,releaseGuide} from './motion.js';
 import {venues,circuit} from './track.js';
 
 test('An idle USB port cannot block the gamepad. Losing calibrated VSC stops drive',()=>{
@@ -1484,5 +1484,90 @@ test('Umelets rightmost return is one circular arc across its apex on every lane
    assert.ok(Math.abs(Math.hypot(p[0]-x+radius,p[2]-z)-radius)<.009);
    assert.ok(Math.abs(k*radius-1)<.16,'No straight or kink at lane '+i);
   }
+ }
+});
+
+test('SYuT uphill hairpin: ES-32 stops without hopping, including coasting across the lanes',()=>{
+ for(const [index,speed,start] of [[4,9,25.38],[5,17,26.43],[6,10,26.92],[7,8,27.62],[7,17,27.62]]){
+  const s=new Session(index,raceProfile('es32'),circuit('ufa'));
+  s.s=start;s.v=speed;
+  for(let n=0;n<100&&!s.out;n++)s.tick(1);
+  assert.ok(s.loose);
+  const position=()=>['x','y','z','yaw','pitch','roll','hits'].map(k=>s.loose[k]);
+  while(s.out>1)s.tick(1);
+  const parked=position();
+  assert.ok(s.loose.y>0&&s.loose.y<.21);
+  assert.equal(Math.hypot(s.loose.vx,s.loose.vz),0);
+  while(s.out>.55){
+   s.tick(1);
+   assert.deepEqual(position(),parked);
+  }
+  while(s.out)s.tick(1);
+  assert.equal(s.offs,1);assert.equal(s.v,0);
+ }
+});
+
+test('Local deck, stable rest and continuous recovery across 12,000 forced releases',()=>{
+ // Exercise every lane and car even where a driver would normally stay in the slot.
+ for(const venue of venues)for(let i=0;i<8;i++){
+  const course=circuit(venue.id);
+  let rail=false,free=false;
+  for(const car of [...classes,raceProfile('prod32','colour')]){
+   const s=new Session(i,car,course);
+   for(let j=0;j<50;j++){
+    const start=s.s=s.track.length*j/50,pose=s.track.pose(start);
+    s.slide=(Math.sign(pose.k)||1)*(j%2?1:-1);
+    s.drift=.2*s.slide;s.v=[2,6,10,14,18][(j+i)%5];
+    const b=s.loose=releaseGuide(s,pose);
+    s.slide=s.drift=s.v=0;s.out=1.5;
+    const label=[venue.id,i,car.id,j].join('/');
+    let parked=false;
+    while(s.out){
+     const {x,y,z,pitch,yaw,roll,vx,vz}=b;
+     const speed=Math.hypot(vx,vz);
+     s.tick(j%2);
+     const displacement=Math.hypot(x-b.x,y-b.y,z-b.z);
+     assert.ok(Number.isFinite(displacement)&&Math.abs(b.yaw-yaw)<.08,label);
+     assert.ok(Math.abs(b.pitch-pitch)<.05&&Math.abs(b.roll-roll)<.05,label);
+     if(s.out>.52){
+      assert.ok(displacement<=speed*dt+.002,label);
+      if(!speed){
+       parked=true;
+       assert.ok(!displacement&&roll===b.roll&&pitch===b.pitch&&yaw===b.yaw,label);
+      }
+     }else assert.ok(displacement<.035,label);
+    }
+    assert.ok(parked&&s.s===start&&s.loose===null,label);
+    assert.ok(Math.hypot(b.x-pose.p[0],b.y-pose.p[1],b.z-pose.p[2])<.001,label);
+    assert.ok(Math.abs(Math.sin((b.yaw-pose.yaw)/2))<.001,label);
+    if(b.hits)rail=true;else free=true;
+   }
+  }
+  assert.ok(rail&&free);
+ }
+});
+
+test('Pilot view tracks the SYuT recovery at low, 75 Hz and high refresh rates',()=>{
+ for(const hz of [30,75,144]){
+  const s=new Session(7,raceProfile('es32'),circuit('ufa'));
+  const camera=new PerspectiveCamera(50,1.55,.16,50),aim=new Vector3();
+  camera.position.set(s.course.stationX+3.5*.51,1.02,s.course.station+.485);
+  s.s=27.62;s.v=8;
+  while(!s.out&&s.clock<1)s.tick(1);
+  assert.ok(s.loose);
+  const old=s.s;
+  let previous,steps=0;
+  for(let f=0;f<=2*hz;f++){
+   while(steps<Math.floor(f/hz/dt)){s.tick(0);steps++}
+   const b=s.loose||guided(s.track.pose(s.s),s.slide,s.car);
+   const target=new Vector3(b.x,b.y+.04,b.z);
+   camera.fov=follow(camera.position,aim,target,[b.x,b.y,b.z],camera.fov,camera.aspect,2.1,1/hz,!f);
+   camera.lookAt(aim);camera.updateMatrixWorld();camera.updateProjectionMatrix();
+   target.project(camera);
+   assert.ok(Math.abs(target.x)<.65&&Math.abs(target.y)<.65&&Math.abs(target.z)<1);
+   if(s.out<.7&&s.out>.55&&previous)assert.ok(target.distanceTo(previous)<.0001);
+   previous=target;
+  }
+  assert.equal(s.s,old);assert.equal(s.loose,null);
  }
 });

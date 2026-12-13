@@ -30,43 +30,77 @@ export function guided(pose,slide,car,drift=0){
 }
 export function releaseGuide(session,pose){
  const {v,slide,car,s}=session;
- return {...guided(pose,slide,car,session.drift),distance:s,
+ return {...guided(pose,slide,car,session.drift),
+  section:Math.floor(session.track.roadUV(s)*session.course.road.length),roll:0,
   vx:v*Math.cos(pose.yaw),vz:v*Math.sin(pose.yaw),
   omega:Math.max(-18,Math.min(18,pose.k*v+Math.sign(slide)*2)),hits:0};
 }
-// Integrate the detached car in world space. Project onto the local span
-// only, so a car on the bridge cannot snap to the road underneath it.
+// Follow the cross sections used to draw the deck, starting at the previous
+// section. A global nearest-point search could switch decks at a crossover.
+// Projecting back onto the original lane instead is unstable when sliding
+// from a tight inside lane to the outside of a hairpin.
+function deck(road,b){
+ const n=road.length;
+ const along=p=>(b.x-p.x)*p.nz-(b.z-p.z)*p.nx;
+ let i=b.section;
+ for(let j=0;j<n;j++){
+  const a=road[i],c=road[(i+1)%n];
+  const u=along(a),v=along(c);
+  if(u<0){i=(i+n-1)%n;continue}
+  if(v>0){i=(i+1)%n;continue}
+  b.section=i;
+  const t=u===v?0:u/(u-v);
+  const x=a.x+t*(c.x-a.x),z=a.z+t*(c.z-a.z);
+  const nx=a.nx+t*(c.nx-a.nx),nz=a.nz+t*(c.nz-a.nz);
+  const len=Math.hypot(nx,nz);
+  const offset=((b.x-x)*nx+(b.z-z)*nz)/len;
+  // Measure grade at the car's actual lateral position, not at its slot.
+  const before=road[(i+n-2)%n],after=road[(i+3)%n];
+  const dx=after.x-before.x+offset*(after.nx-before.nx);
+  const dz=after.z-before.z+offset*(after.nz-before.nz);
+  const slope=(after.y-before.y)/Math.hypot(dx,dz);
+  return {nx:nx/len,nz:nz/len,offset,y:a.y+t*(c.y-a.y),slope};
+ }
+ throw Error('Detached car outside local track span');
+}
+
 export function coast(session,dt){
  const b=session.loose;
- if(session.out<.19){
-  const u=1-session.out/.19,t=u*u*(3-2*u);
-  const {p,yaw,slope}=session.track.pose(session.s);
-  const rest=b.rest??={...b};
+ const speed=Math.hypot(b.vx,b.vz);
+ if(!speed){
+  // Once settled, keep the exact world pose, including at the barrier.
+  // Ease longer recoveries over more of the existing 1.5 s penalty.
+  if(!b.rest){
+   const slot=session.track.pose(session.s);
+   const distance=Math.hypot(slot.p[0]-b.x,slot.p[2]-b.z);
+   b.rest={...b,slot,duration:Math.min(.52,.19+.15*distance)};
+  }
+  const rest=b.rest,{p,yaw,slope}=rest.slot;
+  if(session.out>=rest.duration)return;
+  const u=1-session.out/rest.duration,t=u*u*(3-2*u);
   b.x=rest.x+(p[0]-rest.x)*t;b.z=rest.z+(p[2]-rest.z)*t;
   b.y=rest.y+(p[1]-rest.y)*t+.012*Math.sin(Math.PI*t);
+  b.roll=rest.roll*(1-t);
   b.pitch=rest.pitch+(Math.atan(slope)-rest.pitch)*t;
   b.yaw=rest.yaw+t*Math.atan2(Math.sin(yaw-rest.yaw),Math.cos(yaw-rest.yaw));
   return;
  }
- const speed=Math.hypot(b.vx,b.vz);
  // Outside the slot the guide and chassis drag on the surface.
  // A sliding axle scrubs speed faster broadside than rolling straight.
  const sideways=Math.abs(b.vz*Math.cos(b.yaw)-b.vx*Math.sin(b.yaw));
  const decel=16+2.6*speed+4.8*sideways;
  const loss=Math.max(0,1-decel*dt/Math.max(.001,speed));
  b.vx*=loss;b.vz*=loss;
- b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;b.omega*=Math.exp(-8*dt)*loss;
- let frame;
- for(let j=0;j<3;j++){
-  frame=session.track.pose(b.distance);
-  const {yaw,p}=frame;
-  const along=(b.x-p[0])*Math.cos(yaw)+(b.z-p[2])*Math.sin(yaw);
-  if(Math.abs(along)<.0001)break;
-  b.distance+=Math.max(-.12,Math.min(.12,along));
- }
- const {yaw,p,slope}=frame,nx=-Math.sin(yaw),nz=Math.cos(yaw);
- const offset=(b.x-p[0])*nx+(b.z-p[2])*nz+(session.index-3.5)*.12*session.track.direction;
- const angle=b.yaw-yaw;
+ // Resolve fast grazes in short increments. On the inside of a tight
+ // curve the rail normal can turn significantly within one physics tick.
+ const steps=Math.max(1,Math.ceil(speed*dt/.01));
+ for(let step=0;step<steps;step++)slideStep(session,b,dt/steps);
+ b.omega*=Math.exp(-8*dt)*loss;
+}
+function slideStep(session,b,dt){
+ b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;
+ const {nx,nz,y,offset,slope}=deck(session.course.road,b);
+ const angle=b.yaw-Math.atan2(-nx,nz);
  const radius=(.041*Math.abs(Math.cos(angle))+.085*Math.abs(Math.sin(angle)))*session.car.scale;
  const excess=Math.abs(offset)+radius-.53;
  if(excess>0){
@@ -75,12 +109,20 @@ export function coast(session,dt){
   const normal=b.vx*nx+b.vz*nz;
   if(normal*side>0){
    // A hard barrier strike dissipates much more energy than a graze.
+   const speed=Math.hypot(b.vx,b.vz);
    const retain=.76-.36*Math.min(1,Math.abs(normal)/Math.max(speed,.001));
    b.vx=(b.vx-normal*nx)*retain-.08*normal*nx;
    b.vz=(b.vz-normal*nz)*retain-.08*normal*nz;
-   b.omega=.32*b.omega+side*Math.min(6,Math.abs(normal)*.95);
+   b.omega=.32*b.omega+side*session.track.direction*Math.min(6,Math.abs(normal)*.95);
    if(Math.abs(normal)>.7)b.hits++;
   }
  }
- b.y=p[1];b.pitch=Math.atan(slope)*Math.cos(angle);
+ // YXZ orientation: as the car turns across a ramp, part of its incline
+ // becomes roll. Limit the angular step when straddling a change of grade.
+ const roll=Math.atan(slope*Math.sin(angle));
+ const pitch=Math.atan(slope*Math.cos(angle)*Math.cos(roll));
+ const limit=10*dt;
+ b.y=y;
+ b.roll+=Math.max(-limit,Math.min(limit,roll-b.roll));
+ b.pitch+=Math.max(-limit,Math.min(limit,pitch-b.pitch));
 }

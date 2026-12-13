@@ -621,7 +621,7 @@ function render(delta,now){
   const pose=rival.track.pose(rival.s);
   const frame=rival.loose||guided(pose,rival.slide,model,rival.drift);
   body.position.set(frame.x,frame.y+.0001,frame.z);
-  body.rotation.set(0,-frame.yaw,frame.pitch,'YXZ');
+  body.rotation.set(frame.roll??0,-frame.yaw,frame.pitch,'YXZ');
   body.aimPickup(rival.loose?0:frame.yaw-pose.yaw);
   body.setWear(rival.tyres.loss);
   body.setWheelTravel(rival.driveTravel,rival.rollTravel);
@@ -635,7 +635,7 @@ function render(delta,now){
  const body=(!inspect&&game.loose)||guided(pose,inspect?0:game.slide,model,inspect?0:game.drift);
  const {yaw}=pose;
  car.position.set(body.x,body.y+.0001,body.z);
- car.rotation.set(0,-body.yaw,body.pitch,'YXZ');
+ car.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
  car.aimPickup(inspect||game.loose?0:body.yaw-pose.yaw);
  target.copy(car.position);target.y+=.04;
  const pickupView=detailView==='brush',driveView=detailView==='gears';
@@ -676,7 +676,7 @@ function render(delta,now){
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
   camera.position.set(course.stationX+(game.index-3.5)*.51,prefs.eyeHeight/100,course.station+.485);
-  const ahead=game.loose?target.toArray():game.track.at(game.s+Math.min(.85,game.v*.055)*prefs.anticipate/100);
+  const ahead=game.loose?[body.x,body.y,body.z]:game.track.at(game.s+Math.min(.85,game.v*.055)*prefs.anticipate/100);
   camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,zoom,delta*prefs.followRate/100,snap);
  }else{
   camera.fov=35;
