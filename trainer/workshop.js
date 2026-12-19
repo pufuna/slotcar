@@ -1,5 +1,5 @@
 import {windTunnel} from './wind-tunnel.js';
-import {frameDrive,bellSpec} from './equipment.js';
+import {frameDrive,bellSpec,usesFalcon} from './equipment.js';
 import {parts,worst} from './damage.js';
 import {lathe} from './wheel-ui.js';
 import {TyreSet} from './wear.js';
@@ -58,6 +58,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, вал '+fmt(spec.shaft)+' мм. '+
    (s.unit==='ru9'?'9 витков на полюс, 12 магнитов. ':spec.parma?'В модели принято 12 магнитов. ':kit.poles+' магн. ')+
    'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
+   usesFalcon(id,s.frame)?'Закрытый мотор в сборе · '+rpm.toLocaleString('ru')+' об/мин. Передаточное число меняется подбором трибки и ведомой шестерни.':
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
     ' мм. Меньший зазор усиливает тягу и снижает предельные обороты.':
    kit.can?.group===12?'Группа 12. Koford 468-BOX-'+s.timing+', Ø '+fmt(kit.can.diameter,2)+' мм, пакет '+fmt(kit.can.stack,2)+' мм. Два цельных ферритовых магнита.':

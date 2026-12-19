@@ -3,12 +3,16 @@
 const frames={
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99],['h16','Horky 2016',1,1.005]],
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
- f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02]],
+ f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02],['mack','Mack F1/32 · Falcon',5,1.012]],
  prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006],['champion','Champion Turbo Flex · 420',3,1.014]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
 export const frameList=id=>frames[id];
 export const frameDrive=(id,frame)=>id==='prod32'?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
+// The shop rates this complete motor at 45,000 rpm. Torque, mass
+// and transmission losses on the game supply have not been measured.
+export const falcon={name:'ZHB · аналог Falcon 4',rpm:45000,torque:.61};
+export const usesFalcon=(id,frame)=>id==='f132'&&frame==='mack';
 export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',prod32:'JK Hawk · M3',f132:'Open · F32'};
 // BLDC catalog entries are paired specifications. The 9T club set is a
 // calculated 12 V option. The regulations specify the winding, not its Kv.
@@ -65,6 +69,7 @@ export function hardwareChoices(id,values={}){
  const list=frames[id],motors=bldc[id];
  const select=(title,rows)=>[title,rows.map(r=>r[0]),rows.map(r=>r[1])];
  const out={frame:select('Шасси',list),drive:['Двигатель',['dc','bldc'],['Коллекторный','Бесколлекторный']]};
+ if(usesFalcon(id,values?.frame))return out;
  if(values?.drive==='bldc'){
   out.unit=select('Мотор и Kv',motors);
   out.esc=['Отклик регулятора',['normal','soft','fast'],['Линейный','Плавный старт','Быстрый старт']];
@@ -92,7 +97,8 @@ export function equipment(id,s,base){
  const winding=can?.group===16?.83:s.arm==='ps'?1.025:1;
  // Relative flux. The same field couples torque and back EMF. A
  // tighter radial gap also reduces the current for a given load.
- const armature=brushless?null:rotorSpec(id,s.rotor);
+ const fixed=usesFalcon(id,s.frame);
+ const armature=brushless||fixed?null:rotorSpec(id,s.rotor);
  const reference=armature&&rotorSpec(id);
  const diameter=armature?armature.diameter/reference.diameter:1;
  const stack=armature?armature.stack/reference.stack:1;
@@ -101,13 +107,13 @@ export function equipment(id,s,base){
  const speed=brushless?1:(1+.012*lead-.013*field)*winding/flux;
  const rated=base.topEnd??base;
  const referenceRpm=60*base.hzPerMetre*rated.power/rated.emf;
- const rpm=brushless?kv*12*.81/referenceRpm:speed;
- const torque=brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
+ const rpm=fixed?falcon.rpm/referenceRpm:brushless?kv*12*.81/referenceRpm:speed;
+ const torque=fixed?falcon.torque:brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
  return {frame,can,grams:grams+(brushless?-3:(can?.grams??0)),stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,inertiaRatio:stack*diameter**4,flux,brakeScale:brushless?s.escBrake/100:1,
-  name:brushless?name:can?.name??brushedName[id],torque,rpm,
+  name:fixed?falcon.name:brushless?name:can?.name??brushedName[id],torque,rpm,
   ramp:brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0,
   noLoad:brushless?kv*12:referenceRpm*rpm};
 }

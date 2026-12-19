@@ -1,4 +1,4 @@
-import {bldc} from './equipment.js';
+import {bldc,usesFalcon} from './equipment.js';
 import {factoryRadius,outerRadius} from './wheel-kit.js';
 import {drives} from './drive.js';
 // Motor harmonics, brush/gear noise and wheel contact synthesized locally.
@@ -9,7 +9,7 @@ const voices={
  prod32:[.8,.69],f132:[.82,.83]
 };
 export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup){
- const [brush,brightness]=voices[id];
+ const [brush,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];
  const d=drives[id],tooth=setup?.pinion??d.pinion;
  const pitch=d.hzPerMetre*(factoryRadius(id)/outerRadius(id,setup?.clearance))*(setup?setup.spur/tooth/d.ratio:1);
  const {p,yaw}=pose;

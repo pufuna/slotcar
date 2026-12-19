@@ -1,3 +1,4 @@
+import {frontAxle} from './formula-spec.js';
 import {wheelKit, freshClearance} from './wheel-kit.js';
 import {drives} from './drive.js';
 import {grainFinish} from './materials.js';
@@ -71,8 +72,8 @@ function axle(car,x,stock,width,edge,front,kit){
   // Square-cut sponge tyre with lightly trued shoulders and a recessed bead.
   lathe(rubber,[[bore,width],[r-.5,width],[r-.1,width-.17],[r,width-.57],
    [r,.74],[r-.09,.36],[r-.36,.09],[r-.78*band,0],[bore+.23*band,0],[bore,.24],[bore,width]]);
-  ring(rubber,bore+.5*band,.09,0);
-  ring(rubber,r-.99*band,.075,0);
+  ring(rubber,bore+.5*band,.09,.09);
+  ring(rubber,r-.99*band,.075,.075);
   if(front){
    // Exposed Formula front wheel.
    lathe(alloy,[[bore+.04,2.1],[bore+.04,.29],[bore-.08,.12],[bore-.46,.14],
@@ -84,7 +85,7 @@ function axle(car,x,stock,width,edge,front,kit){
    }
    cylinder(alloy,1.95,1.4,1.02);
    cylinder(dark,1.28,.6,.36,6);
-   cylinder(alloy,.65,.31,.06);
+   cylinder(alloy,.65,.31,.16);
   }else{
    // Open barrel and continuous conical web, viewed from the outside.
    // Terminate the axle bore inside the moving hub on the inboard side.
@@ -105,7 +106,7 @@ function axle(car,x,stock,width,edge,front,kit){
    dark.push(new T.CylinderGeometry(.28,.28,.13,6).rotateX(Math.PI/2).translate(0,0,recess));
   }
   // A short paint witness mark makes rotation visible at inspection speed.
-  marks.push(new T.TorusGeometry(r-1.6*band,.19*band,6,9,.29).translate(0,0,face));
+  marks.push(new T.TorusGeometry(r-1.6*band,.19*band,6,9,.29).scale(1,1,.085).translate(0,0,face-sign*.01*band));
  }
  function mesh(parts,options,name){
   const geometry=mergeGeometries(parts);
@@ -126,7 +127,10 @@ export function fitWheels(car,id,tyres,setup){
  const kit=wheelKit(id,setup),width=kit.rim.width/(1000*car.scale.z),edge=kit.edge/(1000*car.scale.z);
  const wheels=[axle(car,id==='f132'?-44:rearX,rearRadius(id),width,edge,false,kit)];
  wheels[0].userData.kit=kit;
- if(id==='f132')wheels.push(axle(car,43,7.6,5.5,33,true));
+ if(id==='f132'){
+  const {x,radius,width,edge}=frontAxle;
+  wheels.push(axle(car,x,radius,width,edge,true));
+ }
  if(id==='prod32'&&tyres==='colour')wheels[0].getObjectByName('tyres').material.color.setHex(0xe36936);
  car.setWheelTravel=(driven,rolling=driven)=>{
   for(const wheel of wheels){

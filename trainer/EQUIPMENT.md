@@ -4,6 +4,26 @@
 
 [Коллекторный ES-24](../docs/lead-080.jpg) · [Выбор Kv](../docs/power-080.jpg) · [Стенд](../docs/bench-080.jpg) · [Привод крупно](../docs/esc-080.jpg)
 
+## Формула 1/32
+
+В ящике выберите F1-32, затем откройте **Настройка и ремонт → Шасси и мотор**. Смена рамы сразу подбирает совместимый тип привода. Передаточное число можно менять на каждой раме. Кнопка **Осмотр → Снизу** переворачивает модель и показывает её в ортогональной проекции. Цвет коврика берётся из настроек рабочего места.
+
+| Фотографии Slot Racing Shop | Что искать под кузовом | В игре |
+|---|---|---|
+| [Horky F-32 2017](http://slotracingshop.com/products/sh_10) | Стальная рама с длинными прорезями, узкими упругими полосами и открытым коллекторным приводом. Доступны два якоря, воздушный зазор и опережение. | [Сверху](../docs/horky-0210.jpg) · [Снизу](../docs/horky-plan-0210.jpg) |
+| [Dubick F1-32 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-f1-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---f12026) | Составные боковины, скоба поперёк шасси, опорная пластина с окном под венец. Мотор с вращающимся колоколом и отдельный регулятор. | [Сверху](../docs/dubick-0210.jpg) · [Снизу](../docs/dubick-plan-0210.jpg) |
+| [Mack F1/32](http://slotracingshop.com/products/mack-shassi-f132-dlya-motorov-falcon-grupp-v-sbore-bez-podshipnikov) | Боковины со ступенькой, большое прямоугольное окно и V-образные задние раскосы. Рама под моторы группы Falcon. | [Сверху](../docs/mack-0210.jpg) · [Снизу](../docs/mack-plan-0210.jpg) |
+
+Для Mack выбран [ZHB, аналог Falcon 4](http://slotracingshop.com/products/motor-zhb-45000-rpm-analog-falcon-4-c-horoshim-kollektorom). В карточке указаны 45 000 об/мин. В игре это ориентир холостого хода на штатном питании. У закрытого мотора фиксированные обмотка и опережение. Сравните [привод крупно](../docs/zhb-0210.jpg) с открытым мотором Horky. В гонке с ботами «Мой мотор» оставляет ZHB у всех пилотов, «Разные сборки» смешивает три варианта.
+
+Названия и годы взяты из заголовков карточек. Снимки помогают восстановить очертания пластин и расположение узлов. Размеры посадочных мест, массы, упругость и реакция на газ оценочные. Для Mack с ZHB в базовой настройке приняты 62 г и 61 % тяги мотора Horky до поправки на массу. Звук синтезируется по расчётным оборотам и передаче.
+
+### Контроль сборки
+
+[Правила российского автоспорта, статья 4.5.2](https://rules.slotracing.ru/). В техосмотре F1-32 проверяются ширина по колёсам до 68 мм, боковины до 52 × 68 мм, рама у задней оси до 34 мм, передние шины шириной 4–10 мм и диаметром от 14 мм. В игре боковины Horky, Dubick и Mack длиной 59, 63 и 65 мм соответственно. На всех трёх сборках передние колёса диаметром 15,2 мм и шириной 5,5 мм. Параметры техосмотра относятся к игровой модели. Мелкие фаски при расчёте номинальных размеров не учитываются.
+
+[Скачать 1 800 результатов симуляции](https://raw.githubusercontent.com/pufuna/slotcar/v0.21.0/docs/f132-0210.csv). Пять трасс, восемь дорожек, три рамы и пятнадцать пар шестерён на каждой. Один бот уровня «Эксперт» без случайных ошибок, с чистой дорожкой на старте каждого теста, тормоз 55 %. Время приведено для третьего круга. Скорость — максимум за три круга, последний столбец — число сходов. Данные нужны для сравнения игровых сборок. В заезде на реальной трассе результаты будут зависеть от мотора, питания и подготовки дорожки.
+
 ## Production-24
 
 В **Шасси и мотор** выберите коллекторный привод и [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4). Поднимите кузов кнопкой «Шасси». У этой рамы длинное окно с одним скруглённым концом, две боковины с круглыми вырезами, отогнутые опоры и три отверстия перед мотором. Общий вид, окна и крепления восстановлены по фото. Размеры штамповки и влияние гибкости оценочные.
@@ -67,7 +87,7 @@
 | --- | --- | --- |
 | ES-24 | [Horky 2016](http://slotracingshop.com/products/sh_12) ([в игре](../docs/horky-0150.jpg)), [Horky 2020](http://slotracingshop.com/products/horky-shassi-es-24-2020-v-sbore-bez-podshipnikov) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-24-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---242026) | [Бесколлекторная](../docs/es24-080.jpg) |
 | ES-32 | [Mack Genesis](http://slotracingshop.com/products/mack-shassi-132-genesis-dlya-beskollektornyh-motorov-v-sbore-bez-podshipnikov) ([в игре](../docs/genesis-0150.jpg)), [Horky 2016](http://slotracingshop.com/products/sh_11) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---322026) | [Коллекторная](../docs/es32dc-080.jpg) · [Бесколлекторная](../docs/es32bl-080.jpg) |
-| F1-32 | [Horky 2017](http://slotracingshop.com/products/sh_10) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-f1-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---f12026) | [Коллекторная](../docs/f132dc-080.jpg) · [Бесколлекторная](../docs/f132bl-080.jpg) |
+| F1-32 | [Horky 2017](http://slotracingshop.com/products/sh_10), [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-f1-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---f12026), [Mack F1/32](http://slotracingshop.com/products/mack-shassi-f132-dlya-motorov-falcon-grupp-v-sbore-bez-podshipnikov) | [Три варианта](#формула-132) |
 | Production-24 | [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4), [JK C25](http://slotracingshop.com/products/sh_5), [JK C26](http://slotracingshop.com/products/jk-shassi-4-production-124-cheetah-aeolos-1-pan---c26) и [JK C95](http://slotracingshop.com/products/jk-shassi-4-isra-production-124-pod-beskollektornye-motory-s-j-torsionami-tolschinoj-1-mm-perednij-12-mm-zadnij---c95) | [C25](../docs/x25-0140.jpg) · [C26](../docs/prod24-0140.jpg) · [C95](../docs/prod24bl-080.jpg) |
 | Production-32 | [JK C1](http://slotracingshop.com/products/sh_2), [JK C5](http://slotracingshop.com/products/sh_3) и [Parma International 575](http://slotracingshop.com/products/shassi-production-132-international-32---575) | [C1](../docs/prod32-0140.jpg) · [Parma](../docs/prod32bl-080.jpg) |
 

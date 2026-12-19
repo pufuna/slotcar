@@ -1,4 +1,5 @@
-import {rotorSpec,productionMotor} from './equipment.js';
+import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
+import {rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
 import {outrunner} from './brushless.js';
 import {pivotMM} from './drive.js';
@@ -12,7 +13,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
-const mounts=formula=>formula?{xs:[-25,15],edge:25.7,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
+const mounts=(formula,setup)=>formula?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
@@ -84,7 +85,7 @@ function part(parent,name,geometry,material){
 
 export function fitMounts(car,id,setup){
  const formula=id==='f132';
- const {xs,edge,y}=mounts(formula);
+ const {xs,edge,y}=mounts(formula,setup);
  const pins=[];
  for(const x of xs)for(const s of [-1,1]){
   // Horizontal pin seated in the tube at the very bottom of the side skirt.
@@ -110,7 +111,7 @@ export function fitMounts(car,id,setup){
 }
 function assembly(car,id,setup){
  const f=id==='f132',prod=id.startsWith('prod'),open=id==='es24';
- const {xs,edge,y}=mounts(f);
+ const {xs,edge,y}=mounts(f,setup);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
  // Reflect the assembled anglewinder across the centreline. This keeps
@@ -136,7 +137,7 @@ function assembly(car,id,setup){
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
  buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
- if(f)add(steel,rod(.94,59),43,7.6,0);
+ if(f)for(const s of [-1,1])add(steel,rod(.94,17),frontAxle.x,frontAxle.radius,21*s);
  const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const axleRadius=rearSet.axle/(2000*car.scale.y);
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
@@ -199,13 +200,13 @@ function assembly(car,id,setup){
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;
- const sealed=id==='prod32',x12=can?.group===12;
+ const falcon=usesFalcon(id,setup?.frame),sealed=id==='prod32'||falcon,boxed=prod||falcon,x12=can?.group===12;
  const enamel=metal(sealed?0x266c54:x12?0xad4716:0xd5381b,.33,.23);
- const resin=metal(can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
+ const resin=metal(falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';
  const width=sealed?7.45:can?can.diameter/2+.18+3.81+.58:open?7.875:compact?7.645/scaleMM:7.55;
  const height=sealed?6.48:can?7.465:open?5.45:compact?5.46/scaleMM:5.33;
- const half=sealed?10.6:can?9.35:open?7.75:f?6.98:7.23;
+ const half=falcon?9.35:sealed?10.6:can?9.35:open?7.75:f?6.98:7.23;
  const motorParts=new Map();
  function motor(m,g,x=0,y=0,z=0){
   if(!motorParts.has(m))motorParts.set(m,[]);
@@ -228,9 +229,9 @@ function assembly(car,id,setup){
  const stack=sealed?half*1.05:spec.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
  const fieldLength=sealed?half*1.72:can?12.7:stack+.13;
- const poleAngle=prod?1.05:Math.asin((height-.48)/fieldRadius);
+ const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:metal(0x363136,.32,.4);
- const strap=prod?steel:metal(0x605952,.58,.32);
+ const strap=boxed?steel:metal(0x605952,.58,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
  for(const s of [-1,1]){
   // Arched field magnets, wrapped in a rolled steel cheek.
@@ -267,9 +268,13 @@ function assembly(car,id,setup){
   }
   const shell=stamping(profile,[],half*2,.035).rotateX(-Math.PI/2);
   if(can)part(shaft,'can-cheek',shell,strap).position.z=half;
-  else if(prod)motor(strap,shell,0,0,half);
+  else if(boxed)motor(strap,shell,0,0,half);
   else part(shaft,'field-strap',shell,strap).position.z=half;
-  if(prod){
+  if(falcon){
+   // Continuous crimped shell on the ZHB. The brush end faces the flag.
+   mbox(steel,0,s*(height-.24),0,2*width-5.8,.48,2*half);
+   for(const a of [-1,1])mbox(titanium,a*3.13,s*height,-half+1,1.38,.14,1.48);
+  }else if(prod){
    // Production: the width of the window and weight relief at the
    // ends of the bridge vary between Cahoza O, U, UL and SpeedFX.
    const radius=sealed?2.16:x12?5.7:3.85;
@@ -291,7 +296,7 @@ function assembly(car,id,setup){
    if(can)part(shaft,'can-window',plate,steel).position.y=s*height-.23;
    else motor(steel,plate,0,s*height-.23,0);
   }
-  if(!prod)continue;
+  if(!boxed)continue;
   const end=s*half;
   if(can){
    const outline=rect(width-2.5,height);
@@ -309,16 +314,16 @@ function assembly(car,id,setup){
    motor(ink,rod(.41,1.04),a*3.47,3.55,end);
   }
  }
- if(!prod)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
+ if(!boxed)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045,back=-half-5;
- const spindle=part(shaft,'motor-spindle',rod(can?1:prod?.84:.75/scaleMM,tip-back),steel);
+ const spindle=part(shaft,'motor-spindle',rod(can||falcon?1:prod?.84:.75/scaleMM,tip-back),steel);
  spindle.position.z=(tip+back)/2;
  cap(3.42,half+.58,1.15,steel);
  cap(2.15,half+1.26,1.24,brass);
  cap(1.33,half+2,1.38,titanium);
  cap(2.39,-half-1.6,3,copper);
- cap(prod?3.23:2.61,-half-3.45,1.4,prod?resin:steel);
+ cap(boxed?3.23:2.61,-half-3.45,1.4,boxed?resin:steel);
  cap(1.64,-half-4.12,1.5,brass);
  // Individual winding bundles wrap the laminated poles. Their angular
  // position follows the pinion rather than the slower rear axle.
@@ -361,14 +366,14 @@ function assembly(car,id,setup){
   }
   part(armature,'laminations',combine(plates),ink);
   part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(setup?.timing??0)*Math.PI/180;
-  if(prod)for(const s of [-1,1]){
+  if(boxed)for(const s of [-1,1]){
    motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);
    motor(ink,new T.BoxGeometry(1.25,.23,.09).rotateZ(s*.6),s*3.47,3.55,-half-.79);
   }
   motor(steel,new T.TorusGeometry(2.77,.16,8,32),0,0,half+1.16);
   motor(steel,new T.TorusGeometry(1.78,.11,8,32),0,0,-half-4.1);
  }
- if(prod)for(const s of [-1,1]){
+ if(boxed)for(const s of [-1,1]){
   if(sealed){
    mbox(brass,s*4,1.3,terminalZ,1.58,2,4.7);
    continue;
@@ -393,7 +398,9 @@ function assembly(car,id,setup){
    mbox(steel,a*4.75,(baseY+1)/2,z,2.21,1-baseY,.76);
    motor(brass,rod(.81,1.52),a*4.75,-1.62,z);
   }
-  if(f)mbox(steel,0,baseY-.36,z,28,.76,2.55);
+  if(falcon){
+   for(const a of [-1,1])mbox(steel,a*8.02,baseY+.53,z,5.1,.75,2.4);
+  }else if(f)mbox(steel,0,baseY-.36,z,28,.76,2.55);
   else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
  }
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
@@ -444,7 +451,7 @@ function assembly(car,id,setup){
   box(copper,guide+1,3.48,s*5,12,.54,3.6);
   for(let j=0;j<9;j++)box(brass,guide-4+j,3.82,s*5,.35,.19,3.6);
   // Insulated leads loop over the side pans, with slack for chassis flex.
-  const end=bl?powerPad(s):(prod?new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9):brushPad(s))
+  const end=bl?powerPad(s):(boxed?new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9):brushPad(s))
     .applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
   add(steel,new T.SphereGeometry(1.31,12,8),end.x,end.y,end.z);
   const points=[end];

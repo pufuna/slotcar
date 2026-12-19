@@ -1723,7 +1723,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-31-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-32-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1743,7 +1743,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-31',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-32',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -3100,7 +3100,7 @@ test('ESC brake is independent of launch, throttle brake and motor selection, in
   assert.deepEqual(run(500),c);
  }
 });
-test('Protocol 31 preserves the chosen frame, motor and settings across every class',()=>{
+test('Protocol 32 preserves the chosen frame, motor and settings across every class',()=>{
  for(const {id} of classes){
   const opts={model:id,format:'club',limit:'any'};
   for(const [frame] of frameList(id)){
@@ -3492,7 +3492,7 @@ test('9,000 approaches to a stranded car across all lanes, five venues and five 
  assert.equal(count,9000);
 });
 
-test('SC31 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC32 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3665,7 +3665,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC31 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC32 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -3787,7 +3787,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC31 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC32 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -3807,5 +3807,101 @@ test('SC31 reproduces aerodynamic trim, not client forces. Paint colour is neutr
   const p=shapes.at(-1),entries=fieldEntries(p,8,2,'match',false,circuit('orsk'),0);
   for(const rival of entries.slice(1))assert.equal(rival.shell,code);
   assert.equal(tunedProfile(id,'black',{wing:'no'},'m1').shell,0);
+ }
+});
+
+import {frontAxle,formulaParts,panEdge} from './formula-spec.js';
+import {OrthographicCamera} from 'three';
+import {setPlanLens,frameLabel} from './inspection.js';
+test('The F1 plan view preserves a millimetre between the flag and the grid at every zoom',()=>{
+ const camera=new OrthographicCamera(-1,1,1,-1,.015,1);
+ for(const aspect of [1.32,1.77,2.4])for(const zoom of [.8,1,1.65]){
+  setPlanLens(camera,aspect,'f132',Math.PI/2,1.56,zoom);
+  const a=new Vector3(.001,0,0).project(camera);
+  const b=new Vector3(.001,-.022,0).project(camera);
+  const c=new Vector3(0,0,-.001).project(camera);
+  assert.ok(Math.abs(a.x-b.x)<1e-10&&Math.abs(a.y-b.y)<1e-10);
+  assert.ok(Math.abs(c.y-a.x*aspect)<1e-10&&c.y>0);
+  assert.ok(Math.abs(c.y*(camera.top-camera.bottom)/2-.001)<1e-10);
+  setPlanLens(camera,aspect,'f132',0,1.56,zoom);
+  assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
+ }
+});
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC32',()=>{
+ const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
+ const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
+ const full=catalogue(id,closed.setup);
+ for(const k of ['airGap','rotor','timing','motor','unit','esc'])assert.ok(!(k in full)&&!(k in closed.setup));
+ assert.equal(closed.kit.noLoad,45000);
+ assert.ok(closed.weight>open.weight&&closed.power<open.power);
+ assert.match(equipmentLine(closed,true),/Mack · ZHB/);
+ const audio=car=>soundState(id,6,.45,0,lane(3).pose(10),3,undefined,undefined,6,car.setup);
+ assert.equal(audio(closed).base,audio(open).base);
+ assert.ok(audio(closed).brightness<audio(open).brightness);
+ for(let i=0;i<7;i++){
+  assert.equal(opponent(open,i,'motor').setup.frame,'horky');
+  assert.equal(opponent(closed,i,'motor').setup.frame,'mack');
+ }
+ for(const pinion of [5,6,7])for(const spur of [25,26,27,28,29]){
+  const p=tunedProfile(id,null,{...closed.setup,pinion,spur,ballast:4,position:'rear',flex:'hard'});
+  const data=packCar(p,liveryFor(id).id);
+  assert.deepEqual(readCar(room,data).profile,p);
+  assert.throws(()=>readCar(room,[...data,0]));
+  assert.throws(()=>readCar({...room,limit:'bldc'},data));
+ }
+ assert.equal(tunedProfile(id,null,{...closed.setup,drive:'bldc'}).setup.frame,'dubick');
+});
+test('F1-32 open, brushless and Falcon pans clear the wheels and share pin stations with the shell',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const lengths=new Set();
+  for(const [frame] of frameList('f132')){
+   const p=tunedProfile('f132',null,{frame}),{tail,tip,pins}=formulaParts(frame);
+   const car=buildModel('f132','mint',true,null,false,p.setup);
+   car.updateMatrixWorld(true);
+   const get=k=>car.getObjectByName(k);
+   const bounds=k=>new Box3().setFromObject(get(k),true);
+   const stock=get('chassis').children.filter(o=>o.name==='hardware');
+   const metalAt=(x,z)=>new Raycaster(new Vector3(x/1000,0,z/1000),new Vector3(0,1,0),0,.002)
+    .intersectObjects(stock).length>0;
+   assert.ok(p.kit.checks.every(r=>!r.issue));
+   assert.ok(p.kit.checks.some(r=>r.label==='Длина боковин'&&r.value===(tip-tail)+' мм'));
+   lengths.add(tip-tail);
+   const front=bounds('front-axle'),back=bounds('rear-axle');
+   assert.ok(front.min.x*1000>tip&&back.max.x*1000<tail);
+   assert.ok(front.getSize(new Vector3()).z*1000<=frontAxle.edge*2+.01);
+   assert.ok(Math.abs(front.getSize(new Vector3()).y*1000-2*frontAxle.radius)<.04);
+   assert.ok(bounds('motor-spindle').min.x>-.0428);
+   assert.ok(Math.abs(bounds('motor-spindle').min.x-bounds('drive-pinion').min.x)<.0001);
+   for(const s of [-1,1]){
+    assert.ok(metalAt(0,s*23)&&!metalAt(0,s*26));
+    assert.ok(!metalAt(-44,s*2.5),'gear opening');
+    assert.equal(metalAt(-39.7,s*7.6),frame==='dubick');
+    for(const x of pins){
+     assert.ok(metalAt(x,s*22));
+     const ray=new Raycaster(new Vector3(x/1000,.0031,s*.03),new Vector3(0,0,-s),0,.01);
+     assert.ok(ray.intersectObject(get('sill-pins')).length>0);
+     assert.ok(ray.intersectObjects(stock).length>0);
+    }
+   }
+   for(const part of stock){
+    const points=part.geometry.attributes.position;
+    for(let i=0;i<points.count;i++){
+     const x=points.getX(i),z=Math.abs(points.getZ(i)),y=points.getY(i);
+     if(y<2&&x>tail-.1&&x<tip+.1)assert.ok(z<=panEdge+.1);
+     if(y<2&&x<tail-.1)assert.ok(z<=17);
+     if(x>=39&&x<=47&&z>=13)assert.ok(y>=.8);
+    }
+   }
+  }
+  assert.equal(lengths.size,3);
+ }finally{delete globalThis.document}
+});
+test('The inspection label handles bare stock network cars and player builds',()=>{
+ for(const profile of classes){
+  assert.equal(frameLabel(profile),'');
+  const car=tunedProfile(profile.id);
+  assert.ok(frameLabel(car).includes(car.kit.name));
  }
 });

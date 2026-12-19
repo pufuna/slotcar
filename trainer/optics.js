@@ -6,7 +6,7 @@ import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 export function makeOptics(renderer){
  const uniforms={
   colour:{value:null},depth:{value:null},pixel:{value:new T.Vector2()},
-  clip:{value:new T.Vector2()},focus:{value:0},quality:{value:2}
+  ortho:{value:false},clip:{value:new T.Vector2()},focus:{value:0},quality:{value:2}
  };
  const quad=new FullScreenQuad(new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,
@@ -17,9 +17,11 @@ export function makeOptics(renderer){
   fragmentShader:`
     uniform sampler2D colour,depth;
     uniform vec2 pixel,clip;
+    uniform bool ortho;
     uniform float focus,quality;
     varying vec2 coord;
     float metres(vec2 uv){
+     if(ortho)return mix(clip.x,clip.y,texture2D(depth,uv).r);
      return clip.x*clip.y/mix(clip.y,clip.x,texture2D(depth,uv).r);
     }
     // Opposite taps cancel the slope of a flat track. Limit the range
@@ -93,6 +95,7 @@ export function makeOptics(renderer){
   }
   target.setSize(w,h);
   uniforms.pixel.value.set(1/w,1/h);uniforms.clip.value.set(camera.near,camera.far);
+  uniforms.ortho.value=!!camera.isOrthographicCamera;
   uniforms.quality.value=level;uniforms.focus.value=focus;
   renderer.setRenderTarget(target);
   renderer.render(scene,camera);

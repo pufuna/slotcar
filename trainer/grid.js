@@ -18,7 +18,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 31.
+// Catalogue order is part of wire protocol 32.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -33,13 +33,13 @@ export function readCar(opts,data){
  const values={};
  let i=3;
  for(const key of Object.keys(settings)){
-  // A complete sealed S16D has no selectable winding or X-12 timing.
+  // Factory motors on the Mack and S16D omit the open motor controls.
   if(!settings[key])continue;
   const valuesList=settings[key][1];
   const value=valuesList[data[i++]];
   if(value===undefined)throw Error('part');
   values[key]=value;
-  if(key==='can')settings=choices(id,values);
+  if(key==='can'||key==='drive'&&id==='f132')settings=choices(id,values);
  }
  const profile=tunedProfile(id,coloured?'colour':'black',values,scheme.shape);
  const canonical=packCar(profile,paint);

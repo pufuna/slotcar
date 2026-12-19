@@ -886,3 +886,8 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #airData{margin:8px 0}
  #airHeader,.airCard label{padding-block:6px}
 }
+
+main:has(#garage:not([hidden]) #underside[aria-pressed=true]) :is(#rotate,#padRotate){display:none!important}
+#frameLabel{display:none;position:absolute;z-index:1;bottom:2.6vh;left:50%;transform:translateX(-50%);border:var(--line);border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;background:#0d1016ed;white-space:nowrap;pointer-events:none}
+main:has(#garage:not([hidden]) #underside[aria-pressed=true]) #frameLabel{display:block}
+@media(max-width:890px){#garage button{padding:0 5px}#garage{gap:2px}}

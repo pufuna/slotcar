@@ -92,6 +92,7 @@ function entries(model,index){
   if(model==='prod32')Object.assign(setup,{frame:['c1','c5','parma'][i%3],arm:i%2?'m3':'ps'});
   else if(i%3===1&&index>=2)Object.assign(setup,{drive:'bldc',esc:i%2?'soft':'normal'});
   else if(model==='prod24')Object.assign(setup,{can:['o','u','ul','ps16'][i%4],frame:['c26','c25','champion'][i%3]});
+  else if(model==='f132'&&i%3===2)setup.frame='mack';
   else if(model.startsWith('es'))Object.assign(setup,{segments:[4,6,8,10][i%4],timing:i%2?22:26});
   return {level,setup};
  });

@@ -1,3 +1,4 @@
+import {inspectionStand,frameLabel} from './inspection.js';
 import {workplace} from './desk-home.js';
 import {serviceMenu} from './service-ui.js';
 import {maintenanceDue,operations} from './mechanics.js';
@@ -63,7 +64,8 @@ camera.layers.enable(3);
 const renderer=createRenderer();
 const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
-let chassisView=false,detailView='';
+let chassisView=false,detailView='',stand;
+const inverted=()=>detailView==='brush'||detailView==='underside';
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
@@ -131,7 +133,8 @@ function mount(profile,paint){
  const scheme=liveryFor(model.id,paint??finishId(schemeFor(model.id),model.shell??0));
  car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup,laneMark(game?.index??0));scene.add(car);
  car.showChassis(chassisView);
- if(detailView==='brush'||detailView==='slot')car.inspectPickup(true);
+ if(inverted()||detailView==='slot')car.inspectPickup(true);
+ text('frameLabel',frameLabel(model));
  car.traverse(o=>{
   if(o.isMesh&&o.name!=='shadow'&&o.name!=='frame-contact')o.layers.enable(2);
  });
@@ -169,21 +172,24 @@ function detailButton(id,label,title){
  b.onclick=()=>showDetail(detailView===id?'':id);
  return b;
 }
+const underside=detailButton('underside','Снизу','Перевернуть шасси и осмотреть раму целиком');
 const brush=detailButton('brush','Щётки','Осмотреть токосъёмник снизу');
 const slot=detailButton('slot','Паз','Посмотреть направляющую в пазу');
 const gears=detailButton('gears','Привод','Рассмотреть зацепление шестерён при проезде');
 function showDetail(id){
  detailView=id;
- const flip=id==='brush',drive=id==='gears';
+ if(id==='underside'){stand??=inspectionStand();stand.mat(localDesk()[2])}
+ const flip=inverted(),drive=id==='gears';
  slot.setAttribute('aria-pressed',id==='slot');
- brush.setAttribute('aria-pressed',flip);
+ brush.setAttribute('aria-pressed',id==='brush');
+ underside.setAttribute('aria-pressed',id==='underside');
  gears.setAttribute('aria-pressed',drive);
  if(flip)playPreview(false);
  chassisView=true;chassis.setAttribute('aria-pressed','true');car.showChassis(true);
  car.inspectPickup(flip||id==='slot');
  $('finish').hidden=flip||!inspect;
- pitch=flip?1.19:drive?1.02:1.11;
- angle=flip?1.08:drive?2.16:1.78;
+ pitch=id==='underside'?1.56:flip?1.19:drive?1.02:1.11;
+ angle=id==='underside'?Math.PI/2:flip?1.08:drive?2.16:1.78;
  inspectZoom=id?1:1.13;
  snap=true;
 }
@@ -203,7 +209,7 @@ rearView.onclick=()=>{
  if(detailView)showDetail('');
  angle=Math.PI+.13;pitch=.094;inspectZoom=1.36;snap=true;
 };
-$('garage').append(chassis,gears,brush,slot,rearView);
+$('garage').append(chassis,underside,gears,brush,slot,rearView);
 for(const id of ['basePaint','trimPaint'])$(id).onchange=()=>{
  if(!(inspect||desk.active)||multiplayer.active)return;
  desk.colour($('basePaint').value+$('trimPaint').value);
@@ -872,7 +878,7 @@ window.onkeydown=e=>{
  }
  if(e.code==='Space'){
   e.preventDefault();
-  if(inspect){if(detailView!=='brush')playPreview(!playing);return}
+  if(inspect){if(!inverted())playPreview(!playing);return}
   key=true;if(!running)change();
  }
 };
@@ -980,7 +986,7 @@ function render(delta,now){
    guided(pose,preview?0:view.slide,race.car,preview?0:view.drift,race.track,distance,preview?0:view.overload);
   mesh.position.set(body.x,body.y+.0001,body.z);
   mesh.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
-  if(loose||preview&&detailView==='brush')mesh.aimPickup(0);
+  if(loose||preview&&inverted())mesh.aimPickup(0);
   else mesh.aimPickup(body.heading,body.grade);
   mesh.tyreUse.value=tyreUse(race.wheelTravel);
   mesh.setDamage(race.damage);
@@ -995,6 +1001,13 @@ function render(delta,now){
  car.visible=!(game.clock+1e-8<game.pitTime);
  const {body,view,distance,yaw}=place(car,game,inspect);
  target.copy(car.position);target.y+=.04;
+ if(detailView==='underside'){
+  $('target').hidden=true;
+  focusDistance.value=0;modelExposure.value=1;
+  contact.release();reflection.release();probe.release();
+  stand.draw(optics,quality.level,car,camera.aspect,model.id,angle,pitch,inspectZoom);
+  return;
+ }
  const pickupView=detailView==='brush',driveView=detailView==='gears';
  // Recover depth precision at the far wall while preserving close garage views.
  const pilot=viewMode==='pilot';

@@ -22,9 +22,10 @@ function grain(base){
   }
  });
 }
+export const matPalette=['#157877','#303840','#15499d','#20614c','#81243e','#4c3886'];
 function cuttingMat(options){
  return print(1536,768,(c,w,h)=>{
-  c.fillStyle=['#157877','#303840','#15499d','#20614c','#81243e','#4c3886'][options.mat];
+  c.fillStyle=matPalette[options.mat];
   c.fillRect(0,0,w,h);
   if(options.pattern===2)return;
   c.lineWidth=2;c.strokeStyle='#ebfff6ab';c.strokeRect(48,24,w-96,h-48);

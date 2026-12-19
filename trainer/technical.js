@@ -1,3 +1,4 @@
+import {frontAxle,formulaParts,panEdge,axleStand} from './formula-spec.js';
 import {wings} from './aero.js';
 import {guideArm} from './drive.js';
 import {bellSpec} from './equipment.js';
@@ -25,6 +26,14 @@ export function technicalChecks(id,s,kit,wheels,wind){
   check('Крыша над антикрылом',mm(wind.roof-wind.rear),'> 0 мм',rule,wind.roof>wind.rear,'Опустите заднее антикрыло или уменьшите клиренс. Крыша должна быть выше антикрыла');
  }
  if(id==='f132'){
+  const {tip,tail}=formulaParts(s.frame);
+  max('Ширина по колёсам',2*Math.max(frontAxle.edge,wheels.edge),68);
+  max('Шасси по боковинам',panEdge*2,52);
+  max('Длина боковин',tip-tail,68);
+  max('Рама у задней оси',axleStand*2,34);
+  min('Диаметр передних колёс',frontAxle.radius*2,14);
+  const w=frontAxle.width;
+  check('Ширина передних шин',mm(w),'4–10 мм',rule,w>=4&&w<=10);
   const span=wings[id].front;
   check('Переднее антикрыло',mm(span),'54–58 мм',rule,span>=54&&span<=58);
   max('Ширина заднего антикрыла',wings[id].width,34);

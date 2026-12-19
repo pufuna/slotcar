@@ -1,5 +1,5 @@
 import {rims} from './wheel-kit.js';
-import {frameList,frameDrive,bldc} from './equipment.js';
+import {frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
 import {tunedProfile} from './setup.js';
 import {Session,dt} from './simulation.js';
 import {driver} from './racing.js';
@@ -50,7 +50,8 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  if(mode==='gears')return selectGears(player,course,lane,level,russian);
  if(mode==='stock')return tunedProfile(id,'black');
  const same=mode==='motor',d=drives[id];
- const frames=frameList(id).filter(([frame])=>!same||!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive);
+ const frames=frameList(id).filter(([frame])=>!same||
+  usesFalcon(id,frame)===usesFalcon(id,setup.frame)&&(!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive));
  const frame=frames[index%frames.length][0];
  const drive=frameDrive(id,frame)??(!russian&&index%4===3?'bldc':'dc');
  const spec={frame,drive,rim:rims[id][index%rims[id].length].code,
@@ -93,8 +94,8 @@ export function equipmentLine(car,compact=false){
  const {setup:s,kit:k}=car;
  if(compact){
   const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
-   h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
-  const motor=k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(s.arm==='ps'?'PS-4016':'M3A');
+   mack:'Mack',h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
+  const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(s.arm==='ps'?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
