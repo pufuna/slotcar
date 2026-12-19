@@ -44,7 +44,7 @@ export class HeatQueue{
 
 // Build a braking envelope from the actual lane, including the downhill
 // run off the bridge. The driver can only move the trigger, at 60 Hz.
-export function driver(session,level){
+export function driver(session,level,random=Math.random){
  const {car,track,index}=session,n=1800,dx=track.length/n,brake=.55;
  const seed=(index*5+3)%8;
  const margin=[.64,.79,.915][level]-.007*seed;
@@ -60,23 +60,48 @@ export function driver(session,level){
   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
  }
  const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
- let gas=0;
+ // Sample once per manoeuvre, not once per frame. A driver can hold the
+ // trigger too long on entry or squeeze it early as the turn opens up.
+ const chance=[.075,.034,.011][level],delaySteps=[17,12,6][level];
+ let gas=0,holdUntil=0,ready=0,braking=false,opening=false;
  return tick=>{
-  const {s,v,clock,out}=session;
-  if(clock<reaction||out)return gas=0;
-  if(tick%4===0){
-   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
-   const target=speed[(i+n)%n];
-   const loss=car.emf*v+.027*v*v+.6+9.81*track.pose(s).slope;
-   gas=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
+  const {s,v,clock,out,slide}=session;
+  if(out){
+   holdUntil=0;ready=tick+Math.round(.8/dt);
+   braking=opening=false;
+   return gas=0;
   }
-  return gas;
+  if(clock<reaction)return gas=0;
+  if(tick%4!==0||tick<holdUntil)return gas;
+  const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
+  const target=speed[(i+n)%n];
+  const {slope,k}=track.pose(s);
+  const loss=car.emf*v+.027*v*v+.6+9.81*slope;
+  const command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
+  const slowing=target<v-.06;
+  const exit=Math.abs(slide)>.24&&Math.abs(k)>.35&&command<.75&&
+   speed[(i+n+Math.ceil(.23/dx))%n]>target+.45;
+  const late=slowing&&!braking&&gas>.32;
+  const early=exit&&!opening&&!slowing;
+  braking=slowing;opening=exit;
+  if(tick>=ready&&v>3&&(late||early)){
+   ready=tick+Math.round(.19/dt);
+   if(random()<chance){
+    // Miss by a few 60 Hz trigger samples, then correct from the actual
+    // speed. Only tyre forces and guide load decide whether the car stays in.
+    holdUntil=tick+4*(2+Math.floor(random()*delaySteps));
+    ready=tick+Math.round(1.3/dt);
+    if(early)gas=Math.min(1,command+.5+.55*random());
+    return gas;
+   }
+  }
+  return gas=command;
  };
 }
 export class BotHeat{
- constructor(player,rivals,laps,level){
+ constructor(player,rivals,laps,level,random=Math.random){
   this.player=player;this.cars=[player,...rivals];this.laps=laps;
-  this.drivers=rivals.map(rival=>driver(rival,level));
+  this.drivers=rivals.map(rival=>driver(rival,level,random));
   this.contacts=new Contacts();this.tick=-Math.round(3/dt);
  }
  get countdown(){return Math.max(0,Math.ceil(-this.tick*dt))}

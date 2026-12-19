@@ -1901,11 +1901,13 @@ test('Broadside strikes, soft bumps, pickup and separate bridge levels across 25
   }
  }
 });
-test('Bot starts, pace, real throttle, finishes and independent standings',()=>{
+// Keep a clean driving reference for detecting unintended bumps and pace changes.
+const cleanRun=()=>.999;
+test('Bot starts, pace, real throttle, finishes and independent standings without mistakes',()=>{
  for(const venue of venues)for(const car of classes){
   const cars=Array.from({length:8},(_,i)=>new Session(i,car,circuit(venue.id)));
-  const race=new BotHeat(cars[0],cars.slice(1),5,2);
-  const pedal=autoDriver(cars[0],2);
+  const race=new BotHeat(cars[0],cars.slice(1),5,2,cleanRun);
+  const pedal=autoDriver(cars[0],2,cleanRun);
   assert.equal(race.countdown,3);
   while(race.countdown)race.step(1,.55,0);
   assert.ok(cars.every(c=>c.s===-.24&&c.clock===0));
@@ -1914,7 +1916,7 @@ test('Bot starts, pace, real throttle, finishes and independent standings',()=>{
   const end=race.tick;race.step(1,.55,0);assert.equal(race.tick,end);
  }
  const times=[0,1,2].map(level=>{
-  const c=new Session(),pedal=autoDriver(c,level);
+  const c=new Session(),pedal=autoDriver(c,level,cleanRun);
   for(let i=0;i<15/dt&&!c.laps.length;i++)c.tick(pedal(i));
   return c.lapStart;
  });
@@ -1944,7 +1946,7 @@ test('A field at race pace can hit a full-throttle runaway and recover on every 
   let impacts=0;
   for(const car of classes){
    const cars=Array.from({length:8},(_,i)=>new Session(i,car,circuit(venue.id)));
-   const race=new BotHeat(cars[0],cars.slice(1),5,1);
+   const race=new BotHeat(cars[0],cars.slice(1),5,1,cleanRun);
    for(let i=0;i<20/dt;i++){
     race.step(1,.55,0);
     for(const c of cars)if(c.loose){
@@ -1959,4 +1961,42 @@ test('A field at race pace can hit a full-throttle runaway and recover on every 
   }
   assert.ok(impacts>0,venue.id);
  }
+});
+
+function botRandom(seed){
+ return ()=>(seed=seed*16807%2147483647)/2147483647;
+}
+test('Bots can deslot alone, recover and finish. Identical trigger replay produces identical results',()=>{
+ const totals=[];
+ for(let level=0;level<3;level++){
+  let offs=0,clean=0;
+  for(const [v,venue] of venues.entries())for(const [id,car] of classes.entries()){
+   const course=circuit(venue.id),lane=(v+id*3)%8;
+   const bot=new Session(lane,car,course),replay=new Session(lane,car,course);
+   const drive=autoDriver(bot,level,botRandom(2591+100433*lane+331*v+71*id));
+   for(let tick=0;tick<150/dt&&bot.laps.length<8;tick++){
+    const gas=drive(tick);
+    assert.ok(gas>=0&&gas<=1);
+    if(bot.out)assert.equal(gas,0);
+    bot.tick(gas,.55);replay.tick(gas,.55);
+   }
+   assert.equal(bot.laps.length,8);
+   assert.equal(bot.impacts,0);
+   assert.equal(replay.offs,bot.offs);
+   assert.deepEqual(replay.laps,bot.laps);
+   offs+=bot.offs;clean+=bot.laps.filter(l=>!l.offs).length;
+  }
+  assert.ok(offs>0&&clean>150);
+  totals.push(offs);
+ }
+ console.log('Unassisted bot deslots per 200 laps from novice to expert',totals);
+ assert.ok(totals[0]>totals[1]&&totals[1]>totals[2]);
+});
+
+test('Bot race can have a solo mistake with a stationary player and no contact',()=>{
+ const player=new Session(0),bot=new Session(7);
+ const race=new BotHeat(player,[bot],5,0,botRandom(519));
+ for(let k=0;k<65/dt&&bot.finish==null;k++)race.step(0,.55,0);
+ assert.equal(player.s,-.24);assert.equal(player.offs,0);
+ assert.equal(bot.impacts,0);assert.ok(bot.offs>0);assert.ok(bot.finish>0);
 });
