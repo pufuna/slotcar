@@ -313,9 +313,14 @@
  <div id="frameCards"></div>
  <div id="tuneFields" class="pairFields"></div>
  <button id="mountView" hidden></button>
- <section id="barBench" hidden aria-label="Торсионы и задние стойки">
+ <section id="barBench" hidden aria-label="Узлы шасси и развесовка">
   <div id="barAngles" role="group" aria-label="Крупный план">
-   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button>
+   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button><button data-part="ballast">Балласт</button>
+  </div>
+  <div id="balance" hidden aria-live="polite">
+   <div><span>Задняя ось<b id="rearLoad"></b></span><span>Токосъёмник<b id="guideLoad"></b></span></div>
+   <div class="weighBar" aria-hidden="true"><i></i></div>
+   <small id="leadSpec"></small>
   </div>
   <div id="braceStats" hidden><span>Усилитель <small id="braceEffect"></small></span><b id="braceMass"></b></div>
   <div id="barTiming"><span>Отклик рамы <small>Расчёт до 90 % нагрузки</small></span><b id="barResponse"></b></div>

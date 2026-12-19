@@ -3,6 +3,8 @@ import {euroField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
+import {leadPair} from './lead-view.js';
+import {ballastPlan} from './ballast.js';
 import {c95PinionZ} from './production-mount.js';
 import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
@@ -185,10 +187,7 @@ function assembly(car,id,setup){
  add(steel,axle,rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
  const {pinion:count,spur}=setup??drives[id],ratio=spur/count;
- if(setup?.ballast){
-  const at=setup.position==='front'?29:setup.position==='rear'?-24:3;
-  for(const sign of [-1,1])box(titanium,at,2.4,sign*(f?9:22),5+setup.ballast*2,1.3,6);
- }
+ if(setup?.ballast)frame.add(leadPair(ballastPlan(id,setup),metal));
  // Cancel shell stretch in the fixed bearing frame. The gear itself
  // must rotate in a circular XY plane at every tooth angle.
  const bearing=new T.Group();bearing.name='gear-bearing';frame.add(bearing);

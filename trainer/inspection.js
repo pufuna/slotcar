@@ -37,7 +37,7 @@ function grid(){
 // The first indices in each hardware batch are the frame parts. Mask
 // everything else for one draw, including the wheels attached to the car.
 // Never leave the drivetrain hidden in the race scene, even after a GL error.
-export function withBareFrame(car,draw,showMount=false){
+export function withBareFrame(car,draw,focus='frame'){
  const chassis=car.getObjectByName('chassis');
  const hidden=[],ranges=[];
  function hide(o){if(o.visible){o.visible=false;hidden.push(o)}}
@@ -48,7 +48,7 @@ export function withBareFrame(car,draw,showMount=false){
  for(let child=chassis;child!==car;child=child.parent){
   for(const o of child.parent.children)if(o!==child)hide(o);
  }
- const bracket=showMount&&chassis.getObjectByName('outrunner-bracket');
+ const bracket=focus==='mount'&&chassis.getObjectByName('outrunner-bracket');
  for(const o of chassis.children){
   if(bracket&&o===bracket.parent.parent){
    for(const sibling of bracket.parent.children){
@@ -56,6 +56,7 @@ export function withBareFrame(car,draw,showMount=false){
    }
    continue;
   }
+  if(focus==='ballast'&&o.name==='ballast')continue;
   if(!o.userData.frameCount){hide(o);continue}
   const g=o.geometry;
   ranges.push([g,g.drawRange.start,g.drawRange.count]);

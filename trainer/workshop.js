@@ -1,3 +1,4 @@
+import {ballastLabel} from './ballast.js';
 import {braceLabel} from './production-kit.js';
 import {barLabel,barResponse} from './torsion.js';
 import {gearDimensions,formatModule} from './gearing.js';
@@ -103,7 +104,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('kitDescription').hidden=![0,1,GEAR].includes(active);
   $('tunePanel').querySelector('.tuneNote').hidden=temporary||!changed;
   if(!temporary)hint.textContent=changed?'Применение настроек начнёт тренировку заново':hint.textContent;
-  const showBars=active===1&&id.startsWith('prod');
+  const showBars=active===1;
   $('barBench').hidden=!showBars;
   if(showBars){
    for(const b of $('barAngles').children){
@@ -112,8 +113,19 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     b.setAttribute('aria-pressed',partView===part);
     b.onclick=()=>{partView=part;draw()};
    }
-   $('barTiming').hidden=!kit.jBars&&!kit.bar;
-   $('braceStats').hidden=!kit.brace;
+   const weighing=partView==='ballast';
+   $('balance').hidden=!weighing;
+   if(weighing){
+    const added=kit.lead;
+    $('fitName').textContent=added?'Балласт · '+ballastLabel(kit):'Без балласта';
+    $('guideLoad').textContent=fmt(weight*guideShare,2)+' г';
+    $('rearLoad').textContent=fmt(weight*(1-guideShare),2)+' г';
+    $('balance').style.setProperty('--rear',100*(1-guideShare)+'%');
+    $('leadSpec').textContent=added?added.product+'  ·  '+fmt(added.thickness)+' мм  ·  '+fmt(added.grams/2)+' г на сторону':
+     'Выберите массу от 1 до 6 г и место установки.';
+   }
+   $('barTiming').hidden=weighing||!kit.jBars&&!kit.bar;
+   $('braceStats').hidden=weighing||!kit.brace;
    if(kit.brace){
     const support=kit.brace;
     $('braceMass').textContent='+'+fmt(support.grams,2)+' г';
@@ -123,7 +135,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('barResponse').textContent=fmt(time,1)+' мс';
    if(partView==='brace'){
     $('fitName').textContent=braceLabel(kit)||'Стойки без усилителя';
-   }else if(partView!=='ride'){
+   }else if(partView!=='ride'&&!weighing){
     const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
@@ -187,6 +199,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
   }
   if(task()==='mount')$('kitDescription').textContent='Четыре паза под винты М2 и вырез под вал. Поверните шасси, чтобы увидеть крепление со стороны трибки. Положение стойки меняется вместе с передачей.';
+  if(active===1&&partView==='ballast'){
+   const b=kit.lead;
+   $('kitDescription').textContent=b?
+    'Центр груза в '+fmt(b.fromAxle)+' мм от задней оси. На токосъёмник приходится '+fmt(b.grams*b.share,2)+' г из '+b.grams+' г добавленного веса.':
+    'На весах показана статическая нагрузка. В движении она меняется при разгоне и торможении.';
+  }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved);
  };
@@ -214,6 +232,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
+    if(key==='ballast'||key==='position')partView='ballast';
     if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
@@ -270,7 +289,7 @@ function compare(stock,profile,course,warm,pinned){
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
  $('kitReference').textContent=pinned?'А · своя':'А · базовая';
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),braceLabel(kit),
+  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),braceLabel(kit),ballastLabel(kit),
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',

@@ -4,6 +4,7 @@ import {raceProfile} from './classes.js';
 import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {wheelChoices,wheelKit} from './wheel-kit.js';
 import {gearChoices} from './gearing.js';
+import {ballastPlan} from './ballast.js';
 import {drives} from './drive.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
@@ -14,7 +15,7 @@ export function choices(id,values={}){
   ...(!id.startsWith('prod')||values?.drive==='bldc'||id==='prod24'&&values?.can==='ps16'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
-  ballast:['Балласт, г',[0,2,4,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']]
+  ballast:['Балласт, г',[0,1,2,3,4,5,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']]
  };
 }
 export function tunedProfile(id,tyres,values={},shape=0){
@@ -35,10 +36,11 @@ export function tunedProfile(id,tyres,values={},shape=0){
  // The historic record keys put the pinion and spur before the motor.
  const order=k=>k.startsWith('pinion-')?0:k.startsWith('spur-')?1:2;
  suffix.sort((a,b)=>order(a)-order(b));
- const {pinion,spur,motor,compound,flex,clearance,ballast,position}=setup;
+ const {pinion,spur,motor,compound,flex,clearance,ballast}=setup;
  const wheels=wheelKit(id,setup);
  const d=drives[id],ratio=spur/pinion,q=ratio/d.ratio*wheels.ratio;
  const kit=equipment(id,setup,{...base,hzPerMetre:d.hzPerMetre});
+ kit.lead=ballastPlan(id,setup);
  const weight=mass[id]+ballast+kit.grams+wheels.grams,light=mass[id]/weight;
  const shell=resolveShell(id,shape);
  const wind=airflow(id,setup,shell,weight);
@@ -50,14 +52,16 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const rpm=motor==='torque'?.94:motor==='rpm'?1.09:1;
  const rubber=compound==='soft'?1.045:compound==='hard'?.962:1;
  const bend=flex==='soft'?1.018:flex==='hard'?.986:1;
- const forward=position==='front'?.78:position==='rear'?.1:.43;
+ const forward=kit.lead?.share??.43;
+ const height=4*base.scale;
+ const pitchHeight=height+((kit.lead?.height??height)-height)*ballast/weight;
  // The reference acceleration already includes the stock armature.
  // Reflect the change in rotary inertia through the square of the gearing.
  const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):
   kit.bell?1.12/(1+.12*kit.bell.inertiaRatio*q*q):1;
  const a=q*torque*effective*kit.torque*inertia,b=a*q/(rpm*kit.rpm);
  const out={...base,setup,kit,shell,wind,damageEnabled:true,setupKey:suffix.length?'-t1-'+suffix.join('-'):'',
-  weight,ratio,wheels,rollout:2*Math.PI*wheels.radius/ratio,
+  weight,pitchHeight,ratio,wheels,rollout:2*Math.PI*wheels.radius/ratio,
   power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*1.04*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28)*wind.lift,

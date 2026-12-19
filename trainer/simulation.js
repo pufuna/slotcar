@@ -140,8 +140,9 @@ export class Session{
   const bite=1-.12*corner*this.spin/1.8;
   const drive=demand>0?Math.min(limit,demand)*bite:Math.max(-limit,demand);
   // Three supports: guide and two drive wheels. Approximate pitch transfer
-  // as a fraction of static weight, using a provisional 4 mm CG at 1:24.
-  const transfer=drive*.004*this.car.scale/(9.81*this.wheelbase);
+  // using the measured height of the virtual lead stack and an
+  // estimated base CG of 4 mm at 1:24.
+  const transfer=drive*.001*(this.car.pitchHeight??4*this.car.scale)/(9.81*this.wheelbase);
   // The calibrated grip already includes the stock aerodynamic load.
   // Change only its distribution here, never the static mass balance.
   const air=this.car.aero*this.v*this.v;

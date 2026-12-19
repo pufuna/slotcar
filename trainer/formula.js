@@ -23,7 +23,9 @@ export function makeFormula(opts){
   for(let i=0;i<=rows;i++){
    const [x,y,w,h]=curves.map(c=>c.getPoint(i/rows).y);
    for(let j=0;j<=sides;j++){
-    const a=2*Math.PI*(j/sides-.5),b=i*(sides+1)+j;
+    // The F1 side pods are an open-bottom pressing. The lower half
+    // of a closed ellipse would pass through the pans and ballast.
+    const a=(z?1:2)*Math.PI*(j/sides-.5),b=i*(sides+1)+j;
     const delta=surface&&Math.cos(a)>0?surface((i/rows-.55)/.34,Math.sin(a)/.94):0;
     points.push(x,y+Math.cos(a)*h+delta,z+Math.sin(a)*w);
     uv.push((x+50)/128,1-j/sides);
@@ -88,7 +90,10 @@ export function makeFormula(opts){
  }
  for(const s of [-1,1]){
   hull([[-36,5,0,0],[-30,7,5,5],[-14,9,9.3,7.6],[7,9,9.6,8.2],[17,9,9,7],[21,9,0,0]],s*16,paint);
-  slab(paint,-6,8,23*s,54,12,5);
+  // Thin outer skirt, shoulder and returns at both ends.
+  slab(paint,-6,8,25.5*s,54,12,.2);
+  slab(paint,-6,13.89,22.95*s,54,.22,4.92);
+  for(const x of [-32.91,20.91])slab(paint,x,8,22.95*s,.18,12,4.92);
   slab(black,-6,4.2,s*25.55,53,2.6,.25);
   oval(black,19,9,s*17,2.7,4.45,6);
   oval(paint,6,16,s*6,7,2,2);

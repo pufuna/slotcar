@@ -43,6 +43,11 @@ export function technicalChecks(id,s,kit,wheels,wind){
  if(lengths[id])max('От флага до оси',(guideArm(id)+setback[id])*1000,lengths[id]);
  if(id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
  if(id.startsWith('prod')){
+  if(s.ballast){
+   const b=kit.lead;
+   check('Балласт на боковинах',s.ballast+' г · лента','Сверху',id==='prod24'?'4.4.5':'4.3.5',
+    b?.grams===s.ballast&&b.cuts[0]?.bottom>b.seat&&b.tape>0);
+  }
   if(s.brace){
    const b=kit.brace,section=id==='prod24'?'4.4.5':'4.3.5';
    check('Усилитель стоек',mm(s.brace),'П · ≤ 1,6 мм',section,
