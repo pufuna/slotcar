@@ -359,6 +359,13 @@
   <p id="airHelp">Расчётные силы указаны в грамм-силах. Сравнение со штатным кузовом и заводскими настройками. Высота в списке дана при клиренсе 0,8 мм.</p>
  </section>
  <div id="kitBench" hidden>
+  <div id="benchMode" role="group" aria-label="Испытание на стенде">
+   <button id="acceleration">Разгон</button><button id="deceleration">Торможение</button><button id="released">Сход</button>
+  </div>
+  <div id="benchControls" hidden>
+   <label>Скорость на входе<select id="entrySpeed"></select></label>
+   <label>Тормоз пульта<select id="entryBrake"></select></label>
+  </div>
   <div id="kitHeat" role="group" aria-label="Прогрев мотора">
    <button id="kitCold">Холодный мотор</button><button id="kitHot">После минуты нагрузки</button>
   </div>

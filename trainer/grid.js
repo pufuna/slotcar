@@ -23,7 +23,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 44.
+// Catalogue order is part of wire protocol 45.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),

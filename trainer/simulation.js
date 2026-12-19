@@ -1,4 +1,5 @@
-import {newMechanics,runGear,contactResistance,meshEfficiency,binding} from './mechanics.js';
+import {dynamicBrake,overrun,conductance} from './brake.js';
+import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
 import {intact} from './damage.js';
 import {guideArm} from './drive.js';
@@ -101,22 +102,22 @@ export class Session{
   this.clock+=dt;
   this.contact.lane.advanceTime(dt);
   if(this.out>0){
-   this.thermal();
    this.out=Math.max(0,this.out-dt);
    if(this.out){
-    coast(this,dt);
+    const current=coast(this,dt)/(this.car.power*this.tyres.ratio);
+    this.thermal(current);
     // Loss of power and chassis drag spin down the rear axle, even though
     // race distance is frozen until the car is put back in its slot.
     const {vx,vz,yaw}=this.loose;
     const rolling=Math.abs(vx*Math.cos(yaw)+vz*Math.sin(yaw));
     this.rollTravel+=rolling*dt;
     this.wheelSpeed=Math.min(rolling,this.wheelSpeed*Math.exp(-dt*5));
-    this.roll(this.wheelSpeed*dt);
-   }else{this.loose=null;this.wheelSpeed=0}
+    this.roll(this.wheelSpeed*dt,current);
+   }else{this.thermal();this.loose=null;this.wheelSpeed=0}
    return;
   }
   const pose=this.track.pose(this.s),{k,slope}=pose;
-  const {power,emf,braking,topEnd}=this.car;
+  const {power,emf,topEnd}=this.car;
   // Blend the extra motor pull into the last part of the trigger travel.
   // Never gate it on track geometry or change the lateral grip limit.
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
@@ -147,11 +148,11 @@ export class Session{
    pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
   }
   const mech=this.mechanics;
-  const winding=1/(1+.0039*(this.car.kit?.coil?.copperShare??.65)*(this.motorTemp-ambient)+contactResistance(mech,this.car.kit?.hawk?.shunts));
-  const electric=(throttle>0?pull*ratio/(1+.085*choke):-this.v*brake*braking*ratio**2)*winding;
+  const winding=conductance(this.car,this.motorTemp,mech);
+  const electric=(throttle>0?pull*ratio/(1+.085*choke):-brake*dynamicBrake(this.car,this.v,ratio)*(1-.32*brush))*winding;
   const current=electric/(power*ratio);
   this.thermal(current);
-  const demand=electric*meshEfficiency(mech)-(throttle>0?0:this.v*.35);
+  const demand=electric*meshEfficiency(mech)-(throttle>0?0:overrun(this.car,this.v));
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.

@@ -1,3 +1,4 @@
+import {detachedBrake,overrun} from './brake.js';
 import {impact} from './damage.js';
 import {footprint,guideArm,drives} from './drive.js';
 // Trigger sensitivity. Midpoint passes a calibrated hardware input unchanged.
@@ -102,7 +103,7 @@ export function coast(session,dt){
    b.rest={...b,slot,duration};
   }
   const rest=b.rest,{p,yaw,slope}=rest.slot;
-  if(session.out>=rest.duration)return;
+  if(session.out>=rest.duration)return 0;
   const u=1-session.out/rest.duration,t=u*u*(3-2*u);
   b.x=rest.x+(p[0]-rest.x)*t;b.z=rest.z+(p[2]-rest.z)*t;
   b.y=rest.y+(p[1]-rest.y)*t+.082*Math.sin(Math.PI*t);
@@ -110,19 +111,26 @@ export function coast(session,dt){
   b.roll=rest.roll*(1-t);
   b.pitch=rest.pitch+(Math.atan(slope)-rest.pitch)*t;
   b.yaw=rest.yaw+t*Math.atan2(Math.sin(yaw-rest.yaw),Math.cos(yaw-rest.yaw));
-  return;
+  return 0;
  }
  // Outside the slot the guide and chassis drag on the surface.
  // A sliding axle scrubs speed faster broadside than rolling straight.
- const sideways=Math.abs(b.vz*Math.cos(b.yaw)-b.vx*Math.sin(b.yaw));
- const decel=16+2.6*speed+4.8*sideways;
+ const x=Math.cos(b.yaw),z=Math.sin(b.yaw);
+ const sideways=Math.abs(b.vz*x-b.vx*z),along=b.vx*x+b.vz*z;
+ const longitudinal=Math.abs(along);
+ // Guide and pan drag remain during a broadside skid. The absence
+ // of brush friction matters most when rolling parallel to the wheels.
+ const decel=16+2.6*speed+4.8*sideways+overrun(session.car,longitudinal)-.35*longitudinal;
  const loss=Math.max(0,1-decel*dt/Math.max(.001,speed));
- b.vx*=loss;b.vz*=loss;
+ const auto=Math.min(longitudinal*loss/dt,detachedBrake(session,longitudinal));
+ const step=Math.sign(along)*auto*dt;
+ b.vx=b.vx*loss-step*x;b.vz=b.vz*loss-step*z;
  // Resolve fast grazes in short increments. On the inside of a tight
  // curve the rail normal can turn significantly within one physics tick.
  const steps=Math.max(1,Math.ceil(speed*dt/.01));
  for(let step=0;step<steps;step++)slideStep(session,b,dt/steps);
  b.omega*=Math.exp(-8*dt)*loss;
+ return auto;
 }
 function slideStep(session,b,dt){
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;

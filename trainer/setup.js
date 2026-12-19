@@ -63,10 +63,14 @@ export function tunedProfile(id,tyres,values={},shape=0){
  // Reflect the change in rotary inertia through the square of the gearing.
  const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):
   kit.bell?1.12/(1+.12*kit.bell.inertiaRatio*q*q):1;
+ // The ESC changes the braking circuit, independently of the gas ramp.
+ // Use a lower reference brake on outrunners with a weak Kv dependence;
+ // gearbox and tyre effects are already included in q and inertia.
+ const regen=kit.brushless ? .76*Math.max(.84,Math.min(1.09,1/Math.sqrt(kit.rpm))):1;
  const a=q*torque*effective*kit.torque*inertia,b=a*q/(rpm*kit.rpm);
  const out={...base,setup,kit,shell,wind,damageEnabled:true,setupKey:suffix.length?'-t1-'+suffix.join('-'):'',
   weight,pitchHeight,ratio,wheels,rollout:2*Math.PI*wheels.radius/ratio,
-  power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*1.04*kit.brakeScale:b),
+  power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*regen*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28)*wind.lift,
   guideShare:.43+((boardShare-.43)*(board?.delta??0)+(forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)

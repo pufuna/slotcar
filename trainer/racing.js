@@ -1,3 +1,4 @@
+import {dynamicBrake,overrun} from './brake.js';
 import {dt} from './simulation.js';
 import {servicing} from './ru-race.js';
 import {Contacts} from './collisions.js';
@@ -59,7 +60,7 @@ export function driver(session,level,random=Math.random){
  }
  for(let j=2*n-1;j>=0;j--){
   const i=j%n,v=speed[(i+1)%n];
-  const decel=v*(.35+car.braking*brake)+(car.wind?.drag??.027)*v*v+.6+9.81*grade[i];
+  const decel=overrun(car,v)+dynamicBrake(car,v)*brake+(car.wind?.drag??.027)*v*v+.6+9.81*grade[i];
   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
  }
  const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;

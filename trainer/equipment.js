@@ -143,8 +143,9 @@ export function hardwareChoices(id,values={}){
   if(bellSpec(unit).custom)out.measuredKv=kvOptions;
   const allowed=out.measuredKv?.[1];
   const kv=allowed?(allowed.find(k=>String(k)===String(values.measuredKv))??allowed[0]):nominal;
-  out.board=controllerList;
-  Object.assign(out,controllerOptions(values.board,poles,kv));
+  out.board=controllerList(id,poles,kv);
+  const code=out.board[1].includes(values.board)?values.board:'club';
+  Object.assign(out,controllerOptions(code,poles,kv));
  }else{
   if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>[key,name+' · '+[d,l].map(n=>(n*25.4).toFixed(2).replace('.',',')).join(' × ')+' мм']));
   const arm=rotorSpec(id,values?.rotor);

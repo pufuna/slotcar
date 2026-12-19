@@ -441,12 +441,15 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 .driving #damageAlert{bottom:auto;top:2.6vh;opacity:var(--hudAlpha,1)}
 .driving[data-dash=none] #damageAlert{display:none}
 @media(max-width:1300px){body:not(.driving) #damageAlert{bottom:calc(2.6vh + 56px)}}
-#kitTabs,#kitHeat{display:flex;gap:3px;background:var(--paper);border-radius:10px;padding:4px;margin:12px 0}
-#kitTabs button,#kitHeat button{background:transparent;flex:auto;border:0;height:34px;color:var(--muted)}
-#kitTabs button[aria-pressed=true],#kitHeat button[aria-pressed=true]{color:var(--primary);background:var(--hover)}
+#kitTabs,:is(#kitHeat,#benchMode){display:flex;gap:3px;background:var(--paper);border-radius:10px;padding:4px;margin:12px 0}
+#kitTabs button,:is(#kitHeat,#benchMode) button{background:transparent;flex:auto;border:0;height:34px;color:var(--muted)}
+#kitTabs button[aria-pressed=true],:is(#kitHeat,#benchMode) button[aria-pressed=true]{color:var(--primary);background:var(--hover)}
 #kitDescription,#tunePanel #kitRule,#kitBench p{font-size:13px;color:var(--muted);margin:10px 0;line-height:1.55}
 #tunePanel #kitRule{color:var(--good);font-size:12px}
 #tunePanel #kitRule.warn{color:#955111}
+#benchControls{display:flex;gap:12px;margin:9px 0}
+#benchControls label{display:grid;min-width:0;margin:0;gap:0;flex:1;color:var(--muted);font-size:13px;font-weight:600}
+#benchControls select{margin-top:5px;min-width:0;width:100%;height:34px;padding:0 6px;font-size:13px;border-radius:7px;font-variant-numeric:tabular-nums}
 #kitNumbers div,#kitLegend{display:grid;grid-template-columns:1fr 25% 25%;font-size:14px;padding:5px 0}
 #kitNumbers div{border-top:var(--line)}
 #kitLegend span,#kitNumbers b:first-of-type{color:var(--muted)}
@@ -774,7 +777,7 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 @media(max-height:820px){
  #tunePanel #kitChart{height:116px}
  #tunePanel #kitNumbers div{padding-block:4px}
- #tunePanel #kitHeat,#tunePanel #kitTabs{margin-block:6px}
+ #tunePanel :is(#kitHeat,#benchMode),#tunePanel #kitTabs{margin-block:6px}
  #tunePanel #tuneFields label{gap:3px}
  #tunePanel #tuneFields select{height:31px}
  #tunePanel #tuneStats{margin-block:6px;padding-block:5px}
@@ -1074,7 +1077,7 @@ body.atDesk:has(#desk[data-page=""]) main{height:100vh}
 #deskBar #homeFrame b{white-space:normal;line-height:1.24}
 #pitView #pitStage .toolPoints button:before{width:9px;height:9px;background:var(--red)}
 #pitView #pitStage .toolPoints button:focus-visible{z-index:2}
-#deskStage #pitAngles button[aria-pressed=true],#pitTabs [aria-pressed=true],#seasonNav button[aria-pressed=true],#tourGroups [aria-pressed=true],#netTabs [aria-pressed=true],#kitHeat button[aria-pressed=true]{color:white;background:var(--red)}
+#deskStage #pitAngles button[aria-pressed=true],#pitTabs [aria-pressed=true],#seasonNav button[aria-pressed=true],#tourGroups [aria-pressed=true],#netTabs [aria-pressed=true],:is(#kitHeat,#benchMode) button[aria-pressed=true]{color:white;background:var(--red)}
 #fitFoot{background:var(--paper);padding:1.2vh 1.5vw;bottom:2.6vh;left:2vw;right:2vw;border-radius:10px;box-shadow:0 3px 14px #201e1620}
 #fitFoot #fitReset{background:var(--tile);color:var(--primary)}
 #fitFoot #fitReset:hover{background:var(--hover)}

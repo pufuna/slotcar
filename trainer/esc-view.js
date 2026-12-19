@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {lspBoard} from './lsp-view.js';
 import {escBoard} from './esc.js';
 
 // A removable board in real mm. The three motor pads face the axle and
@@ -17,10 +18,14 @@ export function eCom({id,setup,frame,part,combine,metal}){
   id==='prod24'?[2.98,7.65,2.1]:id==='prod32'?[2.2,6,9]:
   id==='f132'?[2.9,3,6]:setup.frame==='genesis'?[1.62,5,12]:
   id==='es24'?[3.17,0,4]:[2.39,0,4];
- const clearance=both?1.9:half?1.10:0;
+ const clearance=spec.lsp?1.55:both?1.9:half?1.10:0;
  const h=base+.23+.35+clearance;
  board.position.set(x*board.scale.x,h*board.scale.y,0);
  frame.add(board);
+ const tape=new T.BoxGeometry(span*board.scale.x,.23*board.scale.y,5.6*Math.abs(board.scale.z))
+  .translate(anchor*board.scale.x,(base+.115)*board.scale.y,0);
+ part(frame,'esc-adhesive',tape,metal(0x70695e,.08,.72));
+ if(spec.lsp)return lspBoard({board,spec,part,combine,metal,frame});
  const mesh=(name,batch,material)=>part(board,name,combine(batch),material);
  const mark=[],feet=[],packs=[],gates=[],caps=[],solder=[],plating=[],vias=[];
  const body=(batch,u,v,y,l,w,d,side=1)=>batch.push(new T.BoxGeometry(l,d,w).translate(u,side*(y+d/2),v));
@@ -152,10 +157,7 @@ export function eCom({id,setup,frame,part,combine,metal}){
  mesh('solder-pads',plating,metal(0xdca749,.68,.27));
  mesh('vias',vias,metal(0x46391f,.52,.42));
  mesh('pin-marks',mark,metal(0x797777,.22,.52));
- // The tape stays with the frame when inspecting the unmounted board.
- const tape=new T.BoxGeometry(span*board.scale.x,.23*board.scale.y,5.6*Math.abs(board.scale.z))
-  .translate(anchor*board.scale.x,(base+.115)*board.scale.y,0);
- part(frame,'esc-adhesive',tape,metal(0x70695e,.08,.72));
+
  function padPoint(u,v){
   return new T.Vector3(u,.84,v*frame.scale.z).multiply(board.scale).add(board.position);
  }

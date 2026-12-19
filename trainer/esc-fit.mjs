@@ -1,7 +1,7 @@
 // node esc-fit.mjs. Test the occupied envelope in board-local millimetres.
 import {Box3,Triangle,Vector3} from 'three';
 import {frameList,frameDrive,bldc} from './equipment.js';
-import {tunedProfile} from './setup.js';
+import {choices,tunedProfile} from './setup.js';
 import {buildModel} from './model.js';
 import assert from 'node:assert/strict';
 const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -48,9 +48,9 @@ let failed=0;
 console.log('model,frame,board,body,motor,length_mm,width_mm,height_mm,contacts');
 for(const id of ['prod24','prod32','es24','es32','f132'])for(const [frame] of frameList(id)){
  if(frameDrive(id,frame)==='dc')continue;
- for(const [unit] of bldc[id])for(const board of ['ec15','ec1','ec2'])for(const shape of [0,1,2]){
+ for(const [unit] of bldc[id])for(const board of choices(id,{frame,drive:'bldc',unit}).board[1].slice(1))for(const shape of [0,1,2]){
   const p=tunedProfile(id,null,{frame,drive:'bldc',unit,board,ballast:6,brace:1.6,frontBar:1.3,rearBar:1.3,torsion:1.4},shape);
-  assert.equal(p.setup.frame,frame);assert.equal(p.setup.unit,unit);
+  assert.equal(p.setup.frame,frame);assert.equal(p.setup.unit,unit);assert.equal(p.setup.board,board);
   const car=buildModel(id,shape?'s'+shape+':mint':'mint',false,null,false,p.setup);
   const [length,width,height,hits]=fit(car);
   console.log([id,frame,board,shape,unit,length.toFixed(2),width.toFixed(2),height.toFixed(2),hits].join(','));

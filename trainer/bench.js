@@ -8,16 +8,49 @@ function straight(profile,course){
  s.track={...s.track,length:1e4,pose:()=>({k:0,slope:0})};
  return s;
 }
-export function bench(profile,course,warm=false){
- const s=straight(profile,course);
+function startTemperature(profile,course,warm){
  if(warm){
   const cycle=straight(profile,course);
   const hz=Math.round(1/dt);
   // Only transfer motor temperature. Keep the tyres and pickup fresh.
   for(let i=0;i<60*hz;i++)cycle.tick(i%hz<hz*.6?1:0,1);
-  s.motorTemp=cycle.motorTemp;
+  return cycle.motorTemp;
  }
- const temperature=s.motorTemp;
+ return 22;
+}
+
+// A virtual flat deck lets the loose car roll to rest without a barrier
+// or a turn. Stop measuring before the marshal starts lifting the model.
+const deck=Array.from({length:120},(_,i)=>({x:i/10-1,z:0,y:0,nx:0,nz:1}));
+function stopTrial(profile,course,temperature,speed,brake,loose=false){
+ const s=straight(profile,course);
+ s.motorTemp=temperature;s.v=s.wheelSpeed=speed;
+ const curve=[speed];
+ if(loose){
+  s.course={road:deck,rail:2};
+  s.track.roadUV=()=>10/deck.length;
+  s.track.groove=null;
+  s.deslot({p:[0,0,0],yaw:0,k:0,slope:0});
+ }
+ for(let i=1;i<=16/dt;i++){
+  s.tick(0,brake);
+  const v=loose?Math.hypot(s.loose.vx,s.loose.vz):s.v;
+  curve.push(v);
+  if(v<.01)return {curve,time:i*dt,distance:loose?s.loose.x:s.s};
+ }
+ throw Error('braking trial failed to settle');
+}
+export function stopBench(profile,course,warm=false,speed=8,brake=1){
+ const temperature=startTemperature(profile,course,warm);
+ const on=stopTrial(profile,course,temperature,speed,brake);
+ const off=stopTrial(profile,course,temperature,speed,0,true);
+ const free=brake===0?on:stopTrial(profile,course,temperature,speed,0);
+ return {on,off,free,braking:on.distance,coasting:free.distance,detached:off.distance,
+  brakeTime:on.time,looseTime:off.time,temperature};
+}
+export function bench(profile,course,warm=false){
+ const s=straight(profile,course);
+ const temperature=s.motorTemp=startTemperature(profile,course,warm);
  const curve=[0];
  let sprint,peak=0,braking,rpm=0,launch;
  for(let i=1;i<=1.5/dt;i++){
@@ -29,13 +62,7 @@ export function bench(profile,course,warm=false){
   peak=Math.max(peak,s.v);
   rpm=Math.max(rpm,60000*s.wheelSpeed*s.tyres.ratio/profile.rollout);
  }
- const stop=straight(profile,course);
- stop.motorTemp=temperature;
- stop.v=stop.wheelSpeed=8;
- for(let i=0;i<8/dt;i++){
-  stop.tick(0,1);
-  if(stop.v<.01){braking=stop.s;break}
- }
+ braking=stopTrial(profile,course,temperature,8,1).distance;
  return {sprint,peak,braking,curve,temperature,rpm,launch};
 }
 

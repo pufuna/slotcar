@@ -10,7 +10,7 @@ import {circuit,venues,laneNumber} from './track.js';
 
 const laps=process.argv.includes('--laps');
 const line=fields=>console.log(fields.map(n=>typeof n==='number'?+n.toFixed(7):n).join(','));
-console.log('model,frame,motor,magnets,kv,board,firmware,mass_g,guide_g,'+(laps?
+console.log('model,frame,motor,magnets,kv,board,firmware,auto_brake,mass_g,guide_g,'+(laps?
  'track,lane,lap2_s,peak_mps,deslots,left_loss_mm,right_loss_mm':
  'after_100ms_mps,first3m_s,peak_mps,brake_from_8mps_m,temp_after_60_cycles_c'));
 function driveLaps(p,row){
@@ -40,10 +40,11 @@ for(const id of ['prod24','prod32','es24','es32','f132'])for(const [frame] of fr
   if(laps&&unit!==bldc[id][0][0])continue;
   for(const board of cat.board[1].slice(1)){
    const cfg={...base.setup,board};
-   for(const program of choices(id,cfg).program[1]){
-    const p=tunedProfile(id,null,{...cfg,program});
+   const options=choices(id,cfg);
+   for(const program of options.program[1])for(const escAuto of options.escAuto?.[1]??[undefined]){
+    const p=tunedProfile(id,null,{...cfg,program,escAuto});
     assert.deepEqual(p,readCar(room,packCar(p,'mint')).profile);
-    const row=[id,frame,unit,p.kit.poles,p.kit.kv,board,program,p.weight,p.balance.guide];
+    const row=[id,frame,unit,p.kit.poles,p.kit.kv,board,program,Number(!!p.kit.board.autoBrake),p.weight,p.balance.guide];
     if(laps)driveLaps(p,row);
     else{
      const r=bench(p,circuit(),true);

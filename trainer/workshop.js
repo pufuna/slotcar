@@ -51,6 +51,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const WHEELS=2,AERO=3,BENCH=4,INSPECT=5,GEAR=6,RACK=7,REPAIR=8;
  const tabs=['kitMotor','kitRide','kitWheels','kitAero','kitTest','kitInspect','kitGear','kitRack','kitRepair'];
  let active=Math.max(0,pages.indexOf(initial)),profile=game.car,warm=false,saved=null,variants;
+ let trial='acceleration';
  const pairKeys=['module','cut','pinion','spur'];
  function pickFrame(frame){
   if(active!==RACK||locked?.('frame'))return;
@@ -157,8 +158,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    for(const b of boardViews)b.setAttribute('aria-pressed',b.dataset.focus===partView);
    const name=escLabel(kit)+' · '+board.title;
    if(partView.startsWith('esc'))$('fitName').textContent=name;
-   $('escSpec').textContent=board.length+' × '+board.width.toLocaleString('ru')+' мм · '+fmt(board.grams)+' г · пуск ≈ '+fmt(board.minV)+' В';
-   $('escInfo').textContent=board.code==='ec2'?'W подходит к обоим типам ротора. Белая изоляция закрывает обе стороны.':
+   $('escSpec').textContent=board.length+' × '+board.width.toLocaleString('ru')+' мм · '+(board.lsp?'≈ ':'')+fmt(board.grams)+' г · пуск ≈ '+fmt(board.minV)+' В';
+   $('escInfo').textContent=board.lsp?
+    (board.autoBrake?'При сходе плата тормозит заднюю ось даже без контакта с дорожкой. ':'При сходе ось катится свободно. ')+
+    (board.code==='isra'?'Для этой платы угол задан производителем.':'Чем меньше угол, тем резче отклик на газ.'):
+    board.code==='ec2'?'W подходит к обоим типам ротора. Белая изоляция закрывает обе стороны.':
     kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
     kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
   }
@@ -228,7 +232,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'На весах показана статическая нагрузка. В движении она меняется при разгоне и торможении.';
   }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
-  if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved);
+  if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved,trial);
  };
  function populate(){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
@@ -255,7 +259,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
     if(['ballast','position','bias'].includes(key))partView='ballast';
-    if(key==='board'||key==='program')partView='escTop';
+    if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
     if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
@@ -290,6 +294,15 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   saved=profile;active=0;populate();
   (fields.querySelector('select')??$('kitMotor')).focus();
  };
+ for(const mode of ['acceleration','deceleration','released']){
+  $(mode).onclick=()=>{trial=mode;draw()};
+ }
+ for(const id of ['entrySpeed','entryBrake']){
+  const speed=id==='entrySpeed';
+  const options=speed?[4,6,8,10,12,16]:[0,25,50,75,100];
+  $(id).replaceChildren(...options.map(v=>new Option(v+(speed?' м/с · '+fmt(v*3.6)+' км/ч':' %'),v)));
+  $(id).value=speed?'8':'100';$(id).onchange=draw;
+ }
  $('kitClear').onclick=()=>{saved=null;draw()};
  $('kitCold').onclick=()=>{warm=false;draw()};
  $('kitHot').onclick=()=>{warm=true;draw()};
@@ -305,8 +318,15 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  populate();
  return pickFrame;
 }
-import {bench,straightForecast} from './bench.js';
-function compare(stock,profile,course,warm,pinned){
+import {dt} from './simulation.js';
+import {bench,stopBench,straightForecast} from './bench.js';
+function compare(stock,profile,course,warm,pinned,trial){
+ const braking=trial!=='acceleration',loose=trial==='released';
+ const speed=+$('entrySpeed').value,brake=+$('entryBrake').value/100;
+ for(const b of $('benchMode').children)b.setAttribute('aria-pressed',trial===b.id);
+ $('benchControls').hidden=!braking;
+ $('entryBrake').disabled=loose;
+ $('kitLegend').firstElementChild.textContent=loose?'После схода · км/ч':braking?'Торможение · км/ч':'Разгон за 1,5 с · км/ч';
  $('kitClear').disabled=!pinned;
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
  $('kitReference').textContent=pinned?'А · своя':'А · базовая';
@@ -323,13 +343,17 @@ function compare(stock,profile,course,warm,pinned){
  $('kitCold').setAttribute('aria-pressed',!warm);
  $('kitHot').setAttribute('aria-pressed',warm);
  $('kitConditions').textContent=(warm?'60 циклов по 0,6 с газа и 0,4 с торможения. ':'Старт при 22 °C. ')+
-  'Расчёт на чистой прямой со свежими шинами. Торможение с 8 м/с, пульт на 100%, с учётом ESC.';
- const runs=[bench(stock,course,warm),bench(profile,course,warm)];
+  (loose?'После схода контакт с пультом потерян. Автотормоз работает внутри платы. Прямая без бортов, возврат модели не учитывается.':
+   braking?'На ровной прямой со свежими шинами. Свободный выбег измерен с отключённым тормозом пульта.':
+   'Расчёт на чистой прямой со свежими шинами. Торможение с 8 м/с, пульт на 100%, с учётом ESC.');
+ const runs=[stock,profile].map(p=>braking?stopBench(p,course,warm,speed,brake):bench(p,course,warm));
  if(stock.kit.coil||profile.kit.coil){
   runs[0].ohms=stock.kit.coil?.ohms20;
   runs[1].ohms=profile.kit.coil?.ohms20;
  }
- const max=Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;
+ const kind=loose?'off':'on';
+ const max=braking?Math.ceil(speed*3.6/6)*6:Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;
+ const duration=braking?Math.max(...runs.map(r=>r[kind].time)):1.5;
  const svg=$('kitChart');
  svg.replaceChildren();
  function node(type,attrs){
@@ -342,12 +366,21 @@ function compare(stock,profile,course,warm,pinned){
   node('line',{x1:38,x2:521,y1:y,y2:y,stroke:'#d7ccc1'});
   node('text',{x:5,y:y+4,fill:'var(--muted)','font-size':12}).textContent=Math.round(max*i/3);
  }
+ for(const i of [0,1,2,3]){
+  node('text',{x:38+483*i/3,y:134,'text-anchor':i===3?'end':'start',fill:'var(--muted)','font-size':11}).textContent=fmt(i*duration/3,2)+' с';
+ }
  runs.forEach((r,j)=>{
-  node('polyline',{points:r.curve.map((v,i)=>[38+483*i/(r.curve.length-1),119-102*v*3.6/max].join(',')).join(' '),
+  const data=braking?r[kind].curve:r.curve,step=braking?dt:dt*6;
+  node('polyline',{points:data.map((v,i)=>[38+483*i*step/duration,119-102*v*3.6/max].join(',')).join(' '),
    stroke:j?'var(--good)':'var(--muted)','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
  });
  const table=$('kitNumbers');table.replaceChildren();
- for(const [key,label,unit,d,mult] of [['launch','Через 0,1 с',' км/ч',1,3.6],['sprint','Первые 3 м',' с',3,1],['peak','Пиковая скорость',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
+ const stops=loose?[
+  ['detached','Путь после схода',' см',1,100],['looseTime','До остановки',' с',3,1],
+  ['coasting','Выбег в пазу',' м',2,1]]:[
+  ['braking','Тормозной путь',' м',2,1],['brakeTime','До остановки',' с',3,1],
+  ['coasting','Свободный выбег',' м',2,1],['detached','После схода',' см',1,100]];
+ for(const [key,label,unit,d,mult] of braking?stops:[['launch','Через 0,1 с',' км/ч',1,3.6],['sprint','Первые 3 м',' с',3,1],['peak','Пиковая скорость',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
   ['rpm','Макс. обороты',' об/мин',0,1],['temperature','Мотор перед тестом',' °C',1,1],
   ['ohms','Полюс при 20 °C, оценка',' мОм',1,1000]]){
   if(!runs.some(run=>run[key]!=null)&&key==='ohms')continue;
