@@ -33,7 +33,7 @@ export class Session{
   this.guideShare=car.guideShare??.43;
   this.guideLoad=this.guideShare;
   this.staticDifference=car.balance?car.balance.difference/car.weight:0;
-  this.wheelbase=guideArm(car.id)+this.contact.setback;
+  this.wheelbase=guideArm(car.id,car.setup?.frame)+this.contact.setback;
   this.loose=null;this.impacts=0;
   this.rollTravel=this.wheelTravel=this.wheelSpeed=0;
   this.s=-.24;
@@ -185,7 +185,7 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??this.car.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   this.roll((this.wheelSpeed+previousWheel)*.5*dt,current);
   const longitudinal=drive/available;

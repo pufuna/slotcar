@@ -13,7 +13,7 @@ function section({id,shell,wind,setup}){
   const p=i*nz,[x]=grid[p];
   let y=0;
   for(let j=p;j<p+nz;j++)y=Math.max(y,grid[j][1]+h[j]*unit);
-  if(id==='f132'){line.push([x,y]);continue}
+  if(id==='f132'||id==='g7'){line.push([x,y]);continue}
   const station=i*169/(nx-1)-85;
   y=rideHeight(id,id==='es24'?x:station,tail(station,y/unit)*unit,setup.clearance);
   if(id==='prod24'&&station>-32&&station<6)y=Math.min(y,wind.roof);
@@ -27,7 +27,8 @@ function draw(profile,load){
  const ctx=$('airProfile').getContext('2d');
  const outline=section(profile),front=id==='f132',unit=drives[id].scale*1000;
  const sx=id==='es32'?.81:unit;
- const ox=310,deck=149,k=2.48,px=x=>ox+k*x,py=y=>deck-k*y;
+ const wing=id==='g7';
+ const ox=wing?289:310,deck=149,k=wing?1.57:2.48,px=x=>ox+k*x,py=y=>deck-k*y;
  const rear=(front?-44:-51)*sx;
  const mint='#78e5c4',blue='#6daae6',orange='#ff9776';
  ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,550,165);
@@ -41,6 +42,15 @@ function draw(profile,load){
  for(let i=1;i<=5;i++)line(8,py(i*10),542,py(i*10),'#1c2837');
  line(8,deck,542,deck,'#455566',1.5);
  const left=px(outline[0][0]),wy=py(wind.rear);
+ if(wing){
+  ctx.fillStyle='rgba(117,204,238,.18)';ctx.beginPath();
+  const cut=wind.outline;
+  ctx.moveTo(px(cut[0][0]),py(cut[0][1]));
+  for(const [x,y] of cut.slice(1))ctx.lineTo(px(x),py(y));
+  ctx.fill();ctx.strokeStyle=blue;ctx.stroke();
+  line(px(84),py(1),px(84+wind.spoiler),py(1),orange,2);
+  label(fmt(wind.interceptor)+' мм',px(42.5),py(wind.interceptor)-6,blue);
+ }
  const paint=ctx.createLinearGradient(0,wy,0,deck);
  paint.addColorStop(0,'#378990');paint.addColorStop(1,'#153641');
  ctx.beginPath();ctx.moveTo(left,py(front?14:2));
@@ -61,7 +71,7 @@ function draw(profile,load){
  wheel(rear,wheels.radius);wheel((front?43:48)*sx,front?7.6:7*unit);
  const x=left-18;
  line(x-6,wy,left,wy,orange);line(x,wy,x,deck,orange);line(x-6,deck,x+6,deck,orange);
- label('Крыло',x-11,wy+12,'#b4c3d6','right');
+ label(wing?'Интерцептор':'Крыло',x-11,wy+12,'#b4c3d6','right');
  label(fmt(wind.rear,2)+' мм',x-11,wy+30,wind.rear>wings[id].max?'#ff785f':orange,'right');
  function down(x,h,v){
   const y=py(h)-7,top=y-9-Math.min(28,Math.sqrt(v)*4.7);
@@ -71,7 +81,7 @@ function draw(profile,load){
    for(const s of [-1,1])line(px(x),y,px(x)+s*4,y-5,blue,2);
   }
  }
- down(rear,Math.max(wind.rear-2,front?25:26*unit),load.rear);
+ down(rear,wing?31:Math.max(wind.rear-2,front?25:26*unit),load.rear);
  down((front?58:62)*sx,front?12:22*unit,load.front);
 }
 export function windTunnel(profile,stock){

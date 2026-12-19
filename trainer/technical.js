@@ -10,7 +10,7 @@ import {setback} from './rubber.js';
 // The parts desk and the admission gate consume the same rows. Only check
 // characteristics represented in the simulation. No certification of real
 // parts or of a particular event's supplementary rules is implied.
-const clause={junior24:'4.9.2',junior32:'4.8.2',prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
+const clause={g7:'4.11.2',junior24:'4.9.2',junior32:'4.8.2',prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
 const lengths={junior24:120,junior32:105,prod24:120,f132:110,es32:105,es24:125};
 const number=n=>Number(n.toFixed(2)).toString().replace('.',',');
 const mm=n=>number(n)+' мм';
@@ -51,7 +51,14 @@ export function technicalChecks(id,s,kit,wheels,wind){
    can.magnet?.material==='ferrite'&&can.magnet.segments===2);
   if(kit.axial)max('Посадка опор вала',Math.max(kit.axial.cover.od,kit.axial.drive.od),6,'4.9.6');
  }
- if(id==='prod32')max('Высота по крылу',wind.rear,35);
+ if(id==='g7'){
+  max('Ширина модели',Math.max(wings.g7.width,wheels.edge*2),83);
+  max('Длина со спойлером',wind.shellLength,200);
+  max('Интерцепторы над осью',wind.rear,63.5);
+  max('На 93,5 мм впереди оси',wind.interceptor,50.8);
+  max('Передний спойлер',wind.spoiler,13);
+  min('Передние колёса',wind.frontDisc,12.7);
+ }else if(id==='prod32')max('Высота по крылу',wind.rear,35);
  else max('Высота заднего антикрыла',wind.rear,wings[id].max,id==='junior24'?'4.9.3':rule);
  if(id==='prod24'){
   min('Крыша кабины',wind.roof,31);

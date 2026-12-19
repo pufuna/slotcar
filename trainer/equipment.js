@@ -11,6 +11,7 @@ import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
 // The model names describe references for our own geometry. The mass
 // deltas, flex response and electrical curves are estimates, not dyno data.
 const frames={
+ g7:[['wide','Koford · Wide Rail Xtra',0,1],['narrow','Koford · M736F',-1.6,.988]],
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99],['h16','Horky 2016',1,1.005]],
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02],['mack','Mack F1/32 · Falcon',5,1.012]],
@@ -21,12 +22,12 @@ const frames={
 frames.junior24=[['one',laminates.one.name,0,1],['split',laminates.split.name,6,.993]];
 frames.junior32=frames.prod32;
 export const frameList=id=>frames[id];
-export const frameDrive=(id,frame)=>brushlessInClubOnly(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
+export const frameDrive=(id,frame)=>id==='g7'||brushlessInClubOnly(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
 // The shop rates this complete motor at 45,000 rpm. Torque, mass
 // and transmission losses on the game supply have not been measured.
 export const falcon={name:'ZHB · аналог Falcon 4',rpm:45000,torque:.61};
 export const usesFalcon=(id,frame)=>id==='f132'&&frame==='mack';
-export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',junior24:'ProSlot SpeedFX S16D · 2001',prod32:'JK Hawk · M3',junior32:'JK Hawk · M3',f132:'Open · F32'};
+export const brushedName={g7:'G-7 · Open',es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',junior24:'ProSlot SpeedFX S16D · 2001',prod32:'JK Hawk · M3',junior32:'JK Hawk · M3',f132:'Open · F32'};
 // BLDC catalog entries are paired specifications. The 9T club set is a
 // calculated 12 V option. The regulations specify the winding, not its Kv.
 const es=[['d6','DoSlot 1105 · 17 500 Kv',17500,6],['d12','DoSlot 1105 · 18 500 Kv',18500,12]];
@@ -50,6 +51,7 @@ export const bldc={
  prod24:[['ru9','Production · 9T · 12 магнитов',9000,12],parma9,...es],
  prod32:[['adapter','Клубный · ~6 500 Kv',6500,12],['club','Клубный · ~9 000 Kv',9000,12],parma9]
 };
+bldc.g7=[high,...es,parma20,zh6,zh12];
 bldc.junior24=[...bldc.prod24,zh12];
 bldc.junior32=bldc.prod32;
 // Millimetres in world space, independent of the shell scale.
@@ -100,6 +102,9 @@ function brushlessModel(id,s){
 // catalogue. The default .480 diameter on the two custom long arms
 // is a build choice, not a fixed manufacturer dimension.
 const blanks={
+ // M199SAW is custom. .490 fits the two M283-350 set-ups. Stack
+ // lengths are winding choices, not Koford part numbers.
+ g7:[['g350','M199SAW · 350',.490,.350],['g330','M199SAW · 330',.490,.330]],
  es24:[['k300','M619M-E',.480,.300],['s300','M275M-E',.459,.300]],
  es32:[['h240','M255F-E',.480,.240],['h300','M255M-E',.480,.300]],
  f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240],['s235','M275EH',.459,.235]]
@@ -140,7 +145,7 @@ export function productionMotor(can,s={}){
   ohms20:.017241*length*resistance/area,inertiaRatio:1+.14*(resistance-1)};
 }
 export const arm12Label=can=>can?.arm?can.label+' · '+(can.arm==='ps'?'≈ ':'')+can.timing+'°':'';
-const angles={es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:arms12[0][2],f132:[28,24,26]};
+const angles={g7:[36,30,32,34,38,40,42,44],es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:arms12[0][2],f132:[28,24,26]};
 // The PS-4016 has two legal markings for the same replacement arm.
 // No motor constant is inferred from its marking or the endbell colour.
 export const hawkArms={m3:'JK M3A',ps:'PS-4016 RUS',hk:'PS-4016 НК'};
@@ -180,8 +185,8 @@ export function hardwareChoices(id,values={}){
   }
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
-  if(id.startsWith('es')){
-   const counts=[6,4,8,10,24,12,16,2];
+  if(id==='g7'||id.startsWith('es')){
+   const counts=id==='g7'?[20,24]:[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
   }
   if(id==='junior24')out.can=select('Мотор группы 16',sixteen);
@@ -223,7 +228,7 @@ export function equipment(id,s,base){
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
  const armature=brushless||fixed?null:rotorSpec(id,s.rotor);
- const field=armature&&id.startsWith('es')&&s.segments?euroField(armature,segments):null;
+ const field=armature&&s.segments?euroField(armature,segments):null;
  const coil=armatureWinding(id,armature,s);
  const reference=armature&&rotorSpec(id);
  const diameter=armature?armature.diameter/reference.diameter:1;

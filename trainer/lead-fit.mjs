@@ -11,8 +11,8 @@ globalThis.document={createElement:()=>({getContext:()=>ctx})};
 
 console.log('model,frame,drive,shape,position,grams,lead_mm,strip_mm,width_mm,side1_pct,side2_pct,contacts');
 let failed=0;
-for(const id of ['prod24','prod32','es24','es32','f132','junior32','junior24'])for(const [frame] of frameList(id)){
- for(const drive of ['prod32','junior32','junior24'].includes(id)?['dc','bldc']:[undefined])for(const shape of [0,1,2]){
+for(const id of ['prod24','prod32','es24','es32','f132','junior32','junior24','g7'])for(const [frame] of frameList(id)){
+ for(const drive of ['prod32','junior32','junior24','g7'].includes(id)?['dc','bldc']:[undefined])for(const shape of [0,1,2]){
   for(const position of ['front','middle','rear']){
    const p=tunedProfile(id,null,{frame,drive,ballast:6,position,frontBar:1.3,rearBar:1.3,torsion:1.4,brace:1.6},shape);
    const b=p.kit.lead;

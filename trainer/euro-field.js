@@ -28,6 +28,13 @@ function blank(arm,count){
 // The modelled differences are relative to the stock six-piece build.
 // Heat and torque coefficients are estimates, not supplier measurements.
 export function euroField(arm,count){
+ // The G7 options have two poles with ten or twelve cards per pole.
+ // Small relative flux and eddy loss corrections are estimates.
+ if(arm.name.startsWith('M199SAW')){
+  const n=count===24?24:20;
+  return {code:'M283-'+n+'-350',can:'CNC .480',count:n,shares:Array(n/2).fill(2/n),
+   height:.480*25.4,length:.350*25.4,gain:n===24?1.008:1,loss:n===24?.977:1};
+ }
  const [code,can,height,weights=Array(count/2).fill(1)]=blank(arm,count);
  const sum=weights.reduce((a,b)=>a+b,0);
  const shares=weights.map(w=>w/sum);

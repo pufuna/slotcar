@@ -85,7 +85,7 @@ export function driver(session,level,random=Math.random){
  }
  for(let j=2*n-1;j>=0;j--){
   const i=j%n,v=speed[(i+1)%n];
-  const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v)*brake+(car.wind?.drag??.027)*v*v+.6+9.81*grade[i];
+  const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v)*brake+(car.wind?.drag??car.drag??.027)*v*v+.6+9.81*grade[i];
   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
  }
  const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
@@ -109,8 +109,20 @@ export function driver(session,level,random=Math.random){
   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
   const target=speed[(i+n)%n];
   const {slope,k}=track.pose(s);
-  const loss=car.emf*v+(car.wind?.drag??.027)*v*v+.6+9.81*slope;
-  const command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
+  const loss=car.emf*v+(car.wind?.drag??car.drag??.027)*v*v+.6+9.81*slope;
+  let command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
+  // At wing-car torque a full trigger step on a tight exit can unload
+  // the guide long before the steady cornering limit is reached. Solve
+  // the pitch-transfer / kick relation for a safe requested thrust.
+  // This is a driver input only. Late braking and early gas below can
+  // still exceed the budget, with the same consequences as for a player.
+  if(car.id==='g7'&&command>0){
+   const angle=Math.min(1,session.wheelbase*Math.max(Math.abs(k),Math.abs(track.pose(s+v*step).k)));
+   const lever=.13*angle,transfer=(car.pitchHeight??4)*.001/session.wheelbase;
+   const safe=margin*9.81*session.guideShare+lever*session.settledDrive;
+   const thrust=safe/(lever+margin*transfer);
+   command=Math.min(command,(thrust+car.emf*v)/car.power);
+  }
   const slowing=target<v-.06;
   const exit=Math.abs(slide)>.24&&Math.abs(k)>.35&&command<.75&&
    speed[(i+n+Math.ceil(.23/dx))%n]>target+.45;

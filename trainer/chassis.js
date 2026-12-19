@@ -14,6 +14,7 @@ import {ballastPlan} from './ballast.js';
 import {c95PinionZ} from './production-mount.js';
 import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
+import {wingMounts} from './wing-spec.js';
 import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
@@ -26,7 +27,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
-const mounts=(id,setup)=>id==='junior24'?{xs:laminate(setup?.frame).mounts,edge:40.4,y:1.84+laminate(setup?.frame).gauge}:canDriveClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
+const mounts=(id,setup)=>id==='g7'?wingMounts(setup?.frame):id==='junior24'?{xs:laminate(setup?.frame).mounts,edge:40.4,y:1.84+laminate(setup?.frame).gauge}:canDriveClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
@@ -149,7 +150,7 @@ export function fitMounts(car,id,setup){
  car.showChassis(false);
 }
 function assembly(car,id,setup){
- const f=id==='f132',prod=canDriveClass(id),open=id==='es24';
+ const f=id==='f132',prod=canDriveClass(id),open=id==='es24',g7=id==='g7';
  const {xs,edge,y}=mounts(id,setup);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
@@ -176,7 +177,7 @@ function assembly(car,id,setup){
  ctx.translate(320,176);ctx.scale(3.2,3.2);
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
- buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
+ buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
  // Frame-only inspection uses the first range of each existing material
  // batch. There is no second mesh or additional race-time draw call.
  const ranges=new Map();
@@ -248,7 +249,7 @@ function assembly(car,id,setup){
  const required=can?Math.max(.24,.36+(8.75-centre)*.09):hawkClass(id)?.23:.19;
  const tilt=f?-Math.PI/2:-(pair.slope?Math.max(required,requested):normalRake);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
- const pinionZ=setup?.frame==='c95'?c95PinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open?16.5:17.5;
+ const pinionZ=setup?.frame==='c95'?c95PinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;
@@ -257,9 +258,9 @@ function assembly(car,id,setup){
  const enamel=metal(can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
  const resin=metal(hawk?(hawk.ps?0x0d5363:0xe9c887):falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';
- const width=sealed?7.45:can?can.diameter/2+.18+(can.magnet?.thickness??3.81)+.58:open?7.875:compact?7.645/scaleMM:7.55;
- const height=sealed?6.48:can?(can.magnet?.height??13.97)/2+.48:open?5.45:compact?5.46/scaleMM:5.33;
- const half=falcon?9.35:sealed?10.6:can?9.35:open?7.75:f?6.98:7.23;
+ const width=sealed?7.45:can?can.diameter/2+.18+(can.magnet?.thickness??3.81)+.58:g7?8.24:open?7.875:compact?7.645/scaleMM:7.55;
+ const height=sealed?6.48:can?(can.magnet?.height??13.97)/2+.48:g7?6.096:open?5.45:compact?5.46/scaleMM:5.33;
+ const half=falcon?9.35:sealed?10.6:can?9.35:g7?8.12:open?7.75:f?6.98:7.23;
  const motorParts=new Map();
  function motor(m,g,x=0,y=0,z=0){
   if(!motorParts.has(m))motorParts.set(m,[]);
@@ -283,7 +284,7 @@ function assembly(car,id,setup){
  const rotorRadius=sealed?4.5:spec.diameter*.5/scaleMM;
  const stack=sealed?half*1.05:spec.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
- const pack=id.startsWith('es')?euroField(spec,setup?.segments??6):null;
+ const pack=g7?euroField(spec,setup?.segments??20):id.startsWith('es')?euroField(spec,setup?.segments??6):null;
  const fieldLength=sealed?half*1.72:can?(can.magnet?.length??12.7):stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
@@ -496,7 +497,7 @@ function assembly(car,id,setup){
  }
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
- const guide=pivotMM(id)+5;
+ const guide=pivotMM(id,setup?.frame)+5;
  pickups(car,guide,metal,open);
  const jacket=open?metal(0xffc913,.042,.28):ink;
  if(open){
@@ -543,6 +544,9 @@ function assembly(car,id,setup){
    if(setup.board&&setup.board!=='club')point(end.x+2.55,end.y+1.21,Math.abs(end.z)*.81);
    else point(22,4.28,2.48);
    point(guide-23,4.19,2.52);point(guide-11,4.87,10);point(guide-3,4.72,9.2);point(guide,4.8,5);
+  }else if(g7){
+   point(-23,6,2.1-3*s);point(-13,4.6,1.08);point(12,4.26,1.08);
+   point(guide-24,4.26,1.2);point(guide-10,4.6,9.5);point(guide,4.8,5);
   }else if(open){
    point(-29,7.2,-6*s);point(-20,5.86,1.22-4*s);
    point(-15,5.4,1.04-2.62*s);point(3,3.72,1.04);

@@ -1,7 +1,7 @@
 import {bearingDrag} from './axial.js';
 import {detachedBrake,overrun} from './brake.js';
 import {impact} from './damage.js';
-import {footprint,guideArm,drives} from './drive.js';
+import {bodyBox,guideArm,drives} from './drive.js';
 // Trigger sensitivity. Midpoint passes a calibrated hardware input unchanged.
 export function response(raw,sensitivity=.5){
  const x=Math.min(1,Math.max(0,raw));
@@ -27,7 +27,7 @@ export function slipAngle(slide,drift){
 // The guide stays in the slot while the rear rotates outwards.
 export function guided(pose,slide,car,drift=0,track,s,load=0){
  const {p,yaw,slope}=pose;
- const arm=guideArm(car.id),theta=yaw+slipAngle(slide,drift);
+ const arm=guideArm(car.id,car.setup?.frame),theta=yaw+slipAngle(slide,drift);
  const station=s+arm;
  const pivot=track?.groove?track.groove(station):
   [p[0]+arm*Math.cos(yaw),p[1]+arm*slope,p[2]+arm*Math.sin(yaw)];
@@ -55,7 +55,7 @@ export function releaseGuide(session,pose){
 }
 // A released blade rides over the deck until the marshal reseats it.
 export function unseated(b,car){
- const tilt=b.lift/(guideArm(car.id)+.051*car.scale);
+ const tilt=b.lift/(guideArm(car.id,car.setup?.frame)+.051*car.scale);
  return {...b,y:b.y+.051*car.scale*tilt,pitch:b.pitch+tilt};
 }
 // Follow the cross sections used to draw the deck, starting at the previous
@@ -137,11 +137,12 @@ function slideStep(session,b,dt){
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;
  const {nx,nz,y,offset,slope}=deck(session.course.road,b);
  const angle=b.yaw-Math.atan2(-nx,nz);
- const [length,width]=footprint[session.car.id];
+ const [length,width,shift=0]=bodyBox(session.car);
  const radius=width*Math.abs(Math.cos(angle))+length*Math.abs(Math.sin(angle));
- const excess=Math.abs(offset)+radius-session.course.rail;
+ const centre=offset+shift*Math.sin(angle);
+ const excess=Math.abs(centre)+radius-session.course.rail;
  if(excess>0){
-  const side=Math.sign(offset);
+  const side=Math.sign(centre);
   b.x-=side*excess*nx;b.z-=side*excess*nz;
   const normal=b.vx*nx+b.vz*nz;
   if(normal*side>0){
@@ -151,7 +152,7 @@ function slideStep(session,b,dt){
    b.vx=(b.vx-normal*nx)*retain-.08*normal*nx;
    b.vz=(b.vz-normal*nz)*retain-.08*normal*nz;
    // Torque changes sign when the tail, rather than nose, clips a rail.
-   const lever=Math.sign(Math.sin(angle))*Math.cos(angle)*length-
+   const lever=(Math.sign(Math.sin(angle))*length+side*shift)*Math.cos(angle)-
     Math.sign(Math.cos(angle))*Math.sin(angle)*width;
    b.omega=.4*b.omega-side*lever*Math.min(98,Math.abs(normal)*22);
    if(Math.abs(normal)>.7)b.hits++;

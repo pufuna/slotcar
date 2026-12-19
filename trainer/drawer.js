@@ -3,11 +3,11 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // A removable foam insert, in mm. Each well contains the driver's actual
 // chassis for that class, with its fitted motor, gears and tyres.
-export const slots=['prod24','prod32','es32','es24','f132','junior32','junior24'];
+export const slots=['prod24','prod32','es32','es24','f132','junior32','junior24','g7'];
 // Index 5 is the original empty spare slot in local and room desk saves.
 export const spareClass=i=>i===5?undefined:slots[i>5?i-1:i];
 // Extend the removable insert by one full slot. Keep the 1:24 chassis full size.
-const widths=[86,67,68,86,70,67,86];
+const widths=[86,67,68,86,70,67,86,86];
 export const insertWidth=widths.reduce((sum,w)=>sum+w,0);
 export const offset=i=>widths.slice(0,i).reduce((x,w)=>x+w,-insertWidth/2)+widths[i]/2;
 export function tray(profiles,current,make,byFrame=false){

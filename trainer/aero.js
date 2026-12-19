@@ -1,3 +1,4 @@
+import {wingWidth,wingGauge,wingHeights} from './wing-spec.js';
 import {dpiGauge} from './dpi.js';
 import {juniorGauge} from './junior.js';
 import {drives,pivotMM} from './drive.js';
@@ -7,6 +8,7 @@ import {canonicalMould,decodeMould,nz,pressing,heightLimit} from './mould-profil
 // shell/trim options, not a movable racing wing. The side dimensions and
 // limits follow the Russian class drawings. Force coefficients are estimates.
 export const wings={
+ g7:{heights:wingHeights,width:wingWidth,max:63.5,edge:-51,stock:60},
  junior24:{heights:[33,31,34.4],width:82,max:35,edge:-82.36,stock:34.35},
  prod24:{heights:[32.5,30.5,33.4],width:82,max:35,edge:-85,stock:34.4},
  junior32:{heights:[29.5,27.5,31],width:61.5,max:32.5,edge:-85,stock:34.35},
@@ -26,7 +28,7 @@ export function tailHeight(id,wing){
  const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
  return (x,y)=>x>=-60||y<=14?y:Math.min(peak,y+smooth((-x-60)/18)*smooth((y-14)/15)*delta);
 }
-export const wingChoice=id=>['Заднее антикрыло',trims,heights(id).map((mm,i)=>
+export const wingChoice=id=>[id==='g7'?'Интерцепторы':'Заднее антикрыло',trims,heights(id).map((mm,i)=>
  ['Штатное','Низкое','Высокое'][i]+' · '+mm.toFixed(1).replace('.',',')+' мм')];
 
 // Keep the body on the same pivot as fitWear. A 0.5 mm change in tyre
@@ -40,6 +42,7 @@ export function rideHeight(id,x,y,clearance){
 export function geometry(id,setup,shape=0){
  const {wing,clearance}=setup;
  const def=wings[id],height=wingHeight(id,wing);
+ if(id==='g7')return wingGauge(setup,height);
  const rear=rideHeight(id,def.edge,height,clearance);
  if(id==='junior24')return {height,rear,...dpiGauge(shape,clearance,rideHeight)};
  if(id==='junior32')return {height,rear,...juniorGauge(shape,clearance,rideHeight)};
@@ -81,6 +84,14 @@ export function airflow(id,setup,shape,weight){
  const [nose,cabin,deck]=changes(id,shape);
  // Relative to the class calibration. q = rho*v²/2. Incremental drag
  // comes from the projected area of the extra edge and raised bodywork.
+ if(id==='g7'){
+  // Tall fences feed the rear air dam. Tune the lip independently.
+  // Nominal load uses the stock 52 g chassis. The increments are
+  // estimates for a straight run, referenced to the standard trim.
+  const back=trim+.45*deck,lip=g.spoiler-10+.25*nose;
+  const drag=(.048+.00081*back+.00046*lip+.0002*cabin)*52/weight;
+  return {...g,drag,lift:1+.018*back+.014*lip,balance:clamp(.009*lip-.005*back,.07)};
+ }
  const rear=clamp(trim+.45*deck,2.7),front=clamp(nose,2);
  const area=width*(1.9*rear+.6*clamp(cabin,3)+.45*front);
  const drag=.027+clamp(.5*1.2*area*1e-6/(weight*.001),.006);

@@ -13,7 +13,9 @@ export const classes=[
  // The 100 g S16D with 8/35 is the reference, including its 4 g can
  // increment. No Production-24 high-trigger correction on a group 16.
  // Preserve the D-can no-load angular speed across both gearbox ratios.
- {id:'junior24',name:'ES-24U',color:'#8332e8',power:36.4*9/8/.83*.96,emf:2.58*(9/8/.83)**2*.96,grip:76,aero:.151,releaseLimit:.0049,braking:5.36*(9/8/.83)**2*.96,scale:1}
+ {id:'junior24',name:'ES-24U',color:'#8332e8',power:36.4*9/8/.83*.96,emf:2.58*(9/8/.83)**2*.96,grip:76,aero:.151,releaseLimit:.0049,braking:5.36*(9/8/.83)**2*.96,scale:1},
+ // Wing car reference. Both drag and downforce grow with speed squared.
+ {id:'g7',name:'G-7',color:'#f57418',power:105,emf:2.94,grip:96,aero:.49,drag:.048,braking:7.8,scale:1}
 ];
 // The compound changes the available tyre force for both mechanical
 // and aerodynamic loading. Motor, gearing and tyre diameter stay fixed.

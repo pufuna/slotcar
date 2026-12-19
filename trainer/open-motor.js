@@ -5,7 +5,7 @@ import {stamping} from './frame.js';
 // The live brush boxes sit above and below the commutator on insulating
 // spacers, with the springs and lead tabs on opposite sides of the shaft.
 export function openBell({id,shaft,half,coverR,driveR,steel,brass,ink,copper,metal,rod,part,motor,mbox}){
- const tau=2*Math.PI,compact=id!=='es24';
+ const tau=2*Math.PI,compact=id!=='es24'&&id!=='g7';
  const circle=(r,x=0,y=0)=>Array.from({length:28},(_,i)=>[x+r*Math.cos(i*tau/28),y+r*Math.sin(i*tau/28)]);
  const ring=(r,t,z,m)=>motor(m,new T.TorusGeometry(r,t,8,32),0,0,z);
  const cheek=metal(0x80776e,.58,.29);

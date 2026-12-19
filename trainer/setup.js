@@ -1,3 +1,4 @@
+import {lips} from './wing-spec.js';
 import {productionFrameClass} from './frame-family.js';
 import {airflow,wingChoice,resolveShell} from './aero.js';
 import {technicalChecks} from './technical.js';
@@ -10,13 +11,14 @@ import {drives,guideArm} from './drive.js';
 import {setback} from './rubber.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
-const mass={es24:67,es32:54,prod24:92,junior24:100,prod32:68,junior32:66,f132:57};
+const mass={g7:52,es24:67,es32:54,prod24:92,junior24:100,prod32:68,junior32:66,f132:57};
 export function choices(id,values={}){
  return {
   ...hardwareChoices(id,values),...gearChoices(id,values),
   ...(!productionFrameClass(id)||values?.drive==='bldc'||id==='prod24'&&(values?.can==='ps16'||['hand','ps'].includes(values?.arm12))?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:id==='junior24'?['Жёсткость шасси',['stock'],['По конструкции рамы']]:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
+  ...(id==='g7'?{spoiler:['Передний спойлер',lips,lips.map(x=>String(x).replace('.',',')+' мм')]}:{}),
   ballast:['Балласт, г',[0,1,2,3,4,5,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']],
   bias:splitOptions(values?.ballast)
  };
@@ -57,7 +59,7 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const bend=flex==='soft'?1.018:flex==='hard'?.986:1;
  const forward=kit.lead?.share??.43;
  const board=kit.board;
- const boardShare=board?(setback[id]+board.x/1000)/(setback[id]+guideArm(id)):.43;
+ const boardShare=board?(setback[id]+board.x/1000)/(setback[id]+guideArm(id,frame)):.43;
  const height=4*base.scale;
  const pitchHeight=height+((kit.lead?.height??height)-height)*ballast/weight;
  // The reference acceleration already includes the stock armature.

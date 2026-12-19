@@ -7,7 +7,7 @@ import {slipAngle} from './motion.js';
 export const rows=512,columns=32,maxBonus=.04;
 
 const wrap=row=>(row%rows+rows)%rows;
-export const setback={es24:.051,prod24:.051,junior24:.051,es32:.04131,prod32:.03825,junior32:.03825,f132:.044};
+export const setback={g7:.051,es24:.051,prod24:.051,junior24:.051,es32:.04131,prod32:.03825,junior32:.03825,f132:.044};
 
 export class RubberLane{
  constructor(){
@@ -62,7 +62,7 @@ export class TyreContact{
  }
  sample(s,slide,drift,curvature,skew=0){
   const t=this.track,pitch=(t.pitch??.12)/columns,slip=slipAngle(slide,drift);
-  const reach=guideArm(this.car.id)+this.setback;
+  const reach=guideArm(this.car.id,this.car.setup?.frame)+this.setback;
   const shift=-t.direction*(reach*Math.sin(slip)+curvature*this.setback**2*.5);
   this.axle=s-this.setback+reach*(1-Math.cos(slip));
   this.u=t.roadUV(this.axle);

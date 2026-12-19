@@ -64,7 +64,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  const frames=frameList(id).filter(([frame])=>!same||
   usesFalcon(id,frame)===usesFalcon(id,setup.frame)&&(!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive));
  const frame=frames[index%frames.length][0];
- const drive=frameDrive(id,frame)??(!russian&&index%4===3?'bldc':'dc');
+ const drive=frameDrive(id,frame)??((id==='g7'||!russian)&&index%4===3?'bldc':'dc');
  const spec={frame,drive,rim:rims[id][index%rims[id].length].code,
   treatment:['normal','dry','sticky'][index%3],
   pinion:d.pinion+[0,1,0,-1,0,1,0][index%7],spur:d.spur+[1,2,-1,-2,0,1,-2][index%7],
@@ -113,6 +113,10 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   if(index%2){
    spec.arm='ps';
    spec.rotor=id==='es24'?'s300':id==='es32'?'h300':'h240';
+  }
+  if(id==='g7'){
+   spec.segments=index%2?24:20;spec.timing=[34,36,38,40][index%4];
+   spec.rotor=index%3?'g350':'g330';
   }
   const options=choices(id,spec);
   if(options.spring){

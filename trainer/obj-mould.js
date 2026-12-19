@@ -1,4 +1,5 @@
 import {nx,nz,points,encodeMould,decodeMould,heightLimit,trimmedX} from './mould-profile.js';
+import {wingSurface} from './wing-shell.js';
 import {euroHeight} from './eurosport.js';
 import {clubHeight} from './bodies.js';
 import {noseSection} from './formula.js';
@@ -49,7 +50,7 @@ const tools=new Map();
 export function formGrid(id){
  if(tools.has(id))return tools.get(id);
  const sy=drives[id].scale*1000,sx=id==='es32'?.81:sy,sz=id==='es32'?.77:sy;
- const height=id==='es24'?euroHeight:clubHeight(id,sy/sx);
+ const height=id==='g7'?wingSurface:id==='es24'?euroHeight:clubHeight(id,sy/sx);
  const grid=[];
  for(let i=0;i<nx;i++){
   const u=i/(nx-1),x=169*u-85;

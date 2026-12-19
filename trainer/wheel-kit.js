@@ -27,6 +27,11 @@ export const rims={
   rim('offset','BSV',10.2,16,1.43,'plastic',false,true),
   rim('bsv11','BSV',11,16,1.98,'plastic')
  ],
+ g7:[
+  rim('plain','Koford M472P',12.7,20.2,1.6,'magnesium'),
+  rim('sk105','S&K',10.5,20.2,1.7,'plastic',true),
+  rim('bsv95','BSV',9.5,20,1.61,'plastic')
+ ],
  es24:[
   rim('sk105','S&K',10.5,20.2,1.7,'plastic',true),
   rim('bsv95','BSV',9.5,20,1.61,'plastic'),
@@ -58,7 +63,7 @@ export function wheelChoices(id){
   treatment:['Пропитка',treatments,['Обычная','Без пропитки','Цепкая']]
  };
 }
-const inner={junior24:19.90,prod24:19.90,es24:19.90,es32:15.33,prod32:14.94,junior32:14.94,f132:17.0};
+const inner={g7:19.90,junior24:19.90,prod24:19.90,es24:19.90,es32:15.33,prod32:14.94,junior32:14.94,f132:17.0};
 function pair(r,R){
  const hub=r.diameter/2;
  // Two annular foam cylinders. The majority of rim mass sits in the barrel.

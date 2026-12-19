@@ -326,9 +326,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
   if(active===1||active===AERO)options.clearance=['Клиренс, мм',options.clearance[1]];
   for(const [key,[title,list,labels]] of Object.entries(options)){
-   const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
+   const visible=active===AERO?key==='wing'||key==='spoiler'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
-    active===0&&key!=='frame'&&(key!=='drive'||brushlessInClubOnly(id))&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
+    active===0&&key!=='frame'&&(key!=='drive'||id==='g7'||brushlessInClubOnly(id))&&key!=='wing'&&key!=='spoiler'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
    if(!visible||active===0&&(contactKeys.includes(key)!==inspecting()||axialKeys.includes(key)!==measuring()))continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
@@ -346,7 +346,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     if(key==='arm12'&&!partView.startsWith('rotor'))partView='rotorSide';
     if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
     if(key==='module')delete draft.cut;
-    if(key==='frame'&&!brushlessInClubOnly(id))draft.drive=frameDrive(id,draft.frame);
+    if(key==='frame'&&frameDrive(id,draft.frame))draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();

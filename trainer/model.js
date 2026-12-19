@@ -1,3 +1,4 @@
+import {wingBody,paintWing} from './wing-shell.js';
 import {localWing,tailHeight} from './aero.js';
 import {trimmedX} from './mould-profile.js';
 import {fitLaneSticker} from './lane-sticker.js';
@@ -156,7 +157,10 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
   add(material,new T.BoxGeometry(l,h,w),x,y,z);
  }
  if(formula)makeFormula({add,slab,oval,red,black,scheme,macro,lacquer,rival,wing:setup?.wing});
- else {
+ else if(id==='g7'){
+  const liner=new T.MeshStandardMaterial({color:0x262531,side:T.DoubleSide});
+  wingBody({add,black,liner,macro,rival,scheme,setup,lacquer,red});
+ }else {
  const liner=new T.MeshStandardMaterial({color:0x352f35,side:T.DoubleSide,roughness:.48});
  const stretch=car.scale.y/car.scale.x;
  if(euro){
@@ -184,8 +188,8 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  fitWheels(car,id,tyres,setup);
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
-  mould(geo,id,scheme.shape);
-  if(!formula)trimRear(geo,id,setup?.wing);
+  if(id!=='g7')mould(geo,id,scheme.shape);
+  if(!formula&&id!=='g7')trimRear(geo,id,setup?.wing);
   // Trim the ES-24 overhangs to the 165 mm gauge (§4.7.2). Preserve
   // wheel arches, motor cutout, guide location and lamp registration.
   if(short){
@@ -204,6 +208,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  const sticker=new T.MeshBasicMaterial({map:decal});
  for(const s of [-1,1]){
   const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-55.5,localWing(id,setup?.wing)-7,17*s);
+  else if(id==='g7')panel.position.set(-72,localWing(id,setup?.wing)-10,41.28*s);
   else {
    if(short)panel.scale.x=.835;
    panel.position.set(short?-75.97:-77.35,localWing(id,setup?.wing)-6.9,41.1*s);
@@ -250,7 +255,7 @@ function sideNumber(canvas,id,scheme){
  const pen=canvas.getContext('2d'),paint=scheme.base;
  pen.fillStyle=paint;pen.fillRect(0,0,192,128);
  const {r,g,b}=new T.Color(paint);
- const num=raceNumber(scheme,id==='f132'?'07':id.endsWith('32')?'32':'24');
+ const num=raceNumber(scheme,id==='g7'?'7':id==='f132'?'07':id.endsWith('32')?'32':'24');
  pen.fillStyle=.2126*r+.7152*g+.0722*b>.29?'#111526':'white';
  pen.font='italic 1000 135px Arial';pen.textAlign='center';pen.fillText(String(num),96,112,175);
 }
@@ -260,6 +265,7 @@ function sideNumber(canvas,id,scheme){
 export function previewCoat(car,id,scheme){
  const map=car.getObjectByName(id+'-lexan').material.map;
  if(id==='f132')paintNose(map.image,scheme);
+ else if(id==='g7')paintWing(map.image,scheme);
  else if(id==='es24')paintEuro(map.image,scheme);
  else paintTouring(map.image,id,scheme,car.scale.y/car.scale.x);
  map.needsUpdate=true;

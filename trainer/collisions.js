@@ -1,5 +1,5 @@
 import {impact} from './damage.js';
-import {footprint} from './drive.js';
+import {bodyBox} from './drive.js';
 import {guided,displace} from './motion.js';
 
 // Same-class heats. Both loose and guided cars have a footprint in the
@@ -10,8 +10,8 @@ function envelope(s){
  const b=s.loose||guided(pose,s.slide,s.car,s.drift,s.track,s.s,s.overload);
  const c=Math.cos(b.yaw),d=Math.sin(b.yaw);
  const vx=s.loose?.vx??s.v*Math.cos(pose.yaw),vz=s.loose?.vz??s.v*Math.sin(pose.yaw);
- const [l,w]=footprint[s.car.id];
- return {s,x:b.x,y:b.y,z:b.z,c,d,vx,vz,l,w};
+ const [l,w,shift=0]=bodyBox(s.car);
+ return {s,x:b.x+c*shift,y:b.y,z:b.z+d*shift,c,d,vx,vz,l,w,shift,radius:Math.sqrt(l*l+w*w)};
 }
 function extent(a,x,z){
  return a.l*Math.abs(a.c*x+a.d*z)+a.w*Math.abs(a.c*z-a.d*x);
@@ -22,13 +22,15 @@ function start(a){
  if(p.loose&&Math.abs(Math.sin(p.loose.yaw-s.loose.yaw))>.16)return a;
  const b=p.loose||guided(s.track.pose(p.s),p.slide,s.car,p.drift,s.track,p.s,p.overload);
  // Do not sweep a reset, lane change or marshal placement.
- return (b.x-a.x)**2+(b.z-a.z)**2>.025?a:b;
+ const from=a.shift?{x:b.x+a.shift*Math.cos(b.yaw),z:b.z+a.shift*Math.sin(b.yaw)}:b;
+ return (from.x-a.x)**2+(from.z-a.z)**2>.025?a:from;
 }
 // Intersect all four separating-axis time intervals. Retain the first
 // contact normal, even if a fast nose has passed the edge by the next tick.
 function contact(a,b,sweep){
  const x=b.x-a.x,z=b.z-a.z;
- const span=sweep ? .52 : .2;
+ // Derive the early rejection distance from both shell diagonals.
+ const span=a.radius+b.radius+(sweep?.32:0);
  if(Math.abs(a.y-b.y)>.03||x*x+z*z>span*span)return;
  const prevA=sweep?(a.start??=start(a)):a,prevB=sweep?(b.start??=start(b)):b;
  let entry=0,exit=1,depth=Infinity,nx,nz,ex,ez;

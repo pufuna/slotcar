@@ -16,7 +16,7 @@ const tapered={
  72:{16:{41:14.90,42:15.50,43:15.78,44:15.8},15:{42:15.38,43:15.74,44:16},6:{42:15},2:{43:15.75}},
  64:{16:{32:13.5,33:13.9,36:15.1,37:15.49,38:15.71,39:16.25},15:{36:14.95}}
 };
-export const standardModule=id=>id.startsWith('es')?.35:.4;
+export const standardModule=id=>(id.startsWith('es')||id==='g7')?.35:.4;
 export const formatModule=m=>m.toFixed(2).replace('.',',');
 export function gearLabel(s){
  return (s.module?'М'+formatModule(s.module)+(s.cut?' / '+s.cut+'°':'')+' · ':'')+s.pinion+'/'+s.spur;
@@ -31,7 +31,7 @@ function bore(id,s){
 export function gearChoices(id,s){
  const {pinion:p,spur:g}=drives[id];
  if(id==='f132')return {pinion:['Трибка',[p,p-1,p+1]],spur:['Коронная шестерня',[g,g-2,g-1,g+1,g+2]]};
- const european=id.startsWith('es'),large=bore(id,s)===2;
+ const european=(id.startsWith('es')||id==='g7'),large=bore(id,s)===2;
  const sorted=european?[series[1],series[0],series[2]]:[...series].reverse();
  const {module:m,dp}=seriesFor(id,s);
  const table=!european&&tapered[dp];
@@ -44,8 +44,8 @@ export function gearChoices(id,s){
   pinions=large?[8]:[7,6,8];
   spurs=european?[44,45]:[44,43,45];
  }else if(m===.35){
-  pinions=european?(large?[7,8,9]:[7,6,8,9]):[p,7,8,9,10];
-  spurs=european?[g,34,35,36,37,38,39,40]:[id==='prod24'?39:38,37,38,39,40,41,42];
+  pinions=id==='g7'?[8,7,9,10]:european?(large?[7,8,9]:[7,6,8,9]):[p,7,8,9,10];
+  spurs=id==='g7'?[g,33,34,36,37,38,39,40]:european?[g,34,35,36,37,38,39,40]:[id==='prod24'?39:38,37,38,39,40,41,42];
  }else{
   pinions=european?[7,8,9]:[p,p-1,p+1];
   spurs=european?[35,37]:hawkClass(id)?[g,30,31,32,33,34,35,36]:[35,33,34,36,37];

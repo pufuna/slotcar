@@ -17,7 +17,7 @@ function parts(id,s){
  if(hawkClass(id))return [['jk','fx'],['std','slot']];
  if(id==='prod24'||id==='junior24')return id==='junior24'||s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
   [['c254','c255'],['c351','k476']];
- const coils=id==='es24'?['c161','c160','cam','d600']:['d600','cam','c161','c160'];
+ const coils=id==='es24'||id==='g7'?['c161','c160','cam','d600']:['d600','cam','c161','c160'];
  return [coils,['std','slot']];
 }
 export const contactKeys=['spring','carbon','preload','shunts'];

@@ -1,3 +1,4 @@
+import {wingPads,wingFrame} from './wing-spec.js';
 import {laminate} from './fr4.js';
 import {hawkClass} from './frame-family.js';
 import {drives,guideArm,pivotMM} from './drive.js';
@@ -12,6 +13,7 @@ import {panThickness} from './torsion.js';
 const c26=[[23.5,21.1,7,1,-.33],[1,36.1,5.85,.5],[-23.5,33.875,7.5,.8]];
 const h16=[[20,15.14,1.79,1,-.0438],[.835,19.49,3.23,1,-.045],[-16,23.88,9,.8]];
 const pads={
+ g7:{wide:wingPads('wide'),narrow:wingPads('narrow')},
  prod24:{
   c26,c95:c26,c26t:c26,
   c25:[[23.5,20.9,10,.5],[1,21.25,10,.5],[-24.125,29.625,13,.8]],
@@ -73,9 +75,9 @@ export function ballastPlan(id,s){
  const {frame,position}=s;
  const centre=position==='front'?0:position==='rear'?2:1;
  const [x,z,widthGrid,t,slope=0]=pads[id][frame][centre];
- const sy=1000*drives[id].scale,sx=1000*guideArm(id)/pivotMM(id),sz=id==='es32'?.77:sy;
+ const sy=1000*drives[id].scale,sx=1000*guideArm(id,frame)/pivotMM(id,frame),sz=id==='es32'?.77:sy;
  // Top surface includes the two bevels. All dimensions below in mm.
- const seat=id==='junior24'?.8+laminate(frame).gauge:id==='prod24'?(pads[id][frame]===c26?.8+panThickness(frame):1.77):
+ const seat=id==='g7'?.8+wingFrame(frame).thickness:id==='junior24'?.8+laminate(frame).gauge:id==='prod24'?(pads[id][frame]===c26?.8+panThickness(frame):1.77):
   hawkClass(id)?.8+sy*(.74+.15):1.815*sy;
  const radius=.24,tape=.055,width=widthGrid*sz;
  const left=grams/2+(s.bias??0),right=grams-left;
@@ -94,7 +96,7 @@ export function ballastPlan(id,s){
  const leftCuts=stack(left),rightCuts=stack(right);
  const cuts=left>=right?leftCuts:rightCuts;
  const fromAxle=1000*setback[id]+x*sx;
- const span=1000*(guideArm(id)+setback[id]);
+ const span=1000*(guideArm(id,frame)+setback[id]);
  return {position,grams,left,right,leftCuts,rightCuts,rightSign:id==='f132'?1:-1,x:x*sx,z:z*sz,sx,sy,sz,width,thickness:t,radius,tape,seat,
   angle:Math.atan(slope*sz/sx),product:products[t],cuts,fromAxle,span,share:fromAxle/span,height:moment/grams};
 }

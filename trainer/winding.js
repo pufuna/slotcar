@@ -4,7 +4,10 @@
 const long24=[[18,24.5],[18,24],[23,25]];
 const short32=[[22,25],[20,25],[45,29]];
 const formula=Array.from({length:7},(_,i)=>44+i).flatMap(n=>[[n,29],[n,30]]);
+// Provisional club winds for the custom G7 blank.
+const seven=[[18,24],[17,24],[18,24.5],[19,24.5],[20,25]];
 const tables={
+ 'M199SAW · 350':seven,'M199SAW · 330':seven,
  'M619M-E':long24,'M275M-E':long24,'M255M-E':[[22,25],[23,25],[26,26]],
  'M255F-E':short32,'M255EH':formula,'M275EH':formula
 };
