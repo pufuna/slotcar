@@ -1,5 +1,5 @@
 import {raceProfile} from './classes.js';
-import {equipment,hardwareChoices} from './equipment.js';
+import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {drives} from './drive.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
@@ -20,11 +20,11 @@ export function tunedProfile(id,tyres,values={}){
  const base=raceProfile(id,tyres);
  if(!base)return;
  const setup={},suffix=[];
- const drive=values?.drive==='bldc'||(values?.drive==null&&['dubick','c95'].includes(values?.frame))?'bldc':'dc';
  const family=hardwareChoices(id).frame[1];
- // Dedicated BLDC mounts for Dubick and C95. An adapter for small
- // Production-32 cars is offered only for unrestricted practice.
- const frame=id==='prod32'?values?.frame:family[drive==='bldc'?1:0];
+ const requested=family.includes(values?.frame)?values.frame:family[0];
+ const drive=values?.drive==null?frameDrive(id,requested)??'dc':values.drive==='bldc'?'bldc':'dc';
+ const fits=f=>!frameDrive(id,f)||frameDrive(id,f)===drive;
+ const frame=fits(requested)?requested:family.find(fits);
  values={...values,frame,drive};
  for(const [key,[,options]] of Object.entries(choices(id,values))){
   const value=options.find(v=>String(v)===String(values?.[key]))??options[0];

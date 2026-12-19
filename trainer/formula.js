@@ -1,3 +1,4 @@
+import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {driver} from './eurosport.js';
 
@@ -5,6 +6,7 @@ import {driver} from './eurosport.js';
 export function makeFormula(opts){
  const {add,slab,oval,red:paint,black,scheme,macro,lacquer}=opts;
  const white=lacquer({color:0xffffff}),accent=lacquer({color:scheme.accent});
+ accent.name='trim-coat';
  // Loft elliptical sections along the axis. End stations close the nose and tail.
  function hull(stations,z,mat){
   const curves=stations[0].map((_,k)=>new T.SplineCurve(stations.map(a=>new T.Vector2(a[0],a[k]))));
@@ -26,23 +28,8 @@ export function makeFormula(opts){
   add(mat,geo);
  }
  // Pinstriping follows the changing section all the way around the nose.
- const transfer=document.createElement('canvas'),s=macro?16:8;
- transfer.width=128*s;transfer.height=64*s;
- const pen=transfer.getContext('2d');
- pen.scale(s,s);pen.translate(50,32);
- pen.fillStyle=scheme.base;pen.fillRect(-50,-32,128,64);
- for(const side of [-1,1]){
-  pen.save();pen.scale(1,side);
-  for(const [color,y] of [['#fffdf6',0],[scheme.accent,.74],['#161723',1.64]]){
-   pen.fillStyle=color;pen.beginPath();
-   pen.moveTo(-44,16+y);pen.lineTo(13,10+y);pen.lineTo(74,2+y);pen.lineTo(74,9);
-   pen.lineTo(16,16);pen.lineTo(-44,22);pen.closePath();pen.fill();
-  }
-  pen.restore();
- }
- pen.save();pen.translate(35,0);pen.rotate(-Math.PI/2);
- pen.fillStyle='#fffcf3';pen.beginPath();pen.arc(0,0,6.45,0,Math.PI*2);pen.fill();
- pen.fillStyle='#111627';pen.font='italic 1000 9px Arial';pen.textAlign='center';pen.fillText('07',0,3.2,10.5);pen.restore();
+ const transfer=document.createElement('canvas');
+ paintNose(transfer,scheme,macro?16:8);
  const decal=new T.CanvasTexture(transfer);decal.colorSpace=T.SRGBColorSpace;decal.anisotropy=8;
  const nose=lacquer({map:decal});nose.name='f132-lexan';
  slab(black,-6,1.3,0,65,1,51);
@@ -118,4 +105,26 @@ export function makeFormula(opts){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
  const logo=lacquer({map});
  for(const s of [-1,1])add(logo,new T.PlaneGeometry(34,8.5).rotateY(s<0?Math.PI:0),-6,9.7,25.78*s);
+}
+
+export function paintNose(transfer,scheme,s=transfer.width/128){
+ transfer.width=128*s;transfer.height=64*s;
+ const pen=transfer.getContext('2d');
+ pen.scale(s,s);pen.translate(50,32);
+ pen.fillStyle=scheme.base;pen.fillRect(-50,-32,128,64);
+ if(scheme.stock!==false){
+ for(const side of [-1,1]){
+  pen.save();pen.scale(1,side);
+  for(const [color,y] of [['#fffdf6',0],[scheme.accent,.74],['#161723',1.64]]){
+   pen.fillStyle=color;pen.beginPath();
+   pen.moveTo(-44,16+y);pen.lineTo(13,10+y);pen.lineTo(74,2+y);pen.lineTo(74,9);
+   pen.lineTo(16,16);pen.lineTo(-44,22);pen.closePath();pen.fill();
+  }
+  pen.restore();
+ }
+ pen.save();pen.translate(35,0);pen.rotate(-Math.PI/2);
+ pen.fillStyle='#fffcf3';pen.beginPath();pen.arc(0,0,6.45,0,Math.PI*2);pen.fill();
+ pen.fillStyle='#111627';pen.font='italic 1000 9px Arial';pen.textAlign='center';pen.fillText(raceNumber(scheme,'07'),0,3.2,10.5);pen.restore();
+ }
+ printArt(pen,scheme);
 }

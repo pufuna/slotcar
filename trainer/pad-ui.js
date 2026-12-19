@@ -145,6 +145,7 @@ export function padUI(ui){
   const {action,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
   if(!ready)return;
   const menu=dialog(),inspecting=ui.inspect();
+  if(menu===$('studio')&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
   if(!menu){
    if(ui.desk.active&&(x||y||zoom)){hints(true);ui.desk.orbit(x,y,zoom,Math.min(delta,.06))}
    else if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
@@ -160,7 +161,7 @@ export function padUI(ui){
    }
    if(action==='back'){
     if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark(typing);return}
-    if(menu===$('modal'))menu.close();
+    if(menu===$('modal')||menu===$('studio'))menu.close();
     else if(available($('backRace')))$('backRace').click();
     else if(available($('netIntro')))$('leave').click();
     else {mark($('leave'));return}

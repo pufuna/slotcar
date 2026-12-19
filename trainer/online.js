@@ -2,7 +2,7 @@ import {nickname} from './heat.js';
 
 // A temporary address for a live room, not authentication. Never use a
 // nickname as a password. The host approves each pilot before joining.
-const protocol='slotcar-25';
+const protocol='slotcar-26';
 export async function roomAddress(name){
  const label=nickname(name).toLowerCase();
  if(!label)throw Error('name');
@@ -67,7 +67,7 @@ export function online({host,mine,owner},ui,load=()=>import('peerjs')){
   channel.on('data',data=>{
    if(!peers.has(pipe))return;
    try{
-    if(typeof data!=='string'||data.length>4096)throw Error('size');
+    if(typeof data!=='string'||data.length>32768)throw Error('size');
     const packet=JSON.parse(data);
     if(!joined){
      if(host){

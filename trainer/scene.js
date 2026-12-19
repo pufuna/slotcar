@@ -31,6 +31,7 @@ import {joystick,throttleSource,triggerStart} from './joystick.js';
 import {classes,recordKey} from './classes.js';
 import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
+import {hallScale} from './hall-plan.js';
 import {guided,unseated,response} from './motion.js';
 import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
@@ -438,6 +439,7 @@ const pits=pitMenu({
    renderer.shadowMap.needsUpdate=true;
   }
   room.visible=!hostHall;
+  if(!hostHall)updateTiming(performance.now());
   const visible=car.visible;car.visible=false;
   focusDistance.value=0;contact.release();reflection.release();probe.release();
   try{renderer.render(scene,lens)}
@@ -446,8 +448,8 @@ const pits=pitMenu({
  end(){
   if(hostHall){
    disposeHall(hostHall);hostSurface.texture.dispose();hostHall=hostSurface=null;
-   const original=course.id==='ufa';
-   setHallLight(course,original?1:(course.halfWidth+1.85)/7.7,original?1:(course.halfDepth+2.25)/4.7);
+   const {sx,sz}=hallScale(course);
+   setHallLight(course,sx,sz);
   }
   renderer.shadowMap.needsUpdate=true;snap=true;
  }
@@ -817,7 +819,7 @@ $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
- if($('modal').open||multiplayer.open||e.repeat)return;
+ if($('studio').open||$('modal').open||multiplayer.open||e.repeat)return;
  if(desk.active){
   if(e.code==='Escape')desk.back();
   if(e.code==='KeyC')desk.camera();
@@ -928,8 +930,11 @@ function input(now,delta){
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
  return (key||mouse)?1:Math.max(staged.gas,physical?picoGas(gas,physical):response(controllerInput,sensitivity));
 }
-function render(delta,now){
+function updateTiming(now){
  room.userData.updateTiming(game,opponents,boardRecords,cup?botRace.title:botRace?'bots':multiplayer.active,running,now);
+}
+function render(delta,now){
+ updateTiming(now);
  function place(mesh,race,preview=false){
   const view=preview?race:playback(race,acc/dt);
   const distance=preview?previewTravel-.24:view.s;

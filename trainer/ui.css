@@ -657,3 +657,63 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #modelCard b{font-size:14px}
  #deskModes button{font-size:13px}
 }
+
+/* Paint table. The texture and the live bench share one model. */
+#bodyBar #openStudio,#studio #coatApply{color:#fff;background:#e33c2c}
+#bodyBar #openStudio:hover,#studio #coatApply:hover{background:#ff4934}
+#studio{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;margin:0;padding:0;overflow:hidden;font-size:clamp(12px,.94vw,16px);background:#10141b}
+#studio[open]{display:grid;grid-template-columns:clamp(340px,33vw,600px) 1fr;grid-template-rows:auto minmax(0,1fr) auto}
+#studio .coatTop,#studio .coatLine,.coatHistory{display:flex;align-items:center;gap:.55vw}
+#studio button,#studio select,#studio :is(input[type=number],input[type=text]){background:#252b36;border:var(--line);font:inherit;color:#edf1f7;height:clamp(30px,4.2vh,46px);padding:0 .72vw;border-radius:7px;min-width:0}
+#studio button:disabled,#studio input:disabled,#studio select:disabled{opacity:.42}
+#studio button:hover:not(:disabled),#studio button[aria-pressed=true]{background:#414b5a}
+#studio .coatTop{grid-column:1/-1;padding:1.55vh 2vw;border-bottom:var(--line)}
+#coatTitle{font-size:1.55em;letter-spacing:-.04em;border-left:4px solid var(--red);padding-left:1vw}
+#coatCar{color:#aab8ca;margin-left:1vw}
+.coatHistory{margin-left:auto}
+#studio #coatApply{padding-inline:1.65vw}
+#studio .coatPanel{display:flex;flex-direction:column;grid-area:2/1/4/2;min-height:0;overflow:auto;background:#181d25;padding:1.6vh 1.4vw;gap:1.4vh;border-right:var(--line)}
+#studio .coatPanel .coatLine{justify-content:space-between}
+#studio b{font-size:1.13em}
+#studio small{font-size:.84em;color:#a6afc0;letter-spacing:.07em}
+#coatMap{display:block;touch-action:none;width:100%;height:auto;max-height:43vh;min-height:157px;flex-shrink:1;align-self:center;cursor:move;border-radius:5px;background:#233041;box-shadow:0 0 0 1px #ffffff18}
+#studio #coatHint{line-height:1.35;color:#aeb9ca;min-height:2.7em;font-size:.95em}
+#studio label{gap:.47vw;font-size:.96em;white-space:nowrap;cursor:pointer}
+#studio input[type=color]{height:29px;width:33px;padding:0;border:1px solid #ffffff44;overflow:hidden;border-radius:5px;cursor:pointer}
+#studio input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#studio input[type=color]::-webkit-color-swatch{border:none}
+#studio input[type=checkbox]{width:15px;height:15px;accent-color:var(--red);margin:0}
+#coatTemplates{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#studio #coatTemplates button{flex-direction:column;gap:2px;height:clamp(44px,6.6vh,78px);font-size:.86em;padding:3px 1px;color:#c5cfdf}
+#studio #coatTemplates button[aria-pressed=true]{border-color:#ff6454;background:#462925;color:white}
+#coatTemplates canvas{width:95%;height:64%;object-fit:contain}
+#studio .coatLibrary{margin-top:auto;border-top:var(--line);padding-top:1.4vh}
+#studio .coatLibrary select,#coatLayers{flex:1}
+#coatView{grid-area:2/2;min-height:0;min-width:0}
+#coatView #pitView{min-height:0}
+#coatView :is(.pitHead,#pitAngles,#pitSeats){display:none}
+#coatView #pitStage{border:0;min-height:0}
+#coatControls{grid-area:3/2;padding:1.9vh 1.65vw;border-top:var(--line);background:#151a22}
+#coatControls .coatLine{flex-wrap:wrap}
+#studio #coatLayers{min-width:100px}
+#studio #coatNum{width:64px}
+#studio #coatText{width:10em;user-select:text}
+.coatScales{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw;margin-top:1.85vh}
+#studio .coatScales label{display:grid;grid-template-columns:1fr auto;min-width:0}
+.coatScales output{color:#b6c4d9;font-variant-numeric:tabular-nums}
+#studio .coatScales input{grid-column:1/-1;width:100%;margin:1px 0;accent-color:var(--red)}
+@media(max-width:1210px){
+ #bodyBar #paints button{width:24px;height:27px}
+ #bodyBar #paints{gap:3px}
+ #bodyBar{gap:6px;padding-inline:1.25vw}
+ #bodyBar #shellShape{width:130px}
+ #studio .coatPanel{padding-inline:12px}
+ #studio .coatScales label{font-size:11px}
+}
+@media(max-width:990px){
+ #bodyBar #paints{display:grid;grid-template-columns:repeat(5,1fr)}
+ #bodyBar #paints button{width:21px;height:21px}
+ #bodyBar #paintMix{gap:3px}
+ #studio .coatScales label{display:flex;flex-wrap:wrap;justify-content:space-between}
+ #studio #coatCar{display:none}
+}

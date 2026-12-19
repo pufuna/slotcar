@@ -676,7 +676,7 @@ test('Open motor ports expose a rotating armature and the five chassis have dist
     .some(hit=>hit.point.y<.002));
    const crossSections={
     es24:[false,false,false,false,false],es32:[false,true,true,true,true],f132:[false,true,true,true,false],
-    prod24:[true,true,false,true,true],prod32:[false,true,false,true,true]
+    prod24:[false,true,false,false,false],prod32:[false,true,true,true,true]
    };
    assert.deepEqual(section,crossSections[id],id+' frame section');
   }
@@ -1299,6 +1299,16 @@ test('All halls have a wall monitor and drawing it does not advance physics',()=
  for(const id of ['orsk','ufa','anaconda','umelets','kuznetsk']){
   const root=new Group();hall(root,()=>{},circuit(id));
   assert.ok(root.getObjectByName('timing'));
+  const club=root.getObjectByName('club-interior');
+  assert.equal(club.rotation.y,id==='ufa'?Math.PI:0);
+  assert.equal(roomYaw(circuit(id)),club.rotation.y);
+  if(id==='ufa'){
+   const c=circuit(id),sign=root.getObjectByName('club-ufa');
+   root.updateMatrixWorld(true);
+   const behind=sign.matrixWorld.elements[14]-c.station;
+   assert.ok(behind>1.5&&behind<2);
+   assert.ok(rowPosition(c,1).z < -c.halfDepth-3);
+  }
   assert.equal(typeof root.userData.updateTiming,'function');
  }
  const local=new Session(6);local.started=true;
@@ -1710,7 +1720,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-25-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-26-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1730,7 +1740,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-25',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-26',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2870,7 +2880,7 @@ test('Ineligible work, deslots and short intervals never start repairs. AI uses 
  assert.equal(s.mechanics.dry,.94);
 });
 
-import {rowPosition} from './pit-scene.js';
+import {rowPosition,nearWall,roomSide,roomYaw,hallView} from './hall-plan.js';
 import {bench as workbench} from './pit-bench.js';
 import {slots,offset,pickTool} from './drawer.js';
 import {Ray} from 'three';
@@ -2883,11 +2893,11 @@ test('All four benches reach the hall floor with an aisle for one to eight drive
   function check(c){
    const sx=c.id==='ufa'?1:(c.halfWidth+1.85)/7.7,sz=c.id==='ufa'?1:(c.halfDepth+2.25)/4.7;
    for(let n=1;n<=8;n++){
-    const p=rowPosition(c,n);
+    const p=rowPosition(c,n),side=roomSide(c);
     for(const box of boxes){
      assert.ok(Math.abs(p.y+box.min.y/1000+.76)<.001);
-     assert.ok(p.z+box.min.z/1000>c.station+.6);
-     assert.ok(p.z+box.max.z/1000<4.68*sz,c.id+' end wall');
+     assert.ok(side*p.z+box.min.z/1000>c.station+2.5,c.id+' walkway');
+     assert.ok(side*p.z+box.max.z/1000<nearWall*sz-1.25,c.id+' end wall');
      assert.ok(Math.abs(p.x)+(n-1)*.49+box.max.x/1000<=6.18*sx,c.id+' side wall');
     }
    }
@@ -2937,6 +2947,123 @@ test('Each cosmetic mould keeps class dimensions, shares paint with guests and p
    }
    assert.equal(shapes.size,3,id);
    for(const invalid of ['s3:mint','s1:s1:mint','s2:bad','s0:mint'])assert.throws(()=>readCar(opts,packCar(model,invalid)));
+  }
+ }finally{delete globalThis.document}
+});
+
+test('The hall view frames both rails and the bench row clear of the home menu',()=>{
+ for(const {id} of venues)for(const aspect of [1.32,1.88,2.52])for(const count of [1,8]){
+  const c=circuit(id),side=roomSide(c),row=rowPosition(c,count),menu=count===1?.24:0;
+  const v=hallView(c,count,aspect,menu),lens=new PerspectiveCamera(v.fov,aspect,.014,60);
+  const target=new Vector3(v.x*side,v.y,v.z*side);
+  lens.position.setFromSphericalCoords(v.distance,Math.PI/2-v.angle,v.yaw+roomYaw(c)).add(target);
+  lens.lookAt(target);lens.updateMatrixWorld(true);
+  function visible(point){
+   const {x,y,z}=point.project(lens);
+   assert.ok(x>=2*menu-1&&x<1&&Math.abs(y)<1&&Math.abs(z)<1,id+' '+aspect);
+  }
+  for(const s of [-1,1]){
+   visible(new Vector3(row.x+s*count*.49,0,row.z+.34*side));
+   for(const p of c.road)visible(new Vector3(p.x+s*.54*p.nx,p.y+.04,p.z+s*.54*p.nz));
+  }
+ }
+});
+
+import {encodeArt,decodeArt,layerLimit,paintLimit,stencils,brush,number,lettering} from './stencils.js';
+import {previewCoat} from './model.js';
+function raceDesign(){
+ return {base:'#0099ae',accent:'#fafaf8',stock:false,layers:stencils.map((_,type)=>({
+  type,color:'#02deee',x:120,y:-82,size:110,angle:-75,alpha:73,mirror:true,
+  ...(type===brush?{points:[0,0,-34,22,44,55]}:type===number?{num:142}:type===lettering?{text:'УФА №42'}:{})
+ }))};
+}
+test('Every stencil, freehand and race number survives mould, live workbench and an eight-lane race',()=>{
+ const art=raceDesign(),code=encodeArt(art),decoded=decodeArt(code);
+ assert.deepEqual(decoded.layers,art.layers);
+ assert.equal(encodeArt(decoded),code);
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const profile=tunedProfile(id),body=finishId(decoded,2),entry=packCar(profile,body);
+   const fromGuest=readCar({...twoPilots,model:id},JSON.parse(JSON.stringify(entry)));
+   assert.equal(fromGuest.paint,body);
+   const car=buildModel(id,body,false,undefined,false,profile.setup);
+   const map=car.getObjectByName(id+'-lexan').material.map;
+   const chassis=car.getObjectByName('chassis');
+   const image=map.image,version=map.version;
+   assert.equal(previewCoat(car,id,{...art,stock:true}),image);
+   assert.equal(map.version,version+1);assert.equal(car.getObjectByName('chassis'),chassis);
+   assert.equal(liveryFor(id,body).shape,2);
+  }
+ }finally{delete globalThis.document}
+ const layers=art.layers.filter(l=>l.type===brush);
+ layers[0].points=Array(986).fill(0);
+ const max=encodeArt({...art,layers});
+ assert.ok(max.length<=paintLimit&&max.length>paintLimit-10);
+ const opts={...twoPilots,lanes:[0,1,2,3,4,5,6,7],laps:10,names:Array(8).fill('Я'.repeat(16)),desks:Array(8).fill(presets[0]),
+  cars:Array(8).fill(packCar(tunedProfile('es24'),'s1:'+max))};
+ assert.ok(JSON.stringify(opts).length<32768);
+ assert.equal(checkedGrid(opts).length,8);
+});
+test('Reject out of range stencil fields and truncated strokes before constructing a network model',()=>{
+ const art=raceDesign(),valid=encodeArt(art);
+ for(const code of [valid+'.',valid.slice(0,-1),valid.slice(0,-3),valid.slice(0,-4)+'003c',valid+'f'.repeat(3001),valid.replace('.0','.f'),
+  encodeArt({...art,layers:Array(layerLimit+1).fill(art.layers[1])}),
+  ...[{x:1025},{y:-769},{angle:181},{size:0},{mirror:2},{alpha:101}].map(o=>encodeArt({...art,layers:[{...art.layers[1],...o}]}))]){
+  assert.equal(decodeArt(code),undefined);
+  assert.throws(()=>readCar(twoPilots,packCar(tunedProfile('es24'),'s1:'+code)),/paint/);
+ }
+});
+test('Production front ears use folded tabs with through holes and the C26 has open side windows',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['prod24','prod32'])for(const [frame] of frameList(id)){
+   const profile=tunedProfile(id,'black',{frame});
+   assert.equal(readCar({...twoPilots,model:id},packCar(profile,'mint')).profile.setup.frame,frame);
+   const car=buildModel(id,undefined,false,undefined,false,profile.setup);
+   car.updateMatrixWorld(true);
+   const chassis=car.getObjectByName('chassis'),metal=chassis.children.filter(c=>c.name==='hardware');
+   for(const s of [-1,1]){
+    const [x,y,z]=frame==='parma'?[41.5,4.24,35.6]:frame==='c25'||id==='prod32'?[42,6.7,35.6]:[43,3.01,15];
+    const hits=h=>new Raycaster(chassis.localToWorld(new Vector3(x,h,s*(z+1))),
+     new Vector3(0,0,s),0,1.7*car.scale.z).intersectObjects(metal);
+    assert.ok(hits(y+1.6).length,frame+' metal over bore');
+    const bore=hits(y);
+    // The J wire can pass through the opening, but its edge must remain clear.
+    if(frame==='c26'||frame==='c95'){
+     const ray=new Raycaster(chassis.localToWorld(new Vector3(30,18,s*28)),new Vector3(0,-1,0));
+     assert.equal(ray.intersectObjects(metal).length,0);
+    }else assert.equal(bore.length,0,frame);
+   }
+  }
+  assert.equal(tunedProfile('prod24',null,{frame:'c25',drive:'bldc'}).setup.frame,'c95');
+ }finally{delete globalThis.document}
+});
+test('Open motor straps, end plates and brush springs are fixed while all three armatures spin',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32','f132']){
+   const car=buildModel(id,undefined,false,null,false,tunedProfile(id).setup);
+   const shaft=car.getObjectByName('motor-assembly'),parts=name=>shaft.children.filter(m=>m.name===name);
+   assert.equal(parts('field-strap').length,2);assert.equal(parts('brush-spring').length,2);
+   assert.equal(parts('brush-spring')[0].userData.turns,id==='es24'?5:3);
+   const strap=new Box3();
+   for(const m of parts('field-strap'))strap.union(new Box3().setFromObject(m,true));
+   if(id==='es24'){
+    const size=strap.getSize(new Vector3());
+    assert.ok(Math.abs(size.x-15.75)<.1&&Math.abs(size.y-10.9)<.1);
+   }
+   for(const n of ['drive-plate','brush-plate','brush-spring']){
+    const p=parts(n)[0],before=p.getWorldPosition(new Vector3());
+    car.setWheelTravel(.13);
+    assert.ok(p.getWorldPosition(new Vector3()).distanceTo(before)<1e-8);
+   }
+   assert.notEqual(shaft.getObjectByName('armature').rotation.z,0);
+   const bl=buildModel(id,undefined,false,null,false,tunedProfile(id,null,{drive:'bldc'}).setup);
+   assert.equal(bl.getObjectByName('brush-spring'),undefined);
   }
  }finally{delete globalThis.document}
 });

@@ -93,7 +93,11 @@ export function bench(o,name,number,color){
  // Bench, apron and a non-reflective self-healing cutting mat.
  block(top,0,-18,-15,978,36,710,6);
  block(black,0,-59,298,946,46,22);
- for(const x of [-445,445])for(const z of [-308,288])block(brushed,x,-392,z,42,712,42,3);
+ shade(0,-746,0,976,902);
+ for(const x of [-445,445])for(const z of [-308,288]){
+  block(brushed,x,-392,z,42,712,42,3);
+  shade(x,-745,z,86,122);
+ }
  block(black,0,1.8,96,658,3.6,383,1.75);
  add(indeck,new T.PlaneGeometry(654,379).rotateX(-Math.PI/2),0,3.7,96);
  const H=[322,335,200,442][o.box],W=[440,475,484,555][o.box];

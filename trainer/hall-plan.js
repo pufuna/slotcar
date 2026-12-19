@@ -1,0 +1,46 @@
+// Raceway coordinates always face the drivers. In Ufa SYuT the table
+// faces the trophy wall, so turn the entire room around the raceway.
+// Physics, checkpoints, public lane colours and replay data stay local.
+export const apron=3.6;
+export const nearWall=4.68+apron;
+export const roomSide=course=>course.id==='ufa'?-1:1;
+export const roomYaw=course=>roomSide(course)<0?Math.PI:0;
+export function hallScale(course){
+ return course.id==='ufa'?{sx:1,sz:1}:
+  {sx:(course.halfWidth+1.85)/7.7,sz:(course.halfDepth+2.25)/4.7};
+}
+export function rowPosition(course,n){
+ const {sx,sz}=hallScale(course),side=roomSide(course);
+ const free=Math.max(0,6.18*sx-n*.49);
+ return {x:-side*Math.min(2.85*sx,free),y:-.012,z:side*(nearWall*sz-1.82)};
+}
+
+// Fit the actual outline of the eight-lane deck and both ends of the
+// workbench row, reserving the left side of the home view for the menu.
+// Each point gives two limits on the aim point for a given lens distance.
+export function hallView(course,n,aspect,menu=0){
+ const row=rowPosition(course,n),side=roomSide(course);
+ const fov=48,angle=.405,yaw=-.155;
+ const ca=Math.cos(angle),sa=Math.sin(angle),cy=Math.cos(yaw),sy=Math.sin(yaw);
+ const slope=Math.tan(fov*Math.PI/360);
+ const left=(2*menu-.93)*slope*aspect,right=.93*slope*aspect,top=.76*slope,bottom=-.87*slope;
+ let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+ const z0=Math.abs(row.z)-2.5;
+ function include(x,y,z){
+  const u=x*cy-(z-z0)*sy,along=x*sy+(z-z0)*cy;
+  const v=y*ca-along*sa,d=y*sa+along*ca;
+  l=Math.min(l,u+left*d);r=Math.max(r,u+right*d);
+  b=Math.min(b,v+bottom*d);t=Math.max(t,v+top*d);
+ }
+ for(const p of course.road){
+  for(const s of [-.54,.54])include((p.x+p.nx*s)*side,p.y+.04,(p.z+p.nz*s)*side);
+ }
+ for(const s of [-1,1]){
+  const x=side*row.x+s*n*.49;
+  include(x,0,side*row.z+.34);include(x,.45,side*row.z-.36);
+ }
+ const distance=Math.max(5.1,(r-l)/(right-left),(t-b)/(top-bottom));
+ const u=(l+r-distance*(left+right))/2;
+ const v=Math.max(t-distance*top,Math.min(0,b-distance*bottom));
+ return {fov,yaw,angle,distance,x:u*cy-v*sa*sy,y:v*ca,z:z0-u*sy-v*sa*cy};
+}

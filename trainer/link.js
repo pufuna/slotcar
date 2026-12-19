@@ -1,7 +1,7 @@
 // Invitations contain only a single WebRTC data channel description. No
 // accounts, shared signalling endpoint, open listener or media permissions.
 // Input-only replication requires both pilots to use the same tyre and guide physics.
-const prefix='SC25-';
+const prefix='SC26-';
 export async function encodeLink(description){
  const bytes=new TextEncoder().encode(description.sdp);
  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
@@ -29,14 +29,14 @@ export function connection(internet,receive,open,fail){
  let closed=false,channel,timer;
  const error=()=>{if(!closed)fail()};
  function wire(ch){
-  if(channel||ch.label!=='slotcar-25'){ch.close();return}
+  if(channel||ch.label!=='slotcar-26'){ch.close();return}
   channel=ch;
   ch.onopen=()=>{if(!closed)open()};
   ch.onclose=ch.onerror=error;
   ch.onmessage=e=>{
    if(closed)return;
    try{
-    if(typeof e.data!=='string'||e.data.length>4096)throw Error('data');
+    if(typeof e.data!=='string'||e.data.length>32768)throw Error('data');
     receive(JSON.parse(e.data));
    }catch{error()}
   };
@@ -66,7 +66,7 @@ export function connection(internet,receive,open,fail){
     ?'Внешний адрес найден. Доступность подтвердит подключение друга.'
     :'STUN не вернул внешний адрес. Прямое соединение через интернет может не получиться.';
   },
-  async offer(){wire(pc.createDataChannel('slotcar-25'));return local()},
+  async offer(){wire(pc.createDataChannel('slotcar-26'));return local()},
   async answer(code){pc.ondatachannel=e=>wire(e.channel);await pc.setRemoteDescription(await decodeLink(code,'offer'));return local()},
   async accept(code){await pc.setRemoteDescription(await decodeLink(code,'answer'))},
   send(packet){

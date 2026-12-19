@@ -1,3 +1,5 @@
+import {editCoat} from './studio.js';
+import {encodeArt} from './stencils.js';
 import {slots} from './drawer.js';
 import {shellNames,finishId,liveryFor} from './paint.js';
 import {localDesk} from './pit-parts.js';
@@ -90,7 +92,11 @@ export function workplace(ui){
  }
  function colour(id,shape){
   const entry=ui.entry(),scheme=liveryFor(entry.profile.id,entry.paint);
-  const next=finishId(id?liveryFor(entry.profile.id,id):scheme,shape??scheme.shape);
+  let choice=id?liveryFor(entry.profile.id,id):scheme;
+  if(scheme.layers&&id&&!choice.layers&&shape===undefined){
+   choice={id:encodeArt({...scheme,base:choice.base,accent:choice.accent})};
+  }
+  const next=finishId(choice,shape??scheme.shape);
   bare=false;
   if(next!==scheme.id)ui.paint(next);
   refresh();
@@ -112,6 +118,11 @@ export function workplace(ui){
  $('openCase').onclick=()=>show('case');
  $('shell').onclick=()=>show('body');
  $('bareFrame').onclick=()=>{bare=!bare;refresh()};
+ $('openStudio').onclick=()=>{
+  if(bare){bare=false;refresh()}
+  const entry=ui.entry();
+  editCoat(entry.profile,liveryFor(entry.profile.id,entry.paint),ui.pits,colour);
+ };
  $('shellShape').onchange=e=>colour(null,+e.target.value);
  $('deskResetPaint').onclick=()=>colour(liveryFor(ui.entry().profile.id).id,0);
  for(const b of table.querySelectorAll('.toDesk'))b.onclick=()=>show();

@@ -1,3 +1,4 @@
+import {frameDrive} from './equipment.js';
 import {parts,worst} from './damage.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
@@ -70,7 +71,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    list.forEach((v,i)=>select.add(new Option(labels?.[i]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
     draft[key]=list[select.selectedIndex];
-    if(key==='frame'&&id!=='prod32')draft.drive=['dubick','c95'].includes(draft.frame)?'bldc':'dc';
+    if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();

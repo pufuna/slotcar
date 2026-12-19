@@ -4,10 +4,11 @@ const frames={
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99]],
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02]],
- prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012]],
+ prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
 export const frameList=id=>frames[id];
+export const frameDrive=(id,frame)=>id==='prod32'?null:['dubick','c95'].includes(frame)?'bldc':'dc';
 export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',prod32:'JK Hawk · M3',f132:'Open · F32'};
 // BLDC catalog entries are paired specifications. The 9T club set is a
 // calculated 12 V option. The regulations specify the winding, not its Kv.

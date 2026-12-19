@@ -1,3 +1,4 @@
+import {apron} from './hall-plan.js';
 import * as T from 'three';
 import {drawPoster,posters} from './posters.js';
 import {colors} from './track.js';
@@ -124,20 +125,20 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
     c.fillStyle='rgba(0,0,0,'+(.065+.064*Math.sin(x*.071))+')';c.fillRect(x,0,2,576);
    }
   });
-  plane('flag',mat(0xffffff,{map:flag}),-5.31,1.63,4.268,.8,1.54,2,true).layers.set(3);
+  plane('flag',mat(0xffffff,{map:flag}),-5.31,1.63,4.268+apron,.8,1.54,2,true).layers.set(3);
  }
  // Contact shadows at the skirting, cable trunking, outlets and duct grilles.
  box(0,-.696,-4.61,15.4,.11,.08,dark);
  box(0,2.69,-4.62,15.46,.092,.13,pale);
  for(const side of [-1,1]){
-  box(side*7.616,2.69,0,.14,.092,9.24,pale);
-  box(side*7.61,-.68,0,.12,.14,9.24,dark);
+  box(side*7.616,2.69,apron/2,.14,.092,9.24+apron,pale);
+  box(side*7.61,-.68,apron/2,.12,.14,9.24+apron,dark);
   for(const z of [-3.42,3.42]){
    box(side*7.59,2.32,z,.074,.29,.63,pale);
    for(let i=0;i<6;i++)box(side*7.54,2.22+i*.038,z,.025,.02,.56,metal);
   }
  }
- // The pilot side at the technical station has no windows in the reference.
+ // The workbench side at the technical station has no windows in the reference.
  if(id==='ufa'||id==='umelets'){
   box(0,1.98,4.575,14,.034,.035,metal);
   for(const x of [-5.5,-2,2,5.5]){

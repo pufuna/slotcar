@@ -1,3 +1,4 @@
+import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {loftShell,driver} from './eurosport.js';
 import {printFrontWheels,rearRadius} from './wheels.js';
@@ -85,12 +86,19 @@ export function tailColour(id,base){
  if(!id.startsWith('prod'))return base;
  return base==='#125af1'?'#ad292a':base==='#f6f7fa'?'#1943ad':'#221d35';
 }
-function transfer(id,{base,accent},fine,stretch){
- const c=document.createElement('canvas'),s=fine?20:10;
+function transfer(id,scheme,fine,stretch){
+ const c=document.createElement('canvas');
+ paintTouring(c,id,scheme,stretch,fine?20:10);
+ const map=new T.CanvasTexture(c);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace;
+ return map;
+}
+export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
+ const {base,accent}=scheme;
+
  c.width=204.8*s;c.height=153.6*s;
  const ctx=c.getContext('2d');
  ctx.translate(c.width/2,c.height/2);ctx.scale(s,s);
- const ink='#0e1524',white='#fffcf3',euro=id==='es32',sedan=id==='prod24',number=sedan?'24':'32';
+ const ink='#0e1524',white='#fffcf3',euro=id==='es32',sedan=id==='prod24',number=raceNumber(scheme,sedan?'24':'32');
  function box(col,...rect){ctx.fillStyle=col;ctx.fillRect(...rect)}
  function polygon(col,...points){
   ctx.fillStyle=col;ctx.beginPath();
@@ -107,19 +115,23 @@ function transfer(id,{base,accent},fine,stretch){
  }
  box(base,-103,-77,206,154);
  const tail=tailColour(id,base);
- if(!euro)box(tail,-88,-77,91,154);
+ const stock=scheme.stock!==false;
+ if(!euro&&stock)box(tail,-88,-77,91,154);
+ if(!stock)printArt(ctx,scheme);
  for(const side of [-1,1]){
   ctx.save();ctx.scale(1,side);
   if(euro){
+   if(stock){
    polygon(white,[-85,4],[-44,11],[-8,14],[19,13],[71,4],[33,19],[-34,19],[-68,11]);
    polygon(accent,[-85,6],[-44,13],[-8,16],[19,15],[61,7],[20,20],[-55,18]);
    polygon(ink,[-85,15],[-32,20],[14,20],[74,6],[32,26],[-23,30],[-69,21],[-85,29]);
    polygon(accent,[-64,25],[-15,33],[36,25],[-18,35]);
+   }
    for(let j=0;j<4;j++)polygon(ink,[24+j*2.35,31],[25+j*2.35,31],[24+j*2.35,37],[23+j*2.35,37]);
   }else{
    // The colour split follows the A-pillar down onto the flanks.
-   polygon(base,[1,15],[19,27],[4,43],[-17,61],[-42,74],[45,74],[45,15]);
-   polygon(accent,[-8,57],[-28,69],[-32,69],[-12,57]);
+   if(stock)polygon(base,[1,15],[19,27],[4,43],[-17,61],[-42,74],[45,74],[45,15]);
+   if(stock)polygon(accent,[-8,57],[-28,69],[-32,69],[-12,57]);
    const w=sedan?19.9:18.3;
    glass([-34,w+5.9],[-23,w+1],[-13,w+.2],[-13,w+6.1]);
    glass([-11,w+.2],[3,w+.2],[19,w+6.1],[-11,w+6.1]);
@@ -129,7 +141,7 @@ function transfer(id,{base,accent},fine,stretch){
    polygon('#9a2c15',[65.6,22],[67.8,22.4],[63.2,34.8],[61,34.9]);
    box(ink,-86,70.8,172,4.5);
    ctx.save();ctx.scale(side,1);
-   box(white,-7*side-9,58,18,12);type(ink,number,-7*side,68.6,13.2,16);
+   if(stock){box(white,-7*side-9,58,18,12);type(ink,number,-7*side,68.6,13.2,16)}
    ctx.restore();ctx.restore();continue;
   }
   // Twin printed lamps and the broad lower rocker stripe.
@@ -140,6 +152,7 @@ function transfer(id,{base,accent},fine,stretch){
    for(const [at,col] of [[0,'#fff'],[.47,'#d9f4ff'],[.62,'#678ba0'],[.85,'#d3dede'],[1,ink]])lamp.addColorStop(at,col);
    ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fillStyle=lamp;ctx.fill();
   }
+  if(!stock){ctx.restore();continue}
   polygon(ink,[-86,57],[29,60],[64,48],[86,69],[86,77],[-86,77]);
   polygon(white,[-86,58],[-4,62],[44,56],[-12,67],[-86,62]);
   polygon(accent,[-86,60],[-4,64],[44,56],[8,67],[-86,63]);
@@ -154,16 +167,18 @@ function transfer(id,{base,accent},fine,stretch){
   glass([5,-w+1],[7,-w],[24,-w-3.5],[27,-w+1],[28,0],[27,w-1],[24,w+3.5],[7,w],[5,w-1]);
   glass([-44,-w+2],[-28,-w+2],[-28,w-2],[-44,w-2],[-47,0]);
   polygon(ink,[76,-14],[76.5,-16],[78,-13],[78,13],[76.5,16],[76,14]);
- }else{
+ }else if(stock){
   ctx.save();ctx.translate(44,0);ctx.rotate(-Math.PI/2);
   ctx.fillStyle=white;ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle=ink;ctx.lineWidth=.32;ctx.stroke();type(ink,number,-.3,4.1,12,13);
   ctx.restore();ctx.save();ctx.translate(-76,0);ctx.rotate(-Math.PI/2);
   box(ink,-40,-6.8,80,13.6);type(white,'S L O T C A R',0,4,10.6,62);ctx.restore();
  }
+ if(stock&&scheme.layers){
+  ctx.save();ctx.globalCompositeOperation='source-atop';printArt(ctx,scheme);ctx.restore();
+ }
  ctx.scale(1,1.302);printFrontWheels(ctx,1.302*stretch,.858);
- const map=new T.CanvasTexture(c);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace;
- return map;
+
 }
 
 export function clubShell(opts){

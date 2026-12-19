@@ -87,7 +87,7 @@ export function pitMenu(world){
   $('pitDock').hidden=true;$('deskStage').append(view);
  }
  return {
-  hide,park,
+  hide,park,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   atTable(entry,style,reset=false){
    const dest=$(style?'stationPage':'deskStage');

@@ -1,10 +1,11 @@
-import {makeFormula} from './formula.js';
-import {driver,euroPaint,euroShell} from './eurosport.js';
+import {raceNumber} from './stencils.js';
+import {makeFormula,paintNose} from './formula.js';
+import {driver,euroPaint,euroShell,paintEuro} from './eurosport.js';
 import {drives} from './drive.js';
 import {fitMounts} from './chassis.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {clubShell,tailColour} from './bodies.js';
+import {clubShell,tailColour,paintTouring} from './bodies.js';
 import {fitWheels,fitWear} from './wheels.js';
 import {clubImage} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
@@ -120,7 +121,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  car.userData.macro=macro;
  if(id==='es32')car.scale.set(.00081,drives[id].scale,.00077);
  else car.scale.setScalar(drives[id].scale);
- const red=lacquer({color:paint});
+ const red=lacquer({color:paint});red.name='base-coat';
 
  const black=new T.MeshStandardMaterial({color:0x10141b,roughness:.44});
 
@@ -147,9 +148,10 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  }else clubShell({id,add,liner,black,lacquer,scheme,stretch,macro,rival});
  // The back is trimmed away below the spoiler. Its lower edge and the
  // two narrow corner tabs frame the actual tyres, motor, gear and axle.
- const tail=tailColour(id,paint);
- const spoiler=tail===paint?red:lacquer({color:tail});
- const rim=lacquer({color:scheme.accent});
+ const tail=scheme.stock===false?paint:tailColour(id,paint);
+ const spoiler=id.startsWith('prod')?lacquer({color:tail}):red;
+ if(spoiler!==red)spoiler.name='rear-coat';
+ const rim=lacquer({color:scheme.accent});rim.name='trim-coat';
  slab(spoiler,-84.91,31.7,0,.24,5.25,81.9);
  slab(rim,-84.96,29,0,.26,.56,81.9);
  for(const side of [-1,1]){
@@ -167,15 +169,13 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
   const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);
  }
  const number=document.createElement('canvas');number.width=192;number.height=128;
- const label=number.getContext('2d');
- label.fillStyle=paint;label.fillRect(0,0,192,128);
- const {r,g,b}=new T.Color(paint);
- label.fillStyle=.2126*r+.7152*g+.0722*b>.29?'#111526':'white';label.font='italic 1000 135px Arial';label.textAlign='center';label.fillText(formula?'07':small?'32':'24',96,112,175);
+ sideNumber(number,id,scheme);
  const decal=new T.CanvasTexture(number);decal.colorSpace=T.SRGBColorSpace;
  const sticker=new T.MeshBasicMaterial({map:decal});
  for(const s of [-1,1]){
   const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-61,22,18*s);
   else panel.position.set(-77.35,27.5,41.1*s);
+  panel.name='number-plate';
   if(s<0)panel.rotation.y=Math.PI;
   car.add(panel);
  }
@@ -210,4 +210,29 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
  fitMounts(car,id,setup);fitWear(car);
  return car;
+}
+
+function sideNumber(canvas,id,scheme){
+ const pen=canvas.getContext('2d'),paint=scheme.base;
+ pen.fillStyle=paint;pen.fillRect(0,0,192,128);
+ const {r,g,b}=new T.Color(paint);
+ const num=raceNumber(scheme,id==='f132'?'07':id.endsWith('32')?'32':'24');
+ pen.fillStyle=.2126*r+.7152*g+.0722*b>.29?'#111526':'white';
+ pen.font='italic 1000 135px Arial';pen.textAlign='center';pen.fillText(String(num),96,112,175);
+}
+
+// Edit the existing workbench texture in place. Glass uses its alpha
+// channel too. Do not rebuild a transmission for every pointer sample.
+export function previewCoat(car,id,scheme){
+ const map=car.getObjectByName(id+'-lexan').material.map;
+ if(id==='f132')paintNose(map.image,scheme);
+ else if(id==='es24')paintEuro(map.image,scheme);
+ else paintTouring(map.image,id,scheme,car.scale.y/car.scale.x);
+ map.needsUpdate=true;
+ car.getObjectByName('base-coat')?.material.color.set(scheme.base);
+ car.getObjectByName('trim-coat')?.material.color.set(scheme.accent);
+ car.getObjectByName('rear-coat')?.material.color.set(scheme.stock===false?scheme.base:tailColour(id,scheme.base));
+ const plate=car.getObjectByName('number-plate').material.map;
+ sideNumber(plate.image,id,scheme);plate.needsUpdate=true;
+ return map.image;
 }

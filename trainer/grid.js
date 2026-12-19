@@ -18,7 +18,7 @@ export function inspection(opts,profile){
 
 // The packet contains indices in the local parts catalogue. No forces,
 // arbitrary settings, asset URLs or geometry are accepted from another peer.
-// Catalogue order is part of wire protocol 25.
+// Catalogue order is part of wire protocol 26.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),

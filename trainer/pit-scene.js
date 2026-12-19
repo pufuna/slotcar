@@ -1,8 +1,9 @@
+import {rowPosition,roomYaw,hallView} from './hall-plan.js';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {tray,pickTool,slots as models} from './drawer.js';
 import {bench} from './pit-bench.js';
-import {buildModel,liveries} from './model.js';
+import {buildModel,liveries,previewCoat} from './model.js';
 import {checkDesk} from './pit-parts.js';
 
 function release(group){
@@ -56,13 +57,6 @@ function updateSeat(root,entry,display){
  const spare=part('spare',[extra,second],()=>models[extra]?car({id:models[extra]},liveries[second].id,true):new T.Group());
  spare.position.set(-228,4,126);spare.rotation.y=.39;
 }
-// Stage coordinates in metres, with a clear aisle behind the sockets.
-// Keep even the outer seats clear of the timekeeper and side walls.
-export function rowPosition(course,n){
- const sx=course.id==='ufa'?1:(course.halfWidth+1.85)/7.7;
- const free=6.18*sx-n*.49;
- return {x:T.MathUtils.clamp(course.stationX,-Math.max(0,free),Math.max(0,free)),y:-.012,z:course.station+1};
-}
 export function pitScene(canvas,world){
  const {scene,renderer}=world;
  const ctx=canvas.getContext('2d',{alpha:false});
@@ -73,7 +67,7 @@ export function pitScene(canvas,world){
  const env=pmrem.fromScene(sample,.025);
  sample.dispose();pmrem.dispose();
  const seats=new Map(),target=new T.Vector3();
- let drawer,tools;
+ let drawer,tools,editing=false;
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  function draw(){
   frame=null;
@@ -81,15 +75,25 @@ export function pitScene(canvas,world){
   if(!w||!h||!count)return;
   camera.aspect=w/h;
   const width=count*.98;
-  camera.fov=wide?43:36;
-  const k=drawer?Math.max(.53,.82/camera.aspect):detail?Math.max(.345,.49/camera.aspect):wide?
-   Math.max(3.82,2.1+width*1.48/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
-  const distance=zoom*k;
-  // Make space for the mode selector without introducing a second room.
-  if(tools&&!drawer&&!detail)camera.setViewOffset(w,h,-Math.round(w*.052),0,w,h);
-  else camera.clearViewOffset();
-  target.set(x,drawer ? .135 : detail ? .026 : wide ? .26 : tall ? .153 : .132,drawer ? .042 : detail ? .121 : wide ? -1.26 : 0).add(row.position);
-  camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw).add(target);
+  const seated=count===1&&!detail&&!drawer&&!wide;
+  let distance;
+  if(wide){
+   const menu=tools?Math.min(.31,Math.max(.21,181/w+.024)):0;
+   const view=hallView(venue,count,camera.aspect,menu);
+   camera.clearViewOffset();camera.fov=view.fov;
+   distance=view.distance*zoom;
+   target.set(view.x,view.y,view.z).applyQuaternion(row.quaternion);
+  }else{
+   camera.fov=seated?55:36;
+   const k=drawer?Math.max(.53,.82/camera.aspect):detail?Math.max(.345,.49/camera.aspect):
+    seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
+   distance=zoom*k;
+   if(tools&&seated)camera.setViewOffset(w,h,-Math.round(w*.052),0,w,h);
+   else camera.clearViewOffset();
+   const height=drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
+   target.set(x,height,drawer ? .042 : detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
+  }
+  camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
   camera.near=detail ? .002 : .014;
   if(camera.position.y<2.63)camera.layers.enable(1);else camera.layers.disable(1);
   camera.lookAt(target);camera.updateProjectionMatrix();
@@ -104,7 +108,7 @@ export function pitScene(canvas,world){
  const observer=new ResizeObserver(invalidate);observer.observe(canvas);
  const picker=new T.Raycaster(),inverse=new T.Matrix4();
  function hit(e){
-  if(!tools||!count)return;
+  if(!tools||!count||editing)return;
   const rect=canvas.getBoundingClientRect();
   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
   return pickTool(picker.ray.applyMatrix4(inverse.copy(row.matrixWorld).invert()),tools,!!drawer);
@@ -148,6 +152,7 @@ export function pitScene(canvas,world){
     drawer.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.envMap=env.texture});
     row.add(drawer);
    }
+   row.rotation.y=roomYaw(course);
    row.position.copy(rowPosition(course,entries.length));
    for(const [lane,root] of seats)if(!entries.some(p=>p.lane===lane)){
     seats.delete(lane);release(root);
@@ -169,6 +174,16 @@ export function pitScene(canvas,world){
  }
  return {
   invalidate,
+  studio(id){
+   const car=seats.values().next().value.main;
+   const before=[angle,yaw,zoom];
+   editing=true;angle=1.03;yaw=0;zoom=.88;
+   return (scheme,exit=false)=>{
+    if(exit){[angle,yaw,zoom]=before;editing=false}
+    const image=previewCoat(car,id,scheme);invalidate();
+    return image;
+   };
+  },
   orbit(x,y,scale,step){
    const edge=detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
@@ -183,7 +198,14 @@ export function pitScene(canvas,world){
    tall=entries.some(p=>(focus===null||p.lane===focus)&&checkDesk(p.data).box===3);
    detail=close;wide=overview;count=focus===null?entries.length:1;
    x=(seats.get(focus)?.position.x??0)*.001;
-   if(reset){zoom=1;angle=drawer ? 1.16 : detail ? .47 : wide ? .31 : .59;yaw=drawer ? 0 : detail ? .48 : wide ? .21 : 0}
+   if(reset){
+    zoom=1;
+    if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
+    else{
+     angle=drawer ? 1.16 : detail ? .47 : count===1 ? .35 : .49;
+     yaw=drawer ? 0 : detail ? .48 : count===1 ? -.22 : 0;
+    }
+   }
    invalidate();
   }
  };

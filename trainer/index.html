@@ -52,6 +52,7 @@
   <select id="shellShape" aria-label="Кузов"></select>
   <button id="bareFrame"></button>
   <div id="colourPick"></div>
+  <button id="openStudio">Покраска</button>
   <button id="deskResetPaint" title="Стандартный кузов и окраска">Сбросить</button>
  </div>
 </section>
@@ -133,6 +134,46 @@
  <div id="standings"></div>
  <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
 </div></dialog>
+<dialog id="studio" aria-labelledby="coatTitle">
+ <div class="coatTop">
+  <strong id="coatTitle">Покраска кузова</strong><span id="coatCar"></span>
+  <div class="coatHistory"><button id="coatUndo" title="Отменить действие · Ctrl+Z">↶ Назад</button><button id="coatRedo" title="Вернуть действие · Ctrl+Y">↷</button></div>
+  <button id="coatCancel">Отмена</button><button id="coatApply">На модель</button>
+ </div>
+ <div class="coatPanel">
+  <div class="coatLine"><b id="coatMapTitle">Развёртка кузова</b><small>Нос →</small></div>
+  <canvas width="1020" height="900" id="coatMap" aria-label="Рисунок на развёртке. Перетащите выбранный слой или рисуйте кистью"></canvas>
+  <div id="coatHint" role="status"></div>
+  <div class="coatLine">
+   <label>Основа<input id="coatBase" type="color"></label>
+   <label>Акцент<input id="coatAccent" type="color"></label>
+   <label><input id="coatStock" type="checkbox">Штатный рисунок</label>
+  </div>
+  <div class="coatLine"><b>Трафареты</b><small id="coatCount"></small></div>
+  <div id="coatTemplates"></div>
+  <div class="coatLine coatLibrary">
+   <select id="coatSlot" aria-label="Номер эскиза"><option>Эскиз 1</option><option>Эскиз 2</option><option>Эскиз 3</option></select>
+   <button id="coatStore">Запомнить</button><button id="coatLoad">Загрузить</button>
+  </div>
+ </div>
+ <div id="coatView"></div>
+ <div id="coatControls">
+  <div class="coatLine">
+   <select id="coatLayers" aria-label="Активный слой"></select>
+   <button id="coatUp" title="На слой выше">↑</button><button id="coatDown" title="На слой ниже">↓</button>
+   <button id="coatCopy">Копия</button><button id="coatDelete">Удалить</button>
+   <label id="coatTitleWrap" hidden>Текст<input id="coatText" type="text" maxlength="16" spellcheck="false"></label>
+   <label id="coatNumWrap" hidden>№ <input id="coatNum" type="number" min="0" max="999"></label>
+   <label>Цвет<input id="coatInk" type="color"></label>
+   <label><input id="coatMirror" type="checkbox">Зеркально</label>
+  </div>
+  <div class="coatScales">
+   <label><span id="coatScaleName">Размер</span><output id="coatSizeText"></output><input type="range" min="1" max="1960" id="coatSize"></label>
+   <label>Поворот<output id="coatAngleText"></output><input type="range" min="-180" max="180" id="coatAngle"></label>
+   <label>Непрозрачность<output id="coatAlphaText"></output><input type="range" min="0" max="100" id="coatAlpha"></label>
+  </div>
+ </div>
+</dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
 
 

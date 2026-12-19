@@ -15,13 +15,13 @@ function bestLap(car){
 }
 export function boardRows(id,local,rivals,records,network){
  const cars=Array(8).fill(null);
- cars[local.index]=local;
+ if(local)cars[local.index]=local;
  for(const {rival} of rivals)cars[rival.index]=rival;
  return cars.map((car,i)=>{
   const last=car?.laps.at(-1),finished=car?.finish!=null;
   const best=Math.min(car?.carried?.best??Infinity,!network&&records[i]>0?records[i]:Infinity,car?bestLap(car):Infinity);
   return {
-   number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local.index,
+   number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local?.index,
    lap:car?String((car.carried?.laps??0)+car.laps.length+(finished?0:1)):'—',
    clock:!car?'—':car.clock+1e-8<car.pitTime?'СЕРВИС':finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
    last:last?seconds(last.time):'—',
@@ -56,7 +56,8 @@ export function paintBoard(c,rows,network){
 // onBeforeRender only runs when the board is in the view frustum. The
 // tenth-second readout doesn't need a full GPU upload every simulation step.
 export function liveBoard(mesh,id){
- let state,lastPaint='',next=0;
+ // A guest can see the host hall before joining a heat.
+ let state={local:null,rivals:[],records:[],network:'Подготовка',moving:false,now:0},lastPaint='',next=0;
  const map=mesh.material.map;
  mesh.onBeforeRender=()=>{
   if(!state||!map.image)return;

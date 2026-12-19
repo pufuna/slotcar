@@ -1,3 +1,4 @@
+import {decodeArt} from './stencils.js';
 // Two-tone body and contrasting decals. A driver's choice is per class.
 export const liveries=[
  {id:'scarlet',name:'Алый',base:'#ff2615',accent:'#ffbd08'},
@@ -12,14 +13,12 @@ export const liveries=[
 ];
 const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',f132:'sun'};
 export function liveryFor(id,choice){
- if(typeof choice==='string'&&/^s[12]:/.test(choice)){
-  const colour=choice.slice(3);
-  if(liveries.some(p=>p.id===colour)||/^#[a-f0-9]{6}#[a-f0-9]{6}$/.test(colour))
-   return {...liveryFor(id,colour),id:choice,colour,shape:+choice[1]};
- }
- if(typeof choice==='string'&&/^#[a-f0-9]{6}#[a-f0-9]{6}$/.test(choice))
-  return {id:choice,name:'Своя',base:choice.slice(0,7),accent:choice.slice(7)};
- return liveries.find(p=>p.id===choice)??liveries.find(p=>p.id===defaults[id]);
+ const shape=typeof choice==='string'&&/^s[12]:/.test(choice)?+choice[1]:0;
+ const colour=shape?choice.slice(3):choice;
+ const selected=liveries.find(p=>p.id===colour)??(typeof colour==='string'&&/^#[a-f0-9]{6}#[a-f0-9]{6}$/.test(colour)?
+  {id:colour,name:'Своя',base:colour.slice(0,7),accent:colour.slice(7)}:decodeArt(colour));
+ if(!selected)return liveries.find(p=>p.id===defaults[id]);
+ return shape?{...selected,id:choice,colour,shape}:selected;
 }
 
 // Cosmetic mould profiles share the class wheelbase and mounting points.

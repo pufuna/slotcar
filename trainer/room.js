@@ -1,3 +1,4 @@
+import {apron,hallScale,roomYaw} from './hall-plan.js';
 import {groovedDeck} from './groove.js';
 import {clubhouse} from './clubhouse.js';
 import {grainFinish} from './materials.js';
@@ -107,16 +108,18 @@ function surface(base,id){
 }
 export function hall(scene,refresh,course=circuit(),rubberTexture){
  const {road,id}=course,original=id==='ufa';
- const sx=original?1:(course.halfWidth+1.85)/7.7;
- const sz=original?1:(course.halfDepth+2.25)/4.7;
+ const {sx,sz}=hallScale(course);
  let decor=false;
  const baked=(material,name)=>light(material,name,refresh,course,sx,sz,rubberTexture);
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,side:T.DoubleSide,...opts});
- const groups=new Map(),pilotWall=new Map();
+ const interior=new T.Group();
+ interior.name='club-interior';interior.rotation.y=roomYaw(course);scene.add(interior);
+ const groups=new Map(),fixtures=new Map(),endWall=new Map();
+ let wallFixtures=false;
  function box(x,y,z,w,h,d,m,rot=0){
-  // The workshop camera can look through the wall behind the drivers.
+  // The workshop camera can look through the wall behind the benches.
   // Keep the windows and furniture on that side in their own batch.
-  const batch=decor&&z>=4?pilotWall:groups;
+  const batch=!decor?groups:wallFixtures&&z>=4?endWall:fixtures;
   if(decor){x*=sx;z*=sz;w*=sx;d*=sz}
   if(!batch.has(m))batch.set(m,[]);
   batch.get(m).push(new T.BoxGeometry(w,h,d).rotateY(rot).translate(x,y,z));
@@ -271,15 +274,15 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   }
   for(let i=0;i<18000;i++){c.fillStyle=i%2?'#fff1':'#0001';c.fillRect(random()*w,random()*h,2,2)}
  });
- floor.repeat.set(original?28:id==='orsk'?14:22,original?20:14);
- box(0,-.8,0,18,.08,14,baked(mat(0xffffff,{map:floor}),'floor'));
+ floor.repeat.set(original?28:id==='orsk'?14:22,(original?20:14)*(1+apron/14));
+ box(0,-.8,apron/2,18,.08,14+apron,baked(mat(0xffffff,{map:floor}),'floor'));
  const plaster=mat(({orsk:0xfff4e3,umelets:0xcb9879,kuznetsk:0xffeed4,anaconda:0xf4ddce})[id]??0xedece3);
  box(0,1.3,-4.75,16,5,.16,baked(plaster.clone(),'back'));
  const navy=mat(0x283c62);
  const door=mat(0x2a3447);
  const lamp=new T.MeshBasicMaterial({color:0xffffff});
  if(original){
- // The passport shows a dark door opposite the pilots and a screen on the right wall.
+ // The door, trophy shelf and wall notice stand behind the SYuT drivers.
  box(-.48,.28,-4.62,1.08,2.1,.12,metal);
  box(-.48,.28,-4.54,.99,2.06,.08,door);
  box(-.12,.13,-4.48,.055,.18,.036,metal);
@@ -314,8 +317,8 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const windowMat=new T.MeshBasicMaterial({map:exterior});
  if(id==='orsk')windowMat.color.setRGB(1.82,1.8,1.68);
  for(const sign of [-1,1]){
-  box(sign*7.8,1,0,.15,4.7,11,baked(plaster.clone(),sign===1?'right':'left'));
-  box(sign*7.68,-.68,0,.12,.17,9.34,metal);
+  box(sign*7.8,1,apron/2,.15,4.7,11+apron,baked(plaster.clone(),sign===1?'right':'left'));
+  box(sign*7.68,-.68,apron/2,.12,.17,9.34+apron,metal);
   if(!original)continue;
   for(let j=-1;j<=1;j++){
    const z=j*3.1;
@@ -357,10 +360,10 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   box(x,y+.031,z+.063,.124,.035,.01,gold);
   const pts=[[.071,0],[.072,.022],[.024,.045],[.017,.122],[.056,.158],[.088,.235],[.095,.283],[.101,.29],[.093,.294],[.081,.234],[.055,.18],[0,.16]];
   const cup=new T.Mesh(new T.LatheGeometry(pts.map(([r,h])=>new T.Vector2(r,h*1.35*sy)),24),i%4===0?metal:gold);
-  cup.position.set(x,y+.066,z);scene.add(cup);
+  cup.position.set(x,y+.066,z);interior.add(cup);
   for(const side of [-1,1]){
    const handle=new T.Mesh(new T.TorusGeometry(.065,.006,6,18),cup.material);
-   handle.position.set(x+side*.082,y+.066+sy*.294,z);handle.scale.set(.73,sy,1);scene.add(handle);
+   handle.position.set(x+side*.082,y+.066+sy*.294,z);handle.scale.set(.73,sy,1);interior.add(handle);
   }
  }
  }else{
@@ -373,6 +376,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   }
   // In Orsk and Kuznetsk the windows run along the driver side.
   // They are visible in the end view and cast light across the table.
+  wallFixtures=true;
   box(0,1.3,4.76,16,5,.16,plaster);
   if(id==='orsk'||id==='kuznetsk'){
    const drape=mat(0x729789,{roughness:.88});
@@ -394,8 +398,8 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
       pos.setXYZ(k,(x+dir*(.84-width*u))*sx,2.56*t-.06,(4.36+.055*fold+.055*t)*sz);
      }
      cloth.computeVertexNormals();
-     if(!pilotWall.has(drape))pilotWall.set(drape,[]);
-     pilotWall.get(drape).push(cloth);
+     if(!endWall.has(drape))endWall.set(drape,[]);
+     endWall.get(drape).push(cloth);
      if(dir===1){
       box(x+1.06,1.0,4.53,.39,3.54,.22,linen);
       for(let m=-1;m<=1;m++)box(x+1.06+m*.114,1.0,4.4,.094,3.52,.04,ivory);
@@ -463,7 +467,10 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    }
   }
  }
- clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blue,black,door});
+ wallFixtures=true;
+ clubhouse({id,sx,sz,scene:interior,box,mat,canvasMap,wood,metal,ivory,blue,black,door});
+ wallFixtures=false;
+ scene.userData.updateTiming=interior.userData.updateTiming;
  // Timing desk
  box(6.76,-.22,2.87,.76,1.08,1.12,blue);
  box(6.75,-.12,2.88,.8,.89,1.13,ivory);
@@ -471,7 +478,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  box(6.74,.55,2.87,.08,.42,.085,rail);
  box(6.74,.73,2.87,.075,.42,.64,black);
  box(6.69,.73,2.87,.018,.365,.593,door);
- if(original)for(const x of [-6.15,3.7,5.25]){
+ if(original)for(const x of [-4.6,3.7,5.25]){
   box(x,0,-3.96,1.51,.06,.65,wood);
   for(const dx of [-.65,.65])box(x+dx,-.39,-3.96,.044,.74,.5,metal);
   for(let i=0;i<4;i++){
@@ -488,23 +495,23 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   for(const dx of [-.18,.18])box(x+dx,-.5,-3.31,.032,.48,.32,metal);
  }
  const ceiling=ivory.clone(),grid=mat(0xb7b6b0);
- box(0,2.81,0,17,.06,12,ceiling);
- for(let j=-13;j<=13;j++)box(j*.6,2.77,0,.009,.01,9.33,grid);
- for(let k=-8;k<=8;k++)box(0,2.77,k*.6,15.44,.01,.009,grid);
- for(let j=-3;j<=3;j++)for(let k=-2;k<=2;k++){
+ box(0,2.81,apron/2,17,.06,12+apron,ceiling);
+ for(let j=-13;j<=13;j++)box(j*.6,2.77,apron/2,.009,.01,9.33+apron,grid);
+ for(let k=-8;k<=14;k++)box(0,2.77,k*.6,15.44,.01,.009,grid);
+ for(let j=-3;j<=3;j++)for(let k=-2;k<=4;k++){
   box(j*2.4+.3,2.752,k*1.8+.3,.617,.056,.617,grid);
   box(j*2.4+.3,2.72,k*1.8+.3,.566,.02,.566,lamp);
   for(let i=-2;i<=2;i++)box(j*2.4+.3+i*.1,2.706,k*1.8+.3,.012,.012,.58,grid);
  }
- for(const [material,geos] of pilotWall){
+ for(const [material,geos] of endWall){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
-  obj.layers.set(3);obj.receiveShadow=true;scene.add(obj);
+  obj.position.z=apron*sz;obj.layers.set(3);obj.receiveShadow=true;interior.add(obj);
  }
- for(const [material,geos] of groups){
+ for(const [parent,batch] of [[scene,groups],[interior,fixtures]])for(const [material,geos] of batch){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
   if([ceiling,grid,lamp].includes(material))obj.layers.set(1);
   else {obj.castShadow=material!==ivory;obj.receiveShadow=true}
-  scene.add(obj);
+  parent.add(obj);
  }
  scene.add(new T.HemisphereLight(0xfffaff,0xc8c1be,1.45));
  const key=new T.DirectionalLight(0xfff9ec,1.9);

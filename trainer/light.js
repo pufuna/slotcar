@@ -1,3 +1,4 @@
+import {apron,roomSide} from './hall-plan.js';
 import {contactUniforms,contactShader} from './contact.js';
 import {reflection} from './reflection.js';
 import {grainMap} from './materials.js';
@@ -9,25 +10,26 @@ uniform float detailLevel;
 uniform float focusDistance;
 uniform vec2 hallScale;
 uniform float glazing;
+uniform float roomFacing;
 vec3 hallReflection(vec3 origin,vec3 r,float gloss){
  if(detailLevel<.5)return vec3(.12,.14,.16)*smoothstep(-.35,.8,r.y);
  // Intersect in room coordinates so highlights stay fixed as the camera moves.
- origin.xz/=hallScale;
- r.xz/=hallScale;
+ origin.xz*=roomFacing/hallScale;
+ r.xz*=roomFacing/hallScale;
  vec2 ceiling=origin.xz+r.xz*((2.74-origin.y)/max(r.y,.001));
  vec2 cell=abs(mod(ceiling-vec2(.3)+vec2(1.2,.9),vec2(2.4,1.8))-vec2(1.2,.9));
  float d=max(cell.x,cell.y);
  float light=1.-smoothstep(.20,.33+gloss,d);
  float spill=1.-smoothstep(.12,.95+gloss,d);
  float ceilingMask=smoothstep(0.,.1,r.y)*(1.-smoothstep(7.65,7.85,abs(ceiling.x)))
-                    *(1.-smoothstep(4.48,4.66,abs(ceiling.y)));
+                    *(1.-smoothstep(4.48+${apron/2},4.66+${apron/2},abs(ceiling.y-${apron/2})));
  light=(1.68*light+.21*spill)*ceilingMask;
  vec3 wall=origin+r*((sign(r.x)*7.55-origin.x)/max(abs(r.x),.001)*sign(r.x));
  vec2 w=abs(vec2(mod(wall.z+1.55,3.1)-1.55,wall.y-.77));
  float windowGlow=(1.-smoothstep(.54,1.03+gloss,max(w.x,w.y*1.35)))*(1.-smoothstep(4.3,4.5,abs(wall.z)))*smoothstep(.01,.08,abs(r.x));
  // The windows are behind the drivers in Orsk and Kuznetsk.
  if(glazing>0.){
-  vec3 bank=origin+r*((4.6-origin.z)/max(r.z,.001));
+  vec3 bank=origin+r*((4.6+${apron}-origin.z)/max(r.z,.001));
   vec2 pane=abs(vec2(mod(bank.x+1.06,2.12)-1.06,bank.y-1.21));
   windowGlow=(1.-smoothstep(.62,.85+gloss,max(pane.x,pane.y*.7)))*(1.-smoothstep(7.24,7.44,abs(bank.x)))*smoothstep(.01,.08,r.z);
   windowGlow*=.6+.4*smoothstep(.01,.08+gloss,pane.x);
@@ -53,9 +55,9 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
 // Shared by varnish, glazing, track and floor in the current room.
 export const modelExposure={value:1};
 export const detailLevel={value:2},focusDistance={value:0};
-const hallScale={value:new T.Vector2(1,1)},glazing={value:0};
+const hallScale={value:new T.Vector2(1,1)},glazing={value:0},roomFacing={value:1};
 export function roomUniforms(shader){
- Object.assign(shader.uniforms,contactUniforms,{grainMap:{value:grainMap()},hallScale,glazing,detailLevel,focusDistance});
+ Object.assign(shader.uniforms,contactUniforms,{grainMap:{value:grainMap()},hallScale,glazing,roomFacing,detailLevel,focusDistance});
 }
 const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
@@ -84,7 +86,7 @@ function tableShadow(course,name,sx,sz){
  return new T.CanvasTexture(canvas);
 }
 export function setHallLight(course,sx,sz){
- hallScale.value.set(sx,sz);
+ hallScale.value.set(sx,sz);roomFacing.value=roomSide(course);
  glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
 }
 export function light(material,name,refresh,course,sx,sz,rubberTexture){
@@ -155,6 +157,13 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     if(mapReady){
      incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,1.7)'}.rgb*2.5;
     }
+    ${floor||name==='left'||name==='right'?`
+    // The light maps end at the old windows. Continue the fixtures over
+    // the work area instead of stretching shadows from the skirting.
+    vec2 fixture=mod(roomFacing*P.xz/hallScale+vec2(.9,.6),vec2(2.4,1.8))-vec2(1.2,.9);
+    vec3 fill=vec3(.69,.682,.661)+.14*exp(-dot(fixture,fixture)*1.3);
+    incoming=mix(incoming,fill,smoothstep(${floor&&course.id==='ufa'?'2.72,3.2':'3.65,4.45'},roomFacing*P.z/hallScale.y));
+    `:''}
     outgoingLight=diffuseColor.rgb*incoming*1.24;
     ${road?`
      // Unroll all eight lanes, excluding the two 60 mm shoulders.
@@ -190,7 +199,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
       outgoingLight*=.92+.135*grain.x+.08*(grain.y-.5);
       outgoingLight*=.73+.27*smoothstep(-.76,.18,P.y);
       // Soft falloff into the corners and the ceiling reveal.
-      vec2 roomEdge=vec2(7.7,4.7)-abs(P.xz/hallScale);
+      vec2 roomEdge=vec2(7.7,4.7+${apron/2})-abs(roomFacing*P.xz/hallScale-vec2(0.,${apron/2}));
       float corner=max(roomEdge.x,roomEdge.y);
       outgoingLight*=.75+.25*smoothstep(.05,.73,corner);
       outgoingLight*=.81+.19*smoothstep(0.,.47,2.78-P.y);

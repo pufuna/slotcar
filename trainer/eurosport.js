@@ -1,3 +1,4 @@
+import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {printFrontWheels} from './wheels.js';
 
@@ -136,7 +137,12 @@ function mesh(points,uv,index){
 // Original two-colour paint masks, with an unprinted border between colours.
 // Side artwork is positioned from the sill, independent of the shoulder height.
 export function euroPaint(scheme,fine){
- const canvas=document.createElement('canvas'),s=fine?20:10;
+ const canvas=document.createElement('canvas');
+ paintEuro(canvas,scheme,fine?20:10);
+ const map=new T.CanvasTexture(canvas);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace;
+ return map;
+}
+export function paintEuro(canvas,scheme,s=canvas.width/204.8){
  canvas.width=204.8*s;canvas.height=153.6*s;
  const c=canvas.getContext('2d');
  c.translate(canvas.width/2,canvas.height/2);c.scale(s,s);
@@ -149,14 +155,18 @@ export function euroPaint(scheme,fine){
   c.beginPath();for(const [x,z] of p)c.lineTo(x,z);
   c.closePath();c.fillStyle=colour;c.fill();
  };
- c.fillStyle=base;c.fillRect(-102,-77,204,154);
+ const stock=scheme.stock!==false;
+ c.fillStyle=base;c.fillRect(-103,-77,206,154);
+ if(!stock)printArt(c,scheme);
  for(const side of [-1,1]){
   c.save();c.scale(1,side);
+  if(stock){
   path(ivory,[-62,10],[-18,18],[19,19],[38,36],[72,45],[-62,48]);
   path(accent,[-62,11.4],[-18,19.5],[18.4,20.5],[37.6,37.5],[68,45],[-62,48]);
   path(base,[-64,33],[14,32],[44,46],[-64,53]);
   path(ivory,[-87,50],[-60,53],[10,56],[39,46],[48,47],[10,59],[-87,55]);
   path(accent,[-87,51],[-60,54],[10,57],[39,47],[47,47],[10,62],[-87,58]);
+  }
   path(ink,[-85,71],[81,71],[85,78],[-86,78]);
   // Printed light masks with contrasting bezels. No raised headlight glass.
   path(ivory,[58,38],[56,25],[74,32],[77,38]);
@@ -167,22 +177,24 @@ export function euroPaint(scheme,fine){
    c.fillStyle=shine;c.beginPath();c.arc(x,z,r,0,Math.PI*2);c.fill();
   }
   c.save();c.scale(side,1);
-  word('SLOTCAR',-8*side,68.7,8.2,38,base==='#f6f7fa'||base==='#ffcb06'?ink:ivory);
+  if(stock)word('SLOTCAR',-8*side,68.7,8.2,38,base==='#f6f7fa'||base==='#ffcb06'?ink:ivory);
   c.restore();c.restore();
  }
+ if(stock){
  // Narrow nose stripe, race numbers and the rear deck print.
  c.fillStyle=ivory;c.fillRect(22,-3.3,59,6.6);
  c.fillStyle=accent;c.fillRect(22,-.45,59,.9);
  c.save();c.translate(44,0);c.rotate(-Math.PI/2);
  c.fillStyle=ivory;c.beginPath();c.arc(0,0,8.35,0,2*Math.PI);c.fill();
- c.lineWidth=.27;c.strokeStyle=ink;c.stroke();word('24',-.35,4.25,12,12,ink);c.restore();
+ c.lineWidth=.27;c.strokeStyle=ink;c.stroke();word(raceNumber(scheme,'24'),-.35,4.25,12,12,ink);c.restore();
  c.save();c.translate(-72.3,0);c.rotate(-Math.PI/2);
  word('S L O T C A R',0,4.5,11.6,62,base==='#f6f7fa'||base==='#ffcb06'?ink:ivory);
  c.restore();
+ printArt(c,scheme);
+ }
  c.save();c.scale(1,1.302);
  printFrontWheels(c,1.302,.858);c.restore();
- const map=new T.CanvasTexture(canvas);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace;
- return map;
+
 }
 
 // A shallow vac-formed driver insert with the steering wheel, shoulders,
