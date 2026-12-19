@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {formatModule} from './gearing.js';
 import {bellSpec} from './equipment.js';
 
 // Pack the straight conductors in one half-slot. Leave space for the
@@ -68,7 +69,7 @@ export function motorLabel({kit,setup:s}){
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
-  kit.brushless?kit.poles+' магнитов':'','трибка '+s.pinion
+  kit.brushless?kit.poles+' магнитов':'',s.module?'М'+formatModule(s.module):'','трибка '+s.pinion
  ].filter(Boolean).join(' · ');
 }
 

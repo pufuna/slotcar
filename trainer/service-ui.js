@@ -1,3 +1,4 @@
+import {gearLabel} from './gearing.js';
 import {applicable,binding,contactResistance,maintenanceDue,meshEfficiency,operations,overhaul} from './mechanics.js';
 import {canPit,requestPit} from './ru-race.js';
 
@@ -20,7 +21,7 @@ export function serviceMenu(car,heat,back,resume){
  const m=car.mechanics,profile=car.car,kit=profile.kit,blocked=restriction(heat,car);
  const jobs=$('driveJobs'),stats=$('driveStats'),notes=$('driveNotes');
  const gap=car.tyres.gearGap;
- $('driveModel').textContent=profile.name+'   /   '+kit.name+'   /   '+profile.setup.pinion+' × '+profile.setup.spur;
+ $('driveModel').textContent=profile.name+'   /   '+kit.name+'   /   '+gearLabel(profile.setup);
  $('driveBack').onclick=back;
  const title=key=>key==='supports'&&profile.id.startsWith('prod')?'Втулки оси':operations[key].title;
  function draw(message){

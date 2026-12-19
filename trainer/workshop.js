@@ -1,3 +1,4 @@
+import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
 import {frameDrive,bellSpec,usesFalcon} from './equipment.js';
 import {parts,worst} from './damage.js';
@@ -67,9 +68,11 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   $('kitDescription').textContent=active===1?'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
    kit.frame+' · '+kit.name+'. '+desc;
-  if(id==='prod32'&&active===0){
+  if(id!=='f132'&&active===0){
+   const pair=gearDimensions(id,s);
    const {gearGap}=new TyreSet(id,s);
-   $('kitDescription').textContent+=' Модуль 0,4 мм. Зазор под шестернёй '+fmt(gearGap,2)+' мм.'+
+   $('kitDescription').textContent+=' Ø ведомой '+fmt(2*pair.radius,2)+' мм. Межосевое расстояние '+fmt(pair.center,2)+' мм. Под шестернёй '+fmt(gearGap,2)+' мм.'+
+    (Math.abs(pair.shift)>.001?' Мотор смещён '+(pair.shift>0?'от оси':'к оси')+' на '+fmt(Math.abs(pair.shift),2)+' мм.':'')+
     (gearGap<s.clearance?' При износе шин шестерня коснётся трассы раньше шасси.':'');
   }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
@@ -106,11 +109,12 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
+    if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(key==='rotor'||key==='can'||key==='frame'&&id!=='prod32'){
+    }else if(['rotor','can','module','cut','shaft','unit'].includes(key)||key==='frame'&&id!=='prod32'){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
@@ -156,7 +160,7 @@ function compare(stock,profile,course,warm,pinned){
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
   s.segments?s.segments+' сегм.':'',s.timing?s.timing+'°':'',
-  kit.brushless?'тормоз '+s.escBrake+'%':'',s.pinion+'/'+s.spur
+  kit.brushless?'тормоз '+s.escBrake+'%':'',s.module?'М'+formatModule(s.module)+(s.cut?' / '+s.cut+'°':''):'',s.pinion+'/'+s.spur
  ].filter(Boolean).join(' · ');
  $('kitA').textContent='А　'+caption(stock);
  $('kitB').textContent='Б　'+caption(profile);

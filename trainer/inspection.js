@@ -1,3 +1,4 @@
+import {gearLabel} from './gearing.js';
 import {motorDisplay} from './motor-view.js';
 import * as T from 'three';
 import {contactUniforms,contactShader} from './contact.js';
@@ -61,6 +62,25 @@ export function withBareFrame(car,draw){
  }
 }
 
+// Read the actual installed transforms in the axle bearing coordinate
+// system. A uniform local scale keeps the teeth round on stretched shells.
+export function pairDisplay(car){
+ const gear=car.getObjectByName('driven-gear'),pinion=car.getObjectByName('drive-pinion');
+ const group=new T.Group();
+ car.updateMatrixWorld(true);
+ const inverse=gear.parent.matrixWorld.clone().invert();
+ for(const node of [gear,pinion]){
+  const clone=node.clone();
+  const local=inverse.clone().multiply(node.matrixWorld);
+  local.decompose(clone.position,clone.quaternion,clone.scale);
+  group.add(clone);
+ }
+ group.scale.setScalar(car.scale.y);
+ const bounds=new T.Box3().setFromObject(group,true);
+ group.position.x=-(bounds.max.x+bounds.min.x)/2;
+ return {group,car,length:.026,floor:bounds.min.y,dispose(){}};
+}
+
 export function inspectionStand(){
  const lens=new T.OrthographicCamera(-1,1,1,-1,.015,1);
  const studio=new T.Scene();
@@ -81,8 +101,10 @@ export function inspectionStand(){
  let display;
  return {
   clearMotor(){display?.dispose();display=null},
-  motor(optics,level,car,profile,aspect,angle,pitch,zoom){
-   if(display?.car!==car){this.clearMotor();display=motorDisplay(car,profile)}
+  motor(optics,level,car,profile,aspect,angle,pitch,zoom,pair){
+   if(display?.car!==car||display.pair!==pair){
+    this.clearMotor();display=pair?pairDisplay(car):motorDisplay(car,profile);display.pair=pair;
+   }
    const {group,length,floor}=display;
    setPlanLens(lens,aspect,'es32',angle,pitch,zoom*.149/length);
    plate.position.y=floor-.00005;shade.visible=false;
@@ -113,5 +135,5 @@ export function inspectionStand(){
 
 // A fixed-stock network heat uses a bare class profile with no setup.
 export function frameLabel({kit,setup}){
- return kit&&setup?kit.frame+'　·　'+kit.name+'　·　'+setup.pinion+' / '+setup.spur:'';
+ return kit&&setup?kit.frame+'　·　'+kit.name+'　·　'+gearLabel(setup):'';
 }

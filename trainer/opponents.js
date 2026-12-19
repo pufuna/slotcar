@@ -1,3 +1,4 @@
+import {gearChoices,gearLabel} from './gearing.js';
 import {rims} from './wheel-kit.js';
 import {frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
 import {choices,tunedProfile} from './setup.js';
@@ -29,8 +30,10 @@ export function selectGears(player,course,lane,level,russian){
  if(!cache)rehearsals.set(course,cache=new Map());
  const key=[player.id,player.tyres,player.setupKey,lane,level,russian].join('/');
  if(cache.has(key))return cache.get(key);
- const {pinion:p,spur:s}=drives[player.id],spec=player.setup;
- const trials=[[spec.pinion,spec.spur],[p,s],[p,s+2],[p,s-2],[p+1,s],[p-1,s],[p+1,s+1],[p-1,s-1]];
+ const spec=player.setup,opts=gearChoices(player.id,spec);
+ const p=opts.pinion[1][0],s=opts.spur[1][0];
+ const trials=[[spec.pinion,spec.spur],[p,s],[p,s+2],[p,s-2],[p+1,s],[p-1,s],[p+1,s+1],[p-1,s-1],
+  ...opts.spur[1].flatMap(g=>opts.pinion[1].map(a=>[a,g]))];
  const seen=new Set();
  const budget=[1,2,3,5,7][Math.round(level*2)];
  let time=Infinity,chosen=player;
@@ -111,5 +114,5 @@ export function equipmentLine(car,compact=false){
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
-  k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),s.pinion+' / '+s.spur,'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
+  k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

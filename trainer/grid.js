@@ -1,6 +1,7 @@
 import {raceProfile} from './classes.js';
 import {validHeat} from './heat.js';
 import {liveryFor,liveries} from './paint.js';
+import {gearLabel} from './gearing.js';
 import {choices,tunedProfile} from './setup.js';
 
 export const formats={stock:'Равные машины',club:'Своя модель',ru:'Своя модель · российские правила'};
@@ -39,7 +40,7 @@ export function readCar(opts,data){
   const value=valuesList[data[i++]];
   if(value===undefined)throw Error('part');
   values[key]=value;
-  if(key==='rotor'||key==='can'||key==='drive'&&id==='f132')settings=choices(id,values);
+  if(['rotor','can','drive','module','cut','shaft','unit'].includes(key))settings=choices(id,values);
  }
  const profile=tunedProfile(id,coloured?'colour':'black',values,scheme.shape);
  const canonical=packCar(profile,paint);
@@ -64,5 +65,5 @@ export function sameGrid(a,b){
  return ['course','layout','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
 export function details({kit,setup:s,tyres,wheels,wind}){
- return [kit.frame,kit.name,kit.coil&&kit.armature.name+' '+kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','),s.pinion+'/'+s.spur,wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
+ return [kit.frame,kit.name,kit.coil&&kit.armature.name+' '+kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','),gearLabel(s),wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
 }

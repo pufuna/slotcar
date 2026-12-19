@@ -1,5 +1,6 @@
 import {bldc,usesFalcon} from './equipment.js';
 import {factoryRadius,outerRadius} from './wheel-kit.js';
+import {standardModule} from './gearing.js';
 import {drives} from './drive.js';
 // Motor harmonics, brush/gear noise and wheel contact synthesized locally.
 // Brush noise and high frequency gain. Motor and mesh frequencies follow the gearing.
@@ -19,7 +20,7 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
  const brushless=setup?.drive==='bldc';
  const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
- return {base,tooth,brushless,brush:brushless?0:brush,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
+ return {base,tooth,module:setup?.module??standardModule(id),brushless,brush:brushless?0:brush,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -49,7 +50,7 @@ export function spectrum(a,rate=44100){
   casing:(bl?.243:.19)*load,
   bell:bl?.14*load*rolloff(e,7000):0,
   resonance:bl?650+1.25*f:1780+1.6*f,
-  mesh:.245*load*rolloff(g,6800)
+  mesh:.245*load*rolloff(g,6800)*Math.sqrt(a.module/.4)
  };
 }
 export function audioGraph(c){

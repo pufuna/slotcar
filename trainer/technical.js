@@ -45,6 +45,7 @@ export function technicalChecks(id,s,kit,wheels,wind){
   min('От верха оси до низа рамы',wheels.radius-s.clearance+wheels.axle/2,8.6);
  }
  if(id==='prod32'){
+  check('Модуль редуктора',mm(s.module),'0,40 мм · 64 Pitch','4.3.9',s.module===.4,'Для Production-32 нужен модуль 0,40 мм');
   check('Трибка',s.pinion+' зуб.','≥ 8 зуб.','4.3.9',s.pinion>=8,'Production-32 допускает трибку с 8 зубьями и более');
   check('Мотор',kit.brushless?'Бесколлекторный':'JK Hawk','JK Hawk','4.3.6',!kit.brushless,'Для Production-32 нужен JK Hawk');
  }

@@ -786,7 +786,7 @@ test('Anglewinder gears mesh at the opposite upright, Formula remains inline',()
    }else{
     assert.ok(gear.z<0&&pinion.z<motor.z&&motor.z<0,id);
     assert.ok(Math.abs(gear.z-pinion.z)<1e-8&&Math.abs(gear.y-pinion.y)<1e-8);
-    const pitch=id==='prod32'?.0002*(drives[id].spur+drives[id].pinion):6.25*(1+1/drives[id].ratio)*car.scale.y;
+    const pitch=(id.startsWith('prod')?.4:25.4/72)*(drives[id].spur+drives[id].pinion)/2000;
     assert.ok(Math.abs(pinion.x-gear.x-pitch)<1e-8);
    }
   }
@@ -4691,5 +4691,68 @@ test('One-piece JK pan bridges and return hooks clear the centre rails on both s
     assert.equal(opening.intersectObjects(meshes).length,0,frame);
    }
   }
+ }finally{delete globalThis.document}
+});
+
+import {gearChoices,gearDimensions} from './gearing.js';
+import {pairDisplay} from './inspection.js';
+
+test('Gear module and cut form one matched pair and follow drivers into the grid and the Russian inspection',()=>{
+ const room={...twoPilots,model:'prod24'};
+ for(const module of [.3,.35,.4])for(const cut of [0,2,6,15,16]){
+  const opts=gearChoices(room.model,{module,cut});
+  if(!(opts.cut?.[1]??[0]).includes(cut))continue;
+  for(const spur of opts.spur[1]){
+   const p=tunedProfile(room.model,null,{module,cut,spur});
+   assert.equal(p.setup.module,module);assert.equal(p.setup.spur,spur);
+   assert.equal(p.setup.cut??0,cut);
+   assert.deepEqual(readCar(room,packCar(p,'mint')).profile,p);
+  }
+ }
+ const straight=tunedProfile('prod24',null,{module:.35,spur:42,pinion:9});
+ const tilted=tunedProfile('prod24',null,{module:.35,cut:16,spur:42,pinion:9});
+ assert.equal(tilted.ratio,straight.ratio);
+ assert.notEqual(tilted.setupKey,straight.setupKey);
+ const mixed=tunedProfile('prod32',null,{module:.35,cut:16,spur:42,pinion:9});
+ const code=packCar(mixed,'mint');
+ assert.ok(mixed.kit.issues.some(v=>v.includes('4.3.9')));
+ assert.throws(()=>readCar({...room,model:'prod32',format:'ru'},code));
+ assert.equal(readCar({...room,model:'prod32'},code).profile.setup.cut,16);
+ assert.equal(gearDimensions('f132',{}),null);
+ assert.ok(!gearChoices('es32',{module:.35}).cut);
+ assert.ok(!gearChoices('prod24',{module:.3}).cut);
+ assert.deepEqual(gearChoices('es24',{module:.3,shaft:2}).pinion[1],[8]);
+ assert.equal(tunedProfile('prod24').setupKey,'');
+ assert.equal(tunedProfile('prod32').setup.module,.4);
+});
+
+test('The 72 pitch cone tapers toward the hub. Its wide side sets tyre clearance and the motor follows the mesh',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const motors=[];
+  for(const cut of [0,6,15,16]){
+   const p=tunedProfile('prod24',null,{module:.35,cut,pinion:9,spur:42});
+   const spec=gearDimensions(p.id,p.setup),tyres=new TyreSet(p.id,p.setup);
+   const car=buildModel(p.id,undefined,false,null,false,p.setup);
+   const pair=pairDisplay(car),get=name=>pair.group.getObjectByName(name);
+   const origin=name=>get(name).getWorldPosition(new Vector3());
+   assert.ok(Math.abs(1000*origin('driven-gear').distanceTo(origin('drive-pinion'))-spec.center)<1e-5);
+   motors.push(car.getObjectByName('motor-assembly').getWorldPosition(new Vector3()).x);
+   const pos=get('teeth').geometry.attributes.position;
+   const radii=[0,0];
+   for(let i=0;i<pos.count;i++){
+    const z=pos.getZ(i);
+    if(Math.abs(z)<spec.width/2-.05)continue;
+    const k=Number(z>0);
+    radii[k]=Math.max(radii[k],Math.hypot(pos.getX(i),pos.getY(i)));
+   }
+   assert.ok(Math.abs(radii[0]-spec.radius)<.04);
+   assert.ok(Math.abs(radii[0]-radii[1]-spec.width*Math.tan(cut*Math.PI/180))<.035);
+   assert.ok(Math.abs(tyres.gearGap-(p.wheels.radius-spec.radius))<1e-6);
+   if(cut===16)assert.equal(tyres.gearRadius,7.75);
+   pair.dispose();
+  }
+  assert.equal(new Set(motors).size,4);
  }finally{delete globalThis.document}
 });

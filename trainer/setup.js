@@ -3,15 +3,14 @@ import {technicalChecks} from './technical.js';
 import {raceProfile} from './classes.js';
 import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {wheelChoices,wheelKit} from './wheel-kit.js';
+import {gearChoices} from './gearing.js';
 import {drives} from './drive.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
 const mass={es24:67,es32:54,prod24:92,prod32:68,f132:57};
 export function choices(id,values={}){
- const {pinion:p,spur:s}=drives[id];
  return {
-  pinion:['Трибка',[p,p-1,p+1]],spur:['Ведомая шестерня',[s,s-2,s-1,s+1,s+2,...(id==='prod32'?[35,36]:[])]],
-  ...hardwareChoices(id,values),
+  ...hardwareChoices(id,values),...gearChoices(id,values),
   ...(!id.startsWith('prod')||values?.drive==='bldc'||id==='prod24'&&values?.can==='ps16'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
@@ -33,6 +32,9 @@ export function tunedProfile(id,tyres,values={},shape=0){
   setup[key]=value;
   if(value!==options[0]&&(key!=='position'||setup.ballast))suffix.push(key+'-'+value);
  }
+ // The historic record keys put the pinion and spur before the motor.
+ const order=k=>k.startsWith('pinion-')?0:k.startsWith('spur-')?1:2;
+ suffix.sort((a,b)=>order(a)-order(b));
  const {pinion,spur,motor,compound,flex,clearance,ballast,position}=setup;
  const wheels=wheelKit(id,setup);
  const d=drives[id],ratio=spur/pinion,q=ratio/d.ratio*wheels.ratio;

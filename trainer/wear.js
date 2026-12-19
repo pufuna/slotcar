@@ -1,4 +1,4 @@
-import {drives,prod32Module,spurRadiusMM} from './drive.js';
+import {gearDimensions} from './gearing.js';
 import {factoryRadius,freshClearance,wheelKit} from './wheel-kit.js';
 export {freshClearance};
 export const tyreLife=3600;
@@ -17,7 +17,7 @@ export class TyreSet{
   this.tack=setup?.treatment==='sticky'?1:setup?.treatment==='dry'?-1:0;
   this.wheels=wheelKit(id,setup);
   this.freshRadius=this.wheels.radius;
-  this.gearRadius=id==='prod32'?spurRadiusMM(setup?.spur??drives[id].spur)+prod32Module:null;
+  this.gearRadius=gearDimensions(id,setup)?.radius??null;
   // dR/dt proportional to -1/R (more revolutions per metre as R falls).
   // Integrate analytically so ageing a saved set does not depend on frame rate.
   this.areaRate=freshClearance*(2*factoryRadius(id)-freshClearance)*this.rate/tyreLife;

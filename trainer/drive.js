@@ -23,8 +23,3 @@ export const footprint={
  es24:[.0825,.0411],prod24:[.0851,.0411],es32:[.069,.0317],
  prod32:[.0639,.0309],f132:[.075,.0332]
 };
-
-// §4.3.9 uses the nominal 0.4 mm module for Production 1/32.
-// Pitch radius excludes the tip of the tooth.
-export const prod32Module=.4;
-export const spurRadiusMM=teeth=>prod32Module*teeth/2;

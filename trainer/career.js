@@ -28,7 +28,7 @@ export const titles={club:'Клубный этап',april:'Чемпионат Р
 export const ranks=[['Дебютант',0],['Любитель',140],['Клубный пилот',340],['Эксперт',630],['Ас',1000]];
 export const rankOf=state=>ranks.findLastIndex(([,xp])=>xp<=state.xp);
 export const upgrades=[
- {id:'gear',name:'Передача',cost:190,rank:0,fields:['pinion','spur'],hint:'Трибки и ведомые шестерни'},
+ {id:'gear',name:'Передача',cost:190,rank:0,fields:['module','cut','pinion','spur'],hint:'Трибки и ведомые шестерни'},
  {id:'tyre',name:'Шины',cost:220,rank:0,fields:['compound','rim','treatment'],hint:'Диски, составы и пропитка шин'},
  {id:'pan',name:'Ходовая',cost:320,rank:1,fields:['flex','ballast','position','wing'],hint:'Жёсткость, развесовка и антикрыло'},
  {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','can','timing','segments','arm','shaft','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},

@@ -1,3 +1,4 @@
+import {gearLabel} from './gearing.js';
 import {classes} from './classes.js';
 import {circuit} from './track.js';
 import {stageName,createSeries} from './competition.js';
@@ -117,7 +118,7 @@ export function careerMenu(ui){
    root.append(tag('p',state.entries[meet]?name:'Выбери один командный класс до старта. Лично ты едешь во всех пяти классах.','crewLine'));
   }
   const parts=tag('div','','raceSetup');
-  parts.append(tag('b',car.kit.frame+' · '+car.kit.name),tag('span','Передача '+car.setup.pinion+'/'+car.setup.spur+
+  parts.append(tag('b',car.kit.frame+' · '+car.kit.name),tag('span','Передача '+gearLabel(car.setup)+
    ' · '+car.weight.toFixed(1).replace('.',',')+' г · Клиренс '+String(car.setup.clearance).replace('.',',')+' мм'));
   root.append(parts);
   if(car.kit.issues.length)root.append(tag('p',car.kit.issues.join(' '),'blocked'));

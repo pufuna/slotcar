@@ -1,5 +1,5 @@
 import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
-import {rotorSpec,productionMotor,usesFalcon} from './equipment.js';
+import {bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
 import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
@@ -7,7 +7,8 @@ import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
-import {drives,prod32Module,spurRadiusMM} from './drive.js';
+import {drives} from './drive.js';
+import {gearDimensions} from './gearing.js';
 import * as T from 'three';
 import {roomUniforms,specular,modelExposure} from './light.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -66,17 +67,40 @@ function combine(geos){
 }
 // Trapezoidal teeth with chamfered tips. Centre each tooth on its pitch
 // circle, retaining the measured running clearances throughout rotation.
-function tooth(radius,halfWidth,depth,face){
+function tooth(radius,halfWidth,depth,face,root=radius-depth){
  const shape=new T.Shape();
- shape.moveTo(radius-depth,-halfWidth);
+ shape.moveTo(root,-halfWidth);
  shape.lineTo(radius+depth*.55,-halfWidth*.58);
  shape.lineTo(radius+depth,0);
  shape.lineTo(radius+depth*.55,halfWidth*.58);
- shape.lineTo(radius-depth,halfWidth);
+ shape.lineTo(root,halfWidth);
  shape.closePath();
  const g=new T.ExtrudeGeometry(shape,{depth:face-.054,bevelThickness:.027,bevelSize:.026,bevelSegments:2});
  g.translate(0,0,-face/2+.027);
  g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
+ return g;
+}
+// Turn the web, bushing and pinion around Z with an open centre.
+function sleeve(outer,bore,width,edge=.04){
+ const h=width/2,e=Math.min(edge,(outer-bore)*.32);
+ const profile=[[bore+e,-h],[outer-e,-h],[outer,-h+e],[outer,h-e],
+  [outer-e,h],[bore+e,h],[bore,h-e],[bore,-h+e],[bore+e,-h]];
+ return new T.LatheGeometry(profile.map(([r,z])=>new T.Vector2(r,z)),48).rotateX(Math.PI/2);
+}
+// The smaller end of the bevel faces the hub and rear tyre (+Z in
+// local gear space). Keep the hub cylindrical and cut the whole rim,
+// including the root and tip of every tooth, on the same cone.
+function taper(g,slope){
+ if(!slope)return g;
+ const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y);
+  if(r>0){
+   const f=1-p.getZ(i)*slope/r;
+   p.setXY(i,x*f,y*f);
+  }
+ }
+ g.computeVertexNormals();
  return g;
 }
 function part(parent,name,geometry,material){
@@ -118,8 +142,9 @@ function assembly(car,id,setup){
  // the motor bracket, leads, pinion and spur on the same side as a unit.
  // The inline Formula retains its original crown gear orientation.
  if(!f)frame.scale.z=-1;
+ const pair=gearDimensions(id,setup);
  const steel=metal(0xa2a5aa),brass=metal(0xd3a258),ink=metal(0x23252b,.18),
-  copper=metal(0xdd7545),titanium=metal(0x71757a),drive=metal(open?0x512139:0xd22362,.15);
+  copper=metal(0xdd7545),titanium=metal(0x71757a),drive=metal(pair?.colour??0xd22362,.15);
  const batches=new Map();
  function add(m,g,x,y,z){
   if(!batches.has(m))batches.set(m,[]);
@@ -166,24 +191,24 @@ function assembly(car,id,setup){
  // Scale the pitch circles and shift the complete motor with the mesh.
  // Production-32 geometry is in shell units before the 3/4 transform.
  const scaleMM=1000*car.scale.y;
- const pitch=id==='prod32'?spurRadiusMM(spur)/scaleMM:6.25;
- const depth=id==='prod32'?prod32Module/scaleMM-.026:.4;
- const rim=f?6.55:pitch-.09;
+ const pitch=pair?pair.gear/scaleMM:6.25;
+ const depth=pair?pair.pitch/scaleMM-.026:.4;
+ const rim=f?6.55:pitch-depth*.93;
+ const face=pair?pair.width/scaleMM:1.75;
  // Turn a recessed web and boss, leaving the axle ends and bearings exposed.
- const teeth=[rod(rim,.52),rod(3.2,1.65)];
+ const teeth=[taper(sleeve(rim,2.77,.57),pair?.slope),sleeve(3.2,2.48,1.42)];
  for(const side of [-1,1]){
-  teeth.push(new T.TorusGeometry(rim-.52,.55,8,64).translate(0,0,.32*side));
-  for(let i=0;i<6;i++)teeth.push(new T.BoxGeometry(rim-3.16,.55,.44)
-   .translate((rim+2.26)/2,0,side*.44).rotateZ(tau*i/6));
+  teeth.push(taper(new T.TorusGeometry(rim-.41,.39,8,64).translate(0,0,.23*side),pair?.slope));
+  teeth.push(new T.TorusGeometry(3.18,.13,8,48).translate(0,0,.4*side));
  }
  if(!f){
-  const blank=tooth(pitch,pitch*1.642/spur,depth,1.75);
+  const blank=taper(tooth(pitch,pitch*1.64/spur,depth,face),pair.slope);
   for(let i=0;i<spur;i++)teeth.push(blank.clone().rotateZ(tau*i/spur));
  }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
   .translate(5.88,0,-.95).rotateZ(tau*i/spur));
  part(gear,'teeth',mergeGeometries(teeth),drive);
  // On Production the grub screw faces the wheel, clear of the bearing flange.
- part(gear,'collar',rod(2.54,prod?2.96:3.3).translate(0,0,prod?.37:0),steel);
+ part(gear,'collar',sleeve(2.54,axleRadius+.016,prod?2.96:3.3,.12).translate(0,0,prod?.37:0),steel);
  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,prod?1.06:-1.02),ink);
  if(!prod)for(const side of [-1,1]){
   const z=side*(f?13:15);
@@ -198,11 +223,18 @@ function assembly(car,id,setup){
  const shaft=new T.Group();shaft.name='motor-assembly';seat.add(shaft);
  const stretch=car.scale.y/car.scale.x;
  seat.scale.set(stretch,1,car.scale.y/car.scale.z);
- const pitchRadius=(f?5.88:pitch)/ratio;
+ const pitchRadius=f?5.88/ratio:pair.pinion/scaleMM;
  const centre=pitch+pitchRadius;
  // The wider Group 12/16 can needs more rake to clear the rear axle.
  const can=id==='prod24'&&setup?.drive!=='bldc'?productionMotor(setup?.can):null;
- const tilt=f?-Math.PI/2:can?-.50:open?-.16:id==='es32'?-.32:-.33;
+ // The can and both solder feet move as a unit. On the shortest
+ // 72-pitch ES-24 pairs increase the angle just enough to clear the axle.
+ const normalRake=can?.50:open?Math.max(.16,.16+.105*(7.58-centre)):id==='es32'?.32:.33;
+ // A sloping face permits a shallower motor angle. The can and axle
+ // still impose a lower bound. Keep Formula's longitudinal motor.
+ const requested=pair?.slope?Math.atan(pair.slope):normalRake;
+ const required=can?Math.max(.24,.36+(8.75-centre)*.09):id==='prod32'?.23:.19;
+ const tilt=f?-Math.PI/2:-(pair.slope?Math.max(required,requested):normalRake);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
  const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
@@ -223,9 +255,10 @@ function assembly(car,id,setup){
  const mbox=(m,x,y,z,l,h,w)=>motor(m,new T.BoxGeometry(l,h,w),x,y,z);
  const cap=(r,z,w,m)=>motor(m,rod(r,w),0,0,z);
  const armature=new T.Group();armature.name='armature';shaft.add(armature);
- const faceWidth=f?2.83:sealed?1.65:can?1.73:id==='es32'?2.08:2.50;
+ const faceWidth=f?2.83:sealed?1.65:can?1.54:id==='es32'?1.72:id==='prod24'?2.22:2.50;
  const terminalZ=-half-2.32;
  const bl=setup?.drive==='bldc';
+ const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
  let powerPad,brushPad;
  if(bl){
   powerPad=outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add});
@@ -325,7 +358,7 @@ function assembly(car,id,setup){
  if(!boxed)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045,back=-half-5;
- const spindle=part(shaft,'motor-spindle',rod(can||falcon?1:prod?.84:(setup?.shaft??1.5)*.5/scaleMM,tip-back),steel);
+ const spindle=part(shaft,'motor-spindle',rod(shaftR,tip-back),steel);
  spindle.position.z=(tip+back)/2;
  cap(3.42,half+.58,1.15,steel);
  cap(2.15,half+1.26,1.24,brass);
@@ -411,13 +444,21 @@ function assembly(car,id,setup){
   }else if(f)mbox(steel,0,baseY-.36,z,28,.76,2.55);
   else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
  }
+ if(!f){
+  // Rounded fillets along the outer edges of the soldered motor feet.
+  for(const s of [-1,1]){
+   const bead=new T.SphereGeometry(1,16,10);
+   motor(steel,bead.scale(.71,.51,2.4),4.32,baseY-.05,s*12.6);
+  }
+ }
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
  }
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
- const cogs=[rod(pitchRadius-.17,faceWidth-.03)];
+ const root=Math.max(shaftR+.06,pitchRadius-(f?.33:depth));
+ const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
  {
-  const blank=tooth(pitchRadius,id==='prod32'?pitchRadius*1.59/count:.286,id==='prod32'?depth:.33,faceWidth);
-  for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
+  const blank=tooth(pitchRadius,f?.286:pitchRadius*1.59/count,f?.33:depth,faceWidth,root);
+  for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count+(f?0:Math.PI+Math.PI/count)));
  }
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
