@@ -30,9 +30,9 @@ export const rankOf=state=>ranks.findLastIndex(([,xp])=>xp<=state.xp);
 export const upgrades=[
  {id:'gear',name:'Передача',cost:190,rank:0,fields:['module','cut','pinion','spur'],hint:'Трибки и ведомые шестерни'},
  {id:'tyre',name:'Шины',cost:220,rank:0,fields:['compound','rim','treatment'],hint:'Диски, составы и пропитка шин'},
- {id:'pan',name:'Ходовая',cost:320,rank:1,fields:['flex','torsion','frontBar','rearBar','ballast','position','wing'],hint:'Жёсткость, развесовка и антикрыло'},
+ {id:'pan',name:'Ходовая',cost:320,rank:1,fields:['flex','torsion','frontBar','rearBar','brace','ballast','position','wing'],hint:'Жёсткость, развесовка и антикрыло'},
  {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','can','timing','segments','arm','endbell','shunts','shaft','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
- {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','measuredKv','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}
+ {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','wire9','measuredKv','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}
 ];
 export function newCareer(){
  return {season:1,xp:0,balance:350,parts:[],setups:{},results:[],entries:{},archives:[],

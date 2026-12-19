@@ -61,7 +61,8 @@ export function tunedProfile(id,tyres,values={},shape=0){
   power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*1.04*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28)*wind.lift,
-  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0))/weight,
+  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)
+   +(kit.brace?(kit.brace.share-.43)*kit.brace.grams:0))/weight,
   releaseLimit:(base.releaseLimit??.006)*(flex==='soft'?.90:flex==='hard'?1.12:1)};
  if(base.topEnd)out.topEnd={...base.topEnd,power:base.topEnd.power*a,emf:base.topEnd.emf*b};
  return out;

@@ -1,13 +1,41 @@
 import * as T from 'three';
+import {bracketFace,productionMount} from './production-mount.js';
 import {bldc,bellSpec} from './equipment.js';
 const tau=2*Math.PI;
 const wire=(points,r)=>new T.TubeGeometry(new T.CatmullRomCurve3(points),28,r,7,false);
 const box=(x,y,z)=>new T.BoxGeometry(x,y,z);
 
+// Nine electrical turns around one 0.8 × 5 mm tooth. The thicker
+// wire returns on a second layer. With AWG 31 each turn has a parallel
+// neighbour radially above it on the tooth, not another series turn.
+function nineLoops(spec,mm){
+ const {wire,turns,strands}=spec;
+ const loops=[],r=wire/2,n=6,sides=8,segments=4*(n+1);
+ for(let i=0;i<turns;i++)for(let strand=0;strand<strands;strand++){
+  const wrap=spec.gauge===28&&i>=7;
+  const layer=wrap?1:strand;
+  const at=(strands===2?2.67:2.36)+(wrap?13-i:i)*(wire+.016);
+  const g=new T.TorusGeometry(1,1,sides,segments);
+  const {position,normal}=g.attributes;
+  for(let k=0;k<position.count;k++){
+   const j=k%(segments+1)%segments,corner=Math.floor(j/(n+1));
+   const a=(corner+(j%(n+1))/n)*Math.PI/2,b=tau*Math.floor(k/(segments+1))/sides;
+   const d=.016+r+layer*(wire+.016)+r*Math.cos(b);
+   const y=(corner===0||corner===3?.4:-.4)+d*Math.cos(a);
+   const z=(corner<2?.5:-.5)*spec.depth+d*Math.sin(a);
+   position.setXYZ(k,(at+r*Math.sin(b))*mm,y*mm,z*mm);
+   normal.setXYZ(k,Math.sin(b),Math.cos(b)*Math.cos(a),Math.cos(b)*Math.sin(a));
+  }
+  loops.push(g);
+ }
+ return loops;
+}
+
 // Shaft-local Z points to the pinion. Only the bell and its magnets spin.
 // The motor bracket, nine stator teeth, phase leads and ESC stay on the pan.
-export function outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar}){
- const f=id==='f132',spec=bellSpec(setup.unit);
+export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar}){
+ const f=id==='f132',spec=bellSpec(setup.unit,setup.wire9);
+ const c95=setup.frame==='c95';
  const [,title,kv,poles]=bldc[id].find(r=>r[0]===setup.unit);
  // The motor seat compensates for non-uniform chassis scaling. All
  // dimensioned parts use the same local-to-mm conversion as its shaft.
@@ -66,13 +94,14 @@ export function outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,
  mesh(armature,'bell-trim',finish,rotor);
  for(let j=0;j<poles;j++){
   const a=tau*j/poles;
-  const ro=r-.52*mm,ri=Math.max(r-.98*mm,spec.stator*mm/2+.065*mm),h=depth/2;
+  const ro=r-.52*mm,ri=Math.max(r-.98*mm,spec.stator*mm/2+.065*mm),h=spec.magnetLength*mm/2;
   magnets.push(lathe([[ri,-h],[ro,-h],[ro,h],[ri,h],[ri,-h]],16,a,tau/poles-.04));
  }
  mesh(armature,'bell-magnets',titanium,magnets).userData.poles=poles;
  const factor=spec.stator/11*mm,core=2.15*factor;
  stator.push(collar(core,bore+.05,depth));
  // Parallel strands follow the same tooth. They do not add electrical turns.
+ const layers=spec.nine?nineLoops(spec,mm):null;
  const turns=spec.turns,runs=turns*spec.strands,pitch=(4.78-2.36)*factor/(runs-1);
  const radius=spec.wire?spec.wire/2*mm:pitch*.42;
  const loop=new T.TorusGeometry(1,radius,6,16).rotateY(Math.PI/2);
@@ -83,27 +112,43 @@ export function outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,
    p.getZ(i)-z+(depth/2+radius)*Math.tanh(z*4));
  }
  loop.computeVertexNormals();
- for(let j=0;j<9;j++){
-  const a=tau*j/9;
+ for(let j=0;j<spec.teeth;j++){
+  const a=tau*j/spec.teeth;
   stator.push(spin(box(3*factor,.8*factor,depth),3.55*factor,0,a),
    spin(sleeve(5.5*factor,0,depth,6,Math.PI/2-.224,.448),0,0,a),
    spin(box(.35*factor,2*factor,depth),5.18*factor,0,a));
-  for(let n=0;n<runs;n++)wind.push(spin(loop.clone(),2.36*factor+n*pitch,0,a));
+  if(layers)for(const turn of layers)wind.push(turn.clone().rotateZ(a));
+  else for(let n=0;n<runs;n++)wind.push(spin(loop.clone(),2.36*factor+n*pitch,0,a));
  }
- mesh(shaft,'stator',titanium,stator).userData.teeth=9;
+ mesh(shaft,'stator',titanium,stator).userData.teeth=spec.teeth;
  mesh(shaft,'stator-windings',enamel,wind).userData={turns,strands:spec.strands,gauge:spec.gauge};
  armature.userData.motor=title;
- const mount=front+1.9;
- mesh(shaft,'outrunner-bracket',steel,[box(11.6,8.5,.87).translate(0,-3.14,mount),
-  box(12,.62,5.6).translate(0,-7.12,mount+1.9)]);
- mesh(shaft,'stator-hub',finish,[collar(4.85,2.52*mm,1.1).translate(0,0,mount),
-  collar(3*mm,2.51*mm,mount-front+2.42).translate(0,0,mount-.7)]);
+ const mount=c95?bracketFace:front+1.9;
+ if(c95){
+  productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,rearX});
+  const flange=new T.Shape();
+  flange.absarc(0,0,6.53,0,tau);
+  for(const [x,y,r] of [[0,0,2.77],[-3.64,-3.58,1.02],[3.64,3.58,1.02],[3.64,-3.58,1.02],[-3.64,3.58,1.02]]){
+   const hole=new T.Path();hole.absarc(x,y,r,0,tau);flange.holes.push(hole);
+  }
+  const cap=new T.ExtrudeGeometry(flange,{depth:1.55,bevelThickness:.05,bevelSize:.02,bevelSegments:1});
+  mesh(shaft,'stator-hub',finish,[cap.translate(0,0,mount-1.99),
+   collar(2.77,2.51,4.03).translate(0,0,mount-.8)]);
+ }else{
+  // Leave the shaft and front bearing free through the fork.
+  const centres=3*mm+1.06;
+  mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),1.46,.87).translate(0,-6.08,mount),
+   ...[-1,1].map(side=>box(1.92,6.6,.87).translate(side*centres,-2.05,mount)),
+   box(12,.62,5.6).translate(0,-7.12,mount+1.9)]);
+  for(const sign of [-1,1])part(shaft,'stator-screw',rod(.77,1.2).translate(sign*centres,0,mount+.44),ink);
+  mesh(shaft,'stator-hub',finish,[collar(4.85,2.52*mm,1.1).translate(0,0,mount-1),
+   collar(3*mm,2.51*mm,mount-front+2.42).translate(0,0,mount-.7)]);
+ }
  for(const z of stepped?[rear+1*mm,end-.75*mm]:[rear-.4,mount+.78]){
-  const races=[collar(2.5*mm,2.18*mm,1.5*mm),collar(bore+.37*mm,bore,1.5*mm)];
+  const races=[collar(spec.bearing/2*mm,2.18*mm,1.5*mm),collar(bore+.37*mm,bore,1.5*mm)];
   mesh(shaft,'motor-bearing',steel,races.map(g=>g.translate(0,0,z))).userData.bore=spec.bore;
   part(shaft,'bearing-shield',collar(2.18*mm,bore+.37*mm,1.29*mm).translate(0,0,z),ink);
  }
- for(const sign of [-1,1])part(shaft,'stator-screw',rod(.77,1.2).translate(sign*3.47,0,mount+.44),ink);
  const x=f?9:5,h=3.56;
  const board=new T.Group();board.name='esc';frame.add(board);board.position.set(x,h,0);
  part(board,'pcb',box(16,.73,10.6),metal(0x0b4139,.15,.45));

@@ -9,7 +9,7 @@ export function impact(session,normal,front){
  const point=Math.min(1,Math.max(-1,front));
  d.body=Math.min(1,d.body+energy*(1-.4*Math.abs(point)));
  d.brush=Math.min(1,d.brush+energy*Math.max(0,point));
- d.axle=Math.min(1,d.axle+energy*Math.max(0,-point));
+ d.axle=Math.min(1,d.axle+energy*Math.max(0,-point)*(1-(session.car.kit?.brace?.protection??0)));
 }
 export const parts={brush:'Щётки',axle:'Задняя ось',body:'Кузов'};
 export function assessment(d){

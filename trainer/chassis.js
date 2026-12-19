@@ -3,6 +3,7 @@ import {euroField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
+import {c95PinionZ} from './production-mount.js';
 import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
 import {pivotMM} from './drive.js';
@@ -242,7 +243,7 @@ function assembly(car,id,setup){
  const required=can?Math.max(.24,.36+(8.75-centre)*.09):id==='prod32'?.23:.19;
  const tilt=f?-Math.PI/2:-(pair.slope?Math.max(required,requested):normalRake);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
- const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open?16.5:17.5;
+ const pinionZ=setup?.frame==='c95'?c95PinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;
@@ -268,7 +269,7 @@ function assembly(car,id,setup){
  const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
  let powerPad,brushPad;
  if(bl){
-  powerPad=outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar:sleeve});
+  powerPad=outrunner({id,setup,rearX:rear.x,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar:sleeve});
  }else{
  // The radial clearance is specified in physical mm. The ES-32
  // shell and its motor seat have different local coordinate scales.

@@ -30,7 +30,7 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
  }
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
  if(production)return productionFrame(id,design??(id==='prod32'?'c1':'c26'),
-  {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});
+  {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace:setup?.brace,torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});
  euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,rear});
  for(const s of [-1,1]){
   // Body tubes, soldered ends and transverse stops on the floating side pans.

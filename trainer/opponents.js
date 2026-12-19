@@ -1,3 +1,4 @@
+import {braceLabel} from './production-kit.js';
 import {barLabel} from './torsion.js';
 import {gearChoices,gearLabel} from './gearing.js';
 import {rims} from './wheel-kit.js';
@@ -14,7 +15,7 @@ export const equipmentModes={match:'Как у меня',motor:'Мой мотор
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
  'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
  'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
-const motorFields=['drive','can','arm','endbell','shunts','rotor','shaft','airGap','motor','timing','segments','unit','measuredKv','esc','escBrake'];
+const motorFields=['drive','can','arm','endbell','shunts','rotor','shaft','airGap','motor','timing','segments','unit','wire9','measuredKv','esc','escBrake'];
 export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
 // Each driver rehearses on a private surface using only trigger inputs.
 // Cache a result by the actual course object so deleting and redrawing a
@@ -65,6 +66,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   pinion:d.pinion+[0,1,0,-1,0,1,0][index%7],spur:d.spur+[1,2,-1,-2,0,1,-2][index%7],
   flex:['soft','stock','hard'][index%3],ballast:[2,0,0,2,4][index%5],
   compound:['stock','soft','stock','hard'][index%4],position:index%2?'rear':'front'};
+ if(id.startsWith('prod'))spec.brace=[0,1.2,0,1.6][index%4];
  if(id==='prod32'){
   if(russian)spec.pinion=Math.max(8,spec.pinion);
   spec.torsion=[1.2,1.1,1.3,1.4][index%4];
@@ -79,6 +81,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  }else if(drive==='bldc'){
   const units=bldc[id];
   spec.unit=russian&&id==='prod24'?'ru9':units[Math.floor(index/frames.length)%units.length][0];
+  if(spec.unit==='ru9')spec.wire9=[29,31,28][index%3];
   spec.esc=index%2?'normal':'fast';
   spec.escBrake=index%3?100:80;
  }else{
@@ -127,6 +130,6 @@ export function equipmentLine(car,compact=false){
   const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
- return [k.frame,k.brushless?k.name:k.armature?.name??k.name,k.hawk?.bell,k.hawk?.shunts?'шунты':'',barLabel(k),
+ return [k.frame,k.brushless?k.name:k.armature?.name??k.name,k.hawk?.bell,k.hawk?.shunts?'шунты':'',barLabel(k),braceLabel(k),
   k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

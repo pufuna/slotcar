@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {standBrace} from './production-kit.js';
 import {barStock,jFrames,panThickness} from './torsion.js';
 import {pivotMM,production32Scale} from './drive.js';
 
@@ -122,7 +123,7 @@ export function productionCuts(id,design){
  return plans;
 }
 
-export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
+export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
  const small=id==='prod32',parma=design==='parma',champion=design==='champion';
  const aeolos=jFrames.includes(design),bl=design==='c95';
  const stock=parma?brass:steel,pan=parma?brass:champion?steel:titanium;
@@ -168,6 +169,37 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
    const end=new T.CircleGeometry(r,16).applyQuaternion(new T.Quaternion()
     .setFromUnitVectors(new T.Vector3(0,0,1),axis));
    add(spring,end,p.x,p.y,p.z);
+  }
+ }
+ const support=standBrace(id,design,brace);
+ if(support){
+  // Fig. 2, rear elevation. Keep the crosspiece low on the back rail.
+  // Extrude the same section through two tangent 90 degree bends.
+  const {scale,base,half,height,bend,offset}=support;
+  const r=brace/(2*scale),x=rear.x-offset/scale;
+  const run=new T.CurvePath();
+  const at=(z,h)=>new T.Vector3(x,h/scale,z/scale);
+  let p=at(-half,height);
+  const to=(z,h)=>{
+   const q=at(z,h);run.add(new T.LineCurve3(p,q));p=q;
+  };
+  const arc=(z,h,side)=>{
+   const q=at(z,h),l=.55228475*bend/scale;
+   const a=p.clone(),b=q.clone();
+   if(side<0){a.y-=l;b.z-=l}else{a.z+=l;b.y-=l}
+   run.add(new T.CubicBezierCurve3(p,a,b,q));p=q;
+  };
+  to(-half,base+bend);arc(-half+bend,base,-1);
+  to(half-bend,base);arc(half,base+bend,1);to(half,height);
+  const wire=new T.TubeGeometry(run,128,r,16);
+  wire.name='upright-brace';
+  add(spring,wire,0,0,0);
+  for(const s of [-1,1]){
+   add(spring,new T.CircleGeometry(r,16).rotateX(-Math.PI/2),x,rear.y,s*half/scale);
+   // Solder at the sides of each leg, not across the bearing or axle.
+   const span=(height-base-bend)/scale;
+   const bead=new T.SphereGeometry(1,20,12).scale(r*1.1,span*.48,r*.83);
+   add(steel,bead,x+.22,rear.y-span*.55,s*(half/scale+.68*r));
   }
  }
  if(!parma&&!champion){

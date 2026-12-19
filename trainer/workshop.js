@@ -1,3 +1,4 @@
+import {braceLabel} from './production-kit.js';
 import {barLabel,barResponse} from './torsion.js';
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
@@ -24,7 +25,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const damage={...game.damage};
  $('kitRepair').hidden=temporary;
  let partView='ride';
- const task=()=>active===1?partView:pages[active];
+ const task=()=>active===1||active===0&&partView==='mount'?partView:pages[active];
+ $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
  $('fitReset').onclick=()=>pits.fit(profile,task(),variants,damage,true);
  const service=$('tuneService');
  function repairs(){
@@ -71,7 +73,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
  }
  const draft={...setup};
- const ride=['flex','torsion','frontBar','rearBar','clearance','position','ballast'];
+ const ride=['flex','torsion','frontBar','rearBar','brace','clearance','position','ballast'];
  const wheel=['compound','rim','clearance','treatment'];
  $('airSpeed').value=36;
  $('airSpeed').oninput=()=>windTunnel(profile,defaults);
@@ -101,7 +103,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('kitDescription').hidden=![0,1,GEAR].includes(active);
   $('tunePanel').querySelector('.tuneNote').hidden=temporary||!changed;
   if(!temporary)hint.textContent=changed?'Применение настроек начнёт тренировку заново':hint.textContent;
-  const showBars=active===1&&!!(kit.jBars||kit.bar);
+  const showBars=active===1&&id.startsWith('prod');
   $('barBench').hidden=!showBars;
   if(showBars){
    for(const b of $('barAngles').children){
@@ -110,13 +112,25 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     b.setAttribute('aria-pressed',partView===part);
     b.onclick=()=>{partView=part;draw()};
    }
+   $('barTiming').hidden=!kit.jBars&&!kit.bar;
+   $('braceStats').hidden=!kit.brace;
+   if(kit.brace){
+    const support=kit.brace;
+    $('braceMass').textContent='+'+fmt(support.grams,2)+' г';
+    $('braceEffect').textContent='Удар сзади · урон оси −'+fmt(100*support.protection,0)+' %';
+   }
    const time=1000*Math.log(10)/(25*barResponse(kit,guideShare));
    $('barResponse').textContent=fmt(time,1)+' мс';
-   if(partView!=='ride'){
+   if(partView==='brace'){
+    $('fitName').textContent=braceLabel(kit)||'Стойки без усилителя';
+   }else if(partView!=='ride'){
     const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
   }
+  $('mountView').hidden=active!==0||s.frame!=='c95';
+  $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
+  if(task()==='mount')$('fitName').textContent='Стойка BSR · JK 1/24';
   pits.fit(profile,task(),variants,damage);
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===WHEELS)lathe(profile);
@@ -131,7 +145,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const spec=kit.bell?.spec;
   const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, '+bellLabel(spec)+'. '+
    (spec.custom?windingLabel(spec)+'. Kv в каталоге не указан. Подставьте свой замер. ':spec.grams?fmt(spec.grams)+' г с проводкой. ':'')+
-   (s.unit==='ru9'?'9 витков на полюс, 12 магнитов. ':spec.parma?'В модели принято 12 магнитов. ':kit.poles+' магн. ')+
+   (s.unit==='ru9'?'9 витков на полюс, 12 магнитов. Сечение меди '+fmt(spec.nine.area,3)+' мм². Сопротивление '+fmt(spec.nine.loss,2)+'× к AWG 29. Kv по умолчанию оценочный. ':spec.parma?'В модели принято 12 магнитов. ':kit.poles+' магн. ')+
    'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    usesFalcon(id,s.frame)?'Закрытый мотор в сборе · '+rpm.toLocaleString('ru')+' об/мин. Передаточное число меняется подбором трибки и ведомой шестерни.':
    kit.hawk?'Статор JK M3S. '+(kit.hawk.replacement?'Для PS-4016 доступны крышки M3E и PS-4011. ':'Крышка JK M3E. ')+
@@ -172,6 +186,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     for(const value of [line.label,line.value,line.limit,line.section])row.insertCell().textContent=value;
    }
   }
+  if(task()==='mount')$('kitDescription').textContent='Четыре паза под винты М2 и вырез под вал. Поверните шасси, чтобы увидеть крепление со стороны трибки. Положение стойки меняется вместе с передачей.';
+  if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved);
  };
  function populate(){
@@ -197,7 +213,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
-    if(['frontBar','rearBar','torsion'].includes(key))partView=key;
+    if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
     if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
@@ -254,7 +270,7 @@ function compare(stock,profile,course,warm,pinned){
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
  $('kitReference').textContent=pinned?'А · своя':'А · базовая';
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),
+  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),braceLabel(kit),
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',

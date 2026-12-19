@@ -80,7 +80,7 @@ export function motorDisplay(car,profile,field=false){
  const mm=car.scale.y*1000;
  const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
  const group=new T.Group();
- const stator=['stator','stator-windings','stator-hub','motor-bearing','bearing-shield','stator-screw','shaft-spacer'];
+ const stator=['stator','stator-hex','stator-windings','stator-hub','motor-bearing','bearing-shield','stator-screw','shaft-spacer'];
  for(const obj of shaft.children){
   if(['armature','motor-spindle','drive-pinion',...stator].includes(obj.name))group.add(obj.clone());
  }

@@ -2,7 +2,7 @@ import {frontAxle,formulaParts,panEdge,axleStand} from './formula-spec.js';
 import {wings} from './aero.js';
 import {guideArm} from './drive.js';
 import {jSizes,crossSizes} from './torsion.js';
-import {bellSpec} from './equipment.js';
+import {factoryRadius} from './wheel-kit.js';
 import {setback} from './rubber.js';
 
 // The parts desk and the admission gate consume the same rows. Only check
@@ -10,7 +10,8 @@ import {setback} from './rubber.js';
 // parts or of a particular event's supplementary rules is implied.
 const clause={prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
 const lengths={prod24:120,f132:110,es32:105,es24:125};
-const mm=n=>Number(n.toFixed(2)).toString().replace('.',',')+' мм';
+const number=n=>Number(n.toFixed(2)).toString().replace('.',',');
+const mm=n=>number(n)+' мм';
 export function technicalChecks(id,s,kit,wheels,wind){
  const rows=[],rule=clause[id];
  function check(label,value,limit,section,ok,message){
@@ -42,6 +43,11 @@ export function technicalChecks(id,s,kit,wheels,wind){
  if(lengths[id])max('От флага до оси',(guideArm(id)+setback[id])*1000,lengths[id]);
  if(id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
  if(id.startsWith('prod')){
+  if(s.brace){
+   const b=kit.brace,section=id==='prod24'?'4.4.5':'4.3.5';
+   check('Усилитель стоек',mm(s.brace),'П · ≤ 1,6 мм',section,
+    b?.diameter===s.brace&&s.brace<=1.6&&b.offset>b.diameter/2&&b.height<=factoryRadius(id)+.001);
+  }
   min('Диаметр задней оси',wheels.axle,2.36);
   min('От верха оси до низа рамы',wheels.radius-s.clearance+wheels.axle/2,8.6);
  }
@@ -65,11 +71,25 @@ export function technicalChecks(id,s,kit,wheels,wind){
   }
   if(kit.bar)check('Торсион X25',mm(s.torsion),'1,1–1,4 мм','4.4.5',crossSizes.includes(s.torsion));
   if(kit.brushless){
-   const b=bellSpec(s.unit);
+   const b=kit.bell.spec;
    const ok=s.unit==='ru9'&&b.turns===9&&kit.poles===12&&b.shaft>=2;
    check('Вариант Б',s.unit==='ru9'?'9 витков · 12 магн.':kit.kv+' Kv','9 витков · 12 магн.','4.4.6.2',ok,s.unit==='p9'?
     'Для Parma 1105 не подтверждены 9 витков и 12 магнитов':'Вариант Б требует вал от 2 мм, 9 витков и 12 магнитов');
-   if(ok)min('Диаметр вала',b.shaft,2,'4.4.6.2');
+   if(s.unit==='ru9'){
+    const section='4.4.6.2';
+    const range=(label,v,lo,hi)=>check(label,mm(v),number(lo)+'–'+mm(hi),section,v>=lo&&v<=hi);
+    range('Диаметр статора',b.stator,10.8,11.2);
+    range('Пакет статора',b.depth,4.8,5.2);
+    check('Полюса статора',b.teeth,'9',section,b.teeth===9);
+    const single=b.strands===1&&[28,29].includes(b.gauge)&&b.wire>=.286&&b.wire<=.321;
+    const twin=b.strands===2&&b.gauge===31&&b.wire===.227;
+    check('Провод обмотки',(b.strands===2?'2 × ':'')+'AWG '+b.gauge,'28–29 / 2 × 31',section,
+     s.wire9===b.gauge&&(single||twin));
+    range('Диаметр ротора',b.bell,13.7,14.2);
+    range('Длина магнитов',b.magnetLength,4.8,5.1);
+    min('Диаметр вала',b.shaft,2,section);
+    check('Подшипники',b.bore+' × '+mm(b.bearing),'2 × 5 мм',section,b.bore===2&&b.bearing===5);
+   }
   }else{
    const section='4.4.6.1',can=kit.can;
    check('Вариант А','Группа '+can.group,'12 или 16',section,[12,16].includes(can.group));
