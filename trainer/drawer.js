@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // chassis for that class, with its fitted motor, gears and tyres.
 export const slots=['prod24','prod32','es32','es24','f132'];
 export const offset=i=>(i-2)*88;
-export function tray(profiles,current,make){
+export function tray(profiles,current,make,byFrame=false){
  const box=new T.Group();
  function part(color,x,y,z,w,h,d){
   const piece=new T.Mesh(new RoundedBoxGeometry(w,h,d,1,1.3),
@@ -23,22 +23,25 @@ export function tray(profiles,current,make){
   part(0x626e7a,side*184,-19,-129,12,11,166);
   part(0xbfc6d1,side*184,-20,-78,9,7,158);
  }
- for(let i=0;i<5;i++){
-  const profile=profiles[i],x=offset(i),selected=profile.id===current;
+ for(const [i,profile] of profiles.entries()){
+  const x=(i-(profiles.length-1)/2)*88,key=byFrame?'frame-'+profile.setup.frame:profile.id;
+  const selected=key===current;
   const model=make(profile);
   model.showChassis(true);model.rotation.y=-Math.PI/2;
   model.position.set(x,1,-11);
-  box.add(model);
-  part(selected?0xe73e22:0x15191f,x,1,96,84,3,33);
+  model.userData.well=key;box.add(model);
+  part(selected?0xbb3022:0x111823,x,1,94,84,3,39);
   for(const s of [-1,1])part(0x363b40,x+s*43,4,-13,1.8,9,180);
-  const c=document.createElement('canvas');c.width=512;c.height=192;
+  const c=document.createElement('canvas');c.width=640;c.height=296;
   const pen=c.getContext('2d');pen.textAlign='center';pen.fillStyle='#fff';
-  pen.font='bold 59px sans-serif';pen.fillText(profile.name,256,77,465);
-  pen.fillStyle=selected?'white':'#a9c1d9';pen.font='bold 40px sans-serif';
-  pen.fillText(profile.kit.frame,256,147,461);
+  pen.font='bold 72px sans-serif';pen.fillText(byFrame?profile.kit.frame.split(' · ').at(-1):profile.name,320,85,596);
+  pen.fillStyle=selected?'white':'#bed7f1';pen.font='bold 51px sans-serif';
+  pen.fillText(byFrame?profile.kit.name:profile.kit.frame,320,171,590);
+  pen.fillStyle=selected?'#fff5b4':'#72dec8';
+  pen.fillText(profile.weight.toFixed(1).replace('.',',')+' г    /    '+profile.setup.pinion+' : '+profile.setup.spur,320,252,576);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  const label=new T.Mesh(new T.PlaneGeometry(83,31),new T.MeshBasicMaterial({map,transparent:true}));
-  label.rotation.x=-Math.PI/2;label.position.set(x,2.7,96);box.add(label);
+  const label=new T.Mesh(new T.PlaneGeometry(83,38),new T.MeshBasicMaterial({map,transparent:true}));
+  label.rotation.x=-Math.PI/2;label.position.set(x,2.7,94);box.add(label);
  }
  return box;
 }

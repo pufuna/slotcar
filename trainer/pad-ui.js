@@ -48,7 +48,7 @@ function initial(root){
   if(!$('bodyBar').hidden)return $('shellShape');
   return $('practice');
  }
- if(!$('garage').hidden)return $('garage').querySelector('[aria-pressed=true]');
+ if(!$('garage').hidden)return $('garage').querySelector('[aria-pressed=true]')??$('chassis');
  return $('run');
 }
 function navigate(root,from,dir){
@@ -146,7 +146,7 @@ export function padUI(ui){
   const {action,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
   if(!ready)return;
   const menu=dialog(),inspecting=ui.inspect();
-  if((menu===$('studio')||menu===$('mould'))&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
+  if((menu===$('studio')||menu===$('mould')||menu===$('modal')&&(!$('tunePanel').hidden||menu.classList.contains('serviceDesk')))&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
   if(!menu){
    if(ui.desk.active&&(x||y||zoom)){hints(true);ui.desk.orbit(x,y,zoom,Math.min(delta,.06))}
    else if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
@@ -171,12 +171,13 @@ export function padUI(ui){
    if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
   }else{
    if(ui.desk.active){
+    if(action==='view'){ui.desk.tool('motor');mark(initial(dialog()||document));return}
     if(action==='back'){ui.desk.back();mark(initial(document));return}
     if(action==='start'){activate($('practice'));return}
     if(action==='camera'){ui.desk.camera();return}
-    if(action==='inspect'){activate($('openCase'));return}
-    if(action==='chassis'){activate($('shell'));return}
-    if(action==='rear'){activate($('deskInspect'));return}
+    if(action==='inspect'){ui.desk.tool('case');mark(initial(document));return}
+    if(action==='chassis'){ui.desk.tool('body');mark(initial(document));return}
+    if(action==='rear'){ui.desk.tool('inspect');mark(initial(document));return}
    }
    if(action==='start'||(action==='back'&&ui.running())){
     ui.pause();mark(ui.running()?null:$('run'));return;
@@ -191,11 +192,10 @@ export function padUI(ui){
     if(action==='view'){if(available($('previewPlay')))$('previewPlay').click();return}
     if(action==='chassis'||action==='rear'){activate($(action==='rear'?'rearView':'chassis'));return}
     if(action==='prev'||action==='next'){
-     const list=[...$('garage').querySelectorAll('[data-model]')],i=list.indexOf(initial(document));
-     activate(list[(i+(action==='next'?1:-1)+list.length)%list.length]);return;
+     $('tuneFromView').click();ui.desk.tool('case');mark(initial(document));return;
     }
    }else if(['prev','next','view'].includes(action)){
-    activate($(action==='prev'?'location':action==='next'?'laneButton':'pad'));return;
+    activate($(action==='prev'?'location':action==='next'?'workshop':'pad'));return;
    }
   }
   const root=menu||document;

@@ -1,36 +1,72 @@
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
-import {frameDrive,bellSpec,usesFalcon} from './equipment.js';
+import {frameList,frameDrive,bellSpec,usesFalcon} from './equipment.js';
 import {parts,worst} from './damage.js';
 import {lathe} from './wheel-ui.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
-export function openWorkshop(game,close,temporary=false,locked=null){
+export function frameOptions(profile){
+ const {id,setup,tyres,shell}=profile;
+ return frameList(id).map(([frame])=>tunedProfile(id,tyres,{
+  ...setup,frame,drive:frameDrive(id,frame)??setup.drive
+ },shell));
+}
+const pages=['motor','ride','wheels','aero','bench','check','gear','case','repair'];
+const labels=['Мотор','Ходовая','Колёса','Аэродинамика','Стенд','Техосмотр','Передача','Ящик с шасси','Ремонт'];
+export function openWorkshop(game,close,pits,initial='motor',temporary=false,locked=null,swap=false){
  const {id,tyres,setup}=game.car;
  const fields=$('tuneFields'),controls={};
  fields.replaceChildren();
- $('tuneTitle').textContent=(locked?'Карьера · ':temporary?'На этот заезд · ':'Рабочее место · ')+game.car.name;
+ $('tuneTitle').textContent=(locked?'Карьера · ':temporary?'На этот заезд · ':'')+game.car.name;
+ const damage={...game.damage};
+ $('kitRepair').hidden=temporary;
+ $('fitReset').onclick=()=>pits.fit(profile,pages[active],variants,damage,true);
  const service=$('tuneService');
  function repairs(){
   service.replaceChildren();
   const header=document.createElement('small');
-  header.textContent='ПОВРЕЖДЕНИЯ'+(game.out?' · ДОЖДИТЕСЬ ВОЗВРАТА В ПАЗ':worst(game.damage)>0?' · НАЖМИТЕ ДЛЯ РЕМОНТА':'');
+  header.textContent='ПОВРЕЖДЕНИЯ'+(game.out?' · ДОЖДИТЕСЬ ВОЗВРАТА В ПАЗ':worst(damage)>0?' · НАЖМИТЕ ДЛЯ РЕМОНТА':'');
   service.append(header);
   for(const [key,name] of Object.entries(parts)){
    const b=document.createElement('button');
-   b.textContent=name+' '+Math.round(game.damage[key]*100)+'%';
-   b.disabled=!game.damage[key]||!!game.out;
-   b.onclick=()=>{game.damage[key]=0;repairs()};
+   b.textContent=name+' '+Math.round(damage[key]*100)+'%';
+   b.disabled=!damage[key]||!!game.out;
+   b.onclick=()=>{damage[key]=0;repairs();draw()};
    service.append(b);
   }
  }
  repairs();
  const defaults=tunedProfile(id,tyres);
- const WHEELS=2,AERO=3,BENCH=4,INSPECT=5;
- const tabs=['kitGear','kitRide','kitWheels','kitAero','kitTest','kitInspect'];
- let active=0,profile=game.car,warm=false,saved=null;
+ const WHEELS=2,AERO=3,BENCH=4,INSPECT=5,GEAR=6,RACK=7,REPAIR=8;
+ const tabs=['kitMotor','kitRide','kitWheels','kitAero','kitTest','kitInspect','kitGear','kitRack','kitRepair'];
+ let active=Math.max(0,pages.indexOf(initial)),profile=game.car,warm=false,saved=null,variants;
+ const pairKeys=['module','cut','pinion','spur'];
+ function pickFrame(frame){
+  if(active!==RACK||locked?.('frame'))return;
+  const next=variants.find(p=>p.setup.frame===frame);
+  if(!next)return;
+  profile=next;Object.assign(draft,next.setup);populate();
+ }
+ function drawTray(){
+  const cards=$('frameCards');cards.replaceChildren();cards.hidden=active!==RACK;
+  variants=null;
+  if(active!==RACK)return;
+  variants=frameOptions(profile);
+  for(const p of variants){
+   const b=document.createElement('button'),title=document.createElement('strong');
+   const engine=document.createElement('span'),mass=document.createElement('b');
+   title.textContent=p.kit.frame;
+   engine.textContent=(p.kit.brushless?'Бесколлекторный':'Коллекторный')+' · '+p.kit.name;
+   mass.textContent=fmt(p.weight)+' г';
+   b.dataset.frame=p.setup.frame;b.setAttribute('aria-pressed',p.setup.frame===profile.setup.frame);
+   b.append(title,engine,mass);b.disabled=!!locked?.('frame');
+   b.onclick=()=>pickFrame(p.setup.frame);
+   cards.append(b);
+  }
+  if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
+ }
  const draft={...setup};
  const ride=['flex','clearance','position','ballast'];
  const wheel=['compound','rim','clearance','treatment'];
@@ -48,12 +84,30 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
   $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Зацеп '+delta('grip');
   const changed=JSON.stringify(setup)!==JSON.stringify(s);
-  $('tuneApply').textContent=changed?(locked?'Сохранить в карьере':temporary?'Взять в заезд':'Применить и начать заново'):'Готово';
-  $('tuneApply').onclick=()=>close(changed?s:null);
-  $('kitDescription').hidden=active>=WHEELS;
+  const repaired=Object.keys(damage).some(k=>damage[k]!==game.damage[k]);
+  $('tuneApply').textContent=changed||swap?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
+  $('tuneApply').onclick=()=>{
+   if(repaired)Object.assign(game.damage,damage);
+   close(changed||swap?s:null,true);
+  };
+  const hint=$('fitHint');
+  hint.textContent=active===RACK?'Нажмите на шасси в лотке':'Повернуть мышью  ·  Приблизить колёсиком';
+  $('fitLabel').textContent=labels[active]+'   /   '+profile.name;
+  $('fitName').textContent=active===GEAR?(s.module?'М'+fmt(s.module,2)+(s.cut?' · '+s.cut+'°':'')+'    /    ':'')+s.pinion+' : '+s.spur:
+   active===0?kit.name:kit.frame;
+  $('kitDescription').hidden=![0,1,GEAR].includes(active);
+  $('tunePanel').querySelector('.tuneNote').hidden=temporary||!changed;
+  if(!temporary)hint.textContent=changed?'Применение настроек начнёт тренировку заново':hint.textContent;
+  pits.fit(profile,pages[active],variants,damage);
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===WHEELS)lathe(profile);
   if(active===AERO)windTunnel(profile,defaults);
+  const forecast=active===GEAR&&straightForecast(profile,game.course,game.index);
+  const pace=$('fitPace');pace.hidden=!forecast;
+  if(forecast){
+   pace.querySelector('small').textContent=fmt(forecast.length,2)+' м · вход 7 м/с · полный газ';
+   pace.querySelector('b').textContent='≈ '+fmt(forecast.speed)+' км/ч';
+  }
   const rpm=Math.round(kit.noLoad/100)*100;
   const spec=kit.brushless&&bellSpec(s.unit);
   const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, вал '+fmt(spec.shaft)+' мм. '+
@@ -68,7 +122,8 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   $('kitDescription').textContent=active===1?'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
    kit.frame+' · '+kit.name+'. '+desc;
-  if(id!=='f132'&&active===0){
+  if(active===GEAR)$('kitDescription').textContent=id==='f132'?'Коронная передача. ':'';
+  if(id!=='f132'&&active===GEAR){
    const pair=gearDimensions(id,s);
    const {gearGap}=new TyreSet(id,s);
    $('kitDescription').textContent+=' Ø ведомой '+fmt(2*pair.radius,2)+' мм. Межосевое расстояние '+fmt(pair.center,2)+' мм. Под шестернёй '+fmt(gearGap,2)+' мм.'+
@@ -93,15 +148,17 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   $('kitBench').hidden=active!==BENCH;
   $('kitSheet').hidden=active!==INSPECT;
   $('aeroBench').hidden=active!==AERO;
-  fields.hidden=active>=BENCH;
-  service.hidden=temporary||active>=WHEELS||(!game.out&&!worst(game.damage));
+  fields.hidden=active>=BENCH&&active!==GEAR;
+  drawTray();
+  service.hidden=temporary||active!==REPAIR;
   fields.replaceChildren();
   const options=choices(id,profile.setup);
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
   if(active===1||active===AERO)options.clearance=['Клиренс, мм',options.clearance[1]];
   for(const [key,[title,list,labels]] of Object.entries(options)){
    const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
-    active===0&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key);
+    active===GEAR?pairKeys.includes(key):
+    active===0&&key!=='frame'&&(key!=='drive'||id==='prod32')&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
    if(!visible)continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
@@ -132,24 +189,33 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    }
    label.append(title,select);fields.append(label);
   }
+  if(active===0&&id!=='prod32'){
+   const note=document.createElement('button');note.className='motorFrame';
+   note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
+   note.onclick=()=>$('kitRack').click();fields.prepend(note);
+  }
   draw();
  }
  $('kitSave').onclick=()=>{
   saved=profile;active=0;populate();
-  (controls.motor??controls.unit??controls.pinion).focus();
+  (fields.querySelector('select')??$('kitMotor')).focus();
  };
  $('kitClear').onclick=()=>{saved=null;draw()};
  $('kitCold').onclick=()=>{warm=false;draw()};
  $('kitHot').onclick=()=>{warm=true;draw()};
- tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate()});
+ tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate();$('fitScroll').scrollTop=0});
  $('tuneStock').onclick=()=>{
   for(const k of Object.keys(draft))delete draft[k];
-  Object.assign(draft,defaults.setup);profile=tunedProfile(id,tyres,draft,game.car.shell);populate();
+  Object.assign(draft,defaults.setup,{frame:profile.setup.frame,drive:profile.setup.drive});
+  profile=tunedProfile(id,tyres,draft,game.car.shell);populate();
  };
- $('tuneCancel').onclick=()=>close(null);
+ $('tuneStock').title='Сбросить настройки установленного шасси';
+ $('tuneCancel').onclick=()=>close(null,false);
+ $('fitScroll').scrollTop=0;
  populate();
+ return pickFrame;
 }
-import {bench} from './bench.js';
+import {bench,straightForecast} from './bench.js';
 function compare(stock,profile,course,warm,pinned){
  $('kitClear').disabled=!pinned;
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';

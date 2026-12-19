@@ -1,0 +1,40 @@
+# Slotcar Training · Три варианта интерфейса
+
+В каждом варианте 37 экранов. Для сравнения откройте [интерактивный просмотр](https://github.com/pufuna/slotcar/releases/download/v0.28.0/Slotcar-Interface.html) в браузере после скачивания. Интернет для просмотра не нужен.
+
+* **1 · Паддок**. Режимы и дорожка слева, на столе подписаны точки взаимодействия. Во время заезда вся информация переходит в нижнюю строку.
+* **2 · Стапель**. Светлая панель справа для настройки модели. В заезде время и дельту видно в левом верхнем углу.
+* **3 · Эфир**. Крупные кнопки снизу и небольшая плавающая панель в заезде.
+
+Клавиши **1**, **2**, **3** меняют оформление на том же экране. Кнопка **Все три** показывает его сразу в трёх вариантах. Выберите любой экран из списка или переходите стрелками. **Подсветить кнопки** показывает доступные переходы. Для полноэкранного просмотра нажмите **F**, для возврата — **Esc**. Например, откройте ящик с моделями, шасси, мотор и передачу или выберите тренировку и нажмите на паузу.
+
+Это макеты с примерами значений и переходов. Запуск заезда, подключение к сети, регулировки и установка обновления показаны условно. Фотографии внутри макетов — кадры из симулятора. Реальные экраны версии 0.28.0 находятся в [отдельной папке](https://github.com/pufuna/slotcar/tree/v0.28.0/docs/desk-0280).
+
+## Как открыть в Figma
+
+1. Скачайте и распакуйте [Slotcar-Figma.zip](https://github.com/pufuna/slotcar/releases/download/v0.28.0/Slotcar-Figma.zip).
+2. В настольной Figma откройте пустой файл Figma Design с правом редактирования. В меню **Plugins → Development → Import plugin from manifest…** выберите `manifest.json`. Файл `code.js` должен остаться рядом.
+3. В **Plugins → Development** запустите **Slotcar Training · Три интерфейса** один раз. Дождитесь появления трёх выделенных главных экранов. Сохраните файл в своём проекте.
+
+Получится 111 фреймов размером 1440 × 900. Слева направо идут три оформления, вниз — экраны в одном порядке. Интерфейс собран из текста Inter, векторов и прямоугольников, объекты 3D-сцены остаются единым фоновым изображением. Текст в HTML набран Manrope. В Figma ширина надписей может немного отличаться. Плагин добавляет прототипные переходы, если редактор поддерживает их запись. У плагина нет сетевого доступа.
+
+## Сравнение без скачивания
+
+Нажмите на картинку, чтобы увеличить её.
+
+| 1 · Паддок | 2 · Стапель | 3 · Эфир |
+|:---:|:---:|:---:|
+| [![Главное меню](../docs/interface-0280/home-1.jpg)](../docs/interface-0280/home-1.jpg) | [![Главное меню](../docs/interface-0280/home-2.jpg)](../docs/interface-0280/home-2.jpg) | [![Главное меню](../docs/interface-0280/home-3.jpg)](../docs/interface-0280/home-3.jpg) |
+| [![Ящик](../docs/interface-0280/drawer-1.jpg)](../docs/interface-0280/drawer-1.jpg) | [![Ящик](../docs/interface-0280/drawer-2.jpg)](../docs/interface-0280/drawer-2.jpg) | [![Ящик](../docs/interface-0280/drawer-3.jpg)](../docs/interface-0280/drawer-3.jpg) |
+| [![Пара](../docs/interface-0280/gear-1.jpg)](../docs/interface-0280/gear-1.jpg) | [![Пара](../docs/interface-0280/gear-2.jpg)](../docs/interface-0280/gear-2.jpg) | [![Пара](../docs/interface-0280/gear-3.jpg)](../docs/interface-0280/gear-3.jpg) |
+| [![Покраска](../docs/interface-0280/colour-1.jpg)](../docs/interface-0280/colour-1.jpg) | [![Покраска](../docs/interface-0280/colour-2.jpg)](../docs/interface-0280/colour-2.jpg) | [![Покраска](../docs/interface-0280/colour-3.jpg)](../docs/interface-0280/colour-3.jpg) |
+| [![Заезд](../docs/interface-0280/race-1.jpg)](../docs/interface-0280/race-1.jpg) | [![Заезд](../docs/interface-0280/race-2.jpg)](../docs/interface-0280/race-2.jpg) | [![Заезд](../docs/interface-0280/race-3.jpg)](../docs/interface-0280/race-3.jpg) |
+| [![Пауза](../docs/interface-0280/pause-1.jpg)](../docs/interface-0280/pause-1.jpg) | [![Пауза](../docs/interface-0280/pause-2.jpg)](../docs/interface-0280/pause-2.jpg) | [![Пауза](../docs/interface-0280/pause-3.jpg)](../docs/interface-0280/pause-3.jpg) |
+| [![Протокол](../docs/interface-0280/result-1.jpg)](../docs/interface-0280/result-1.jpg) | [![Протокол](../docs/interface-0280/result-2.jpg)](../docs/interface-0280/result-2.jpg) | [![Протокол](../docs/interface-0280/result-3.jpg)](../docs/interface-0280/result-3.jpg) |
+| [![Графика](../docs/interface-0280/settings-1.jpg)](../docs/interface-0280/settings-1.jpg) | [![Графика](../docs/interface-0280/settings-2.jpg)](../docs/interface-0280/settings-2.jpg) | [![Графика](../docs/interface-0280/settings-3.jpg)](../docs/interface-0280/settings-3.jpg) |
+| [![Пульт](../docs/interface-0280/pad-1.jpg)](../docs/interface-0280/pad-1.jpg) | [![Пульт](../docs/interface-0280/pad-2.jpg)](../docs/interface-0280/pad-2.jpg) | [![Пульт](../docs/interface-0280/pad-3.jpg)](../docs/interface-0280/pad-3.jpg) |
+| [![Кнопки](../docs/interface-0280/parts-1.jpg)](../docs/interface-0280/parts-1.jpg) | [![Кнопки](../docs/interface-0280/parts-2.jpg)](../docs/interface-0280/parts-2.jpg) | [![Кнопки](../docs/interface-0280/parts-3.jpg)](../docs/interface-0280/parts-3.jpg) |
+
+## Сборка из репозитория
+
+Из каталога `design` выполните `node concepts.mjs /tmp/slotcar-design`. В полученной папке откройте `Slotcar-Interface.html`. В ZIP для Figma входят `manifest.json`, `code.js` и этот файл. Для сборки нужны фоновые изображения из `docs/interface-0280` и шрифты из `trainer/fonts`.

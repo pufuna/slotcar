@@ -37,3 +37,31 @@ export function bench(profile,course,warm=false){
  }
  return {sprint,peak,braking,curve,temperature,rpm};
 }
+
+// Compare pairs on the selected lane. Cache only the geometry. A fresh
+// session keeps the active lap, the tyre set and the live rubber untouched.
+const straights=new WeakMap();
+export function straightForecast(profile,course,index){
+ const s=new Session(index,profile,course),track=s.track;
+ if(!straights.has(course))straights.set(course,[]);
+ const lanes=straights.get(course);
+ if(!lanes[index]){
+  let from=0,to=0,start=-track.length;
+  for(let x=start;x<track.length;x+=.02){
+   if(Math.abs(track.pose(x).k)>.01){
+    if(x-start>to-from){from=start;to=x}
+    start=x+.02;
+   }
+  }
+  lanes[index]=[from+.05,to-.05];
+ }
+ const [from,to]=lanes[index];
+ if(to-from<.5)return null;
+ s.s=from;s.v=s.wheelSpeed=7;s.command=1;
+ while(s.clock<6&&!s.out){
+  const x=s.s,v=s.v;
+  s.tick(1,1,0);
+  if(s.s>=to)return {length:to-from,speed:3.6*(v+(s.v-v)*(to-x)/(s.s-x))};
+ }
+ return null;
+}

@@ -125,7 +125,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   if(!batch.has(m))batch.set(m,[]);
   batch.get(m).push(new T.BoxGeometry(w,h,d).rotateY(rot).translate(x,y,z));
  }
- const rail=mat(course.rail),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
+ const rail=mat(course.railColor),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
  grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel);
  const track=baked(mat(0xffffff,{map:surface(course.surface,course),roughness:.48,metalness:.08}),'road');

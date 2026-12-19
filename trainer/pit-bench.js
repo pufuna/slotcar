@@ -44,8 +44,26 @@ function cuttingMat(options){
   }
  });
 }
-export function bench(o,name,number,color){
- const group=new T.Group(),parts=new Map();
+// Merge by material inside each articulated part. Race scenery stays
+// batched as a whole, including the seven other pilots' workstations.
+export function bench(o,name,number,color,interactive=false){
+ const group=new T.Group(),fixed=new Map();
+ let parts=fixed;
+ function batch(parent){
+  for(const [m,gs] of parts){
+   const mesh=new T.Mesh(mergeGeometries(gs),m);
+   mesh.castShadow=!m.isMeshBasicMaterial;mesh.receiveShadow=true;parent.add(mesh);
+  }
+ }
+ function begin(){if(interactive)parts=new Map()}
+ function end(action,travel=14,hinge=0){
+  if(!interactive)return;
+  const piece=new T.Group();
+  batch(piece);group.add(piece);
+  piece.userData.tool={action,travel,hinge};
+  parts=fixed;
+ }
+
  function finish(color,metalness=0,roughness=.54,map=null){
   return new T.MeshStandardMaterial({color,metalness,roughness,map});
  }
@@ -135,7 +153,7 @@ export function bench(o,name,number,color){
    if(o.lamp===0||o.lamp===2)block(bulb,0,y+pitch*2-6,-183,W-50,5,32);
    for(let i=0;i<7;i++){
     const x=-219+i*73;
-    block(black,x,y+12,-215,64,16,84,3);
+    begin();block(black,x,y+12,-215,64,16,84,3);
     for(const s of [-1,1]){
      const z=-208+s*17;
      tube(i%2?brushed:silver,x,y+36,z,14,42,'x');
@@ -144,6 +162,7 @@ export function bench(o,name,number,color){
     }
     block(i%2?accent:silver,x,y+67,-206,62,7,60,2);
     for(const side of [-1,1])block(brushed,x+side*24,y+80,-206,8,24,44);
+    end('motor');
    }
    continue;
   }
@@ -151,32 +170,51 @@ export function bench(o,name,number,color){
   const dx=(W-32)/count;
   for(let k=0;k<count;k++){
    const x=(k-(count-1)/2)*dx;
+   begin();
    block(o.box===1?paint:j%2?brushed:black,x,y+pitch/2,-253,dx-4,pitch-5,146,3);
    block(trim,x,y+pitch*.63,-174,Math.min(dx*.58,84),7,14,2);
-   if(j===0)tag(x,y+pitch*.28,-179,73,14,k?'МОТОРЫ':'ШАССИ','#d7dde0','#1a2636');
-   else for(const sign of [-1,1])tube(silver,x+sign*(dx/2-11),y+pitch*.52,-179,2,4,'z');
+   const levels=[
+    [['case','ШАССИ'],['motor','МОТОРЫ']],
+    [['tyres','ШИНЫ'],['gear','ШЕСТЕРНИ'],['body','КУЗОВА'],['service','ПРИВОД'],['ride','ХОДОВАЯ']],
+    [['ride','ХОДОВАЯ'],['repair','РЕМОНТ'],['paint','КРАСКИ']],
+    [['service','ПРИВОД'],['inspect','ОСМОТР']],
+    [['wheels','ДИСКИ'],['bench','СТЕНД'],['aero','КРЫЛЬЯ'],['check','КОНТРОЛЬ'],['repair','РЕМОНТ']],
+    [['body','КУЗОВА'],['paint','КРАСКИ'],['ride','ХОДОВАЯ'],['repair','РЕМОНТ'],['inspect','ОСМОТР']],
+    [['case','ШАССИ'],['motor','МОТОРЫ']]
+   ];
+   // A compact box and an open wooden shelf have fewer compartments.
+   const [key,title]=o.box===1&&j===2?[['tyres','ШИНЫ'],['gear','ШЕСТЕРНИ'],['body','КУЗОВА']][k]:levels[j][k];
+   tag(x,y+pitch*.28,-179,Math.min(89,dx-16),Math.min(17,pitch*.3),title,'#d7dde0','#1a2636');
+   if(j)for(const sign of [-1,1])tube(silver,x+sign*(dx/2-11),y+pitch*.52,-179,2,4,'z');
+   end(key,-39);
   }
   if(!count)for(let k=-4;k<=4;k++){
-   tube(k%2?light:gold,k*43,y+23,-215,17,42);tube(black,k*43,y+49,-215,12,12);
+   begin();tube(k%2?light:gold,k*43,y+23,-215,17,42);tube(black,k*43,y+49,-215,12,12);end('paint');
   }
  }
  tag(0,H-9,-146,180,25,number+'   /   '+name);
  block(finish(color),-99,H-9,-146,10,24,2);
  if(o.box!==2)for(const s of [-1,1]){
   const dx=W/2+84,x=s*dx;
-  block(paint,x,H/2,-166,158,H,18,4);
+  begin();block(paint,x,H/2,-166,158,H,18,4);
   block(trim,x+75*s,H/2,-149,6,H,26);
   for(const y of [8,H-8])block(trim,x,y,-149,157,8,26);
+  for(const y of [H*.11,H*.59])block(trim,x,y,-119,154,10,8);
+  end(s<0?'body':'repair',0,s*W/2);
   for(let i=0;i<5;i++){
+   begin();
    const u=x-55+i*27;
    tube(silver,u,H*.58,-135,3,H*.35);
    tube(i%3?accent:black,u,H*.72,-135,10,H*.23);
    tube(black,u,H*.84,-135,11,7);
    tube(silver,u,H*.65,-135,10,3);
-   tube(i%2?light:accent,u,H*.15,-133,11,H*.19);
+   end(s<0?'ride':'repair');
+   begin();
+   const tint=[0xf23421,0x0a8eff,0xffcd11,0x09d6bb,0xb05afb,0xec3586,0x83dc14,0xffffff,0x212431,0xfd6512][(s<0?0:5)+i];
+   tube(finish(tint,.1,.25),u,H*.15,-133,11,H*.19);
    tube(black,u,H*.265,-133,7,H*.05);
+   end('ink-'+tint.toString(16).padStart(6,'0'),10);
   }
-  for(const y of [H*.11,H*.59])block(trim,x,y,-119,154,10,8);
  }
  // Adjustable arm and/or LED strip. The light and its visible diffuser match.
  if(o.lamp===0||o.lamp===2){
@@ -192,12 +230,12 @@ export function bench(o,name,number,color){
   tube(bulb,-290,H-17,-36,58,4);
  }
  if(o.lamp!==3){
-  const lamp=new T.PointLight(bulb.color,.12,.85,2);
+  const lamp=new T.PointLight(bulb.color,.088,.85,2);
   lamp.layers.set(4);lamp.position.set(o.lamp===1?-250:0,H*.8,-32);group.add(lamp);
  }
  // Setup block and adjustable rear axle gauge.
  if(o.plate!==3){
-  block([silver,finish(0x552c24),gold][o.plate],0,11,121,235,14,136,3);
+  block([finish(0x98a4b2,.57,.53),finish(0x552c24),finish(0xc18939,.62,.49)][o.plate],0,11,121,235,14,136,3);
   block(black,80,18.1,121,52,.35,4);
   for(const z of [66,176]){
    block(brushed,-7,18.1,z,187,.36,2);
@@ -227,14 +265,15 @@ export function bench(o,name,number,color){
    line(silver,2,...coil);block(brushed,317,21,128,47,10,38);
   }
   const y=compact?33:41;
-  tube(silver,319,y,126,5,99,'z');tube(silver,319,y,62,1,30,'z',6);
+  begin();tube(silver,319,y,126,5,99,'z');tube(silver,319,y,62,1,30,'z',6);
   tube(accent,319,y,215,compact?9:14,108,'z');
   for(let i=0;i<7;i++)tube(black,319,y,167+i*5,compact?11:16,2,'z');
+  end('repair',11);
   line(black,3,[319,y,265],[326,24,284],[416,6,260],[433,6,101],[423,11,-52],[373,31,-81]);
  }
  if(o.rack!==3)for(let j=0;j<(o.rack===2?2:1);j++){
   const z=-48+j*60;
-  block(trim,-248,10,z,164,11,48,3);
+  begin();block(trim,-248,10,z,164,11,48,3);
   for(let i=0;i<6;i++){
    const x=-311+i*25;
    tube(silver,x,37,z,1.6,52);
@@ -245,26 +284,33 @@ export function bench(o,name,number,color){
     tube(black,x,51,z,4,2);
    }
   }
+  end(o.rack===1||j?'gear':'tyres',10);
  }
  if(o.extras<2){
-  tube(accent,119,13,241,9,83,'x');tube(silver,46,13,241,2.4,64,'x');
+  begin();tube(accent,119,13,241,9,83,'x');tube(silver,46,13,241,2.4,64,'x');
   for(let i=0;i<6;i++)tube(black,84+i*5,13,241,9.3,1.8,'x');
+  end('ride',9);
   if(!o.extras){
+   begin();
    // Pliers, parted jaws, side cutters and spare axles.
    for(const s of [-1,1]){
     line(accent,7,[-376+s*27,9,252],[-376+s*21,9,216],[-376+s*17,9,174]);
     line(silver,5,[-376+s*17,9,174],[-376,9,145],[-376-s*9,9,107]);
-    tube(silver,-200,6,225+s*6,1.6,115,'x');
+
    }
-   tube(brushed,-376,12,145,12,14);
+   tube(brushed,-376,12,145,12,14);end('repair',10);
+   begin();
+   for(const s of [-1,1])tube(silver,-200,6,225+s*6,1.6,115,'x');
+   end('wheels',10);
    for(let i=0;i<3;i++){
     const x=92+i*47;
-    tube(light,x,36,-50,20,64);tube(i%2?accent:black,x,78,-50,14,22);
+    begin();tube(light,x,36,-50,20,64);tube(i%2?accent:black,x,78,-50,14,22);
     tube(i%2?black:accent,x,39,-50,20.2,29);
     tag(x,39,-29,26,10,['OIL','GRIP','FLUX'][i]);
+    end(['service','wheels','motor'][i]);
    }
    // Magnetic tray with brass pinions.
-   tube(brushed,192,9,111,41,9);tube(black,192,14,111,37,2);
+   begin();tube(brushed,192,9,111,41,9);tube(black,192,14,111,37,2);
    for(let i=0;i<8;i++){
     const x=192+22*Math.cos(i*2.4),z=111+22*Math.sin(i*2.4);
     tube(gold,x,20,z,4.6,10);tube(black,x,25,z,2,1);
@@ -273,11 +319,9 @@ export function bench(o,name,number,color){
      block(gold,x+5*Math.sin(a),20,z+5*Math.cos(a),1.6,10,1.5,0,a);
     }
    }
+   end('gear',9);
   }
  }
- for(const [m,gs] of parts){
-  const mesh=new T.Mesh(mergeGeometries(gs),m);
-  mesh.castShadow=!m.isMeshBasicMaterial;mesh.receiveShadow=true;group.add(mesh);
- }
+ batch(group);
  return group;
 }

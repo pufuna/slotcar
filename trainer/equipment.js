@@ -121,7 +121,11 @@ export function equipment(id,s,base){
  const speed=brushless?1:(1+.012*lead-.013*field)*winding/flux/turns;
  const rated=base.topEnd??base;
  const referenceRpm=60*base.hzPerMetre*rated.power/rated.emf;
- const rpm=fixed?falcon.rpm/referenceRpm:brushless?kv*12*.81/referenceRpm:speed;
+ // Estimated loaded fraction of the Kv rating. The 50/45 change in
+ // Production-24 full-throttle pull also scales the reference RPM.
+ // Keep the relative ESC curve and the low-trigger response unchanged.
+ const loaded=id==='prod24'?.90:.81;
+ const rpm=fixed?falcon.rpm/referenceRpm:brushless?kv*12*loaded/referenceRpm:speed;
  const torque=fixed?falcon.torque:brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
  // Shaft length and steel density approximate the increment over 1.5 mm.
  const shaft=armature?s.shaft:undefined;

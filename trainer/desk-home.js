@@ -9,8 +9,10 @@ import {worst} from './damage.js';
 import {maintenanceDue} from './mechanics.js';
 const $=id=>document.getElementById(id);
 const label=id=>classes.find(c=>c.id===id).name;
-const titles={case:'Открыть ящик с моделями',body:'Кузов и цвет',spare:'Взять вторую модель',
- tyres:'Задние шины',service:'Обслужить привод',repair:'Настройка и ремонт'};
+const titles={case:'Ящик с моделями · Выбрать шасси',body:'Кузов и окраска',spare:'Вторая модель · Выбрать раму',
+ tyres:'Заменить шины',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
+ ride:'Настроить ходовую',paint:'Покраска и трафареты',gear:'Трибка и ведомая шестерня',wheels:'Диски и проточка шин',
+ aero:'Настроить крыло',check:'Техосмотр',bench:'Сравнить на стенде',motor:'Настроить мотор'};
 export function workplace(ui){
  let home=false,style=false,page='',bare=false;
  const table=$('desk'),buttons=new Map();
@@ -25,16 +27,14 @@ export function workplace(ui){
    $('caseBar').hidden=!tray;$('bodyBar').hidden=!preview;
    table.dataset.page=page;
    $('practice').lastChild.textContent=ui.resume()?'Продолжить':'Тренировка';
-   $('deskLane').style.setProperty('--lane',entry.color);
-   $('deskLane').lastChild.textContent='Дорожка '+entry.number;
    $('modelCard').querySelector('b').textContent=entry.profile.name;
    $('modelCard').querySelector('span').textContent=kit.frame;
    $('modelCard').style.setProperty('--body',paint.base);
    const car=ui.session();
-   $('deskTyres').title='Клиренс '+car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
-   $('deskTyres').classList.toggle('needs',car.tyres.clearance<.18||!!car.tyres.rub);
-   $('pitService').classList.toggle('needs',!!maintenanceDue(car.mechanics,car.car));
-   $('pitTune').classList.toggle('needs',worst(entry.damage)>0);
+   const needs=worst(entry.damage)>0?'Нужен ремонт':car.tyres.clearance<.18||car.tyres.rub?'Смените резину':
+    maintenanceDue(car.mechanics,car.car)?'Обслужите привод':'';
+   $('benchStatus').textContent=needs||'Клиренс '+car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
+   $('benchStatus').classList.toggle('needs',!!needs);
    for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(id===key));
    if(preview){
     const select=$('shellShape');
@@ -79,7 +79,7 @@ export function workplace(ui){
  }
  function choose(id){
   if(!home)return;
-  ui.pick(id);show();
+  ui.tune('case',id);
  }
  function tool(key){
   if(!home||style)return;
@@ -87,7 +87,12 @@ export function workplace(ui){
   else if(key==='spare')choose(slots[localDesk()[9]]);
   else if(key==='body'&&page==='body')$('bareFrame').click();
   else if(key==='body'||key==='case')show(key);
-  else $({tyres:'deskTyres',service:'pitService',repair:'pitTune'}[key]).click();
+  else if(key==='paint'||key.startsWith('ink-')){
+   show('body');studio(key==='paint'?null:'#'+key.slice(4));
+  }else if(key==='inspect')ui.inspect();
+  else if(key==='tyres')$('wearButton').click();
+  else if(key==='service')ui.service();
+  else ui.tune(key);
  }
  function colour(id,shape){
   const entry=ui.entry(),scheme=liveryFor(entry.profile.id,entry.paint);
@@ -105,22 +110,18 @@ export function workplace(ui){
   b.textContent=label(id);b.onclick=()=>choose(id);b.dataset.take=id;
   $('rackList').append(b);
  }
- for(const id of ['friends','bots','cup','career']){
-  const target=$(id),b=document.createElement('button');
-  b.id='desk-'+id;b.append(target.firstElementChild.cloneNode(true),target.textContent);
-  b.onclick=()=>target.click();$('deskModes').append(b);
- }
- $('deskLane').onclick=()=>$('laneButton').click();
  $('practice').onclick=()=>{leave();$('run').click()};
- $('deskInspect').onclick=()=>ui.inspect();
- $('deskTyres').onclick=()=>$('wearButton').click();
- $('openCase').onclick=()=>show('case');
- $('shell').onclick=()=>show('body');
+ $('toolHints').onclick=()=>{
+  const marked=table.classList.toggle('marked');
+  $('toolHints').setAttribute('aria-pressed',marked);
+ };
+ $('bodyInspect').onclick=ui.inspect;
  $('bareFrame').onclick=()=>{bare=!bare;refresh()};
- $('openStudio').onclick=()=>{
+ $('openStudio').onclick=()=>studio();
+ function studio(ink){
   if(bare){bare=false;refresh()}
   const entry=ui.entry();
-  editCoat(entry.profile,liveryFor(entry.profile.id,entry.paint),ui.pits,colour);
+  editCoat(entry.profile,liveryFor(entry.profile.id,entry.paint),ui.pits,colour,ink);
  };
  $('openMould').onclick=()=>{
   editMould(ui.entry(),ui.pits,code=>{
@@ -139,8 +140,10 @@ export function workplace(ui){
    if(home)refresh();
   }
  });
- return {enter,leave,station,refresh,tool,colour,
-  hint:key=>titles[key]||'Взять '+label(key),get active(){return home},get styling(){return style},
+ return {enter,leave,station,refresh,tool,colour,home:()=>show(),
+  hint:key=>key.startsWith('ink-')?'Примерить краску':key.startsWith('frame-')?
+   'Примерить '+($('frameCards').querySelector('[data-frame="'+key.slice(6)+'"] strong')?.textContent??key.slice(6)):
+   key==='body'&&page==='body'?(bare?'Поставить кузов':'Снять кузов'):titles[key]||'Шасси · '+label(key),get active(){return home},get styling(){return style},
   back:()=>{if(page)show()},
   camera:()=>{if(!page)$('pitHall').ariaPressed==='true'?$('pitHome').click():$('pitHall').click()},
   orbit:(...args)=>ui.pits.orbit(...args)

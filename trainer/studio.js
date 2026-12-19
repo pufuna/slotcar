@@ -3,7 +3,7 @@ import {brush,number,lettering,cleanText,stencils,layerLimit,paintLimit,printSte
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Math.round(v)));
 const hint='Добавьте трафарет и перетащите его по развёртке. Справа модель можно вращать мышью.';
-export function editCoat(profile,scheme,pits,apply){
+export function editCoat(profile,scheme,pits,apply,colour=null){
  const id=profile.id,formula=id==='f132',dialog=$('studio'),map=$('coatMap'),pen=map.getContext('2d');
  const rect=formula?[-50,-32,128,64]:[-85,-75,170,150];
  const [left,top,w,h]=rect,scale=map.width/w;
@@ -14,7 +14,7 @@ export function editCoat(profile,scheme,pits,apply){
  $('coatView').append(view);
  $('coatCar').textContent=profile.name;
  $('coatMapTitle').textContent=formula?'Обтекатель':'Развёртка кузова';
- let art={base:scheme.base,accent:scheme.accent,stock:scheme.stock??true,layers:structuredClone(scheme.layers??[])};
+ let art={base:colour??scheme.base,accent:scheme.accent,stock:scheme.stock??true,layers:structuredClone(scheme.layers??[])};
  let index=art.layers.length-1,painting=false,drag,frame,ink=scheme.accent,weight=26,mirror=false;
  const active=()=>art.layers[index],past=[],future=[];
  const slot=()=>'sketch-'+id+'-'+$('coatSlot').selectedIndex;

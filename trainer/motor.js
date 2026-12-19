@@ -3,14 +3,14 @@ import {factoryRadius,outerRadius} from './wheel-kit.js';
 import {standardModule} from './gearing.js';
 import {drives} from './drive.js';
 // Motor harmonics, brush/gear noise and wheel contact synthesized locally.
-// Brush noise and high frequency gain. Motor and mesh frequencies follow the gearing.
+// Broadband level and high frequency gain. Motor and mesh frequencies follow the gearing.
 // These are listening presets. The reports contain several cars and narration.
 const voices={
  es24:[.70,1.05],es32:[.63,.94],prod24:[.89,.73],
  prod32:[.8,.69],f132:[.82,.83]
 };
 export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup,mid=3.5){
- const [brush,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];
+ const [texture,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];
  const d=drives[id],tooth=setup?.pinion??d.pinion;
  const pitch=d.hzPerMetre*(factoryRadius(id)/outerRadius(id,setup?.clearance))*(setup?setup.spur/tooth/d.ratio:1);
  const {p,yaw}=pose;
@@ -20,7 +20,7 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
  const brushless=setup?.drive==='bldc';
  const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
- return {base,tooth,module:setup?.module??standardModule(id),brushless,brush:brushless?0:brush,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
+ return {base,tooth,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -35,21 +35,21 @@ export function rivalSound(r,listener){
  return {...tone,speed,electrical,meshHz:tone.base*tone.tooth,
   powered:!r.loose&&speed>0&&r.wheelSpeed>0,slip:Math.min(1,Math.abs(r.drift)*6+.5*Math.abs(r.wheelSpeed-speed)+(r.loose?.6:0))};
 }
-// A six-pole bell and a three-segment commutator have the same event
-// rate. Separate the sources, not just their pitch. Use broad bands for
-// sliding brushes and the bell, and fade harmonics before Nyquist.
+// Listening profiles selected from the 0.27 A/B comparison. Use the
+// smoother voice for brushed motors and the textured voice for BLDC.
+// Electrical rate still follows the physical drive, regardless of timbre.
 export function spectrum(a,rate=44100){
- const f=a.base,e=f*a.events,g=f*a.tooth,bl=a.brushless;
+ const f=a.base,e=f*a.events,g=f*a.tooth,smooth=!a.brushless;
  const rolloff=(hz,knee)=>Math.min(1,Math.max(0,(Math.min(11000,.45*rate)-hz)/1900))/(1+(hz/knee)**2);
  const load=a.load*a.brightness;
  return {
-  shaft:(bl?.021:.029)*a.load*rolloff(f,2600),
-  brush:.218*a.brush*(.32+.68*a.load),
-  pulse:(bl?.032:.019)*load*rolloff(e,bl?4650:3500),
-  harmonic:(bl?.007:.014)*load*rolloff(2*e,3900),
-  casing:(bl?.243:.19)*load,
-  bell:bl?.14*load*rolloff(e,7000):0,
-  resonance:bl?650+1.25*f:1780+1.6*f,
+  shaft:(smooth?.021:.029)*a.load*rolloff(f,2600),
+  rasp:smooth?0:.218*a.texture*(.32+.68*a.load),
+  pulse:(smooth?.032:.019)*load*rolloff(e,smooth?4650:3500),
+  harmonic:(smooth?.007:.014)*load*rolloff(2*e,3900),
+  casing:(smooth?.243:.19)*load,
+  ring:smooth?.14*load*rolloff(e,7000):0,
+  resonance:smooth?650+1.25*f:1780+1.6*f,
   mesh:.245*load*rolloff(g,6800)*Math.sqrt(a.module/.4)
  };
 }
@@ -90,16 +90,16 @@ export function audioGraph(c){
   const gearNoise=voice('bandpass',4,target,texture);
   return (a,gain,t,phase)=>{
    const s=spectrum(a,c.sampleRate);
-   const flutter=a.brushless?.0009:.0042;
+   const flutter=a.brushless?.0042:.0009;
    const f=a.base*(1+flutter*(Math.sin(91*t+phase)+.53*Math.sin(159*t+phase)));
    const tone=gain*(rival?.34:1),body=gain*(rival?.62:1);
    rotor(f,tone*s.shaft,t);
    pulse(f*a.events,tone*s.pulse,t);
    harmonic(2*f*a.events,tone*s.harmonic,t);
-   // Loaded brush friction is part of the motor, never the road bus.
-   contacts(960+2.35*f,body*s.brush,t);
+   // Keep the motor texture separate from noise at the tyres.
+   contacts(960+2.35*f,body*s.rasp,t);
    caseNoise(s.resonance,body*s.casing,t);
-   bell(125+f*a.events,body*s.bell,t);
+   bell(125+f*a.events,body*s.ring,t);
    gearNoise(a.tooth*f,body*s.mesh,t);
   };
  }

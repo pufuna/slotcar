@@ -126,6 +126,10 @@ export function fitMounts(car,id,setup){
   for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+d.body*1.6;
   brush.position.y=height+d.brush*.6;
  };
+ const heights=body.map(m=>m.position.y);
+ car.liftCover=mm=>{
+  for(let i=0;i<body.length;i++)body[i].position.y=heights[i]+mm/(1000*drives[id].scale);
+ };
  car.showChassis=visible=>{
   car.getObjectByName('frame-contact').visible=visible;
   car.getObjectByName('shadow').visible=!visible;

@@ -1392,9 +1392,11 @@ test('All halls have a wall monitor and drawing it does not advance physics',()=
  assert.equal(local.clock,.085);
 });
 
-test('Production-24 gains about 10% at full throttle on each long straight',()=>{
- const car=raceProfile('prod24');
- const original={...car,topEnd:undefined,power:36.4,emf:2.58};
+test('Production-24 gains speed over 0.27 on all 40 long straights with the stock 9/35 pair',()=>{
+ const car=tunedProfile('prod24');
+ const original={...car,topEnd:{from:.7,power:45,emf:2.92}};
+ const electric=tunedProfile('prod24',null,{frame:'c95',drive:'bldc'});
+ const previousElectric={...electric,topEnd:{...electric.topEnd,power:electric.topEnd.power*.9}};
  // The Ufa back straight starts at a different distance on each lane.
  // Scan across the timing line so we also find the full pilot straights.
  for(const {id} of venues){
@@ -1421,8 +1423,12 @@ test('Production-24 gains about 10% at full throttle on each long straight',()=>
     }
     assert.fail(id+' did not complete straight');
    }
+   const forecast=straightForecast(car,course,i);
+   assert.ok(Math.abs(forecast.speed-3.6*exitSpeed(car))<.001);
    const ratio=exitSpeed(car)/exitSpeed(original);
-   assert.ok(ratio>1.09&&ratio<1.11,id+' '+i+' '+ratio);
+   assert.ok(ratio>1.08&&ratio<1.11,id+' '+i+' '+ratio);
+   const other=exitSpeed(electric)/exitSpeed(previousElectric);
+   assert.ok(other>1.06&&other<1.11,id+' BLDC '+i+' '+other);
   }
  }
 });
@@ -1789,7 +1795,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-35-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-36-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1809,7 +1815,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-35',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-36',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2255,8 +2261,8 @@ test('A hard solo rail strike persists after pickup, without a second car or tim
  assert.deepEqual(s.damage,d);
 });
 
-import {frameList,bldc} from './equipment.js';
-import {bench} from './bench.js';
+import {frameList,frameDrive,bldc} from './equipment.js';
+import {bench,straightForecast} from './bench.js';
 import {StagedThrottle} from './stages.js';
 import {freeLanes,pickLane} from './competition.js';
 import {compareRU,requestPit,ruTable} from './ru-race.js';
@@ -3620,7 +3626,7 @@ test('The guide cannot clear a blocked slot at a tight apex just because the imp
  }
 });
 
-test('SC35 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC36 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3881,7 +3887,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC35 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC36 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -4003,7 +4009,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC35 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC36 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -4043,7 +4049,7 @@ test('The F1 plan view preserves a millimetre between the flag and the grid at e
   assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
  }
 });
-test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC35',()=>{
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC36',()=>{
  const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
  const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
  const full=catalogue(id,closed.setup);
@@ -4576,21 +4582,22 @@ test('Brushed commutation and a six-pole bell sound distinct even at an identica
    const rival=rivalSound(r,p);
    assert.equal(a.brushless,drive==='bldc');
    assert.equal(a.brushless,rival.brushless);
-   assert.equal(a.brushless,a.brush===0);
+   assert.ok(a.texture>0);
    const s=spectrum(a);
    assert.deepEqual(spectrum(rival),s);
    assert.ok(s.pulse>spectrum({...a,load:.22}).pulse);
    for(const rate of [22050,44100,48000]){
     const redline=spectrum({...a,base:4100},rate);
-    assert.equal(redline.pulse+redline.mesh+redline.harmonic+redline.bell,0);
+    assert.equal(redline.pulse+redline.mesh+redline.harmonic+redline.ring,0);
    }
    return [a,s];
   });
   const [[dc,d],[bl,b]]=samples;
   assert.equal(dc.base,bl.base);
   if(id!=='prod32')assert.equal(dc.events,bl.events);
-  assert.ok(d.brush>0&&b.brush===0&&d.bell===0&&b.bell>0);
-  assert.notEqual(d.resonance,b.resonance);
+  assert.ok(b.rasp>0&&d.rasp===0&&b.ring===0&&d.ring>0);
+  assert.equal(d.resonance,650+1.25*dc.base);
+  assert.equal(b.resonance,1780+1.6*bl.base);
   assert.equal(d.mesh,b.mesh);
  }
 });
@@ -4754,5 +4761,86 @@ test('The 72 pitch cone tapers toward the hub. Its wide side sets tyre clearance
    pair.dispose();
   }
   assert.equal(new Set(motors).size,4);
+ }finally{delete globalThis.document}
+});
+
+import {frameOptions} from './workshop.js';
+import {targets as benchTargets} from './bench-targets.js';
+import {tray} from './drawer.js';
+
+test('Rail paint stays distinct from the collision boundary in every hall and on custom tracks',()=>{
+ const expected={ufa:0x171b22,orsk:0x115fc4,anaconda:0x243b62,kuznetsk:0x64b22d,umelets:0xb8a684};
+ function check(c,color){
+  assert.equal(c.railColor,color);
+  assert.ok(c.rail>0&&c.rail<1);
+  const root=new Group();hall(root,()=>{},c);
+  const rails=root.children.filter(n=>n.material?.color.getHex()===color);
+  assert.ok(rails.length>=4,c.id);
+  if(c.id==='orsk'){
+   const positions=rails.find(n=>!n.geometry.index).geometry.getAttribute('position');
+   for(const x of [-5.55,3.94]){
+    let count=0;
+    for(let i=0;i<positions.count;i++){
+     if(Math.abs(positions.getX(i)-x)<.17&&Math.abs(positions.getZ(i)-c.station-.11)<.17&&
+       Math.abs(positions.getY(i)+.275)<.025)count++;
+    }
+    assert.ok(count>=40,'blue stool at '+x);
+   }
+  }
+ }
+ for(const [id,color] of Object.entries(expected))check(circuit(id),color);
+ const v=saveTrack(template(1),layoutStorage());
+ try{check(circuit(v.id),0x163746)}finally{forgetLayout(v.id)}
+});
+test('Drawer previews preserve each compatible setup without touching the model on the bench',()=>{
+ let total=0;
+ for(const id of slots){
+  const original=tunedProfile(id,'colour',{module:.35,clearance:.6,ballast:2});
+  const before=JSON.stringify(original);
+  const candidates=frameOptions(original);
+  assert.equal(JSON.stringify(original),before);
+  assert.deepEqual(candidates.map(p=>p.setup.frame),frameList(id).map(f=>f[0]));
+  for(const p of candidates){
+   assert.equal(p.setup.drive,frameDrive(id,p.setup.frame)??original.setup.drive);
+   assert.equal(p.setup.ballast,2);assert.equal(p.setup.clearance,.6);
+   assert.equal(p.tyres,original.tyres);
+   total++;
+  }
+ }
+ assert.equal(total,16);
+});
+test('Opening bench drawers preserves pointer bounds and moving individual parts resets cleanly',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const data of presets){
+   const o=checkDesk(data),main=new Group(),spare=new Group();
+   const root={bench:workbench(o,'Пилот',2,'blue',true),main,spare};
+   const actions=benchTargets(root,null,o);
+   for(const key of ['case','motor','gear','tyres','body','repair','inspect'])assert.ok(actions.items.some(a=>a.action===key),o.box+' '+key);
+   const drawer=actions.items.find(a=>a.action==='case');
+   const ray=new Ray(drawer.pos.clone().add(new Vector3(0,0,500)),new Vector3(0,0,-1));
+   assert.equal(actions.pick(ray)===drawer,true);
+   actions.step(drawer,160);assert.ok(drawer.mesh.position.z>30);
+   assert.equal(actions.pick(ray)===drawer,true);
+   actions.reset();assert.equal(drawer.mesh.position.z,0);
+   const bottle=actions.items.find(a=>a.action.startsWith('ink-'));
+   if(o.box!==2){
+    actions.step(bottle,200);assert.ok(bottle.mesh.position.y>0);
+    actions.reset();assert.equal(bottle.mesh.position.y,0);
+   }
+  }
+  const opts=frameOptions(tunedProfile('prod24'));
+  const box=tray(opts,'frame-c26',()=>Object.assign(new Group(),{showChassis(){}}),true);
+  const actions=benchTargets(null,box,null);
+  for(const [i,p] of opts.entries()){
+   const ray=new Ray(new Vector3((i-1.5)*88,500,40),new Vector3(0,-1,0));
+   assert.equal(actions.pick(ray).action,'frame-'+p.setup.frame);
+  }
+  const car=buildModel('es32');
+  const coat=car.getObjectByName('sill-pins');
+  assert.ok(coat);
+  const y=coat.position.y;
+  car.liftCover(12);assert.ok(coat.position.y>y);car.liftCover(0);assert.equal(coat.position.y,y);
  }finally{delete globalThis.document}
 });

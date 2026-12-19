@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slotcar Training · Три варианта интерфейса</title>
+<style>
+/*fonts*/
+*{box-sizing:border-box}body{margin:0;color:#ebeff6;background:#090a0d;font:600 14px Manrope,Arial,sans-serif}
+body,main{display:flex;flex-direction:column;align-items:center}body{height:100dvh}
+nav,footer{width:100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;padding:13px 10px}
+nav{background:#121419;border-bottom:1px solid #252b35}footer{color:#acb3c2;font-size:12px;padding:9px}
+button,select{font:inherit;color:#d4d7e1;background:#242833;border-radius:7px;cursor:pointer;padding:9px 14px;border:1px solid transparent;min-height:39px}
+select{max-width:245px}button:hover,select:hover{border-color:#9babb0}button[aria-pressed=true]{color:white;border-color:var(--primary);background:#333845}
+button:focus-visible,select:focus-visible{outline:2px solid #72dfd1}button>i{background:var(--primary);display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+main{width:100%;flex:1;min-height:0;justify-content:center;background:#090a0d;position:relative;overflow:hidden}
+main svg{width:100%;height:100%;max-height:100%;user-select:none;display:block}
+text{font-family:Manrope,Arial,sans-serif}
+.hit{cursor:pointer;fill:white;fill-opacity:0;stroke-width:3;stroke-opacity:0}
+.hit:hover,.hit:focus-visible,.tips .hit{fill-opacity:.09;stroke-opacity:.9;outline:none}
+.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;align-content:center}
+figure{margin:0;min-width:0}figcaption{text-align:center;font-size:16px;margin:12px 0}
+.compare svg{height:auto;aspect-ratio:1.6}
+@media (max-aspect-ratio:1/1){.compare{display:flex;justify-content:flex-start;overflow:auto}.compare figure{width:100%}}
+@media(max-width:850px){nav{padding:6px;gap:4px}button,select{font-size:12px;padding:5px 8px;min-height:33px}footer{font-size:10px;text-align:center}button>i{margin-right:4px}}
+</style>
+<nav aria-label="Сравнить макеты">
+<button id="prev" title="Предыдущий экран">←</button><select id="picker" aria-label="Выбрать экран"></select><button id="next" title="Следующий экран">→</button>
+<button id="all">Все три</button><button id="tips">Подсветить кнопки</button><button id="size">На весь экран</button>
+</nav>
+<main id="stage"></main>
+<footer>Макет  ·  кнопки меняют экраны, значения для примера  ·  1, 2, 3 — стиль  ·  ← → экраны  ·  Esc — назад  ·  F — на весь экран</footer>
+<script>
+const {screens,themes,actions,pages,images}=/*bundle*/;
+const $=id=>document.getElementById(id);
+let theme=0,key='home',compare=false,trail=[];
+const n=(name,attrs,parent)=>{
+ const node=document.createElementNS('http://www.w3.org/2000/svg',name);
+ for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+ parent.append(node);return node;
+};
+function draw(index,root){
+ const screen=screens.find(s=>s.theme===index&&s.key===key);
+ const svg=n('svg',{viewBox:'0 0 1440 900','aria-label':themes[index].name+' · '+actions[key]},root);
+ for(const l of screen.layers){
+  const {x,y,w:width,h:height,fill}=l;
+  if(l.type==='rect')n('rect',{x,y,width,height,fill,rx:l.r,opacity:l.opacity},svg);
+  if(l.type==='pic')n('image',{x,y,width,height,href:'data:image/jpeg;base64,'+images[l.src],preserveAspectRatio:'xMidYMid slice'},svg);
+  if(l.type==='icon')n('path',{d:l.d,fill:'none',stroke:fill,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round',transform:'translate('+x+' '+y+') scale('+l.size/24+')'},svg);
+  if(l.type==='text')n('text',{x,y:y+l.size*.36,'text-anchor':l.anchor,'font-weight':l.weight,'font-size':l.size,fill},svg).textContent=l.str;
+ }
+ for(const h of screen.hot){
+  const zone=n('rect',{x:h.x,y:h.y,width:h.w,height:h.h,rx:themes[index].r,class:'hit',stroke:themes[index].accent,tabindex:0,role:'button','aria-label':h.name,'data-go':h.go},svg);
+  n('title',{},zone).textContent=h.name;
+  zone.onclick=()=>openPage(h.go);
+  zone.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();openPage(h.go)}};
+ }
+}
+const buttons=themes.map((t,i)=>{
+ const b=document.createElement('button');b.style.setProperty('--primary',t.accent);
+ b.append(document.createElement('i'),(i+1)+'  '+t.name);b.onclick=()=>choose(i);
+ $('all').before(b);return b;
+});
+pages.forEach((v,i)=>$('picker').add(new Option(String(i+1).padStart(2,'0')+'   '+actions[v],v)));
+function render(){
+ $('picker').value=key;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',!compare&&theme===i));
+ $('all').setAttribute('aria-pressed',compare);
+ const stage=$('stage');stage.replaceChildren();stage.classList.toggle('compare',compare);
+ if(compare)themes.forEach((t,i)=>{
+  const el=document.createElement('figure'),caption=document.createElement('figcaption');
+  caption.textContent=(i+1)+'    '+t.name;el.append(caption);stage.append(el);draw(i,el);
+ });else draw(theme,stage);
+}
+function choose(i){theme=i;compare=false;render()}
+function openPage(id){if(id!==key)trail.push(key);key=id;render()}
+function step(by){openPage(pages[(pages.indexOf(key)+by+pages.length)%pages.length])}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('picker').onchange=e=>openPage(e.target.value);
+$('all').onclick=()=>{compare=!compare;render()};
+$('tips').onclick=()=>{$('tips').setAttribute('aria-pressed',$('stage').classList.toggle('tips'))};
+$('size').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen();
+window.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT'&&['ArrowUp','ArrowDown'].includes(e.key))return;
+ if(['1','2','3'].includes(e.key))choose(Number(e.key)-1);
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+ if(e.key==='Escape'){key=trail.pop()||'home';render()}
+ if(e.code==='KeyF')$('size').click();
+};
+render();
+</script></html>

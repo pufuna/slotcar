@@ -1,7 +1,8 @@
 import {rowPosition,roomYaw,hallView} from './hall-plan.js';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {tray,pickTool,slots as models} from './drawer.js';
+import {targets,pointers} from './bench-targets.js';
+import {tray,slots as models} from './drawer.js';
 import {bench} from './pit-bench.js';
 import {buildModel,liveries,previewCoat} from './model.js';
 import {checkDesk} from './pit-parts.js';
@@ -44,7 +45,7 @@ function updateSeat(root,entry,display){
   return root[key];
  }
  const {extra,body,paint:second,...items}=o;
- part('bench',[items,name,number,color],()=>bench(o,name,number,color));
+ part('bench',[items,name,number,color,!!entry.desk],()=>bench(o,name,number,color,entry.desk));
  if(display){
   const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint));
   main.position.set(0,o.plate===3?4:18.5,121);
@@ -67,7 +68,8 @@ export function pitScene(canvas,world){
  const env=pmrem.fromScene(sample,.025);
  sample.dispose();pmrem.dispose();
  const seats=new Map(),target=new T.Vector3();
- let drawer,tools,editing=false;
+ let drawer,tools,editing=false,task;
+ const points=pointers(canvas,world,invalidate);
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  function draw(){
   frame=null;
@@ -85,18 +87,24 @@ export function pitScene(canvas,world){
    target.set(view.x,view.y,view.z).applyQuaternion(row.quaternion);
   }else{
    camera.fov=seated?55:36;
-   const k=drawer?Math.max(.53,.82/camera.aspect):detail?Math.max(.345,.49/camera.aspect):
+   const k=drawer?Math.max(.565,.82/camera.aspect):task?
+    (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
+    detail?Math.max(.345,.49/camera.aspect):
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
    distance=zoom*k;
    if(tools&&seated)camera.setViewOffset(w,h,-Math.round(w*.052),0,w,h);
    else camera.clearViewOffset();
    const height=drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
-   target.set(x,height,drawer ? .042 : detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
+   const rear=task==='gear'||task==='wheels'||task==='motor';
+   target.set(x+(rear?task==='motor'?-.029:-.048:0),height,drawer ? .042 : task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
   camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
   camera.near=detail ? .002 : .014;
   if(camera.position.y<2.63)camera.layers.enable(1);else camera.layers.disable(1);
   camera.lookAt(target);camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  row.updateMatrixWorld();
+  points.tick(row.matrixWorld,camera,w,h);
   // Copy the same renderer, track, light maps, rubber and timing display.
   world.render(camera,venue);
   const source=renderer.domElement;
@@ -111,7 +119,7 @@ export function pitScene(canvas,world){
   if(!tools||!count||editing)return;
   const rect=canvas.getBoundingClientRect();
   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
-  return pickTool(picker.ray.applyMatrix4(inverse.copy(row.matrixWorld).invert()),tools,!!drawer);
+  return points.hit(picker.ray.applyMatrix4(inverse.copy(row.matrixWorld).invert()));
  }
  canvas.onpointerdown=e=>{
   if(e.button)return;
@@ -120,34 +128,41 @@ export function pitScene(canvas,world){
  };
  canvas.onpointerup=e=>{
   if(drag&&!drag.moved){
-   const item=hit(e);if(item)world.tool(item);
+   const item=hit(e);points.clear();if(item)world.tool(item.action);
   }
   drag=null;
  };
  canvas.onlostpointercapture=()=>drag=null;
+ canvas.onpointerleave=canvas.onpointercancel=points.clear;
  canvas.onpointermove=e=>{
   if(!drag){
    const item=hit(e);
    canvas.style.cursor=item?'pointer':'grab';
-   canvas.title=item?world.hint(item):'Повернуть мышью · Приблизить колёсиком';
+   points.hover(item,e.offsetX,e.offsetY);
    return;
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
-  drag.moved=true;
+  points.clear();drag.moved=true;
   const limit=detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
   angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : .17,1.54);invalidate();
  };
  canvas.onwheel=e=>{
-  e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.53,1.48);invalidate();
+  points.clear();e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.53,1.48);invalidate();
  };
  function arrange(entries,course,display){
    venue=course;
    const desk=display&&entries[0].desk?entries[0]:null;
-   tools=desk?checkDesk(desk.data):null;
-   if(drawer&&!desk?.tray){release(drawer);drawer=null}
-   if(desk?.tray&&!drawer){
-    drawer=tray(models.map(world.profile),desk.profile.id,profile=>car(profile,undefined,true));
+   points.set(null);
+   task=desk?.task;
+   tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
+   const frames=desk?.variants;
+   const items=desk?.tray?(frames??models.map(world.profile)):null;
+   const signature=items&&JSON.stringify([desk.profile.id,desk.profile.setup,items.map(p=>p.setup)]);
+   if(drawer&&drawer.signature!==signature){release(drawer);drawer=null}
+   if(items&&!drawer){
+    drawer=tray(items,frames?'frame-'+desk.profile.setup.frame:desk.profile.id,profile=>car(profile,undefined,true),!!frames);
+    drawer.signature=signature;
     drawer.position.set(0,125,42);
     drawer.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.envMap=env.texture});
     row.add(drawer);
@@ -170,6 +185,7 @@ export function pitScene(canvas,world){
      }
     });
    }
+   if(tools)points.set(targets(seats.get(desk.lane),drawer,tools));
    renderer.shadowMap.needsUpdate=true;
  }
  return {
@@ -185,7 +201,7 @@ export function pitScene(canvas,world){
    };
   },
   orbit(x,y,scale,step){
-   const edge=detail?1.12:wide ? .66 : .45;
+   points.clear();const edge=detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
    angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : .17,1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
@@ -202,8 +218,8 @@ export function pitScene(canvas,world){
     zoom=1;
     if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
     else{
-     angle=drawer ? 1.16 : detail ? .47 : count===1 ? .35 : .49;
-     yaw=drawer ? 0 : detail ? .48 : count===1 ? -.22 : 0;
+     angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;
+     yaw=drawer ? 0 : task ? (task==='gear'?-.45:task==='wheels'?-.24:.27) : detail ? .48 : count===1 ? -.22 : 0;
     }
    }
    invalidate();

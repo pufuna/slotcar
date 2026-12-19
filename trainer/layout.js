@@ -110,7 +110,7 @@ export function design(data){
  }
  return {id:identity(plan),plan,points,spans,reverse:plan.reverse,stationX:pilot,
   name:plan.name,city:'Своя',address:spans.length?'Мост':'Один уровень',
-  wall:0x345268,rail:0x163746,surface:'#b7b6ac',floor:'#526579',sign:plan.name,
+  wall:0x345268,railColor:0x163746,surface:'#b7b6ac',floor:'#526579',sign:plan.name,
   // A pair of eased 3.2 m ramps adds about 20 mm to planar length.
   length:Math.round((total+(spans.length ? .020 : 0))*100)/100};
 }

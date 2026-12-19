@@ -85,12 +85,12 @@ function umeletsLoop(){
 }
 export const venues=[
  {id:'ufa',city:'Уфа',name:'Станция юных техников',length:36.5,address:'Бакалинская, 64',
-  wall:0x809dc5,rail:0x171b22,surface:'#b8b8b9',floor:'#c2beb6',sign:'СТАНЦИЯ ЮНЫХ ТЕХНИКОВ'},
+  wall:0x809dc5,railColor:0x171b22,surface:'#b8b8b9',floor:'#c2beb6',sign:'СТАНЦИЯ ЮНЫХ ТЕХНИКОВ'},
  {id:'orsk',reverse:true,city:'Орск',name:'Дворец пионеров',length:49.9,address:'Кубок России · 2012',
   // Estimated from the club and Cup pictures. Share the clearance
   // between the upper run and the shallow dip underneath it.
   spans:[[4.85,10.55,13.4,19.1,.125],[20.1,24.65,27.5,32.45,-.085]],
-  rail:0x115fc4,surface:'#bbb8af',wall:0x547e69,floor:'#69381d',sign:'КУБОК РОССИИ',
+  railColor:0x115fc4,surface:'#bbb8af',wall:0x547e69,floor:'#69381d',sign:'КУБОК РОССИИ',
   // 2012 Cup. The return under the bridge leaves the outer bulb on
   // a shallow diagonal. The opposite end flares out by the windows.
   // The start/finish is near the hairpin, independently of the driver bank.
@@ -103,7 +103,7 @@ export const venues=[
    ...arc(-4.28,-.5304,.86,0,Math.PI),
    ...arc(-5.965,-1.18,.825,0,-Math.PI),...orskReturn()]},
  {id:'anaconda',reverse:true,city:'Санкт-Петербург',name:'Анаконда',length:57,address:'Китеж плюс',
-  rail:0x243b62,surface:'#a7a5a1',wall:0x28588b,floor:'#144e93',sign:'АНАКОНДА',
+  railColor:0x243b62,surface:'#a7a5a1',wall:0x28588b,floor:'#144e93',sign:'АНАКОНДА',
   // View from the gym entrance: the pilot straight is on the right.
   // Two lobes near the entrance, diagonal bend at the far end, then
   // the transverse S on the bridge over the inner return.
@@ -116,7 +116,7 @@ export const venues=[
    [-5.46,1.4,1.03],[-7.74,1.13,.85],[-7.74,3.06,.94],
    [-6.25,3.06,.85],[-5.36,2.75,.95],[-4.19,3.06,1.26]]},
  {id:'kuznetsk',reverse:true,city:'Кузнецк',name:'Центр детского творчества',length:42.5,address:'Белинского, 11',
-  rail:0x64b22d,surface:'#9f9e9d',wall:0xe9ded0,floor:'#ac8250',sign:'ЦЕНТР ДЕТСКОГО ТВОРЧЕСТВА',
+  railColor:0x64b22d,surface:'#9f9e9d',wall:0xe9ded0,floor:'#ac8250',sign:'ЦЕНТР ДЕТСКОГО ТВОРЧЕСТВА',
   // The straight along the windows ends in an S into the large hairpin.
   // The lower run from the columns stays straight all the way under
   // the bridge. The upper span bends towards the pilot straight.
@@ -127,7 +127,7 @@ export const venues=[
    [-3.61,-2.7,1.08],[-2.8,-1.01,1.07],[-3.72,.59,.95],
    [-5.76,.59,.81],[-5.76,2.21,.81]]},
  {id:'umelets',reverse:true,city:'Уфа',name:'Умелец',length:42.49,address:'Тухвата Янаби, 53',
-  rail:0xb8a684,surface:'#ede3c1',wall:0xa37e60,floor:'#854d32',sign:'ЦДТ «УМЕЛЕЦ»',
+  railColor:0xb8a684,surface:'#ede3c1',wall:0xa37e60,floor:'#854d32',sign:'ЦДТ «УМЕЛЕЦ»',
   // The lower return continues under the central loop to a broad
   // semicircle. The gallery end folds back into a short S.
   stationX:-.9,timingPoint:[-5.20,-.96],points:[[-2.15,2.32],...umeletsHairpin(),

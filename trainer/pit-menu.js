@@ -11,7 +11,7 @@ function button(text,action){
  const el=document.createElement('button');el.textContent=text;el.onclick=action;return el;
 }
 export function pitMenu(world){
- let venue,wide=false,racing=false;
+ let venue,wide=false,racing=false,trial;
  let scene,members=[],own,focus=null,close=false,onchange,variant=+localStorage.getItem('pit-variant')||0;
  if(!Number.isInteger(variant)||!presets[variant])variant=0;
  const view=$('pitView'),box=$('pitFields');
@@ -70,7 +70,26 @@ export function pitMenu(world){
   selects[10].lastChild.disabled=me.data[9]===5;
   selects[6].lastChild.disabled=me.data[5]===3;
   scene??=pitScene($('pitCanvas'),world);
-  scene.set(members,focus,close,wide,reset,venue);
+  if(!trial)scene.set(members,focus,close,wide,reset,venue);
+ }
+ // A temporary view reuses the workbench, even in a friend's room.
+ // Keep incoming seat updates separate from the uncommitted parts.
+ function restore(){
+  if(!trial)return;
+  trial=null;
+  (members.length>1||onchange?$('pitDock'):$('deskStage')).append(view);
+  if(members.length)update(true);
+  else park();
+ }
+ function fit(profile,task,variants,damage,force=false,wear=0){
+  const next=members.find(p=>p.lane===own)??world.entry();
+  const entry={...next,profile,desk:true,task,variants,tray:!!variants,damage,
+   bare:task!=='aero',wear,paint:world.paint(profile.id)};
+  $('fitView').append(view);
+  const reset=force||trial!==task;
+  trial=task;
+  scene??=pitScene($('pitCanvas'),world);
+  scene.set([entry],entry.lane,!variants,false,reset,venue??world.course());
  }
  function park(){
   if(!racing&&!members.length){
@@ -79,6 +98,7 @@ export function pitMenu(world){
   }
  }
  function hide(start=false){
+  restore();
   if(!members.length&&!racing)return;
   racing=start;
   if(start)scene.park(members,venue);
@@ -87,12 +107,12 @@ export function pitMenu(world){
   $('pitDock').hidden=true;$('deskStage').append(view);
  }
  return {
-  hide,park,studio:id=>scene.studio(id),
+  hide,park,fit,restore,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   atTable(entry,style,reset=false){
    const dest=$(entry.fitting?'formView':style?'stationPage':'deskStage');
    const entering=view.parentNode!==dest;
-   if(entering)dest.append(view);
+   if(entering&&!trial)dest.append(view);
    venue=world.course();members=[entry];own=entry.lane;onchange=null;
    if(entering||reset||focus!==null&&focus!==own){
     focus=own;wide=false;close=!!entry.preview;
@@ -107,7 +127,7 @@ export function pitMenu(world){
    const entering=!members.length||own!==lane||view.parentNode!==$('pitDock');
    own=lane;members=list;onchange=notify;
    const dest=$('pitDock');
-   if(view.parentNode!==dest)dest.append(view);
+   if(!trial&&view.parentNode!==dest)dest.append(view);
    dest.hidden=false;
 
    $('pitTitle').textContent='Рабочие места';

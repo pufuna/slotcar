@@ -9,7 +9,7 @@
 <div class="brand"><svg viewBox="0 0 42 32"><path fill="currentColor" d="M0 30 13 2h7L7 30zm11 0L24 2h7L18 30zm11 0L35 2h7L29 30z"/></svg>SLOT<span>CAR</span></div>
 <div class="divider"></div>
 <button id="location" title="Выбрать трассу"><span><b id="venueName"></b><small id="venueDetails"></small></span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button>
-<span id="deskTitle">Рабочее место</span><nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="mobileView" aria-label="За моделью или с кузова" title="За моделью / с кузова · C"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg></button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></nav>
+<span id="deskTitle">Рабочее место</span><nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="mobileView" aria-label="За моделью или с кузова" title="За моделью / с кузова · C"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg></button><button id="inspect" title="Осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></nav>
 <button id="pad" title="Настройки управления"><svg viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 5 5 11 0 4-3 5-7 0H9c-4 5-7 4-7 0C3 10 4 5 7 5ZM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg><span>Пульт</span></button>
 <button id="display" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-5 0h10M6 14l4-4 3 3 4-5 2 3"/></svg><span>Настройки</span></button>
 <button id="updates" title="Проверить обновления" aria-label="Обновления"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg><span>Обновления</span></button>
@@ -33,43 +33,39 @@
  <div id="deskModes">
   <small>Режим заезда</small>
   <button id="practice"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg><span>Тренировка</span></button>
-  <button id="deskLane"><i></i><span></span></button>
+  <button id="laneButton"><i></i><span>Дорожка 5</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button>
+  <button id="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/></svg>С друзьями</button>
+  <button id="bots"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h2v20H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/></svg>Гонка с ботами</button>
+  <button id="cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>Соревнования</button>
+  <button id="career"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V4h7l4 4h7v10h-8l-4-4H3m0-4h7l4 4h7"/></svg>Карьера</button>
  </div>
  <div id="deskBar">
   <div id="modelCard"><small>На стапеле</small><b></b><span></span></div>
-  <button id="openCase"><svg viewBox="0 0 24 24"><path d="M2 7h20v14H2zM8 7V3h8v4M2 13h20m-16-2v4m12-4v4"/></svg>Ящик с моделями</button>
-  <button id="shell">Кузов и цвет</button>
-  <button id="pitTune">Настройка и ремонт</button>
-  <button id="deskTyres">Шины</button>
-  <button id="pitService">Привод</button>
-  <button id="deskInspect">Осмотр</button>
+  <span id="benchStatus"></span>
+  <span class="deskHelp">Наведите на предмет и нажмите, чтобы взять</span>
+  <button id="toolHints" aria-pressed="false" title="Показать точки взаимодействия">Подсказки</button>
  </div>
  <div id="caseBar" hidden>
-  <button class="toDesk">← На стол</button><div id="rackList"></div>
+  <button class="toDesk">← На стол</button><span>Выберите класс</span><div id="rackList"></div>
  </div>
  <div id="bodyBar" hidden>
   <button class="toDesk">← На стол</button>
   <select id="shellShape" aria-label="Кузов"></select>
   <button id="openMould" title="Примерка кузова, импорт OBJ и FBX">Форма</button>
-  <button id="bareFrame"></button>
+  <button id="bareFrame"></button><button id="bodyInspect">Осмотр</button>
   <div id="colourPick"></div>
   <button id="openStudio">Покраска</button>
   <button id="deskResetPaint" title="Стандартный кузов и окраска">Сбросить</button>
  </div>
 </section>
-<div class="info"><span class="dot"></span>Тренировка<span id="separator">/</span><button id="laneButton"><i></i><span>Дорожка 5</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></div>
-<button id="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/></svg>С друзьями</button>
-<button id="bots"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h2v20H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/></svg>Гонка с ботами</button>
-<button id="cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>Соревнования</button>
-<button id="workshop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 14h20v3H2zM4 17v5m16-5v5M5 14V5h14v9M9 5V2h6v3m-6 4v2m6-2v2"/></svg>Рабочее место</button>
-<button id="career"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V4h7l4 4h7v10h-8l-4-4H3m0-4h7l4 4h7"/></svg>Карьера</button>
-<button id="tuneFromView" hidden>Настроить модель</button>
+<button id="workshop" title="Вернуться к рабочему месту"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Главное меню</button>
+<button id="tuneFromView" hidden>← На рабочее место</button>
 <output id="frameLabel"></output>
 <div id="damageAlert" hidden></div>
 <button id="botBar" hidden title="Результаты и пауза · Esc"></button>
 <button id="raceBar" hidden title="Комната · Esc"></button>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
-<div id="garage" role="group" aria-label="Выбор класса" hidden></div><div id="finish" hidden>
+<div id="garage" role="group" aria-label="Осмотр модели" hidden></div><div id="finish" hidden>
 <span>Кузов <b id="paintName" aria-live="polite"></b></span>
 <div id="paints" role="group" aria-label="Расцветка кузова"></div>
 <div id="paintMix"><input type="color" id="basePaint" title="Основной цвет" aria-label="Основной цвет"><input type="color" id="trimPaint" title="Второй цвет" aria-label="Второй цвет"></div>
@@ -267,7 +263,7 @@
  <div id="driveStats"></div>
  <div id="driveJobs"></div>
  <p id="driveLoss"></p><p id="driveNotes" role="status"></p>
- <div class="buttons"><span id="driveHelp"></span><button id="driveBack">Назад</button></div>
+ <div class="buttons"><span id="driveHelp"></span><button id="driveGears">Настроить передачу</button><button id="driveBack">Назад</button></div>
 </section>
 <section id="tyrePanel" hidden>
 <h2>Задние шины</h2><p id="setLabel"></p>
@@ -280,13 +276,22 @@
 <div id="tyreSwitch"></div>
 <progress id="setWear" max="1" value="0" aria-label="Износ шин"></progress>
 <p id="setHelp"></p>
-<div class="buttons"><button id="backTyres">Назад</button><button id="tyreService">Привод</button><button id="changeSet">Сменить шины</button></div>
+<div class="buttons"><button id="backTyres">Назад</button><button id="tyreLathe">Проточка</button><button id="tyreService">Привод</button><button id="changeSet">Сменить шины</button></div>
 </section>
 <section id="tunePanel" hidden>
- <small class="eyebrow">НАСТРОЙКИ МОДЕЛИ</small>
+ <div id="fitMain">
+  <div id="fitView"></div>
+  <div class="fitHeader"><small id="fitLabel"></small><b id="fitName"></b></div>
+  <div id="fitFoot"><span id="fitHint"></span><button id="fitReset">Вернуть вид</button></div>
+ </div>
+ <div id="fitSide">
+ <div id="fitScroll">
+ <small class="eyebrow">РАБОЧЕЕ МЕСТО</small>
  <h2 id="tuneTitle">Рабочее место</h2>
- <div id="kitTabs"><button id="kitGear">Шасси и мотор</button><button id="kitRide">Ходовая</button><button id="kitWheels">Колёса</button><button id="kitAero">Аэро</button><button id="kitTest">Стенд</button><button id="kitInspect">Техосмотр</button></div>
+ <div id="kitTabs"><button id="kitRack">Ящик</button><button id="kitMotor">Мотор</button><button id="kitGear">Передача</button><button id="kitRide">Ходовая</button><button id="kitRepair">Ремонт</button><button id="kitWheels">Колёса</button><button id="kitAero">Аэро</button><button id="kitTest">Стенд</button><button id="kitInspect">Техосмотр</button></div>
  <div id="tuneStats"></div>
+ <div id="fitPace" hidden><span>Конец прямой <small></small></span><b></b></div>
+ <div id="frameCards"></div>
  <div id="tuneFields" class="pairFields"></div>
  <div id="kitDescription"></div>
  <section id="wheelLathe" hidden aria-label="Проточка задних шин">
@@ -334,7 +339,9 @@
  <p id="tuneDelta"></p>
  <div id="tuneService"></div>
  <p class="tuneNote">Применение настроек начнёт тренировку заново. Изменения сохранятся для этого класса.</p>
- <div class="buttons"><button id="tuneStock">Заводские</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
+ </div>
+ <div class="buttons"><button id="tuneStock">Сбросить</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
+ </div>
 </section>
 <section id="careerPanel" hidden>
  <div id="careerHeader">
