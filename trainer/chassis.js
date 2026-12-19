@@ -466,7 +466,9 @@ function assembly(car,id,setup){
  }
  // Bent steel saddle between the can and the rear cradle. Keep the
  // bearing and shaft exposed in the cut-out above the lower flange.
- const baseY=1.96-rear.y;
+ // The .76 mm lower flange sits on the FR4 top face, independently
+ // of wheel diameter. Leave the actual shaft at the gear mesh height.
+ const baseY=(id==='junior24'?.8+laminate(setup?.frame).gauge+.74:1.96)-rear.y;
  for(const s of [-1,1]){
   const z=s*(half+.76);
   mbox(titanium,0,baseY,z,12.8,.64,4.48);

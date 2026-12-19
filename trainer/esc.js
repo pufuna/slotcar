@@ -62,7 +62,8 @@ export function controllerOptions(code,poles,kv){
 export function escBoard(id,s){
  if(!Object.hasOwn(physical,s?.board))return null;
  const [length,width,grams,thermal]=physical[s.board];
- const x=hawkClass(id)?7:5;
+ // Keep the 28 mm board between the two upper straps.
+ const x=id==='junior24'&&s.frame==='kolhoza'?8.5:hawkClass(id)?7:5;
  if(latvian.includes(s.board)){
   const [title,ramp]=angles[s.program];
   const autoBrake=s.board==='auto'||s.board==='isra'||(s.board==='plus'&&s.escAuto!=='off');

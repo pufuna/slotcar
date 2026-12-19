@@ -1,4 +1,5 @@
 import {lips} from './wing-spec.js';
+import {plateDelta,plateMoment} from './fr4.js';
 import {productionFrameClass} from './frame-family.js';
 import {airflow,wingChoice,resolveShell} from './aero.js';
 import {technicalChecks} from './technical.js';
@@ -60,6 +61,10 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const forward=kit.lead?.share??.43;
  const board=kit.board;
  const boardShare=board?(setback[id]+board.x/1000)/(setback[id]+guideArm(id,frame)):.43;
+ // Difference in the moment of the plates about the rear axle, in
+ // grams carried by the guide. The reference already supports 43%.
+ const plateLoad=id==='junior24'&&frame==='kolhoza'?
+  (plateMoment*.001+setback[id]*plateDelta)/(setback[id]+guideArm(id,frame))-.43*plateDelta:0;
  const height=4*base.scale;
  const pitchHeight=height+((kit.lead?.height??height)-height)*ballast/weight;
  // The reference acceleration already includes the stock armature.
@@ -77,7 +82,7 @@ export function tunedProfile(id,tyres,values={},shape=0){
   power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*regen*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28)*wind.lift,
-  guideShare:.43+((boardShare-.43)*(board?.delta??0)+(forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)
+  guideShare:.43+(plateLoad+(boardShare-.43)*(board?.delta??0)+(forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)
    +(kit.brace?(kit.brace.share-.43)*kit.brace.grams:0))/weight,
   releaseLimit:(base.releaseLimit??.006)*(flex==='soft'?.90:flex==='hard'?1.12:1)};
  out.balance=scales(out);

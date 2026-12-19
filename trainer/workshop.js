@@ -275,6 +275,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   const pairBars=kit.jBars;
   $('kitDescription').textContent=active===1?(kit.laminate?
+   s.frame==='kolhoza'?'KOLHOZA · Стеклотекстолит 1,5 мм. Две верхние перемычки, потайные заклёпки и косое окно под мотор. Масса и развесовка расчётные.':
    'Стеклотекстолит '+fmt(kit.laminate.gauge,1)+' мм · '+(kit.laminate.foil?'фольга, цельные боковины с передней перемычкой':'раздельные боковины с двумя накладными перемычками')+'. Грузы на ленте сверху.':
    pairBars?
    'C26J · Относительная жёсткость спереди '+fmt(pairBars.front.stiffness,2)+'×, сзади '+fmt(pairBars.rear.stiffness,2)+'×. '+

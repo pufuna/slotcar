@@ -1826,7 +1826,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-51-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-52-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1846,7 +1846,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-51',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-52',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -3711,7 +3711,7 @@ test('The guide cannot clear a blocked slot at a tight apex just because the imp
  }
 });
 
-test('SC51 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC52 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c26t','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3972,7 +3972,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC51 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC52 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -4094,7 +4094,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC51 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC52 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -4134,7 +4134,7 @@ test('The F1 plan view preserves a millimetre between the flag and the grid at e
   assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
  }
 });
-test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC51',()=>{
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC52',()=>{
  const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
  const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
  const full=catalogue(id,closed.setup);
@@ -4909,7 +4909,8 @@ test('Drawer previews preserve each compatible setup without touching the model 
    total++;
   }
  }
- assert.equal(total,24);
+ assert.deepEqual(frameList('junior24').map(f=>f[0]),['one','split','kolhoza']);
+ assert.equal(total,25);
 });
 test('Opening bench drawers preserves pointer bounds and moving individual parts resets cleanly',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -5082,7 +5083,7 @@ test('The three Russian bottle labels and the inspection drawer survive bench ba
 });
 
 import {fieldLabel} from './euro-field.js';
-test('Koford short and long packs follow the selected blank, and 1° timing steps round trip through SC51',()=>{
+test('Koford short and long packs follow the selected blank, and 1° timing steps round trip through SC52',()=>{
  for(const [id,rotor,name,top] of [['es24','k300','M277E24-300',26],['es24','s300',null,28],
   ['es32','h240','M277E32-250',28],['es32','h300','M277E24-300',28]]){
   const opts=catalogue(id,{rotor});
@@ -5212,7 +5213,7 @@ test('Custom practice circuits retain slot numbers and physical pilot positions 
 });
 
 import {barResponse,jSizes} from './torsion.js';
-test('SC51 and Russian §4.4.5 cover C26J and X25 without changing a stock profile or other frames',()=>{
+test('SC52 and Russian §4.4.5 cover C26J and X25 without changing a stock profile or other frames',()=>{
  const opts={model:'prod24',format:'ru',limit:'any'};
  const make=data=>tunedProfile(opts.model,null,data);
  const keys=new Set();
@@ -5304,7 +5305,7 @@ test('Production-24 inspection measures both steel wires, the uncut centre secti
 });
 
 import {braceSizes,nineGauges,nineKv} from './production-kit.js';
-test('SC51 transfers Production rear braces, changes static loading and protects only the rear during an impact',()=>{
+test('SC52 transfers Production rear braces, changes static loading and protects only the rear during an impact',()=>{
  for(const id of ['prod24','prod32'])for(const [frame] of frameList(id)){
   const make=brace=>tunedProfile(id,null,{frame,brace});
   const plain=make(0),hit=(car,x)=>{
@@ -5428,7 +5429,7 @@ test('The 9T windings fit their tooth sectors and close-up of the BSR fork resto
 
 import {leadDensity} from './ballast.js';
 
-test('SC51 transmits every lead cut and each gram is accounted for on the two supports of every frame',()=>{
+test('SC52 transmits every lead cut and each gram is accounted for on the two supports of every frame',()=>{
  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
  for(const {id} of classes)for(const [frame] of frameList(id)){
   const opts={model:id,format:'club',limit:'any'};
@@ -5515,7 +5516,7 @@ test('Same speed on R400, front and rear placements change guide loading, brakin
  }
 });
 
-test('SC51 restores the moments at all three supports, enforces available layers and preserves old records',()=>{
+test('SC52 restores the moments at all three supports, enforces available layers and preserves old records',()=>{
  for(const {id} of classes)for(const [frame] of frameList(id)){
   const opts={model:id,format:'club',limit:'any'};
   for(let ballast=0;ballast<=6;ballast++){
@@ -5678,7 +5679,7 @@ test('E-Com firmware follows the magnet count, Kv calibration and board generati
  assert.ok(!dc.kit.board);assert.equal(dc.setup.program,undefined);assert.equal(dc.setup.board,undefined);
 });
 
-test('SC51 validates the chosen E-Com program and preserves the 9T motor rule',()=>{
+test('SC52 validates the chosen E-Com program and preserves the 9T motor rule',()=>{
  const room={model:'prod24',format:'ru',limit:'bldc'};
  const p=tunedProfile('prod24',null,{frame:'c95',board:'ec15',program:'Y',measuredKv:9750});
  const data=packCar(p,'mint');
@@ -5774,7 +5775,7 @@ test('LSP controller catalogue follows motor limits, fixed angles and class',()=
  assert.equal(limit.setup.board,'club');assert.ok(limit.kit.issues.length);
 });
 
-test('SC51 keeps the Auto-Brake Plus switch explicit for both peers and matching opponents',()=>{
+test('SC52 keeps the Auto-Brake Plus switch explicit for both peers and matching opponents',()=>{
  const room={model:'prod24',format:'ru',limit:'bldc'};
  const make=escAuto=>tunedProfile('prod24',null,{frame:'c95',board:'plus',program:20,escAuto});
  const on=make('on'),off=make('off');
@@ -5858,7 +5859,7 @@ test('Auto-Brake Plus settles once and returns to the original guide on all fort
  }
 });
 
-test('X-12 catalogue preserves old keys, restricts hand winds and transfers the identical rotor in SC51',()=>{
+test('X-12 catalogue preserves old keys, restricts hand winds and transfers the identical rotor in SC52',()=>{
  const id='prod24',room={model:id,format:'ru',limit:'dc'};
  assert.equal(tunedProfile(id).setupKey,'');
  assert.equal(tunedProfile(id,null,{timing:45}).setupKey,'-t1-timing-45');
@@ -6013,7 +6014,7 @@ import {brushLabel,contactKeys} from './contacts.js';
 import {brushDisplay} from './brush-view.js';
 import {conductance,overrun} from './brake.js';
 
-test('Brush fit follows the selected endbell and motor family, keeping pre-SC51 setups',()=>{
+test('Brush fit follows the selected endbell and motor family, keeping pre-SC52 setups',()=>{
  for(const id of ['prod24','prod32','es24','es32','f132']){
   const ref=tunedProfile(id,null);
   assert.ok(ref.kit.brushes&&!ref.kit.brushes.modified);
@@ -6037,7 +6038,7 @@ test('Brush fit follows the selected endbell and motor family, keeping pre-SC51 
  assert.equal(tunedProfile('prod24',null,{carbon:'k768'}).setup.carbon,'c351');
 });
 
-test('SC51 sends brush indices and rejects missing and invalid contact settings',()=>{
+test('SC52 sends brush indices and rejects missing and invalid contact settings',()=>{
  for(const id of ['prod24','prod32','es24','es32','f132']){
   const room={model:id,format:'ru',limit:'dc'};
   const cat=catalogue(id);
@@ -6191,7 +6192,7 @@ test('Exiting a nickname room releases its name and only notifies admitted peers
  },async()=>({Peer}));
  await ready;
  for(const name of ['А','Б']){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-51',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-52',serialization:'raw',
    dataChannel:{bufferedAmount:0},send:s=>sent.push([name,JSON.parse(s)]),close(){this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');ch.emit('data',JSON.stringify({t:'knock',name}));
  }
@@ -6254,7 +6255,7 @@ test('End stops retain running clearance and distinguish thrust from the amount 
  }
 });
 
-test('SC51 validates both motor supports and washer stacking before accepting a grid or a matching opponent',()=>{
+test('SC52 validates both motor supports and washer stacking before accepting a grid or a matching opponent',()=>{
  for(const id of ['prod24','prod32','es24','es32','f132']){
   const room={model:id,format:'ru',limit:'dc'};
   const p=tunedProfile(id,null,{shaft:2,driveSeat:'d606',coverSeat:'grw',coverShim:100,driveShim:180});
@@ -6440,7 +6441,7 @@ test('ES-24U keeps the centre solid except for the guide and motor and uses full
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
-  for(const frame of ['one','split']){
+  for(const frame of ['one','split','kolhoza']){
    const p=tunedProfile('junior24',null,{frame}),plan=boardPlans(frame),glass=p.kit.laminate;
    assert.equal(glass.parts,frame==='one'?2:3);
    assert.equal(plan.filter(a=>a.name!=='strap').length,glass.parts);
@@ -6464,13 +6465,13 @@ test('ES-24U keeps the centre solid except for the guide and motor and uses full
  }finally{delete globalThis.document}
 });
 
-test('ES-24U checks Russian admission and keeps motor and frame through SC51',()=>{
+test('ES-24U checks Russian admission and keeps motor and frame through SC52',()=>{
  const model='junior24',room={model,format:'ru',limit:'any'};
  const stock=tunedProfile(model);
  assert.deepEqual([stock.setup.module,stock.setup.pinion,stock.setup.spur],[.4,8,35]);
  assert.equal(stock.wheels.axle,2.36);
  assert.ok(stock.wheels.solid&&!stock.wheels.bushings);
- for(const frame of ['one','split'])for(const can of ['ps16','d16'])for(const [module,pinion,spur] of [[.3,8,43],[.35,7,37],[.4,8,35]]){
+ for(const frame of ['one','split','kolhoza'])for(const can of ['ps16','d16'])for(const [module,pinion,spur] of [[.3,8,43],[.35,7,37],[.4,8,35]]){
   const p=tunedProfile(model,null,{frame,can,module,pinion,spur});
   assert.deepEqual(p.kit.issues,[]);
   assert.deepEqual([p.setup.frame,p.setup.can,p.setup.module,p.setup.pinion,p.setup.spur],[frame,can,module,pinion,spur]);
@@ -6759,5 +6760,56 @@ test('U14 final pace changes corner entry by trigger alone and leaves straight-l
   };
   const [qual,max]=lap(1),[final,peak]=lap(cornerPace);
   assert.equal(peak,max);assert.ok(final>qual);
+ }
+});
+
+import {boardMass} from './fr4.js';
+test('KOLHOZA keeps all drilled holes on the stock, matching straps and recessed heads above the 0.8 mm floor',()=>{
+ const plans=boardPlans('kolhoza');
+ const inside=(poly,[x,z])=>poly.reduce((inside,[a,b],i)=>{
+  const [u,v]=poly[(i+1)%poly.length];
+  return (z>b)!==(z>v)&&x<a+(u-a)*(z-b)/(v-b)?!inside:inside;
+ },false);
+ assert.deepEqual(plans.map(p=>p.bores.length),[6,6,6,4,4]);
+ for(const p of plans){
+  assert.equal(p.gauge,1.5);
+  for(const bore of p.bores){
+   assert.ok(bore.every(q=>inside(p.outline,q)&&p.holes.every(h=>!inside(h,q))));
+   if(p.name==='strap')assert.ok(plans.slice(1,3).some(q=>q.bores.some(h=>h[0][0]===bore[0][0]&&h[0][1]===bore[0][1])));
+  }
+ }
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const p=tunedProfile('junior24',null,{frame:'kolhoza'});
+  const model=buildModel(p.id,'mint',false,'black',false,p.setup);
+  let min=100;
+  const frame=model.getObjectByName('chassis');
+  for(const part of frame.children)if(part.name==='hardware'&&part.userData.frameCount){
+   const geo=part.geometry;
+   for(let i=0;i<part.userData.frameCount;i++){
+    min=Math.min(min,geo.attributes.position.getY(geo.index?geo.index.getX(i):i));
+   }
+  }
+  assert.ok(Math.abs(min-.8)<1e-5,'min height '+min);
+ }finally{delete globalThis.document}
+});
+test('KOLHOZA plate area and first moment account for guide load, inertia and independent tuning records',()=>{
+ const id='junior24',stock=tunedProfile(id),milled=tunedProfile(id,null,{frame:'kolhoza'});
+ const a=boardMass('one'),b=boardMass('kolhoza'),d=b.grams-a.grams;
+ assert.ok(d<0&&Math.abs(milled.weight-stock.weight-d)<1e-8);
+ assert.ok(milled.power>stock.power&&milled.guideShare<stock.guideShare);
+ const change=milled.guideShare*milled.weight-stock.guideShare*stock.weight;
+ assert.ok(Math.abs(115*change-51*d-b.moment+a.moment)<1e-7);
+ assert.match(milled.setupKey,/frame-kolhoza/);
+ assert.equal(stock.setupKey,'');
+ assert.equal(tunedProfile(id,null,{frame:'split'}).weight,106);
+ const room={model:id,format:'club',limit:'bldc'};
+ for(const board of ['ec1','ec15','ec2','lsp','auto','plus']){
+  const p=tunedProfile(id,null,{frame:'kolhoza',drive:'bldc',unit:'ru9',board});
+  assert.equal(p.kit.board.x,8.5);
+  assert.equal(p.kit.board.code,board);
+  assert.ok(p.kit.board.x-p.kit.board.length/2>-6.2&&p.kit.board.x+p.kit.board.length/2<23.2);
+  assert.deepEqual(readCar(room,packCar(p,'lime')).profile,p);
  }
 });

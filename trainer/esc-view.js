@@ -1,3 +1,4 @@
+import {laminate} from './fr4.js';
 import {hawkClass} from './frame-family.js';
 import * as T from 'three';
 import {lspBoard} from './lsp-view.js';
@@ -23,8 +24,10 @@ export function eCom({id,setup,frame,part,combine,metal}){
  const h=base+.23+.35+clearance;
  board.position.set(x*board.scale.x,h*board.scale.y,0);
  frame.add(board);
- const tape=new T.BoxGeometry(span*board.scale.x,.23*board.scale.y,5.6*Math.abs(board.scale.z))
-  .translate(anchor*board.scale.x,(base+.115)*board.scale.y,0);
+ const seat=id==='junior24'?.8+laminate(setup.frame).gauge:base;
+ const bond=base+.23-seat;
+ const tape=new T.BoxGeometry(span*board.scale.x,bond*board.scale.y,5.6*Math.abs(board.scale.z))
+  .translate(anchor*board.scale.x,(seat+bond/2)*board.scale.y,0);
  part(frame,'esc-adhesive',tape,metal(0x70695e,.08,.72));
  if(spec.lsp)return lspBoard({board,spec,part,combine,metal,frame});
  const mesh=(name,batch,material)=>part(board,name,combine(batch),material);

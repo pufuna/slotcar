@@ -108,7 +108,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    spec.can=['o','ul','u','ps16'][index%4];
    spec.arm12=['box','ps','hand'][index%3];
   }
-  if(id==='junior24')spec.can=index%3===2?'d16':'ps16';
+  if(id==='junior24')spec.can=Math.floor(index/frames.length)%2?'d16':'ps16';
   spec.timing=id==='prod24'?[38,42,45][index%3]:[24,26][index%2];
   if(index%2){
    spec.arm='ps';
@@ -162,7 +162,7 @@ export function fieldEntries(player,count,level,mode,russian,course,lane){
 export function equipmentLine(car,compact=false){
  const {setup:s,kit:k}=car;
  if(compact){
-  const frame=({one:'СТ · 2 детали',split:'СТ · 3 детали',c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c26t:'JK C26T',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
+  const frame=({one:'СТ · 2 детали',split:'СТ · 3 детали',kolhoza:'KOLHOZA',c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c26t:'JK C26T',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
    mack:'Mack',h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
   const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?(k.can.code==='d16'?'16D':'S16D'):s.arm12==='ps'?'PS-3006':s.arm12==='hand'?'H12 '+s.timing+'°':'X-12 '+s.can.toUpperCase()):k.armature?.name??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;

@@ -1,4 +1,4 @@
-import {laminates,group16,sixteen} from './fr4.js';
+import {laminates,group16,sixteen,plateDelta} from './fr4.js';
 import {hawkClass,productionFrameClass,brushlessInClubOnly} from './frame-family.js';
 import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
@@ -19,7 +19,7 @@ const frames={
   ['c26t','JK Aeolos · C26T',thickPanMass,1]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
-frames.junior24=[['one',laminates.one.name,0,1],['split',laminates.split.name,6,.993]];
+frames.junior24=[['one',laminates.one.name,0,1],['split',laminates.split.name,6,.993],['kolhoza',laminates.kolhoza.name,plateDelta,1]];
 frames.junior32=frames.prod32;
 export const frameList=id=>frames[id];
 export const frameDrive=(id,frame)=>id==='g7'||brushlessInClubOnly(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';

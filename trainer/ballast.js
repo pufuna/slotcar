@@ -43,7 +43,7 @@ const pads={
 
 pads.junior32=pads.prod32;
 const fibre=[[19,30,10,1],[0,30,10,1],[-22.7,30,10,1]];
-pads.junior24={one:fibre,split:fibre};
+pads.junior24={one:fibre,split:fibre,kolhoza:fibre};
 const products={.5:'Dubick 209',.8:'Lucky Bob LB1032',1:'Dubick 210'};
 const positions={front:'спереди',middle:'по центру',rear:'сзади'};
 const fmt=g=>String(g).replace('.',',');
