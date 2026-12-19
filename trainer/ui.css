@@ -441,6 +441,13 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #kitNumbers div{border-top:var(--line)}
 #kitLegend span,#kitNumbers b:first-of-type{color:#a7b8d5}
 #kitLegend strong,#kitNumbers b:last-child{color:#77ead2}
+#kitPin{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#kitPin button{height:31px;padding-inline:12px;font-size:13px}
+#kitSave{color:#77ead2}
+#kitPin span{margin-left:auto;font-size:12px;color:#acbace}
+#kitA,#kitB{font-size:13px;line-height:1.55;color:#a7b8d5}
+#kitB{color:#77ead2;margin-bottom:4px}
+#tunePanel:has(#kitBench:not([hidden])) .tuneNote{display:none}
 #kitChart{width:100%;background:#141c26;border-radius:9px}
 #tunePanel #tuneStats{margin:8px 0 12px}
 #tunePanel .pairFields label{min-width:0}
@@ -908,8 +915,10 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #airHeader,.airCard label{padding-block:6px}
 }
 
-main:has(#garage:not([hidden]) :is(#underside,#frameOnly)[aria-pressed=true]) :is(#rotate,#padRotate){display:none!important}
+main:has(#garage:not([hidden]) :is(#underside,#frameOnly,#motorOnly)[aria-pressed=true]) :is(#rotate,#padRotate){display:none!important}
 #frameLabel{display:none;position:absolute;z-index:1;bottom:2.6vh;left:50%;transform:translateX(-50%);border:var(--line);border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;background:#0d1016ed;white-space:nowrap;pointer-events:none}
-main:has(#garage:not([hidden]) :is(#underside,#frameOnly)[aria-pressed=true]) #frameLabel{display:block}
-@media(max-width:975px){#garage button{padding:0 5px}#garage{gap:2px}}
-@media(max-width:840px){#garage{max-width:98%;width:max-content;overflow-x:auto}#garage button{flex-shrink:0}}
+main:has(#garage:not([hidden]) :is(#underside,#frameOnly,#motorOnly)[aria-pressed=true]) #frameLabel{display:block}
+@media(max-width:1380px){#garage button{padding:0 10px;gap:6px}}
+@media(max-width:1180px){#garage button{padding:0 7px;font-size:12px;gap:4px}}
+@media(max-width:1050px){#garage button{padding:0 5px}#garage{gap:2px}}
+@media(max-width:950px){#garage{max-width:98%;width:max-content;overflow-x:auto}#garage button{flex-shrink:0}}

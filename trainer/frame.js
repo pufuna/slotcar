@@ -17,8 +17,9 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
  const formula=id==='f132',production=id.startsWith('prod'),open=id==='es24';
  const design=setup?.frame;
  const spring=new T.MeshStandardMaterial({color:0x544d42,metalness:.24,roughness:.36});
- function sheet(material,outline,holes=[],base=.92,h=.82){
-  add(material,stamping(outline,holes,h),0,base,0);
+ function sheet(material,outline,holes=[],base=.92,h=.82,form){
+  const g=stamping(outline,holes,h);
+  add(material,form?form(g):g,0,base,0);
   ctx.beginPath();
   for(const path of [outline,...holes]){
    ctx.moveTo(...path[0]);

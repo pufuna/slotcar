@@ -1,6 +1,6 @@
 import {rims} from './wheel-kit.js';
 import {frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
-import {tunedProfile} from './setup.js';
+import {choices,tunedProfile} from './setup.js';
 import {Session,dt} from './simulation.js';
 import {driver} from './racing.js';
 import {drives} from './drive.js';
@@ -12,7 +12,7 @@ export const equipmentModes={match:'Как у меня',motor:'Мой мотор
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
  'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
  'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
-const motorFields=['drive','can','arm','rotor','airGap','motor','timing','segments','unit','esc','escBrake'];
+const motorFields=['drive','can','arm','rotor','shaft','airGap','motor','timing','segments','unit','esc','escBrake'];
 export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
 // Each driver rehearses on a private surface using only trigger inputs.
 // Cache a result by the actual course object so deleting and redrawing a
@@ -78,6 +78,16 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    spec.arm='ps';
    spec.rotor=id==='es24'?'s300':id==='es32'?'h300':'h240';
   }
+  if(!id.startsWith('prod')&&!usesFalcon(id,frame)){
+   if(id==='f132'&&index%3===2)spec.rotor='s235';
+   const {shaft,motor}=choices(id,spec);
+   // Normal 1/32 and Formula entries use different winds even on the
+   // shared M255F-E. Keep the 45-turn F1 wind out of a Euro sprint.
+   const winds=id==='f132'?['stock','t45g29','t47g29','t46g30']:
+    motor[1].filter(m=>!['t45g29','rpm','torque'].includes(m));
+   const valid=winds.filter(m=>motor[1].includes(m));
+   spec.motor=valid[index%valid.length];spec.shaft=shaft[1][index%shaft[1].length];
+  }
  }
  const car=tunedProfile(id,same?tyres:'black',spec);
  if(russian&&car.kit.issues.length)throw Error('opponent inspection');
@@ -101,5 +111,5 @@ export function equipmentLine(car,compact=false){
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
-  s.pinion+' / '+s.spur,'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
+  k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),s.pinion+' / '+s.spur,'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

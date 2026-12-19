@@ -325,12 +325,12 @@ function assembly(car,id,setup){
  if(!boxed)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045,back=-half-5;
- const spindle=part(shaft,'motor-spindle',rod(can||falcon?1:prod?.84:.75/scaleMM,tip-back),steel);
+ const spindle=part(shaft,'motor-spindle',rod(can||falcon?1:prod?.84:(setup?.shaft??1.5)*.5/scaleMM,tip-back),steel);
  spindle.position.z=(tip+back)/2;
  cap(3.42,half+.58,1.15,steel);
  cap(2.15,half+1.26,1.24,brass);
  cap(1.33,half+2,1.38,titanium);
- cap(2.39,-half-1.6,3,copper);
+ part(armature,'commutator',rod(2.39,3),copper).position.z=-half-1.6;
  cap(boxed?3.23:2.61,-half-3.45,1.4,boxed?resin:steel);
  cap(1.64,-half-4.12,1.5,brass);
  // Individual winding bundles wrap the laminated poles. Their angular

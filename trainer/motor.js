@@ -17,8 +17,9 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
- const poles=setup?.drive==='bldc'?bldc[id].find(u=>u[0]===setup.unit)?.[3]:0;
- return {base,tooth,brush:poles?.09:brush,events:poles?poles/2:3,brightness,distance,pan:.84*dx/distance,
+ const brushless=setup?.drive==='bldc';
+ const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
+ return {base,tooth,brushless,brush:brushless?0:brush,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -32,6 +33,24 @@ export function rivalSound(r,listener){
  const electrical=tone.base*tone.events;
  return {...tone,speed,electrical,meshHz:tone.base*tone.tooth,
   powered:!r.loose&&speed>0&&r.wheelSpeed>0,slip:Math.min(1,Math.abs(r.drift)*6+.5*Math.abs(r.wheelSpeed-speed)+(r.loose?.6:0))};
+}
+// A six-pole bell and a three-segment commutator have the same event
+// rate. Separate the sources, not just their pitch. Use broad bands for
+// sliding brushes and the bell, and fade harmonics before Nyquist.
+export function spectrum(a,rate=44100){
+ const f=a.base,e=f*a.events,g=f*a.tooth,bl=a.brushless;
+ const rolloff=(hz,knee)=>Math.min(1,Math.max(0,(Math.min(11000,.45*rate)-hz)/1900))/(1+(hz/knee)**2);
+ const load=a.load*a.brightness;
+ return {
+  shaft:(bl?.021:.029)*a.load*rolloff(f,2600),
+  brush:.218*a.brush*(.32+.68*a.load),
+  pulse:(bl?.032:.019)*load*rolloff(e,bl?4650:3500),
+  harmonic:(bl?.007:.014)*load*rolloff(2*e,3900),
+  casing:(bl?.243:.19)*load,
+  bell:bl?.14*load*rolloff(e,7000):0,
+  resonance:bl?650+1.25*f:1780+1.6*f,
+  mesh:.245*load*rolloff(g,6800)
+ };
 }
 export function audioGraph(c){
  const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
@@ -63,9 +82,28 @@ export function audioGraph(c){
    amp.gain.setTargetAtTime(g,t,.012);
   };
  }
- const shaft=voice('triangle'),whine=voice('sine'),pair=voice('sine'),gear=voice('sine');
- const scrub=voice('bandpass',2.4),caseRing=voice('bandpass',6);
- const air=voice('bandpass',1.25),mesh=voice('bandpass',4),rail=voice('bandpass',1.65);
+ function driveVoices(target,texture,rival=false){
+  const rotor=voice('triangle',0,target),pulse=voice('sine',0,target),harmonic=voice('sine',0,target);
+  const contacts=voice('bandpass',2.1,target,texture),caseNoise=voice('bandpass',3.3,target,texture);
+  const bell=voice('bandpass',10,target,texture);
+  const gearNoise=voice('bandpass',4,target,texture);
+  return (a,gain,t,phase)=>{
+   const s=spectrum(a,c.sampleRate);
+   const flutter=a.brushless?.0009:.0042;
+   const f=a.base*(1+flutter*(Math.sin(91*t+phase)+.53*Math.sin(159*t+phase)));
+   const tone=gain*(rival?.34:1),body=gain*(rival?.62:1);
+   rotor(f,tone*s.shaft,t);
+   pulse(f*a.events,tone*s.pulse,t);
+   harmonic(2*f*a.events,tone*s.harmonic,t);
+   // Loaded brush friction is part of the motor, never the road bus.
+   contacts(960+2.35*f,body*s.brush,t);
+   caseNoise(s.resonance,body*s.casing,t);
+   bell(125+f*a.events,body*s.bell,t);
+   gearNoise(a.tooth*f,body*s.mesh,t);
+  };
+ }
+ const playerDrive=driveVoices(bus,brush);
+ const scrub=voice('bandpass',2.4),rail=voice('bandpass',1.65);
  let mixEffects;
  let contacts=0,hits=0,wasOut=false,joint=null,lastClick=-1;
  function click(t,strength,pitch,target=pan){
@@ -85,8 +123,7 @@ export function audioGraph(c){
   bus.connect(filter).connect(stereo);stereo.connect(master);stereo.connect(room);
   const texture=c.createBufferSource();
   texture.buffer=noise;texture.loop=true;texture.start(0,(index*.271+.13)%2);
-  const rotor=voice('triangle',0,bus),pulse=voice('sine',0,bus);
-  const caseNoise=voice('bandpass',3.3,bus,texture),gearNoise=voice('bandpass',4.2,bus,texture);
+  const drive=driveVoices(bus,texture,true);
   const tyre=voice('bandpass',1.45,bus,texture);
   let previous,hit=0,off=0,wall=0;
   return (car,listener,t,mix,count)=>{
@@ -96,17 +133,7 @@ export function audioGraph(c){
    }
    const a=rivalSound(car,listener);
    const m=level*(mix.motorGain??100)/100,r=level*(mix.roadGain??100)/100;
-   const flutter=1+.003*Math.sin(91*t+index*3.7);
-   const f=a.base*flutter,mesh=a.meshHz*flutter,events=a.electrical*flutter;
-   const drive=a.powered?m*a.load*a.brightness:0;
-   // A narrow motor tone under a broader housing resonance. Fade the
-   // tone out before the oscillator limit so several high-revving cars
-   // cannot park a shared whistle at the Web Audio frequency ceiling.
-   const fade=Math.max(0,Math.min(1,(Math.min(11000,c.sampleRate*.45)-events)/1800));
-   rotor(f,.013*drive,t);
-   pulse(events,.011*drive*fade/(1+(events/3900)**2),t);
-   caseNoise(1620+1.36*f,.195*drive*(.58+.42*a.brush),t);
-   gearNoise(mesh,.115*drive/(1+(mesh/5700)**2),t);
+   drive(a,a.powered?m:0,t,index*3.7);
    tyre(460+a.speed*97,.105*r*a.hiss*(1+.9*a.slip),t);
    filter.frequency.setTargetAtTime(7800/(1+.24*a.distance),t,.022);
    bus.gain.setTargetAtTime(a.level,t,.015);
@@ -135,8 +162,10 @@ export function audioGraph(c){
   const v=game.loose?Math.hypot(game.loose.vx,game.loose.vz):game.v;
   const roll=game.wheelSpeed??v;
   const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
-  const {base,tooth,brush,events,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup,game.course.mid);
+  const powered=!game.out&&!game.loose&&roll>0;
+  const tone=soundState(game.car.id,v,powered?(game.car.kit?.brushless?(game.throttle??gas):gas):0,
+   game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup,game.course.mid);
+  const {distance,pan:balance,level,hiss}=tone;
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);
@@ -149,17 +178,9 @@ export function audioGraph(c){
    click(t,.065*level*hiss,2300);lastClick=t;
   }
   joint=nextJoint;
-  const f=base*(1+.004*Math.sin(91*t)+.002*Math.sin(159*t));
-  // Tooth contact, three commutations per rotor turn and broad chassis
-  // resonance. The sliding tyre continues to scrub after loss of power.
+  playerDrive(tone,powered?motor:0,t,0);
   const slip=Math.min(1,Math.abs(game.drift)*6+Math.abs(roll-v)*.5+(game.out?.6:0));
   scrub(1050+90*v,.31*hiss*slip*road,t);
-  caseRing(2850+Math.min(2600,1.5*f),.22*hiss*brightness*(.42+.58*load)*motor,t);
-  shaft(f,.034*load*motor,t);whine(1.998*f,.03*load*motor,t);
-  pair(Math.min(16500,events*f),.047*load*brightness*motor,t);
-  gear(tooth*f,.017*load*brightness*motor*Math.min(1,10500/(tooth*f)),t);
-  mesh(3.1*f+310,.29*load*brush*motor,t);
-  air(1750+v*310,.26*hiss*brush*road,t);
   rail(370+v*80,.27*hiss*road,t);
   damp.frequency.setTargetAtTime(11600/(1+distance*.21),t,.02);
   bus.gain.setTargetAtTime(level,t,.014);

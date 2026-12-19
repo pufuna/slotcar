@@ -1,7 +1,7 @@
 import {airflow,wingChoice,resolveShell} from './aero.js';
 import {technicalChecks} from './technical.js';
 import {raceProfile} from './classes.js';
-import {equipment,hardwareChoices,frameDrive,usesFalcon} from './equipment.js';
+import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {wheelChoices,wheelKit} from './wheel-kit.js';
 import {drives} from './drive.js';
 
@@ -12,7 +12,7 @@ export function choices(id,values={}){
  return {
   pinion:['Трибка',[p,p-1,p+1]],spur:['Ведомая шестерня',[s,s-2,s-1,s+1,s+2,...(id==='prod32'?[35,36]:[])]],
   ...hardwareChoices(id,values),
-  ...(usesFalcon(id,values?.frame)||values?.drive==='bldc'||id==='prod24'&&values?.can==='ps16'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
+  ...(!id.startsWith('prod')||values?.drive==='bldc'||id==='prod24'&&values?.can==='ps16'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
   ballast:['Балласт, г',[0,2,4,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']]

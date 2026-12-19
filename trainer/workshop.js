@@ -29,7 +29,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  const defaults=tunedProfile(id,tyres);
  const WHEELS=2,AERO=3,BENCH=4,INSPECT=5;
  const tabs=['kitGear','kitRide','kitWheels','kitAero','kitTest','kitInspect'];
- let active=0,profile=game.car,warm=false;
+ let active=0,profile=game.car,warm=false,saved=null;
  const draft={...setup};
  const ride=['flex','clearance','position','ballast'];
  const wheel=['compound','rim','clearance','treatment'];
@@ -60,7 +60,8 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    usesFalcon(id,s.frame)?'Закрытый мотор в сборе · '+rpm.toLocaleString('ru')+' об/мин. Передаточное число меняется подбором трибки и ведомой шестерни.':
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
-    ' мм. Меньший зазор усиливает тягу и снижает предельные обороты.':
+    ' мм. '+(kit.coil?'Провод Ø '+fmt(kit.coil.wire,3)+' мм без эмали. ':'')+
+    'Без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    kit.can?.group===12?'Группа 12. Koford 468-BOX-'+s.timing+', Ø '+fmt(kit.can.diameter,2)+' мм, пакет '+fmt(kit.can.stack,2)+' мм. Два цельных ферритовых магнита.':
    kit.can?.group===16?'Группа 16. Штатный якорь S16D и обмотка в сборе. Угол установлен заводом.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
@@ -82,7 +83,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
     for(const value of [line.label,line.value,line.limit,line.section])row.insertCell().textContent=value;
    }
   }
-  if(active===BENCH)compare(defaults,profile,game.course,warm);
+  if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved);
  };
  function populate(){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
@@ -109,7 +110,10 @@ export function openWorkshop(game,close,temporary=false,locked=null){
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(key==='can'||key==='frame'&&id!=='prod32'){
+    }else if(key==='rotor'||key==='can'||key==='frame'&&id!=='prod32'){
+     // Drop options the new blank cannot take, including unsupported
+     // shaft sizes, rather than resurrecting an invisible previous value.
+     Object.assign(draft,profile.setup);
      populate();controls[key].focus();
     }else{
      if(key==='ballast')controls.position.disabled=!profile.setup.ballast||!!locked?.('position');
@@ -126,6 +130,11 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   }
   draw();
  }
+ $('kitSave').onclick=()=>{
+  saved=profile;active=0;populate();
+  (controls.motor??controls.unit??controls.pinion).focus();
+ };
+ $('kitClear').onclick=()=>{saved=null;draw()};
  $('kitCold').onclick=()=>{warm=false;draw()};
  $('kitHot').onclick=()=>{warm=true;draw()};
  tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate()});
@@ -137,12 +146,29 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  populate();
 }
 import {bench} from './bench.js';
-function compare(stock,profile,course,warm){
+function compare(stock,profile,course,warm,pinned){
+ $('kitClear').disabled=!pinned;
+ $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
+ $('kitReference').textContent=pinned?'А · своя':'А · базовая';
+ const caption=({kit,setup:s})=>[
+  kit.armature?.name??kit.name,
+  kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
+    s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
+  s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
+  s.segments?s.segments+' сегм.':'',s.timing?s.timing+'°':'',
+  kit.brushless?'тормоз '+s.escBrake+'%':'',s.pinion+'/'+s.spur
+ ].filter(Boolean).join(' · ');
+ $('kitA').textContent='А　'+caption(stock);
+ $('kitB').textContent='Б　'+caption(profile);
  $('kitCold').setAttribute('aria-pressed',!warm);
  $('kitHot').setAttribute('aria-pressed',warm);
  $('kitConditions').textContent=(warm?'60 циклов по 0,6 с газа и 0,4 с торможения. ':'Старт при 22 °C. ')+
   'Расчёт на чистой прямой со свежими шинами. Торможение с 8 м/с, пульт на 100%, с учётом ESC.';
  const runs=[bench(stock,course,warm),bench(profile,course,warm)];
+ if(stock.kit.coil||profile.kit.coil){
+  runs[0].ohms=stock.kit.coil?.ohms20;
+  runs[1].ohms=profile.kit.coil?.ohms20;
+ }
  const max=Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;
  const svg=$('kitChart');
  svg.replaceChildren();
@@ -161,8 +187,10 @@ function compare(stock,profile,course,warm){
    stroke:j?'#77ead2':'#99acc8','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
  });
  const table=$('kitNumbers');table.replaceChildren();
- for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Скорость к 1,5 с',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
-  ['rpm','Макс. обороты',' об/мин',0,1],['temperature','Мотор перед тестом',' °C',1,1]]){
+ for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Пиковая скорость',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
+  ['rpm','Макс. обороты',' об/мин',0,1],['temperature','Мотор перед тестом',' °C',1,1],
+  ['ohms','Полюс при 20 °C, оценка',' мОм',1,1000]]){
+  if(!runs.some(run=>run[key]!=null)&&key==='ohms')continue;
   const row=document.createElement('div');row.append(label);
   for(const { [key]:value } of runs){
    const b=document.createElement('b');b.textContent=value?fmt(value*mult,d)+unit:'—';row.append(b);

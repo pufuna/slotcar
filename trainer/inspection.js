@@ -1,3 +1,4 @@
+import {motorDisplay} from './motor-view.js';
 import * as T from 'three';
 import {contactUniforms,contactShader} from './contact.js';
 import {matPalette} from './pit-bench.js';
@@ -77,7 +78,18 @@ export function inspectionStand(){
  const lamp=new T.DirectionalLight(0xfff8ef,2.1);
  lamp.position.set(1,3,-2);
  studio.add(plate,shade,lamp,new T.HemisphereLight(0xf6faff,0x939fa5,1.55));
+ let display;
  return {
+  clearMotor(){display?.dispose();display=null},
+  motor(optics,level,car,profile,aspect,angle,pitch,zoom){
+   if(display?.car!==car){this.clearMotor();display=motorDisplay(car,profile)}
+   const {group,length,floor}=display;
+   setPlanLens(lens,aspect,'es32',angle,pitch,zoom*.149/length);
+   plate.position.y=floor-.00005;shade.visible=false;
+   studio.add(group);
+   try{optics.draw(studio,lens,level,0)}
+   finally{studio.remove(group)}
+  },
   mat(index){plate.material.color.set(matPalette[index]??matPalette[0])},
   draw(optics,level,car,aspect,id,angle,pitch,zoom,bare,contact){
    setPlanLens(lens,aspect,id,angle,pitch,zoom);

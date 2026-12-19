@@ -1,3 +1,5 @@
+import {armatureWinding,windingOptions} from './winding.js';
+
 // The model names describe references for our own geometry. The mass
 // deltas, flex response and electrical curves are estimates, not dyno data.
 const frames={
@@ -42,7 +44,7 @@ export function bellSpec(unit){
 const blanks={
  es24:[['k300','M619M-E',.480,.300],['s300','M275M-E',.459,.300]],
  es32:[['h240','M255F-E',.480,.240],['h300','M255M-E',.480,.300]],
- f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240]]
+ f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240],['s235','M275EH',.459,.235]]
 };
 export function rotorSpec(id,key){
  const list=blanks[id];
@@ -76,11 +78,19 @@ export function hardwareChoices(id,values={}){
   out.escBrake=['Тормоз ESC',[100,80,60,40,20,0],[100,80,60,40,20,0].map(n=>n+' %')];
  }else{
   if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>[key,name+' · '+[d,l].map(n=>(n*25.4).toFixed(2).replace('.',',')).join(' × ')+' мм']));
+  const arm=rotorSpec(id,values?.rotor);
+  if(arm){
+   out.motor=windingOptions(id,arm.name);
+   const shafts=arm.name==='M255F-E'?[1.5,2]:[1.5,1.25,2];
+   out.shaft=['Вал якоря',shafts,shafts.map(n=>String(n).replace('.',',')+' мм')];
+  }
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
   if(id.startsWith('es'))out.segments=['Сегменты магнитов',[6,4,8,10,24,12,16,2]];
   if(id==='prod24')out.can=select('Мотор',cans);
-  if(angles[id]&&(id!=='prod24'||values?.can!=='ps16'))out.timing=['Опережение коллектора',angles[id],angles[id].map(v=>v+'°')];
+  const leads=id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
+   id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
+  if(leads&&(id!=='prod24'||values?.can!=='ps16'))out.timing=['Опережение коллектора',leads,leads.map(v=>v+'°')];
   if(id==='prod32')out.arm=['Ротор',['m3','ps'],['JK M3A','ProSlot PS-4016 · RUS']];
  }
  return out;
@@ -99,21 +109,29 @@ export function equipment(id,s,base){
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
  const armature=brushless||fixed?null:rotorSpec(id,s.rotor);
+ const coil=armatureWinding(id,armature,s);
  const reference=armature&&rotorSpec(id);
  const diameter=armature?armature.diameter/reference.diameter:1;
  const stack=armature?armature.stack/reference.stack:1;
  const flux=(1+.6*(.2-(s.airGap??.2)))*diameter**.65*stack**.28;
- const factor=brushless?1:(1-.011*lead+.022*field)*flux/winding;
- const speed=brushless?1:(1+.012*lead-.013*field)*winding/flux;
+ // Torque constant and back EMF both scale with the number of turns.
+ // Only the stall current scales inversely with the circuit resistance.
+ const turns=coil?.turnRatio??1;
+ const factor=brushless?1:(1-.011*lead+.022*field)*flux/winding*turns/(coil?.circuit??1);
+ const speed=brushless?1:(1+.012*lead-.013*field)*winding/flux/turns;
  const rated=base.topEnd??base;
  const referenceRpm=60*base.hzPerMetre*rated.power/rated.emf;
  const rpm=fixed?falcon.rpm/referenceRpm:brushless?kv*12*.81/referenceRpm:speed;
  const torque=fixed?falcon.torque:brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
- return {frame,can,grams:grams+(brushless?-3:(can?.grams??0)),stability,brushless,kv,poles,segments,
+ // Shaft length and steel density approximate the increment over 1.5 mm.
+ const shaft=armature?s.shaft:undefined;
+ const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
+ const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
+ return {frame,can,coil,shaft,grams:grams+(brushless?-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
-  armature,inertiaRatio:stack*diameter**4,flux,brakeScale:brushless?s.escBrake/100:1,
+  armature,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,
   name:fixed?falcon.name:brushless?name:can?.name??brushedName[id],torque,rpm,
   ramp:brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0,
-  noLoad:brushless?kv*12:referenceRpm*rpm};
+  noLoad:brushless?kv*12:referenceRpm*rpm*(s.motor==='torque'?.94:s.motor==='rpm'?1.09:1)};
 }

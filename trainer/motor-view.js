@@ -1,0 +1,107 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {bellSpec} from './equipment.js';
+
+// Pack the straight conductors in one half-slot. Leave space for the
+// spindle, the adjacent pole's wires and the overhanging lamination shoe.
+// End turn pitch and the placement of individual wires are illustrative.
+function paths(arm,coil,mm){
+ const h=arm.stack/(2*mm),r=arm.diameter/(2*mm),s=r/4.5;
+ const cells=[];
+ let step=coil.wire/mm;
+ for(;step>.1;step*=.98){
+  cells.length=0;
+  let row=0;
+  for(let y=1.38*s;y<r;y+=step*.88,row++){
+   for(let x=.96*s+step*(.5+.5*(row%2));x<r;x+=step){
+    const d=Math.hypot(x,y);
+    if(d<2.2+step/2||d>r-step*.62||x>Math.sqrt(3)*y-step*1.05)continue;
+    if(d>3.24*s-step/2&&Math.atan2(x,y)<.47+step*.6/d)continue;
+    cells.push({x,y});
+   }
+  }
+  if(cells.length>=coil.turns)break;
+ }
+ // Fill from the pole outward. Stagger the end turns as the layers grow.
+ cells.sort((a,b)=>a.x+.35*Math.abs(a.y-2.45*s)-b.x-.35*Math.abs(b.y-2.45*s));
+ return cells.slice(0,coil.turns).map(({x,y})=>{
+  const points=[];
+  for(const sign of [1,-1])for(let k=0;k<=10;k++){
+   const a=k*Math.PI/10;
+   points.push(new T.Vector3(x*sign*Math.cos(a),y,sign*(h+step*.65+(x-.85*s)*Math.sin(a))));
+  }
+  return new T.TubeGeometry(new T.CatmullRomCurve3(points,true),48,step*.46,8,true);
+ });
+}
+
+// The commutator rotates with the arm. Two leads from neighbouring
+// coils meet at each lug; the three lugs follow the selected advance.
+function termination(arm,wire){
+ const comm=arm.getObjectByName('commutator');
+ const phase=arm.getObjectByName('segments').rotation.z;
+ const z=comm.position.z+1.5;
+ const bundle=[],collars=[],tabs=[];
+ for(const [r,len,centre] of [[1.87,.42,z-3.1],[2.12,.35,z+.13],[1.51,-z-.4,(z+.4)/2]]){
+  collars.push(new T.CylinderGeometry(r,r,len,36).rotateX(Math.PI/2).translate(0,0,centre));
+ }
+ for(let i=0;i<3;i++){
+  const angle=i*2*Math.PI/3,lead=angle+phase;
+  tabs.push(new T.CylinderGeometry(.46,.51,.73,16).translate(0,2.24,z+.1).rotateZ(lead));
+  for(const sign of [-1,1]){
+   const at=(a,r,h)=>new T.Vector3(-Math.sin(a)*r,Math.cos(a)*r,h);
+   const path=[at(lead+sign*.08,2.42,z+.1),at(lead+sign*.15,2.51,z+.51),
+    at(lead*.58+(angle+sign*.9)*.42,2.58,z*.8),at(angle+sign*.94,2.7,z*.61)];
+   bundle.push(new T.TubeGeometry(new T.CatmullRomCurve3(path),16,wire*.43,8));
+  }
+ }
+ return [['terminals',tabs,comm],['connections',bundle,arm.getObjectByName('winding')],
+  ['insulators',collars,arm.getObjectByName('segments')]].map(([name,geos,source])=>{
+  const part=new T.Mesh(mergeGeometries(geos),source.material);
+  part.name=name;arm.add(part);return part.geometry;
+ });
+}
+
+export function motorLabel({kit,setup:s}){
+ if(!kit)return 'Мотор';
+ const {coil,shaft,armature}=kit;
+ return [armature?.name??kit.name,
+  coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
+  s.timing?s.timing+'°':'',
+  shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
+  kit.brushless?kit.poles+' магнитов':'','трибка '+s.pinion
+ ].filter(Boolean).join(' · ');
+}
+
+// Share the actual axle, rotor, copper, steel and pinion materials with
+// the race model. Build just one inspection-only mesh for detailed turns.
+export function motorDisplay(car,profile){
+ const mm=car.scale.y*1000;
+ const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
+ const group=new T.Group();
+ const stator=['stator','stator-windings','stator-hub','motor-bearing','stator-screw'];
+ for(const obj of shaft.children){
+  if(['armature','motor-spindle','drive-pinion',...stator].includes(obj.name))group.add(obj.clone());
+ }
+ const arm=group.getObjectByName('armature');
+ arm.rotation.z=group.getObjectByName('drive-pinion').rotation.z=0;
+ const created=[];
+ if(!kit?.brushless&&arm.getObjectByName('commutator')){
+  created.push(...termination(arm,(kit?.coil?.wire??.32)/mm));
+ }
+ if(kit?.coil){
+  const loops=paths(kit.armature,kit.coil,mm);
+  const pole=mergeGeometries(loops);
+  const detailed=mergeGeometries([1,3,5].map(i=>pole.clone().rotateZ(i*Math.PI/3)));
+  const winding=arm.getObjectByName('winding');
+  winding.geometry=detailed;created.push(detailed);
+  winding.userData.turns=loops.length;
+ }else if(kit?.brushless){
+  // Separate the bell from the stator to reveal the teeth and magnets.
+  arm.position.z=-(bellSpec(profile.setup.unit).depth+5)/mm;
+ }
+ group.rotation.y=Math.PI/2;
+ group.scale.setScalar(car.scale.y);
+ const bounds=new T.Box3().setFromObject(group,true);
+ group.position.x=-(bounds.max.x+bounds.min.x)/2;
+ return {group,car,length:bounds.max.x-bounds.min.x,floor:bounds.min.y,dispose(){for(const g of created)g.dispose()}};
+}

@@ -83,25 +83,38 @@ export function productionCuts(id,design){
  const key=small?9:x25?-9:-7,gap=small?6.6:x25?5:4.7;
  plate(both(spine),[...motor,[[key,-.38],[42,-gap],[42,gap],[key,.38]]],
   'steel',base,bl?.58:small?.74:.82);
+ // The one-piece pans are a single stamping including the raised
+ // bridge. Trace the entire positive half from one root to the other.
  if(aeolos){
-  // The diagonal forks are cut out of the side pan. The joggled bridge
-  // crosses OVER the centre rails. It must not close their tapered slot.
-  pair([[-38,21],[-19.5,21],[-12.5,15.6],[-10.6,15.6],[-10.3,17],[-12,21],[-15,25],
-   [-14,25.9],[-9,22.4],[-6,18.3],[7,11.1],[7,14.6],[-9,28],[-9,30.1],
-   [41.3,9.3],[45.9,19.1],[1.3,31.9],[1.3,33],[34,33],[48,35],[54.2,36.4],
-   [54.5,39.1],[37,39.1],[31,38.8],[24,39.2],[-28,39.2],[-29.5,38.8],
-   [-34,38.8],[-35,39.2],[-38,39.2]],[],'titanium');
-  plate(rect(6.6,-14,10.6,14),[],'titanium',2.15,.62);
+  const pan=[[5.25,10.2],[5.16,10.67],[4.8,11.02],[-6,17.6],[-9.5,22.4],[-14,25.9],
+   [-15,25],[-12,21],[-10.3,17],[-10.6,15.6],[-12.5,15.6],[-19.5,21],[-38,21],
+   [-38,39.2],[-35,39.2],[-34,38.8],[-29.5,38.8],[-28,39.2],[24,39.2],[31,38.8],
+   [37,39.1],[54.5,39.1],[54.2,36.4],[48,35],[34,33],[1.3,33],[1.3,31.9],
+   [45.9,19.1],[41.3,9.3],[-9,30.1],[-9,28],[7.12,14.18],[7.89,13.43],
+   [8.36,12.59],[8.55,11.58]];
+  plate(both(pan),[],'titanium');
+  plans.at(-1).bend={start:8.45,end:12.95,front:false};
  }else{
-  // C1 has two independent pans. C5 and X25 have the formed front
-  // link joining the left and right hooks under the nose of the centre.
-  const inside=x25?[[28,12.8],[37,12.6]]:[[5,11.68],[37,11.6]];
-  pair([[-38,21],[-20,21],[-17,18],[-14,18],[-14,20],[-11,20],[-11,13],...inside,
-   [37,15],[33,16],[33,21],[35,24],[52.7,34.8],[54,38.8],[46,38.8],[46,36],[34,36],
-   [33,39],[-13,39],[-14,37],[-19,37],[-20,39],[-26,39],[-27,38],[-31,38],[-32,39],[-38,39]],
-   x25?[[[-11,27.7],[29,26],[32,30],[30,32],[-11,28.7]]]:[],'titanium');
-  if(design!=='c1')plate(both([[32,23],[34.6,23],[42,11],[42,3],[44,1.7]]),
-   [rect(34,-3,39,3)],'titanium',2.12,.62);
+  // C1 has independent pans. C5 and X25 have the narrow swept yoke
+  // passing behind the upright keeper on the central stamping.
+  const root=x25?12.75:11.62;
+  const wing=[[32.5,18.3],[32.5,16.3],[34.12,12.58],[34.5,10.05],
+   [34.5,7.84],[34.18,7.55],[33.69,7.73],[31.67,10.67],[30.91,12.75],
+   [30.74,14.4],[30.3,14.7],[29.92,14.48],[29.92,root+.45],[29.45,root],
+   ...(x25?[]:[[5,11.68]]),[-11,13],[-11,20],[-14,20],
+   [-14,18],[-17,18],[-20,21],[-38,21],[-38,39],[-32,39],[-31,38],[-27,38],[-26,39],
+   [-20,39],[-19,37],[-14,37],[-13,39],[33,39],[34,36],[46,36],[46,38.8],[54,38.8],
+   [52.7,34.8],[35.8,24.3],[35.5,23.4]];
+  const slots=x25?[[[-11,27.7],[29,26],[32,30],[30,32],[-11,28.7]]]:[];
+  if(design==='c1'){
+   pair([...wing,[35.5,19],[35.2,18.3],[34.7,18.02],[33.9,18.02]],slots,'titanium');
+   for(const p of plans.slice(-2))p.bend={start:11.2,end:15.9,front:true};
+  }else{
+   const arc=[[37.85,7.8],[37.73,9.41],[37.35,10.95],[36.62,12.51],[32.77,17.59],
+    ...wing,[35.64,22.32],[36.31,20.78],[39.97,14.48],[40.83,12.45],[41.3,10.44],[41.5,8]];
+   plate(both(arc),[...slots,...slots.map(mirror)],'titanium');
+   plans.at(-1).bend={start:11.2,end:15.9,front:true};
+  }
  }
  return plans;
 }
@@ -111,7 +124,9 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
  const aeolos=design==='c26'||design==='c95',bl=design==='c95';
  const stock=parma?brass:steel,pan=parma?brass:champion?steel:titanium;
  const metals={steel,brass,titanium};
- for(const p of productionCuts(id,design))sheet(metals[p.material],p.outline,p.holes,p.y,p.depth);
+ for(const p of productionCuts(id,design)){
+  sheet(metals[p.material],p.outline,p.holes,p.y,p.depth,p.bend&&((g)=>formBridge(g,p.bend)));
+ }
  // Stamp in XY and fold about X. Depth is centred on the bending line.
  function upright(m,x,z,outline,holes=[],w=.76){
   add(m,stamping(outline,holes,w,.045).rotateX(-Math.PI/2),x,0,z+w/2);
@@ -132,6 +147,14 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   const curve=new T.CatmullRomCurve3(points);
   add(spring,new T.TubeGeometry(curve,path.length*6,r,10),0,0,0);
  }
+ if(!parma&&!champion){
+  // The slot belongs to the guide-side upstand, not the flat yoke.
+  const keeper=stamping([[-4.5,1.4],[-4.5,4.2],[-4.2,4.92],[-3.61,5.34],[-2.8,5.5],
+   [2.8,5.5],[3.61,5.34],[4.2,4.92],[4.5,4.2],[4.5,1.4]],
+   [[[-3,2.35],[-2.7,2.05],[2.7,2.05],[3,2.35],[3,3.92],[2.7,4.22],[-2.7,4.22],[-3,3.92]]],.67,.05);
+  add(steel,keeper.rotateX(-Math.PI/2).rotateY(-Math.PI/2),aeolos?41.12:42.48,0,0);
+  add(steel,rod(.43,9),aeolos?41.62:42.98,1.69,0);
+ }
  // Front and rear J torsion bars on C95 are 1 and 1.2 mm respectively.
  // Leave a straight section through each pair of punched brackets.
  if(aeolos){
@@ -139,7 +162,6 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
    [32.1,21.6],[38.8,20.6],[40.6,21.7],[40.8,23.2]],.5);
   wire([[-21,27],[-21,-22],[-21,-24],[-22.4,-26.2],[-24.7,-26.4],[-33,-24.4],
    [-33.7,-22.6],[-32,-21.5],[-25,-21.3],[-24,-22.5]],bl?.6:.5);
-  for(const s of [-1,1])box(pan,7.36,2.1,s*13,1.6,1.18,2.8);
  }else if(champion){
   box(steel,-14.2,2.1,0,3.8,.66,6);
   add(brass,new T.CylinderGeometry(.76,.76,3.24,16),-14.2,2.46,0);
@@ -203,11 +225,56 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
     for(const [x,a] of [[43,8],[43,15],[-21,16],[-21,22]])tab(a===8||a===16?steel:pan,x,a*s,4.6,3.01,.86);
    }else{
     tab(pan,42,35.6*s,9.2,6.7,1.34);
-    tab(steel,45,10*s,4.9,3.57,.96);
     for(const a of [15.8,22.4])tab(a<17?steel:pan,-19,a*s,4.52,3.13,.91);
-    box(pan,35,2.12,12*s,4,.65,6);
+
     if(small)add(steel,rod(.77,14).rotateY(Math.PI/2),-6,2.16,s*7.9);
    }
   }
  }
+}
+
+// Bend the same sheet at both shoulders. Split the bevels and faces at
+// identical stations so even a long cap triangle follows the curved fold.
+// In each bend zone the cuts in the pan isolate the tongue from the rails.
+function formBridge(g,{start,end,front}){
+ const {position:p,normal:n,uv:t}=g.attributes;
+ const pos=[],norm=[],uv=[];
+ const stations=Array.from({length:7},(_,i)=>start+(end-start)*i/6);
+ const cuts=[...stations.map(z=>-z).reverse(),...stations];
+ function write([x,y,z,a,b,c,u,v]){
+  const h=Math.min(1,Math.max(0,(end-Math.abs(z))/(end-start)));
+  if(front?x>30.57:x<12){
+   y+=1.36*h*h*(3-2*h);
+   c+=b*Math.sign(z)*1.36*6*h*(1-h)/(end-start);
+  }
+  pos.push(x,y,z);norm.push(a,b,c);uv.push(u,v);
+ }
+ function split(poly,j){
+  for(;j<cuts.length;j++){
+   const k=cuts[j];
+   if(!poly.some(v=>v[2]<k)||!poly.some(v=>v[2]>k))continue;
+   const lo=[],hi=[];
+   for(let i=0;i<poly.length;i++){
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    if(a[2]<=k)lo.push(a);
+    if(a[2]>=k)hi.push(a);
+    if((a[2]-k)*(b[2]-k)<0){
+     const f=(k-a[2])/(b[2]-a[2]);
+     const mid=a.map((v,q)=>v+f*(b[q]-v));
+     lo.push(mid);hi.push(mid);
+    }
+   }
+   split(lo,cuts.length);
+   poly=hi;
+  }
+  for(let i=1;i<poly.length-1;i++){write(poly[0]);write(poly[i]);write(poly[i+1])}
+ }
+ for(let i=0;i<p.count;i+=3){
+  split([i,i+1,i+2].map(j=>[p.getX(j),p.getY(j),p.getZ(j),n.getX(j),n.getY(j),n.getZ(j),t.getX(j),t.getY(j)]),0);
+ }
+ const mesh=new T.BufferGeometry();
+ mesh.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ mesh.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
+ mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ mesh.normalizeNormals();return mesh;
 }

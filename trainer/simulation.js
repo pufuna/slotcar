@@ -61,7 +61,11 @@ export class Session{
   // heating coefficients are club estimates, not measured temperatures.
   const motor=this.car.kit;
   const copper=1+.0039*(this.motorTemp-ambient);
-  const loaded=Math.min(1,current*current)*copper*(motor.brushless?1.15:1.55);
+  // The input is normalised to the selected motor's stall torque.
+  // Refer I²R back to the class reference circuit for thermal comparison.
+  const coil=motor.coil;
+  const loss=coil?coil.resistance/coil.circuit**2:1;
+  const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
   const wattsProxy=loaded+.24*Math.min(1.44,revs*revs);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
@@ -114,7 +118,7 @@ export class Session{
    pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
   }
   const mech=this.mechanics;
-  const winding=1/(1+.0039*.65*(this.motorTemp-ambient)+contactResistance(mech));
+  const winding=1/(1+.0039*(this.car.kit?.coil?.copperShare??.65)*(this.motorTemp-ambient)+contactResistance(mech));
   const electric=(throttle>0?pull*ratio/(1+.085*choke):-this.v*brake*braking*ratio**2)*winding;
   const current=electric/(power*ratio);
   this.thermal(current);

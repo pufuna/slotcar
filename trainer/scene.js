@@ -66,7 +66,7 @@ const renderer=createRenderer();
 const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
 let chassisView=false,detailView='',stand;
-const onMat=()=>detailView==='underside'||detailView==='frameOnly';
+const onMat=()=>detailView==='motorOnly'||detailView==='underside'||detailView==='frameOnly';
 const stationaryView=()=>detailView==='brush'||onMat();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
@@ -130,7 +130,7 @@ function laneMark(index){
  return {number:laneNumber(index,course.id),color:laneColor(index,course.id)};
 }
 function mount(profile,paint){
- if(car){scene.remove(car);disposeModel(car)}
+ if(car){stand?.clearMotor();scene.remove(car);disposeModel(car)}
  model=profile;localStorage.model=model.id;
  const scheme=liveryFor(model.id,paint??finishId(schemeFor(model.id),model.shell??0));
  car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup,laneMark(game?.index??0));scene.add(car);
@@ -174,9 +174,12 @@ function detailButton(id,label,title){
  b.onclick=()=>showDetail(detailView===id?'':id);
  return b;
 }
+import {motorLabel} from './motor-view.js';
 function updateFrameLabel(){
+ if(detailView==='motorOnly'){text('frameLabel',motorLabel(model));return}
  text('frameLabel',detailView==='frameOnly'?model.kit?.frame??model.name:frameLabel(model));
 }
+const motorOnly=detailButton('motorOnly','Мотор','Осмотреть якорь с трибкой или колокол и статор');
 const frameOnly=detailButton('frameOnly','Рама','Рассмотреть раму без колёс, мотора и токосъёмника');
 const underside=detailButton('underside','Снизу','Перевернуть шасси и осмотреть раму целиком');
 const brush=detailButton('brush','Щётки','Осмотреть токосъёмник снизу');
@@ -185,6 +188,8 @@ const gears=detailButton('gears','Привод','Рассмотреть заце
 function showDetail(id){
  detailView=id;
  updateFrameLabel();
+ motorOnly.setAttribute('aria-pressed',id==='motorOnly');
+ if(id!=='motorOnly')stand?.clearMotor();
  frameOnly.setAttribute('aria-pressed',id==='frameOnly');
  if(onMat()){stand??=inspectionStand();stand.mat(localDesk()[2])}
  const flip=stationaryView(),drive=id==='gears';
@@ -196,8 +201,8 @@ function showDetail(id){
  chassisView=true;chassis.setAttribute('aria-pressed','true');car.showChassis(true);
  car.inspectPickup(flip||id==='slot');
  $('finish').hidden=flip||!inspect;
- pitch=id==='underside'?1.56:id==='frameOnly'?1.03:flip?1.19:drive?1.02:1.11;
- angle=id==='underside'?Math.PI/2:id==='frameOnly'?1.89:flip?1.08:drive?2.16:1.78;
+ pitch=id==='motorOnly'?.58:id==='underside'?1.56:id==='frameOnly'?1.03:flip?1.19:drive?1.02:1.11;
+ angle=id==='motorOnly'?1.97:id==='underside'?Math.PI/2:id==='frameOnly'?1.89:flip?1.08:drive?2.16:1.78;
  inspectZoom=id==='frameOnly'?1.12:id?1:1.13;
  snap=true;
 }
@@ -217,7 +222,7 @@ rearView.onclick=()=>{
  if(detailView)showDetail('');
  angle=Math.PI+.13;pitch=.094;inspectZoom=1.36;snap=true;
 };
-$('garage').append(chassis,frameOnly,underside,gears,brush,slot,rearView);
+$('garage').append(chassis,frameOnly,underside,motorOnly,gears,brush,slot,rearView);
 for(const id of ['basePaint','trimPaint'])$(id).onchange=()=>{
  if(!(inspect||desk.active)||multiplayer.active)return;
  desk.colour($('basePaint').value+$('trimPaint').value);
@@ -1017,6 +1022,12 @@ function render(delta,now){
   const bare=detailView==='frameOnly';
   focusDistance.value=0;modelExposure.value=bare&&quality.level>=2?.56:1;
   reflection.release();probe.release();
+  if(detailView==='motorOnly'){
+   modelExposure.value=quality.level>=2?.56:1;
+   contact.release();
+   stand.motor(optics,quality.level,car,model,camera.aspect,angle,pitch,inspectZoom);
+   return;
+  }
   stand.draw(optics,quality.level,car,camera.aspect,model.id,angle,pitch,inspectZoom,bare,contact);
   return;
  }
