@@ -1,0 +1,230 @@
+import {classes} from './classes.js';
+import {circuit} from './track.js';
+import {stageName,createSeries} from './competition.js';
+import {nickname} from './heat.js';
+import {careerProtocol,finishFinal,appointment,careerCar,checkpointCareer,loadCareer,lockFor,nextEvent,nextSeason,
+ purchase,rankOf,ranks,resumeCareer,saveCareer,schedule,startCareer,teamClasses,teams,teamTable,titles,upgrades} from './career.js';
+
+const $=id=>document.getElementById(id);
+const label=id=>classes.find(c=>c.id===id).name;
+function tag(name,text='',style=''){
+ const e=document.createElement(name);e.textContent=text;
+ if(style)e.className=style;
+ return e;
+}
+function action(id,text,fn,style=''){
+ const b=tag('button',text,style);
+ b.id=id;b.onclick=fn;return b;
+}
+function field(name,id,values,value,change){
+ const l=tag('label',name),s=tag('select');s.id=id;
+ for(const [key,text] of values)s.add(new Option(text,key,false,key===value));
+ s.onchange=()=>change(s.value);
+ l.append(s);return l;
+}
+function map(course){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const trace=document.createElementNS(svg.namespaceURI,'polygon');
+ trace.setAttribute('points',course.road.filter((p,i)=>i%5===0).map(p=>p.x+','+p.z).join(' '));
+ svg.setAttribute('viewBox',[-course.halfWidth,-course.halfDepth,course.halfWidth*2,course.halfDepth*2].join(' '));
+ svg.append(trace);
+ const start=document.createElementNS(svg.namespaceURI,'circle');
+ start.setAttribute('cx',course.road[0].x);start.setAttribute('cy',course.road[0].z);start.setAttribute('r','.23');
+ svg.append(start);return svg;
+}
+function table(labels){
+ const t=tag('table'),h=t.createTHead().insertRow();
+ for(const name of labels)h.append(tag('th',name));
+ t.createTBody();return t;
+}
+function row(t,values,selected=false){
+ const r=t.tBodies[0].insertRow();if(selected)r.className='chosen';
+ for(const value of values)r.insertCell().textContent=value;
+}
+export function careerMenu(ui){
+ const root=$('seasonBody'),note=$('seasonNote');
+ let state,tab='race',entry='prod24',event='april',message='',dirty=false;
+ function save(){
+  try{saveCareer(state);dirty=false;return true}
+  catch{dirty=true;return false}
+ }
+ function draw(){
+  root.replaceChildren();
+  const level=rankOf(state),[rank,xp]=ranks[level],next=ranks[level+1];
+  $('seasonNo').textContent='КАРЬЕРА   /   СЕЗОН '+state.season;
+  $('careerRank').textContent=rank;
+  $('careerXP').textContent=state.xp+(next?' / '+next[1]:'')+' XP';
+  $('xpMeter').value=next?(state.xp-xp)/(next[1]-xp):1;
+  $('credits').textContent=state.balance+' кр.';
+  for(const b of $('seasonNav').children)b.setAttribute('aria-pressed',b.dataset.season===tab);
+  if(tab==='shop')shop();
+  else if(tab==='calendar')calendar();
+  else if(tab==='teams')standings();
+  else race();
+  note.textContent=dirty?'Не удалось сохранить карьеру. Не закрывай игру.':message;
+  if(dirty)note.append(action('seasonRetry','Повторить',()=>{save();draw()}));
+  $('modal').scrollTop=0;
+ }
+ function race(){
+  const item=nextEvent(state),last=state.results.at(-1),active=state.active?.series;
+  if(last){
+   const prev=schedule[last.index];
+   root.append(tag('p',label(prev.model)+' · '+circuit(prev.course).city+'　 /　'+last.place+' место　 +'+last.xp+' XP　 +'+last.prize+' кр.','earned'));
+  }
+  if(!item){
+   root.append(tag('h3','Сезон завершён'),tag('p','Побед — '+state.results.filter(r=>r.place===1).length+
+    '. Команда «Вираж» заняла места '+['april','october'].map(e=>teamTable(state,e).find(t=>t.name===teams[0]).rank).join(' и ')+
+    ' на чемпионате и Кубке России. Новый сезон сохраняет опыт, бюджет и все приобретённые детали.'));
+   const next=action('seasonAgain','Новый сезон',()=>{
+    if(next.dataset.confirm){nextSeason(state);entry='prod24';event='april';message='';save();draw()}
+    else {next.dataset.confirm='1';next.textContent='Подтвердить новый сезон'}
+   },'hot');
+   root.append(next);return;
+  }
+  const {model,course,event:meet,date,minutes}=item;
+  const venue=circuit(course),car=careerCar(state,model);
+  const card=tag('div','','eventCard'),intro=tag('div');
+  intro.append(tag('small',(state.results.length+1)+' / '+schedule.length+'　·　'+titles[meet]+'　·　'+date),
+   tag('h3',label(model)),tag('div',venue.city+' · '+venue.name+' · '+String(venue.length).replace('.',',')+' м'));
+  card.append(intro,map(venue));root.append(card);
+  const inputs=tag('div','','seasonFields');
+  if(!state.results.length&&!active){
+   const name=tag('label','Пилот'),input=tag('input');
+   input.id='seasonDriver';input.type='text';input.maxLength=16;input.placeholder='Твой ник';input.value=state.name;
+   input.oninput=()=>{state.name=nickname(input.value)};
+   name.append(input);inputs.append(name);
+  }
+  if(!active){
+   inputs.append(field('Длительность','seasonLength',[[true,'Быстро · 15 с'],[false,'Полностью · '+minutes+' мин']],state.short,v=>{
+    state.short=v==='true';save();draw();
+   }),field('Квалификация','seasonLane',Array.from({length:8},(_,i)=>[i+1,'Дорожка '+(i+1)]),state.lane,v=>{
+    state.lane=+v;save();
+   }));
+   if(meet!=='club'&&!state.entries[meet])inputs.append(field('За команду','seasonEntry',
+    teamClasses.map(id=>[id,label(id)]),entry,v=>{entry=v;draw()}));
+   if(model==='prod32')inputs.append(field('Резина','seasonTyres',[['black','Чёрная'],['colour','Цветная']],state.tyres,v=>{
+    state.tyres=v;save();draw();
+   }));
+   root.append(inputs);
+  }
+  const times=state.short?'30 с + 15 с на дорожке':'1 мин + '+minutes+' мин на дорожке';
+  const phase=active?stageName(active.phase,0,1)+(active.phase==='qual'?'':' · '+(active.round+1)+'/8'):
+   model.startsWith('prod')?'Финал двух групп':'Два полуфинала и финал';
+  root.append(tag('p','16 пилотов · '+times+' · '+phase));
+  if(meet!=='club'){
+   const role=appointment(state,meet,model);
+   const name=role===null?'Личный зачёт':role===0?'Ты выступаешь за «Вираж»':'За «Вираж» выступает '+createSeries({count:16}).pilots[role].name;
+   root.append(tag('p',state.entries[meet]?name:'Выбери один командный класс до старта. Лично ты едешь во всех пяти классах.','crewLine'));
+  }
+  const parts=tag('div','','raceSetup');
+  parts.append(tag('b',car.kit.frame+' · '+car.kit.name),tag('span','Передача '+car.setup.pinion+'/'+car.setup.spur+
+   ' · '+car.weight+' г · Клиренс '+String(car.setup.clearance).replace('.',',')+' мм'));
+  root.append(parts);
+  if(car.kit.issues.length)root.append(tag('p',car.kit.issues.join(' '),'blocked'));
+  const controls=tag('div','','buttons');
+  if(!active)controls.append(action('seasonTune','Гараж',()=>{
+   ui.workshop(car,venue,key=>lockFor(state,key),setup=>{
+    if(setup){state.setups[model]=setup;save()}
+    draw();ui.show();
+   });
+  }));
+  else{
+   const retire=action('seasonRetire','Начать этап заново',()=>{
+    if(!retire.dataset.confirm){retire.dataset.confirm='yes';retire.textContent='Сбросить этот этап?';return}
+    state.active=null;message='Этап сброшен. Заявка команды сохранена.';save();draw();
+   });
+   controls.append(retire);
+  }
+  const go=action('seasonGo',active?'Продолжить':'На квалификацию',()=>{
+   if(!active&&meet!=='club')event=meet;
+   const packet=active?resumeCareer(state):startCareer(state,entry);
+   if(!active)checkpointCareer(state,packet.series,packet.banks);
+   if(!save()){draw();return}
+   message='';ui.start(packet);
+  },'hot');
+  if(active?.eliminated?.includes(0)){
+   go.textContent='Смотреть финал';
+   controls.append(action('seasonAuto','Рассчитать финал',async()=>{
+    root.replaceChildren();
+    const status=tag('h3'),bar=tag('progress'),stop=action('seasonStop','Отменить',draw);
+    bar.max=8;root.append(status,bar,stop);
+    note.textContent='Пилоты проходят оставшиеся заезды без показа на трассе.';
+    let stamp=0;
+    const final=await finishFinal(state,venue,async(n,part)=>{
+     if(performance.now()-stamp>60){
+      stamp=performance.now();bar.value=n+part;
+      status.textContent='Финал · '+(n+1)+' / 8';
+      await new Promise(resolve=>setTimeout(resolve,1));
+     }
+     return $('modal').open&&stop.isConnected;
+    });
+    if(!final||!stop.isConnected)return;
+    const result=checkpointCareer(state,final,[]);
+    message=result?'Финал завершён.':'Зачётных кругов нет. Повтори этап.';
+    save();draw();
+   }));
+  }
+  go.disabled=!!car.kit.issues.length&&!active;
+  controls.append(go);root.append(controls);
+ }
+ function calendar(){
+  const t=table(['Дата','Трасса','Класс','Место','Лучший','Сходы']);
+  schedule.forEach(({date,course,model},i)=>{
+   const r=state.results[i];
+   row(t,[date,circuit(course).name,label(model),r?r.place:i===state.results.length?'Старт':'—',
+    r?r.best.toFixed(3).replace('.',','):'—',r?r.offs:'—'],i===state.results.length);
+  });
+  root.append(t,tag('p','Петербург · расписание 2026 года. Четыре клубных этапа добавлены для игры.'));
+  if(state.results.length)root.append(action('seasonExport','Протокол сезона · CSV',()=>{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([careerProtocol(state)],{type:'text/csv;charset=utf-8'}));
+   a.download='Slotcar-Season-'+state.season+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }));
+  for(const a of state.archives)root.append(tag('p','Сезон '+a.season+' · Побед '+a.wins+' · Места команды '+a.teamPlaces.join(' / ')));
+ }
+ function standings(){
+  root.append(field('Соревнования','seasonMeet',['april','october'].map(k=>[k,titles[k]]),event,v=>{event=v;draw()}));
+  const rows=teamTable(state,event);
+  const t=table(['Место','Команда','Pr-24','ES-32','F1-32','ES-24','Очки']);
+  for(const trow of rows)row(t,[trow.total?trow.rank:'—',trow.name,...trow.cells.map(c=>c.pts||'—'),trow.total],trow.name===teams[0]);
+  root.append(t,tag('h3','Вираж · состав'));
+  if(!state.entries[event])root.append(tag('p','В начале соревнования ты выберешь свой командный класс. Остальные три места займут напарники.'));
+  else{
+   const pilots=createSeries({count:16,name:state.name}).pilots;
+   const team=table(['Класс','Пилот','Место','Очки']);
+   for(const c of rows.find(t=>t.name===teams[0]).cells)row(team,[label(c.model),pilots[c.id].name,c.place||'—',c.pts||'—'],!c.id);
+   root.append(team);
+  }
+  root.append(tag('p','При равенстве очков выше команда с меньшей суммой мест. Production-32 идёт только в личный зачёт.'));
+ }
+ function shop(){
+  root.append(tag('p','За этап с зачётным кругом ты получишь опыт и кредиты. Чем выше место, тем больше награда. Покупки действуют во всех классах карьеры.'));
+  for(const item of upgrades){
+   const box=tag('div','','pack'),info=tag('div');
+   const owned=state.parts.includes(item.id),locked=rankOf(state)<item.rank;
+   info.append(tag('b',item.name),tag('span',item.hint));
+   const b=action('buy-'+item.id,owned?'Куплено':locked?'С уровня «'+ranks[item.rank][0]+'»':item.cost+' кр.',()=>{
+    if(!purchase(state,item.id))return;
+    message='Куплено · '+item.name;save();draw();
+   });
+   b.disabled=owned||locked||state.balance<item.cost;
+   box.append(info,b);root.append(box);
+  }
+ }
+ for(const b of $('seasonNav').children)b.onclick=()=>{tab=b.dataset.season;message='';draw()};
+ return {
+  open(){
+   if(!state){
+    try{state=loadCareer()}catch{ui.show();root.textContent='Не удалось прочитать сохранение. Файл оставлен без изменений.';return}
+    state.name ||= nickname(localStorage.pilotName);
+    if(state.entries.october)event='october';
+   }
+   tab='race';draw();ui.show();
+  },
+  checkpoint(series,banks){
+   const result=checkpointCareer(state,series,banks);
+   if(series.done)message=result?'':'Проедь хотя бы один полный круг после квалификации. Этап можно повторить.';
+   return save();
+  }
+ };
+}

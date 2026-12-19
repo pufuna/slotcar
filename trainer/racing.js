@@ -47,7 +47,9 @@ export class HeatQueue{
 export function driver(session,level,random=Math.random){
  const {car,track,index}=session,n=1800,dx=track.length/n,brake=.55;
  const seed=(index*5+3)%8;
- const margin=[.64,.79,.915][level]-.007*seed;
+ // Career entrants interpolate the three reference driver behaviours.
+ const blend=(a,b,c)=>level<=1?a+(b-a)*level:b+(c-b)*(level-1);
+ const margin=blend(.64,.79,.915)-.007*seed;
  const speed=[],grade=[];
  for(let i=0;i<n;i++){
   const p=track.pose(i*dx);
@@ -62,7 +64,7 @@ export function driver(session,level,random=Math.random){
  const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
  // Sample once per manoeuvre, not once per frame. A driver can hold the
  // trigger too long on entry or squeeze it early as the turn opens up.
- const chance=[.075,.034,.011][level],delaySteps=[17,12,6][level];
+ const chance=blend(.075,.034,.011),delaySteps=blend(17,12,6);
  let gas=0,holdUntil=0,ready=0,braking=false,opening=false;
  return tick=>{
   const {s,v,clock,out,slide}=session;

@@ -1,3 +1,4 @@
+import {tunedProfile} from './setup.js';
 import {compareRU,splitRU,requestPit} from './ru-race.js';
 import {laneIndex,laneNumber} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
@@ -16,7 +17,11 @@ export function service(pilot){
 }
 const empty=()=>({laps:0,part:0,best:null,offs:0,impacts:0,seconds:0,lapOffs:0});
 export function createSeries(config){
- if(config.russian)config={...config,qual:60,duration:[60,120,180,300].includes(config.duration)?config.duration:60};
+ if(config.russian){
+  const short=config.career?.short;
+  const duration=[60,120,180,240,300].includes(config.duration)?config.duration:60;
+  config={...config,qual:short?30:60,duration:short?15:duration};
+ }
  const pilots=Array.from({length:config.count},(_,id)=>({
   id,name:id?names[id-1]:config.name||'Вы',score:empty(),wear:0,damage:intact(),history:[]
  }));
@@ -103,7 +108,9 @@ export class TimedHeat{
    // same physical lane. Each subsequent group has its own racing surface.
    const bank=groups.findIndex(g=>g.includes(p.id));
    const surface=this.qual&&p.id?new RubberLane():surfaces[bank][lane];
-   const s=new Session(lane,car,course,surface);
+   const spec=config.opponents?.[p.id];
+   const profile=spec?tunedProfile(config.model,'black',spec.setup):car;
+   const s=new Session(lane,profile,course,surface);
    s.pilotId=p.id;s.tyres.advance(p.wear);s.motorTemp=p.motorTemp??s.motorTemp;
    s.carried=p.score;
    Object.assign(s.damage,p.damage);
@@ -118,7 +125,7 @@ export class TimedHeat{
   this.grids=groups.map(ids=>ids.map(id=>this.sessions[id]));
   this.cars=this.qual?[this.player]:this.grids[this.active];
   this.carsCount=this.qual?series.pilots.length:this.cars.length;
-  this.drivers=this.sessions.map((s,i)=>s&&i?driver(s,config.level,random):null);
+  this.drivers=this.sessions.map((s,i)=>s&&i?driver(s,config.opponents?.[i]?.level??config.level,random):null);
   this.contacts=groups.map(()=>new Contacts());
  }
  get countdown(){return Math.max(0,Math.ceil(-this.tick*dt))}

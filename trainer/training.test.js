@@ -2453,3 +2453,116 @@ test('Both new camera mounts follow the lane through turns, grade changes, bridg
   }
  }
 });
+
+import * as career from './career.js';
+test('The two Russian 2026 meetings follow the race-day order and individual stint lengths',()=>{
+ const s=career.newCareer();s.short=false;
+ assert.equal(career.schedule.length,14);
+ for(const [event,expected] of [['april',[300,300,180,300,300]],['october',[240,240,180,240,240]]]){
+  const dates=career.schedule.filter(e=>e.event===event);
+  assert.deepEqual(dates.map(e=>e.model),['prod24','es32','prod32','f132','es24']);
+  for(const [j,round] of dates.entries()){
+   s.results.length=career.schedule.indexOf(round);
+   const {series}=career.startCareer(s,j===0?'f132':'prod24');
+   assert.equal(s.entries[event],'f132');assert.equal(series.config.duration,expected[j]);
+   assert.equal(series.config.qual,60);assert.equal(series.config.course,'anaconda');
+   for(const spec of series.config.opponents.slice(1)){
+    assert.equal(tunedProfile(round.model,'black',spec.setup).kit.issues.length,0);
+    assert.ok(spec.level>=0&&spec.level<=2);
+   }
+  }
+ }
+ assert.equal(createSeries({russian:true,duration:240,count:8}).config.duration,240);
+ assert.equal(createSeries({russian:true,duration:15,count:8}).config.duration,60);
+});
+test('Team entries nominate four different pilots, skip Production-32 and break tied scores by place sum',()=>{
+ const s=career.newCareer();s.entries.april='es24';
+ for(let i=0;i<4;i++){
+  const ids=career.teamClasses.map(m=>career.appointment(s,'april',m,i));
+  assert.deepEqual(ids.sort((a,b)=>a-b),[0,1,2,3].map(n=>n+i*4));
+  assert.equal(career.appointment(s,'april','prod32',i),null);
+ }
+ assert.equal(career.appointment(s,'april','es24'),0);
+ assert.deepEqual([1,2,3,16,20,21].map(career.teamPoints),[400,300,225,5,1,0]);
+ // 3rd + 7th and 4th + 5th both score 296.
+ const tie=[[3,7],[4,5]];
+ for(const [i,index] of [2,3].entries()){
+  const model=career.schedule[index].model,order=new Array(16).fill(-1);
+  tie.forEach((v,j)=>order[v[i]-1]=career.appointment(s,'april',model,j));
+  const rest=Array.from({length:16},(_,n)=>n).filter(id=>!order.includes(id));
+  s.results.push({order:order.map(id=>id<0?rest.shift():id),index});
+ }
+ const rows=career.teamTable(s,'april').filter(r=>career.teams.indexOf(r.name)<2);
+ assert.equal(rows[0].total,rows[1].total);assert.ok(rows[0].sum<rows[1].sum);
+ s.results.push({index:4,order:Array.from({length:16},(_,i)=>i)});
+ assert.deepEqual(career.teamTable(s,'april').filter(r=>career.teams.indexOf(r.name)<2),rows);
+});
+test('The career garage enforces funds and XP, does not alter free practice and retains purchases in a new season',()=>{
+ const s=career.newCareer();
+ s.setups.es24={drive:'bldc',ballast:4,frame:'dubick'};
+ assert.equal(career.careerCar(s,'es24').setup.drive,'dc');
+ assert.equal(tunedProfile('es24',null,s.setups.es24).setup.drive,'bldc');
+ assert.equal(career.purchase(s,'gear'),true);
+ assert.equal(career.purchase(s,'gear'),false);
+ assert.equal(career.purchase(s,'tyre'),false);assert.equal(s.balance,160);
+ s.balance=800;assert.ok(!career.purchase(s,'frame'));
+ s.xp=480;assert.ok(career.purchase(s,'frame'));assert.equal(s.balance,120);
+ const profile=career.careerCar(s,'es24');
+ assert.equal(profile.setup.drive,'bldc');assert.equal(profile.setup.ballast,0);
+ assert.ok(!career.nextSeason(s));
+ s.results=career.schedule.map((_,index)=>({index,place:1,order:Array.from({length:16},(_,i)=>i)}));
+ s.entries={april:'prod24',october:'es32'};
+ assert.ok(career.nextSeason(s));
+ assert.equal(s.season,2);assert.equal(s.balance,120);assert.equal(s.archives[0].wins,14);
+ assert.equal(s.results.length,0);assert.equal(s.xp,480);assert.deepEqual(s.parts,['gear','frame']);
+});
+test('A saved career qualifies with independent builds and retains one award across a reload',()=>{
+ const storage=new Map();
+ const store={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)};
+ const s=career.newCareer();s.name='-Вира Ж';
+ const {series,banks}=career.startCareer(s);
+ assert.equal(series.config.duration,15);assert.equal(series.config.qual,30);
+ const course=circuit('ufa'),profile=career.careerCar(s,'prod32');
+ const q=new TimedHeat(series,course,profile,banks,cleanRun);
+ assert.notEqual(q.sessions[1].car.setup.frame,q.player.car.setup.frame);
+ q.sessions.forEach((session,id)=>session.laps=[{time:4+id/10}]);q.complete();
+ const roads=[freshLanes(),freshLanes()];
+ career.checkpointCareer(s,series,roads);career.saveCareer(s,store);
+ const reloaded=career.loadCareer(store),copy=career.resumeCareer(reloaded);
+ assert.equal(copy.series.phase,'final');assert.equal(copy.banks.length,2);
+ for(let i=0;i<8;i++){
+  const heat=new TimedHeat(copy.series,course,profile,copy.banks,cleanRun);
+  heat.player.laps=[{time:4.34}];heat.complete();
+ }
+ assert.equal(reloaded.active.series.done,undefined);
+ const result=career.checkpointCareer(reloaded,copy.series,copy.banks);
+ assert.equal(result.place,1);assert.equal(result.laps,8);
+ career.saveCareer(reloaded,store);
+ const saved=career.loadCareer(store);
+ assert.equal(saved.active,null);assert.equal(saved.results.length,1);
+ assert.equal(career.conclude(saved,copy.series),undefined);
+ assert.equal(saved.balance,350+result.prize);
+ assert.equal(saved.xp,result.xp);
+ assert.equal(career.careerProtocol(saved).split('\r\n').length,17);
+ assert.ok(career.careerProtocol(saved).includes("'-Вира Ж"));
+ assert.equal(storage.size,1);
+});
+test('A non-finisher cannot earn credits by idling, the spectator final can cancel and restart without changing saved standings',async()=>{
+ const state=career.newCareer();state.results.length=3;state.entries.april='es32';
+ const {series,banks}=career.startCareer(state,'prod24'),course=circuit('anaconda'),car=career.careerCar(state,'es32');
+ const qual=new TimedHeat(series,course,car,banks,cleanRun);
+ qual.sessions.forEach((s,i)=>s.laps=[{time:5+i/100}]);qual.complete();
+ for(let j=0;j<8;j++){
+  const semi=new TimedHeat(series,course,car,[freshLanes(),freshLanes()],cleanRun);
+  for(let i=1;i<16;i++)semi.sessions[i].laps=[{time:4}];
+  semi.complete();
+ }
+ assert.equal(series.eliminated.at(-1),0);
+ career.checkpointCareer(state,series,[freshLanes()]);
+ assert.equal(await career.finishFinal(state,course,()=>false,cleanRun),undefined);
+ assert.equal(state.active.series.round,0);
+ const final=await career.finishFinal(state,course,()=>true,cleanRun);
+ assert.ok(final.done);assert.equal(career.classification(final).at(-1),0);
+ assert.equal(career.checkpointCareer(state,final,[]),undefined);
+ assert.equal(state.results.length,3);assert.equal(state.balance,350);assert.equal(state.active,null);
+});

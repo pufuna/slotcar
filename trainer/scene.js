@@ -1,3 +1,4 @@
+import {careerMenu} from './career-ui.js';
 import {StagedThrottle,stageCodes} from './stages.js';
 import {createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
@@ -432,17 +433,38 @@ const multiplayer=friends({
 });
 let botRace;
 const botNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша'];
-let cup,roads,saved=true,trainingLane;
+let cup,roads,saved=true,trainingLane,preSeason;
+const career=careerMenu({
+ show:()=>panel('careerPanel'),
+ workshop(profile,venue,locked,apply){
+  openWorkshop(new Session(3,profile,venue),apply,true,locked);
+  panel('tunePanel');
+ },
+ start({series,banks}){
+  preSeason={course:course.id,model};
+  cup=series;roads=banks;trainingLane=game.index;
+  selectCourse(series.config.course);
+  const c=series.config;
+  mount(tunedProfile(c.model,c.tyres,c.setup));
+  // A crash mid-event should still reopen the user's training preferences.
+  localStorage.course=preSeason.course;localStorage.model=preSeason.model.id;
+  saved=true;startStint();
+ }
+});
+$('career').onclick=()=>career.open();
+function storeCup(){
+ return cup.config.career?career.checkpoint(cup,roads):saveCup(cup,roads);
+}
 function checkpoint(){
  if(botRace.results&&(botRace.qual||botRace.round===7)&&!cup.done)
   roads=cup.groups.map(freshLanes);
- saved=saveCup(cup,roads);
+ saved=storeCup();
 }
 function cupSetup(){
  cupMenu(cup?botRace:null,{
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
   profile:model,show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
-  leave:()=>exitRace(),service:()=>{saved=saveCup(cup,roads);cupSetup()},
+  leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
   start:previous=>{
    trainingLane=game.index;
    if(previous){
@@ -456,7 +478,7 @@ function cupSetup(){
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
     roads=[freshLanes()];
    }
-   saved=saveCup(cup,roads);startStint();
+   saved=storeCup();startStint();
   },
   warmup:()=>startStint(true),
   proceed:()=>{
@@ -468,12 +490,13 @@ function cupSetup(){
 function startStint(trial=false){
  $('modal').close();mode(viewMode);clearRivals();botMode(true);
  botRace=new TimedHeat(cup,course,model,roads,Math.random,trial);
+ if(botRace.spectator&&cup.config.career)mount(botRace.player.car);
  rubber.courses.set('cup',roads[botRace.active]);rubber.select('cup');
  reset(botRace.player.index,botRace.player);record=cup.pilots[botRace.focus].score.best||0;
  const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  for(const rival of botRace.cars){
   if(rival===game)continue;
-  const body=buildModel(model.id,paints[opponents.length].id,false,model.tyres,true,model.setup);
+  const body=buildModel(rival.car.id,paints[opponents.length].id,false,rival.car.tyres,true,rival.car.setup);
   scene.add(body);configureScene(body,quality,renderer);opponents.push({rival,body});
  }
  when=performance.now();running=true;document.body.classList.add('driving');
@@ -547,9 +570,13 @@ function exitRace(){
  if(!botRace)return;
  botRace=null;botMode(false);clearRivals();rubber.courses.delete('bots');
  const index=cup?trainingLane:game.index;
- if(cup)mount(preferredProfile(model.id));
+ const returning=cup?.config.career;
+ if(returning){
+  selectCourse(preSeason.course);mount(preSeason.model);preSeason=null;
+ }else if(cup)mount(preferredProfile(model.id));
  cup=roads=null;rubber.courses.delete('cup');
  rubber.select(course.id);reset(index);
+ if(returning)career.open();
 }
 function change(){
  if(botRace&&game.finish!=null){botSetup();return}
@@ -620,6 +647,7 @@ function panel(which){
  if(running)change();
  $('settings').hidden=!['graphics','controls','devicesPage'].includes(which);
  if(!$('settings').hidden)settingsPage(which);
+ $('careerPanel').hidden=which!=='careerPanel';
  $('tunePanel').hidden=which!=='tunePanel';
  $('tourPanel').hidden=which!=='tourPanel';
  $('botPanel').hidden=which!=='botPanel';

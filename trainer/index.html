@@ -20,6 +20,7 @@
 <button id="bots"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h2v20H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/></svg>Гонка с ботами</button>
 <button id="cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>Соревнования</button>
 <button id="workshop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V7l9-4 9 4v14M6 21V10h12v11M6 14h12M6 18h12"/></svg>Гараж</button>
+<button id="career"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V4h7l4 4h7v10h-8l-4-4H3m0-4h7l4 4h7"/></svg>Карьера</button>
 <button id="tuneFromView" hidden>Настроить модель</button>
 <div id="damageAlert" hidden></div>
 <button id="botBar" hidden title="Результаты и пауза · Esc"></button>
@@ -130,6 +131,18 @@
  <p class="tuneNote">Применение настроек начнёт тренировку заново. Изменения сохранятся для этого класса.</p>
  <div class="buttons"><button id="tuneStock">Заводские</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
 </section>
+<section id="careerPanel" hidden>
+ <div id="careerHeader">
+  <div><small class="eyebrow" id="seasonNo"></small><h2 id="careerRank"></h2></div>
+  <div class="seasonMeter"><b id="careerXP"></b><progress id="xpMeter" max="1"></progress></div>
+  <div><small>Бюджет</small><b id="credits"></b></div>
+ </div>
+ <div id="seasonNav" class="buttons">
+  <button data-season="race">Этап</button><button data-season="calendar">Календарь</button><button data-season="teams">Команды</button><button data-season="shop">Магазин</button>
+ </div>
+ <div id="seasonBody"></div>
+ <p id="seasonNote" role="status"></p>
+</section>
 <section id="tourPanel" hidden>
  <small id="tourLabel" class="eyebrow">КЛУБНЫЙ КУБОК</small>
  <h2 id="tourTitle">Соревнования</h2>
@@ -141,7 +154,7 @@
    <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>
    <label>Боты<select id="tourLevel"><option>Начинающие</option><option selected>Клубные</option><option>Эксперты</option></select></label>
    <label>Квалификация<select id="tourQual"><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option></select></label>
-   <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="300">5 минут</option></select></label>
+   <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="240">4 минуты</option><option value="300">5 минут</option></select></label>
   </div>
   <p id="tourRules"></p>
  </div>

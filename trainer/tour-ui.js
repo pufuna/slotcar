@@ -56,7 +56,7 @@ export function cupMenu(heat,options){
  $('tourConfig').hidden=!!heat;$('tourStandings').hidden=!heat;
  $('tourGo').hidden=!!series?.done;
  set('tourStatus','');set('tourInfo',description);
- set('tourExit',heat?'В тренировку':'Назад');
+ set('tourExit',series?.config.career?'В карьеру':heat?'В тренировку':'Назад');
  $('tourExit').onclick=heat?leave:back;
  $('tourCSV').hidden=true;
  if(!heat){
@@ -156,6 +156,8 @@ export function cupMenu(heat,options){
   if(heat.trial&&result)set('tourNext','Пробная минута завершена. Круги не учитываются. Старт на дорожке '+next+'.');
   if(ru&&done)set('tourNext','Ваше место — '+overallPlace+' из '+series.pilots.length+'. Победитель — '+globalRows[0].name+'.');
   else if(eliminated)set('tourNext','Ваше место — '+overallPlace+'. Финал в режиме наблюдения за пилотом '+series.pilots[heat.focus||groups[0][0]].name+'.');
+  if(series.config.career&&eliminated&&!done&&result)
+   set('tourNext','Ваше место — '+overallPlace+'. Можно смотреть финал или выбрать «В карьеру» и рассчитать оставшиеся заезды.');
   const choices=result?freeLanes(series):[];
   if(choices.length){
    $('lanePick').hidden=false;

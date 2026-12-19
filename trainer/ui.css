@@ -438,3 +438,58 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
  #room select,#room input[type=text],#room button{height:34px}
  #room #netHelp{font-size:13px}
 }
+#career{position:absolute;z-index:2;top:calc(2.6vh + 256px);left:2.8vw;background:#0d1016ed;border:var(--line);border-radius:11px;padding:0 15px;font-size:14px}
+#career svg{width:20px;color:#7ce6b0}
+#career:hover{background:#242b35}
+.driving #career,.botHeat #career,main:has(#garage:not([hidden])) #career{display:none}
+#modal:has(#careerPanel:not([hidden])){width:min(720px,95vw);padding:24px 28px}
+#careerPanel{font-size:14px;font-variant-numeric:tabular-nums}
+#careerHeader,.pack,.eventCard{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#careerHeader{padding-right:44px}
+#careerHeader small{margin:0 0 4px;color:#9aa8bb}
+#careerHeader h2{margin:0;font-size:22px}
+#careerHeader b{font-size:16px}
+#careerHeader .seasonMeter{width:32%;display:grid;gap:6px;color:#80e7c7}
+#careerHeader progress{width:100%;height:7px;accent-color:#7ce6b0}
+#seasonNav{margin:18px 0 15px;background:#0d1016;padding:4px;gap:4px;border-radius:10px}
+#seasonNav button{flex:1;background:none;border:none;height:34px;font-size:14px;color:#adbacb}
+#seasonNav button[aria-pressed=true]{background:#2c3747;color:#fff}
+#seasonBody p,#seasonNote{font-size:14px;margin:12px 0;line-height:1.45}
+#seasonBody h3{margin:16px 0 10px}
+#seasonBody label{font-size:13px;margin:12px 0}
+#seasonBody select,#seasonBody input{height:37px;min-width:0;padding:0 10px;border:var(--line);background:#262d38;border-radius:7px;color:white;font:inherit}
+#seasonBody .eventCard{padding:18px 20px;min-height:120px;background:linear-gradient(115deg,#27374a,#152333);border-radius:13px;overflow:hidden}
+#seasonBody .eventCard small{color:#8ce6d0;letter-spacing:.04em}
+#seasonBody .eventCard h3{margin:6px 0;font-size:25px}
+.eventCard svg{flex:none;width:36%;height:92px;fill:none;stroke:#dbe7fd;stroke-width:.41;stroke-linejoin:round}
+.eventCard svg circle{fill:#ff4d34;stroke:#fff;stroke-width:.09}
+.seasonFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+#seasonBody .seasonFields label{display:grid;gap:5px;color:#afbdd1;margin:14px 0 2px}
+.seasonFields :is(select,input){width:100%}
+.raceSetup{padding:13px 15px;background:#10141b;border-radius:9px;margin:14px 0}
+.raceSetup span,.pack span{display:block;color:#a8b8cb;margin-top:5px;font-size:13px}
+#seasonBody :is(.crewLine,.earned),#seasonNote{color:#88e6c6}
+#seasonBody .blocked{color:#ffb477}
+#seasonNote:empty{display:none}
+#seasonBody .hot{background:#ed3826;color:white;flex:1}
+#seasonBody .hot:hover{background:#ff4b39}
+#seasonBody button:disabled{opacity:.55}
+#seasonBody table{border-spacing:0;width:100%;font-size:13px}
+#seasonBody :is(td,th){border-bottom:var(--line);padding:8px 7px;text-align:right}
+#seasonBody th{color:#a7b3c5}
+#seasonBody :is(td,th):is(:first-child,:nth-child(2)){text-align:left}
+#seasonBody .chosen{background:#243d4a;color:#a3f6e1}
+.pack{border-top:var(--line);padding:12px 0}
+.pack button{height:35px;font-size:14px;min-width:119px}
+@media(max-height:705px){
+ #modal:has(#careerPanel:not([hidden])){padding-block:14px}
+ #seasonNav{margin:10px 0}
+ #seasonBody .eventCard{min-height:88px;padding:10px 16px}
+ .eventCard svg{height:70px}
+ #seasonBody p,#seasonNote{margin:7px 0;font-size:13px}
+ #seasonBody .seasonFields label{margin-top:9px}
+ #seasonBody :is(th,td){padding:5px}
+ .pack{padding:8px 0}
+}
+#seasonBody progress{display:block;width:100%;margin:12px 0 20px;accent-color:#7ce6b0}
+#seasonBody .buttons:has(#seasonAuto) button{padding-inline:12px;font-size:13px}
