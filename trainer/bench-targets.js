@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {pickTool} from './drawer.js';
+import {pickTool,spareClass} from './drawer.js';
 
 // Bounds stay in the coordinate system of the bench at rest. In particular
 // pulling out a drawer must not change the target under a stationary mouse.
@@ -20,7 +20,7 @@ export function targets(root,tray,o){
  const box=(x,y,z,w,h,d)=>new T.Box3().setFromCenterAndSize(new T.Vector3(x,y,z),new T.Vector3(w,h,d));
  if(tray){
   for(const node of tray.children)if(node.userData.well){
-   add(node,node.userData.well,12,0,box(node.position.x,138,42,87,38,235));
+   add(node,node.userData.well,12,0,box(node.position.x,138,42,node.userData.wellWidth-1,38,235));
   }
  }else{
   for(const node of root.bench.children){
@@ -28,7 +28,7 @@ export function targets(root,tray,o){
    if(tool)add(node,tool.action,tool.travel,tool.hinge);
   }
   add(root.main,'body',12,0,box(0,35,121,176,55,80));
-  if(o.extra<5)add(root.spare,'spare',13,0,box(-228,24,126,166,45,103));
+  if(spareClass(o.extra))add(root.spare,'spare',13,0,box(-228,24,126,166,45,103));
   add(root.bench,'inspect',0,0,box(0,12,121,236,23,136));
  }
  const hit=new T.Vector3();

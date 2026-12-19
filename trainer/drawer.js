@@ -3,8 +3,12 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // A removable foam insert, in mm. Each well contains the driver's actual
 // chassis for that class, with its fitted motor, gears and tyres.
-export const slots=['prod24','prod32','es32','es24','f132'];
-export const offset=i=>(i-2)*88;
+export const slots=['prod24','prod32','es32','es24','f132','junior32'];
+// Index 5 is the original empty spare slot in local and room desk saves.
+export const spareClass=i=>i===5?undefined:slots[i===6?5:i];
+// 444 mm inside the insert. Keep the 1:24 chassis full size.
+const widths=[86,67,68,86,70,67];
+export const offset=i=>widths.slice(0,i).reduce((x,w)=>x+w,-222)+widths[i]/2;
 export function tray(profiles,current,make,byFrame=false){
  const box=new T.Group();
  function part(color,x,y,z,w,h,d){
@@ -24,14 +28,15 @@ export function tray(profiles,current,make,byFrame=false){
   part(0xbfc6d1,side*184,-20,-78,9,7,158);
  }
  for(const [i,profile] of profiles.entries()){
-  const x=(i-(profiles.length-1)/2)*88,key=byFrame?'frame-'+profile.setup.frame:profile.id;
+  const width=byFrame?88:widths[i];
+  const x=byFrame?(i-(profiles.length-1)/2)*88:offset(i),key=byFrame?'frame-'+profile.setup.frame:profile.id;
   const selected=key===current;
   const model=make(profile);
   model.showChassis(true);model.rotation.y=-Math.PI/2;
   model.position.set(x,1,-11);
-  model.userData.well=key;box.add(model);
-  part(selected?0xbb3022:0x111823,x,1,94,84,3,39);
-  for(const s of [-1,1])part(0x363b40,x+s*43,4,-13,1.8,9,180);
+  model.userData.well=key;model.userData.wellWidth=width;box.add(model);
+  part(selected?0xbb3022:0x111823,x,1,94,width-4,3,39);
+  for(const s of [-1,1])part(0x363b40,x+s*(width*.5-.8),4,-13,1.6,9,180);
   const c=document.createElement('canvas');c.width=640;c.height=296;
   const pen=c.getContext('2d');pen.textAlign='center';pen.fillStyle='#fff';
   pen.font='bold 72px sans-serif';pen.fillText(byFrame?profile.kit.frame.split(' · ').at(-1):profile.name,320,85,596);
@@ -40,12 +45,12 @@ export function tray(profiles,current,make,byFrame=false){
   pen.fillStyle=selected?'#fff5b4':'#72dec8';
   pen.fillText(profile.weight.toFixed(1).replace('.',',')+' г    /    '+profile.setup.pinion+' : '+profile.setup.spur,320,252,576);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  const label=new T.Mesh(new T.PlaneGeometry(83,38),new T.MeshBasicMaterial({map,transparent:true}));
+  const label=new T.Mesh(new T.PlaneGeometry(width-5,38),new T.MeshBasicMaterial({map,transparent:true}));
   label.rotation.x=-Math.PI/2;label.position.set(x,2.7,94);box.add(label);
  }
  return box;
 }
-// Cast into a local mm-space ray. Test the drawer as five wells rather
+// Cast into a local mm-space ray. Test the drawer as individual wells rather
 // than the hundreds of individual meshes of the motor and running gear.
 export function pickTool(ray,o,drawer){
  const a=new T.Vector3(),b=new T.Vector3(),hit=new T.Vector3(),bounds=new T.Box3(a,b);
@@ -58,12 +63,12 @@ export function pickTool(ray,o,drawer){
   }
  }
  if(drawer){
-  slots.forEach((id,i)=>test(id,offset(i),138,42,88,36,235));
+  slots.forEach((id,i)=>test(id,offset(i),138,42,widths[i],36,235));
  }else{
   const h=[322,335,200,442][o.box];
   test('case',0,h/2,-235,[440,475,484,555][o.box],h,198);
   test('body',0,24,121,232,51,133);
-  if(o.extra<slots.length)test('spare',-228,19,126,165,42,99);
+  if(spareClass(o.extra))test('spare',-228,19,126,165,42,99);
   if(o.rack!==3)test('tyres',-248,35,-48,163,66,54);
   if(!o.extras)test('service',139,44,-50,134,86,49);
   if(o.iron!==3)test('repair',327,42,163,105,82,211);

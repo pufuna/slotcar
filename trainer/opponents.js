@@ -1,3 +1,4 @@
+import {hawkClass,productionFrameClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
 import {escLabel} from './esc.js';
@@ -69,9 +70,13 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   pinion:d.pinion+[0,1,0,-1,0,1,0][index%7],spur:d.spur+[1,2,-1,-2,0,1,-2][index%7],
   flex:['soft','stock','hard'][index%3],ballast:[2,0,0,2,4][index%5],
   compound:['stock','soft','stock','hard'][index%4],position:index%2?'rear':'front'};
- if(id.startsWith('prod'))spec.brace=[0,1.2,0,1.6][index%4];
- if(id==='prod32'){
-  if(russian)spec.pinion=Math.max(8,spec.pinion);
+ if(productionFrameClass(id))spec.brace=[0,1.2,0,1.6][index%4];
+ if(hawkClass(id)){
+  if(russian&&id==='prod32')spec.pinion=Math.max(8,spec.pinion);
+  if(id==='junior32'&&!same){
+   // §4.8.7 allows the junior field to mix 64, 72 and 80 DP pairs.
+   [spec.module,spec.pinion,spec.spur]=[[.4,8,33],[.35,9,38],[.3,8,43],[.4,7,30]][index%4];
+  }
   spec.torsion=[1.2,1.1,1.3,1.4][index%4];
  }
  if(id==='prod24'){
@@ -114,12 +119,12 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    spec.spring=parts[index%parts.length];spec.carbon=grades[index%grades.length];
    spec.shunts=['stock','braid','silver'][index%3];
   }
-  if(id==='prod32'){
+  if(hawkClass(id)){
    if(russian)spec.motor='stock';
    spec.arm=['m3','ps','hk'][index%3];spec.endbell=index%2?'ps4011':'m3e';
    spec.shunts=index%3?'braid':'stock';
   }
-  if(!id.startsWith('prod')&&!usesFalcon(id,frame)){
+  if(!productionFrameClass(id)&&!usesFalcon(id,frame)){
    if(id==='f132'&&index%3===2)spec.rotor='s235';
    const {shaft,motor}=choices(id,spec);
    // Normal 1/32 and Formula entries use different winds even on the

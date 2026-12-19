@@ -1,3 +1,4 @@
+import {junior,juniorTop,hoop} from './junior.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {shapedHeight} from './mould-profile.js';
@@ -31,6 +32,8 @@ const spider=[
  [51,41,10,7.8,22,19.5],[58,41,9.5,7.8,19.8,18],
  [67,41,7.9,6.8,14,12],[77,41,5,4.6,7.2,6.5],[84,41,1.65,1.65,1.65,1.65]
 ];
+const prototype=id=>id==='es32'||id==='junior32';
+const stationsFor=id=>id==='junior32'?junior:id==='es32'?spider:id==='prod24'?touring:compact;
 const {lerp,smoothstep:step}=T.MathUtils;
 const hump=x=>Math.exp(-x*x);
 function touringTop([x,deck,lip,width,roof],a,small){
@@ -72,7 +75,7 @@ function spiderTop([x,,c,v,f,h],a){
 function upperSurface(id,radius,stretch){
  return (row,z)=>{
   const a=Math.abs(z);
-  const y=id==='es32'?spiderTop(row,a):touringTop(row,a,id==='prod32');
+  const y=id==='junior32'?juniorTop(row,a):id==='es32'?spiderTop(row,a):touringTop(row,a,id==='prod32');
   // A clearance floor belongs exclusively above the rear wheel. Extending
   // it to the nose would lift both corners of the front lip.
   const d=Math.abs(row[0]+51)/stretch;
@@ -100,7 +103,7 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
  c.width=204.8*s;c.height=153.6*s;
  const ctx=c.getContext('2d');
  ctx.translate(c.width/2,c.height/2);ctx.scale(s,s);
- const ink='#0e1524',white='#fffcf3',euro=id==='es32',sedan=id==='prod24',number=raceNumber(scheme,sedan?'24':'32');
+ const ink='#0e1524',white='#fffcf3',euro=prototype(id),sedan=id==='prod24',number=raceNumber(scheme,sedan?'24':'32');
  function box(col,...rect){ctx.fillStyle=col;ctx.fillRect(...rect)}
  function polygon(col,...points){
   ctx.fillStyle=col;ctx.beginPath();
@@ -129,7 +132,10 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
    polygon(ink,[-85,15],[-32,20],[14,20],[74,6],[32,26],[-23,30],[-69,21],[-85,29]);
    polygon(accent,[-64,25],[-15,33],[36,25],[-18,35]);
    }
-   for(let j=0;j<4;j++)polygon(ink,[24+j*2.35,31],[25+j*2.35,31],[24+j*2.35,37],[23+j*2.35,37]);
+   if(id==='junior32'){
+    polygon(ink,[55,26],[63,26],[70,32],[68,37],[59,36]);
+    polygon(white,[58,27],[63,27],[68,32],[67,35],[61,34]);
+   }else for(let j=0;j<4;j++)polygon(ink,[24+j*2.35,31],[25+j*2.35,31],[24+j*2.35,37],[23+j*2.35,37]);
   }else{
    // The colour split follows the A-pillar down onto the flanks.
    if(stock)polygon(base,[1,15],[19,27],[4,43],[-17,61],[-42,74],[45,74],[45,15]);
@@ -185,18 +191,24 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
 
 export function clubHeight(id,stretch){
  const raw=upperSurface(id,rearRadius(id),stretch);
- const stations=id==='es32'?spider:id==='prod24'?touring:compact;
+ const stations=stationsFor(id);
  return (x,z)=>raw(profile(x,stations),z);
 }
 export function clubShell(opts){
  const {id,add,liner,black,lacquer,scheme,stretch,macro}=opts;
- const euro=id==='es32',saloon=id==='prod24',radius=rearRadius(id);
- const geo=loftShell(add,liner,macro,euro?spider:saloon?touring:compact,shapedHeight(id,scheme.shape,upperSurface(id,radius,stretch)),radius,stretch,opts.rival);
+ const euro=prototype(id),saloon=id==='prod24',radius=rearRadius(id);
+ const geo=loftShell(add,liner,macro,stationsFor(id),shapedHeight(id,scheme.shape,upperSurface(id,radius,stretch)),radius,stretch,opts.rival);
  const map=transfer(id,scheme,macro,stretch);
  const skin=lacquer({map,roughness:.19,metalness:.065,alphaTest:euro?0:.5},true);
  skin.name=id+'-lexan';add(skin,geo);
  if(euro){
   driver(opts,{x:0,z:0});
+  if(id==='junior32'){
+   const arch=new T.CatmullRomCurve3([[19,-7],[29,-5.7],[hoop.centre,0],[29,5.7],[19,7]]
+    .map(([y,z])=>new T.Vector3(hoop.x,y,z)));
+   add(black,new T.TubeGeometry(arch,28,hoop.radius,8));
+   return;
+  }
   add(black,new T.SphereGeometry(1,32,14).scale(1.37,2.35,2.48),-12.65,23.2,0);
   return;
  }

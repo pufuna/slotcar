@@ -1,3 +1,4 @@
+import {hawkClass,productionFrameClass} from './frame-family.js';
 import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
@@ -16,13 +17,14 @@ const frames={
   ['c26t','JK Aeolos · C26T',thickPanMass,1]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
+frames.junior32=frames.prod32;
 export const frameList=id=>frames[id];
-export const frameDrive=(id,frame)=>id==='prod32'?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
+export const frameDrive=(id,frame)=>hawkClass(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
 // The shop rates this complete motor at 45,000 rpm. Torque, mass
 // and transmission losses on the game supply have not been measured.
 export const falcon={name:'ZHB · аналог Falcon 4',rpm:45000,torque:.61};
 export const usesFalcon=(id,frame)=>id==='f132'&&frame==='mack';
-export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',prod32:'JK Hawk · M3',f132:'Open · F32'};
+export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',prod32:'JK Hawk · M3',junior32:'JK Hawk · M3',f132:'Open · F32'};
 // BLDC catalog entries are paired specifications. The 9T club set is a
 // calculated 12 V option. The regulations specify the winding, not its Kv.
 const es=[['d6','DoSlot 1105 · 17 500 Kv',17500,6],['d12','DoSlot 1105 · 18 500 Kv',18500,12]];
@@ -46,6 +48,7 @@ export const bldc={
  prod24:[['ru9','Production · 9T · 12 магнитов',9000,12],parma9,...es],
  prod32:[['adapter','Клубный · ~6 500 Kv',6500,12],['club','Клубный · ~9 000 Kv',9000,12],parma9]
 };
+bldc.junior32=bldc.prod32;
 // Millimetres in world space, independent of the shell scale.
 export function bellSpec(unit,wire9){
  const parma=['p9','p12','p20'].includes(unit);
@@ -148,7 +151,7 @@ export function hardwareChoices(id,values={}){
  const select=(title,rows)=>[title,rows.map(r=>r[0]),rows.map(r=>r[1])];
  const out={frame:select('Шасси',list),drive:['Двигатель',['dc','bldc'],['Коллекторный','Бесколлекторный']]};
  Object.assign(out,barChoices(id,values?.frame));
- if(id.startsWith('prod'))out.brace=['Усилитель стоек',braceSizes,
+ if(productionFrameClass(id))out.brace=['Усилитель стоек',braceSizes,
   braceSizes.map(d=>d?'Ø '+d.toFixed(1).replace('.',',')+' мм':'Без усилителя')];
  if(usesFalcon(id,values?.frame))return out;
  if(values?.drive==='bldc'){
@@ -188,7 +191,7 @@ export function hardwareChoices(id,values={}){
    const steps=id.startsWith('es')?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
    out.timing=['Опережение коллектора',steps,steps.map(v=>(out.arm12&&values?.arm12==='ps'?'≈ ':'')+v+'°')];
   }
-  if(id==='prod32'){
+  if(hawkClass(id)){
    out.arm=['Ротор',Object.keys(hawkArms),Object.values(hawkArms)];
    const swap=hawkSpec(values??{}).replacement;
    out.endbell=swap?['Крышка',['m3e','ps4011'],['JK M3E','ProSlot PS-4011']]:['Крышка',['m3e'],['JK M3E']];
@@ -208,7 +211,7 @@ export function equipment(id,s,base){
  const segments=s.segments??2;
  const lead=s.timing==null?0:s.timing-angles[id][0];
  const can=id==='prod24'&&!brushless?productionMotor(s.can,s):null;
- const hawk=id==='prod32'&&!brushless?hawkSpec(s):null;
+ const hawk=hawkClass(id)&&!brushless?hawkSpec(s):null;
  const bar=s.torsion?cheetahBar(s.torsion):null;
  const jBars=jPair(s),brace=standBrace(id,s.frame,s.brace);
  const winding=can?.group===16?.83:hawk?.replacement?1.025:1;

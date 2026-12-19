@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 import {gearLabel} from './gearing.js';
 import {motorDisplay} from './motor-view.js';
 import * as T from 'three';
@@ -7,7 +8,7 @@ import {matPalette} from './pit-bench.js';
 // Dedicated orthographic lens. No parallax between grid and undertray
 // in plan view. Neither the circuit slope nor the preview distance matter.
 export function setPlanLens(camera,aspect,id,angle,pitch,zoom){
- const span=id==='f132'?.142:id==='es32'?.17:id==='prod32'?.156:.195;
+ const span=id==='f132'?.142:id==='es32'?.17:hawkClass(id)?.156:.195;
  const tilt=pitch>=1.55?Math.PI/2:Math.max(.45,pitch);
  const c=Math.cos(angle),s=Math.sin(angle);
  const h=span*Math.max(.37,.63/aspect)/zoom;

@@ -5,7 +5,7 @@ import {colors} from './track.js';
 import {liveBoard} from './timing.js';
 
 // Room coordinates, in metres before compensating for the five table sizes.
-export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blue,black,door}){
+export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blue,black}){
  const pale=mat(0xcfd1cb),trim=mat(0x9e866c),dark=mat(0x403838);
  const metallic=mat(0xc89b4c,{metalness:.24,roughness:.36});
  // A soft contact fringe behind independent wall fixtures.
@@ -64,7 +64,7 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
   scene.userData.updateTiming=liveBoard(screen,id);
  }
  if(id==='umelets')monitor(-7.38,1.22,1.02,2.46,1);
- else if(id==='anaconda')monitor(6.96,1.34,.04,2.15,-1);
+ else if(id==='anaconda')monitor(6.96,1.906,.04,1.39,-1);
  else monitor(7.05,1.48,0,2.43,-1);
  function trophies(x,y,z,side){
   for(const k of [0,1,2])box(x,y+k*.37,z,.3,.026,1.76,dark);
@@ -104,11 +104,6 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
   box(0,1.12,4.76,16,3.9,.16,ivory);
  }
  if(id==='anaconda'){
-  for(const z of [-1.04,.64]){
-   box(7.59,.36,z,.075,2.24,1.38,trim);
-   box(7.51,.35,z,.07,2.18,1.28,ivory);
-   box(7.452,.25,z-.47,.07,.041,.14,metal);
-  }
   box(7.56,2,0,.26,.23,9.3,pale);
   for(const a of [-1,1])box(7.49,.62,2.11+a*.5,.135,2.53,.08,trim);
   for(let i=0;i<15;i++)box(7.46,-.53+i*.165,2.11,.062,.047,1.06,wood);
@@ -138,16 +133,5 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
    for(let i=0;i<6;i++)box(side*7.54,2.22+i*.038,z,.025,.02,.56,metal);
   }
  }
- // The workbench side at the technical station has no windows in the reference.
- if(id==='ufa'||id==='umelets'){
-  box(0,1.98,4.575,14,.034,.035,metal);
-  for(const x of [-5.5,-2,2,5.5]){
-   box(x,.35,4.53,1.84,.069,.78,wood);
-   for(const k of [-.8,.8])box(x+k,-.2,4.48,.053,1.11,.5,dark);
-   for(let i=0;i<5;i++){
-    box(x-.64+i*.154,.56,4.43,.14,.35,.26,[door,blue,pale,trim,black][i]);
-    box(x-.64+i*.154,.62,4.29,.078,.12,.02,ivory);
-   }
-  }
- }
+ if(id==='ufa'||id==='umelets')box(0,1.98,4.575,14,.034,.035,metal);
 }

@@ -6,7 +6,7 @@ import {rowPosition,roomYaw,hallView} from './hall-plan.js';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {targets,pointers} from './bench-targets.js';
-import {tray,slots as models} from './drawer.js';
+import {tray,spareClass,slots as models} from './drawer.js';
 import {bench} from './pit-bench.js';
 import {buildModel,liveries,previewCoat} from './model.js';
 import {checkDesk} from './pit-parts.js';
@@ -71,7 +71,7 @@ function updateSeat(root,entry,display){
  }else if(root.main){
   release(root.main);root.main=null;
  }
- const spare=part('spare',[extra,second],()=>models[extra]?car({id:models[extra]},liveries[second].id,true):new T.Group());
+ const spare=part('spare',[extra,second],()=>spareClass(extra)?car({id:spareClass(extra)},liveries[second].id,true):new T.Group());
  spare.position.set(-228,4,126);spare.rotation.y=.39;
 }
 export function pitScene(canvas,world){

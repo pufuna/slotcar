@@ -1,3 +1,4 @@
+import {hawkClass,productionFrameClass} from './frame-family.js';
 import {escLabel} from './esc.js';
 import {frontAxle,formulaParts,panEdge,axleStand} from './formula-spec.js';
 import {wings} from './aero.js';
@@ -9,20 +10,22 @@ import {setback} from './rubber.js';
 // The parts desk and the admission gate consume the same rows. Only check
 // characteristics represented in the simulation. No certification of real
 // parts or of a particular event's supplementary rules is implied.
-const clause={prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
-const lengths={prod24:120,f132:110,es32:105,es24:125};
+const clause={junior32:'4.8.2',prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
+const lengths={junior32:105,prod24:120,f132:110,es32:105,es24:125};
 const number=n=>Number(n.toFixed(2)).toString().replace('.',',');
 const mm=n=>number(n)+' мм';
 export function technicalChecks(id,s,kit,wheels,wind){
- const rows=[],rule=clause[id];
+ const rows=[],rule=clause[id],junior=id==='junior32';
+ const mods=junior?'4.8.4':id==='prod24'?'4.4.5':'4.3.5';
+ const motorRule=junior?'4.8.5':'4.3.6',motorMods=junior?'4.8.6':'4.3.7';
  function check(label,value,limit,section,ok,message){
   rows.push({label,value,limit,section,issue:ok?null:(message??label+' — '+limit)+' (§ '+section+').'});
  }
  const min=(label,value,bound,section=rule)=>check(label,mm(value),'≥ '+mm(bound),section,value>=bound-1e-8);
  const max=(label,value,bound,section=rule)=>check(label,mm(value),'≤ '+mm(bound),section,value<=bound+1e-8);
- if(kit.axial&&id.startsWith('prod')){
+ if(kit.axial&&productionFrameClass(id)){
   const {cover,drive}=kit.axial;
-  check('Посадка опор вала',number(cover.od)+' / '+mm(drive.od),'≤ 6 мм',id==='prod32'?'4.3.7':'4.4.6.1',Math.max(cover.od,drive.od)<=6);
+  check('Посадка опор вала',number(cover.od)+' / '+mm(drive.od),'≤ 6 мм',hawkClass(id)?motorMods:'4.4.6.1',Math.max(cover.od,drive.od)<=6);
  }
  min('Клиренс перед серией',s.clearance,.8,'4.2.12');
  max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
@@ -46,15 +49,15 @@ export function technicalChecks(id,s,kit,wheels,wind){
   max('Ширина заднего антикрыла',wings[id].width,34);
  }
  if(lengths[id])max('От флага до оси',(guideArm(id)+setback[id])*1000,lengths[id]);
- if(id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
- if(id.startsWith('prod')){
+ if(junior||id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
+ if(productionFrameClass(id)){
   if(s.ballast){
    const b=kit.lead;
-   check('Балласт на боковинах',s.ballast+' г · лента','Сверху',id==='prod24'?'4.4.5':'4.3.5',
+   check('Балласт на боковинах',s.ballast+' г · лента','Сверху',mods,
     b?.grams===s.ballast&&b.cuts[0]?.bottom>b.seat&&b.tape>0);
   }
   if(s.brace){
-   const b=kit.brace,section=id==='prod24'?'4.4.5':'4.3.5';
+   const b=kit.brace,section=mods;
    check('Усилитель стоек',mm(s.brace),'П · ≤ 1,6 мм',section,
     b?.diameter===s.brace&&s.brace<=1.6&&b.offset>b.diameter/2&&b.height<=factoryRadius(id)+.001);
   }
@@ -64,14 +67,29 @@ export function technicalChecks(id,s,kit,wheels,wind){
  if(id==='prod32'){
   check('Модуль редуктора',mm(s.module),'0,40 мм · 64 Pitch','4.3.9',s.module===.4,'Для Production-32 нужен модуль 0,40 мм');
   check('Трибка',s.pinion+' зуб.','≥ 8 зуб.','4.3.9',s.pinion>=8,'Production-32 допускает трибку с 8 зубьями и более');
-  check('Мотор',kit.brushless?'Бесколлекторный':'JK Hawk M3','JK Hawk M3','4.3.6',!kit.brushless,'Для Production-32 нужен JK Hawk');
+ }
+ if(junior){
+  const u='4.8.8';
+  check('Шасси',kit.frame,'C1 / C5 / 575 и др.','4.8.3',['c1','c5','parma'].includes(s.frame));
+  check('Задняя ось и опоры','Сплошная · втулки','Без трубки и шариков',u,
+   wheels.solid&&wheels.bushings);
+  max('Ширина модели',Math.max(wings[id].width,wheels.edge*2),64);
+  max('Длина кузова',wind.shellLength,142);
+  min('Длина кокпита по кромке',wind.cockpit,30);
+  const a=mm(wind.archLow),b=mm(wind.archHigh);
+  check('Высота передних ниш',a===b?a:a+' – '+b,'13,5–17,5 мм',rule,wind.archLow>=13.5&&wind.archHigh<=17.5);
+  min('Дуга безопасности',wind.rollBar,24);
+  check('Пара',number(s.module)+' · '+s.pinion+'/'+s.spur,'Без ограничений','4.8.7',true);
+ }
+ if(hawkClass(id)){
+  check('Мотор',kit.brushless?'Бесколлекторный':'JK Hawk M3','JK Hawk M3',motorRule,!kit.brushless,'Для '+(junior?'ES-32U':'Production-32')+' нужен JK Hawk');
   if(kit.hawk){
-   check('Ротор',kit.hawk.rotor,'M3A / PS-4016 RUS, НК','4.3.6',['m3','ps','hk'].includes(s.arm));
-   check('Крышка',kit.hawk.bell,kit.hawk.replacement?'M3E / PS-4011':'M3E','4.3.6',
+   check('Ротор',kit.hawk.rotor,'M3A / PS-4016 RUS, НК',motorRule,['m3','ps','hk'].includes(s.arm));
+   check('Крышка',kit.hawk.bell,kit.hawk.replacement?'M3E / PS-4011':'M3E',motorRule,
     s.endbell==='m3e'||kit.hawk.replacement&&s.endbell==='ps4011');
-   check('Обмотка',s.motor==='stock'?'Штатная':'Клубная','Штатная','4.3.7',s.motor==='stock','Верните штатную обмотку ротора Hawk');
+   check('Обмотка',s.motor==='stock'?'Штатная':'Клубная','Штатная',motorMods,s.motor==='stock','Верните штатную обмотку ротора Hawk');
   }
-  if(kit.bar)check('Торсион',mm(kit.bar.diameter),'1,1–1,4 мм','4.3.5',s.torsion>=1.1&&s.torsion<=1.4);
+  if(kit.bar)check('Торсион',mm(kit.bar.diameter),'1,1–1,4 мм',mods,s.torsion>=1.1&&s.torsion<=1.4);
  }
  if(id==='prod24'){
   if(kit.jBars){

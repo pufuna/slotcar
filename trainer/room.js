@@ -1,6 +1,7 @@
 import {paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw} from './hall-plan.js';
 import {groovedDeck} from './groove.js';
+import {fitHall} from './hall-fit.js';
 import {clubhouse} from './clubhouse.js';
 import {grainFinish} from './materials.js';
 import {detailLevel,light} from './light.js';
@@ -280,17 +281,8 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  box(0,-.8,apron/2,18,.08,14+apron,baked(mat(0xffffff,{map:floor}),'floor'));
  const plaster=mat(({orsk:0xfff4e3,umelets:0xcb9879,kuznetsk:0xffeed4,anaconda:0xf4ddce})[id]??0xedece3);
  box(0,1.3,-4.75,16,5,.16,baked(plaster.clone(),'back'));
- const navy=mat(0x283c62);
- const door=mat(0x2a3447);
  const lamp=new T.MeshBasicMaterial({color:0xffffff});
  if(original){
- // The door, trophy shelf and wall notice stand behind the SYuT drivers.
- box(-.48,.28,-4.62,1.08,2.1,.12,metal);
- box(-.48,.28,-4.54,.99,2.06,.08,door);
- box(-.12,.13,-4.48,.055,.18,.036,metal);
- for(const y of [.91,-.44])box(-.98,y,-4.46,.025,.11,.02,metal);
- box(-.12,.15,-4.47,.15,.042,.044,metal);
- box(-.48,1.52,-4.572,.44,.155,.05,rail);
  for(const x of [-7.3,-4.95,4.95,7.3])box(x,1,-4.42,.51,3.8,.56,blue);
  box(0,-.7,-4.6,15.46,.09,.16,metal);
  }
@@ -333,12 +325,6 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   box(sign*7.36,1,-1.58,.65,3.8,.47,blue);
  }
  if(original){
- // Small details on the club walls and tables.
- const exitMap=canvasMap(400,130,(c,w,h)=>{
-  c.fillStyle='#106b55';c.fillRect(0,0,w,h);c.fillStyle='#f2ffe8';
-  c.font='bold 80px Arial';c.fillText('ВЫХОД',40,93);
- });
- box(-.48,1.52,-4.537,.399,.121,.023,new T.MeshBasicMaterial({map:exitMap}));
  for(const sign of [-1,1]){
   if(!original)continue;
   for(let j=-1;j<=1;j++){
@@ -371,11 +357,6 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  }else{
   const timber=mat(0x98603c),cream=mat(0xf0e3c9);
   box(0,-.65,-4.55,15.5,.18,.12,blue);
-  for(const x of (id==='orsk'?[-5.7,-3.85]:id==='anaconda'?[-5.7]:[])){
-   box(x,.33,-4.5,1.42,2.2,.1,timber);
-   box(x,.33,-4.41,1.28,2.09,.1,id==='orsk'?timber:cream);
-   box(x+.47,.17,-4.34,.12,.045,.04,metal);
-  }
   // In Orsk and Kuznetsk the windows run along the driver side.
   // They are visible in the end view and cast light across the table.
   wallFixtures=true;
@@ -419,23 +400,22 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    }
    for(let j=-6;j<=6;j++)box(j*1.14,2.09,-4.48,.28,.97,.08,lamp);
   }else if(id==='umelets'){
-   // Raised gallery as seen opposite the driver line.
+   // The open gallery has one continuous deck, slim steel balusters
+   // and opaque infill below its handrail. Keep a full-height passage.
+   const deck=1.48;
    for(let i=-3;i<=3;i++){
-    box(i*2,1.52,-4.08,1.99,.63,.1,ivory);
-    for(const a of [-.5,.5])box(i*2+a,1.631,-4.012,.025,.91,.025,black);
-    box(i*2,1.847,-4.017,2,.02,.034,black);
-    box(i*2,1.218,-4.017,2,.04,.034,black);
-    box(i*2-1,-.01,-4.1,.145,3.98,.2,black);
-    box(i*2,2.06,-4.08,2,.044,.08,black);
+    box(i*2,deck+.334,-4.08,1.975,.59,.056,ivory);
+    for(const a of [-.5,.5])box(i*2+a,deck+.456,-4.028,.019,.889,.022,black);
+    box(i*2,deck+.914,-4.037,2,.044,.055,black);
+    box(i*2,deck+.649,-4.042,2,.029,.045,black);
+    box(i*2,deck+.015,-4.032,2,.043,.063,black);
    }
-   box(0,1.15,-4.32,15,.09,.75,black);
-   for(let j=-3;j<=3;j++){
-    box(j*2,.21,-4.548,1.93,1.84,.07,j%2?door:wood);
-    for(const a of [-.45,.45]){
-     box(j*2+a,.22,-4.487,.84,1.76,.04,j%2?black:timber);
-     box(j*2+a*.22,.19,-4.44,.032,.24,.048,metal);
-    }
+   for(let j=-7;j<=7;j+=2){
+    box(j,.82,-4.12,.079,3.16,.116,black);
+    box(j,-.702,-4.12,.106,.106,.147,metal);
    }
+   box(0,deck-.078,-4.335,14.18,.124,.63,black);
+   box(0,deck-.003,-4.335,14.18,.026,.64,timber);
   }else if(id==='orsk'){
    // Service stools near the ends of the straight, clear of the driving stations.
    for(const x of [-5.55,3.94]){
@@ -443,13 +423,6 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
     for(const [radius,y,h,m] of [[.165,-.275,.047,rail],[.025,-.53,.45,metal],[.17,-.734,.04,metal]]){
      if(!groups.has(m))groups.set(m,[]);
      groups.get(m).push(new T.CylinderGeometry(radius,radius,h,40).translate(x,y,z));
-    }
-   }
-   for(const x of [-1.6,5.55]){
-    box(x,.49,-4.53,1.34,2.43,.09,timber);
-    for(const side of [-1,1]){
-     box(x+side*.33,.5,-4.46,.63,2.36,.06,cream);
-     box(x+side*.08,.26,-4.4,.04,.22,.07,metal);
     }
    }
   }else if(!course.plan){
@@ -470,32 +443,10 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   }
  }
  wallFixtures=true;
- clubhouse({id,sx,sz,scene:interior,box,mat,canvasMap,wood,metal,ivory,blue,black,door});
+ clubhouse({id,sx,sz,scene:interior,box,mat,canvasMap,wood,metal,ivory,blue,black});
  wallFixtures=false;
  scene.userData.updateTiming=interior.userData.updateTiming;
- // Timing desk
- box(6.76,-.22,2.87,.76,1.08,1.12,blue);
- box(6.75,-.12,2.88,.8,.89,1.13,ivory);
- box(6.74,.35,2.8,.95,.055,1.34,wood);
- box(6.74,.55,2.87,.08,.42,.085,rail);
- box(6.74,.73,2.87,.075,.42,.64,black);
- box(6.69,.73,2.87,.018,.365,.593,door);
- if(original)for(const x of [-4.6,3.7,5.25]){
-  box(x,0,-3.96,1.51,.06,.65,wood);
-  for(const dx of [-.65,.65])box(x+dx,-.39,-3.96,.044,.74,.5,metal);
-  for(let i=0;i<4;i++){
-   box(x-.654+i*.098,.115,-4,.075,.16,.08,i===2?cherry:navy);
-   box(x-.654+i*.098,.207,-4,.039,.037,.044,ivory);
-   box(x-.654+i*.098,.106,-3.96,.07,.07,.006,ivory);
-  }
-  box(x+.48,.158,-4,.36,.25,.24,black);
-  box(x+.48,.169,-4,.365,.044,.246,metal);
-  box(x+.48,.31,-4,.14,.06,.04,rail);
-  box(x,.15,-4,.56,.23,.3,rail);box(x,.26,-4,.57,.04,.32,blue);
-  box(x,.32,-4,.19,.075,.04,rail);
-  box(x,-.29,-3.31,.45,.065,.4,blue);box(x,-.09,-3.14,.45,.35,.052,blue);
-  for(const dx of [-.18,.18])box(x+dx,-.5,-3.31,.032,.48,.32,metal);
- }
+ fitHall({id,sx,sz,scene:interior,canvasMap});
  const ceiling=ivory.clone(),grid=mat(0xb7b6b0);
  box(0,2.81,apron/2,17,.06,12+apron,ceiling);
  for(let j=-13;j<=13;j++)box(j*.6,2.77,apron/2,.009,.01,9.33+apron,grid);

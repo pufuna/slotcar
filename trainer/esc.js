@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 // DoSlot E-Com sheets 6284, 6258, 6257 and LSP eCOM products. Millimetres and
 // grams without leads. The compact club controller is the historic setup.
 // Brake, rise time and heat factors are simulation estimates, not firmware.
@@ -61,7 +62,7 @@ export function controllerOptions(code,poles,kv){
 export function escBoard(id,s){
  if(!Object.hasOwn(physical,s?.board))return null;
  const [length,width,grams,thermal]=physical[s.board];
- const x=id==='prod32'?7:5;
+ const x=hawkClass(id)?7:5;
  if(latvian.includes(s.board)){
   const [title,ramp]=angles[s.program];
   const autoBrake=s.board==='auto'||s.board==='isra'||(s.board==='plus'&&s.escAuto!=='off');

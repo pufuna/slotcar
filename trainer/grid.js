@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
 import {arm12Label} from './equipment.js';
@@ -16,7 +17,7 @@ export const limits={any:'Любой мотор',dc:'Только коллект
 
 export function allowedRoom({format,limit,model}){
  return typeof format==='string'&&typeof limit==='string'&&Object.hasOwn(formats,format)&&Object.hasOwn(limits,limit)&&
-  (format!=='stock'||limit==='any')&&!(format==='ru'&&model==='prod32'&&limit==='bldc');
+  (format!=='stock'||limit==='any')&&!(format==='ru'&&hawkClass(model)&&limit==='bldc');
 }
 export function inspection(opts,profile){
  const issues=opts.format==='ru'?[...profile.kit.issues]:[];
@@ -26,7 +27,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 48.
+// Catalogue order is part of wire protocol 49.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),

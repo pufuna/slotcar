@@ -1,3 +1,4 @@
+import {juniorGauge} from './junior.js';
 import {drives,pivotMM} from './drive.js';
 import {canonicalMould,decodeMould,nz,pressing,heightLimit} from './mould-profile.js';
 
@@ -6,6 +7,7 @@ import {canonicalMould,decodeMould,nz,pressing,heightLimit} from './mould-profil
 // limits follow the Russian class drawings. Force coefficients are estimates.
 export const wings={
  prod24:{heights:[32.5,30.5,33.4],width:82,max:35,edge:-85,stock:34.4},
+ junior32:{heights:[29.5,27.5,31],width:61.5,max:32.5,edge:-85,stock:34.35},
  prod32:{heights:[25.7,24.3,27],width:61.5,max:35,edge:-85,stock:34.4},
  es24:{heights:[34,32,34.8],width:82,max:35,edge:-82.36,stock:34.35},
  es32:{heights:[30.6,29.1,32.2],width:63,max:32.5,edge:-85,stock:34.35},
@@ -37,6 +39,7 @@ export function geometry(id,setup,shape=0){
  const {wing,clearance}=setup;
  const def=wings[id],height=wingHeight(id,wing);
  const rear=rideHeight(id,def.edge,height,clearance);
+ if(id==='junior32')return {height,rear,...juniorGauge(shape,clearance,rideHeight)};
  if(id!=='prod24')return {height,rear};
  // A transverse roof datum on the cabin, excluding scoop, fins and glass.
  const shift=shape===1?-8:shape===2?5:0;

@@ -676,6 +676,8 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 #desk[data-page=body] #pitAngles{display:none}
 #deskBar,#bodyBar,#caseBar{grid-area:2/1;background:var(--paper);border-top:var(--line);display:flex;align-items:center;padding:0 2.4vw;gap:.78vw}
 #rackList,#colourPick{display:flex;gap:.5vw;align-items:center;margin:auto}
+#caseBar #rackList{min-width:0;flex-wrap:wrap;justify-content:center}
+#caseBar #rackList button{padding-inline:clamp(5px,.85vw,16px);white-space:nowrap}
 #rackList button[aria-pressed=true]{border-color:var(--red);background:var(--wash)}
 #bodyBar #shellShape{font:inherit;padding:9px;border-radius:7px;background:var(--tile);border:var(--line)}
 #tyreSwitch #tyreChoice{border-left:0;padding:12px 0}

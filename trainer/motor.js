@@ -8,7 +8,7 @@ import {drives} from './drive.js';
 // These are listening presets. The reports contain several cars and narration.
 const voices={
  es24:[.70,1.05],es32:[.63,.94],prod24:[.89,.73],
- prod32:[.8,.69],f132:[.82,.83]
+ prod32:[.8,.69],junior32:[.77,.72],f132:[.82,.83]
 };
 export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup,mid=3.5){
  const [texture,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];

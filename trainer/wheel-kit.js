@@ -34,6 +34,7 @@ export const rims={
   rim('sk11','S&K',11,20,1.86,'plastic',true)
  ]
 };
+rims.junior32=rims.prod32;
 export const materials={plastic:'пластик',carbon:'углеволокно',magnesium:'магний',dural:'дюралюминий'};
 export const freshClearance=.8;
 export function factoryRadius(id){
@@ -56,7 +57,7 @@ export function wheelChoices(id){
   treatment:['Пропитка',treatments,['Обычная','Без пропитки','Цепкая']]
  };
 }
-const inner={prod24:19.90,es24:19.90,es32:15.33,prod32:14.94,f132:17.0};
+const inner={prod24:19.90,es24:19.90,es32:15.33,prod32:14.94,junior32:14.94,f132:17.0};
 function pair(r,R){
  const hub=r.diameter/2;
  // Two annular foam cylinders. The majority of rim mass sits in the barrel.
@@ -69,7 +70,7 @@ export function wheelKit(id,setup){
  const R=outerRadius(id,setup?.clearance),ref=factoryRadius(id);
  const stock=pair(family[0],ref),fresh=pair(rim,R);
  const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
- return {rim,wall,radius:R,axle:id.startsWith('es')?2:2.36,
+ return {rim,wall,radius:R,...(id==='junior32'?{solid:true,bushings:true}:{}),axle:id.startsWith('es')?2:2.36,
   edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
   grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,
   ratio:ref/R,grip:1+.018*compression+.17*(rim.width/family[0].width-1)};

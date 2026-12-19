@@ -1,3 +1,4 @@
+import {hawkClass,productionFrameClass} from './frame-family.js';
 import {drives,guideArm} from './drive.js';
 import {setback} from './rubber.js';
 
@@ -5,9 +6,9 @@ import {setback} from './rubber.js';
 // soldered to the inner faces. Dimensions here are real mm (even on P32).
 export const braceSizes=[0,1,1.2,1.4,1.6];
 export function standBrace(id,frame,diameter){
- if(!(diameter>0)||!id.startsWith('prod'))return null;
+ if(!(diameter>0)||!productionFrameClass(id))return null;
  const scale=drives[id].scale*1000,r=diameter/2;
- const plate=frame==='c95'?.58:id==='prod32'&&frame!=='parma'?.74:.82;
+ const plate=frame==='c95'?.58:hawkClass(id)&&frame!=='parma'?.74:.82;
  const floor=.8+scale*(plate+.15);
  const half=(15-.46-.045)*scale-r;
  const height=drives[id].radius*scale;

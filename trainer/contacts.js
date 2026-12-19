@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 // Changes at the brush end, relative to a fresh stock assembly.
 // Only Cahoza 255 vs 254 has a published force ratio. Never infer
 // tension from the colour of the spring, or from the number of coils.
@@ -13,7 +14,7 @@ const brushes={
 const wires={stock:'Без шунтов',braid:'Медная плетёнка',silver:'Серебряная SL7219'};
 function parts(id,s){
  if(s.drive==='bldc'||id==='f132'&&s.frame==='mack')return null;
- if(id==='prod32')return [['jk','fx'],['std','slot']];
+ if(hawkClass(id))return [['jk','fx'],['std','slot']];
  if(id==='prod24')return s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
   [['c254','c255'],['c351','k476']];
  const coils=id==='es24'?['c161','c160','cam','d600']:['d600','cam','c161','c160'];
@@ -46,7 +47,7 @@ export function brushKit(id,s={}){
  // leads gave 55.08 and 56.47 W. Use this as a series-loss estimate
  // for the SpeedFX only. Do not equate motor power with road speed.
  const s16=id==='prod24'&&s.can==='ps16';
- const bypass=wire?(s16?1-55.08/56.47:id==='prod32'?0:.012):0;
+ const bypass=wire?(s16?1-55.08/56.47:hawkClass(id)?0:.012):0;
  const contact=.12*(1/Math.sqrt(pressure)-1);
  const rub=pressure*(soft?.97:1);
  return {spring,name,turns,carbon,grade:brushes[carbon],preload,pressure,short,soft,groove,

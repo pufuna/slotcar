@@ -1,3 +1,4 @@
+import {hawkClass,productionFrameClass} from './frame-family.js';
 import {axialKit} from './axial.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
@@ -24,7 +25,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
-const mounts=(id,setup)=>id.startsWith('prod')?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
+const mounts=(id,setup)=>productionFrameClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
@@ -147,7 +148,7 @@ export function fitMounts(car,id,setup){
  car.showChassis(false);
 }
 function assembly(car,id,setup){
- const f=id==='f132',prod=id.startsWith('prod'),open=id==='es24';
+ const f=id==='f132',prod=productionFrameClass(id),open=id==='es24';
  const {xs,edge,y}=mounts(id,setup);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
@@ -243,15 +244,15 @@ function assembly(car,id,setup){
  // A sloping face permits a shallower motor angle. The can and axle
  // still impose a lower bound. Keep Formula's longitudinal motor.
  const requested=pair?.slope?Math.atan(pair.slope):normalRake;
- const required=can?Math.max(.24,.36+(8.75-centre)*.09):id==='prod32'?.23:.19;
+ const required=can?Math.max(.24,.36+(8.75-centre)*.09):hawkClass(id)?.23:.19;
  const tilt=f?-Math.PI/2:-(pair.slope?Math.max(required,requested):normalRake);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
  const pinionZ=setup?.frame==='c95'?c95PinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;
- const falcon=usesFalcon(id,setup?.frame),sealed=id==='prod32'||falcon,boxed=prod||falcon,x12=can?.group===12;
- const hawk=id==='prod32'&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
+ const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||falcon,x12=can?.group===12;
+ const hawk=hawkClass(id)&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
  const enamel=metal(hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
  const resin=metal(hawk?(hawk.ps?0x0d5363:0xe9c887):falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';

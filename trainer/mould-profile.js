@@ -3,7 +3,7 @@
 // the network. A sample is a signed height in 0.2 mm local mould units.
 export const nx=43,nz=17,points=nx*nz;
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const classes={prod24:'P',prod32:'p',es24:'E',es32:'e',f132:'F'};
+const classes={prod24:'P',prod32:'p',junior32:'u',es24:'E',es32:'e',f132:'F'};
 const prefix=id=>'m1'+classes[id];
 export const validMould=(id,code)=>typeof code==='string'&&code.length===points+3&&
  code.startsWith(prefix(id))&&/^[A-Za-z0-9_-]+$/.test(code);
@@ -62,7 +62,7 @@ export function pressing(id,shape){
   return cubic(row(Math.max(i-1,0)),row(i),row(i+1),row(Math.min(nx-1,i+2)),x-i);
  };
 }
-export const heightLimit=id=>id==='es24'?34.9:id==='es32'?36.4:id==='prod24'?34.95:id==='prod32'?39:Infinity;
+export const heightLimit=id=>id==='es24'?34.9:id==='junior32'?43:id==='es32'?36.4:id==='prod24'?34.95:id==='prod32'?39:Infinity;
 export function shapedHeight(id,shape,stock){
  const sample=pressing(id,shape);
  if(!sample)return stock;

@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 // Russian rules §4.3.5 / §4.4.5. C26J contains six different wires.
 // The first entry in each selector is the fitted part, also used to
 // restore pre-0.32 setups and preserve their record keys.
@@ -19,7 +20,7 @@ export function barChoices(id,frame){
   frontBar:field('Передний J-торсион','frontBar',jSizes),
   rearBar:field('Задний J-торсион','rearBar',jSizes)
  };
- if(id==='prod24'&&frame==='c25'||id==='prod32'&&frame!=='parma')
+ if(id==='prod24'&&frame==='c25'||hawkClass(id)&&frame!=='parma')
   return {torsion:field('Поперечный торсион','torsion',crossSizes)};
  return {};
 }

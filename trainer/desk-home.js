@@ -1,7 +1,7 @@
 import {editMould,shapeOptions} from './forming.js';
 import {editCoat} from './studio.js';
 import {encodeArt} from './stencils.js';
-import {slots} from './drawer.js';
+import {slots,spareClass} from './drawer.js';
 import {shellNames,finishId,liveryFor} from './paint.js';
 import {localDesk} from './pit-parts.js';
 import {classes} from './classes.js';
@@ -92,7 +92,7 @@ export function workplace(ui){
  function tool(key){
   if(!home||style)return;
   if(slots.includes(key))choose(key);
-  else if(key==='spare')choose(slots[localDesk()[9]]);
+  else if(key==='spare')choose(spareClass(localDesk()[9]));
   else if(key==='body'&&page==='body')$('bareFrame').click();
   else if(key==='body'||key==='case')show(key);
   else if(key==='paint'||key.startsWith('ink-')){

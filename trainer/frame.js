@@ -1,3 +1,4 @@
+import {hawkClass,productionFrameClass} from './frame-family.js';
 // Plan views in mm, x towards the guide. The two halves of each flexure
 // are mirrored about the spine. Windows are open all the way through.
 import * as T from 'three';
@@ -14,7 +15,7 @@ export function stamping(outline,windows=[],thickness=.82,bevel=.075){
 }
 
 export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx}){
- const formula=id==='f132',production=id.startsWith('prod'),open=id==='es24';
+ const formula=id==='f132',production=productionFrameClass(id),open=id==='es24';
  const design=setup?.frame;
  const spring=new T.MeshStandardMaterial({color:0x544d42,metalness:.24,roughness:.36});
  function sheet(material,outline,holes=[],base=.92,h=.82,form){
@@ -29,7 +30,7 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
   ctx.fill('evenodd');
  }
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
- if(production)return productionFrame(id,design??(id==='prod32'?'c1':'c26'),
+ if(production)return productionFrame(id,design??(hawkClass(id)?'c1':'c26'),
   {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace:setup?.brace,torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});
  euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,rear});
  for(const s of [-1,1]){

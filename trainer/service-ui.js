@@ -1,3 +1,4 @@
+import {productionFrameClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
 import {brushLabel,brushResistance} from './contacts.js';
 import {gearLabel} from './gearing.js';
@@ -25,7 +26,7 @@ export function serviceMenu(car,heat,back,resume){
  const gap=car.tyres.gearGap;
  $('driveModel').textContent=profile.name+'   /   '+kit.name+'   /   '+gearLabel(profile.setup);
  $('driveBack').onclick=back;
- const title=key=>key==='supports'&&profile.id.startsWith('prod')?'Втулки оси':operations[key].title;
+ const title=key=>key==='supports'&&productionFrameClass(profile.id)?'Втулки оси':operations[key].title;
  function draw(message){
   const due=maintenanceDue(m,profile);
   stats.replaceChildren();jobs.replaceChildren();
@@ -43,7 +44,7 @@ export function serviceMenu(car,heat,back,resume){
    gauge.setAttribute('aria-label',name);
    const detail=part('span',name);detail.append(gauge);
    const amount=part('b',value>0&&value<.0005?'< 0,1%':fmt(100*value)+'%');
-   const action=part('button',(job==='supports'&&profile.id.startsWith('prod')?'Заменить втулки':op.action)+(heat?' · '+op.seconds+' с':''));
+   const action=part('button',(job==='supports'&&productionFrameClass(profile.id)?'Заменить втулки':op.action)+(heat?' · '+op.seconds+' с':''));
    action.id='service-'+job;
    action.disabled=!!blocked||!value||!!heat&&!canPit(heat,car,job);
    if(value>=.8)row.className='due';

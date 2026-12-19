@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 import * as T from 'three';
 import {standBrace} from './production-kit.js';
 import {barStock,jFrames,panThickness} from './torsion.js';
@@ -18,11 +19,11 @@ const mounts={
  c26:[-32,29],c26t:[-32,29],c95:[-32,29],champion:[-22,18]
 };
 export const productionMounts=(id,frame)=>({
- xs:mounts[frame]??mounts[id==='prod32'?'c1':'c26'],edge:40.4,y:id==='prod32'?3.54:3.08
+ xs:mounts[frame]??mounts[hawkClass(id)?'c1':'c26'],edge:40.4,y:hawkClass(id)?3.54:3.08
 });
 
 export function productionCuts(id,design){
- const plans=[],small=id==='prod32',base=.8/(small?production32Scale:1)+.075;
+ const plans=[],small=hawkClass(id),base=.8/(small?production32Scale:1)+.075;
  const plate=(outline,holes=[],material='steel',y=base,depth=small?.74:.82)=>plans.push({outline,holes,material,y,depth});
  function pair(outline,holes=[],...args){
   plate(outline,holes,...args);
@@ -124,7 +125,7 @@ export function productionCuts(id,design){
 }
 
 export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
- const small=id==='prod32',parma=design==='parma',champion=design==='champion';
+ const small=hawkClass(id),parma=design==='parma',champion=design==='champion';
  const aeolos=jFrames.includes(design),bl=design==='c95';
  const stock=parma?brass:steel,pan=parma?brass:champion?steel:titanium;
  const metals={steel,brass,titanium};

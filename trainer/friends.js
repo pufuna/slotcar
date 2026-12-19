@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 import {checkDesk,assignDesks,localDesk,presets} from './pit-parts.js';
 import {tunedProfile} from './setup.js';
 import {liveries} from './paint.js';
@@ -273,7 +274,7 @@ export function friends(ui){
   show('formatField',!joining);
   const own=$('netFormat').value!=='stock';
   show('motorField',!joining&&own);
-  const forbid=ui.options().model==='prod32'&&$('netFormat').value==='ru';
+  const forbid=hawkClass(ui.options().model)&&$('netFormat').value==='ru';
   $('motorLimit').querySelector('[value=bldc]').disabled=forbid;
   if(forbid&&$('motorLimit').value==='bldc')$('motorLimit').value='dc';
   show('lengthField',!joining);show('ownerField',joining&&auto);

@@ -127,7 +127,8 @@ export function cupMenu(heat,options){
     const groups=Math.ceil(count/n),partial=count%n;
     const field=groups>1?'Групп — '+groups+(partial?', в первой — '+partial:'')+'. ':'';
     set('tourRules','Квалификация по лучшему кругу. '+
-     (prod?'Финал Production с общим зачётом. ':bracket+'. ')+field+'До финиша — '+time/60+' мин езды.');
+     (prod?'Финал Production с общим зачётом. ':bracket+'. ')+field+'До финиша — '+time/60+' мин езды.'+
+     (model==='junior32'?' На первенстве России 2026 года в Санкт-Петербурге в ES-32U ехали по 5 мин на дорожке.':''));
     return;
    }
    set('tourRules','Лучший круг определяет стартовую дорожку. '+(large?

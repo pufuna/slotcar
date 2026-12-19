@@ -62,6 +62,8 @@ r=road[::2]
 P=r[:,:3][:,None,:]+(r[:,[3,1,4]]*[1,0,1])[:,None,:]*np.linspace(-.54,.54,80)[None,:,None]
 bake('road',P,[0,1,0],96)
 bake('floor',grid(660,480,[-9,-.76,-7],[18,0,0],[0,0,14]),[0,1,0],64)
-bake('back',grid(576,136,[-8,-.76,-4.67],[16,0,0],[0,3.55,0]),[0,0,1],64)
+# The SYuT room is turned, but the table and shader UVs stay in world space.
+facing=-1 if venue=='ufa' else 1
+bake('back',grid(576,136,[-8,-.76,-4.67*facing],[16,0,0],[0,3.55,0]),[0,0,facing],64)
 for s,name in [(-1,'left'),(1,'right')]:
- bake(name,grid(440,136,[s*7.725,-.76,-5.5],[0,0,11],[0,3.55,0]),[-s,0,0],48)
+ bake(name,grid(440,136,[s*facing*7.725,-.76,-5.5],[0,0,11],[0,3.55,0]),[-s*facing,0,0],48)

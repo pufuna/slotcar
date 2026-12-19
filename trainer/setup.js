@@ -1,3 +1,4 @@
+import {productionFrameClass} from './frame-family.js';
 import {airflow,wingChoice,resolveShell} from './aero.js';
 import {technicalChecks} from './technical.js';
 import {raceProfile} from './classes.js';
@@ -9,11 +10,11 @@ import {drives,guideArm} from './drive.js';
 import {setback} from './rubber.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
-const mass={es24:67,es32:54,prod24:92,prod32:68,f132:57};
+const mass={es24:67,es32:54,prod24:92,prod32:68,junior32:66,f132:57};
 export function choices(id,values={}){
  return {
   ...hardwareChoices(id,values),...gearChoices(id,values),
-  ...(!id.startsWith('prod')||values?.drive==='bldc'||id==='prod24'&&(values?.can==='ps16'||['hand','ps'].includes(values?.arm12))?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
+  ...(!productionFrameClass(id)||values?.drive==='bldc'||id==='prod24'&&(values?.can==='ps16'||['hand','ps'].includes(values?.arm12))?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
   ballast:['Балласт, г',[0,1,2,3,4,5,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']],

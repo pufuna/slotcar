@@ -7,7 +7,9 @@ export const classes=[
  {id:'es32',name:'ES-32',color:'#26e1d3',power:52.4,emf:2.41,grip:79,aero:.14,braking:5.81,scale:.82},
  {id:'prod24',name:'Production-24',color:'#398bff',power:36.4,emf:2.58,topEnd:{from:.7,power:50,emf:2.92},grip:80,aero:.142,releaseLimit:.0045,braking:5.36,scale:1},
  {id:'prod32',tyres:'black',name:'Production-32',color:'#ff4495',power:34.7,emf:2.19,grip:68,aero:.105,braking:5.1,scale:production32Scale},
- {id:'f132',name:'F1-32',color:'#ffcc0e',power:43.2,emf:2.27,grip:58,aero:.08,braking:5.51,scale:.87}
+ {id:'f132',name:'F1-32',color:'#ffcc0e',power:43.2,emf:2.27,grip:58,aero:.08,braking:5.51,scale:.87},
+ // Hawk with the open prototype body. Mass and downforce remain estimates.
+ {id:'junior32',name:'ES-32U',color:'#a5fa0e',power:34.7*33/32,emf:2.19*(33/32)**2,grip:69,aero:.129,braking:5.1*(33/32)**2,scale:production32Scale}
 ];
 // The compound changes the available tyre force for both mechanical
 // and aerodynamic loading. Motor, gearing and tyre diameter stay fixed.
@@ -18,6 +20,6 @@ export function raceProfile(id,tyres){
  return classes.find(c=>c.id===id);
 }
 // Preserve older records. Compare only laps on the same layout.
-const revisions={orsk:10,anaconda:6,kuznetsk:7,umelets:11};
+const revisions={ufa:5,orsk:11,anaconda:6,kuznetsk:7,umelets:11};
 export const recordKey=(id,lane,venue='ufa',tyres)=>'best-'+venue+'-v'+(revisions[venue]??4)+'-'+id+'-'+lane+
  (id==='prod32'&&tyres==='colour'?'-colour':'');

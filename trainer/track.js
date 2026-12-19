@@ -110,8 +110,10 @@ export function circuit(id='ufa'){
    const ramp=t<ease?t*t/(2*ease):t>1-ease?1-ease-(1-t)**2/(2*ease):t-ease/2;
    return -.21*ramp/(1-ease);
   }
+  // Keep the SYuT lip above the pilot-side rail until the two decks
+  // separate. The timing gate at the seam remains horizontal.
   const offset=Math.abs(s-bridge);
-  const ramp=venue.points?(4.35-Math.min(offset,total-offset))/3.1:Math.min((s-25.6)/3.2,(35.8-s)/2.9);
+  const ramp=venue.points?(4.35-Math.min(offset,total-offset))/3.1:Math.min((s-25.6)/3.2,(36.44-s)/2.8);
   const u=Math.max(0,Math.min(1,ramp));
   return (venue.points ? .235:.21)*u*u*(3-2*u);
  }
@@ -128,7 +130,10 @@ export function circuit(id='ufa'){
  // Station order and bridge elevation belong to the original trace.
  // Re-index only after building both decks, so the timing line can be
  // on another straight without flipping lane colours or the overpass.
- const pilotStraight=road[0];
+ // On SYuT the clock is on the *inner* return, opposite to the straight
+ // at the pilot consoles. Find that straight without moving the clock.
+ const pilotStraight=venue.points?road[0]:road.reduce((best,p)=>
+  p.z>2&&p.nz>.99999&&Math.abs(p.x)<Math.abs(best.x)?p:best,road[0]);
  if(venue.timingPoint){
   const [x,z]=venue.timingPoint;
   const distanceToGate=([px,pz])=>(px-x)**2+(pz-z)**2;

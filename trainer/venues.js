@@ -97,11 +97,12 @@ export const venues=[
   stationX:-1.35,points:[[-5.75,2.4],...orskBridgeExit(),
    [1.48,-1.89,.69],[3.49,-1.42,3.8],...orskBulb(),
    [3.07,.54,1.6],[-1.52,.54,.99],
-   // Pilot's tracing. The middle U turns back sooner and the entries
-   // remain parallel, with no diagonal cut across the first bend.
-   ...arc(-2.47,-1.15,.95,0,-Math.PI),
-   ...arc(-4.28,-.5304,.86,0,Math.PI),
-   ...arc(-5.965,-1.18,.825,0,-Math.PI),...orskReturn()]},
+   // Eight-slot Cup layout (2012 and 2017 photos, pilot's red trace).
+   // In race order, tighten the first U, bring the middle turn towards
+   // the pilots and open the exit. Keep all four legs parallel.
+   ...arc(-2.48,-1.055,.96,0,-Math.PI),
+   ...arc(-4.335,-.3554,.895,0,Math.PI),
+   ...arc(-6.01,-1.10,.78,0,-Math.PI),...orskReturn()]},
  {id:'anaconda',reverse:true,city:'Санкт-Петербург',name:'Анаконда',length:57,address:'Китеж плюс',
   railColor:0x243b62,surface:'#a7a5a1',wall:0x28588b,floor:'#144e93',sign:'АНАКОНДА',
   // View from the gym entrance: the pilot straight is on the right.

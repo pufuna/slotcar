@@ -12,6 +12,7 @@ const prod32Unit=.001*production32Scale;
 export const drives={
  es24:setup(8.65,.001,7,36),es32:setup(9.4,.00089,7,38),
  prod24:setup(8.65,.001,9,35),prod32:setup(.00825/prod32Unit,prod32Unit,8,32),
+ junior32:setup(.00825/prod32Unit,prod32Unit,8,33),
  f132:setup(8.3,.001,6,27)
 };
 export const pivotMM=id=>id==='f132'?51:64;
@@ -21,5 +22,5 @@ export const guideArm=id=>pivotMM(id)*(id==='es32'?.00081:drives[id].scale);
 // F1 has open wheels and a narrower nose, so its box is an approximation.
 export const footprint={
  es24:[.0825,.0411],prod24:[.0851,.0411],es32:[.069,.0317],
- prod32:[.0639,.0309],f132:[.075,.0332]
+ junior32:[.0639,.0309],prod32:[.0639,.0309],f132:[.075,.0332]
 };

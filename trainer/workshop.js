@@ -1,3 +1,4 @@
+import {hawkClass} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {brushLabel,contactKeys} from './contacts.js';
 import {escLabel} from './esc.js';
@@ -325,7 +326,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   for(const [key,[title,list,labels]] of Object.entries(options)){
    const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
-    active===0&&key!=='frame'&&(key!=='drive'||id==='prod32')&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
+    active===0&&key!=='frame'&&(key!=='drive'||hawkClass(id))&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
    if(!visible||active===0&&(contactKeys.includes(key)!==inspecting()||axialKeys.includes(key)!==measuring()))continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
@@ -343,11 +344,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     if(key==='arm12'&&!partView.startsWith('rotor'))partView='rotorSide';
     if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
     if(key==='module')delete draft.cut;
-    if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
+    if(key==='frame'&&!hawkClass(id))draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
+    }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&!hawkClass(id)){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
@@ -365,7 +366,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    label.append(title,select);fields.append(label);
   }
-  if(active===0&&!inspecting()&&!measuring()&&id!=='prod32'){
+  if(active===0&&!inspecting()&&!measuring()&&!hawkClass(id)){
    const note=document.createElement('button');note.className='motorFrame';
    note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);
