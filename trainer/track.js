@@ -6,13 +6,15 @@ export {colors} from './lanes.js';
 // Keep geometry, records, station indices and tyre tracks tied to the slot.
 // The main straight faces the pilots (+Z), regardless of race direction.
 // Lane 1 (red) is always the closest. The index reversal is its own inverse.
+// A draft can be inspected before it has an ID in the track library.
+const resolveCourse=ref=>ref?.road?ref:circuit(ref);
 const fromPilots=(i,id)=>{
- const c=circuit(id);
+ const c=resolveCourse(id);
  return c.pilotStraight.nz>0?c.lanes-1-i:i;
 };
 export const laneNumber=(index,id)=>fromPilots(index,id)+1;
 export const laneIndex=(number,id)=>fromPilots(number-1,id);
-export const laneColor=(index,id)=>stripeColor(laneNumber(index,id),circuit(id).lanes);
+export const laneColor=(index,id)=>stripeColor(laneNumber(index,id),resolveCourse(id).lanes);
 export const count=2400;
 const center=[];
 let pen=[424,371];
@@ -72,6 +74,12 @@ export function circuit(id='ufa'){
  if(built.has(id))return built.get(id);
  const venue=venues.find(v=>v.id===id);
  if(!venue)throw Error('Unknown track '+id);
+ const course=buildCircuit(venue);
+ built.set(id,course);
+ return course;
+}
+// Pure geometry shared by live sessions and unregistered editor drafts.
+export function buildCircuit(venue){
  const trace=venue.points?rounded(venue.points):center;
  const distance=lengths(trace),plane=sample(trace,distance,count);
  const [cx,cz]=venue.points?[0,1].map(k=>{
@@ -147,7 +155,6 @@ export function circuit(id='ufa'){
  // Cumulative distances along each actual groove at the road vertices.
  // The mesh, distance marks and LapTimer must agree even in a hairpin.
  course.distances=Array.from({length:deck.lanes},(_,index)=>lengths(slotPath(index,course)));
- built.set(id,course);
  return course;
 }
 export const {road}=circuit();

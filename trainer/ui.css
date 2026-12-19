@@ -1230,3 +1230,26 @@ body:not(.driving) #lapDelta{display:none}
  #podiumTools button{height:30px}
  #podiumFocus{order:-1;flex:1 0 100%}
 }
+
+#layoutInspect{background:var(--red);color:white;margin-left:auto;margin-right:max(56px,4vw)}
+#layoutInspect:disabled{background:var(--tile);color:var(--muted);cursor:default}
+#layoutView{width:96vw;height:93vh;max-width:96vw;max-height:93vh;padding:0;overflow:hidden}
+#layoutView[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#layoutScene{width:100%;height:100%;min-height:0;display:block;touch-action:none;cursor:grab}
+#layoutScene:active{cursor:grabbing}
+.layoutToolbar,#layoutAngles,#layoutGrooves{display:flex;align-items:center;gap:6px;min-width:0}
+.layoutToolbar{padding:12px 1.4vw;gap:1.35vw;font-size:clamp(12px,1vw,17px)}
+.layoutToolbar button{padding:0 1.1vw;white-space:nowrap}
+#layoutTitle{flex:1;margin:0;font-size:1.33em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#layoutAngles [aria-pressed=true],#layoutReturn{background:var(--red);color:white}
+#layoutGrooves button{width:2.55em;border-bottom:5px solid var(--stripe);font-weight:800}
+#layoutGrooves [aria-pressed=true]{background:var(--primary);color:white;box-shadow:0 0 0 1px var(--primary)}
+#layoutHeight,.layoutToolbar small{color:var(--muted)}
+.layoutToolbar small{margin-left:auto;font-size:.95em}
+#keyRise+output{min-width:70px}
+@media(max-width:1150px){.layoutToolbar small{display:none}}
+@media(max-width:750px){
+ .layoutToolbar{flex-wrap:wrap;padding:6px}
+ .layoutToolbar button{height:30px}
+ #layoutAngles,#layoutGrooves{flex:1 0 100%;justify-content:center}
+}

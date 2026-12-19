@@ -74,7 +74,7 @@ export function settings(ui){
    $('windowMode').value='window';$('windowMode').dispatchEvent(new Event('input'));
   }
   if(current==='cameraPage')ui.camera('pilot');
-  for(const [id,v] of Object.entries({keyGas0:30,keyGas1:55,keyGas2:80,sensitivity:50,brake:55,choke:0,volume:65})){
+  for(const [id,v] of Object.entries({keyGas0:30,keyGas1:55,keyGas2:80,keyRise:0,sensitivity:50,brake:55,choke:0,volume:65})){
    if($(current).contains($(id)))restoreInput($(id),v);
   }
   page(current);

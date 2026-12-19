@@ -1,3 +1,4 @@
+import {layoutViewer} from './layout-view.js';
 import {section,lanesText,stripeColor} from './lanes.js';
 import {design,template,templates,readLayout,minRadius} from './layout.js';
 import {saveTrack,removeTrack} from './library.js';
@@ -10,6 +11,7 @@ const metres=n=>n.toFixed(2).replace('.',',')+' м';
 
 export function trackBuilder(current,activate,panel){
  const canvas=$('planView'),c=canvas.getContext('2d');
+ const viewer=layoutViewer();
  let plan,idx=0,history=[],drag,confirm=false,view;
  function line(pts,width,color,closed=false){
   c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);
@@ -90,7 +92,7 @@ export function trackBuilder(current,activate,panel){
     'Внутренний радиус от '+inner+' мм',v.spans.length?'Мост 23,5 см':'Без моста',
     plan.version===1?'Схема 1':''].filter(Boolean).join('　·　'));
   }catch(e){status(e.message,true)}
-  $('layoutSave').disabled=$('layoutExport').disabled=!v;
+  $('layoutInspect').disabled=$('layoutSave').disabled=$('layoutExport').disabled=!v;
   $('layoutUndo').disabled=!history.length;
   $('layoutDrop').disabled=idx<2||plan.nodes.length<=4;
   $('layoutAdd').disabled=plan.nodes.length>=28||idx===0;
@@ -170,6 +172,10 @@ export function trackBuilder(current,activate,panel){
   p[0]=a;p[1]=b;refresh();
  };
  canvas.onlostpointercapture=()=>{drag=null};
+ $('layoutInspect').onclick=()=>{
+  try{viewer.show(design(plan))}
+  catch(e){status('Не удалось показать трассу. '+e.message,true)}
+ };
  $('layoutSave').onclick=()=>{
   try{
    const v=saveTrack(plan);activate(v.id);$('modal').close();
@@ -227,4 +233,5 @@ export function trackBuilder(current,activate,panel){
    activate(id);$('layoutWarning').textContent=e.message;$('layoutWarning').hidden=false;
   }
  };
+ return viewer;
 }

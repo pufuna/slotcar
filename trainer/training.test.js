@@ -1321,7 +1321,7 @@ test('Reset delivers the master volume as a real input event',()=>{
 });
 
 import {boardRows,liveBoard} from './timing.js';
-import {hall} from './room.js';
+import {hall,deckThickness} from './room.js';
 test('Red 1 is nearest the pilots on every straight, black 8 farthest, with records tied to physical slots',()=>{
  const palette=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
  for(const {id} of venues){
@@ -6890,5 +6890,125 @@ test('Podium tiers fit the rotating footprint without overlap for both scales an
    }
   }
   assert.ok(Math.abs(tiers.reduce((sum,t)=>sum+t.x,0))<1e-6);
+ }
+});
+
+import {buildCircuit} from './track.js';
+import {crossing,previewFit} from './layout-view.js';
+
+test('Keyboard travel recalls old presets per public lane, reduces immediately and clears on focus loss',()=>{
+ const storage={'key-gas-orsk-1':'[18,46,74]','key-gas-orsk-2':'[20,40,60,999999]'};
+ const keys=new StagedThrottle(storage);
+ keys.select('orsk',1);assert.equal(keys.rise,0);assert.equal(keys.sample(1,0),1);
+ keys.clear();keys.setRise(400);keys.set(1,50);
+ keys.press('KeyX');
+ for(let i=0;i<24;i++)keys.sample(keys.gas,dt);
+ assert.ok(Math.abs(keys.level-.25)<1e-10);
+ keys.press('KeyV');assert.equal(keys.sample(keys.gas,.20),.74);
+ keys.release('KeyV');assert.equal(keys.sample(keys.gas,0),.5);
+ assert.equal(keys.sample(1,.2),1);
+ keys.release('KeyX');assert.equal(keys.sample(keys.gas,0),0);
+ keys.press('KeyZ');keys.sample(keys.gas,.04);keys.clear();
+ assert.equal(keys.level,0);assert.equal(keys.gas,0);
+ keys.select('orsk',2);assert.equal(keys.rise,0);
+ keys.select('ufa',1);assert.equal(keys.rise,0);keys.setRise(175);
+ keys.select('orsk',1);assert.deepEqual(keys.values,[18,50,74]);assert.equal(keys.rise,400);
+});
+test('Linear keyboard ramp reaches its target on the same physics tick at 30, 75 and 144 Hz on all classes',()=>{
+ function run(id,fps){
+  const k=new StagedThrottle({});k.select('ufa',1);k.setRise(400);
+  const car=new Session(7,tunedProfile(id),circuit('ufa'));
+  const samples=[];let tick=0;
+  for(let f=1;f<=fps;f++)while(tick<Math.round(240*f/fps)){
+   const gas=k.sample(tick<96?1:0,dt);
+   samples.push(gas);car.tick(gas,.55,0);tick++;
+  }
+  assert.equal(samples[95],1);assert.equal(samples[96],0);
+  assert.ok(Math.abs(samples[47]-.5)<1e-10);
+  return [car.clock,car.v,car.s,car.offs,car.driveTravel,car.motorTemp];
+ }
+ for(const {id} of classes){
+  const base=run(id,30);
+  for(const fps of [75,144])assert.deepEqual(run(id,fps),base);
+ }
+});
+test('SC52 transmits sampled trigger ramps without profile sync or stale throttle after a stalled frame',()=>{
+ const make=()=>new HeatQueue([new Session(3),new Session(4)],0);
+ const a=make(),b=make(),key=new StagedThrottle({});
+ key.select('ufa',4);key.setRise(500);
+ const ramp=n=>key.sample(1,n*dt);
+ for(const t of [.25,.5,.75,1]){
+  const packets=[];
+  a.submit(3,t,ramp,.55,0,data=>{packets.push(data);assert.ok(b.enqueue(3,data,t))});
+  b.submit(4,t,.12,.55,0,data=>assert.ok(a.enqueue(4,data,t)));
+  assert.equal(packets.length,15);assert.ok(packets.every(p=>p[0]===4));
+  assert.ok(Math.abs(packets.at(-1)[1]-Math.min(t*2,1))<1e-10);
+  a.drain();b.drain();
+ }
+ for(const field of ['s','v','clock','driveTravel','offs'])assert.deepEqual(a.cars.map(s=>s[field]),b.cars.map(s=>s[field]));
+ key.clear();const stalled=make(),data=[];
+ stalled.submit(3,10,ramp,.55,0,d=>data.push(d));
+ assert.equal(data.length,16);assert.ok(data.every(p=>p[1]===0));assert.equal(key.level,0);
+});
+test('3D draft keeps unsaved geometry isolated and fits pilot stations, both rails and the bridge in both overview cameras',()=>{
+ const initial=venues.map(v=>v.id);
+ for(const lanes of [4,5,6,7,8])for(let n=0;n<templates.length;n++)for(const reverse of [true,false]){
+  const plan=template(n,lanes,lanes===4?104:120);plan.reverse=reverse;
+  const v=design(plan),c=buildCircuit(v);
+  assert.equal(c.lanes,lanes);assert.equal(laneColor(laneIndex(1,c),c),colors[0]);
+  assert.throws(()=>circuit(c.id),/Unknown track/);
+  const points=c.road.flatMap((p,i)=>[-1,1].map(s=>new Vector3(...edge(i,c.halfDeck*s,.032,c.road))));
+  for(let i=0;i<lanes;i++){
+   const p=pilotStation(c,i);points.push(new Vector3(p.x,-.075,p.z+.095));
+   assert.equal(c.distances[i].at(-1),lane(i,c).length);
+  }
+  for(const aspect of [1.32,2.1,3.55])for(const top of [true,false]){
+   const f=previewFit(c,aspect,top);
+   const h=f.height/2;
+   const lens=top?new OrthographicCamera(-aspect*h,aspect*h,h,-h,.01,100):new PerspectiveCamera(f.fov,aspect,.006,180);
+   if(top){lens.up.set(0,0,-1);lens.position.set(0,35,0)}
+   else lens.position.setFromSphericalCoords(f.distance,Math.PI/2-f.pitch,0);
+   lens.lookAt(0,0,0);lens.updateMatrixWorld();
+   const pt=new Vector3();
+   for(const p of points){
+    pt.copy(p).project(lens);
+    assert.ok(Math.max(Math.abs(pt.x),Math.abs(pt.y),Math.abs(pt.z))<=1);
+   }
+  }
+ }
+ assert.deepEqual(venues.map(v=>v.id),initial);
+});
+test('3D editor swaps bridge directions, retains its 142 mm gap and draws exactly the requested number of stations',()=>{
+ assert.equal(crossing(buildCircuit(design(template()))),undefined);
+ for(const n of [4,8]){
+  const a=buildCircuit(design(template(1,n))),b=buildCircuit(design({...template(1,n),upper:1}));
+  const first=crossing(a),second=crossing(b);
+  assert.ok(Math.abs(first.upper.nx-second.lower.nx)<.001);
+  assert.ok(Math.abs(second.upper.nx-first.lower.nx)<.001);
+  for(const c of [a,b]){
+   const {upper,lower}=crossing(c);
+   assert.ok(Math.hypot(upper.x-lower.x,upper.z-lower.z)<.03);
+   assert.equal(Math.round((upper.y-deckThickness-lower.y)*1000),142);
+   const root=new Group();hall(root,null,c,null,true);
+   assert.equal(root.children.filter(o=>o.name.startsWith('driver-station-')).length,n);
+   assert.ok(root.getObjectByName('running-surface'));
+   assert.ok(root.getObjectByName('slot-lining'));
+   root.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});
+  }
+ }
+});
+test('ES-24 keyboard travel softens the initial guide lift on opposite SYuT turns without cutting full throttle',()=>{
+ for(const [index,at] of [[0,7.3],[7,28]]){
+  function run(ms){
+   const keys=new StagedThrottle({});keys.select('ufa',laneNumber(index,'ufa'));keys.setRise(ms);
+   const s=new Session(index,tunedProfile('es24'),circuit('ufa'));
+   s.s=at;s.v=2.2;s.turn=s.slide=s.v**2*s.track.pose(at).k/s.car.grip;
+   for(let j=0;j<20&&!s.out;j++)s.tick(keys.sample(1,dt),.55,0);
+   assert.equal(keys.sample(1,.1),1);assert.equal(keys.sample(0,0),0);
+   return s;
+  }
+  assert.equal(run(0).offs,1);
+  const gradual=run(100);
+  assert.equal(gradual.offs,0);assert.ok(gradual.v>3.5&&gradual.v<4);
  }
 });

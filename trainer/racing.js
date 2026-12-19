@@ -44,7 +44,10 @@ export class HeatQueue{
   // until the slowest pilot catches up. Older samples never repeat gas.
   let due=Math.floor(elapsed/dt)-s.sent;
   for(let j=0;j<16&&due>0&&s.sent-this.tick<8/dt;j++){
-   const n=Math.min(60,due),data=[n,due>60?0:gas,brake,choke];
+   // During a keyboard ramp take at most four ticks per sample (60 Hz
+   // or faster). Stale frames still send zero and consume no trigger travel.
+   const ramp=typeof gas==='function'&&due<=60,n=Math.min(ramp?4:60,due);
+   const data=[n,due>60?0:ramp?gas(n):gas,brake,choke];
    if(!this.enqueue(local,data,elapsed))break;
    if(send(data)===false)break;
    due-=n;

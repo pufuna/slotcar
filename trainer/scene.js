@@ -272,11 +272,20 @@ const staged=new StagedThrottle(localStorage);
 function loadStages(number){
  staged.select(course.id,number);
  text('stageTitle','Ступени газа · '+course.name+' · дорожка '+number);
+ const rise=$('keyRise');
+ function describeRise(){
+  rise.nextElementSibling.textContent=staged.rise?staged.rise+' мс':'Сразу';
+  const times=staged.values.map((v,i)=>'ZXV'[i]+' — '+Math.round(v*staged.rise/100)+' мс');
+  text('keyRiseNote',(staged.rise?'С нуля до ступени '+times.join(', ')+'. ':'Клавиши и мышь подают газ сразу. ')+
+   'Сброс мгновенный. На курок и USB-пульт настройка не влияет.');
+ }
+ rise.value=staged.rise;rise.oninput=()=>{staged.setRise(rise.valueAsNumber);describeRise()};
+ describeRise();
  staged.values.forEach((value,i)=>{
   const el=$('keyGas'+i);el.value=value;
   el.nextElementSibling.textContent=value+'%';
   el.oninput=()=>{
-   staged.set(i,el.valueAsNumber);el.nextElementSibling.textContent=el.value+'%';
+   staged.set(i,el.valueAsNumber);el.nextElementSibling.textContent=el.value+'%';describeRise();
   };
  });
 }
@@ -885,7 +894,7 @@ function panel(which){
  $('lanes').hidden=which!=='lanes';$('modal').showModal();
  if(!$('raceNav').hidden)$('modal').scrollTop=0;
 }
-trackBuilder(()=>course,selectCourse,panel);
+const layoutViewer=trackBuilder(()=>course,selectCourse,panel);
 const laneButtons=colors.map((_,i)=>{
  const b=document.createElement('button');
  b.innerHTML='<i></i><span></span><small></small><em></em>';
@@ -954,7 +963,7 @@ $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
- if($('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
+ if($('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
  const number=Number(/^(?:Digit|Numpad)([1-8])$/.exec(e.code)?.[1]);
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&number<=course.lanes&&canSwitchLane()&&
    ($('modal').open?!$('lanes').hidden:!desk.active)){
@@ -1037,7 +1046,7 @@ $('serial').onclick=async()=>{
  }
 };
 const navigatePad=padUI({
- turnPodium:awards.turn,
+ turnPodium:awards.turn,layoutViewer,
  desk, running:()=>running,inspect:()=>inspect,pause:change,
  camera:()=>cycleView(),
  orbit(x,y,scale,delta){
@@ -1071,9 +1080,9 @@ function input(now,delta){
   text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
  }
  controllerInput=gas;
- if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return 0;
+ if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return null;
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
- return (key||mouse)?1:Math.max(staged.gas,physical?picoGas(gas,physical):response(controllerInput,sensitivity));
+ return physical?picoGas(gas,physical):response(controllerInput,sensitivity);
 }
 function updateTiming(now){
  room.userData.updateTiming(game,opponents,boardRecords,cup?botRace.title:botRace?'bots':multiplayer.active,running,now);
@@ -1240,18 +1249,24 @@ let when=performance.now(),lastDraw=when,acc=0;
 function frame(now){
  const delta=Math.min(.25,Math.max(0,(now-when)/1000));when=now;
  if(graphicsLost){requestAnimationFrame(frame);return}
- let gas=input(now,delta);
+ const analogue=input(now,delta);
  const stop=physical?.brake??brake,step=physical?.step??choke;
- if(cup&&botRace.spectator)gas=0;
- if(multiplayer.active&&(!multiplayer.driving||game.finish!=null))gas=0;
+ const blocked=analogue==null||cup&&botRace.spectator||multiplayer.active&&(!multiplayer.driving||game.finish!=null);
+ const target=blocked?0:key||mouse?1:staged.gas;
+ const trigger=blocked?0:analogue;
+ let gas=Math.max(trigger,staged.sample(target,0));
  if(running){
   const n=game.laps.length;
   if(multiplayer.active){
-   acc=multiplayer.step(game,gas,stop,step,now);
+   // Transmit the actual sampled trigger so peers don't need our settings.
+   const command=staged.level<target?ticks=>gas=Math.max(trigger,staged.sample(target,ticks*dt)):gas;
+   acc=multiplayer.step(game,command,stop,step,now);
    multiplayer.display();
   }else{
    acc+=delta;
    while(acc>=dt){
+    const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
+    gas=Math.max(trigger,staged.sample(waiting?0:target,dt));
     if(botRace)botRace.step(gas,stop,step);else game.tick(gas,stop,step);
     acc-=dt;
    }

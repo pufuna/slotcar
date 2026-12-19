@@ -9,6 +9,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {laneColor,edge,count,circuit,laneNumber} from './track.js';
 const pi=Math.PI;
+export const deckThickness=.093;
 function canvasMap(w,h,paint){
  if(typeof document==='undefined')return new T.Texture();
  const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -39,7 +40,8 @@ export function paintOrskNumbers(c,w,h){
  c.font='bold 92px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9ea';
  for(let i=0;i<8;i++)c.fillText(String(laneNumber(i,'orsk')),w/2,pitch*(i+.5+37.5/120));
 }
-function surface(base,{id,halfDeck,lanes,pitch,mid}){
+function surface(base,course){
+ const {halfDeck,lanes,pitch,mid}=course;
  let seed=217;
  const random=()=>((seed=seed*16807%2147483647)/2147483647);
  return canvasMap(Math.round(4000*halfDeck),1024,(c,w,h)=>{
@@ -57,7 +59,7 @@ function surface(base,{id,halfDeck,lanes,pitch,mid}){
    stripe(x+s*72,70,g);
    for(let j=0;j<90;j++)stripe(x+s*(47+random()*54),random()*4,'#271a1102');
   }
-  stripe(x,46,laneColor(i,id));
+  stripe(x,46,laneColor(i,course));
   stripe(x,38,'#383534');stripe(x,36,'#94989a');
   // The conductive strips are woven braid on each side of the guide slot.
   for(const s of [-1,1]){
@@ -108,11 +110,11 @@ function surface(base,{id,halfDeck,lanes,pitch,mid}){
  stripe(9,8,'#f8f6dd');stripe(w-9,8,'#f8f6dd');
  });
 }
-export function hall(scene,refresh,course=circuit(),rubberTexture){
+export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=false){
  const {road,id,lanes,mid,pitch,rail:wall,halfDeck:edgeWidth}=course,original=id==='ufa';
  const {sx,sz}=hallScale(course);
  let decor=false;
- const baked=(material,name)=>light(material,name,refresh,course,sx,sz,rubberTexture);
+ const baked=(material,name)=>tableOnly?material:light(material,name,refresh,course,sx,sz,rubberTexture);
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,side:T.DoubleSide,...opts});
  const interior=new T.Group();
  interior.name='club-interior';interior.rotation.y=roomYaw(course);scene.add(interior);
@@ -128,14 +130,14 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  }
  const rail=mat(course.railColor),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
- grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel);
+ if(!tableOnly){grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel)}
  const track=baked(mat(0xffffff,{map:surface(course.surface,course),roughness:.48,metalness:.08}),'road');
  scene.add(groovedDeck(road,track,course));
  for(const sign of [-1,1]){
-  ribbon(scene,road,[[sign*edgeWidth,-.093],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
+  ribbon(scene,road,[[sign*edgeWidth,-deckThickness],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
   ribbon(scene,road,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
  }
- ribbon(scene,road,[[edgeWidth,-.093],[-edgeWidth,-.093]],rail);
+ ribbon(scene,road,[[edgeWidth,-deckThickness],[-edgeWidth,-deckThickness]],rail);
  // Underpass shadows are included in the road illumination texture.
  const support=id==='orsk'?mat(0xb5b6be):wood;
  const stands=Math.floor(course.length);
@@ -222,14 +224,14 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const start=road[0];
  for(let i=0;i<lanes;i++){
   const {x,z}=pilotStation(course,i);
-  const colourIndex=paletteIndex(laneNumber(i,id),lanes);
-  box(x,-.042,z,.505,.075,.19,mat(laneColor(i,id)));
+  const colourIndex=paletteIndex(laneNumber(i,course),lanes);
+  box(x,-.042,z,.505,.075,.19,mat(laneColor(i,course)));
   const tag=canvasMap(512,128,(c,w,h)=>{
    c.font='900 48px Arial';c.fillStyle=colourIndex===1||colourIndex===5?'#111':'white';c.textAlign='center';
-   c.fillText('ДОРОЖКА '+laneNumber(i,id),w/2,80);
+   c.fillText('ДОРОЖКА '+laneNumber(i,course),w/2,80);
   });
   const sign=new T.Mesh(new T.PlaneGeometry(.31,.075),new T.MeshBasicMaterial({map:tag,transparent:true}));
-  sign.name='driver-station-'+laneNumber(i,id);
+  sign.name='driver-station-'+laneNumber(i,course);
   sign.rotation.x=-pi/2;sign.position.set(x,-.003,z-.054);scene.add(sign);
   for(let j=-1;j<2;j++)socket(x+j*.04,z+.013,[ivory,black,cherry][j+1]);
   box(x,-.105,z-.03,.36,.065,.09,rail);
@@ -247,6 +249,15 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    }
   }else for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-mid)*pitch+s*(pitch/4+.004),.105,.0002,pitch/2-.013,original?cherry:ivory);
  }
+ // The editor shares sockets, trestles, start and both bridge levels.
+ // Finish the table without loading the building or mutating hall lighting.
+ function finishTable(){
+  for(const [material,geos] of groups){
+   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
+   obj.castShadow=material!==ivory;obj.receiveShadow=true;scene.add(obj);
+  }
+ }
+ if(tableOnly)return finishTable();
  decor=true;
  let grainSeed=416;
  const random=()=>((grainSeed=grainSeed*16807%2147483647)/2147483647);
@@ -484,11 +495,12 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
   obj.position.z=apron*sz;obj.layers.set(3);obj.receiveShadow=true;interior.add(obj);
  }
- for(const [parent,batch] of [[scene,groups],[interior,fixtures]])for(const [material,geos] of batch){
+ finishTable();
+ for(const [material,geos] of fixtures){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
   if([ceiling,grid,lamp].includes(material))obj.layers.set(1);
   else {obj.castShadow=material!==ivory;obj.receiveShadow=true}
-  parent.add(obj);
+  interior.add(obj);
  }
  scene.add(new T.HemisphereLight(0xfffaff,0xc8c1be,1.45));
  const key=new T.DirectionalLight(0xfff9ec,1.9);
