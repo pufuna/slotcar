@@ -1,3 +1,4 @@
+import {controllerList,controllerOptions,escBoard} from './esc.js';
 import {braceSizes,standBrace,nineGauges,nineWinding,windingName,nineKv} from './production-kit.js';
 import {barChoices,cheetahBar,jPair,thickPanMass} from './torsion.js';
 import {euroField} from './euro-field.js';
@@ -134,13 +135,16 @@ export function hardwareChoices(id,values={}){
  if(usesFalcon(id,values?.frame))return out;
  if(values?.drive==='bldc'){
   out.unit=select('Мотор и Kv',motors);
-  if(id==='prod24'&&(values.unit??'ru9')==='ru9'){
+  const [unit,,nominal,poles]=motors.find(([code])=>code===values.unit)??motors[0];
+  if(unit==='ru9'){
    out.wire9=['Провод на 9 витков',nineGauges,nineGauges.map(windingName)];
    out.measuredKv=['Kv для расчёта',nineKv,nineKv.map(n=>n.toLocaleString('ru')+(n===9000?' · оценка':''))];
   }
-  if(motors.some(([code])=>code===values.unit&&bellSpec(code).custom))out.measuredKv=kvOptions;
-  out.esc=['Отклик регулятора',['normal','soft','fast'],['Линейный','Плавный старт','Быстрый старт']];
-  out.escBrake=['Тормоз ESC',[100,80,60,40,20,0],[100,80,60,40,20,0].map(n=>n+' %')];
+  if(bellSpec(unit).custom)out.measuredKv=kvOptions;
+  const allowed=out.measuredKv?.[1];
+  const kv=allowed?(allowed.find(k=>String(k)===String(values.measuredKv))??allowed[0]):nominal;
+  out.board=controllerList;
+  Object.assign(out,controllerOptions(values.board,poles,kv));
  }else{
   if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>[key,name+' · '+[d,l].map(n=>(n*25.4).toFixed(2).replace('.',',')).join(' × ')+' мм']));
   const arm=rotorSpec(id,values?.rotor);
@@ -175,6 +179,7 @@ export function equipment(id,s,base){
  const [,frame,grams,stability]=frames[id].find(x=>x[0]===s.frame);
  const brushless=s.drive==='bldc';
  const bell=brushless?brushlessModel(id,s):null;
+ const board=brushless?escBoard(id,s):null;
  const {name,kv,poles}=bell??{};
  const segments=s.segments??2;
  const lead=s.timing==null?0:s.timing-angles[id][0];
@@ -210,11 +215,11 @@ export function equipment(id,s,base){
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,hawk,bar,jBars,brace,bell,grams:grams+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,can,coil,shaft,hawk,bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
-  armature,field,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,
+  armature,field,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),
   name:fixed?falcon.name:brushless?name:hawk?'JK Hawk · '+hawk.rotor:can?.name??brushedName[id],torque,rpm,
-  ramp:brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0,
+  ramp:board?.ramp??(brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0),
   noLoad:brushless?kv*12:referenceRpm*rpm*(s.motor==='torque'?.94:s.motor==='rpm'?1.09:1)};
 }

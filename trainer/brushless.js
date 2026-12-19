@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
 import {bldc,bellSpec} from './equipment.js';
 const tau=2*Math.PI;
@@ -148,6 +149,18 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   const races=[collar(spec.bearing/2*mm,2.18*mm,1.5*mm),collar(bore+.37*mm,bore,1.5*mm)];
   mesh(shaft,'motor-bearing',steel,races.map(g=>g.translate(0,0,z))).userData.bore=spec.bore;
   part(shaft,'bearing-shield',collar(2.18*mm,bore+.37*mm,1.29*mm).translate(0,0,z),ink);
+ }
+ if(setup.board&&setup.board!=='club'){
+  const pcb=eCom({id,setup,frame,part,combine,metal});
+  for(let j=-1;j<=1;j++){
+   const start=new T.Vector3(3.21*j,3.98,mount+.13).applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
+   const end=pcb.phase(j);
+   const exit=start.clone().add(new T.Vector3(2,1.65,0));
+   const arc=new T.Vector3((start.x+end.x)/2,Math.max(start.y,end.y)+2,j*4.52);
+   add(ink,wire([start,exit,arc,end.clone().add(new T.Vector3(-2,1.1,0)),end],.49),0,0,0);
+   add(steel,new T.SphereGeometry(.83,10,8),end.x,end.y,end.z);
+  }
+  return pcb.power;
  }
  const x=f?9:5,h=3.56;
  const board=new T.Group();board.name='esc';frame.add(board);board.position.set(x,h,0);

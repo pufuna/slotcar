@@ -5,7 +5,8 @@ import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {wheelChoices,wheelKit} from './wheel-kit.js';
 import {gearChoices} from './gearing.js';
 import {ballastPlan,splitOptions,scales} from './ballast.js';
-import {drives} from './drive.js';
+import {drives,guideArm} from './drive.js';
+import {setback} from './rubber.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
 const mass={es24:67,es32:54,prod24:92,prod32:68,f132:57};
@@ -54,6 +55,8 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const rubber=compound==='soft'?1.045:compound==='hard'?.962:1;
  const bend=flex==='soft'?1.018:flex==='hard'?.986:1;
  const forward=kit.lead?.share??.43;
+ const board=kit.board;
+ const boardShare=board?(setback[id]+board.x/1000)/(setback[id]+guideArm(id)):.43;
  const height=4*base.scale;
  const pitchHeight=height+((kit.lead?.height??height)-height)*ballast/weight;
  // The reference acceleration already includes the stock armature.
@@ -66,7 +69,7 @@ export function tunedProfile(id,tyres,values={},shape=0){
   power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*1.04*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28)*wind.lift,
-  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)
+  guideShare:.43+((boardShare-.43)*(board?.delta??0)+(forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)
    +(kit.brace?(kit.brace.share-.43)*kit.brace.grams:0))/weight,
   releaseLimit:(base.releaseLimit??.006)*(flex==='soft'?.90:flex==='hard'?1.12:1)};
  out.balance=scales(out);

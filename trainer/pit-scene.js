@@ -89,16 +89,17 @@ export function pitScene(canvas,world){
   }else{
    camera.fov=seated?55:36;
    const model=bar&&seats.values().next().value.main;
-   const k=weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.565,.82/camera.aspect):task?
+   const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
+   const k=board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.565,.82/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
     detail?Math.max(.345,.49/camera.aspect):
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
    distance=zoom*k*(tools&&seated?.91:1);
    camera.clearViewOffset();
-   const height=bar?(model.position.y+(mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
+   const height=bar?(model.position.y+(board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
-   const center=weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
+   const center=board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
    target.set(x+center,height,drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
   camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
@@ -160,7 +161,7 @@ export function pitScene(canvas,world){
    const desk=display&&entries[0].desk?entries[0]:null;
    points.set(null);
    task=desk?.task;
-   bar=['frontBar','rearBar','torsion','brace','mount','ballast'].includes(task);
+   bar=['frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
    tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
    const frames=desk?.variants;
    const items=desk?.tray?(frames??models.map(world.profile)):null;
@@ -227,6 +228,7 @@ export function pitScene(canvas,world){
      angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;
      yaw=drawer ? 0 : task ? (task==='gear'?-.45:task==='wheels'?-.24:.27) : detail ? .48 : count===1 ? -.22 : 0;
      if(task==='mount'){yaw=.58;angle=.43}
+     else if(task==='escTop'||task==='escBack'){yaw=0;angle=1.19}
      else if(task==='ballast'){yaw=.08;angle=1.10}
      else if(bar){yaw=task==='brace'?-1.35:1.42;angle=task==='brace'?.46:.87}
     }

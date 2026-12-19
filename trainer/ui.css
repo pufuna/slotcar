@@ -1156,13 +1156,15 @@ body:not(.driving) #lapDelta{display:none}
  .atDesk:has(#modal[open] #settings:not([hidden]) #stationPage[hidden]) #homeInspect{display:none}
 }
 
+#escPanel{margin-top:12px;color:var(--muted);font-size:13px;line-height:1.45}
+#escSpec{display:block;color:var(--ink,inherit);margin:10px 0 3px;font-variant-numeric:tabular-nums}
 #mountView{margin-top:12px;width:100%;height:39px;background:var(--tile);border:var(--line);color:var(--red);font-size:14px}
 #mountView:hover{background:var(--wash);border-color:var(--red)}
 #barBench{margin:16px 0 10px}
-#barAngles{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
-#barAngles button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
-#barAngles button:hover{background:var(--hover)}
-#barAngles button[aria-pressed=true]{background:var(--red);color:white}
+:is(#barAngles,#escAngles){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
+:is(#barAngles,#escAngles) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
+:is(#barAngles,#escAngles) button:hover{background:var(--hover)}
+:is(#barAngles,#escAngles) button[aria-pressed=true]{background:var(--red);color:white}
 :is(#barTiming,#braceStats){display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:12px 1px;border-bottom:var(--line)}
 :is(#barTiming,#braceStats) small{display:block;font:600 12px Manrope;letter-spacing:0;text-transform:none;color:var(--muted);margin-top:3px}
 :is(#barTiming,#braceStats) b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--good)}

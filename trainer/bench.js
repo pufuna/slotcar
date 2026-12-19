@@ -19,11 +19,12 @@ export function bench(profile,course,warm=false){
  }
  const temperature=s.motorTemp;
  const curve=[0];
- let sprint,peak=0,braking,rpm=0;
+ let sprint,peak=0,braking,rpm=0,launch;
  for(let i=1;i<=1.5/dt;i++){
   const before=s.s;
   s.tick(1);
   if(before<3&&s.s>=3)sprint=s.clock-dt*(s.s-3)/(s.s-before);
+  if(i===Math.round(.1/dt))launch=s.v;
   if(i%6===0)curve.push(s.v);
   peak=Math.max(peak,s.v);
   rpm=Math.max(rpm,60000*s.wheelSpeed*s.tyres.ratio/profile.rollout);
@@ -35,7 +36,7 @@ export function bench(profile,course,warm=false){
   stop.tick(0,1);
   if(stop.v<.01){braking=stop.s;break}
  }
- return {sprint,peak,braking,curve,temperature,rpm};
+ return {sprint,peak,braking,curve,temperature,rpm,launch};
 }
 
 // Compare pairs on the selected lane. Cache only the geometry. A fresh

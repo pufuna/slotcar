@@ -77,6 +77,7 @@ export function technicalChecks(id,s,kit,wheels,wind){
   if(kit.bar)check('Торсион X25',mm(s.torsion),'1,1–1,4 мм','4.4.5',crossSizes.includes(s.torsion));
   if(kit.brushless){
    const b=kit.bell.spec;
+   check('Плата ESC',kit.board?kit.board.name+' · '+s.program:'Клубная','Без ограничений','4.4.6.2',true);
    const ok=s.unit==='ru9'&&b.turns===9&&kit.poles===12&&b.shaft>=2;
    check('Вариант Б',s.unit==='ru9'?'9 витков · 12 магн.':kit.kv+' Kv','9 витков · 12 магн.','4.4.6.2',ok,s.unit==='p9'?
     'Для Parma 1105 не подтверждены 9 витков и 12 магнитов':'Вариант Б требует вал от 2 мм, 9 витков и 12 магнитов');

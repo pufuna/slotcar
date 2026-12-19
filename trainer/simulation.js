@@ -92,7 +92,7 @@ export class Session{
   const loss=coil?coil.resistance/coil.circuit**2:motor.bell?.loss??1;
   const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
-  const wattsProxy=(loaded+.24*Math.min(1.44,revs*revs))*(motor.field?.loss??1);
+  const wattsProxy=(loaded+.24*Math.min(1.44,revs*revs))*(motor.field?.loss??1)*(motor.board?.heat??1);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }
@@ -122,6 +122,10 @@ export class Session{
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
   // road speed and increases tractive force per unit of motor torque.
   const {ratio,grip,drag}=this.tyres;
+  const board=this.car.kit?.board;
+  // The E-Com minimum is a start voltage. A moving car can still coast
+  // or trim its speed below it. A release always clears the ESC command.
+  if(board&&this.v<.01&&throttle*12*(1-.32*this.damage.brush)<board.minV)throttle=0;
   const ramp=this.car.kit?.ramp;
   if(ramp){
    // ESC current rise under load. A released trigger goes straight to

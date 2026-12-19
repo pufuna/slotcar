@@ -48,8 +48,12 @@ export function withBareFrame(car,draw,focus='frame'){
  for(let child=chassis;child!==car;child=child.parent){
   for(const o of child.parent.children)if(o!==child)hide(o);
  }
+ const pcb=(focus==='escTop'||focus==='escBack')&&chassis.getObjectByName('esc');
+ const tilt=pcb&&pcb.rotation.x;
+ if(pcb&&focus==='escBack')pcb.rotation.x=Math.PI;
  const bracket=focus==='mount'&&chassis.getObjectByName('outrunner-bracket');
  for(const o of chassis.children){
+  if(pcb){if(o!==pcb)hide(o);continue}
   if(bracket&&o===bracket.parent.parent){
    for(const sibling of bracket.parent.children){
     if(sibling!==bracket&&sibling.name!=='mount-solder')hide(sibling);
@@ -64,6 +68,7 @@ export function withBareFrame(car,draw,focus='frame'){
  }
  try{return draw()}
  finally{
+  if(pcb)pcb.rotation.x=tilt;
   pivot.rotation.z=rake;
   for(const [g,start,count] of ranges)g.setDrawRange(start,count);
   for(const o of hidden)o.visible=true;

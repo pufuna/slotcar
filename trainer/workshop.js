@@ -1,3 +1,4 @@
+import {escLabel} from './esc.js';
 import {ballastLabel} from './ballast.js';
 import {braceLabel} from './production-kit.js';
 import {barLabel,barResponse} from './torsion.js';
@@ -26,7 +27,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const damage={...game.damage};
  $('kitRepair').hidden=temporary;
  let partView='ride';
- const task=()=>active===1||active===0&&partView==='mount'?partView:pages[active];
+ const task=()=>active===1||active===0&&['mount','escTop','escBack'].includes(partView)?partView:pages[active];
+ const boardViews=$('escAngles').querySelectorAll('button');
+ for(const b of boardViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
  $('fitReset').onclick=()=>pits.fit(profile,task(),variants,damage,true);
  const service=$('tuneService');
@@ -147,6 +150,18 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
   }
+  const board=kit.board;
+  $('escPanel').hidden=active!==0||!board;
+  if(!board&&partView.startsWith('esc'))partView='ride';
+  if(active===0&&board){
+   for(const b of boardViews)b.setAttribute('aria-pressed',b.dataset.focus===partView);
+   const name=escLabel(kit)+' · '+board.title;
+   if(partView.startsWith('esc'))$('fitName').textContent=name;
+   $('escSpec').textContent=board.length+' × '+board.width.toLocaleString('ru')+' мм · '+fmt(board.grams)+' г · пуск ≈ '+fmt(board.minV)+' В';
+   $('escInfo').textContent=board.code==='ec2'?'W подходит к обоим типам ротора. Белая изоляция закрывает обе стороны.':
+    kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
+    kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
+  }
   $('mountView').hidden=active!==0||s.frame!=='c95';
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
   if(task()==='mount')$('fitName').textContent='Стойка BSR · JK 1/24';
@@ -240,12 +255,13 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
     if(['ballast','position','bias'].includes(key))partView='ballast';
+    if(key==='board'||key==='program')partView='escTop';
     if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(['ballast','rotor','can','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
+    }else if(['board','measuredKv','ballast','rotor','can','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
@@ -255,7 +271,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     }
    };
    if(key==='position')select.disabled=!profile.setup.ballast;
-   if((key==='endbell'||key==='bias')&&list.length===1)select.disabled=true;
+   if((key==='endbell'||key==='bias'||key==='program')&&list.length===1)select.disabled=true;
    const required=locked?.(key);
    if(required){
     select.disabled=true;select.title='Магазин · '+required;
@@ -300,7 +316,7 @@ function compare(stock,profile,course,warm,pinned){
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
   s.segments?s.segments+' сегм.':'',s.timing?s.timing+'°':'',
-  kit.brushless?'тормоз '+s.escBrake+'%':'',s.module?'М'+formatModule(s.module)+(s.cut?' / '+s.cut+'°':''):'',s.pinion+'/'+s.spur
+  kit.board?escLabel(kit):kit.brushless?'тормоз '+s.escBrake+'%':'',s.module?'М'+formatModule(s.module)+(s.cut?' / '+s.cut+'°':''):'',s.pinion+'/'+s.spur
  ].filter(Boolean).join(' · ');
  $('kitA').textContent='А　'+caption(stock);
  $('kitB').textContent='Б　'+caption(profile);
@@ -331,7 +347,7 @@ function compare(stock,profile,course,warm,pinned){
    stroke:j?'var(--good)':'var(--muted)','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
  });
  const table=$('kitNumbers');table.replaceChildren();
- for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Пиковая скорость',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
+ for(const [key,label,unit,d,mult] of [['launch','Через 0,1 с',' км/ч',1,3.6],['sprint','Первые 3 м',' с',3,1],['peak','Пиковая скорость',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
   ['rpm','Макс. обороты',' об/мин',0,1],['temperature','Мотор перед тестом',' °C',1,1],
   ['ohms','Полюс при 20 °C, оценка',' мОм',1,1000]]){
   if(!runs.some(run=>run[key]!=null)&&key==='ohms')continue;

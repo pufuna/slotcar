@@ -527,11 +527,13 @@ function assembly(car,id,setup){
   // Insulated leads loop over the side pans, with slack for chassis flex.
   const end=bl?powerPad(s):(brushPad?brushPad(s):new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9))
     .applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
-  add(steel,new T.SphereGeometry(1.31,12,8),end.x,end.y,end.z);
+  add(steel,new T.SphereGeometry(bl&&setup.board&&setup.board!=='club'?.91:1.31,12,8),end.x,end.y,end.z);
   const points=[end];
   const point=(x,h,z)=>points.push(new T.Vector3(x,h,z*s));
   if(bl){
-   point(22,4.28,2.48);point(guide-23,4.19,2.52);point(guide-11,4.87,10);point(guide-3,4.72,9.2);point(guide,4.8,5);
+   if(setup.board&&setup.board!=='club')point(end.x+2.55,end.y+1.21,Math.abs(end.z)*.81);
+   else point(22,4.28,2.48);
+   point(guide-23,4.19,2.52);point(guide-11,4.87,10);point(guide-3,4.72,9.2);point(guide,4.8,5);
   }else if(open){
    point(-29,7.2,-6*s);point(-20,5.86,1.22-4*s);
    point(-15,5.4,1.04-2.62*s);point(3,3.72,1.04);

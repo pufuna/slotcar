@@ -29,7 +29,10 @@ export function makeFormula(opts){
     const delta=surface&&Math.cos(a)>0?surface((i/rows-.55)/.34,Math.sin(a)/.94):0;
     points.push(x,y+Math.cos(a)*h+delta,z+Math.sin(a)*w);
     uv.push((x+50)/128,1-j/sides);
-    if(i&&j)indices.push(b-sides-2,b-sides-1,b,b-sides-2,b,b-1);
+    // Leave the underside open over the centre section of the pan
+    // for the electronics, just like the adjacent side pods.
+    const bottom=stations===noseRows&&x>-14&&x<25&&Math.cos(a-Math.PI/sides)<0;
+    if(i&&j&&!bottom)indices.push(b-sides-2,b-sides-1,b,b-sides-2,b,b-1);
    }
   }
   const geo=new T.BufferGeometry();
