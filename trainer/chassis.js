@@ -1,4 +1,5 @@
 import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
+import {euroField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
@@ -275,9 +276,10 @@ function assembly(car,id,setup){
  const rotorRadius=sealed?4.5:spec.diameter*.5/scaleMM;
  const stack=sealed?half*1.05:spec.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
+ const pack=id.startsWith('es')?euroField(spec,setup?.segments??6):null;
  const fieldLength=sealed?half*1.72:can?12.7:stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
- const field=sealed?titanium:metal(0x363136,.32,.4);
+ const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
  const strap=boxed?steel:metal(0x605952,.58,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
  for(const s of [-1,1]){
@@ -293,30 +295,41 @@ function assembly(car,id,setup){
    const a=poleAngle*(i/20-1);
    magnet.push([s*fieldRadius*Math.cos(a),fieldRadius*Math.sin(a)]);
   }
-  const pieces=(setup?.segments??(id.startsWith('es')?6:2))/2;
   if(can)part(shaft,'ferrite',stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),field).position.z=fieldLength*.5;
-  else if(pieces===1)motor(field,stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),0,0,fieldLength*.5);
+  else if(!pack)motor(field,stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),0,0,fieldLength*.5);
   else{
-   const blocks=[];
-   for(let i=0;i<pieces;i++){
-    const t0=i/pieces+.004,t1=(i+1)/pieces-.004;
-    const arc=[];
-    for(const t of [t0,(t0+t1)*.5,t1]){
-     const a=Math.PI*(t-.5);
-     arc.push([s*(width-3+2.42*Math.cos(a)),(height-.48)*Math.sin(a)]);
+   // Trim the ends to the existing strap, preserve the proportions
+   // of the pole cards and grind a concentric cylindrical bore.
+   const blocks=[],edge=height-.48,bevel=.014/scaleMM;
+   const length=pack.length/scaleMM-2*bevel;
+   let y=-edge;
+   for(const share of pack.shares){
+    const from=y+2.35*bevel;
+    y+=2*share*edge;
+    const to=y-2.35*bevel;
+    const steps=Math.max(4,Math.ceil(share*50)),arc=[];
+    const outer=range=>Math.asin(range/edge);
+    const inner=range=>Math.asin(range/(fieldRadius+bevel));
+    for(let i=0;i<=steps;i++){
+     const a=outer(from)+(outer(to)-outer(from))*i/steps;
+     arc.push([s*(width-3+2.42*Math.cos(a)-bevel),edge*Math.sin(a)]);
     }
-    for(let j=0;j<=16;j++){
-     const t=t1+(t0-t1)*j/16;
-     const a=2*poleAngle*(t-.5);arc.push([s*fieldRadius*Math.cos(a),fieldRadius*Math.sin(a)]);
+    for(let i=steps;i>=0;i--){
+     const a=inner(from)+(inner(to)-inner(from))*i/steps;
+     arc.push([s*(fieldRadius+bevel)*Math.cos(a),(fieldRadius+bevel)*Math.sin(a)]);
     }
-    blocks.push(stamping(arc,[],fieldLength,.017).rotateX(-Math.PI/2).translate(0,0,fieldLength*.5));
+    blocks.push(stamping(arc,[],length,bevel).rotateX(-Math.PI/2).translate(0,0,length*.5));
    }
-   part(shaft,'field-segments',combine(blocks),field).userData.count=pieces;
+   const pole=part(shaft,'field-segments',combine(blocks),field);
+   pole.userData={side:s,count:pack.shares.length,code:pack.code};
   }
   const shell=stamping(profile,[],half*2,.035).rotateX(-Math.PI/2);
   if(can)part(shaft,'can-cheek',shell,strap).position.z=half;
   else if(boxed)motor(strap,shell,0,0,half);
-  else part(shaft,'field-strap',shell,strap).position.z=half;
+  else{
+   const cheek=part(shaft,'field-strap',shell,strap);
+   cheek.position.z=half;cheek.userData.side=s;
+  }
   if(falcon){
    // Continuous crimped shell on the ZHB. The brush end faces the flag.
    mbox(steel,0,s*(height-.24),0,2*width-5.8,.48,2*half);

@@ -95,22 +95,27 @@ export function inspectionStand(){
  plate.rotation.x=-Math.PI/2;plate.position.y=-.022;
  const shade=new T.Mesh(new T.PlaneGeometry(.2,.11),new T.MeshBasicMaterial({transparent:true,opacity:.91,depthWrite:false}));
  shade.rotation.x=-Math.PI/2;shade.position.set(-.001,-.0219,.001);
+ const fill=new T.DirectionalLight(0xebf3ff,3);
+ fill.position.set(-1,1.3,4);
  const lamp=new T.DirectionalLight(0xfff8ef,2.1);
  lamp.position.set(1,3,-2);
  studio.add(plate,shade,lamp,new T.HemisphereLight(0xf6faff,0x939fa5,1.55));
  let display;
  return {
   clearMotor(){display?.dispose();display=null},
-  motor(optics,level,car,profile,aspect,angle,pitch,zoom,pair){
-   if(display?.car!==car||display.pair!==pair){
-    this.clearMotor();display=pair?pairDisplay(car):motorDisplay(car,profile);display.pair=pair;
+  motor(optics,level,car,profile,aspect,angle,pitch,zoom,mode){
+   if(display?.car!==car||display.mode!==mode){
+    this.clearMotor();
+    display=mode==='pairOnly'?pairDisplay(car):motorDisplay(car,profile,mode==='fieldOnly');
+    display.mode=mode;
    }
    const {group,length,floor}=display;
    setPlanLens(lens,aspect,'es32',angle,pitch,zoom*.149/length);
    plate.position.y=floor-.00005;shade.visible=false;
+   if(mode==='fieldOnly')studio.add(fill);
    studio.add(group);
    try{optics.draw(studio,lens,level,0)}
-   finally{studio.remove(group)}
+   finally{studio.remove(group,fill)}
   },
   mat(index){plate.material.color.set(matPalette[index]??matPalette[0])},
   draw(optics,level,car,aspect,id,angle,pitch,zoom,bare,contact){

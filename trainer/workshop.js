@@ -14,7 +14,7 @@ export function frameOptions(profile){
  },shell));
 }
 const pages=['motor','ride','wheels','aero','bench','check','gear','case','repair'];
-const labels=['Мотор','Ходовая','Колёса','Аэродинамика','Стенд','Техосмотр','Передача','Ящик с шасси','Ремонт'];
+const labels=['Мотор','Ходовая','Колёса','Аэродинамика','Стенд','Техком','Передача','Ящик с шасси','Ремонт'];
 export function openWorkshop(game,close,pits,initial='motor',temporary=false,locked=null,swap=false){
  const {id,tyres,setup}=game.car;
  const fields=$('tuneFields'),controls={};
@@ -119,6 +119,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     (s.motor==='stock'?'':' Для соревнований верните штатную обмотку.'):
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
     ' мм. '+(kit.coil?'Провод Ø '+fmt(kit.coil.wire,3)+' мм без эмали. ':'')+
+    (kit.field?'По '+kit.field.count/2+' на полюс'+(kit.field.can?', корпус '+kit.field.can:'')+'. ':'')+
     'Без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    kit.can?.group===12?'Группа 12. Koford 468-BOX-'+s.timing+', Ø '+fmt(kit.can.diameter,2)+' мм, пакет '+fmt(kit.can.stack,2)+' мм. Два цельных ферритовых магнита.':
    kit.can?.group===16?'Группа 16. Штатный якорь S16D и обмотка в сборе. Угол установлен заводом.':
@@ -167,7 +168,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(!visible)continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
-   const values=key==='clearance'?[...list].sort((a,b)=>a-b):list;
+   const values=['clearance','segments','timing'].includes(key)?[...list].sort((a,b)=>a-b):list;
    values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];

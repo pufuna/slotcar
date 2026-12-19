@@ -67,7 +67,7 @@ export class Session{
   const loss=coil?coil.resistance/coil.circuit**2:1;
   const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
-  const wattsProxy=loaded+.24*Math.min(1.44,revs*revs);
+  const wattsProxy=(loaded+.24*Math.min(1.44,revs*revs))*(motor.field?.loss??1);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }

@@ -1,3 +1,4 @@
+import {euroField} from './euro-field.js';
 import {armatureWinding,windingOptions} from './winding.js';
 
 // The model names describe references for our own geometry. The mass
@@ -103,11 +104,17 @@ export function hardwareChoices(id,values={}){
   }
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
-  if(id.startsWith('es'))out.segments=['Сегменты магнитов',[6,4,8,10,24,12,16,2]];
+  if(id.startsWith('es')){
+   const counts=[6,4,8,10,24,12,16,2];
+   out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
+  }
   if(id==='prod24')out.can=select('Мотор',cans);
   const leads=id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
    id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
-  if(leads&&(id!=='prod24'||values?.can!=='ps16'))out.timing=['Опережение коллектора',leads,leads.map(v=>v+'°')];
+  if(leads&&(id!=='prod24'||values?.can!=='ps16')){
+   const steps=id.startsWith('es')?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
+   out.timing=['Опережение коллектора',steps,steps.map(v=>v+'°')];
+  }
   if(id==='prod32'){
    out.arm=['Ротор',Object.keys(hawkArms),Object.values(hawkArms)];
    const swap=hawkSpec(values??{}).replacement;
@@ -123,8 +130,6 @@ export function equipment(id,s,base){
  const [,name,kv,poles]=bldc[id].find(x=>x[0]===s.unit)??[];
  const segments=s.segments??2;
  const lead=s.timing==null?0:s.timing-angles[id][0];
- // A segmented two-pole brushed field is NOT a multipole rotating bell.
- const field=s.segments?Math.log2(segments/6):0;
  const can=id==='prod24'&&!brushless?productionMotor(s.can):null;
  const hawk=id==='prod32'&&!brushless?hawkSpec(s):null;
  const bar=id==='prod32'&&s.torsion?cheetahBar(s.torsion):null;
@@ -133,16 +138,17 @@ export function equipment(id,s,base){
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
  const armature=brushless||fixed?null:rotorSpec(id,s.rotor);
+ const field=armature&&id.startsWith('es')&&s.segments?euroField(armature,segments):null;
  const coil=armatureWinding(id,armature,s);
  const reference=armature&&rotorSpec(id);
  const diameter=armature?armature.diameter/reference.diameter:1;
  const stack=armature?armature.stack/reference.stack:1;
- const flux=(1+.6*(.2-(s.airGap??.2)))*diameter**.65*stack**.28;
+ const flux=(1+.6*(.2-(s.airGap??.2)))*diameter**.65*stack**.28*(field?.gain??1);
  // Torque constant and back EMF both scale with the number of turns.
  // Only the stall current scales inversely with the circuit resistance.
  const turns=coil?.turnRatio??1;
- const factor=brushless?1:(1-.011*lead+.022*field)*flux/winding*turns/(coil?.circuit??1);
- const speed=brushless?1:(1+.012*lead-.013*field)*winding/flux/turns;
+ const factor=brushless?1:(1-.011*lead)*flux/winding*turns/(coil?.circuit??1);
+ const speed=brushless?1:(1+.012*lead)*winding/flux/turns;
  const rated=base.topEnd??base;
  const referenceRpm=60*base.hzPerMetre*rated.power/rated.emf;
  // Estimated loaded fraction of the Kv rating. The 50/45 change in
@@ -158,7 +164,7 @@ export function equipment(id,s,base){
  return {frame,can,coil,shaft,hawk,bar,grams:grams+(brushless?-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
-  armature,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,
+  armature,field,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,
   name:fixed?falcon.name:brushless?name:hawk?'JK Hawk · '+hawk.rotor:can?.name??brushedName[id],torque,rpm,
   ramp:brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0,
   noLoad:brushless?kv*12:referenceRpm*rpm*(s.motor==='torque'?.94:s.motor==='rpm'?1.09:1)};

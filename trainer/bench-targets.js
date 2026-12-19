@@ -76,12 +76,13 @@ export function pointers(canvas,world,invalidate){
  stage.append(layer,tip);
  let list,current,stamp=0;
  const point=new T.Vector3(),buttons=[];
+ const title=item=>[item.mesh?.userData?.tool?.label,world.hint(item.action)].filter(Boolean).join(' · ');
  function hover(item,x,y){
   if(current!==item){
    current=item;stamp=performance.now();invalidate();
    tip.hidden=!item;
    if(item){
-    tip.textContent=world.hint(item.action);
+    tip.textContent=title(item);
     if(item.action.startsWith('ink-'))tip.style.setProperty('--ink','#'+item.action.slice(4));
     else tip.style.removeProperty('--ink');
    }
@@ -101,14 +102,15 @@ export function pointers(canvas,world,invalidate){
    // Prefer the model itself, the bottles and the gear stand over duplicate drawer pulls.
    const item=key==='body'?list.items.findLast(i=>i.action===key):
     key==='gear'?list.items.find(i=>i.action===key&&i.lift>0)??source:
-    key==='paint'?list.items.find(i=>i.action.startsWith('ink-'))??source:source;
+    key==='paint'?list.items.find(i=>i.action.startsWith('ink-'))??source:
+    list.items.find(i=>i.action===key&&i.mesh.userData.tool?.label)??source;
    if(seen.has(key)||key.startsWith('ink-'))continue;
    seen.add(key);
    const b=document.createElement('button');
    const marker={case:'Ящик с шасси',body:'Кузов',paint:'Покраска',gear:'Привод'}[key];
    if(marker)b.dataset.marker=marker;
-   b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',world.hint(key));
    const target=key===item.action?item:{...item,action:key};
+   b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',title(target));
    b.onfocus=b.onpointerenter=()=>hover(target,b.offsetLeft,b.offsetTop);
    b.onblur=b.onpointerleave=clear;
    b.onclick=()=>{clear();world.tool(key)};

@@ -1795,7 +1795,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-37-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-38-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1815,7 +1815,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-37',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-38',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -3629,7 +3629,7 @@ test('The guide cannot clear a blocked slot at a tight apex just because the imp
  }
 });
 
-test('SC37 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC38 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3890,7 +3890,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC37 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC38 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -4012,7 +4012,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC37 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC38 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -4052,7 +4052,7 @@ test('The F1 plan view preserves a millimetre between the flag and the grid at e
   assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
  }
 });
-test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC37',()=>{
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC38',()=>{
  const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
  const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
  const full=catalogue(id,closed.setup);
@@ -4970,4 +4970,94 @@ test('M3S rotor turns independently of the visible Hawk cover, screws, brush spr
    stand.dispose();
   }
  }finally{delete globalThis.document}
+});
+
+test('The three Russian bottle labels and the inspection drawer survive bench batching and keep their separate actions',()=>{
+ const printed=new Set();
+ const ctx=new Proxy({fillText:t=>printed.add(t)},{get:(target,key)=>target[key]??(()=>ctx)});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const extras of [0,1,2]){
+   printed.clear();
+   const o={...checkDesk(presets[3]),extras};
+   const table=workbench(o,'Пилот',2,'blue',true);
+   const labels=table.children.map(m=>m.userData.tool).filter(t=>t?.label);
+   assert.deepEqual(labels.map(t=>[t.action,t.label]),extras?[]:
+    [['service','Масло'],['wheels','Намазка'],['motor','Флюс']]);
+   for(const t of labels)assert.ok(printed.has(t.label.toUpperCase()));
+   assert.ok(printed.has('ТЕХКОМ'));
+  }
+ }finally{delete globalThis.document}
+});
+
+import {fieldLabel} from './euro-field.js';
+test('Koford short and long packs follow the selected blank, and 1° timing steps round trip through SC38',()=>{
+ for(const [id,rotor,name,top] of [['es24','k300','M277E24-300',26],['es24','s300',null,28],
+  ['es32','h240','M277E32-250',28],['es32','h300','M277E24-300',28]]){
+  const opts=catalogue(id,{rotor});
+  const all=opts.timing[1].slice().sort((x,y)=>x-y);
+  assert.deepEqual(all,Array.from({length:top-19},(_,i)=>i+20));
+  for(const timing of all)for(const segments of opts.segments[1]){
+   const p=tunedProfile(id,null,{rotor,segments,timing});
+   const f=p.kit.field;
+   assert.equal(f.shares.length,segments/2);
+   assert.ok(Math.abs(f.shares.reduce((a,b)=>a+b,0)-1)<1e-10);
+   if(segments===24){
+    assert.equal(f.code,name);
+    assert.ok(fieldLabel(p).includes(name??'Клубная сборка'));
+   }
+   const other=readCar({model:id,format:'club',limit:'dc'},packCar(p,'mint')).profile;
+   assert.equal(other.setup.timing,timing);
+   assert.deepEqual(other.kit.field,f);
+  }
+  assert.equal(tunedProfile(id,null,{rotor,timing:top+1}).setup.timing,24);
+  assert.equal(tunedProfile(id,null,{rotor,drive:'bldc',segments:24}).kit.field,null);
+ }
+ for(const id of ['f132','prod32','prod24'])assert.equal(tunedProfile(id).kit.field,null);
+});
+
+test('Two fixed poles retain their count, length and running clearance on the mat and the racing motor',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32'])for(const segments of catalogue(id).segments[1]){
+   const p=tunedProfile(id,null,{segments,airGap:.15}),pack=p.kit.field;
+   const car=buildModel(id,undefined,false,null,false,p.setup);
+   const mm=car.scale.y*1000;
+   const poles=car.getObjectByName('motor-assembly').children.filter(m=>m.name==='field-segments');
+   assert.equal(poles.length,2);
+   for(const pole of poles){
+    assert.equal(pole.userData.count,segments/2);
+    const at=pole.geometry.attributes.position;
+    let r=Infinity,z=0;
+    for(let i=0;i<at.count;i++){
+     r=Math.min(r,Math.hypot(at.getX(i),at.getY(i))*mm);
+     z=Math.max(z,Math.abs(at.getZ(i))*mm);
+    }
+    assert.ok(Math.abs(r-p.kit.armature.diameter/2-.15)<.01);
+    assert.ok(Math.abs(2*z-(id==='es24'?7.62:6.35))<.001);
+   }
+   if(segments!==24)continue;
+   const display=motorDisplay(car,p,true);
+   const sides=display.group.children.filter(m=>m.name==='field-segments');
+   assert.equal(sides.length,2);
+   assert.ok(sides.every((m,i)=>m.geometry===poles[i].geometry&&m.position.x*m.userData.side>0));
+   assert.ok(display.group.getObjectByName('field-strap'));
+   display.dispose();
+   assert.ok(poles.every(pole=>pole.position.x===0));
+   if(id==='es24')assert.ok(pack.shares[0]>pack.shares.at(-1)&&pack.shares.at(-1)>pack.shares[1]);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('The segmented field changes the torque constant, back EMF and heating, retaining the stock six-piece reference',()=>{
+ const course=circuit('ufa');
+ for(const id of ['es24','es32']){
+  const [single,stock,fine]=[2,6,24].map(segments=>tunedProfile(id,null,{segments}));
+  assert.equal(stock.kit.field.gain,1);assert.equal(stock.kit.field.loss,1);
+  assert.ok(single.power<stock.power&&stock.power<fine.power);
+  assert.ok(single.kit.noLoad>stock.kit.noLoad&&stock.kit.noLoad>fine.kit.noLoad);
+  const a=bench(single,course,true),b=bench(fine,course,true);
+  assert.ok(a.temperature>b.temperature&&a.braking>b.braking&&a.sprint>b.sprint);
+ }
 });

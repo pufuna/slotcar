@@ -12,7 +12,7 @@ export function roomGarage(ui,send,preview){
   const issues=inspection(opts,draft);
   $('myCar').textContent=details(draft);
   $('myCheck').textContent=issues.join(' ')||(entry?'Заявка отправлена. Сборка зафиксирована.':
-   opts.format==='ru'?'Техосмотр пройден.':'Модель допущена.');
+   opts.format==='ru'?'Техком пройден.':'Модель допущена.');
   $('myCheck').classList.toggle('warn',!!issues.length);
   $('enterCar').disabled=!!issues.length;
   $('roomTools').hidden=!!entry;

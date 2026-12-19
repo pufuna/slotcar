@@ -56,11 +56,11 @@ export function bench(o,name,number,color,interactive=false){
   }
  }
  function begin(){if(interactive)parts=new Map()}
- function end(action,travel=14,hinge=0){
+ function end(action,travel=14,hinge=0,label){
   if(!interactive)return;
   const piece=new T.Group();
   batch(piece);group.add(piece);
-  piece.userData.tool={action,travel,hinge};
+  piece.userData.tool={action,travel,hinge,label};
   parts=fixed;
  }
 
@@ -178,7 +178,7 @@ export function bench(o,name,number,color,interactive=false){
     [['tyres','ШИНЫ'],['gear','ШЕСТЕРНИ'],['body','КУЗОВА'],['service','ПРИВОД'],['ride','ХОДОВАЯ']],
     [['ride','ХОДОВАЯ'],['repair','РЕМОНТ'],['paint','КРАСКИ']],
     [['service','ПРИВОД'],['inspect','ОСМОТР']],
-    [['wheels','ДИСКИ'],['bench','СТЕНД'],['aero','КРЫЛЬЯ'],['check','КОНТРОЛЬ'],['repair','РЕМОНТ']],
+    [['wheels','ДИСКИ'],['bench','СТЕНД'],['aero','КРЫЛЬЯ'],['check','ТЕХКОМ'],['repair','РЕМОНТ']],
     [['body','КУЗОВА'],['paint','КРАСКИ'],['ride','ХОДОВАЯ'],['repair','РЕМОНТ'],['inspect','ОСМОТР']],
     [['case','ШАССИ'],['motor','МОТОРЫ']]
    ];
@@ -306,8 +306,18 @@ export function bench(o,name,number,color,interactive=false){
     const x=92+i*47;
     begin();tube(light,x,36,-50,20,64);tube(i%2?accent:black,x,78,-50,14,22);
     tube(i%2?black:accent,x,39,-50,20.2,29);
-    tag(x,39,-29,26,10,['OIL','GRIP','FLUX'][i]);
-    end(['service','wheels','motor'][i]);
+    const [label,action]=[['Масло','service'],['Намазка','wheels'],['Флюс','motor']][i];
+    // Wrap the print around the bottle. Keep the letters in the central
+    // part of the arc so the last characters remain legible at the desk.
+    const map=print(512,256,(c,w,h)=>{
+     c.fillStyle='#fffbec';c.fillRect(0,0,w,h);
+     c.fillStyle='#131b28';c.font='900 151px Arial, sans-serif';
+     c.textAlign='center';c.fillText(label.toUpperCase(),w/2,182,420);
+    });
+    const towardPilot=-Math.atan2(x+145,685);
+    const sticker=new T.CylinderGeometry(20.45,20.45,22,22,1,true,towardPilot-1.15,2.3);
+    add(new T.MeshBasicMaterial({map}),sticker,x,39,-50);
+    end(action,14,0,label);
    }
    // Magnetic tray with brass pinions.
    begin();tube(brushed,192,9,111,41,9);tube(black,192,14,111,37,2);

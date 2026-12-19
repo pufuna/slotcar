@@ -67,7 +67,8 @@ const renderer=createRenderer();
 const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
 let chassisView=false,detailView='',stand;
-const onMat=()=>detailView==='pairOnly'||detailView==='motorOnly'||detailView==='underside'||detailView==='frameOnly';
+const motorDetail=()=>['motorOnly','fieldOnly','pairOnly'].includes(detailView);
+const onMat=()=>motorDetail()||detailView==='underside'||detailView==='frameOnly';
 const stationaryView=()=>detailView==='brush'||onMat();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
@@ -162,8 +163,14 @@ function detailButton(id,label,title){
  return b;
 }
 import {gearDimensions,gearLabel} from './gearing.js';
+import {fieldLabel} from './euro-field.js';
 import {motorLabel} from './motor-view.js';
 function updateFrameLabel(){
+ fieldOnly.hidden=!model.kit?.field;
+ if(detailView==='fieldOnly'){
+  if(fieldOnly.hidden){showDetail('motorOnly');return}
+  text('frameLabel',fieldLabel(model));return;
+ }
  if(detailView==='pairOnly'&&model.setup?.module){
   const pair=gearDimensions(model.id,model.setup);
   const mm=n=>n.toFixed(2).replace('.',',')+' мм';
@@ -175,6 +182,7 @@ function updateFrameLabel(){
 }
 const pairOnly=detailButton('pairOnly','Пара','Осмотреть отдельно венец ведомой шестерни и трибку');
 const motorOnly=detailButton('motorOnly','Мотор','Осмотреть якорь с трибкой или колокол и статор');
+const fieldOnly=detailButton('fieldOnly','Магниты','Разложить магнитную систему и якорь на столе');
 const frameOnly=detailButton('frameOnly','Рама','Рассмотреть раму без колёс, мотора и токосъёмника');
 const underside=detailButton('underside','Снизу','Перевернуть шасси и осмотреть раму целиком');
 const brush=detailButton('brush','Щётки','Осмотреть токосъёмник снизу');
@@ -185,7 +193,8 @@ function showDetail(id){
  updateFrameLabel();
  pairOnly.setAttribute('aria-pressed',id==='pairOnly');
  motorOnly.setAttribute('aria-pressed',id==='motorOnly');
- if(id!=='motorOnly')stand?.clearMotor();
+ fieldOnly.setAttribute('aria-pressed',id==='fieldOnly');
+ if(!motorDetail())stand?.clearMotor();
  frameOnly.setAttribute('aria-pressed',id==='frameOnly');
  if(onMat()){stand??=inspectionStand();stand.mat(localDesk()[2])}
  const flip=stationaryView(),drive=id==='gears';
@@ -197,8 +206,8 @@ function showDetail(id){
  chassisView=true;chassis.setAttribute('aria-pressed','true');car.showChassis(true);
  car.inspectPickup(flip||id==='slot');
  $('finish').hidden=flip||!inspect;
- pitch=id==='pairOnly'?.57:id==='motorOnly'?.58:id==='underside'?1.56:id==='frameOnly'?1.03:flip?1.19:drive?1.02:1.11;
- angle=id==='pairOnly'?1.24:id==='motorOnly'?1.97:id==='underside'?Math.PI/2:id==='frameOnly'?1.89:flip?1.08:drive?2.16:1.78;
+ pitch=id==='fieldOnly'?.58:id==='pairOnly'?.57:id==='motorOnly'?.58:id==='underside'?1.56:id==='frameOnly'?1.03:flip?1.19:drive?1.02:1.11;
+ angle=id==='fieldOnly'?1.49:id==='pairOnly'?1.24:id==='motorOnly'?1.97:id==='underside'?Math.PI/2:id==='frameOnly'?1.89:flip?1.08:drive?2.16:1.78;
  inspectZoom=id==='frameOnly'?1.12:id?1:1.13;
  snap=true;
 }
@@ -218,7 +227,7 @@ rearView.onclick=()=>{
  if(detailView)showDetail('');
  angle=Math.PI+.13;pitch=.094;inspectZoom=1.36;snap=true;
 };
-$('garage').append(chassis,frameOnly,underside,motorOnly,pairOnly,gears,brush,slot,rearView);
+$('garage').append(chassis,frameOnly,underside,motorOnly,fieldOnly,pairOnly,gears,brush,slot,rearView);
 for(const id of ['basePaint','trimPaint'])$(id).onchange=()=>{
  if(!desk.active||multiplayer.active)return;
  desk.colour($('basePaint').value+$('trimPaint').value);
@@ -1053,10 +1062,10 @@ function render(delta,now){
   const bare=detailView==='frameOnly';
   focusDistance.value=0;modelExposure.value=bare&&quality.level>=2?.56:1;
   reflection.release();probe.release();
-  if(detailView==='motorOnly'||detailView==='pairOnly'){
+  if(motorDetail()){
    modelExposure.value=quality.level>=2?.56:1;
    contact.release();
-   stand.motor(optics,quality.level,car,model,camera.aspect,angle,pitch,inspectZoom,detailView==='pairOnly');
+   stand.motor(optics,quality.level,car,model,camera.aspect,angle,pitch,inspectZoom,detailView);
    return;
   }
   stand.draw(optics,quality.level,car,camera.aspect,model.id,angle,pitch,inspectZoom,bare,contact);

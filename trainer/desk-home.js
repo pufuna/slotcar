@@ -12,7 +12,7 @@ const label=id=>classes.find(c=>c.id===id).name;
 const titles={case:'Ящик с моделями · Выбрать шасси',body:'Кузов и окраска',spare:'Вторая модель · Выбрать раму',
  tyres:'Заменить шины',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
  ride:'Настроить ходовую',paint:'Покраска и трафареты',gear:'Трибка и ведомая шестерня',wheels:'Диски и проточка шин',
- aero:'Настроить крыло',check:'Техосмотр',bench:'Сравнить на стенде',motor:'Настроить мотор'};
+ aero:'Настроить крыло',check:'Техком',bench:'Сравнить на стенде',motor:'Настроить мотор'};
 export function workplace(ui){
  let home=false,style=false,page='',bare=false;
  const table=$('desk'),buttons=new Map();

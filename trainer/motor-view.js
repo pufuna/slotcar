@@ -75,7 +75,7 @@ export function motorLabel({kit,setup:s}){
 
 // Share the actual axle, rotor, copper, steel and pinion materials with
 // the race model. Build just one inspection-only mesh for detailed turns.
-export function motorDisplay(car,profile){
+export function motorDisplay(car,profile,field=false){
  const mm=car.scale.y*1000;
  const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
  const group=new T.Group();
@@ -108,7 +108,17 @@ export function motorDisplay(car,profile){
   // Separate the bell from the stator to reveal the teeth and magnets.
   arm.position.z=-(bellSpec(profile.setup.unit).depth+5)/mm;
  }
- group.rotation.y=Math.PI/2;
+ if(field&&kit?.field){
+  // The steel straps and both stationary poles come from the race model.
+  // Leave the axial positions untouched, open the assembly sideways.
+  for(const piece of shaft.children){
+   if(!['field-segments','field-strap'].includes(piece.name))continue;
+   const copy=piece.clone();
+   copy.position.x+=piece.userData.side*(piece.name==='field-strap'?7.6:4.1)/mm;
+   group.add(copy);
+  }
+  group.rotation.x=-.26;
+ }else group.rotation.y=Math.PI/2;
  group.scale.setScalar(car.scale.y);
  const bounds=new T.Box3().setFromObject(group,true);
  group.position.x=-(bounds.max.x+bounds.min.x)/2;

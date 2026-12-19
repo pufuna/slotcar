@@ -120,7 +120,7 @@ export function cupMenu(heat,options){
    const time=+$('tourQual').value+(ru?stages.length:large?2:1)*n*+timer.value;
    set('tourLabel',ru?'РОССИЙСКИЕ ПРАВИЛА · АДАПТАЦИЯ':'КЛУБНЫЙ КУБОК');
    $('tourGo').disabled=ru&&options.profile.kit.issues.length>0;
-   set('tourStatus',$('tourGo').disabled?'Техосмотр · '+options.profile.kit.issues.join(' ')+' Исправьте на рабочем месте или выберите клубный формат.':'');
+   set('tourStatus',$('tourGo').disabled?'Техком · '+options.profile.kit.issues.join(' ')+' Исправьте на рабочем месте или выберите клубный формат.':'');
    if(ru){
     const bracket=stages.map(phase=>stageName(phase,0,1)).join(' → ');
     const groups=Math.ceil(count/n),partial=count%n;
