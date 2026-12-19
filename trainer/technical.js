@@ -47,7 +47,14 @@ export function technicalChecks(id,s,kit,wheels,wind){
  if(id==='prod32'){
   check('Модуль редуктора',mm(s.module),'0,40 мм · 64 Pitch','4.3.9',s.module===.4,'Для Production-32 нужен модуль 0,40 мм');
   check('Трибка',s.pinion+' зуб.','≥ 8 зуб.','4.3.9',s.pinion>=8,'Production-32 допускает трибку с 8 зубьями и более');
-  check('Мотор',kit.brushless?'Бесколлекторный':'JK Hawk','JK Hawk','4.3.6',!kit.brushless,'Для Production-32 нужен JK Hawk');
+  check('Мотор',kit.brushless?'Бесколлекторный':'JK Hawk M3','JK Hawk M3','4.3.6',!kit.brushless,'Для Production-32 нужен JK Hawk');
+  if(kit.hawk){
+   check('Ротор',kit.hawk.rotor,'M3A / PS-4016 RUS, НК','4.3.6',['m3','ps','hk'].includes(s.arm));
+   check('Крышка',kit.hawk.bell,kit.hawk.replacement?'M3E / PS-4011':'M3E','4.3.6',
+    s.endbell==='m3e'||kit.hawk.replacement&&s.endbell==='ps4011');
+   check('Обмотка',s.motor==='stock'?'Штатная':'Клубная','Штатная','4.3.7',s.motor==='stock','Верните штатную обмотку ротора Hawk');
+  }
+  if(kit.bar)check('Торсион',mm(kit.bar.diameter),'1,1–1,4 мм','4.3.5',s.torsion>=1.1&&s.torsion<=1.4);
  }
  if(id==='prod24'){
   if(kit.brushless){

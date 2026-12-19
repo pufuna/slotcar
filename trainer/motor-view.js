@@ -65,7 +65,7 @@ function termination(arm,wire){
 export function motorLabel({kit,setup:s}){
  if(!kit)return 'Мотор';
  const {coil,shaft,armature}=kit;
- return [armature?.name??kit.name,
+ return [armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
@@ -82,6 +82,14 @@ export function motorDisplay(car,profile){
  const stator=['stator','stator-windings','stator-hub','motor-bearing','stator-screw'];
  for(const obj of shaft.children){
   if(['armature','motor-spindle','drive-pinion',...stator].includes(obj.name))group.add(obj.clone());
+ }
+ const bell=shaft.getObjectByName('hawk-endbell');
+ if(bell){
+  // Lift the stationary cover off the spindle and turn the brush face towards the pilot.
+  const copy=bell.clone();
+  copy.position.z-=12;
+  copy.rotation.set(.37,1.08,0,'YXZ');
+  group.add(copy);
  }
  const arm=group.getObjectByName('armature');
  arm.rotation.z=group.getObjectByName('drive-pinion').rotation.z=0;

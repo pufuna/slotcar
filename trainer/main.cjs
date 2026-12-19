@@ -17,7 +17,7 @@ let win;
 app.on('second-instance',()=>{if(win){win.restore();win.focus()}});
 app.whenReady().then(()=>{
  Menu.setApplicationMenu(null);
- win=new BrowserWindow({title:'Slotcar Training',width:1440,height:900,fullscreen:view.fullscreen,minWidth:920,minHeight:600,backgroundColor:'#101217',
+ win=new BrowserWindow({title:'Slotcar Training',width:1440,height:900,fullscreen:view.fullscreen,minWidth:920,minHeight:600,backgroundColor:'#fffaf4',
  webPreferences:{backgroundThrottling:false,preload:require("node:path").join(__dirname,"preload.cjs"),sandbox:true,contextIsolation:true,nodeIntegration:false}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',e=>e.preventDefault());

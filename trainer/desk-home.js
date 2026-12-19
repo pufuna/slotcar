@@ -28,12 +28,20 @@ export function workplace(ui){
    table.dataset.page=page;
    $('practice').lastChild.textContent=ui.resume()?'Продолжить':'Тренировка';
    $('modelCard').querySelector('b').textContent=entry.profile.name;
-   $('modelCard').querySelector('span').textContent=kit.frame;
+   const code=entry.profile.setup.frame;
+   $('homeFrame').querySelector('b').textContent=/^c[0-9]+$/.test(code)?'JK '+code.toUpperCase():kit.frame.split(' · ')[0];
+   $('homeFrame').title=kit.frame;
+   const {pinion,spur}=entry.profile.setup;
+   $('homePair').querySelector('b').textContent=pinion+' / '+spur;
+   $('homePilot').querySelector('span').textContent=entry.name;
+   $('homePilot').querySelector('b').textContent=String(entry.number).padStart(2,'0');
    $('modelCard').style.setProperty('--body',paint.base);
    const car=ui.session();
    const needs=worst(entry.damage)>0?'Нужен ремонт':car.tyres.clearance<.18||car.tyres.rub?'Смените резину':
     maintenanceDue(car.mechanics,car.car)?'Обслужите привод':'';
-   $('benchStatus').textContent=needs||'Клиренс '+car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
+   $('benchStatus').querySelector('small').textContent=needs?'Обслуживание':'Клиренс';
+   $('benchStatus').querySelector('b').textContent=needs||car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
+   $('benchStatus').onclick=()=>tool(worst(entry.damage)>0?'repair':needs==='Обслужите привод'?'service':'tyres');
    $('benchStatus').classList.toggle('needs',!!needs);
    for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(id===key));
    if(preview){
@@ -110,7 +118,25 @@ export function workplace(ui){
   b.textContent=label(id);b.onclick=()=>choose(id);b.dataset.take=id;
   $('rackList').append(b);
  }
+ for(const [id,key] of Object.entries({homeFrame:'case',modelCard:'case',homePair:'gear',homeInspect:'inspect'}))$(id).onclick=()=>tool(key);
+ for(const [id,key] of Object.entries({homePad:'pad',homeSetup:'display',homeUpdate:'updates',homeInspect:'inspect'})){
+  $(id).prepend($(key).querySelector('svg').cloneNode(true));
+  if(key!=='inspect')$(id).onclick=()=>$(key).click();
+ }
+ $('homeTrack').onclick=()=>$('location').click();
+ $('homePilot').onclick=()=>$('career').click();
+ $('homePlace').onclick=()=>{
+  $('display').click();
+  $('tabs').querySelector('[data-page="stationPage"]').click();
+ };
  $('practice').onclick=()=>{leave();$('run').click()};
+ $('homeCamera').onclick=()=>{
+  const visible=table.classList.toggle('showAngles');
+  $('homeCamera').setAttribute('aria-expanded',visible);
+ };
+ $('pitAngles').addEventListener('click',()=>{
+  if(table.classList.contains('showAngles'))$('homeCamera').click();
+ });
  $('toolHints').onclick=()=>{
   const marked=table.classList.toggle('marked');
   $('toolHints').setAttribute('aria-pressed',marked);

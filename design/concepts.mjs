@@ -6,7 +6,7 @@ const dest=process.argv[2]||'out';
 import {daylight,outline,paddockHome,paddockHUD} from './paddock.js';
 const light=process.argv.includes('--paddock');
 const themes=light?daylight:[
- {name:'Паддок',dark:'#10131B',card:'#1E232F',ink:'#FFFFFF',muted:'#A9B6CB',accent:'#FF4931',on:'#FFFFFF',second:'#72DFD1',r:6},
+ {name:'Рабочее место',dark:'#10131B',card:'#1E232F',ink:'#FFFFFF',muted:'#A9B6CB',accent:'#FF4931',on:'#FFFFFF',second:'#72DFD1',r:6},
  {name:'Стапель',dark:'#F2F1E9',card:'#E3E6E4',ink:'#122638',muted:'#506272',accent:'#164DE1',on:'#FFFFFF',second:'#AC3914',r:2},
  {name:'Эфир',dark:'#151225',card:'#302B46',ink:'#FFFFFF',muted:'#C2BAD6',accent:'#D4FB57',on:'#111729',second:'#BAA9FF',r:22}
 ];
@@ -391,7 +391,7 @@ save(light?'Paddock-Light.html':'Slotcar-Interface.html',read('viewer.html').rep
 save('code.js','const demo='+bundle+';\n'+read('figma.js'));
 const manifest=JSON.parse(read('manifest.json'));
 if(light){
- manifest.name='Slotcar Training · Светлый Паддок';
+ manifest.name='Slotcar Training · Светлое оформление';
  manifest.id='1683354279218401294';
 }
 save('manifest.json',JSON.stringify(manifest,null,2));

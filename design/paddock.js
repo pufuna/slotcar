@@ -13,7 +13,6 @@ export function paddockHome({t,rect,txt,pic,icon,line,chip,area,marker,lanes,mod
  rect(394,0,2,900,ink,0,.14);
  icon('slashes',32,27,accent,38);
  txt('SLOTCAR',78,46,26,ink,900);
- txt('ПАДДОК',355,47,13,muted,800,'end');
  area(32,23,190,49,'home');
  line(32,90,330);
  txt('ТРАССА',34,123,13,muted,800);

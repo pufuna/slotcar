@@ -101,7 +101,7 @@ export function editCoat(profile,scheme,pits,apply,colour=null){
  for(const [i,name] of stencils.entries()){
   const b=document.createElement('button'),icon=document.createElement('canvas');
   icon.width=152;icon.height=84;
-  const c=icon.getContext('2d');c.translate(76,42);c.fillStyle=c.strokeStyle='#f0f3ff';
+  const c=icon.getContext('2d');c.translate(76,42);c.fillStyle=c.strokeStyle='#44362e';
   const k=[5,8,number].includes(i)?.79:1.35;c.scale(k,k);printStencil(c,i,24);
   b.append(icon,name);b.title=name;b.dataset.mask=i;
   b.onclick=()=>{

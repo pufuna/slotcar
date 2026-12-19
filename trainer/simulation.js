@@ -118,7 +118,7 @@ export class Session{
    pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
   }
   const mech=this.mechanics;
-  const winding=1/(1+.0039*(this.car.kit?.coil?.copperShare??.65)*(this.motorTemp-ambient)+contactResistance(mech));
+  const winding=1/(1+.0039*(this.car.kit?.coil?.copperShare??.65)*(this.motorTemp-ambient)+contactResistance(mech,this.car.kit?.hawk?.shunts));
   const electric=(throttle>0?pull*ratio/(1+.085*choke):-this.v*brake*braking*ratio**2)*winding;
   const current=electric/(power*ratio);
   this.thermal(current);
@@ -159,7 +159,9 @@ export class Session{
   const support=1+.5*(this.guideShare+shift-.43);
   const load=this.v*this.v*k/support/(traction(this.car,this.v)*this.gripFactor*Math.sqrt(1-.48*longitudinal**2));
   // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
-  const rate=Math.abs(load)>Math.abs(this.slide)?25:38;
+  // A stiffer Cheetah crossbar transfers the transient load faster,
+  // both entering and leaving the bend. Steady traction stays unchanged.
+  const rate=(Math.abs(load)>Math.abs(this.slide)?25:38)*(this.car.kit?.bar?.response??1);
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
   this.drift=rearSlip(this,drive,dt,this.gripFactor);
   // A brief peak can settle before the guide pulls out. Sustained

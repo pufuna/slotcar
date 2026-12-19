@@ -55,6 +55,9 @@ export function runGear(state,profile,tyres,travel,current,temp,bent){
 }
 // Mechanical drag opposes rotation even at zero current. Electrical
 // resistance reduces driving and dynamic braking current in both directions.
-export const contactResistance=m=>.14*m.carbon**2+.09*m.collector**2;
+// The flexible lead bypasses part of the holder/spring current path.
+// Only the estimated holder share of carbon wear loss is bypassed.
+// Contact with the copper commutator is still required on both sides.
+export const contactResistance=(m,shunted=false)=>(shunted?.12:.14)*m.carbon**2+.09*m.collector**2;
 export const meshEfficiency=m=>1-.10*m.gear**2;
 export const binding=(m,v)=>(.17+.038*v)*(m.dry**2+1.5*m.support**2+1.2*m.bearing**2);

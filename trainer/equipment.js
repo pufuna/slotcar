@@ -67,10 +67,27 @@ export function productionMotor(can){
   diameter:group===12?.518*25.4:13,stack:group===12?8.89:10.4};
 }
 const angles={es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:[42,38,45,40,44,46,47,48],f132:[28,24,26]};
+// The PS-4016 has two legal markings for the same replacement arm.
+// No motor constant is inferred from its marking or the endbell colour.
+export const hawkArms={m3:'JK M3A',ps:'PS-4016 RUS',hk:'PS-4016 НК'};
+export function hawkSpec(s={}){
+ const arm=Object.hasOwn(hawkArms,s.arm)?s.arm:'m3';
+ const replacement=arm!=='m3',ps=replacement&&s.endbell==='ps4011';
+ return {rotor:hawkArms[arm],replacement,ps,bell:ps?'PS-4011':'JK M3E',shunts:s.shunts==='braid'};
+}
+export function cheetahBar(diameter){
+ // In the same round bar with constant G and free length, GJ/L scales
+ // as d^4. The rest of the chassis also flexes. Its 80% share of total
+ // compliance at 1.2 mm is an estimate, not a measured spring rate.
+ const stiffness=(diameter/1.2)**4;
+ return {diameter,stiffness,response:1/Math.sqrt(.80+.20/stiffness)};
+}
 export function hardwareChoices(id,values={}){
  const list=frames[id],motors=bldc[id];
  const select=(title,rows)=>[title,rows.map(r=>r[0]),rows.map(r=>r[1])];
  const out={frame:select('Шасси',list),drive:['Двигатель',['dc','bldc'],['Коллекторный','Бесколлекторный']]};
+ if(id==='prod32'&&values?.frame!=='parma')
+  out.torsion=['Поперечный торсион',[1.2,1.1,1.3,1.4],['1,2 мм','1,1 мм','1,3 мм','1,4 мм']];
  if(usesFalcon(id,values?.frame))return out;
  if(values?.drive==='bldc'){
   out.unit=select('Мотор и Kv',motors);
@@ -91,7 +108,12 @@ export function hardwareChoices(id,values={}){
   const leads=id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
    id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
   if(leads&&(id!=='prod24'||values?.can!=='ps16'))out.timing=['Опережение коллектора',leads,leads.map(v=>v+'°')];
-  if(id==='prod32')out.arm=['Ротор',['m3','ps'],['JK M3A','ProSlot PS-4016 · RUS']];
+  if(id==='prod32'){
+   out.arm=['Ротор',Object.keys(hawkArms),Object.values(hawkArms)];
+   const swap=hawkSpec(values??{}).replacement;
+   out.endbell=swap?['Крышка',['m3e','ps4011'],['JK M3E','ProSlot PS-4011']]:['Крышка',['m3e'],['JK M3E']];
+   out.shunts=['Шунты щёток',['stock','braid'],['Без шунтов','Медная плетёнка']];
+  }
  }
  return out;
 }
@@ -104,7 +126,9 @@ export function equipment(id,s,base){
  // A segmented two-pole brushed field is NOT a multipole rotating bell.
  const field=s.segments?Math.log2(segments/6):0;
  const can=id==='prod24'&&!brushless?productionMotor(s.can):null;
- const winding=can?.group===16?.83:s.arm==='ps'?1.025:1;
+ const hawk=id==='prod32'&&!brushless?hawkSpec(s):null;
+ const bar=id==='prod32'&&s.torsion?cheetahBar(s.torsion):null;
+ const winding=can?.group===16?.83:hawk?.replacement?1.025:1;
  // Relative flux. The same field couples torque and back EMF. A
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
@@ -131,11 +155,11 @@ export function equipment(id,s,base){
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,grams:grams+(brushless?-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,can,coil,shaft,hawk,bar,grams:grams+(brushless?-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,
-  name:fixed?falcon.name:brushless?name:can?.name??brushedName[id],torque,rpm,
+  name:fixed?falcon.name:brushless?name:hawk?'JK Hawk · '+hawk.rotor:can?.name??brushedName[id],torque,rpm,
   ramp:brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0,
   noLoad:brushless?kv*12:referenceRpm*rpm*(s.motor==='torque'?.94:s.motor==='rpm'?1.09:1)};
 }

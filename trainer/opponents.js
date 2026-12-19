@@ -13,7 +13,7 @@ export const equipmentModes={match:'Как у меня',motor:'Мой мотор
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
  'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
  'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
-const motorFields=['drive','can','arm','rotor','shaft','airGap','motor','timing','segments','unit','esc','escBrake'];
+const motorFields=['drive','can','arm','endbell','shunts','rotor','shaft','airGap','motor','timing','segments','unit','esc','escBrake'];
 export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
 // Each driver rehearses on a private surface using only trigger inputs.
 // Cache a result by the actual course object so deleting and redrawing a
@@ -64,7 +64,10 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   pinion:d.pinion+[0,1,0,-1,0,1,0][index%7],spur:d.spur+[1,2,-1,-2,0,1,-2][index%7],
   flex:['soft','stock','hard'][index%3],ballast:[2,0,0,2,4][index%5],
   compound:['stock','soft','stock','hard'][index%4],position:index%2?'rear':'front'};
- if(id==='prod32'&&russian)spec.pinion=Math.max(8,spec.pinion);
+ if(id==='prod32'){
+  if(russian)spec.pinion=Math.max(8,spec.pinion);
+  spec.torsion=[1.2,1.1,1.3,1.4][index%4];
+ }
  if(same){
   for(const key of motorFields)if(key in setup)spec[key]=setup[key];
  }else if(drive==='bldc'){
@@ -80,6 +83,11 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   if(index%2){
    spec.arm='ps';
    spec.rotor=id==='es24'?'s300':id==='es32'?'h300':'h240';
+  }
+  if(id==='prod32'){
+   if(russian)spec.motor='stock';
+   spec.arm=['m3','ps','hk'][index%3];spec.endbell=index%2?'ps4011':'m3e';
+   spec.shunts=index%3?'braid':'stock';
   }
   if(!id.startsWith('prod')&&!usesFalcon(id,frame)){
    if(id==='f132'&&index%3===2)spec.rotor='s235';
@@ -110,9 +118,9 @@ export function equipmentLine(car,compact=false){
  if(compact){
   const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
    mack:'Mack',h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
-  const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(s.arm==='ps'?'PS-4016':'M3A');
+  const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
- return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
+ return [k.frame,k.brushless?k.name:k.armature?.name??k.name,k.hawk?.bell,k.hawk?.shunts?'шунты':'',k.bar?'торсион '+String(s.torsion).replace('.',',')+' мм':'',
   k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

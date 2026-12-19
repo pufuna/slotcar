@@ -1795,7 +1795,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-36-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-37-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1815,7 +1815,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-36',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-37',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -3629,7 +3629,7 @@ test('The guide cannot clear a blocked slot at a tight apex just because the imp
  }
 });
 
-test('SC36 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC37 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3890,7 +3890,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC36 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC37 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -4012,7 +4012,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC36 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC37 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -4052,7 +4052,7 @@ test('The F1 plan view preserves a millimetre between the flag and the grid at e
   assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
  }
 });
-test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC36',()=>{
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC37',()=>{
  const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
  const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
  const full=catalogue(id,closed.setup);
@@ -4853,5 +4853,121 @@ test('Opening bench drawers preserves pointer bounds and moving individual parts
   assert.ok(coat);
   const y=coat.position.y;
   car.liftCover(12);assert.ok(coat.position.y>y);car.liftCover(0);assert.equal(coat.position.y,y);
+ }finally{delete globalThis.document}
+});
+
+import {planPath} from './rail.js';
+import {contactResistance} from './mechanics.js';
+import {technicalChecks} from './technical.js';
+
+test('Home rail uses each real circuit, including custom lane counts and reversed layouts',()=>{
+ const paths=new Set();
+ for(const v of venues.filter(v=>!v.plan)){
+  const track=circuit(v.id),path=planPath(track);
+  assert.match(path,/^M[\d. L]+Z$/);
+  for(const [i,n] of path.slice(1,-1).split(/[L ]/).entries()){
+   assert.ok(+n>=5&&+n<=(i%2?105:235),v.id);
+  }
+  paths.add(path);
+ }
+ assert.equal(paths.size,5);
+ for(const n of [4,5,6,7,8]){
+  const spec=template(2,n,120);
+  for(const reverse of [true,false]){
+   const track=circuit(saveTrack({...spec,reverse},layoutStorage()).id);
+   try{
+    assert.match(planPath(track),/^M[\d. L]+Z$/);
+    for(let i=0;i<n;i++)assert.equal(laneIndex(laneNumber(i,track.id),track.id),i);
+   }finally{forgetLayout(track.id)}
+  }
+ }
+});
+
+test('Hawk and Cheetah 11 options survive a room round trip, with the same Russian admission check',()=>{
+ const id='prod32',opts={model:id,format:'ru',limit:'dc'};
+ assert.equal(tunedProfile(id).setupKey,'');
+ for(const frame of ['c1','c5','parma'])for(const arm of ['m3','ps','hk']){
+  for(const torsion of [1.1,1.2,1.3,1.4])for(const endbell of ['m3e','ps4011'])for(const shunts of ['stock','braid']){
+   const car=tunedProfile(id,'black',{frame,torsion,arm,endbell,shunts});
+   assert.deepEqual(car.kit.issues,[]);
+   assert.equal(car.kit.hawk.ps,arm!=='m3'&&endbell==='ps4011');
+   assert.equal(car.kit.hawk.shunts,shunts==='braid');
+   assert.equal(car.setup.torsion,frame==='parma'?undefined:torsion);
+   const other=readCar(opts,packCar(car,'mint')).profile;
+   assert.deepEqual(other.setup,car.setup);
+   assert.equal(other.setupKey,car.setupKey);
+  }
+ }
+ const a=tunedProfile(id,'black',{arm:'ps'}),b=tunedProfile(id,'black',{arm:'hk',endbell:'ps4011'});
+ for(const key of ['power','emf','braking','grip'])assert.equal(a[key],b[key]);
+ for(const frame of ['c1','c5','parma']){
+  const car=tunedProfile(id,'black',{frame,drive:'bldc',arm:'ps',endbell:'ps4011',shunts:'braid',torsion:1.4});
+  assert.equal(car.kit.hawk,null);
+  assert.equal(car.setup.shunts,undefined);
+  assert.equal(car.setup.endbell,undefined);
+  assert.deepEqual(readCar({...opts,format:'club',limit:'any'},packCar(car,'mint')).profile.setup,car.setup);
+  assert.throws(()=>readCar(opts,packCar(car,'mint')));
+ }
+ const base=tunedProfile(id);
+ for(const patch of [{arm:'invalid'},{endbell:'ps4011'},{motor:'torque'},{torsion:1.5}]){
+  const checks=technicalChecks(id,{...base.setup,...patch},base.kit,base.wheels,base.wind);
+  assert.ok(checks.some(r=>r.issue));
+ }
+ for(let i=0;i<8;i++)assert.deepEqual(opponent(base,i,'mixed',true).kit.issues,[]);
+});
+
+test('The JK torsion bar changes the rate of transient load transfer only. Shunts bypass worn brush contacts only',()=>{
+ const make=torsion=>tunedProfile('prod32','black',{torsion});
+ const cars=[1.1,1.2,1.4].map(make);
+ assert.equal(cars[1].kit.bar.response,1);
+ for(const c of cars){
+  assert.equal(c.grip,cars[1].grip);assert.equal(c.power,cars[1].power);
+  assert.equal(c.kit.bar.stiffness,(c.setup.torsion/1.2)**4);
+ }
+ const runs=cars.map(c=>new Session(3,c));
+ let s=0;while(s<runs[0].track.length&&Math.abs(runs[0].track.pose(s).k)<.5)s+=.05;
+ assert.ok(s<runs[0].track.length);
+ for(const r of runs){r.s=s;r.v=2.2;r.started=true;r.tick(0)}
+ assert.ok(Math.abs(runs[0].slide)<Math.abs(runs[1].slide)&&Math.abs(runs[1].slide)<Math.abs(runs[2].slide));
+ assert.equal(runs[0].v,runs[2].v);
+ const m=newMechanics();m.collector=.6;
+ assert.equal(contactResistance(m),contactResistance(m,true));
+ m.carbon=.72;
+ assert.ok(contactResistance(m)>contactResistance(m,true));
+ const speed=(shunts,wear)=>{
+  const game=new Session(3,tunedProfile('prod32','black',{shunts}));
+  game.mechanics.carbon=wear;
+  for(let i=0;i<35;i++)game.tick(.3);
+  return game.v;
+ };
+ assert.ok(Math.abs(speed('stock',0)-speed('braid',0))<1e-8);
+ assert.ok(speed('stock',.72)<speed('braid',.72));
+});
+
+test('M3S rotor turns independently of the visible Hawk cover, screws, brush springs and optional copper braid',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const swap of [false,true]){
+   const p=tunedProfile('prod32','black',swap?{arm:'hk',endbell:'ps4011',shunts:'braid'}:{});
+   const car=buildModel(p.id,'mint',false,'black',false,p.setup),shaft=car.getObjectByName('motor-assembly');
+   const bell=shaft.getObjectByName('hawk-endbell');
+   assert.deepEqual(bell.userData,p.kit.hawk);
+   assert.equal(shaft.getObjectByName('armature').userData.rotor,p.kit.hawk.rotor);
+   assert.equal(!!bell.getObjectByName('hawk-shunts'),swap);
+   for(const name of ['brushes','bushing','hoods','springs','terminal','resin']){
+    const mesh=bell.getObjectByName('hawk-'+name);
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+   }
+   const brush=bell.getObjectByName('hawk-brushes').geometry.attributes.position;
+   const tip=Math.min(...Array.from({length:brush.count},(_,i)=>Math.abs(brush.getX(i))));
+   assert.ok(tip>=2.39&&tip<2.41);
+   const stand=motorDisplay(car,p),copy=stand.group.getObjectByName('hawk-endbell');
+   assert.ok(copy.position.z<bell.position.z-8);assert.notEqual(copy,bell);
+   assert.ok(motorLabel(p).includes(p.kit.hawk.bell));
+   car.setWheelTravel(.013);
+   assert.equal(bell.rotation.z,0);assert.notEqual(shaft.getObjectByName('armature').rotation.z,0);
+   stand.dispose();
+  }
  }finally{delete globalThis.document}
 });

@@ -68,7 +68,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
  }
  const draft={...setup};
- const ride=['flex','clearance','position','ballast'];
+ const ride=['flex','torsion','clearance','position','ballast'];
  const wheel=['compound','rim','clearance','treatment'];
  $('airSpeed').value=36;
  $('airSpeed').oninput=()=>windTunnel(profile,defaults);
@@ -114,13 +114,18 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    (s.unit==='ru9'?'9 витков на полюс, 12 магнитов. ':spec.parma?'В модели принято 12 магнитов. ':kit.poles+' магн. ')+
    'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    usesFalcon(id,s.frame)?'Закрытый мотор в сборе · '+rpm.toLocaleString('ru')+' об/мин. Передаточное число меняется подбором трибки и ведомой шестерни.':
+   kit.hawk?'Статор JK M3S. '+(kit.hawk.replacement?'Для PS-4016 доступны крышки M3E и PS-4011. ':'Крышка JK M3E. ')+
+    (kit.hawk.shunts?'Шунты снижают потери в изношенном щёточном узле.':'Шунты дублируют путь тока к щёткам.')+
+    (s.motor==='stock'?'':' Для соревнований верните штатную обмотку.'):
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
     ' мм. '+(kit.coil?'Провод Ø '+fmt(kit.coil.wire,3)+' мм без эмали. ':'')+
     'Без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    kit.can?.group===12?'Группа 12. Koford 468-BOX-'+s.timing+', Ø '+fmt(kit.can.diameter,2)+' мм, пакет '+fmt(kit.can.stack,2)+' мм. Два цельных ферритовых магнита.':
    kit.can?.group===16?'Группа 16. Штатный якорь S16D и обмотка в сборе. Угол установлен заводом.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
-  $('kitDescription').textContent=active===1?'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
+  $('kitDescription').textContent=active===1?(kit.bar?
+   'Жёсткость торсиона относительно Ø 1,2 мм — '+fmt(kit.bar.stiffness,2)+'×. Чем толще торсион, тем быстрее рама реагирует на вход в поворот и разгрузку.':
+   'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.'):
    kit.frame+' · '+kit.name+'. '+desc;
   if(active===GEAR)$('kitDescription').textContent=id==='f132'?'Коронная передача. ':'';
   if(id!=='f132'&&active===GEAR){
@@ -171,7 +176,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(['rotor','can','module','cut','shaft','unit'].includes(key)||key==='frame'&&id!=='prod32'){
+    }else if(['rotor','can','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
@@ -182,6 +187,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     }
    };
    if(key==='position')select.disabled=!profile.setup.ballast;
+   if(key==='endbell'&&list.length===1)select.disabled=true;
    const required=locked?.(key);
    if(required){
     select.disabled=true;select.title='Магазин · '+required;
@@ -221,7 +227,7 @@ function compare(stock,profile,course,warm,pinned){
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
  $('kitReference').textContent=pinned?'А · своя':'А · базовая';
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,
+  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',kit.bar?'торсион '+fmt(s.torsion)+' мм':'',
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
@@ -249,12 +255,12 @@ function compare(stock,profile,course,warm,pinned){
  }
  for(let i=0;i<=3;i++){
   const y=119-34*i;
-  node('line',{x1:38,x2:521,y1:y,y2:y,stroke:'#36465c'});
-  node('text',{x:5,y:y+4,fill:'#bac8d7','font-size':12}).textContent=Math.round(max*i/3);
+  node('line',{x1:38,x2:521,y1:y,y2:y,stroke:'#d7ccc1'});
+  node('text',{x:5,y:y+4,fill:'var(--muted)','font-size':12}).textContent=Math.round(max*i/3);
  }
  runs.forEach((r,j)=>{
   node('polyline',{points:r.curve.map((v,i)=>[38+483*i/(r.curve.length-1),119-102*v*3.6/max].join(',')).join(' '),
-   stroke:j?'#77ead2':'#99acc8','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
+   stroke:j?'var(--good)':'var(--muted)','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
  });
  const table=$('kitNumbers');table.replaceChildren();
  for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Пиковая скорость',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],

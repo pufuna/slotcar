@@ -31,19 +31,34 @@
  </div>
 </div>
  <div id="deskModes">
-  <small>Режим заезда</small>
+  <div class="railHead"><div class="brand"><svg viewBox="0 0 42 32"><path fill="currentColor" d="M0 30 13 2h7L7 30zm11 0L24 2h7L18 30zm11 0L35 2h7L29 30z"/></svg>SLOTCAR</div>
+   <button id="homeUpdate" title="Обновления" aria-label="Обновления"></button></div>
+  <button id="homeTrack" title="Выбрать трассу"><small>Трасса</small><b></b>
+   <svg viewBox="0 0 240 110" aria-hidden="true"><path id="homePlan"/></svg>
+   <span></span></button>
+  <div id="railLane">
+  <button id="laneButton"><i></i><span>Дорожка 5</span><em></em><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button>
+   <div id="railSlots" role="group" aria-label="Выбор дорожки"></div>
+  </div>
   <button id="practice"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg><span>Тренировка</span></button>
-  <button id="laneButton"><i></i><span>Дорожка 5</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button>
   <button id="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/></svg>С друзьями</button>
   <button id="bots"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h2v20H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/></svg>Гонка с ботами</button>
   <button id="cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>Соревнования</button>
   <button id="career"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V4h7l4 4h7v10h-8l-4-4H3m0-4h7l4 4h7"/></svg>Карьера</button>
+  <div class="railFoot"><button id="homePad">Пульт</button><button id="homeSetup">Настройки</button></div>
+ </div>
+ <div id="deskPills">
+  <button id="homePlace" title="Настроить рабочее место"><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Рабочее место</button>
+  <button id="homeCamera" aria-controls="pitAngles" aria-expanded="false" title="Ракурс" aria-label="Ракурс"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  <button id="toolHints" aria-pressed="false" title="Показать все точки взаимодействия" aria-label="Подсказки">?</button>
+  <button id="homePilot" title="Профиль пилота и карьера"><b></b><span></span></button>
  </div>
  <div id="deskBar">
-  <div id="modelCard"><small>На стапеле</small><b></b><span></span></div>
-  <span id="benchStatus"></span>
-  <span class="deskHelp">Наведите на предмет и нажмите, чтобы взять</span>
-  <button id="toolHints" aria-pressed="false" title="Показать точки взаимодействия">Подсказки</button>
+  <button id="modelCard"><small>На стапеле</small><b></b></button>
+  <button id="homeFrame"><small>Шасси</small><b></b></button>
+  <button id="homePair"><small>Передача</small><b></b></button>
+  <button id="benchStatus"><small>Клиренс</small><b></b></button>
+  <button id="homeInspect">Осмотр</button>
  </div>
  <div id="caseBar" hidden>
   <button class="toDesk">← На стол</button><span>Выберите класс</span><div id="rackList"></div>
@@ -87,15 +102,17 @@
 <footer>
 <div id="dash">
 <strong id="badge">5</strong>
-<div><small>Модель</small><span id="modelName">ES-24</span></div>
+<div><small id="raceCity">Модель</small><span id="modelName">ES-24</span></div>
 <div class="stat"><small>Круг</small><b id="lap">1</b></div>
-<div><small>Последний</small><b id="last">—</b></div>
+<div><small>Прошлый</small><b id="last">—</b></div>
+<div id="liveTime"><small>Сейчас</small><b id="lapClock">0,000</b></div>
 <div><small>Лучший</small><b id="best">—</b></div>
 <div class="stat"><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div></div></div>
+<b id="lapDelta" hidden></b>
 <button id="wearButton" title="Шины, клиренс и обслуживание привода" aria-haspopup="dialog">
 <span><small>Клиренс</small><b id="clearance">0,80</b></span><span id="diameter"></span>
 </button>
-<button id="pause" title="Пауза · Esc" aria-label="Пауза">Ⅱ</button>
+<button id="pause" title="Пауза · Esc" aria-label="Пауза">Ⅱ <span>Пауза</span></button>
 </div>
 <div id="actions" class="buttons"><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
 </footer>
@@ -414,7 +431,7 @@
 <p class="surfaceNote">Шины оставляют резину на полотне. На накатанных участках сцепление растёт до +4%. Накат сохраняется до закрытия игры.</p>
 </section>
 <div id="settings" hidden>
-<aside><small>ПАРАМЕТРЫ</small>
+<aside><small>ПАРАМЕТРЫ</small><h2 id="optionTitle"></h2>
 <div id="tabs">
 <button data-page="graphics">Графика</button>
 <button data-page="sound">Звук</button>

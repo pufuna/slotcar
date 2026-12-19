@@ -96,13 +96,20 @@ export function pointers(canvas,world,invalidate){
   list?.reset();list=next;clear();buttons.length=0;layer.replaceChildren();
   if(!list)return;
   const seen=new Set();
-  for(const item of list.items){
-   const key=item.action;
+  for(const source of list.items){
+   const key=source.action;
+   // Prefer the model itself, the bottles and the gear stand over duplicate drawer pulls.
+   const item=key==='body'?list.items.findLast(i=>i.action===key):
+    key==='gear'?list.items.find(i=>i.action===key&&i.lift>0)??source:
+    key==='paint'?list.items.find(i=>i.action.startsWith('ink-'))??source:source;
    if(seen.has(key)||key.startsWith('ink-'))continue;
    seen.add(key);
    const b=document.createElement('button');
+   const marker={case:'Ящик с шасси',body:'Кузов',paint:'Покраска',gear:'Привод'}[key];
+   if(marker)b.dataset.marker=marker;
    b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',world.hint(key));
-   b.onfocus=b.onpointerenter=()=>hover(item,b.offsetLeft,b.offsetTop);
+   const target=key===item.action?item:{...item,action:key};
+   b.onfocus=b.onpointerenter=()=>hover(target,b.offsetLeft,b.offsetTop);
    b.onblur=b.onpointerleave=clear;
    b.onclick=()=>{clear();world.tool(key)};
    buttons.push({b,item});layer.append(b);
@@ -113,10 +120,21 @@ export function pointers(canvas,world,invalidate){
   const now=performance.now(),dt=Math.max(12,now-stamp);
   stamp=now;
   if(list.step(current,dt*2))invalidate();
+  const labels=[];
   for(const {b,item} of buttons){
    point.copy(item.pos).applyMatrix4(matrix).project(lens);
    b.hidden=Math.abs(point.x)>.98||Math.abs(point.y)>.96||Math.abs(point.z)>1;
-   b.style.left=(point.x+1)*w/2+'px';b.style.top=(1-point.y)*h/2+'px';
+   const x=(point.x+1)*w/2,y=(1-point.y)*h/2;
+   b.style.left=x+'px';b.style.top=y+'px';
+   if(!b.hidden&&b.dataset.marker){
+    const len=b.dataset.marker.length*8.6+22;
+    const left=(b.dataset.tool==='paint'||x+len>w-22)&&x>len+20;
+    const x0=left?x-len-16:x-10,x1=left?x+10:x+len+16;
+    const show=y>78&&x0>0&&x1<w&&y<h-20&&!labels.some(r=>Math.abs(r.y-y)<37&&x1>r.x0&&x0<r.x1);
+    b.classList.toggle('labelled',show);
+    b.classList.toggle('left',left);
+    if(show)labels.push({x0,x1,y});
+   }
   }
  }
  return {set,clear,tick,hover,hit:ray=>list?.pick(ray)};

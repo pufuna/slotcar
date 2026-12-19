@@ -53,6 +53,7 @@ export function settings(ui){
   current=id;
   for(const tab of $('tabs').children){
    const selected=id===tab.dataset.page;
+   if(selected)$('optionTitle').textContent=tab.textContent;
    tab.setAttribute('aria-pressed',selected);$(tab.dataset.page).hidden=!selected;
   }
   $('settingsPage').scrollTop=0;

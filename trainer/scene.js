@@ -40,6 +40,7 @@ import {hall} from './room.js';
 import {hallScale} from './hall-plan.js';
 import {guided,unseated,response} from './motion.js';
 import {lanesText,paletteIndex} from './lanes.js';
+import {renderRail} from './rail.js';
 import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
@@ -422,6 +423,7 @@ function reset(index=game.index,session){
  $('badge').style.color=[1,3,5].includes(paletteIndex(number,course.lanes))?'#151922':'#fff';
  loadStages(number);
  text('badge',number);text('modelName',model.name);
+ $('lapDelta').hidden=true;
  text('last','—');running=paused=mouse=key=false;staged.clear();snap=true;
  if(!cup)localStorage.lane=index;
  mixedLap=false;loadRecords();
@@ -437,6 +439,8 @@ function reset(index=game.index,session){
   b.setAttribute('aria-pressed',index===i);
  });
  $('options').replaceChildren(...ordered);
+ renderRail(course,number,ordered,i=>{if(i!==game.index&&!multiplayer.active&&!botRace)reset(i)});
+ text('raceCity',course.city);
  desk?.refresh();
 }
 let opponents=[],previousSetup;
@@ -1150,7 +1154,8 @@ function hud(throttle){
  }
  text('run',botRace&&game.finish!=null?'Итоги':running?'Ⅱ Пауза':paused?'Продолжить':'Старт');
  text('lap',(game.carried?.laps??0)+game.laps.length+(game.finish==null?1:0));
-text('best',record?fmt(record):'—');
+ text('best',record?fmt(record):'—');
+ text('lapClock',fmt(game.finish==null?game.lapTime:game.laps.at(-1)?.time??0));
  const tyres=game.tyres;
  text('clearance',mm(tyres.clearance));
  text('diameter','Ø '+mm(tyres.diameter));
@@ -1197,6 +1202,12 @@ function frame(now){
    const lap=game.laps.at(-1);
    text('last',fmt(lap.time));
    const eligible=!mixedLap;mixedLap=false;
+   $('lapDelta').hidden=!record||!eligible;
+   if(eligible&&record){
+    const diff=Math.round(lap.time*1000)-Math.round(record*1000);
+    text('lapDelta',(diff>0?'+':'')+fmt(diff/1000));
+    $('lapDelta').classList.toggle('slower',diff>0);
+   }
    if(eligible&&(!record||lap.time<record)){
     record=lap.time;
     if(!multiplayer.active&&!botRace)localStorage[recordKey(model.id,game.index,course.id,model.tyres)+(model.setupKey??"")]=record;

@@ -80,8 +80,7 @@ export function pitScene(canvas,world){
   const seated=count===1&&!detail&&!drawer&&!wide;
   let distance;
   if(wide){
-   const menu=tools?Math.min(.31,Math.max(.21,181/w+.024)):0;
-   const view=hallView(venue,count,camera.aspect,menu);
+   const view=hallView(venue,count,camera.aspect,0);
    camera.clearViewOffset();camera.fov=view.fov;
    distance=view.distance*zoom;
    target.set(view.x,view.y,view.z).applyQuaternion(row.quaternion);
@@ -91,9 +90,8 @@ export function pitScene(canvas,world){
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
     detail?Math.max(.345,.49/camera.aspect):
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
-   distance=zoom*k;
-   if(tools&&seated)camera.setViewOffset(w,h,-Math.round(w*.052),0,w,h);
-   else camera.clearViewOffset();
+   distance=zoom*k*(tools&&seated?.91:1);
+   camera.clearViewOffset();
    const height=drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    target.set(x+(rear?task==='motor'?-.029:-.048:0),height,drawer ? .042 : task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);

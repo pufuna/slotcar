@@ -20,8 +20,8 @@ export function trackBuilder(current,activate,panel){
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
   const {scale,x,y}=view;
   c.setTransform(scale,0,0,scale,x,y);
-  for(let i=-1000;i<=1000;i+=100)line([[i,100],[i,-900]],1.5,'#243444');
-  for(let i=0;i<=800;i+=100)line([[-1100,-i],[1100,-i]],1.5,'#243444');
+  for(let i=-1000;i<=1000;i+=100)line([[i,100],[i,-900]],1.5,'#ded4ca');
+  for(let i=0;i<=800;i+=100)line([[-1100,-i],[1100,-i]],1.5,'#ded4ca');
   const pts=plan.nodes.map(([a,b])=>[a,-b]);
   if(v){
    const {lanes,mid,pitch,halfDeck}=section(plan),width=halfDeck*200;
@@ -62,11 +62,11 @@ export function trackBuilder(current,activate,panel){
     c.fillRect(v.stationX*100+(i-lanes/2)*51,width/2+8,48,13);
    }
   }
-  if(!v){c.setLineDash([10,8]);line(pts,2,'#ff7765',true);c.setLineDash([])}
+  if(!v){c.setLineDash([10,8]);line(pts,2,'#b93523',true);c.setLineDash([])}
   c.font='bold '+Math.round(23/scale)+'px Manrope';c.textAlign='center';c.textBaseline='middle';
   pts.forEach(([x,y],i)=>{
    c.beginPath();c.arc(x,y,(i===idx?27:22)/scale,0,Math.PI*2);
-   c.fillStyle=i===idx?'#fa4839':'#101b25';c.fill();
+   c.fillStyle=i===idx?'#cc3927':'#101b25';c.fill();
    c.strokeStyle=i===idx?'white':'#95b3c5';c.lineWidth=2/scale;c.stroke();
    c.fillStyle='white';c.fillText(i+1,x,y);
   });

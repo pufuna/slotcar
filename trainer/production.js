@@ -119,7 +119,7 @@ export function productionCuts(id,design){
  return plans;
 }
 
-export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y}){
+export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,torsion=1.2}){
  const small=id==='prod32',parma=design==='parma',champion=design==='champion';
  const aeolos=design==='c26'||design==='c95',bl=design==='c95';
  const stock=parma?brass:steel,pan=parma?brass:champion?steel:titanium;
@@ -174,11 +174,13 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   upright(brass,-38.9,13.23,[[-7.4,1.37],[7.4,1.37],[7.4,13.2],[5.6,15.2],[-5.6,15.2],[-7.4,13.2]],
    [rect(-5.4,4.4,5.4,6.1),[[-5,9.3],[-3.9,7.8],[3.9,7.8],[5.1,9.3],[5.1,11.8],[4,13.45],[-4,13.45],[-5,11.8]]]);
  }else{
-  add(spring,rod(.56,76),-19,3.13,0);
+  const radius=small?torsion/(2*production32Scale):.56;
+  const loop=Math.max(1.04,radius+.34);
+  add(spring,rod(radius,76),-19,3.13,0);
   for(const s of [-1,1]){
    const turns=Array.from({length:43},(_,i)=>{
     const a=6*Math.PI*i/42;
-    return new T.Vector3(-19+1.04*Math.sin(a),3.13+1.04*Math.cos(a),s*(17.5+i*.071));
+    return new T.Vector3(-19+loop*Math.sin(a),3.13+loop*Math.cos(a),s*(17.5+i*.071));
    });
    add(spring,new T.TubeGeometry(new T.CatmullRomCurve3(turns),60,.29,8),0,0,0);
   }
