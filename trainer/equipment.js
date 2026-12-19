@@ -1,3 +1,4 @@
+import {barChoices,cheetahBar,jPair,thickPanMass} from './torsion.js';
 import {euroField} from './euro-field.js';
 import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
 
@@ -7,7 +8,8 @@ const frames={
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99],['h16','Horky 2016',1,1.005]],
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02],['mack','Mack F1/32 · Falcon',5,1.012]],
- prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006],['champion','Champion Turbo Flex · 420',3,1.014]],
+ prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006],['champion','Champion Turbo Flex · 420',3,1.014],
+  ['c26t','JK Aeolos · C26T',thickPanMass,1]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
 export const frameList=id=>frames[id];
@@ -118,19 +120,11 @@ export function hawkSpec(s={}){
  const replacement=arm!=='m3',ps=replacement&&s.endbell==='ps4011';
  return {rotor:hawkArms[arm],replacement,ps,bell:ps?'PS-4011':'JK M3E',shunts:s.shunts==='braid'};
 }
-export function cheetahBar(diameter){
- // In the same round bar with constant G and free length, GJ/L scales
- // as d^4. The rest of the chassis also flexes. Its 80% share of total
- // compliance at 1.2 mm is an estimate, not a measured spring rate.
- const stiffness=(diameter/1.2)**4;
- return {diameter,stiffness,response:1/Math.sqrt(.80+.20/stiffness)};
-}
 export function hardwareChoices(id,values={}){
  const list=frames[id],motors=bldc[id];
  const select=(title,rows)=>[title,rows.map(r=>r[0]),rows.map(r=>r[1])];
  const out={frame:select('Шасси',list),drive:['Двигатель',['dc','bldc'],['Коллекторный','Бесколлекторный']]};
- if(id==='prod32'&&values?.frame!=='parma')
-  out.torsion=['Поперечный торсион',[1.2,1.1,1.3,1.4],['1,2 мм','1,1 мм','1,3 мм','1,4 мм']];
+ Object.assign(out,barChoices(id,values?.frame));
  if(usesFalcon(id,values?.frame))return out;
  if(values?.drive==='bldc'){
   out.unit=select('Мотор и Kv',motors);
@@ -176,7 +170,8 @@ export function equipment(id,s,base){
  const lead=s.timing==null?0:s.timing-angles[id][0];
  const can=id==='prod24'&&!brushless?productionMotor(s.can):null;
  const hawk=id==='prod32'&&!brushless?hawkSpec(s):null;
- const bar=id==='prod32'&&s.torsion?cheetahBar(s.torsion):null;
+ const bar=s.torsion?cheetahBar(s.torsion):null;
+ const jBars=jPair(s);
  const winding=can?.group===16?.83:hawk?.replacement?1.025:1;
  // Relative flux. The same field couples torque and back EMF. A
  // tighter radial gap also reduces the current for a given load.
@@ -205,7 +200,7 @@ export function equipment(id,s,base){
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,hawk,bar,bell,grams:grams+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,can,coil,shaft,hawk,bar,jBars,bell,grams:grams+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,field,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,

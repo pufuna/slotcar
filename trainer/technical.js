@@ -1,6 +1,7 @@
 import {frontAxle,formulaParts,panEdge,axleStand} from './formula-spec.js';
 import {wings} from './aero.js';
 import {guideArm} from './drive.js';
+import {jSizes,crossSizes} from './torsion.js';
 import {bellSpec} from './equipment.js';
 import {setback} from './rubber.js';
 
@@ -57,6 +58,12 @@ export function technicalChecks(id,s,kit,wheels,wind){
   if(kit.bar)check('Торсион',mm(kit.bar.diameter),'1,1–1,4 мм','4.3.5',s.torsion>=1.1&&s.torsion<=1.4);
  }
  if(id==='prod24'){
+  if(kit.jBars){
+   for(const [key,name] of [['frontBar','Передний'],['rearBar','Задний']]){
+    check(name+' J-торсион',mm(s[key]),'C26J · 0,8–1,3 мм','4.4.5',jSizes.includes(s[key]));
+   }
+  }
+  if(kit.bar)check('Торсион X25',mm(s.torsion),'1,1–1,4 мм','4.4.5',crossSizes.includes(s.torsion));
   if(kit.brushless){
    const b=bellSpec(s.unit);
    const ok=s.unit==='ru9'&&b.turns===9&&kit.poles===12&&b.shaft>=2;

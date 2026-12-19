@@ -159,6 +159,11 @@ export function padUI(ui){
   if(!action)return;
   hints(true);
   if(menu){
+   // View selects the way out. Only an explicit A press ends a race.
+   if(action==='view'){
+    const home=menu.querySelector('.raceNav button');
+    if(available(home)){mark(home);return}
+   }
    if(menu===$('modal')&&!$('settings').hidden&&(action==='prev'||action==='next')){
     const tabs=[...$('tabs').children],index=tabs.findIndex(t=>t.ariaPressed==='true');
     tabs[(index+(action==='next'?1:-1)+tabs.length)%tabs.length].click();

@@ -1,3 +1,4 @@
+import {barLabel} from './torsion.js';
 import {gearChoices,gearLabel} from './gearing.js';
 import {rims} from './wheel-kit.js';
 import {frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
@@ -68,6 +69,11 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   if(russian)spec.pinion=Math.max(8,spec.pinion);
   spec.torsion=[1.2,1.1,1.3,1.4][index%4];
  }
+ if(id==='prod24'){
+  spec.frontBar=[1,.9,1.1,1.2][index%4];
+  spec.rearBar=[1.2,1.3,1.1,1][index%4];
+  spec.torsion=[1.2,1.1,1.3,1.4][index%4];
+ }
  if(same){
   for(const key of motorFields)if(key in setup)spec[key]=setup[key];
  }else if(drive==='bldc'){
@@ -116,11 +122,11 @@ export function fieldEntries(player,count,level,mode,russian,course,lane){
 export function equipmentLine(car,compact=false){
  const {setup:s,kit:k}=car;
  if(compact){
-  const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
+  const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c26t:'JK C26T',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
    mack:'Mack',h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
   const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
- return [k.frame,k.brushless?k.name:k.armature?.name??k.name,k.hawk?.bell,k.hawk?.shunts?'шунты':'',k.bar?'торсион '+String(s.torsion).replace('.',',')+' мм':'',
+ return [k.frame,k.brushless?k.name:k.armature?.name??k.name,k.hawk?.bell,k.hawk?.shunts?'шунты':'',barLabel(k),
   k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

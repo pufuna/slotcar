@@ -154,6 +154,9 @@ export function friends(ui){
    if(host)send({t:'desk',lane,data:packet.data},p);
    refreshDesks();return;
   }
+  // A retry can overtake our lobby reply on a slow renderer. Never
+  // allocate a second seat or reset a race for the same greeting.
+  if(host&&!cloud&&t==='hello'&&p.online&&names.has(p.index)&&names.get(p.index)===nickname(packet.name))return;
   if(host&&t==='hello'&&!heat&&pending===p&&p.online&&!names.has(p.index)){
    names.set(p.index,nickname(packet.name));
    pending=null;clearTimeout(timeout);
@@ -168,6 +171,7 @@ export function friends(ui){
    ready.add(p);if(ready.size===links.length)start();return;
   }
   if(!host&&t==='lobby'&&!heat){
+   clearTimeout(timeout);
    if(config.format&&packet.course!==config.course)throw Error('track');
    guestTrack=receiveLayout(packet)??guestTrack;
    if(!validHeat(packet)||!packet.lanes.includes(packet.lane))throw Error('room');
@@ -216,8 +220,15 @@ export function friends(ui){
    p.online=true;
    if(host)return; // Wait for this guest's display name before enabling Start.
    pending=null;
-   p.pipe.send({t:'hello',name:mine});
-   say('Подключено. Дождись старта у хозяина.');buttons();
+   // The remote data channel may report open before the first send
+   // reaches SCTP. Retry only the greeting, never a driving input.
+   const greet=(attempt=0)=>{
+    if(!links.includes(p)||config.format)return;
+    if(attempt===8)return close('Хозяин не ответил. Создайте новую пару кодов.');
+    timeout=setTimeout(()=>greet(attempt+1),Math.min(5000,800*2**attempt));
+    p.pipe.send({t:'hello',name:mine});
+   };
+   say('Подключено. Дождись старта у хозяина.');buttons();greet();
   },()=>close('Связь прервалась. Создайте комнату заново. При строгом NAT прямое соединение может быть недоступно.'));
   return p;
  }

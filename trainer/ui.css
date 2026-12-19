@@ -378,7 +378,10 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #cup,#workshop{position:absolute;z-index:2;top:calc(2.6vh + 156px);left:2.8vw;background:#fffaf4f5;color:var(--primary);border:var(--line);border-radius:11px;padding:0 15px;font-size:14px}
 #workshop{top:2.6vh}
 .botHeat #workshop{top:calc(2.6vh + 44px)}
-.raceNav{display:flex;align-items:center;gap:14px;padding:0 40px 12px 0;margin-bottom:12px;border-bottom:var(--line);font-size:13px;color:var(--muted)}
+dialog:has(.raceNav:not([hidden])){scroll-padding-top:72px}
+dialog:has(.raceNav:not([hidden])) #close{z-index:3}
+.gamepad .raceNav button::after{content:" · View";font-size:12px}
+.raceNav{position:sticky;top:0;z-index:2;background:var(--paper);box-shadow:0 -8px 0 var(--paper);display:flex;align-items:center;gap:14px;padding:0 40px 12px 0;margin-bottom:12px;border-bottom:var(--line);font-size:13px;color:var(--muted)}
 .raceNav button{flex:none;color:var(--red);background:var(--tile);border:var(--line);height:36px;font-size:14px}
 .raceNav button:hover{background:var(--wash);border-color:var(--red)}
 #cup svg,#workshop svg{width:20px;color:#955111}
@@ -1152,3 +1155,12 @@ body:not(.driving) #lapDelta{display:none}
  }
  .atDesk:has(#modal[open] #settings:not([hidden]) #stationPage[hidden]) #homeInspect{display:none}
 }
+
+#barBench{margin:16px 0 10px}
+#barAngles{display:flex;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
+#barAngles button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 6px;font-size:13px;border:0}
+#barAngles button:hover{background:var(--hover)}
+#barAngles button[aria-pressed=true]{background:var(--red);color:white}
+#barTiming{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:12px 1px;border-bottom:var(--line)}
+#barTiming small{display:block;font:600 12px Manrope;letter-spacing:0;text-transform:none;color:var(--muted);margin-top:3px}
+#barTiming b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--good)}

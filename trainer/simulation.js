@@ -1,4 +1,5 @@
 import {newMechanics,runGear,contactResistance,meshEfficiency,binding} from './mechanics.js';
+import {barResponse} from './torsion.js';
 import {intact} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
@@ -161,7 +162,7 @@ export class Session{
   // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
   // A stiffer Cheetah crossbar transfers the transient load faster,
   // both entering and leaving the bend. Steady traction stays unchanged.
-  const rate=(Math.abs(load)>Math.abs(this.slide)?25:38)*(this.car.kit?.bar?.response??1);
+  const rate=(Math.abs(load)>Math.abs(this.slide)?25:38)*barResponse(this.car.kit,this.guideLoad);
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
   this.drift=rearSlip(this,drive,dt,this.gripFactor);
   // A brief peak can settle before the guide pulls out. Sustained

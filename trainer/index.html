@@ -312,6 +312,12 @@
  <div id="fitPace" hidden><span>Конец прямой <small></small></span><b></b></div>
  <div id="frameCards"></div>
  <div id="tuneFields" class="pairFields"></div>
+ <section id="barBench" hidden aria-label="Торсионы">
+  <div id="barAngles" role="group" aria-label="Крупный план">
+   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button>
+  </div>
+  <div id="barTiming"><span>Отклик рамы <small>Расчёт до 90 % нагрузки</small></span><b id="barResponse"></b></div>
+ </section>
  <div id="kitDescription"></div>
  <section id="wheelLathe" hidden aria-label="Проточка задних шин">
   <div id="wheelSpec"></div>
@@ -519,7 +525,7 @@
 <div class="buttons"><button id="padZero">Ноль</button><button id="padPeak">Максимум</button><progress id="padGas" value="0" max="1"></progress><output id="padPct">0%</output></div>
 <p id="padNote"></p><div id="picoStatus" hidden><b>Slotcar Pico</b><p id="picoValues"></p><small>Регуляторы пульта действуют вместо экранных настроек скорости, чока и тормоза.</small></div>
 <label><input id="padMenus" type="checkbox">Управлять меню с геймпада</label>
-<p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. До старта LB открывает трассы, RB — дорожки, View — пульт.</p>
+<p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. На тренировке View открывает выбор дорожки. В таблице гонки View выделяет «Главное меню», A подтверждает выход.</p>
 <p class="note">В осмотре правый стик вращает модель, LT и RT меняют масштаб. LB / RB — класс, нажатие стиков — шасси и вид сзади. View запускает проезд. Раскладка Xbox, для нестандартных устройств кнопки могут отличаться.</p></div>
 <h3>Адаптер USB · VSC</h3>
 <p>VSC принимает управление после записи ноля и максимума при наличии сигнала. К USB подключайте только адаптер или цифровой пульт.</p>

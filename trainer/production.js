@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {barStock,jFrames,panThickness} from './torsion.js';
 import {pivotMM,production32Scale} from './drive.js';
 
 // Slot Racing Shop: JK C26C / C26P, C95C, C25C / C25P, C1C / C1P,
@@ -13,7 +14,7 @@ const mirror=path=>path.map(([x,z])=>[x,-z]);
 const both=path=>[...path,...mirror(path).reverse()];
 const mounts={
  c1:[-29,26],c5:[-29,26],parma:[-30,-6,26],c25:[-31,29],
- c26:[-32,29],c95:[-32,29],champion:[-22,18]
+ c26:[-32,29],c26t:[-32,29],c95:[-32,29],champion:[-22,18]
 };
 export const productionMounts=(id,frame)=>({
  xs:mounts[frame]??mounts[id==='prod32'?'c1':'c26'],edge:40.4,y:id==='prod32'?3.54:3.08
@@ -92,7 +93,9 @@ export function productionCuts(id,design){
    [37,39.1],[54.5,39.1],[54.2,36.4],[48,35],[34,33],[1.3,33],[1.3,31.9],
    [45.9,19.1],[41.3,9.3],[-9,30.1],[-9,28],[7.12,14.18],[7.89,13.43],
    [8.36,12.59],[8.55,11.58]];
-  plate(both(pan),[],'titanium');
+  // The bevel adds 0.075 mm to each face. Retain the floor datum
+  // when swapping the one-piece side pan for the thicker C26PT.
+  plate(both(pan),[],'titanium',base,panThickness(design)-.15);
   plans.at(-1).bend={start:8.45,end:12.95,front:false};
  }else{
   // C1 has independent pans. C5 and X25 have the narrow swept yoke
@@ -119,9 +122,9 @@ export function productionCuts(id,design){
  return plans;
 }
 
-export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,torsion=1.2}){
+export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
  const small=id==='prod32',parma=design==='parma',champion=design==='champion';
- const aeolos=design==='c26'||design==='c95',bl=design==='c95';
+ const aeolos=jFrames.includes(design),bl=design==='c95';
  const stock=parma?brass:steel,pan=parma?brass:champion?steel:titanium;
  const metals={steel,brass,titanium};
  for(const p of productionCuts(id,design)){
@@ -142,10 +145,30 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   upright(m,x,z,outline,[circle(0,centre,r)]);
   add(m,rod(.45,width).rotateY(Math.PI/2),x,1.77,z);
  }
- function wire(path,r,h=3.01){
-  const points=path.map(([x,z])=>new T.Vector3(x,h,z));
-  const curve=new T.CatmullRomCurve3(points);
-  add(spring,new T.TubeGeometry(curve,path.length*6,r,10),0,0,0);
+ function jWire(x,side,z,diameter){
+  // Both ends of the wire are cut flat. A line through the actual
+  // punched eyes keeps even the largest wire clear of the brackets.
+  const at=(dx,dz)=>new T.Vector3(x+dx,3.01,side*(z+dz));
+  const run=new T.CurvePath();
+  let point=at(0,-2*z-4.8);
+  const line=(u,v)=>{
+   const end=at(u,v);run.add(new T.LineCurve3(point,end));point=end;
+  };
+  const bend=(u,v,a,b)=>{
+   const end=at(a,b);run.add(new T.QuadraticBezierCurve3(point,at(u,v),end));point=end;
+  };
+  line(0,1.36);bend(0,2.95,-1.7,2.6);
+  line(-9.45,.82);bend(-11.8,.4,-11.8,2.42);bend(-11.8,3.9,-9.6,4.52);
+  line(.25,7.16);bend(4.64,8.05,4.64,3.38);
+  line(4.64,-.25);bend(4.64,-2.36,2.74,-2.36);line(1.48,-2.36);
+  const r=diameter/2;
+  add(spring,new T.TubeGeometry(run,180,r,16),0,0,0);
+  for(const t of [0,1]){
+   const p=run.getPoint(t),axis=run.getTangent(t).multiplyScalar(t?1:-1);
+   const end=new T.CircleGeometry(r,16).applyQuaternion(new T.Quaternion()
+    .setFromUnitVectors(new T.Vector3(0,0,1),axis));
+   add(spring,end,p.x,p.y,p.z);
+  }
  }
  if(!parma&&!champion){
   // The slot belongs to the guide-side upstand, not the flat yoke.
@@ -155,13 +178,10 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   add(steel,keeper.rotateX(-Math.PI/2).rotateY(-Math.PI/2),aeolos?41.12:42.48,0,0);
   add(steel,rod(.43,9),aeolos?41.62:42.98,1.69,0);
  }
- // Front and rear J torsion bars on C95 are 1 and 1.2 mm respectively.
- // Leave a straight section through each pair of punched brackets.
+ // C95 overhead reference. Hooks occupy opposite sides of the pan.
  if(aeolos){
-  wire([[43,-27],[43,22],[43,25],[42.2,26.8],[40,27.5],[32,24.8],[31,23],
-   [32.1,21.6],[38.8,20.6],[40.6,21.7],[40.8,23.2]],.5);
-  wire([[-21,27],[-21,-22],[-21,-24],[-22.4,-26.2],[-24.7,-26.4],[-33,-24.4],
-   [-33.7,-22.6],[-32,-21.5],[-25,-21.3],[-24,-22.5]],bl?.6:.5);
+  jWire(43,1,20.8,frontBar);
+  jWire(-21,-1,22,rearBar);
  }else if(champion){
   box(steel,-14.2,2.1,0,3.8,.66,6);
   add(brass,new T.CylinderGeometry(.76,.76,3.24,16),-14.2,2.46,0);
@@ -174,10 +194,10 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   upright(brass,-38.9,13.23,[[-7.4,1.37],[7.4,1.37],[7.4,13.2],[5.6,15.2],[-5.6,15.2],[-7.4,13.2]],
    [rect(-5.4,4.4,5.4,6.1),[[-5,9.3],[-3.9,7.8],[3.9,7.8],[5.1,9.3],[5.1,11.8],[4,13.45],[-4,13.45],[-5,11.8]]]);
  }else{
-  const radius=small?torsion/(2*production32Scale):.56;
+  const radius=torsion/(2*(small?production32Scale:1));
   const loop=Math.max(1.04,radius+.34);
-  add(spring,rod(radius,76),-19,3.13,0);
-  for(const s of [-1,1]){
+  add(spring,rod(radius,small?76:77.2),-19,3.13,0);
+  if(small)for(const s of [-1,1]){
    const turns=Array.from({length:43},(_,i)=>{
     const a=6*Math.PI*i/42;
     return new T.Vector3(-19+loop*Math.sin(a),3.13+loop*Math.cos(a),s*(17.5+i*.071));
@@ -224,9 +244,10 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
    box(steel,54.8,2,37.23*s,3.33,.75,3.21);
    add(steel,rod(.57,3.3),53.54,2.47,37.23*s);
    if(aeolos){
-    for(const [x,a] of [[43,8],[43,15],[-21,16],[-21,22]])tab(a===8||a===16?steel:pan,x,a*s,4.6,3.01,.86);
+    for(const [x,a] of [[43,8],[43,15],[43,20.8],[-21,16],[-21,22]])tab(a===8||a===16?steel:pan,x,a*s,4.6,3.01,.86);
    }else{
     tab(pan,42,35.6*s,9.2,6.7,1.34);
+    if(design==='c25')tab(pan,-19,37.25*s,5.6,3.13,.91);
     for(const a of [15.8,22.4])tab(a<17?steel:pan,-19,a*s,4.52,3.13,.91);
 
     if(small)add(steel,rod(.77,14).rotateY(Math.PI/2),-6,2.16,s*7.9);

@@ -48,6 +48,8 @@ async function test(){
    await js("click('botBar')");
    await until("visible('raceHome')");
   }
+  await js("el('modal').scrollTop=el('modal').scrollHeight");
+  assert.ok(await js("el('raceHome').getBoundingClientRect().top>=el('modal').getBoundingClientRect().top"));
   await js("click('raceHome')");
   await until(home);
   if(menu!=='bots'){
@@ -58,6 +60,29 @@ async function test(){
   }
   console.log(menu,'→ menu OK');
  }
+ // Supply one standard pad to the same polling loop used in a real race.
+ win.focus();page.focus();
+ await js(`window.padKeys=[];
+  window.testPad={id:'Menu test',connected:true,index:0,mapping:'standard',
+   axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};
+  navigator.getGamepads=()=>{
+   const down=padKeys.shift();
+   testPad.buttons.forEach((b,i)=>b.value=+(i===down));
+   return [testPad];
+  };
+  click('bots');click('botGo')`);
+ await until("document.hasFocus()&&visible('botBar')&&el('noPad').hidden&&el('padMenus').checked");
+ const press=async key=>{
+  await js('padKeys.push('+key+',-1)');
+  await until('!padKeys.length');
+ };
+ await press(9); // Menu
+ await until("el('modal').open&&visible('raceHome')");
+ await press(8); // View must select, never quit.
+ await until("el('modal').open&&document.activeElement===el('raceHome')&&el('raceHome').classList.contains('padFocus')");
+ await press(0);
+ await until(home);
+ console.log('Menu → View → A OK');
 }
 app.whenReady().then(test).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});
 setTimeout(()=>app.exit(2),420000);

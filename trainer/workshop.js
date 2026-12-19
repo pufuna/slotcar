@@ -1,3 +1,4 @@
+import {barLabel,barResponse} from './torsion.js';
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
 import {frameList,frameDrive,bellLabel,windingLabel,usesFalcon} from './equipment.js';
@@ -22,7 +23,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('tuneTitle').textContent=(locked?'Карьера · ':temporary?'На этот заезд · ':'')+game.car.name;
  const damage={...game.damage};
  $('kitRepair').hidden=temporary;
- $('fitReset').onclick=()=>pits.fit(profile,pages[active],variants,damage,true);
+ let partView='ride';
+ const task=()=>active===1?partView:pages[active];
+ $('fitReset').onclick=()=>pits.fit(profile,task(),variants,damage,true);
  const service=$('tuneService');
  function repairs(){
   service.replaceChildren();
@@ -68,7 +71,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
  }
  const draft={...setup};
- const ride=['flex','torsion','clearance','position','ballast'];
+ const ride=['flex','torsion','frontBar','rearBar','clearance','position','ballast'];
  const wheel=['compound','rim','clearance','treatment'];
  $('airSpeed').value=36;
  $('airSpeed').oninput=()=>windTunnel(profile,defaults);
@@ -98,7 +101,23 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('kitDescription').hidden=![0,1,GEAR].includes(active);
   $('tunePanel').querySelector('.tuneNote').hidden=temporary||!changed;
   if(!temporary)hint.textContent=changed?'Применение настроек начнёт тренировку заново':hint.textContent;
-  pits.fit(profile,pages[active],variants,damage);
+  const showBars=active===1&&!!(kit.jBars||kit.bar);
+  $('barBench').hidden=!showBars;
+  if(showBars){
+   for(const b of $('barAngles').children){
+    const part=b.dataset.part;
+    b.hidden=part!=='ride'&&s[part]==null;
+    b.setAttribute('aria-pressed',partView===part);
+    b.onclick=()=>{partView=part;draw()};
+   }
+   const time=1000*Math.log(10)/(25*barResponse(kit,guideShare));
+   $('barResponse').textContent=fmt(time,1)+' мс';
+   if(partView!=='ride'){
+    const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
+    $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
+   }
+  }
+  pits.fit(profile,task(),variants,damage);
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===WHEELS)lathe(profile);
   if(active===AERO)windTunnel(profile,defaults);
@@ -125,7 +144,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    kit.can?.group===12?'Группа 12. Koford 468-BOX-'+s.timing+', Ø '+fmt(kit.can.diameter,2)+' мм, пакет '+fmt(kit.can.stack,2)+' мм. Два цельных ферритовых магнита.':
    kit.can?.group===16?'Группа 16. Штатный якорь S16D и обмотка в сборе. Угол установлен заводом.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
-  $('kitDescription').textContent=active===1?(kit.bar?
+  const pairBars=kit.jBars;
+  $('kitDescription').textContent=active===1?(pairBars?
+   'C26J · Относительная жёсткость спереди '+fmt(pairBars.front.stiffness,2)+'×, сзади '+fmt(pairBars.rear.stiffness,2)+'×. '+
+   (s.frame==='c26t'?'Реконструкция C26T по боковинам C26PT толщиной 1,016 мм. Масса расчётная.':
+    'За единицу принята штатная пара 1,0 и 1,2 мм. На торможении сильнее влияет передний торсион, под газом — задний.'):
+   kit.bar?
    'Жёсткость торсиона относительно Ø 1,2 мм — '+fmt(kit.bar.stiffness,2)+'×. Чем толще торсион, тем быстрее рама реагирует на вход в поворот и разгрузку.':
    'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.'):
    kit.frame+' · '+kit.name+'. '+desc;
@@ -169,10 +193,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(!visible)continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
-   const values=['clearance','segments','timing','measuredKv'].includes(key)?[...list].sort((a,b)=>a-b):list;
+   const values=['clearance','segments','timing','measuredKv','frontBar','rearBar','torsion'].includes(key)?[...list].sort((a,b)=>a-b):list;
    values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
+    if(['frontBar','rearBar','torsion'].includes(key))partView=key;
     if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
@@ -211,7 +236,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('kitClear').onclick=()=>{saved=null;draw()};
  $('kitCold').onclick=()=>{warm=false;draw()};
  $('kitHot').onclick=()=>{warm=true;draw()};
- tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate();$('fitScroll').scrollTop=0});
+ tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;partView='ride';populate();$('fitScroll').scrollTop=0});
  $('tuneStock').onclick=()=>{
   for(const k of Object.keys(draft))delete draft[k];
   Object.assign(draft,defaults.setup,{frame:profile.setup.frame,drive:profile.setup.drive});
@@ -229,7 +254,7 @@ function compare(stock,profile,course,warm,pinned){
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
  $('kitReference').textContent=pinned?'А · своя':'А · базовая';
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',kit.bar?'торсион '+fmt(s.torsion)+' мм':'',
+  kit.armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
