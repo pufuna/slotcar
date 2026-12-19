@@ -1,3 +1,4 @@
+import {technicalChecks} from './technical.js';
 import {raceProfile} from './classes.js';
 import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {wheelChoices,wheelKit} from './wheel-kit.js';
@@ -8,9 +9,9 @@ const mass={es24:67,es32:54,prod24:92,prod32:68,f132:57};
 export function choices(id,values={}){
  const {pinion:p,spur:s}=drives[id];
  return {
-  pinion:['Трибка',[p,p-1,p+1]],spur:['Ведомая шестерня',[s,s-2,s-1,s+1,s+2]],
+  pinion:['Трибка',[p,p-1,p+1]],spur:['Ведомая шестерня',[s,s-2,s-1,s+1,s+2,...(id==='prod32'?[35,36]:[])]],
   ...hardwareChoices(id,values),
-  ...(values?.drive==='bldc'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
+  ...(values?.drive==='bldc'||id==='prod24'&&values?.can==='ps16'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),
   ballast:['Балласт, г',[0,2,4,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']]
@@ -35,6 +36,8 @@ export function tunedProfile(id,tyres,values={}){
  const wheels=wheelKit(id,setup);
  const d=drives[id],ratio=spur/pinion,q=ratio/d.ratio*wheels.ratio;
  const kit=equipment(id,setup,{...base,hzPerMetre:d.hzPerMetre});
+ kit.checks=technicalChecks(id,setup,kit,wheels);
+ kit.issues=kit.checks.flatMap(row=>row.issue?[row.issue]:[]);
  const weight=mass[id]+ballast+kit.grams+wheels.grams,light=mass[id]/weight;
  const effective=mass[id]/(weight+wheels.inertia);
  const torque=motor==='torque'?1.09:motor==='rpm'?.93:1;
@@ -51,7 +54,7 @@ export function tunedProfile(id,tyres,values={}){
   power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*1.04*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28),
-  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95:0))/weight,
+  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95:0)-.28*(kit.can?.grams??0))/weight,
   releaseLimit:(base.releaseLimit??.006)*(flex==='soft'?.90:flex==='hard'?1.12:1)};
  if(base.topEnd)out.topEnd={...base.topEnd,power:base.topEnd.power*a,emf:base.topEnd.emf*b};
  return out;

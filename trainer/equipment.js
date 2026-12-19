@@ -4,7 +4,7 @@ const frames={
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99],['h16','Horky 2016',1,1.005]],
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02]],
- prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006]],
+ prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006],['champion','Champion Turbo Flex · 420',3,1.014]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
 export const frameList=id=>frames[id];
@@ -46,7 +46,21 @@ export function rotorSpec(id,key){
  const [,name,diameter,length]=list.find(r=>r[0]===key)??list[0];
  return {name,diameter:25.4*diameter,stack:25.4*length};
 }
-const angles={es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:[42,38,45],f132:[28,24,26]};
+// Group 12: the shops list the .518" Koford 468-BOX in eight timings.
+// The 8.89 mm stack is the rule minimum, not a measured motor.
+// Group 16: keep the complete SpeedFX separate from adjustable X-12 arms.
+const cans=[
+ ['o','Cahoza X-12 O · 230',0,1],['u','Cahoza X-12 U · 231',-1,1.09],
+ ['ul','Cahoza X-12 UL · 232',-1.6,1.16],['ps16','ProSlot SpeedFX S16D · 2001',4,.88]
+];
+export function productionMotor(can){
+ const [code,name,grams,cooling]=cans.find(x=>x[0]===can)??cans[0];
+ const group=code==='ps16'?16:12;
+ return {code,name,grams,cooling,group,
+  // The S16D dimensions are approximate and for visualisation only.
+  diameter:group===12?.518*25.4:13,stack:group===12?8.89:10.4};
+}
+const angles={es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:[42,38,45,40,44,46,47,48],f132:[28,24,26]};
 export function hardwareChoices(id,values={}){
  const list=frames[id],motors=bldc[id];
  const select=(title,rows)=>[title,rows.map(r=>r[0]),rows.map(r=>r[1])];
@@ -60,7 +74,8 @@ export function hardwareChoices(id,values={}){
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
   if(id.startsWith('es'))out.segments=['Сегменты магнитов',[6,4,8,10,24,12,16,2]];
-  if(angles[id])out.timing=['Опережение коллектора',angles[id],angles[id].map(v=>v+'°')];
+  if(id==='prod24')out.can=select('Мотор',cans);
+  if(angles[id]&&(id!=='prod24'||values?.can!=='ps16'))out.timing=['Опережение коллектора',angles[id],angles[id].map(v=>v+'°')];
   if(id==='prod32')out.arm=['Ротор',['m3','ps'],['JK M3A','ProSlot PS-4016 · RUS']];
  }
  return out;
@@ -73,7 +88,8 @@ export function equipment(id,s,base){
  const lead=s.timing==null?0:s.timing-angles[id][0];
  // A segmented two-pole brushed field is NOT a multipole rotating bell.
  const field=s.segments?Math.log2(segments/6):0;
- const winding=s.arm==='ps'?1.025:1;
+ const can=id==='prod24'&&!brushless?productionMotor(s.can):null;
+ const winding=can?.group===16?.83:s.arm==='ps'?1.025:1;
  // Relative flux. The same field couples torque and back EMF. A
  // tighter radial gap also reduces the current for a given load.
  const armature=brushless?null:rotorSpec(id,s.rotor);
@@ -87,17 +103,11 @@ export function equipment(id,s,base){
  const referenceRpm=60*base.hzPerMetre*rated.power/rated.emf;
  const rpm=brushless?kv*12*.81/referenceRpm:speed;
  const torque=brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
- const issues=[];
- if(s.clearance<.8)issues.push('Клиренс перед серией от 0,8 мм (§ 4.2.12).');
- if(id==='prod32'&&s.pinion<8)issues.push('Production-32 допускает трибку с 8 зубьями и более (§ 4.3.9).');
- if(id==='prod32'&&brushless)issues.push('Для Production-32 нужен JK Hawk (§ 4.3.6).');
- if(id==='prod24'&&brushless&&s.unit!=='ru9')issues.push(s.unit==='p9'?
-  'Для Parma 1105 не подтверждены 9 витков и 12 магнитов (§ 4.4.6.2).':'Вариант Б требует вал от 2 мм, 9 витков и 12 магнитов (§ 4.4.6.2).');
- return {frame,grams:grams+(brushless?-3:0),stability,brushless,kv,poles,segments,
+ return {frame,can,grams:grams+(brushless?-3:(can?.grams??0)),stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,inertiaRatio:stack*diameter**4,flux,brakeScale:brushless?s.escBrake/100:1,
-  name:brushless?name:brushedName[id],issues,torque,rpm,
+  name:brushless?name:can?.name??brushedName[id],torque,rpm,
   ramp:brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0,
   noLoad:brushless?kv*12:referenceRpm*rpm};
 }

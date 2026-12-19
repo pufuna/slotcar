@@ -792,3 +792,17 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #tunePanel .wheelView{margin:0}
  #kitTabs{margin-block:6px}
 }
+
+#kitTabs button{padding-inline:7px}
+#kitSheet h3{font-size:15px;margin:17px 0 9px}
+#kitSheet table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#kitSheet :is(th,td){padding:9px 5px;text-align:right;border-bottom:var(--line)}
+#kitSheet th,#kitSheet td:last-child{color:#a6b0c1;font-weight:500}
+#kitSheet :is(th,td):first-child{text-align:left}
+#kitSheet td:nth-child(2){font-weight:700;color:#77ead2}
+#kitSheet .violation td{background:#562c22;color:#ffd184}
+#kitSheet .violation td:first-child::before{content:'×  ';font-weight:bold}
+#kitSheet p{color:#a6b0c1;font-size:12px;line-height:1.55}
+#tunePanel:has(#kitSheet:not([hidden])) :is(#tuneStats,#tuneDelta){display:none}
+@media(max-height:760px){#kitSheet :is(th,td){padding:5px}}
+@media(max-width:600px){#kitTabs{flex-wrap:wrap}#kitSheet table{font-size:12px}}

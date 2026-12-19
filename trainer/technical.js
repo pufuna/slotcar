@@ -1,0 +1,47 @@
+import {guideArm} from './drive.js';
+import {bellSpec} from './equipment.js';
+import {setback} from './rubber.js';
+
+// The parts desk and the admission gate consume the same rows. Only check
+// characteristics represented in the simulation. No certification of real
+// parts or of a particular event's supplementary rules is implied.
+const clause={prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
+const lengths={prod24:120,f132:110,es32:105,es24:125};
+const mm=n=>Number(n.toFixed(2)).toString().replace('.',',')+' мм';
+export function technicalChecks(id,s,kit,wheels){
+ const rows=[],rule=clause[id];
+ function check(label,value,limit,section,ok,message){
+  rows.push({label,value,limit,section,issue:ok?null:(message??label+' — '+limit)+' (§ '+section+').'});
+ }
+ const min=(label,value,bound,section=rule)=>check(label,mm(value),'≥ '+mm(bound),section,value>=bound-1e-8);
+ const max=(label,value,bound,section=rule)=>check(label,mm(value),'≤ '+mm(bound),section,value<=bound+1e-8);
+ min('Клиренс перед серией',s.clearance,.8,'4.2.12');
+ max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
+ if(lengths[id])max('От флага до оси',(guideArm(id)+setback[id])*1000,lengths[id]);
+ if(id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
+ if(id.startsWith('prod')){
+  min('Диаметр задней оси',wheels.axle,2.36);
+  min('От верха оси до низа рамы',wheels.radius-s.clearance+wheels.axle/2,8.6);
+ }
+ if(id==='prod32'){
+  check('Трибка',s.pinion+' зуб.','≥ 8 зуб.','4.3.9',s.pinion>=8,'Production-32 допускает трибку с 8 зубьями и более');
+  check('Мотор',kit.brushless?'Бесколлекторный':'JK Hawk','JK Hawk','4.3.6',!kit.brushless,'Для Production-32 нужен JK Hawk');
+ }
+ if(id==='prod24'){
+  if(kit.brushless){
+   const b=bellSpec(s.unit);
+   const ok=s.unit==='ru9'&&b.turns===9&&kit.poles===12&&b.shaft>=2;
+   check('Вариант Б',s.unit==='ru9'?'9 витков · 12 магн.':kit.kv+' Kv','9 витков · 12 магн.','4.4.6.2',ok,s.unit==='p9'?
+    'Для Parma 1105 не подтверждены 9 витков и 12 магнитов':'Вариант Б требует вал от 2 мм, 9 витков и 12 магнитов');
+   if(ok)min('Диаметр вала',b.shaft,2,'4.4.6.2');
+  }else{
+   const section='4.4.6.1',can=kit.can;
+   check('Вариант А','Группа '+can.group,'12 или 16',section,[12,16].includes(can.group));
+   if(can.group===12){
+    max('Диаметр якоря',can.diameter,13.2,section);
+    min('Пакет железа',can.stack,8.89,section);
+   }
+  }
+ }
+ return rows;
+}

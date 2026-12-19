@@ -683,7 +683,7 @@ test('Open motor ports expose a rotating armature and the five chassis have dist
  }finally{delete globalThis.document}
 });
 
-test('Production 1:32 envelope is 75% of 1:24, with the original 15.4 mm tyre',()=>{
+test('Production 1:32 envelope is 75% of 1:24, with a 16.5 mm tyre for §4.3.2',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
@@ -696,7 +696,7 @@ test('Production 1:32 envelope is 75% of 1:24, with the original 15.4 mm tyre',(
    }
    if(id==='prod32'){
     const tyreDiameter=car.getObjectByName('rear-wheels').userData.radius*2000;
-    assert.ok(Math.abs(tyreDiameter-15.4)<.001);
+    assert.ok(Math.abs(tyreDiameter-16.5)<.001);
     assert.equal(classes.find(c=>c.id===id).scale,24/32);
    }
    return bounds.getSize(new Vector3()).multiplyScalar(1000);
@@ -1078,7 +1078,7 @@ test('Inspection and race shells have closed front lips and broad Production bon
     if(id!=='f132'){
      const p=skin.geometry.attributes.position;
      let front=0;
-     for(let i=0;i<p.count;i++)if(p.getX(i)>83.99){
+     for(let i=0;i<p.count;i++)if(p.getX(i)>(id==='es24'?82.325:83.99)){
       front++;
       assert.ok(p.getY(i)<1.7,id+' front edge is lifted');
      }
@@ -1723,7 +1723,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-28-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-29-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1743,7 +1743,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-28',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-29',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2727,7 +2727,7 @@ test('Production-32 meshes keep 0.4 mm module, tyre gap and rule 4.3.9 for all p
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
-  for(const pinion of [7,8,9])for(const spur of [30,31,32,33,34]){
+  for(const pinion of [7,8,9])for(const spur of [30,31,32,33,34,35,36]){
    const p=tunedProfile('prod32','black',{pinion,spur});
    const label=pinion+'/'+spur;
    assert.equal(p.kit.issues.length,pinion<8?1:0);
@@ -2755,7 +2755,7 @@ test('Production-32 meshes keep 0.4 mm module, tyre gap and rule 4.3.9 for all p
    }
    assert.ok(Math.abs(1000*lowest-state.gearGap)<.04,label);
    state.advance(3600);
-   assert.equal(state.rub>0,spur===33||spur===34);
+   assert.equal(state.rub>0,spur===36);
   }
  }finally{delete globalThis.document}
 });
@@ -3100,7 +3100,7 @@ test('ESC brake is independent of launch, throttle brake and motor selection, in
   assert.deepEqual(run(500),c);
  }
 });
-test('Protocol 28 preserves the chosen frame, motor and settings across every class',()=>{
+test('Protocol 29 preserves the chosen frame, motor and settings across every class',()=>{
  for(const {id} of classes){
   const opts={model:id,format:'club',limit:'any'};
   for(const [frame] of frameList(id)){
@@ -3204,7 +3204,7 @@ test('Quick race and cup presets preserve personal equipment or share only the m
    const other=new Set();
    for(let i=0;i<7;i++){
     const bot=opponent(player,i,'motor');
-    for(const k of ['drive','arm','timing','airGap','rotor','segments','motor','unit','esc','escBrake']){
+    for(const k of ['drive','can','arm','timing','airGap','rotor','segments','motor','unit','esc','escBrake']){
      assert.equal(bot.setup[k],player.setup[k],id+' '+k);
     }
     assert.equal(bot.tyres,player.tyres);
@@ -3490,4 +3490,118 @@ test('9,000 approaches to a stranded car across all lanes, five venues and five 
   }
  }
  assert.equal(count,9000);
+});
+
+test('SC29 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+ const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
+ for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
+  for(const timing of [38,40,42,44,45,46,47,48]){
+   const p=tunedProfile('prod24',null,{frame,can,timing,motor:'torque'});
+   assert.equal(p.setup.can,can);
+   const packet=packCar(p,'mint');
+   assert.deepEqual(readCar(opts,packet).profile,p);
+   assert.deepEqual(p.kit.issues,[]);
+   assert.equal(p.kit.can.group,can==='ps16'?16:12);
+   if(can==='ps16'){
+    assert.equal(p.setup.timing,undefined);assert.equal(p.setup.motor,undefined);
+    assert.throws(()=>readCar(opts,[...packet,0]));
+   }else assert.equal(p.setup.timing,timing);
+   keys.add(p.setupKey);
+   assert.equal(opponent(p,1,'motor',true).setup.can,can);
+  }
+ }
+ assert.equal(keys.size,75);
+ const build=can=>tunedProfile('prod24',null,{can});
+ const x=build('o'),light=build('ul'),d=build('ps16');
+ assert.ok(light.weight<x.weight&&x.weight<d.weight);
+ assert.ok(d.kit.noLoad<x.kit.noLoad);
+ const temp=car=>{
+  const s=new Session(4,car);
+  for(let i=0;i<60/dt;i++)s.thermal(.75);
+  return s.motorTemp;
+ };
+ assert.ok(temp(light)<temp(x)&&temp(x)<temp(d));
+ const bl=tunedProfile('prod24',null,{drive:'bldc',can:'ps16'});
+ assert.ok(!bl.kit.can&&!('can' in bl.setup));
+});
+test('Production-24 group 12 rotor has clearance between two single-piece magnets and the can clears the axle',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const can of ['o','u','ul','ps16'])for(const pinion of [8,9,10]){
+   const p=tunedProfile('prod24',null,{frame:'champion',can,pinion,spur:pinion===8?37:33});
+   const car=buildModel('prod24','mint',false,'black',false,p.setup);
+   car.updateMatrixWorld(true);
+   const shaft=car.getObjectByName('motor-assembly'),axle=car.getObjectByName('rear-axle').position;
+   const magnets=shaft.children.filter(m=>m.name==='ferrite');
+   assert.equal(magnets.length,2);
+   const iron=shaft.getObjectByName('poles').geometry;
+   iron.computeBoundingBox();
+   assert.ok(Math.abs(iron.boundingBox.max.z-iron.boundingBox.min.z-p.kit.can.stack)<.002);
+   let radius=0,gap=Infinity;
+   const measure=(mesh,fn)=>{
+    const a=mesh.attributes.position;
+    for(let i=0;i<a.count;i++)fn(Math.hypot(a.getX(i),a.getY(i)));
+   };
+   measure(iron,r=>radius=Math.max(radius,r));
+   assert.ok(Math.abs(radius*2-p.kit.can.diameter)<.01);
+   for(const m of magnets)measure(m.geometry,r=>gap=Math.min(gap,r-radius));
+   assert.ok(gap>.14&&gap<.22);
+   const caseBox=new Box3();
+   for(const m of shaft.children.filter(m=>m.name==='can-cheek'))caseBox.expandByObject(m,true);
+   assert.ok(caseBox.min.x*1000-axle.x>p.wheels.axle/2);
+   assert.ok(caseBox.min.y*1000>.8);
+   for(let j=0;j<20;j++){
+    car.setWheelTravel(.003*j);car.updateMatrixWorld(true);
+    const edge=new Box3().setFromObject(car.getObjectByName('drive-pinion'),true).min.z;
+    assert.ok(1000*edge+p.wheels.edge-p.wheels.rim.width>.05,can+' '+pinion);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+test('The inspection sheet and the Russian race gate agree, including the Production axle datum',()=>{
+ for(const {id} of classes)for(const drive of ['dc','bldc'])for(const clearance of [.55,.8,1.35]){
+  const p=tunedProfile(id,null,{drive,clearance});
+  const bad=p.kit.checks.filter(row=>row.issue);
+  assert.equal(!!bad.find(row=>row.section==='4.2.12'),clearance<.8);
+  assert.deepEqual(bad.map(row=>row.issue),p.kit.issues);
+  const check=()=>readCar({model:id,format:'ru',limit:'any'},packCar(p,liveryFor(id).id));
+  if(bad.length)assert.throws(check);else assert.deepEqual(check().profile,p);
+  if(id.startsWith('prod'))assert.ok(p.wheels.radius+p.wheels.axle/2-clearance>=8.6);
+ }
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,max] of [['prod32',160],['prod24',178],['es24',165],['es32',142]]){
+   const car=buildModel(id);
+   car.updateMatrixWorld(true);
+   const body=new Box3().setFromObject(car.getObjectByName('rear-ride-height'),true);
+   assert.ok((body.max.x-body.min.x)*1000<=max,id+' length');
+  }
+ }finally{delete globalThis.document}
+});
+test('Lane spots follow all 40 slots without repainting the mould or persisting in the desk model',()=>{
+ let numeral;
+ const ctx=new Proxy({fillText:value=>{numeral=value}},{get:(target,key)=>target[key]??(()=>ctx)});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id,'mint',false,null,true,undefined,{number:1,color:colors[0]});
+   const surface=car.getObjectByName(id+'-lexan').material,paint=surface.map.version;
+   const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <opaque_fragment>'};
+   surface.onBeforeCompile(shader);
+   assert.ok(shader.fragmentShader.includes('lanePrint'));
+   const stamp=shader.uniforms.laneInk.value;
+   for(const v of venues)for(let i=0;i<8;i++){
+    const n=laneNumber(i,v.id);
+    car.setLane(n,laneColor(i,v.id));
+    assert.equal(numeral,String(n));assert.equal(car.userData.laneColor,colors[n-1]);
+    const old=stamp.version;car.setLane(n,colors[n-1]);assert.equal(stamp.version,old);
+   }
+   assert.equal(surface.map.version,paint);
+   let recycled=false;stamp.addEventListener('dispose',()=>recycled=true);surface.dispose();
+   assert.ok(recycled);
+   assert.equal(buildModel(id,'mint').setLane,undefined);
+  }
+ }finally{delete globalThis.document}
 });

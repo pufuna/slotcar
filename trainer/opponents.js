@@ -10,7 +10,7 @@ import {drives} from './drive.js';
 export const abilities=['Начинающий','Любитель','Клубный','Спортсмен','Эксперт'];
 export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',stock:'Заводская'};
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим'];
-const motorFields=['drive','arm','rotor','airGap','motor','timing','segments','unit','esc','escBrake'];
+const motorFields=['drive','can','arm','rotor','airGap','motor','timing','segments','unit','esc','escBrake'];
 export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
 // Each driver rehearses on a private surface using only trigger inputs.
 // Cache a result by the actual course object so deleting and redrawing a
@@ -69,6 +69,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  }else{
   spec.airGap=[.15,.2,.25][index%3];spec.segments=[8,6,10,16][index%4];
   spec.motor=['stock','rpm','torque'][index%3];
+  if(id==='prod24')spec.can=['o','ul','u','ps16'][index%4];
   spec.timing=id==='prod24'?[38,42,45][index%3]:[24,26][index%2];
   if(index%2){
    spec.arm='ps';
@@ -91,9 +92,9 @@ export function fieldEntries(player,count,level,mode,russian,course,lane){
 export function equipmentLine(car,compact=false){
  const {setup:s,kit:k}=car;
  if(compact){
-  const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c95:'JK C95',parma:'Parma 575',genesis:'Genesis',
+  const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c95:'JK C95',champion:'Turbo Flex',parma:'Parma 575',genesis:'Genesis',
    h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
-  const motor=k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.armature?.name??(s.arm==='ps'?'PS-4016':s.arm?'M3A':'X-12');
+  const motor=k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':'X-12 '+s.can.toUpperCase()):k.armature?.name??(s.arm==='ps'?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),

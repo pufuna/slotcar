@@ -26,8 +26,8 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  }
  repairs();
  const defaults=tunedProfile(id,tyres);
- const WHEELS=2,BENCH=3;
- const tabs=['kitGear','kitRide','kitWheels','kitTest'];
+ const WHEELS=2,BENCH=3,INSPECT=4;
+ const tabs=['kitGear','kitRide','kitWheels','kitTest','kitInspect'];
  let active=0,profile=game.car,warm=false;
  const draft={...setup};
  const ride=['flex','clearance','position','ballast'];
@@ -56,6 +56,8 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
     ' мм. Меньший зазор усиливает тягу и снижает предельные обороты.':
+   kit.can?.group===12?'Группа 12. Koford 468-BOX-'+s.timing+', Ø '+fmt(kit.can.diameter,2)+' мм, пакет '+fmt(kit.can.stack,2)+' мм. Два цельных ферритовых магнита.':
+   kit.can?.group===16?'Группа 16. Штатный якорь S16D и обмотка в сборе. Угол установлен заводом.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   $('kitDescription').textContent=active===1?'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
    kit.frame+' · '+kit.name+'. '+desc;
@@ -66,12 +68,22 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
   $('kitRule').classList.toggle('warn',!!kit.issues.length);
+  if(active===INSPECT){
+   $('checkCar').textContent=kit.frame+' · '+kit.name;
+   const body=$('checkRows');body.replaceChildren();
+   for(const line of kit.checks){
+    const row=body.insertRow();
+    row.classList.toggle('violation',!!line.issue);
+    for(const value of [line.label,line.value,line.limit,line.section])row.insertCell().textContent=value;
+   }
+  }
   if(active===BENCH)compare(defaults,profile,game.course,warm);
  };
  function populate(){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
   $('kitBench').hidden=active!==BENCH;
-  fields.hidden=active===BENCH;
+  $('kitSheet').hidden=active!==INSPECT;
+  fields.hidden=active>=BENCH;
   service.hidden=temporary||active>=WHEELS||(!game.out&&!worst(game.damage));
   fields.replaceChildren();
   const options=choices(id,profile.setup);
@@ -91,8 +103,8 @@ export function openWorkshop(game,close,temporary=false,locked=null){
     profile=tunedProfile(id,tyres,draft);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(key==='frame'&&id!=='prod32'){
-     populate();controls.frame.focus();
+    }else if(key==='can'||key==='frame'&&id!=='prod32'){
+     populate();controls[key].focus();
     }else{
      if(key==='ballast')controls.position.disabled=!profile.setup.ballast||!!locked?.('position');
      draw();

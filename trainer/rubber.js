@@ -7,7 +7,7 @@ import {slipAngle} from './motion.js';
 export const rows=512,columns=32,maxBonus=.04;
 const pitch=.12/columns;
 const wrap=row=>(row%rows+rows)%rows;
-const setback={es24:.051,prod24:.051,es32:.04131,prod32:.03825,f132:.044};
+export const setback={es24:.051,prod24:.051,es32:.04131,prod32:.03825,f132:.044};
 
 export class RubberLane{
  constructor(){

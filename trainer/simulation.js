@@ -64,7 +64,7 @@ export class Session{
   const loaded=Math.min(1,current*current)*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
   const wattsProxy=loaded+.24*Math.min(1.44,revs*revs);
-  const cooling=(this.motorTemp-ambient)*(1+this.v*.055)/70;
+  const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }
  tick(throttle,brake=.55,choke=0){

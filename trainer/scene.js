@@ -120,11 +120,15 @@ function preferredProfile(id){
  return tunedProfile(id,localStorage.prod32Tyres,setup);
 }
 let model=preferredProfile(localStorage.model)||preferredProfile(classes[0].id),car;
+let game;
+function laneMark(index){
+ return {number:laneNumber(index,course.id),color:laneColor(index,course.id)};
+}
 function mount(profile,paint){
  if(car){scene.remove(car);disposeModel(car)}
  model=profile;localStorage.model=model.id;
  const scheme=paint?liveryFor(model.id,paint):schemeFor(model.id);
- car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup);scene.add(car);
+ car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup,laneMark(game?.index??0));scene.add(car);
  car.showChassis(chassisView);
  if(detailView==='brush'||detailView==='slot')car.inspectPickup(true);
  car.traverse(o=>{
@@ -233,7 +237,7 @@ let viewMode=views.includes(localStorage.view)?localStorage.view:'pilot';
 const mobile=()=>viewMode==='hood'||viewMode==='chase';
 function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
 let desk,returnToDesk=false;
-let game,running=false,paused=false,record=0,key=false,mouse=false;
+let running=false,paused=false,record=0,key=false,mouse=false;
 let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
 const startOnGas=triggerStart();
 const staged=new StagedThrottle(localStorage);
@@ -396,7 +400,8 @@ function reset(index=game.index,session){
  text('venueDetails',(course.plan?'8 дорожек · ':course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
  document.title='Slotcar Training · '+course.city;
  for(const el of $('venueOptions').children)el.setAttribute('aria-pressed',el.dataset.id===course.id);
- const number=laneNumber(index,course.id),color=laneColor(index,course.id);
+ const {number,color}=laneMark(index);
+ car.setLane(number,color);
  $('badge').style.setProperty('--lane',color);
  $('badge').style.color=[2,4,6].includes(number)?'#151922':'#fff';
  loadStages(number);
@@ -492,7 +497,7 @@ const multiplayer=friends({pits,
   const races=options.lanes.map((i,n)=>{
    if(i===local)return game;
    const {profile,paint}=grid[n];
-   const body=buildModel(profile.id,paint,false,profile.tyres,true,profile.setup);
+   const body=buildModel(profile.id,paint,false,profile.tyres,true,profile.setup,laneMark(i));
    scene.add(body);configureScene(body,quality,renderer);
    const rival=new Session(i,profile,course,rubber.lanes[i]);
    opponents.push({body,rival});return rival;
@@ -572,7 +577,7 @@ function startStint(trial=false){
  const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  for(const rival of botRace.cars){
   if(rival===game)continue;
-  const body=buildModel(rival.car.id,paints[opponents.length].id,false,rival.car.tyres,true,rival.car.setup);
+  const body=buildModel(rival.car.id,paints[opponents.length].id,false,rival.car.tyres,true,rival.car.setup,laneMark(rival.index));
   scene.add(body);configureScene(body,quality,renderer);opponents.push({rival,body});
  }
  when=performance.now();running=true;document.body.classList.add('driving');
@@ -639,7 +644,7 @@ function startBots(){
   const i=nextLane(lanes);lanes.push(i);
   const {profile,level}=gridPilot(model,j,course,i);levels.push(level);
   const rival=new Session(i,profile,course,rubber.lanes[i]);
-  const body=buildModel(profile.id,paints[j].id,false,profile.tyres,true,profile.setup);
+  const body=buildModel(profile.id,paints[j].id,false,profile.tyres,true,profile.setup,laneMark(i));
   scene.add(body);configureScene(body,quality,renderer);
   opponents.push({rival,body});
  }

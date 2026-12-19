@@ -28,6 +28,34 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,3.01,z)));
   add(spring,new T.TubeGeometry(curve,points.length*4,r,8),0,0,0);
  }
+ if(design==='champion'){
+  // Champion 420: the long central opening has one round end. Leave air
+  // between the tongue, shoulders and the two punched side pans.
+  const slot=[];
+  for(let i=0;i<=16;i++){
+   const a=Math.PI*(i/16-.5);
+   slot.push([26+5.9*Math.cos(a),5.9*Math.sin(a)]);
+  }
+  sheet(steel,[[-14,-15],[43,-15],[49,-35],[50,-39],[53,-39],[54,-36],
+   [56,-10],[52,-6],[51,0],[52,6],[56,10],[54,36],[53,39],[50,39],[49,35],
+   [43,15],[-14,15]],[[[-12,-5.9],...slot,[-12,5.9]]]);
+  const vents=[-5,0,5].map(z=>[[-30,z-1.08],[-23,z-1.08],[-23,z+1.08],[-30,z+1.08]]);
+  sheet(steel,[[-33,-12],[-19,-12],[-15,-15],[-14.28,-15],[-14.28,15],[-15,15],[-19,12],[-33,12]],vents);
+  box(steel,-13.7,2.1,0,3.8,.66,6);
+  add(brass,new T.CylinderGeometry(.76,.76,3.24,16),-13.8,2.4,0);
+  for(const s of [-1,1]){
+   const mirror=path=>path.map(([x,z])=>[x,z*s]);
+   sheet(steel,mirror([[-38,22],[-17,22],[-13,15.4],[-5,15.4],[2,27],[29,27],
+    [40,15.4],[46,15.4],[46,30],[32,30],[32,39],[-38,39]]),
+    [-29.8,-19.8].map(x=>holes(x,s*30.4,3.55)));
+   box(steel,-3,2.29,38.6*s,70,2.62,.76);
+   for(const x of [-21,18])tab(steel,x,38.6*s,5.5,4.35,.96);
+   tab(steel,43,15*s,8.7,3.01,.92);
+   box(steel,43,1.66,15*s,5.2,.65,3.5);
+   box(steel,-16,1.98,19*s,6,.64,10);
+  }
+  return;
+ }
  if(parma){
   sheet(brass,[[-28,-16],[39,-16],[46,-20],[54,-13],[57,-4],[57,4],[54,13],[46,20],[39,16],[-28,16]],
    [[[-14,-.38],[23,-.38],[23,.38],[-14,.38]]]);

@@ -1,4 +1,4 @@
-// Fixed catalogue shared by the workbench, local save and room protocol 28.
+// Fixed catalogue shared by the workbench, local save and room protocol 29.
 // Only small integers are transmitted. No third-party assets are loaded.
 export const fittings=[
  ['box','Ящик',['Чёрный кейс','Деревянный','Компактный','Два яруса']],

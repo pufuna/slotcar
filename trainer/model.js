@@ -1,3 +1,4 @@
+import {fitLaneSticker} from './lane-sticker.js';
 import {raceNumber} from './stencils.js';
 import {makeFormula,paintNose} from './formula.js';
 import {driver,euroPaint,euroShell,paintEuro} from './eurosport.js';
@@ -112,7 +113,7 @@ export function mould(geo,id,shape){
  }
  geo.computeVertexNormals();
 }
-export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
+export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  const formula=id==='f132',small=id.endsWith('32');
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
@@ -166,6 +167,16 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
   mould(geo,id,scheme.shape);
+  // Trim the ES-24 overhangs to the 165 mm gauge (§4.7.2). Preserve
+  // wheel arches, motor cutout, guide location and lamp registration.
+  if(euro){
+   const p=geo.attributes.position;
+   for(let i=0;i<p.count;i++){
+    const x=p.getX(i);
+    p.setX(i,x-.165*Math.min(0,x+69)-.111*Math.max(0,x-69));
+   }
+   geo.computeVertexNormals();
+  }
   const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);
  }
  const number=document.createElement('canvas');number.width=192;number.height=128;
@@ -174,7 +185,10 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  const sticker=new T.MeshBasicMaterial({map:decal});
  for(const s of [-1,1]){
   const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-61,22,18*s);
-  else panel.position.set(-77.35,27.5,41.1*s);
+  else {
+   if(euro)panel.scale.x=.835;
+   panel.position.set(euro?-75.97:-77.35,27.5,41.1*s);
+  }
   panel.name='number-plate';
   if(s<0)panel.rotation.y=Math.PI;
   car.add(panel);
@@ -208,6 +222,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));
  if(formula)contact.scale.set(.84,.80,1);
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
+ if(lane)fitLaneSticker(car,id,lane);
  fitMounts(car,id,setup);fitWear(car);
  return car;
 }

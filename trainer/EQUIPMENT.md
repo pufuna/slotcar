@@ -4,6 +4,29 @@
 
 [Коллекторный ES-24](../docs/lead-080.jpg) · [Выбор Kv](../docs/power-080.jpg) · [Стенд](../docs/bench-080.jpg) · [Привод крупно](../docs/esc-080.jpg)
 
+## Production-24
+
+В **Шасси и мотор** выберите коллекторный привод и [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4). Поднимите кузов кнопкой «Шасси». У этой рамы длинное окно с одним скруглённым концом, две боковины с круглыми вырезами, отогнутые опоры и три отверстия перед мотором. Общий вид, окна и крепления восстановлены по фото. Размеры штамповки и влияние гибкости оценочные.
+
+[Champion в игре](../docs/champion-0180.jpg) · [X-12 крупно](../docs/cahoza-0180.jpg) · [S16D крупно](../docs/s16d-0180.jpg)
+
+| Сборка | Что меняется |
+| --- | --- |
+| Cahoza X-12 [O №230](http://slotracingshop.com/products/cahoza-motor-cahoza-x-12-s-rotorom-koford-tip-rubashki---o---230), [U №231](http://slotracingshop.com/products/cahoza-motor-cahoza-x-12-s-rotorom-koford-tip-rubashki---u---231), [UL №232](http://slotracingshop.com/products/cahoza-motor-cahoza-x-12-s-rotorom-koford-tip-rubashki---ul---232) | Рубашка, форма окон, масса и охлаждение. Угол опережения можно менять. |
+| [ProSlot SpeedFX S16D PS-2001](http://slotracingshop.com/products/motory-i-komplektuyuschie_39) | Готовый мотор группы 16 с фиксированной обмоткой. Угол опережения [якоря S16D](http://slotracingshop.com/products/rotor-proslot-s16d---ps-2006) в каталоге не указан. Регулятора опережения у него нет. |
+
+Для X-12 использованы якоря Koford 468-BOX диаметром 0,518 дюйма (13,1572 мм). В магазине есть [38°](http://slotracingshop.com/products/motory-i-komplektuyuschie_86), 40°, 42°, 44°, 45°, 46°, 47° и [48°](http://slotracingshop.com/products/rotor-koford-gruppy-x12-s-uglom-operezheniya-48-diametr-0518---468-box-48). Пакет принят равным минимуму 8,89 мм по § 4.4.6.1. В модели два цельных магнита длиной 12,7 мм, высотой 13,97 мм и толщиной в центре 3,81 мм. Радиальный зазор 0,18 мм выбран для сборки в игре.
+
+На стенде сравните одинаковые рамы и передачи с разными моторами. Относительно O у U в расчёте масса меньше на 1 г и охлаждение выше на 9%, у UL на 1,6 г и 16%. Для S16D приняты прибавка 4 г, охлаждение на 12% слабее и коэффициент холостых оборотов 0,83. Эти величины, габариты S16D и характеристики трёх вариантов обмотки требуют натурных измерений.
+
+## Техосмотр
+
+**Настройка и ремонт → Техосмотр** показывает выбранные размеры перед серией на новых шинах и допустимые значения по [российским правилам](https://rules.slotracing.ru/). Строки с крестиком поясняют отказ в допуске. [Пример Production-32](../docs/ru32-0180.jpg) с трибкой на 7 зубьев и клиренсом 0,65 мм. Для допуска поставьте 8 зубьев и клиренс 0,8 мм. В [примере X-12](../docs/inspection-0180.jpg) все показанные проверки проходят. Специальные требования организаторов и полный обмер кузова в эти проверки не входят.
+
+- По § 4.3.2 расстояние от верха задней оси до низа шасси Production-32 должно быть от 8,6 мм. С осью 2,36 мм, шиной 16,5 мм и стартовым клиренсом 0,8 мм расчёт даёт 8,25 + 1,18 − 0,80 = 8,63 мм. Диаметр 16,5 мм выбран в игре. Регламент не фиксирует диаметр шины в этом классе.
+- У ES-24 укорочены оба свеса кузова. В модели длина около 164,8 мм при максимуме 165 мм по § 4.7.2.
+- Перед заездом на носу машины появляется [цветной стикер](../docs/es24-0180.jpg) диаметром около 20 мм с номером дорожки (§ 4.2.15). При переходе он меняется вместе с дорожкой. Бортовой номер из мастерской остаётся. На носу Формулы наклейка огибает закруглённую поверхность.
+
 ## Стенд и подбор двигателя
 
 [Выбор деталей](../docs/setup-0150.jpg) · [Сравнение после прогрева](../docs/bench-0150.jpg) · [Мотор с коллектором](../docs/open-0150.jpg) · [Бесколлекторный привод](../docs/parma-0150.jpg)
@@ -45,7 +68,7 @@
 | ES-24 | [Horky 2016](http://slotracingshop.com/products/sh_12) ([в игре](../docs/horky-0150.jpg)), [Horky 2020](http://slotracingshop.com/products/horky-shassi-es-24-2020-v-sbore-bez-podshipnikov) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-24-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---242026) | [Бесколлекторная](../docs/es24-080.jpg) |
 | ES-32 | [Mack Genesis](http://slotracingshop.com/products/mack-shassi-132-genesis-dlya-beskollektornyh-motorov-v-sbore-bez-podshipnikov) ([в игре](../docs/genesis-0150.jpg)), [Horky 2016](http://slotracingshop.com/products/sh_11) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---322026) | [Коллекторная](../docs/es32dc-080.jpg) · [Бесколлекторная](../docs/es32bl-080.jpg) |
 | F1-32 | [Horky 2017](http://slotracingshop.com/products/sh_10) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-f1-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---f12026) | [Коллекторная](../docs/f132dc-080.jpg) · [Бесколлекторная](../docs/f132bl-080.jpg) |
-| Production-24 | [JK C25](http://slotracingshop.com/products/sh_5), [JK C26](http://slotracingshop.com/products/jk-shassi-4-production-124-cheetah-aeolos-1-pan---c26) и [JK C95](http://slotracingshop.com/products/jk-shassi-4-isra-production-124-pod-beskollektornye-motory-s-j-torsionami-tolschinoj-1-mm-perednij-12-mm-zadnij---c95) | [C25](../docs/x25-0140.jpg) · [C26](../docs/prod24-0140.jpg) · [C95](../docs/prod24bl-080.jpg) |
+| Production-24 | [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4), [JK C25](http://slotracingshop.com/products/sh_5), [JK C26](http://slotracingshop.com/products/jk-shassi-4-production-124-cheetah-aeolos-1-pan---c26) и [JK C95](http://slotracingshop.com/products/jk-shassi-4-isra-production-124-pod-beskollektornye-motory-s-j-torsionami-tolschinoj-1-mm-perednij-12-mm-zadnij---c95) | [C25](../docs/x25-0140.jpg) · [C26](../docs/prod24-0140.jpg) · [C95](../docs/prod24bl-080.jpg) |
 | Production-32 | [JK C1](http://slotracingshop.com/products/sh_2), [JK C5](http://slotracingshop.com/products/sh_3) и [Parma International 575](http://slotracingshop.com/products/shassi-production-132-international-32---575) | [C1](../docs/prod32-0140.jpg) · [Parma](../docs/prod32bl-080.jpg) |
 
 ### Передние ушки Production
@@ -63,7 +86,7 @@
 ## Как читать характеристики
 
 - В ES с коллектором доступны 2, 4, 6, 8, 10, 12, 16 и 24 магнитных сегмента. Это разбиение неподвижной магнитной системы. Для ES-24 выставляется опережение 20–26°, для ES-32 20–28°. В [каталоге Koford](https://www.koford.com/slot/2026.pdf) см. EUROSPORT ARMATURES, M619M-E, M255M-E и варианты M277. Больше опережение даёт более высокие обороты и снижает момент на старте. Влияние числа сегментов задано небольшой расчётной поправкой. По одному числу сегментов нельзя предсказать поле реального мотора.
-- Для X-12 предусмотрены варианты ProSlot PS-723 с опережением [38°](http://slotracingshop.com/products/motory-i-komplektuyuschie_78), [42°](http://slotracingshop.com/products/motory-i-komplektuyuschie_79) и [45°](http://slotracingshop.com/products/proslot-motor-proslot-h-12-s-rotorom-operezheniem-45-gradusov---ps-723-45). Для Hawk доступны роторы M3A и PS-4016 RUS.
+- У Production-32 для Hawk доступны роторы M3A и PS-4016 RUS.
 - В бесколлекторном приводе статор остаётся неподвижным, а колокол с магнитами вращается вместе с трибкой. Ориентиры DoSlot — [F32 13 000 Kv](http://slotracingshop.com/products/doslot-f32-beskollektornyj-motor-105-03-13000kv-12-mag-val-15-mm) с 12 магнитами, [1105 17 500 Kv](http://slotracingshop.com/products/doslot-beskollektornyj-motor-1105-17500kv-6-mag-val-15-mm) с 6 и [1105 18 500 Kv](http://slotracingshop.com/products/doslot-beskollektornyj-motor-1105-18500kv-12-mag-val-15-mm) с 12. Kv измеряется в оборотах в минуту на вольт. Холостые обороты оцениваются при 12 В. На стенде учитываются передача, масса, сопротивление движению, зацеп и отклик регулятора. Коэффициент 0,81 в модели скорости бесколлекторного привода и клубные варианты на 6 500 и 9 000 Kv предварительные.
 - На стенде обе сборки разгоняются 1,5 с на ровной прямой. Для сравнения тормозов начальная скорость задаётся отдельно и составляет 8 м/с. Тормоз пульта выставлен на 100%. Ограничение тормоза ESC сохраняется.
 - При разгоне и торможении обмотка греется в зависимости от квадрата расчётного тока и сопротивления. Также учтены потери на вращении. С нагревом растёт сопротивление и снижается тяга. Начальная температура 22 °C, доля сопротивления обмотки 65%, коэффициент меди около 0,0039 на градус. Нагрев, обдув, масса и магнитное поле требуют калибровки. Температуру можно посмотреть в панели шин, во время паузы кубка и в протоколе CSV. В паузе симуляция стоит. В российском формате при переходе учитывается минута остывания без ожидания перед экраном.

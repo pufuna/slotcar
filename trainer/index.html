@@ -233,7 +233,7 @@
 <section id="tunePanel" hidden>
  <small class="eyebrow">НАСТРОЙКИ МОДЕЛИ</small>
  <h2 id="tuneTitle">Рабочее место</h2>
- <div id="kitTabs"><button id="kitGear">Шасси и мотор</button><button id="kitRide">Ходовая</button><button id="kitWheels">Колёса</button><button id="kitTest">Стенд</button></div>
+ <div id="kitTabs"><button id="kitGear">Шасси и мотор</button><button id="kitRide">Ходовая</button><button id="kitWheels">Колёса</button><button id="kitTest">Стенд</button><button id="kitInspect">Техосмотр</button></div>
  <div id="tuneStats"></div>
  <div id="tuneFields" class="pairFields"></div>
  <div id="kitDescription"></div>
@@ -256,6 +256,14 @@
   <svg id="kitChart" viewBox="0 0 530 136" role="img" aria-label="Скорость на прямой в километрах в час"></svg>
   <div id="kitNumbers"></div>
   <p id="kitConditions"></p>
+ </div>
+ <div id="kitSheet" hidden>
+  <h3 id="checkCar"></h3>
+  <table aria-label="Технические требования по российским правилам">
+   <thead><tr><th>Параметр</th><th>Модель</th><th>Норма</th><th>Пункт</th></tr></thead>
+   <tbody id="checkRows"></tbody>
+  </table>
+  <p>Проверка выбранных деталей перед серией со свежими шинами. Условия отдельных соревнований могут отличаться.</p>
  </div>
  <p id="kitRule"></p>
  <p id="tuneDelta"></p>

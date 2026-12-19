@@ -18,7 +18,7 @@ export function inspection(opts,profile){
 
 // The packet contains indices in the local parts catalogue. No forces,
 // arbitrary settings, asset URLs or geometry are accepted from another peer.
-// Catalogue order is part of wire protocol 28.
+// Catalogue order is part of wire protocol 29.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -28,13 +28,17 @@ export function readCar(opts,data){
  if(!Array.isArray(data)||typeof data[0]!=='string'||!data.slice(1).every(Number.isInteger))throw Error('car');
  const [paint,coloured,bl]=data,id=opts.model;
  if(liveryFor(id,paint).id!==paint)throw Error('paint');
- const settings=choices(id,{drive:bl?'bldc':'dc'});
+ let settings=choices(id,{drive:bl?'bldc':'dc'});
  const values={};
  let i=3;
- for(const [key,[,valuesList]] of Object.entries(settings)){
+ for(const key of Object.keys(settings)){
+  // A complete sealed S16D has no selectable winding or X-12 timing.
+  if(!settings[key])continue;
+  const valuesList=settings[key][1];
   const value=valuesList[data[i++]];
   if(value===undefined)throw Error('part');
   values[key]=value;
+  if(key==='can')settings=choices(id,values);
  }
  const profile=tunedProfile(id,coloured?'colour':'black',values);
  const canonical=packCar(profile,paint);

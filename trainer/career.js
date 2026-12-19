@@ -31,7 +31,7 @@ export const upgrades=[
  {id:'gear',name:'Передача',cost:190,rank:0,fields:['pinion','spur'],hint:'Трибки и ведомые шестерни'},
  {id:'tyre',name:'Шины',cost:220,rank:0,fields:['compound','rim','treatment'],hint:'Диски, составы и пропитка шин'},
  {id:'pan',name:'Ходовая',cost:320,rank:1,fields:['flex','ballast','position'],hint:'Жёсткость и развесовка'},
- {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','timing','segments','arm','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
+ {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','can','timing','segments','arm','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
  {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}
 ];
 export function newCareer(){
@@ -91,6 +91,7 @@ function entries(model,index){
    position:i%3===1?'rear':'middle',compound:i%4===0?'soft':'stock'};
   if(model==='prod32')Object.assign(setup,{frame:['c1','c5','parma'][i%3],arm:i%2?'m3':'ps'});
   else if(i%3===1&&index>=2)Object.assign(setup,{drive:'bldc',esc:i%2?'soft':'normal'});
+  else if(model==='prod24')Object.assign(setup,{can:['o','u','ul','ps16'][i%4],frame:['c26','c25','champion'][i%3]});
   else if(model.startsWith('es'))Object.assign(setup,{segments:[4,6,8,10][i%4],timing:i%2?22:26});
   return {level,setup};
  });
