@@ -97,6 +97,13 @@ function ordered(series,group,sessions){
   return row;
  }).sort((a,b)=>(series.config.russian?compareRU:compareRows)(a,b,series.phase==='qual'));
 }
+// Club final B follows all of A, even if its winner ran farther.
+// In Russian multi-group finals all groups share one classification.
+export function finalRows(series){
+ if(!series.done||series.phase!=='final')return [];
+ const rows=series.groups.flatMap(group=>ordered(series,group));
+ return series.config.russian?rows.sort((a,b)=>compareRU(a,b,false)):rows;
+}
 function advanceSeries(series,order){
  const n=widthOf(series);
  if(series.phase==='qual'&&series.round+1<qualifyingRuns(series.config)){

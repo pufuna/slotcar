@@ -1,3 +1,4 @@
+import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
 import {saveCSV} from './results.js';
 import {equipmentLine} from './opponents.js';
@@ -79,8 +80,12 @@ export function cupMenu(heat,options){
  set('tourExit',series?.config.career?'В карьеру':'Назад');
  $('tourExit').onclick=heat?leave:back;
  $('tourCSV').hidden=true;
+ const previous=heat?null:loadCup();
+ const podium=cupPodium(series??previous?.series);
+ $('tourPodium').hidden=!podium;
+ $('tourPodium').textContent=heat?'Подиум':'Последний подиум';
+ $('tourPodium').onclick=()=>options.podium(podium);
  if(!heat){
-  const previous=loadCup();
   const resume=previous&&!previous.series.done;
   set('tourLabel','КЛУБНЫЙ КУБОК');set('tourTitle','Соревнования');
   $('tourResume').hidden=!resume;

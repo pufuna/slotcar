@@ -1,3 +1,5 @@
+import {sprintPodium,racePaint} from './podium.js';
+import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
 import {workplace} from './desk-home.js';
 import {serviceMenu} from './service-ui.js';
@@ -515,7 +517,10 @@ $('friends').addEventListener('click',()=>desk.leave());
 $('room').addEventListener('close',()=>{
  if(!$('room').open&&!multiplayer.active&&!botRace)myBench();
 });
+const awards=awardsView(renderer,pits);
+const raceLivery=s=>(s===game?car:opponents.find(o=>o.rival===s).body).userData.livery;
 const multiplayer=friends({pits,
+ podium:(heat,name)=>awards.show(sprintPodium(heat,name,raceLivery,true)),
  options(){
   const opts={course:course.id,model:model.id,tyres:model.tyres,lane:game.index};
   return {...opts,description:describeRace(opts)+'　·　Дорожка '+laneNumber(game.index,course.id)};
@@ -557,6 +562,7 @@ let botRace;
 initRivals();
 let cup,roads,saved=true,trainingLane,preSeason;
 const career=careerMenu({
+ podium:awards.show,
  show:()=>panel('careerPanel'),
  workshop(profile,venue,locked,apply){
   fitFrame=openWorkshop(new Session(3,profile,venue),apply,pits,'motor',true,locked);
@@ -584,6 +590,7 @@ function checkpoint(){
 }
 function cupSetup(){
  cupMenu(cup?botRace:null,{
+  podium:awards.show,
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
   lanes:course.lanes,profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
@@ -614,18 +621,21 @@ function cupSetup(){
 function startStint(trial=false){
  $('modal').close();mode(viewMode);clearRivals();botMode(true);
  botRace=new TimedHeat(cup,course,model,roads,Math.random,trial);
- if(botRace.spectator)mount(botRace.player.car);
+ cup.config.paint??=car.userData.livery;
+ const paint=racePaint(cup,botRace.focus);
+ if(botRace.spectator||car.userData.livery!==paint)mount(botRace.player.car,paint);
  rubber.courses.set('cup',roads[botRace.active]);rubber.select('cup');
  reset(botRace.player.index,botRace.player);record=cup.pilots[botRace.focus].score.best||0;
- const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  for(const rival of botRace.cars){
   if(rival===game)continue;
-  const body=buildModel(rival.car.id,finishId(paints[opponents.length],rival.car.shell),false,rival.car.tyres,true,rival.car.setup,laneMark(rival.index));
+  const body=buildModel(rival.car.id,racePaint(cup,rival.pilotId),false,rival.car.tyres,true,rival.car.setup,laneMark(rival.index));
   scene.add(body);configureScene(body,quality,renderer);opponents.push({rival,body});
  }
  when=performance.now();running=true;document.body.classList.add('driving');
 }
 $('cup').onclick=cupSetup;
+const sprintName=s=>s===game?nickname(localStorage.pilotName)||'Вы':botNames[botRace.cars.indexOf(s)-1];
+$('botPodium').onclick=()=>awards.show(sprintPodium(botRace.cars,sprintName,raceLivery));
 function botSetup(){
  if(cup)return cupSetup();
  const {index}=game;
@@ -633,6 +643,7 @@ function botSetup(){
  const finished=game.finish!=null;
  text('botTitle',!botRace?'Гонка с ботами':finished?'Финиш':'Пауза');
  text('botGo',!botRace?'На старт':finished?'Ещё гонка':'Продолжить');
+ $('botPodium').hidden=!botRace||!finished;
  $('botOptions').hidden=!!botRace;
  if(!botRace)quickGrid(model,index,course);
  $('botResult').hidden=$('botCSV').hidden=!botRace;
@@ -647,7 +658,7 @@ function botSetup(){
    const cell=row.insertCell(),dot=document.createElement('i');
    dot.style.background=laneColor(r.index,course.id);
    dot.title='Дорожка '+laneNumber(r.index,course.id);
-   cell.append(dot,me?nickname(localStorage.pilotName)||'Вы':botNames[botRace.cars.indexOf(r)-1]);
+   cell.append(dot,sprintName(r));
    const kit=document.createElement('span');
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
    kit.textContent=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car,true);
@@ -943,7 +954,7 @@ $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
- if($('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
+ if($('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
  const number=Number(/^(?:Digit|Numpad)([1-8])$/.exec(e.code)?.[1]);
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&number<=course.lanes&&canSwitchLane()&&
    ($('modal').open?!$('lanes').hidden:!desk.active)){
@@ -1026,6 +1037,7 @@ $('serial').onclick=async()=>{
  }
 };
 const navigatePad=padUI({
+ turnPodium:awards.turn,
  desk, running:()=>running,inspect:()=>inspect,pause:change,
  camera:()=>cycleView(),
  orbit(x,y,scale,delta){

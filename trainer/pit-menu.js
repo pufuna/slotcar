@@ -107,6 +107,7 @@ export function pitMenu(world){
   $('pitDock').hidden=true;$('deskStage').append(view);
  }
  return {
+  get environment(){return scene?.environment},
   hide,park,fit,restore,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   atTable(entry,style,reset=false){

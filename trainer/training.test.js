@@ -2674,6 +2674,11 @@ test('A saved career qualifies with independent builds and retains one award acr
  career.saveCareer(reloaded,store);
  const saved=career.loadCareer(store);
  assert.equal(saved.active,null);assert.equal(saved.results.length,1);
+ const first=saved.results[0].podium;
+ assert.deepEqual(first.drivers.map(e=>e.name),saved.results[0].order.slice(0,3).map(i=>copy.series.pilots[i].name));
+ assert.equal(first.drivers[0].laps,8);
+ assert.equal(first.drivers[0].setup.frame,profile.setup.frame);
+ assert.equal(first.drivers[0].lane,copy.series.pilots[0].history.at(-1).lane);
  assert.equal(career.conclude(saved,copy.series),undefined);
  assert.equal(saved.balance,350+result.prize);
  assert.equal(saved.xp,result.xp);
@@ -6811,5 +6816,79 @@ test('KOLHOZA plate area and first moment account for guide load, inertia and in
   assert.equal(p.kit.board.code,board);
   assert.ok(p.kit.board.x-p.kit.board.length/2>-6.2&&p.kit.board.x+p.kit.board.length/2<23.2);
   assert.deepEqual(readCar(room,packCar(p,'lime')).profile,p);
+ }
+});
+
+import {cupPodium,podiumLayout,racePaint,sprintPodium} from './podium.js';
+test('Sprint podium follows the finish snapshot and never awards an unfinished network heat',()=>{
+ const course=circuit('orsk');
+ const cars=[1,8,2,7].map(n=>new Session(laneIndex(n,'orsk'),tunedProfile('prod24'),course));
+ const award=online=>sprintPodium(cars,s=>'Пилот '+s.index,s=>'paint'+s.index,online);
+ cars[1].finish=37;
+ assert.equal(award(),undefined);assert.equal(award(true),undefined);
+ cars[0].finish=39;
+ cars[1].laps=[{time:5.97},{time:5.82}];
+ cars[3].laps=[{time:7.7}];
+ const snapshot=award();
+ assert.ok(snapshot.snapshot);
+ assert.deepEqual(snapshot.drivers.map(e=>e.lane),[8,1,7]);
+ assert.equal(snapshot.drivers[0].paint,'paint'+cars[1].index);
+ assert.equal(snapshot.drivers[0].best,5.82);
+ assert.equal(snapshot.drivers[2].finish,null);
+ assert.equal(award(true),undefined);
+ cars[3].finish=45;cars[2].finish=44;
+ assert.deepEqual(award(true).drivers.map(e=>e.lane),[8,1,2]);
+ assert.equal(award(true).snapshot,false);
+ assert.equal(snapshot.drivers[2].finish,null);
+});
+test('Only the final gets a podium, Russian groups are pooled, club A takes precedence over B',()=>{
+ const series=createSeries({count:16,model:'prod24',course:'orsk',lane:1,russian:true,paint:'s1:#aa2299#11ddff',shell:1,
+  opponents:[null,{tyres:'black',setup:{frame:'c26'},shell:2}]});
+ assert.equal(cupPodium(series),undefined);
+ series.phase='final';series.round=7;
+ series.groups=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14,15]];
+ for(const p of series.pilots){
+  p.seed=p.id+1;
+  p.score.laps=p.id===9?102:100-p.id;
+  p.score.part=.123;p.score.best=5.1;
+  p.history.push({lane:p.id%8+1});
+ }
+ assert.equal(cupPodium(series),undefined);series.done=true;
+ const {drivers}=cupPodium(series);
+ assert.deepEqual(drivers.map(d=>d.name),[9,0,1].map(i=>series.pilots[i].name));
+ assert.deepEqual(career.classification(series).slice(0,3),[9,0,1]);
+ assert.equal(drivers[1].paint,series.config.paint);assert.equal(drivers[2].setup.frame,'c26');
+ assert.ok(drivers[2].paint.startsWith('s2:'));
+ assert.equal(drivers[0].paint,racePaint(series,9));
+ assert.equal(drivers[0].lane,2);
+ series.config.russian=false;
+ assert.deepEqual(cupPodium(series).drivers.map(d=>d.name),[0,1,2].map(i=>series.pilots[i].name));
+ series.phase='qual';assert.equal(cupPodium(series),undefined);
+});
+test('Two-car Russian final retains its tie break and finish paints across a saved cup',()=>{
+ const series=createSeries({count:2,model:'prod32',course:'ufa',lane:2,russian:true,paint:'s1:sky',shell:1,tyres:'colour'});
+ series.phase='final';series.round=7;series.done=true;
+ for(const p of series.pilots){
+  p.seed=2-p.id;p.history=[{lane:p.id+1}];p.score.laps=9;p.score.best=p.id?6:5;
+ }
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ assert.ok(saveCup(series,[],store));
+ const {drivers}=cupPodium(loadCup(store).series);
+ assert.equal(drivers.length,2);
+ assert.equal(drivers[0].name,series.pilots[1].name);
+ assert.equal(drivers[1].tyres,'colour');assert.equal(drivers[1].paint,'s1:sky');
+ assert.notEqual(drivers[0].paint,'sky');
+});
+test('Podium tiers fit the rotating footprint without overlap for both scales and two or three entrants',()=>{
+ for(const count of [2,3])for(const x of [126,176,210]){
+  const boxes=Array.from({length:count},(_,i)=>({x:x-10*i,z:83-i*6}));
+  const tiers=podiumLayout(boxes);
+  for(const [i,t] of tiers.entries()){
+   assert.ok(Math.min(t.depth,t.width)>=Math.hypot(boxes[i].x,boxes[i].z));
+   for(const u of tiers.slice(i+1)){
+    assert.ok(t.height>u.height);assert.ok(Math.abs(t.x-u.x)>(t.width+u.width)/2);
+   }
+  }
+  assert.ok(Math.abs(tiers.reduce((sum,t)=>sum+t.x,0))<1e-6);
  }
 });

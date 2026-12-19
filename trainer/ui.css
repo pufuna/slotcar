@@ -1212,3 +1212,21 @@ body:not(.driving) #lapDelta{display:none}
 #axialCore{z-index:1;top:-3px;bottom:-3px;width:4px;transform:translateX(-50%);background:var(--red);outline:1px solid var(--tile);border-radius:3px}
 #axialStats{border:0;padding:0;gap:4px}
 #axialStats b{font-size:15px}
+
+/* Race photograph and the model viewer use the same print frame. */
+#podium{padding:0;width:min(95vw,151vh,1500px);max-width:96vw;max-height:96vh;overflow:auto}
+#awards{display:block;width:100%;height:auto}
+#podiumTools,#podiumFocus{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+#podiumTools{padding:12px 1.2vw;border-top:var(--line);font-size:clamp(12px,1.04vw,17px)}
+#podiumTools button{padding:0 .88vw;min-width:0;white-space:nowrap;overflow:hidden}
+#podiumFocus{margin:auto;flex:1}
+#podiumFocus button{display:block;text-overflow:ellipsis}
+#podiumFocus [aria-pressed=true],#room #roomPodium,#tourPodium,#botPodium{color:white;background:var(--red)}
+#room #roomPodium{width:100%;margin-top:12px}
+#podiumTools :is(#podiumLeft,#podiumRight){font-size:1.55em;line-height:1;width:2em}
+#podiumTools>button{flex:none}
+@media(max-width:930px),(max-height:580px){
+ #podiumTools{padding:6px;flex-wrap:wrap}
+ #podiumTools button{height:30px}
+ #podiumFocus{order:-1;flex:1 0 100%}
+}

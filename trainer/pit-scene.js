@@ -1,3 +1,4 @@
+import {fitLaneSticker} from './lane-sticker.js';
 import {axialDisplay} from './bearing-view.js';
 import {brushDisplay} from './brush-view.js';
 import {motorDisplay} from './motor-view.js';
@@ -19,9 +20,8 @@ function release(group){
   mesh.shadow?.dispose();
  });
 }
-function car({id,tyres,setup},paint,spare=false){
+function car({id,tyres,setup},paint,spare=false,lane){
  const model=buildModel(id,paint,false,tyres,spare,setup);
- model.scale.multiplyScalar(1000);
  model.traverse(mesh=>{
   if(!mesh.isMesh)return;
   // Use the bench finish without race-only reflections on the duplicate car.
@@ -36,8 +36,21 @@ function car({id,tyres,setup},paint,spare=false){
   }
   mesh.castShadow=!m.transparent;
  });
+ if(lane){
+  // Supply the local coordinates normally written by the hall lacquer
+  // shader. Project the lane spot before converting the model to mm.
+  const surface=model.getObjectByName(id+'-lexan').material;
+  surface.onBeforeCompile=shader=>{
+   shader.vertexShader='varying vec3 panelPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n panelPos=position;');
+   shader.fragmentShader='varying vec3 panelPos;\n'+shader.fragmentShader;
+  };
+  fitLaneSticker(model,id,lane);
+ }
+ model.scale.multiplyScalar(1000);
  return model;
 }
+export {car as displayCar,release as releaseDisplay};
 function updateSeat(root,entry,display){
  const {data,profile,paint,name,number,color}=entry,o=checkDesk(data);
  function part(key,values,make){
@@ -215,7 +228,7 @@ export function pitScene(canvas,world){
    renderer.shadowMap.needsUpdate=true;
  }
  return {
-  invalidate,
+  invalidate,environment:env.texture,
   studio(id){
    const car=seats.values().next().value.main;
    const before=[angle,yaw,zoom];

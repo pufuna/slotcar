@@ -148,7 +148,7 @@
    <small>Настройки действуют один заезд. «Я готов» передаст сборку и окраску участникам.</small>
   </div>
  </section>
- <div id="standings"></div>
+ <div id="standings"></div><button id="roomPodium" hidden>Подиум</button>
  <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
 </div></dialog>
 <dialog id="mould" aria-labelledby="formTitle">
@@ -465,7 +465,7 @@
  </div>
  <div id="tourRoute"></div>
  <p id="tourStatus"></p>
- <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="tourTrial" hidden>Пробная минута</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
+ <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="tourTrial" hidden>Пробная минута</button><button id="tourPodium" hidden>Подиум</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
 </section>
 <section id="botPanel" hidden>
  <h2 id="botTitle">Гонка с ботами</h2>
@@ -487,7 +487,7 @@
   <div class="buttons" id="botJobs"><button id="quickRepair">Ремонт и шины · 3 с</button><button id="quickDrive">Обслужить привод</button></div>
   <p id="botNote"></p>
  </div>
- <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botCSV" hidden>Протокол CSV</button><button id="botExit">Назад</button></div>
+ <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botPodium" hidden>Подиум</button><button id="botCSV" hidden>Протокол CSV</button><button id="botExit">Назад</button></div>
 </section>
 <section id="lanes"><h2>Дорожка</h2>
 <p>Модель встанет перед стартом, камера «Пилот» переместится к выбранному посту. Завершённые круги и состояние модели сохранятся.</p>
@@ -592,4 +592,12 @@
 </section></div>
 <div id="prefsFoot"><span id="saveInfo">Изменения сохраняются сразу</span><span id="padTabs">LB / RB · Разделы　 B · Назад</span><button id="defaults">Сбросить раздел</button><button id="graphicsDone" class="primary">Готово</button></div>
 </div>
+</dialog>
+<dialog id="podium" aria-label="Подиум">
+ <canvas id="awards" width="1920" height="1000" role="img"></canvas>
+ <div id="podiumTools"><button id="podiumBack" autofocus>← К итогам</button>
+ <div id="podiumFocus" role="group" aria-label="Показать крупно"></div>
+ <button id="podiumLeft" title="Повернуть влево · ←" aria-label="Повернуть влево">↶</button>
+ <button id="podiumRight" title="Повернуть вправо · →" aria-label="Повернуть вправо">↷</button>
+ <button id="podiumSave">Сохранить PNG</button></div>
 </dialog><script src="scene.min.js"></script></body></html>

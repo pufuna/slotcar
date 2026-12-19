@@ -1,8 +1,8 @@
 import {youthCalendar,youthClasses,youthTeams,youthGrid,youthEntry,youthLevels,youthCornerPace} from './youth.js';
 import {fieldEntries,pilotNames} from './opponents.js';
 import {circuit,laneIndex} from './track.js';
-import {createSeries,TimedHeat,saveSurface,readSurface,freshLanes} from './competition.js';
-import {compareRU,raceRow} from './ru-race.js';
+import {finalRows,createSeries,TimedHeat,saveSurface,readSurface,freshLanes} from './competition.js';
+import {cupPodium} from './podium.js';
 import {tunedProfile} from './setup.js';
 import {nickname} from './heat.js';
 
@@ -145,10 +145,7 @@ export function startCareer(state,entry,omit=entry==='f132'?'prod32':'f132',rand
 }
 export function classification(series){
  if(!series.done)throw Error('incomplete');
- const finalists=series.groups.flat().map(id=>{
-  const p=series.pilots[id];return raceRow(p,p.score,'final',series.config.byDistance);
- });
- return [...finalists.sort((a,b)=>compareRU(a,b,false)).map(p=>p.id),...(series.eliminated??[])];
+ return [...finalRows(series).map(p=>p.id),...(series.eliminated??[])];
 }
 function currentRound(state,series){
  const {career,model,course}=series.config,round=nextEvent(state);
@@ -165,7 +162,7 @@ export function conclude(state,series){
  const merit=Math.round(15*(order.length-place)/(order.length-1));
  const xp=65+3*merit+(place<=3?15:0);
  const prize=135+12*merit+(place===1?80:0);
- const result={index:career.index,order,place,xp,prize,short:career.short,laps,
+ const result={index:career.index,order,place,xp,prize,short:career.short,laps,podium:cupPodium(series),
   best:Math.min(...p.history.filter(h=>h.score.best!=null).map(h=>h.score.best))};
  result.offs=p.history.filter((h,i,list)=>h.phase!==list[i+1]?.phase).reduce((n,h)=>n+h.score.offs,0);
  state.balance+=prize;state.xp+=xp;state.results.push(result);

@@ -32,10 +32,11 @@ export function padReader(){
 
 const $=id=>document.getElementById(id);
 const available=el=>el&&!el.disabled&&el.getClientRects().length;
-const dialog=()=>$('modal').open?$('modal'):document.querySelector('dialog[open]');
+const dialog=()=>$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
+ if(root===$('podium'))return $('podiumBack');
  if(root===$('mould'))return $('formSource');
  if(root===$('modal')&&!$('lanes').hidden)return $('options').querySelector('[aria-pressed=true]');
  if(root===$('modal')&&!$('settings').hidden){
@@ -159,6 +160,10 @@ export function padUI(ui){
   if(!action)return;
   hints(true);
   if(menu){
+   if(menu===$('podium')){
+    if(action==='back'||action==='start'){menu.close();mark(initial(dialog()||document));return}
+    if(action==='prev'||action==='next'){ui.turnPodium(action==='next'?1:-1);return}
+   }
    // View selects the way out. Only an explicit A press ends a race.
    if(action==='view'){
     const home=menu.querySelector('.raceNav button');

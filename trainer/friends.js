@@ -47,7 +47,7 @@ export function friends(ui){
   show('netIntro',!net);show('addPeer',host&&!cloud&&!playing&&!pending&&links.length<capacity()-1);
   show('launch',host&&!playing&&!pending&&connected().length>0);
   $('launch').disabled=host&&!complete();
-  show('backRace',playing&&!ended);
+  show('backRace',playing&&!ended);show('roomPodium',playing&&ended);
   show('roomNav',playing);show('leave',!playing);
   if(playing)$('roomImpact').textContent=host?'Комната закроется для всех участников.':'Вы покинете комнату. Общий заезд завершится.';
   $('leave').textContent=net?(host?'Закрыть комнату':'Выйти из комнаты'):'Назад';
@@ -92,7 +92,11 @@ export function friends(ui){
    table.append(el);
   }
  }
+ $('roomPodium').onclick=()=>{
+  if(heat&&ended)ui.podium(heat,car=>names.get(car.index)||'Дорожка '+laneNumber(car.index,config.course));
+ };
  function close(msg='',notify=false){
+  if(heat&&$('podium').open)$('podium').close();
   clearTimeout(timeout);serial++;$('linkUp').disabled=false;
   if(cloud)cloud.close(notify);
   else for(const p of links)p.pipe.close(notify&&p.online);
