@@ -9,7 +9,7 @@
 <div class="brand"><svg viewBox="0 0 42 32"><path fill="currentColor" d="M0 30 13 2h7L7 30zm11 0L24 2h7L18 30zm11 0L35 2h7L29 30z"/></svg>SLOT<span>CAR</span></div>
 <div class="divider"></div>
 <button id="location" title="Выбрать трассу"><span><b id="venueName"></b><small id="venueDetails"></small></span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button>
-<nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></nav>
+<nav aria-label="Обзор"><button id="pilot"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Пилот</button><button id="overview"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>Вся трасса</button><button id="mobileView" aria-label="За моделью или с кузова" title="За моделью / с кузова · C"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg></button><button id="inspect" title="Выбрать класс и осмотреть модель"><svg viewBox="0 0 24 24"><path d="M3 16v-6l3-6h12l3 6v6M3 10h18M3 16h18M5 16v3m14-3v3M6 13h2m8 0h2"/></svg><span id="className">ES-24</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></nav>
 <button id="pad" title="Настройки управления"><svg viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 5 5 11 0 4-3 5-7 0H9c-4 5-7 4-7 0C3 10 4 5 7 5ZM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg><span>Пульт</span></button>
 <button id="display" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-5 0h10M6 14l4-4 3 3 4-5 2 3"/></svg><span>Настройки</span></button>
 <button id="updates" title="Проверить обновления" aria-label="Обновления"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg><span>Обновления</span></button>
@@ -28,6 +28,7 @@
 <div id="garage" role="group" aria-label="Выбор класса" hidden></div><div id="finish" hidden>
 <span>Кузов <b id="paintName" aria-live="polite"></b></span>
 <div id="paints" role="group" aria-label="Расцветка кузова"></div>
+<div id="paintMix"><input type="color" id="basePaint" title="Основной цвет" aria-label="Основной цвет"><input type="color" id="trimPaint" title="Второй цвет" aria-label="Второй цвет"></div>
 <div id="tyreChoice" role="group" aria-label="Резина Production-32" hidden>
 <span>Резина</span>
 <button data-tyres="black" title="Стандартное сцепление">Чёрная</button>
@@ -67,6 +68,8 @@
   <label>Твой ник <input id="nickname" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="Например, Артём"></label>
   <label id="ownerField" hidden>Ник хозяина <input id="owner" type="text" maxlength="16" spellcheck="false" autocomplete="off" placeholder="К кому войти?"></label>
   <div id="nameKeys" hidden aria-label="Ввод ника"></div>
+  <label id="formatField">Модели <select id="netFormat"><option value="stock">Равные машины</option><option value="club">Свой гараж · клубный</option><option value="ru">Гараж · российские правила</option></select></label>
+  <label id="motorField" hidden>Двигатели <select id="motorLimit"><option value="any">Любые в этом формате</option><option value="dc">Только коллекторные</option><option value="bldc">Только бесколлекторные</option></select></label>
   <label id="lengthField">Формат <select id="raceLength"><option value="0">Тренировка</option><option value="5">5 кругов</option><option value="10" selected>10 кругов</option><option value="20">20 кругов</option></select></label>
   <label>Подключение <select id="connectionMode"><option value="online">Интернет · по нику</option><option value="direct">Интернет · по коду</option><option value="lan">Локальная сеть · по коду</option></select></label>
   <p id="netHelp"></p>
@@ -76,6 +79,16 @@
  <p id="roomNotice" role="status"></p>
  <div id="codeOut" hidden><label for="invite" id="inviteLabel">Приглашение</label><textarea id="invite" readonly rows="2"></textarea><button id="copyCode">Скопировать</button></div>
  <div id="codeIn" hidden><label for="reply" id="replyLabel">Ответ друга</label><textarea id="reply" maxlength="16000" rows="3" placeholder="Вставь код сюда"></textarea><button id="linkUp" class="primary">Подключить</button></div>
+ <section id="roomGarage" hidden>
+  <strong>Моя заявка</strong>
+  <p id="myCar"></p>
+  <label id="roomTyres" hidden>Резина <select id="roomCompound"><option value="black">Чёрная</option><option value="colour">Цветная</option></select></label>
+  <p id="myCheck" role="status"></p>
+  <div id="roomTools" hidden>
+   <div class="buttons"><button id="editCar">Настроить</button><button id="roomDefaults">Заводская</button><button id="enterCar" class="primary">Я готов</button></div>
+   <small>Настройки действуют один заезд. «Я готов» передаст сборку и окраску участникам.</small>
+  </div>
+ </section>
  <div id="standings"></div>
  <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
 </dialog>
@@ -205,16 +218,19 @@
 <label><input type="checkbox" id="muteBackground">Без звука в фоне</label>
 </section>
 <section id="cameraPage" hidden><h2>Камера</h2>
-<label>Вид<select id="cameraMode"><option value="pilot">С места пилота</option><option value="all">Вся трасса</option></select></label>
+<label>Вид<select id="cameraMode"><option value="pilot">С места пилота</option><option value="all">Вся трасса</option><option value="chase">За моделью</option><option value="hood">С кузова</option></select></label>
 <label>Масштаб пилота<input type="range" id="pilotScale" min="80" max="210"><output></output></label>
 <label>Высота глаз над трассой<input type="range" id="eyeHeight" min="78" max="132"><output></output></label>
 <label>Скорость слежения<input type="range" id="followRate" min="50" max="160"><output></output></label>
 <label>Упреждение в поворотах<input type="range" id="anticipate"><output></output></label>
+<label>Угол обзора с модели и сзади<input type="range" id="roadFov" min="48" max="90"><output></output></label>
+<label>Отступ за моделью<input type="range" id="chaseGap" min="21" max="42"><output></output></label>
+<label>Высота камеры сзади<input type="range" id="chaseHeight" min="52" max="88"><output></output></label>
 <label>Скорость осмотра стиком<input type="range" id="orbitRate" min="30" max="200"><output></output></label>
 <label><input id="invertY" type="checkbox">Инвертировать вертикаль стика</label>
 </section>
 <section id="interfacePage" hidden><h2>Интерфейс</h2>
-<label><input id="miniMap" type="checkbox">Схема трассы в режиме пилота</label>
+<label><input id="miniMap" type="checkbox">Схема трассы в паузе</label>
 <label><input id="marker" type="checkbox">Стрелка над моделью</label>
 <label><input id="helpKeys" type="checkbox">Подсказки управления</label>
 <label>Панель заезда<select id="dashStyle"><option value="full">Полная</option><option value="compact">Компактная</option><option value="none">Скрыта</option></select></label>

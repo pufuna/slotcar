@@ -1709,7 +1709,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-22-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-23-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1729,7 +1729,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-22',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-23',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2339,4 +2339,117 @@ test('Qualifying permits repairs without tyre replacement, then a short cool-dow
  assert.equal(p.history[0].motorTemp,s.motorTemp);
  assert.ok(p.motorTemp>22&&p.motorTemp<s.motorTemp);
  assert.equal(new TimedHeat(series,circuit(),s.car,[freshLanes()],cleanRun).player.motorTemp,p.motorTemp);
+});
+
+import {checkedGrid,readCar,packCar,sameGrid,inspection,allowedRoom} from './grid.js';
+import {choices as catalogue} from './setup.js';
+const twoPilots={course:'ufa',model:'es24',lanes:[4,3],format:'club',limit:'any',laps:10};
+test('Custom paint and every catalogue entry survive a personal race packet',()=>{
+ const paint='#07aacc#fade00';
+ assert.deepEqual(liveryFor('es24',paint),{id:paint,base:'#07aacc',accent:'#fade00',name:'Своя'});
+ for(const {id:model} of classes)for(const drive of ['dc','bldc']){
+  const opts={...twoPilots,model};
+  for(const [key,[,list]] of Object.entries(catalogue(model,{drive})))for(const item of list){
+   const profile=tunedProfile(model,'colour',{drive,[key]:item,ballast:key==='position'?4:undefined});
+   const data=JSON.parse(JSON.stringify(packCar(profile,paint)));
+   assert.deepEqual(readCar(opts,data),{profile,paint});
+  }
+ }
+});
+test('Lobby allows pending entries but rejects incomplete starts, changed components, and non-catalogue values',()=>{
+ const car=packCar(tunedProfile('es24'),'mint');
+ const opts={...twoPilots,cars:[car,null]};
+ assert.equal(checkedGrid(opts,true)[1],null);
+ assert.throws(()=>checkedGrid(opts));
+ for(const item of [[...car,2],car.slice(1),[...car.slice(0,-1),-1],['red',...car.slice(1)],['mint',1,...car.slice(2)],
+   ['mint',0,1,...car.slice(3)],['mint',0,0,'0',...car.slice(4)],['mint',0,0,500,...car.slice(4)]]){
+  assert.throws(()=>checkedGrid({...opts,cars:[car,item]}));
+ }
+ const stock={...opts,format:'stock'};
+ assert.throws(()=>checkedGrid(stock));
+ assert.deepEqual(checkedGrid({...stock,cars:[null,null]}).map(x=>x.profile),[classes[0],classes[0]]);
+ for(const limit of ['bad',['any'],undefined])assert.ok(!allowedRoom({...opts,limit}));
+ assert.ok(sameGrid(opts,{...opts,t:'heat',lane:4}));
+ for(const change of [{format:'ru'},{limit:'dc'},{lanes:[3,4]},{cars:[null,car]},{laps:20}]){
+  assert.ok(!sameGrid(opts,{...opts,...change}));
+ }
+});
+test('Production inspection applies to every pilot and the host can restrict motors',()=>{
+ for(const model of ['prod24','prod32']){
+  const opts={...twoPilots,model,format:'ru',tyres:model==='prod32'?'black':undefined};
+  const base=tunedProfile(model,'black'),first=packCar(base,'mint');
+  for(const setup of [{clearance:.7},{drive:'bldc',unit:'d6'}]){
+   const alt=tunedProfile(model,'colour',setup),second=packCar(alt,'pink');
+   assert.ok(inspection(opts,alt).length);
+   assert.throws(()=>checkedGrid({...opts,cars:[first,second]}));
+   assert.throws(()=>checkedGrid({...opts,cars:[second,first]}));
+   const cars=checkedGrid({...opts,format:'club',cars:[first,second]});
+   assert.deepEqual(cars[1].profile,alt);
+  }
+  assert.throws(()=>readCar({...opts,limit:'bldc'},first));
+  assert.equal(allowedRoom({...opts,limit:'bldc'}),model==='prod24');
+ }
+});
+test('Eight different builds simulate identical wear, heat, motion and damage on two clients with different input batching',()=>{
+ const opts={...twoPilots,lanes:[4,3,7,5,0,1,6,2]};
+ const profiles=opts.lanes.map(i=>tunedProfile('es24',null,{drive:i%2?'dc':'bldc',segments:8,ballast:i%4*2,esc:i>3?'fast':'soft'}));
+ opts.cars=profiles.map(p=>packCar(p,'#ff4400#778899'));
+ const bytes=JSON.stringify({...opts,t:'lobby',names:profiles.map(()=>'А'.repeat(16))});
+ assert.ok(bytes.length<2048);
+ for(const {id} of venues){
+  const course=circuit(id);
+  const simulate=(specs,chunk)=>{
+   const q=new HeatQueue(specs.map((profile,i)=>new Session(opts.lanes[i],profile,course)),0);
+   for(let j=0;j<90;j++){
+    for(let i=0;i<8;i++){
+     for(let k=0;k<24;k+=chunk)assert.ok(q.enqueue(opts.lanes[i],[chunk,j%9===i?0:.32+.06*i,.55,i%3],j*.1));
+    }
+    q.drain();
+   }
+   assert.equal(q.tick,2160);
+   return q.cars.map(s=>[s.s,s.v,s.offs,s.impacts,s.damage,s.tyres.seconds,s.motorTemp,s.laps]);
+  };
+  const received=checkedGrid(JSON.parse(bytes)).map(c=>c.profile);
+  assert.deepEqual(simulate(profiles,24),simulate(received,4));
+ }
+});
+test('A heavier chassis loses less speed than a lighter one in an otherwise identical bump',()=>{
+ const compare=grams=>{
+  const [a,b]=obstacle(circuit(),tunedProfile('es24'),2);
+  a.car=tunedProfile('es24',null,{ballast:grams});
+  new Contacts().resolve([a,b]);
+  return [a.v,Math.hypot(b.loose.vx,b.loose.vz)];
+ };
+ const base=compare(0),heavy=compare(6);
+ assert.ok(heavy[0]>base[0]&&heavy[1]>base[1]);
+});
+
+import {mobileView} from './sight.js';
+test('Both new camera mounts follow the lane through turns, grade changes, bridges and seams on 40 lanes',()=>{
+ const camera=new PerspectiveCamera(65,1.55,.01,50),aim=new Vector3(),target=new Vector3();
+ for(const {id} of venues)for(let i=0;i<8;i++){
+  const t=lane(i,circuit(id));
+  for(const gap of [21,42]){
+   const cfg={roadFov:48,chaseGap:gap,chaseHeight:gap===21?52:88};
+   const car=classes[gap===21?0:3];
+   for(let j=0;j<=540;j++){
+    const s=t.length*j/540;
+    const pose=t.pose(s),b=guided(pose,.55,car,.04,t,s);
+    mobileView(camera,aim,'chase',t,s,b,car.scale,false,cfg);
+    const point=t.at(s-gap/100);
+    assert.ok(Math.abs(camera.position.y-point[1]-cfg.chaseHeight/1000)<1e-8);
+    camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    target.set(b.x,b.y+.018,b.z).project(camera);
+    assert.ok(Math.abs(target.x)<.8&&Math.abs(target.y)<.8&&Math.abs(target.z)<1);
+    mobileView(camera,aim,'hood',t,s,b,car.scale,false,cfg);
+    assert.ok(camera.position.y>b.y+.03);
+    const ahead=aim.clone().sub(camera.position);
+    assert.ok(ahead.x*Math.cos(b.yaw)+ahead.z*Math.sin(b.yaw)>.99);
+    b.yaw+=Math.PI;
+    mobileView(camera,aim,'hood',t,s,b,car.scale,true,cfg);
+    const horizon=aim.sub(camera.position);
+    assert.ok(horizon.x*Math.cos(pose.yaw)+horizon.z*Math.sin(pose.yaw)>.93);
+   }
+  }
+ }
 });

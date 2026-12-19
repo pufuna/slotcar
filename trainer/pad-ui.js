@@ -32,7 +32,7 @@ export function padReader(){
 
 const $=id=>document.getElementById(id);
 const available=el=>el&&!el.disabled&&el.getClientRects().length;
-const dialog=()=>document.querySelector('dialog[open]');
+const dialog=()=>$('modal').open?$('modal'):document.querySelector('dialog[open]');
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){

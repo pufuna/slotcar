@@ -2,11 +2,11 @@ import {parts,worst} from './damage.js';
 import {choices,tunedProfile} from './setup.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
-export function openWorkshop(game,close){
+export function openWorkshop(game,close,temporary=false){
  const {id,tyres,setup}=game.car;
  const fields=$('tuneFields'),controls={};
  fields.replaceChildren();
- $('tuneTitle').textContent='Гараж · '+game.car.name;
+ $('tuneTitle').textContent=(temporary?'На этот заезд · ':'Гараж · ')+game.car.name;
  const service=$('tuneService');
  function repairs(){
   service.replaceChildren();
@@ -37,7 +37,7 @@ export function openWorkshop(game,close){
   const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
   $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Зацеп '+delta('grip');
   const changed=JSON.stringify(setup)!==JSON.stringify(s);
-  $('tuneApply').textContent=changed?'Применить и начать заново':'Готово';
+  $('tuneApply').textContent=changed?(temporary?'Взять в заезд':'Применить и начать заново'):'Готово';
   $('tuneApply').onclick=()=>close(changed?s:null);
   $('kitDescription').hidden=active===2;
   const rpm=Math.round(kit.noLoad/100)*100;
@@ -53,7 +53,7 @@ export function openWorkshop(game,close){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
   $('kitBench').hidden=active!==2;
   fields.hidden=active===2;
-  service.hidden=active===2;
+  service.hidden=temporary||active===2;
   fields.replaceChildren();
   const options=choices(id,profile.setup);
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];

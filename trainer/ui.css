@@ -410,3 +410,31 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 @media(max-width:1110px){main:has(#garage:not([hidden])) :is(#rotate,#padRotate){display:none!important}}
 #tourPanel .buttons:has(#tourTrial:not([hidden])) button{padding-inline:10px;font-size:13px}
 #tourPanel .buttons:has(#tourTrial:not([hidden])) #tourGo{min-width:123px}
+#roomGarage{background:#10141a;border:var(--line);border-radius:11px;padding:14px 16px;margin:12px 0}
+#roomGarage p{margin:5px 0;font-size:14px;line-height:1.35}
+#roomGarage small,#standings small{display:block;color:#a6afbf;font-size:12px;line-height:1.45;margin-top:4px;overflow-wrap:anywhere;white-space:normal}
+#roomGarage #myCheck{color:#8fe6c0}
+#roomGarage #myCheck.warn{color:#ffb577}
+#roomGarage .buttons{margin:12px 0 8px;gap:8px}
+#roomGarage button{flex:1}
+#standings div:has(small) b{font-size:13px;color:#8fe6c0}
+#paintMix{display:flex;gap:4px;border-left:var(--line);padding-left:10px}
+#paintMix input{width:28px;height:30px;padding:0;cursor:pointer;background:transparent;border:0}
+#paintMix input::-webkit-color-swatch-wrapper{padding:1px}
+#paintMix input::-webkit-color-swatch{border-radius:6px;border:1px solid #ffffff73}
+@media(max-width:1100px){
+ #finish>span{display:none}
+ #finish #paints{gap:3px}
+ #finish #paints button{width:31px}
+ #finish{gap:8px}
+ #paintMix{padding-left:6px}
+}
+#roomGarage small,#standings small{letter-spacing:normal;text-transform:none}
+@media(max-height:710px){
+ #room{padding:16px 21px;font-size:14px}
+ #room #netTabs{margin:8px 0}
+ #room label,#room .buttons,#room p{margin:8px 0}
+ #room p{line-height:1.35}
+ #room select,#room input[type=text],#room button{height:34px}
+ #room #netHelp{font-size:13px}
+}

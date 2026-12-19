@@ -19,7 +19,7 @@ function extent(a,x,z){
 function strike(a,nx,nz,j,rx,rz){
  const {s,c,d}=a;
  const along=c*nx+d*nz,side=c*nz-d*nx;
- // Equal-mass impulse in m/s. A broadside hit can pull the guide free
+ // Normal velocity change in m/s. A broadside hit can pull the guide free
  // with less energy than a bump along the slot, especially under load.
  const load=Math.min(1,Math.abs(s.slide));
  const severity=j*(.61+.56*Math.abs(side))+.6*load;
@@ -60,9 +60,11 @@ export class Contacts{
    const closing=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;
    if(closing<.12)continue;
    this.touching.add(id);
-   const j=.56*closing;
-   strike(a,-nx,-nz,j,x/2,z/2);
-   strike(b,nx,nz,j,-x/2,-z/2);
+   // Restitution 0.12. Ballast and chassis affect the impulse split.
+   const ma=a.s.car.weight??1,mb=b.s.car.weight??1;
+   const impulse=1.12*closing/(ma+mb);
+   strike(a,-nx,-nz,impulse*mb,x/2,z/2);
+   strike(b,nx,nz,impulse*ma,-x/2,-z/2);
    // A third car must see the velocities after the first impact.
    bodies[i]=envelope(a.s);bodies[k]=envelope(b.s);
   }

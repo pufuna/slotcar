@@ -17,3 +17,38 @@ export function follow(eye,aim,target,ahead,oldFov,aspect,zoom,delta,snap){
  }
  return fov;
 }
+
+// Both mobile views use interpolated race distance, independent of screen
+// refresh rate. Follow the slot behind the car so tight hairpins don't push
+// the lens through a wall. Stay below the bridge rather than above the deck.
+export function mobileView(camera,aim,mode,track,s,body,scale,loose,settings){
+ const {position:eye}=camera;
+ const fov=settings.roadFov;
+ const pose=track.pose(s);
+ if(mode==='hood'){
+  // Keep the horizon level during a release. The lens stays above the car,
+  // while a spin can't fling the driver's view through a full revolution.
+  const heading=pose.yaw+MathUtils.clamp(Math.atan2(Math.sin(body.yaw-pose.yaw),
+   Math.cos(body.yaw-pose.yaw)),-.34,.34);
+  const c=Math.cos(heading),z=Math.sin(heading);
+  const slope=Math.atan(pose.slope);
+  const back=.021*scale;
+  eye.set(body.x-back*c,Math.max(body.y,pose.p[1])+.048*scale-back*pose.slope,body.z-back*z);
+  aim.set(c,Math.tan(slope-.16),z).add(eye);
+  camera.near=.004;
+  camera.fov=fov;
+  return;
+ }
+ const distance=settings.chaseGap/100;
+ const point=track.at(s-distance);
+ eye.fromArray(point);
+ eye.y+=settings.chaseHeight/1000;
+ // An extended coast may cross adjacent slots. Keep following the car
+ // while the camera remains on the original lane.
+ const lead=loose?0:Math.min(.048,distance*.15);
+ const forward=track.at(s+lead);
+ aim.set(body.x+forward[0]-pose.p[0],body.y+.021*scale+forward[1]-pose.p[1],
+  body.z+forward[2]-pose.p[2]);
+ camera.near=.013;
+ camera.fov=fov;
+}

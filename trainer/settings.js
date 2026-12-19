@@ -1,7 +1,7 @@
 const defaults={
  frameCap:0,showFrameTime:false,renderScale:100,shadowSize:-1,filterLevel:0,lens:true,mirrors:true,
  motorGain:100,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
- pilotScale:100,eyeHeight:102,followRate:100,anticipate:100,orbitRate:100,invertY:false,
+ roadFov:64,chaseGap:29,chaseHeight:84,pilotScale:100,eyeHeight:102,followRate:100,anticipate:100,orbitRate:100,invertY:false,
  miniMap:true,marker:true,helpKeys:true,dashStyle:'full',dashTransparency:0,
  gasResume:true,deadZone:2.5
 };
@@ -24,7 +24,7 @@ export function settings(ui){
   else el.value=value;
   if(el.tagName==='SELECT'&&el.selectedIndex<0)el.value=defaults[id];
   prefs[id]=el.type==='checkbox'?el.checked:typeof defaults[id]==='number'?Number(el.value):el.value;
-  if(el.type==='range')el.nextElementSibling.textContent=el.value+(id==='eyeHeight'?' см':'%');
+  if(el.type==='range')el.nextElementSibling.textContent=el.value+({eyeHeight:' см',roadFov:'°',chaseGap:' см',chaseHeight:' мм'}[id]??'%');
  }
  function interfaceStyle(){
   const b=document.body;
@@ -48,7 +48,7 @@ export function settings(ui){
   };
  }
  interfaceStyle();
- $('cameraMode').oninput=()=>ui.camera($('cameraMode').value==='pilot');
+ $('cameraMode').oninput=()=>ui.camera($('cameraMode').value);
  function page(id){
   current=id;
   for(const tab of $('tabs').children){
@@ -57,7 +57,7 @@ export function settings(ui){
   }
   $('settingsPage').scrollTop=0;
   $('defaults').disabled=id==='devicesPage';
-  $('cameraMode').value=ui.pilot()?'pilot':'all';
+  $('cameraMode').value=ui.view();
   update('pilotScale',Math.round(ui.zoom()*100));
  }
  for(const tab of $('tabs').children)tab.onclick=()=>page(tab.dataset.page);
@@ -71,7 +71,7 @@ export function settings(ui){
    $('syncMode').value='on';$('syncMode').dispatchEvent(new Event('input'));
    $('windowMode').value='window';$('windowMode').dispatchEvent(new Event('input'));
   }
-  if(current==='cameraPage')ui.camera(true);
+  if(current==='cameraPage')ui.camera('pilot');
   for(const [id,v] of Object.entries({keyGas0:30,keyGas1:55,keyGas2:80,sensitivity:50,brake:55,choke:0,volume:65})){
    if($(current).contains($(id)))restoreInput($(id),v);
   }

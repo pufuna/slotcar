@@ -16,11 +16,11 @@ import {makeOptics} from './optics.js';
 import * as T from 'three';
 import {profiles,qualityFor,pixelScale,configureScene} from './graphics.js';
 import {detailLevel,focusDistance,modelExposure} from './light.js';
-import {follow} from './sight.js';
+import {follow,mobileView} from './sight.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart} from './joystick.js';
-import {classes,recordKey,raceProfile} from './classes.js';
+import {classes,recordKey} from './classes.js';
 import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {guided,unseated,response} from './motion.js';
@@ -82,7 +82,7 @@ function selectCourse(id){
  course=circuit(id);localStorage.course=id;
  room=buildHall();
  renderer.shadowMap.needsUpdate=true;
- mode(pilot);reset(laneIndex(selected,id));
+ mode(viewMode);reset(laneIndex(selected,id));
 }
 function schemeFor(id){
  return liveryFor(id,localStorage.getItem('paint-'+id));
@@ -102,10 +102,10 @@ function preferredProfile(id){
  return tunedProfile(id,localStorage.prod32Tyres,setup);
 }
 let model=preferredProfile(localStorage.model)||preferredProfile(classes[0].id),car;
-function mount(profile){
+function mount(profile,paint){
  if(car){scene.remove(car);disposeModel(car)}
  model=profile;localStorage.model=model.id;
- const scheme=schemeFor(model.id);
+ const scheme=paint?liveryFor(model.id,paint):schemeFor(model.id);
  car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup);scene.add(car);
  car.showChassis(chassisView);
  if(detailView==='brush'||detailView==='slot')car.inspectPickup(true);
@@ -122,6 +122,7 @@ function mount(profile){
  $('tyreChoice').hidden=model.id!=='prod32';
  for(const b of $('tyreChoice').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.tyres===model.tyres);
  $('paintName').textContent=scheme.name;
+ $('basePaint').value=scheme.base;$('trimPaint').value=scheme.accent;
  for(const button of $('paints').children)button.setAttribute('aria-pressed',button.dataset.paint===scheme.id);
 }
 for(const profile of classes){
@@ -180,6 +181,11 @@ rearView.onclick=()=>{
  angle=Math.PI+.13;pitch=.094;inspectZoom=1.36;snap=true;
 };
 $('garage').append(chassis,gears,brush,slot,rearView);
+for(const id of ['basePaint','trimPaint'])$(id).onchange=()=>{
+ if(!inspect||multiplayer.active)return;
+ localStorage.setItem('paint-'+model.id,$('basePaint').value+$('trimPaint').value);
+ mount(model);snap=true;
+};
 for(const scheme of liveries){
  const b=document.createElement('button');
  b.dataset.paint=scheme.id;
@@ -203,7 +209,11 @@ let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
 mount(model);
 const screen=$('screen'),map=$('plan').getContext('2d');
 const aim=new T.Vector3(),target=new T.Vector3();
-let pilot=localStorage.view!=='all', game,running=false,paused=false,record=0,key=false,mouse=false;
+const views=['pilot','all','chase','hood'];
+let viewMode=views.includes(localStorage.view)?localStorage.view:'pilot';
+const mobile=()=>viewMode==='hood'||viewMode==='chase';
+function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
+let game,running=false,paused=false,record=0,key=false,mouse=false;
 let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
 const startOnGas=triggerStart();
 const staged=new StagedThrottle(localStorage);
@@ -259,11 +269,17 @@ screen.addEventListener('wheel',e=>{
   inspectZoom=T.MathUtils.clamp(inspectZoom*Math.exp(-.001*e.deltaY),.8,1.65);
   snap=true;return;
  }
- if(!pilot)return;
+ if(mobile()){adjustLens(Math.sign(e.deltaY)*3);return}
+ if(viewMode!=='pilot')return;
  zoom=T.MathUtils.clamp(zoom*Math.exp(-.001*e.deltaY),.8,2.1);
  localStorage.zoom=zoom;
  snap=true;
 });
+function adjustLens(change){
+ const slider=$('roadFov');
+ slider.value=prefs.roadFov+change;
+ slider.dispatchEvent(new Event('input'));
+}
 function matchDetail(){
  if(car.userData.macro!==(inspect&&quality.level===3))mount(model);
 }
@@ -292,7 +308,7 @@ $('graphicsDone').onclick=()=>$('modal').close();
 $('fpsToggle').checked=localStorage.showFPS==='true';
 $('fpsToggle').onchange=()=>{localStorage.showFPS=$('fpsToggle').checked};
 const settingsPage=settings({
- graphics:applyQuality,pilot:()=>pilot,camera:value=>mode(value),redraw:()=>{snap=true},
+ graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),redraw:()=>{snap=true},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
 text('buildID','v'+version);
@@ -328,15 +344,18 @@ function mode(next,showModel=false){
  $('garage').hidden=$('finish').hidden=!inspect;
  $('help').hidden=inspect;$('rotate').hidden=!inspect;
  screen.style.cursor=inspect?'grab':'auto';
- if(next||inspect)camera.layers.enable(1);else camera.layers.disable(1);
- pilot=next;localStorage.view=next?'pilot':'all';snap=true;
- $('pilot').setAttribute('aria-pressed',next&&!inspect);$('overview').setAttribute('aria-pressed',!next&&!inspect);
- $('map').hidden=!next||inspect;
- $('zoomHelp').hidden=!next;
+ if(next!=='all'||inspect)camera.layers.enable(1);else camera.layers.disable(1);
+ viewMode=next;localStorage.view=next;snap=true;
+ $('pilot').setAttribute('aria-pressed',next==='pilot'&&!inspect);
+ $('overview').setAttribute('aria-pressed',next==='all'&&!inspect);
+ $('mobileView').setAttribute('aria-pressed',mobile()&&!inspect);
+ $('map').hidden=next==='all'||inspect;
+ $('zoomHelp').hidden=next==='all';
 }
-$('inspect').onclick=()=>mode(pilot,!inspect);
-$('pilot').onclick=()=>mode(true);
-$('overview').onclick=()=>mode(false);
+$('inspect').onclick=()=>mode(viewMode,!inspect);
+$('pilot').onclick=()=>mode('pilot');
+$('overview').onclick=()=>mode('all');
+$('mobileView').onclick=()=>mode(viewMode==='chase'?'hood':'chase');
 let boardRecords=[];
 function reset(index=game.index,session){
  game=session??new Session(index,model,course,rubber.lanes[index]);
@@ -368,10 +387,10 @@ function reset(index=game.index,session){
  $('options').replaceChildren(...ordered);
 }
 let opponents=[],previousSetup;
-function describeRace({course:id,model:mid,tyres,laps}){
+function describeRace({course:id,model:mid,tyres,laps,format}){
  const v=venues.find(v=>v.id===id);
  return [v.city+' · '+v.name,classes.find(c=>c.id===mid).name,
-  mid==='prod32'?(tyres==='colour'?'Цветная резина':'Чёрная резина'):'',laps===undefined?'':laps?laps+' кр.':'Тренировка'].filter(Boolean).join('　');
+  mid==='prod32'&&(!format||format==='stock')?(tyres==='colour'?'Цветная резина':'Чёрная резина'):'',laps===undefined?'':laps?laps+' кр.':'Тренировка'].filter(Boolean).join('　');
 }
 const multiplayer=friends({
  options(){
@@ -379,21 +398,29 @@ const multiplayer=friends({
   return {...opts,description:describeRace(opts)+'　·　Дорожка '+laneNumber(game.index,course.id)};
  },
  describe:describeRace,
- setup(options,local){
+ personal(id){return {profile:preferredProfile(id),paint:schemeFor(id).id}},
+ edit(profile,venue,apply){
+  const temp=new Session(3,profile,circuit(venue));
+  openWorkshop(temp,setup=>{
+   $('modal').close();apply(setup);
+  },true);
+  panel('tunePanel');
+ },
+ closeGarage(){if($('modal').open&&!$('tunePanel').hidden)$('modal').close()},
+ setup(options,local,grid){
   previousSetup={course:course.id,model,lane:game.index};
-  mode(pilot);selectCourse(options.course);
-  const profile=raceProfile(options.model,options.tyres);
-  if(model!==profile)mount(profile);
+  mode(viewMode);selectCourse(options.course);
+  const own=grid[options.lanes.indexOf(local)];
+  mount(own.profile,own.paint);
   rubber.select('heat');reset(local);record=0;
-  const races=options.lanes.map(i=>{
+  const races=options.lanes.map((i,n)=>{
    if(i===local)return game;
-   const body=buildModel(profile.id,liveries[i].id,false,profile.tyres,true);scene.add(body);configureScene(body,quality,renderer);
+   const {profile,paint}=grid[n];
+   const body=buildModel(profile.id,paint,false,profile.tyres,true,profile.setup);
+   scene.add(body);configureScene(body,quality,renderer);
    const rival=new Session(i,profile,course,rubber.lanes[i]);
    opponents.push({body,rival});return rival;
   });
-  // Consistent colours on all screens. Use the same livery as the opponents see.
-  scene.remove(car);disposeModel(car);car=buildModel(profile.id,liveries[local].id,false,profile.tyres);
-  scene.add(car);configureScene(car,quality,renderer);
   running=true;document.body.classList.add('driving');
   return races;
  },
@@ -439,7 +466,7 @@ function cupSetup(){
  });
 }
 function startStint(trial=false){
- $('modal').close();mode(pilot);clearRivals();botMode(true);
+ $('modal').close();mode(viewMode);clearRivals();botMode(true);
  botRace=new TimedHeat(cup,course,model,roads,Math.random,trial);
  rubber.courses.set('cup',roads[botRace.active]);rubber.select('cup');
  reset(botRace.player.index,botRace.player);record=cup.pilots[botRace.focus].score.best||0;
@@ -493,7 +520,7 @@ function botMode(active){
 }
 function startBots(){
  $('modal').close();
- mode(pilot);clearRivals();botMode(true);
+ mode(viewMode);clearRivals();botMode(true);
  rubber.courses.delete('bots');rubber.select('bots');reset();record=0;
  const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  const lanes=[game.index];
@@ -529,7 +556,7 @@ function change(){
  if(multiplayer.active){mouse=key=false;staged.clear();multiplayer.menu();return}
  if(multiplayer.open)return;
  if(graphicsLost&&!running)return;
- if(inspect)mode(pilot);
+ if(inspect)mode(viewMode);
  if(running){paused=true;running=false;mouse=key=false;staged.clear()}
  else if(!$('modal').open){paused=false;running=true}
  document.body.classList.toggle('driving',running);
@@ -678,10 +705,10 @@ $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
  if($('modal').open||multiplayer.open||e.repeat)return;
- if(e.code==='KeyC')mode(inspect?pilot:!pilot);
+ if(e.code==='KeyC')cycleView();
  if(e.code==='KeyR'&&!multiplayer.active)$('reset').click();
  if(e.code==='Escape'){
-  if(inspect)mode(pilot);else if(paused||running)change();
+  if(inspect)mode(viewMode);else if(paused||running)change();
  }
  if(stageCodes.includes(e.code)&&!inspect){
   e.preventDefault();staged.press(e.code);if(!running)change();
@@ -747,7 +774,7 @@ $('serial').onclick=async()=>{
 };
 const navigatePad=padUI({
  running:()=>running,inspect:()=>inspect,pause:change,
- camera:()=>mode(inspect?pilot:!pilot),
+ camera:()=>cycleView(),
  orbit(x,y,scale,delta){
   const step=Math.min(delta,.06)*prefs.orbitRate/100;
   if(prefs.invertY)y=-y;
@@ -755,7 +782,8 @@ const navigatePad=padUI({
   inspectZoom=T.MathUtils.clamp(inspectZoom+scale*step*.96,.8,1.65);snap=true;
  },
  zoom(value,delta){
-  if(!pilot)return;
+  if(mobile()){adjustLens(-Math.sign(value)*Math.ceil(32*Math.min(delta,.06)));return}
+  if(viewMode!=='pilot')return;
   zoom=T.MathUtils.clamp(zoom+value*Math.min(delta,.06),.8,2.1);
   localStorage.zoom=zoom;snap=true;
  }
@@ -809,6 +837,7 @@ function render(delta,now){
  target.copy(car.position);target.y+=.04;
  const pickupView=detailView==='brush',driveView=detailView==='gears';
  // Recover depth precision at the far wall while preserving close garage views.
+ const pilot=viewMode==='pilot';
  camera.near=detailView?.003:inspect?.025:pilot?.16:.5;
  if(detailView==='slot'){
   camera.near=.0008;camera.fov=35;
@@ -847,6 +876,8 @@ function render(delta,now){
   const minPitch=driveView?.29:outer&&Math.abs(Math.sin(angle))>.28?.22:.055;
   const elevation=Math.min(ceiling,Math.max(pitch,minPitch));
   camera.position.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(dist).add(aim);
+ }else if(mobile()){
+  mobileView(camera,aim,viewMode,game.track,distance,body,model.scale,!!view.loose,prefs);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
   camera.position.set(course.stationX+(game.index-3.5)*.51,prefs.eyeHeight/100,course.station+.485);
@@ -873,8 +904,8 @@ function render(delta,now){
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
  $('target').style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
- $('target').hidden=inspect||pilot&&running&&(game.v>0||game.out>0);
- if(!pilot||inspect||running)return;
+ $('target').hidden=inspect||mobile()||pilot&&running&&(game.v>0||game.out>0);
+ if(viewMode==='all'||inspect||running)return;
  const {road}=course;
  const scale=Math.min(190/course.halfWidth,89/course.halfDepth);
  map.clearRect(0,0,410,202);map.lineJoin='round';
@@ -970,4 +1001,4 @@ function frame(now){
  }
  changed=running;requestAnimationFrame(frame);
 }
-reset(Number(localStorage.lane??4));mode(pilot);requestAnimationFrame(frame);
+reset(Number(localStorage.lane??4));mode(viewMode);requestAnimationFrame(frame);
