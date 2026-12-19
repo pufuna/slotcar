@@ -11,6 +11,8 @@
 
 ## Звук
 
+[Послушать Формулу на уфимской СЮТ](https://raw.githubusercontent.com/pufuna/slotcar/main/docs/f132-0210.mp3). Сначала слышен один бот, с 0:18 — семь. В каждой части по шесть секунд на Horky, Mack с ZHB и Dubick с DoSlot. Передача 6/27. Звук игрока выключен. Для сравнения громкость всего MP3 поднята на 20 дБ.
+
 [Послушать старт Production-24 в Орске](https://raw.githubusercontent.com/pufuna/slotcar/main/docs/field-0180.mp3). Первые 7 секунд слышны только соперники, затем повтор старта вместе с машиной пилота. Для прослушивания громкость обеих частей поднята на 10 дБ.
 
 [Послушать ES-32 на СЮТ в Уфе](https://raw.githubusercontent.com/pufuna/slotcar/v0.17.0/docs/field-0170.mp3)
