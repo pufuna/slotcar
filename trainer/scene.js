@@ -33,6 +33,7 @@ import {motor} from './motor.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart} from './joystick.js';
 import {classes,recordKey} from './classes.js';
+import {finishId} from './paint.js';
 import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {hallScale} from './hall-plan.js';
@@ -117,7 +118,7 @@ function disposeModel(group){
 function preferredProfile(id){
  let setup;
  try{setup=JSON.parse(localStorage['setup-'+id])}catch{}
- return tunedProfile(id,localStorage.prod32Tyres,setup);
+ return tunedProfile(id,localStorage.prod32Tyres,setup,schemeFor(id)?.shape);
 }
 let model=preferredProfile(localStorage.model)||preferredProfile(classes[0].id),car;
 let game;
@@ -127,7 +128,7 @@ function laneMark(index){
 function mount(profile,paint){
  if(car){scene.remove(car);disposeModel(car)}
  model=profile;localStorage.model=model.id;
- const scheme=paint?liveryFor(model.id,paint):schemeFor(model.id);
+ const scheme=liveryFor(model.id,paint??finishId(schemeFor(model.id),model.shell??0));
  car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup,laneMark(game?.index??0));scene.add(car);
  car.showChassis(chassisView);
  if(detailView==='brush'||detailView==='slot')car.inspectPickup(true);
@@ -305,7 +306,7 @@ function adjustLens(change){
  slider.dispatchEvent(new Event('input'));
 }
 function matchDetail(){
- if(car.userData.macro!==(inspect&&quality.level===3))mount(model);
+ if(car.userData.macro!==(inspect&&quality.level===3))mount(model,car.userData.livery);
 }
 function applyQuality(){
  quality=displayProfile(qualityFor(quality.id));
@@ -467,7 +468,16 @@ desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar
  pick(id){
   if(id!==model.id){mount(preferredProfile(id));reset()}
  },
- paint(id){localStorage.setItem('paint-'+model.id,id);mount(model);snap=true}
+ paint(id){
+  localStorage.setItem('paint-'+model.id,id);
+  const old=model.shell;
+  mount(preferredProfile(model.id));
+  if(old!==model.shell){
+   game.car=game.contact.car=model;
+   mixedLap=game.started;loadRecords();
+  }
+  snap=true;
+ }
 });
 $('friends').addEventListener('click',()=>desk.leave());
 $('room').addEventListener('close',()=>{
@@ -525,7 +535,7 @@ const career=careerMenu({
   cup=series;roads=banks;trainingLane=game.index;
   selectCourse(series.config.course);
   const c=series.config;
-  mount(tunedProfile(c.model,c.tyres,c.setup));
+  mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
   // A crash mid-event should still reopen the user's training preferences.
   localStorage.course=preSeason.course;localStorage.model=preSeason.model.id;
   saved=true;startStint();
@@ -550,10 +560,10 @@ function cupSetup(){
    if(previous){
     cup=previous.series;roads=previous.banks;
     const c=cup.config;
-    selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup));
+    selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
     trainingLane=laneIndex(c.lane,c.course);
    }else{
-    cup=createSeries({russian:$('tourFormat').value==='ru',setup:model.setup,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
+    cup=createSeries({russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
      opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,$('tourCars').value,$('tourFormat').value==='ru',course,game.index),
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
@@ -577,7 +587,7 @@ function startStint(trial=false){
  const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  for(const rival of botRace.cars){
   if(rival===game)continue;
-  const body=buildModel(rival.car.id,paints[opponents.length].id,false,rival.car.tyres,true,rival.car.setup,laneMark(rival.index));
+  const body=buildModel(rival.car.id,finishId(paints[opponents.length],rival.car.shell),false,rival.car.tyres,true,rival.car.setup,laneMark(rival.index));
   scene.add(body);configureScene(body,quality,renderer);opponents.push({rival,body});
  }
  when=performance.now();running=true;document.body.classList.add('driving');
@@ -644,7 +654,7 @@ function startBots(){
   const i=nextLane(lanes);lanes.push(i);
   const {profile,level}=gridPilot(model,j,course,i);levels.push(level);
   const rival=new Session(i,profile,course,rubber.lanes[i]);
-  const body=buildModel(profile.id,paints[j].id,false,profile.tyres,true,profile.setup,laneMark(i));
+  const body=buildModel(profile.id,finishId(paints[j],profile.shell),false,profile.tyres,true,profile.setup,laneMark(i));
   scene.add(body);configureScene(body,quality,renderer);
   opponents.push({rival,body});
  }

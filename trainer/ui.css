@@ -863,3 +863,26 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #formSliders label{row-gap:2px}
  #formExplain{margin-block:4px 8px}
 }
+
+#kitTabs button{min-width:0;font-size:13px;white-space:nowrap;padding-inline:5px}
+#tunePanel:has(#aeroBench:not([hidden])) :is(#tuneStats,#tuneDelta,.tuneNote){display:none}
+.airCard{margin-top:13px;border-radius:12px;background:#0d1219;border:1px solid #293340;overflow:hidden}
+#airHeader,.airCard label{display:flex;align-items:center;padding:11px 15px;gap:14px;font-size:13px}
+#airHeader{color:#aab8ca;justify-content:space-between;padding-bottom:4px}
+#airHeader strong{font-size:14px;color:#eef6ff}
+#airProfile{width:100%;height:auto;display:block}
+.airCard label{border-top:1px solid #27313f;color:#c7cfda}
+#airSpeed{flex:auto;accent-color:#68dcb4;height:16px;cursor:pointer}
+#airValue{width:74px;text-align:right;font-size:15px;font-weight:700;color:#82ebca}
+#airData{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0}
+#airData>div{display:grid;font-size:13px;row-gap:4px;color:#bcc9d8;padding-left:13px}
+#airData>div+div{border-left:var(--line)}
+#airData b{font-size:19px;color:white;font-variant-numeric:tabular-nums}
+#airData small{font-size:12px;color:#8ce4c6}
+#aeroBench #airHelp{font-size:12px;color:#afbdd0;margin:6px 0;line-height:1.45}
+@media(max-height:730px){
+ .airCard{margin-top:6px}
+ #airProfile{max-height:21vh;object-fit:contain}
+ #airData{margin:8px 0}
+ #airHeader,.airCard label{padding-block:6px}
+}

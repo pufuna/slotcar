@@ -34,7 +34,7 @@ export function selectGears(player,course,lane,level,russian){
  let time=Infinity,chosen=player;
  for(const [pinion,spur] of trials){
   if(seen.size>=budget)break;
-  const car=tunedProfile(player.id,player.tyres,{...spec,pinion,spur});
+  const car=tunedProfile(player.id,player.tyres,{...spec,pinion,spur},player.shell);
   if(seen.has(car.setupKey)||russian&&car.kit.issues.length)continue;
   seen.add(car.setupKey);
   const lap=trialLap(car,course,lane,level);
@@ -85,8 +85,8 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
 export function fieldEntries(player,count,level,mode,russian,course,lane){
  return Array.from({length:count},(_,i)=>{
   if(!i)return null;
-  const {tyres,setup}=opponent(player,i-1,mode,russian,course,lane,level);
-  return {tyres,setup,level};
+  const {tyres,setup,shell}=opponent(player,i-1,mode,russian,course,lane,level);
+  return {tyres,setup,level,...(shell?{shell}:{})};
  });
 }
 export function equipmentLine(car,compact=false){
@@ -98,5 +98,5 @@ export function equipmentLine(car,compact=false){
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
-  s.pinion+' / '+s.spur,car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
+  s.pinion+' / '+s.spur,'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

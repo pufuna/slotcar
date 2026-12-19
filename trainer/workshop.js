@@ -1,3 +1,4 @@
+import {windTunnel} from './wind-tunnel.js';
 import {frameDrive,bellSpec} from './equipment.js';
 import {parts,worst} from './damage.js';
 import {lathe} from './wheel-ui.js';
@@ -26,12 +27,14 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  }
  repairs();
  const defaults=tunedProfile(id,tyres);
- const WHEELS=2,BENCH=3,INSPECT=4;
- const tabs=['kitGear','kitRide','kitWheels','kitTest','kitInspect'];
+ const WHEELS=2,AERO=3,BENCH=4,INSPECT=5;
+ const tabs=['kitGear','kitRide','kitWheels','kitAero','kitTest','kitInspect'];
  let active=0,profile=game.car,warm=false;
  const draft={...setup};
  const ride=['flex','clearance','position','ballast'];
  const wheel=['compound','rim','clearance','treatment'];
+ $('airSpeed').value=36;
+ $('airSpeed').oninput=()=>windTunnel(profile,defaults);
  $('wheelTime').value=0;
  $('wheelTime').oninput=()=>lathe(profile);
  const draw=()=>{
@@ -49,6 +52,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   $('kitDescription').hidden=active>=WHEELS;
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===WHEELS)lathe(profile);
+  if(active===AERO)windTunnel(profile,defaults);
   const rpm=Math.round(kit.noLoad/100)*100;
   const spec=kit.brushless&&bellSpec(s.unit);
   const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, вал '+fmt(spec.shaft)+' мм. '+
@@ -83,15 +87,16 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
   $('kitBench').hidden=active!==BENCH;
   $('kitSheet').hidden=active!==INSPECT;
+  $('aeroBench').hidden=active!==AERO;
   fields.hidden=active>=BENCH;
   service.hidden=temporary||active>=WHEELS||(!game.out&&!worst(game.damage));
   fields.replaceChildren();
   const options=choices(id,profile.setup);
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
-  if(active===1)options.clearance=['Клиренс, мм',options.clearance[1]];
+  if(active===1||active===AERO)options.clearance=['Клиренс, мм',options.clearance[1]];
   for(const [key,[title,list,labels]] of Object.entries(options)){
-   const visible=active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
-    active===0&&!ride.includes(key)&&!wheel.includes(key);
+   const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
+    active===0&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key);
    if(!visible)continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
@@ -100,7 +105,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
-    profile=tunedProfile(id,tyres,draft);
+    profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
     }else if(key==='can'||key==='frame'&&id!=='prod32'){
@@ -125,7 +130,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate()});
  $('tuneStock').onclick=()=>{
   for(const k of Object.keys(draft))delete draft[k];
-  Object.assign(draft,defaults.setup);profile=defaults;populate();
+  Object.assign(draft,defaults.setup);profile=tunedProfile(id,tyres,draft,game.car.shell);populate();
  };
  $('tuneCancel').onclick=()=>close(null);
  populate();

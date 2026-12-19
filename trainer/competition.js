@@ -111,7 +111,7 @@ export class TimedHeat{
    const bank=groups.findIndex(g=>g.includes(p.id));
    const surface=this.qual&&p.id?new RubberLane():surfaces[bank][lane];
    const spec=config.opponents?.[p.id];
-   const profile=spec?tunedProfile(config.model,spec.tyres??'black',spec.setup):car;
+   const profile=spec?tunedProfile(config.model,spec.tyres??'black',spec.setup,spec.shell):car;
    const s=new Session(lane,profile,course,surface);
    s.pilotId=p.id;s.tyres.advance(p.wear,p.wear>0?p.exposure:0);s.motorTemp=p.motorTemp??s.motorTemp;
    s.mechanics=newMechanics(p.mechanics);
@@ -220,7 +220,7 @@ export function protocol(series){
   for(const [j,p] of sorted.entries()){
    const name=safeName(p.name);
    const m=p.mechanics,spec=series.config.opponents?.[p.id];
-   const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup);
+   const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
    const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
    rows.push([stageName(p.phase,p.group,sorted.length/8),p.round+1,(p.phase==='qual'?j:j%8)+1,
     name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),

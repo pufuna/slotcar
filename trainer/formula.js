@@ -1,3 +1,4 @@
+import {wingHeight,wings} from './aero.js';
 import {pressing} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
@@ -73,10 +74,12 @@ export function makeFormula(opts){
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(tri);g.computeVertexNormals();
   add(mat,g);
  }
- foil(black,-61,21,0,14,34,2,0,.25);
- foil(paint,-59,24.9,0,12,34,3,0,.37);
- foil(accent,-65.2,27.7,0,6,34,2.1,0,.38);
- foil(black,64,2.33,0,19,64,1,-1,.21);
+ const rear=wingHeight('f132',opts.wing),h=rear-29;
+ const fw=wings.f132.front,rw=wings.f132.width;
+ foil(black,-55.5,21+h,0,14,rw-1,2,0,.25);
+ foil(paint,-53.5,24.9+h,0,12,rw-1,3,0,.37);
+ foil(accent,-59.7,27.4+h,0,6,rw-1,2.1,0,.38);
+ foil(black,64,2.33,0,19,fw-1,1,-1,.21);
  function link(a,b,r){
   const p=new T.Vector3(...a),d=new T.Vector3(...b).sub(p);
   const g=new T.CylinderGeometry(r*.79,r,d.length(),10);
@@ -96,14 +99,14 @@ export function makeFormula(opts){
   }
   link([28,12,8*s],[43,5.6,26*s],.53);
   slab(accent,-6,14.4,s*25.55,53,1.3,.25);
-  slab(accent,-61,21,s*17.4,17,16,.95);
-  for(const x of [-67,-55])slab(black,x,14.5,17.92*s,1.3,.5,.16);
-  slab(black,63,5,s*32,22,7,.8);
-  slab(accent,63,8.55,s*32,22,.55,1);
+  slab(accent,-55.5,21+h,s*(rw/2-.55),17,16,1);
+  for(const x of [-61.5,-49.5])slab(black,x,14.5+h,16.9*s,1.3,.5,.16);
+  slab(black,63,5,s*(fw/2-.5),22,7,.8);
+  slab(accent,63,8.55,s*(fw/2-.5),22,.55,1);
   slab(black,67,3.42,s*3,6,3,.75);
-  foil(paint,64,4.61,s*18,16,27,2,-1,.5);
-  foil(accent,60,6.65,s*19,10,25,2.2,-2,.78);
-  foil(black,57,8.2,s*20,6,23,1.66,-1,.31);
+  foil(paint,64,4.61,s*16.5,16,24,2,-1,.5);
+  foil(accent,60,6.65,s*17.5,10,22,2.2,-2,.78);
+  foil(black,57,8.2,s*18.5,6,20,1.66,-1,.31);
   slab(white,58,7.24,16*s,.58,1.65,.35);
  }
  const c=document.createElement('canvas');c.width=512;c.height=128;

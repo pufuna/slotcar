@@ -47,9 +47,10 @@ function touringTop([x,deck,lip,width,roof],a,small){
  const bezel=((x-66+.39*(a-28))/4.7)**4+((a-28)/8.45)**4;
  y+=.55*hump((bezel-1.14)/.47)-.48*(1-step(bezel,.52,1.11));
  y-=.52*hump((x-76.6+.004*a*a)/.77);
- // Two short rear spoiler supports and a small roof blister.
+ // Rear spoiler supports and a continuous roof crown.
  y+=4.5*hump((a-15.5)/1.07)*step(x,-82,-77)*(1-step(x,-68,-59));
- y+=.92*hump(a/3.3)*step(x,-26,-17)*(1-step(x,-14,-12));
+ if(small)y+=.92*hump(a/3.3)*step(x,-26,-17)*(1-step(x,-14,-12));
+ else y+=.92*hump((x+7)/15)*hump(a/17);
  return y;
 }
 

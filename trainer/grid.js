@@ -18,7 +18,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 30.
+// Catalogue order is part of wire protocol 31.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -27,7 +27,8 @@ export function packCar(profile,paint){
 export function readCar(opts,data){
  if(!Array.isArray(data)||typeof data[0]!=='string'||!data.slice(1).every(Number.isInteger))throw Error('car');
  const [paint,coloured,bl]=data,id=opts.model;
- if(liveryFor(id,paint).id!==paint)throw Error('paint');
+ const scheme=liveryFor(id,paint);
+ if(scheme.id!==paint)throw Error('paint');
  let settings=choices(id,{drive:bl?'bldc':'dc'});
  const values={};
  let i=3;
@@ -40,7 +41,7 @@ export function readCar(opts,data){
   values[key]=value;
   if(key==='can')settings=choices(id,values);
  }
- const profile=tunedProfile(id,coloured?'colour':'black',values);
+ const profile=tunedProfile(id,coloured?'colour':'black',values,scheme.shape);
  const canonical=packCar(profile,paint);
  if(data.length!==canonical.length||canonical.some((v,i)=>data[i]!==v)||inspection(opts,profile).length)
   throw Error('inspection');
@@ -62,6 +63,6 @@ export function checkedGrid(opts,lobby=false){
 export function sameGrid(a,b){
  return ['course','layout','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
-export function details({kit,setup:s,tyres,wheels}){
- return [kit.frame,kit.name,s.pinion+'/'+s.spur,wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
+export function details({kit,setup:s,tyres,wheels,wind}){
+ return [kit.frame,kit.name,s.pinion+'/'+s.spur,wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
 }

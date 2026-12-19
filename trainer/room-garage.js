@@ -26,18 +26,18 @@ export function roomGarage(ui,send,preview){
   draw();send(entry);
  };
  $('roomDefaults').onclick=()=>{
-  draft=tunedProfile(opts.model,'black',{drive:opts.limit==='bldc'?'bldc':'dc'});
+  draft=tunedProfile(opts.model,'black',{drive:opts.limit==='bldc'?'bldc':'dc'},draft.shell);
   draw();
  };
  $('roomCompound').onchange=()=>{
-  draft=tunedProfile(opts.model,$('roomCompound').value,draft.setup);
+  draft=tunedProfile(opts.model,$('roomCompound').value,draft.setup,draft.shell);
   draw();
  };
  $('editCar').onclick=()=>{
   const original=draft;
   ui.edit(draft,opts.course,setup=>{
    if(draft!==original||entry||!setup)return;
-   draft=tunedProfile(opts.model,draft.tyres,setup);draw();
+   draft=tunedProfile(opts.model,draft.tyres,setup,draft.shell);draw();
   });
  };
  return {

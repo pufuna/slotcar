@@ -1,3 +1,4 @@
+import {wings} from './aero.js';
 import {guideArm} from './drive.js';
 import {bellSpec} from './equipment.js';
 import {setback} from './rubber.js';
@@ -8,7 +9,7 @@ import {setback} from './rubber.js';
 const clause={prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
 const lengths={prod24:120,f132:110,es32:105,es24:125};
 const mm=n=>Number(n.toFixed(2)).toString().replace('.',',')+' мм';
-export function technicalChecks(id,s,kit,wheels){
+export function technicalChecks(id,s,kit,wheels,wind){
  const rows=[],rule=clause[id];
  function check(label,value,limit,section,ok,message){
   rows.push({label,value,limit,section,issue:ok?null:(message??label+' — '+limit)+' (§ '+section+').'});
@@ -17,6 +18,17 @@ export function technicalChecks(id,s,kit,wheels){
  const max=(label,value,bound,section=rule)=>check(label,mm(value),'≤ '+mm(bound),section,value<=bound+1e-8);
  min('Клиренс перед серией',s.clearance,.8,'4.2.12');
  max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
+ if(id==='prod32')max('Высота по крылу',wind.rear,35);
+ else max('Высота заднего антикрыла',wind.rear,wings[id].max);
+ if(id==='prod24'){
+  min('Крыша кабины',wind.roof,31);
+  check('Крыша над антикрылом',mm(wind.roof-wind.rear),'> 0 мм',rule,wind.roof>wind.rear,'Опустите заднее антикрыло или уменьшите клиренс. Крыша должна быть выше антикрыла');
+ }
+ if(id==='f132'){
+  const span=wings[id].front;
+  check('Переднее антикрыло',mm(span),'54–58 мм',rule,span>=54&&span<=58);
+  max('Ширина заднего антикрыла',wings[id].width,34);
+ }
  if(lengths[id])max('От флага до оси',(guideArm(id)+setback[id])*1000,lengths[id]);
  if(id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
  if(id.startsWith('prod')){

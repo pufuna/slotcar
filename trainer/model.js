@@ -1,3 +1,4 @@
+import {localWing,tailHeight} from './aero.js';
 import {trimmedX} from './mould-profile.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {raceNumber} from './stencils.js';
@@ -104,13 +105,24 @@ export function mould(geo,id,shape){
   }else if(id.startsWith('prod')){
    const roof=fall((x+10)/56)*fall(z/34)*T.MathUtils.smoothstep(y,19,30);
    pos.setX(i,x+(shape===1?-8:5)*roof);
-   pos.setY(i,y-(shape===1?1.3:2.9)*roof);
+   pos.setY(i,y-(id==='prod24'?(shape===1?.14:.32):(shape===1?1.3:2.9))*roof);
    pos.setZ(i,z*(1-(shape===1?.04:.15)*roof));
   }else{
    const span=fall((x-18)/64)*T.MathUtils.smoothstep(y,5,12);
    if(shape===1)pos.setX(i,x+8*span*fall(z/25));
    else pos.setZ(i,z*(1-.23*span*fall(z/37)));
   }
+ }
+ geo.computeVertexNormals();
+}
+// Adjust the rear lip, its small closing strip and the integral side
+// plates together. The cut below the motor and the axle stay put.
+function trimRear(geo,id,wing){
+ const pos=geo.attributes.position;
+ const height=tailHeight(id,wing);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i);
+  if(x<-60&&y>14)pos.setY(i,height(x,y));
  }
  geo.computeVertexNormals();
 }
@@ -138,7 +150,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  function slab(material,x,y,z,l,h,w){
   add(material,new T.BoxGeometry(l,h,w),x,y,z);
  }
- if(formula)makeFormula({add,slab,oval,red,black,scheme,macro,lacquer,rival});
+ if(formula)makeFormula({add,slab,oval,red,black,scheme,macro,lacquer,rival,wing:setup?.wing});
  else {
  const liner=new T.MeshStandardMaterial({color:0x352f35,side:T.DoubleSide,roughness:.48});
  const stretch=car.scale.y/car.scale.x;
@@ -168,6 +180,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
   mould(geo,id,scheme.shape);
+  if(!formula)trimRear(geo,id,setup?.wing);
   // Trim the ES-24 overhangs to the 165 mm gauge (§4.7.2). Preserve
   // wheel arches, motor cutout, guide location and lamp registration.
   if(euro){
@@ -185,10 +198,10 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  const decal=new T.CanvasTexture(number);decal.colorSpace=T.SRGBColorSpace;
  const sticker=new T.MeshBasicMaterial({map:decal});
  for(const s of [-1,1]){
-  const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-61,22,18*s);
+  const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-55.5,localWing(id,setup?.wing)-7,17*s);
   else {
    if(euro)panel.scale.x=.835;
-   panel.position.set(euro?-75.97:-77.35,27.5,41.1*s);
+   panel.position.set(euro?-75.97:-77.35,localWing(id,setup?.wing)-6.9,41.1*s);
   }
   panel.name='number-plate';
   if(s<0)panel.rotation.y=Math.PI;

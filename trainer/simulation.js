@@ -137,18 +137,22 @@ export class Session{
   // Three supports: guide and two drive wheels. Approximate pitch transfer
   // as a fraction of static weight, using a provisional 4 mm CG at 1:24.
   const transfer=drive*.004*this.car.scale/(9.81*this.wheelbase);
-  this.guideLoad=Math.max(.08,Math.min(.85,this.guideShare-transfer));
+  // The calibrated grip already includes the stock aerodynamic load.
+  // Change only its distribution here, never the static mass balance.
+  const air=this.car.aero*this.v*this.v;
+  const shift=(this.car.wind?.balance??0)*air/(this.car.grip+air);
+  this.guideLoad=Math.max(.08,Math.min(.85,this.guideShare+shift-transfer));
   const push=Math.max(0,drive);
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-drag-binding(mech,this.v)-axle*(.8+.28*this.v)-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   this.roll((this.wheelSpeed+previousWheel)*.5*dt,current);
   const longitudinal=drive/available;
   // Combined lateral load below already accounts for drive force. Only
   // the static balance corrects steady support, avoiding double counting.
-  const support=1+.5*(this.guideShare-.43);
+  const support=1+.5*(this.guideShare+shift-.43);
   const load=this.v*this.v*k/support/(traction(this.car,this.v)*this.gripFactor*Math.sqrt(1-.48*longitudinal**2));
   // Brief overload is recoverable. A lifted trigger unloads the rear quickly.
   const rate=Math.abs(load)>Math.abs(this.slide)?25:38;

@@ -59,7 +59,7 @@ export function driver(session,level,random=Math.random){
  }
  for(let j=2*n-1;j>=0;j--){
   const i=j%n,v=speed[(i+1)%n];
-  const decel=v*(.35+car.braking*brake)+.027*v*v+.6+9.81*grade[i];
+  const decel=v*(.35+car.braking*brake)+(car.wind?.drag??.027)*v*v+.6+9.81*grade[i];
   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
  }
  const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
@@ -79,7 +79,7 @@ export function driver(session,level,random=Math.random){
   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
   const target=speed[(i+n)%n];
   const {slope,k}=track.pose(s);
-  const loss=car.emf*v+.027*v*v+.6+9.81*slope;
+  const loss=car.emf*v+(car.wind?.drag??.027)*v*v+.6+9.81*slope;
   const command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
   const slowing=target<v-.06;
   const exit=Math.abs(slide)>.24&&Math.abs(k)>.35&&command<.75&&
