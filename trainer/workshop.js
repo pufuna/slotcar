@@ -1,4 +1,4 @@
-import {hawkClass} from './frame-family.js';
+import {brushlessInClubOnly} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {brushLabel,contactKeys} from './contacts.js';
 import {escLabel} from './esc.js';
@@ -271,10 +271,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
      arm==='hand'?'Ручная намотка. В расчёте сопротивление обмотки ниже на 3%, масса меньше на 0,12 г.':
      'Серийный якорь. Больше опережение — выше обороты, но слабее старт.')+
     ' При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
-   kit.can?.group===16?'Группа 16. Штатный якорь S16D · 60 витков AWG 28 · 30°.':
+   kit.can?.group===16?'Группа 16. Штатный якорь '+(kit.can.code==='d16'?'16D':'S16D')+' · '+kit.can.turns+' витков AWG '+kit.can.gauge+' · '+kit.can.timing+'°.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   const pairBars=kit.jBars;
-  $('kitDescription').textContent=active===1?(pairBars?
+  $('kitDescription').textContent=active===1?(kit.laminate?
+   'Стеклотекстолит '+fmt(kit.laminate.gauge,1)+' мм · '+(kit.laminate.foil?'фольга, цельные боковины с передней перемычкой':'раздельные боковины с двумя накладными перемычками')+'. Грузы на ленте сверху.':
+   pairBars?
    'C26J · Относительная жёсткость спереди '+fmt(pairBars.front.stiffness,2)+'×, сзади '+fmt(pairBars.rear.stiffness,2)+'×. '+
    (s.frame==='c26t'?'Реконструкция C26T по боковинам C26PT толщиной 1,016 мм. Масса расчётная.':
     'За единицу принята штатная пара 1,0 и 1,2 мм. На торможении сильнее влияет передний торсион, под газом — задний.'):
@@ -326,7 +328,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   for(const [key,[title,list,labels]] of Object.entries(options)){
    const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
-    active===0&&key!=='frame'&&(key!=='drive'||hawkClass(id))&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
+    active===0&&key!=='frame'&&(key!=='drive'||brushlessInClubOnly(id))&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
    if(!visible||active===0&&(contactKeys.includes(key)!==inspecting()||axialKeys.includes(key)!==measuring()))continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
@@ -344,11 +346,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     if(key==='arm12'&&!partView.startsWith('rotor'))partView='rotorSide';
     if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
     if(key==='module')delete draft.cut;
-    if(key==='frame'&&!hawkClass(id))draft.drive=frameDrive(id,draft.frame);
+    if(key==='frame'&&!brushlessInClubOnly(id))draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&!hawkClass(id)){
+    }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&!brushlessInClubOnly(id)){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
@@ -366,7 +368,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    label.append(title,select);fields.append(label);
   }
-  if(active===0&&!inspecting()&&!measuring()&&!hawkClass(id)){
+  if(active===0&&!inspecting()&&!measuring()&&!brushlessInClubOnly(id)){
    const note=document.createElement('button');note.className='motorFrame';
    note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);

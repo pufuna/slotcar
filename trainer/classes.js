@@ -9,7 +9,11 @@ export const classes=[
  {id:'prod32',tyres:'black',name:'Production-32',color:'#ff4495',power:34.7,emf:2.19,grip:68,aero:.105,braking:5.1,scale:production32Scale},
  {id:'f132',name:'F1-32',color:'#ffcc0e',power:43.2,emf:2.27,grip:58,aero:.08,braking:5.51,scale:.87},
  // Hawk with the open prototype body. Mass and downforce remain estimates.
- {id:'junior32',name:'ES-32U',color:'#a5fa0e',power:34.7*33/32,emf:2.19*(33/32)**2,grip:69,aero:.129,braking:5.1*(33/32)**2,scale:production32Scale}
+ {id:'junior32',name:'ES-32U',color:'#a5fa0e',power:34.7*33/32,emf:2.19*(33/32)**2,grip:69,aero:.129,braking:5.1*(33/32)**2,scale:production32Scale},
+ // The 100 g S16D with 8/35 is the reference, including its 4 g can
+ // increment. No Production-24 high-trigger correction on a group 16.
+ // Preserve the D-can no-load angular speed across both gearbox ratios.
+ {id:'junior24',name:'ES-24U',color:'#8332e8',power:36.4*9/8/.83*.96,emf:2.58*(9/8/.83)**2*.96,grip:76,aero:.151,releaseLimit:.0049,braking:5.36*(9/8/.83)**2*.96,scale:1}
 ];
 // The compound changes the available tyre force for both mechanical
 // and aerodynamic loading. Motor, gearing and tyre diameter stay fixed.

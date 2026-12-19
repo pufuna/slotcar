@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {apron} from './hall-plan.js';
+import {apron,hallDoors,doorPose,doorHead,jambHalf,trimHalf} from './hall-plan.js';
 
 // Metres, measured up from the finished floor. Only the distances between
 // stations scale with the hall. A door leaf or chair keeps its human size.
@@ -70,39 +70,44 @@ export function fitHall({id,sx,sz,scene,canvasMap}){
   }
   return {block,tube,shadow};
  }
- // A dark stop on three sides, separate casing, sprung lever and hinges.
- // Hardware sits on the face even where a low skirting runs behind it.
- function entrance(x,z,a,tone,window=true,exit=false){
-  const {block:b,tube:t,shadow}=local(x,z,a);
-  const dark=0x403731,edge=tone===0xf3ece0?0xc0b7a8:0x7d492a;
-  shadow(0,.14,1.57,.48);
-  b(0,1.035,.10,1.064,2.07,.15,dark);
-  b(0,1.033,.193,.906,2.012,.045,tone,laminate,.006);
+ // Local z=0 is the plaster face. The leaf is set 24 mm back, with
+ // a 4 mm shadow gap on each side and a 15 mm casing against the wall.
+ function entrance(opening){
+  const {tone,glazed,exit}=opening;
+  const {block:b,tube:t,shadow}=local(...doorPose(opening,sx,sz));
+  const dark=0x332c28,edge=tone===0xf3ece0?0xc0b7a8:0x7d492a;
+  const trim=trimHalf-.458;
+  shadow(0,.026,1.3,.28);
+  b(0,doorHead/2,-.103,2*jambHalf,doorHead,.06,dark);
+  b(0,1.025,-.045,.906,2.012,.042,tone,laminate,.003);
   for(const s of [-1,1]){
-   b(.498*s,1.04,.2,.069,2.08,.059,edge,enamel,.006);
-   b(.498*s,1.04,.23,.054,2.08,.015,tone);
+   b((jambHalf+.457)*.5*s,1.02,-.038,jambHalf-.457,2.04,.082,edge);
+   b((trimHalf-trim/2)*s,1.02,.007,trim,2.04,.016,tone,enamel,.003);
+   b(.469*s,1.02,.016,.009,2.04,.004,edge);
   }
-  b(0,2.102,.202,1.068,.068,.071,tone,enamel,.006);
-  b(0,.012,.22,.93,.023,.085,chrome,nickel);
-  if(window){
-   for(const [w,h,d,col,m] of [[.658,1.04,.224,edge,enamel],[.63,1.011,.233,tone,enamel],[.592,.97,.242,0xf5f8ff,glass]]){
-    b(0,1.359,d,w,h,.014,col,m);
-   }
-   b(0,1.641,.252,.602,.025,.014,tone);
-  }else b(0,.31,.217,.84,.18,.009,chrome,nickel);
-  for(const h of [.23,1.04,1.84])t(steel,.012,[-.455,h-.065,.229],[-.455,h+.065,.229]);
+  b(0,(doorHead+2.04)/2,-.038,2*jambHalf,doorHead-2.04,.082,edge);
+  b(0,2.04+trim/2,.007,2*trimHalf,trim,.016,tone,enamel,.003);
+  b(0,2.051,.016,2*trimHalf,.009,.004,edge);
+  b(0,.008,-.021,.916,.014,.134,chrome,nickel);
+  if(glazed){
+   b(0,1.359,-.022,.658,1.04,.006,edge);
+   b(0,1.359,-.018,.63,1.011,.008,tone);
+   b(0,1.359,-.013,.592,.97,.004,0xf5f8ff,glass);
+   b(0,1.641,-.01,.602,.025,.006,tone);
+  }else b(0,.31,-.023,.84,.18,.005,chrome,nickel);
+  for(const h of [.23,1.04,1.84])t(steel,.009,[-.453,h-.058,-.017],[-.453,h+.058,-.017]);
   const key=.391;
-  for(const h of [.89,1.005])t(chrome,.032,[key,h,.216],[key,h,.234]);
-  t(foot,.008,[key,.89,.234],[key,.89,.239]);
-  t(chrome,.015,[key,1.005,.228],[key,1.005,.294]);
-  t(chrome,.014,[key+.01,1.005,.293],[key-.13,1.005,.293]);
+  for(const h of [.89,1.005])t(chrome,.032,[key,h,-.025],[key,h,-.012]);
+  t(foot,.008,[key,.89,-.012],[key,.89,-.009]);
+  t(chrome,.015,[key,1.005,-.014],[key,1.005,.046]);
+  t(chrome,.014,[key+.01,1.005,.046],[key-.13,1.005,.046]);
   if(exit){
    const sign=new T.MeshBasicMaterial({map:canvasMap(384,128,c=>{
     c.fillStyle='#117452';c.fillRect(0,0,384,128);
     c.strokeStyle='white';c.lineWidth=4;c.strokeRect(7,7,370,114);
     c.fillStyle='white';c.font='bold 82px sans-serif';c.textAlign='center';c.fillText('ВЫХОД',192,94);
    })});
-   b(0,2.31,.069,.48,.171,.101,foot);b(0,2.31,.125,.451,.15,.016,0,sign);
+   b(0,2.31,.025,.48,.171,.052,foot);b(0,2.31,.052,.451,.15,.006,0,sign);
   }
  }
 
@@ -185,27 +190,15 @@ export function fitHall({id,sx,sz,scene,canvasMap}){
   chair(x+Math.sin(a)*dist,z+Math.cos(a)*dist,a+Math.PI+(x>0?.16:-.085),layer);
  }
  const back=-4.668*sz,right=7.72*sx;
- const cream=0xf3ece0,oak=0xab683c;
+ for(const opening of hallDoors(id))entrance(opening);
  if(id==='ufa'){
-  entrance(-.48,back,0,cream,true,true);
   for(const x of [-4.6,3.7,5.25])table(x,-3.96,0,'tools');
  }else if(id==='orsk'){
-  // Orsk Highway hall. Timber doors have tall bright lights above the
-  // lock rail. The wide trophy banner stays between the two openings.
-  entrance(-3.65*sx,back,0,oak,true,true);
-  entrance(5.55*sx,back,0,oak);
   for(const [x,kind] of [[-1.82,'tools'],[-.56,'books'],[.76,'tools']])
    table(x*sx,back+.44,0,kind);
- }else if(id==='anaconda'){
-  entrance(right,-1.34*sz,-Math.PI/2,0xdfc79c,false,true);
-  entrance(right,.32*sz,-Math.PI/2,0xdfc79c,false);
-  entrance(-5.71*sx,back,0,cream);
  }else if(id==='umelets'){
-  // A real recess under the gallery instead of a wall of paired panels.
-  entrance(-1.91*sx,back,0,cream,true);
   for(const x of [-4,0,2,4])table(x*sx,back+.445,0,x===2?'books':'tools');
  }else if(id==='kuznetsk'){
-  entrance(-right,3.42*sz,Math.PI/2,cream,true,true);
   table(2.67*sx,back+.455,0,'tools');
  }
  if(id==='umelets'||id==='ufa'){

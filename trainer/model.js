@@ -102,6 +102,11 @@ export function mould(geo,id,shape){
   if(id==='f132'){
    const f=fall((x-48)/34)*fall(z/14)*T.MathUtils.smoothstep(y,2,5);
    pos.setZ(i,z*(1+(shape===1?-.22:.26)*f));
+  }else if(id==='junior24'){
+   const nose=fall((x-47)/19)*fall(z/22)*T.MathUtils.smoothstep(y,4,10);
+   pos.setY(i,y+nose*(shape===1?.8:-1.35));
+   if(shape===1)pos.setX(i,x+2.35*nose);
+   if(shape===2)pos.setZ(i,z*(1-.18*nose));
   }else if(id.startsWith('prod')){
    const roof=fall((x+10)/56)*fall(z/34)*T.MathUtils.smoothstep(y,19,30);
    pos.setX(i,x+(shape===1?-8:5)*roof);
@@ -131,7 +136,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
  car.userData.livery=scheme.id;
- const euro=id==='es24';
+ const euro=id==='es24',short=euro||id==='junior24';
  car.userData.macro=macro;
  if(id==='es32')car.scale.set(.00081,drives[id].scale,.00077);
  else car.scale.setScalar(drives[id].scale);
@@ -183,7 +188,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
   if(!formula)trimRear(geo,id,setup?.wing);
   // Trim the ES-24 overhangs to the 165 mm gauge (§4.7.2). Preserve
   // wheel arches, motor cutout, guide location and lamp registration.
-  if(euro){
+  if(short){
    const p=geo.attributes.position;
    for(let i=0;i<p.count;i++){
     const x=p.getX(i);
@@ -200,8 +205,8 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  for(const s of [-1,1]){
   const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-55.5,localWing(id,setup?.wing)-7,17*s);
   else {
-   if(euro)panel.scale.x=.835;
-   panel.position.set(euro?-75.97:-77.35,localWing(id,setup?.wing)-6.9,41.1*s);
+   if(short)panel.scale.x=.835;
+   panel.position.set(short?-75.97:-77.35,localWing(id,setup?.wing)-6.9,41.1*s);
   }
   panel.name='number-plate';
   if(s<0)panel.rotation.y=Math.PI;

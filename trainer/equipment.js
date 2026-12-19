@@ -1,4 +1,5 @@
-import {hawkClass,productionFrameClass} from './frame-family.js';
+import {laminates,group16,sixteen} from './fr4.js';
+import {hawkClass,productionFrameClass,brushlessInClubOnly} from './frame-family.js';
 import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
@@ -17,14 +18,15 @@ const frames={
   ['c26t','JK Aeolos · C26T',thickPanMass,1]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
+frames.junior24=[['one',laminates.one.name,0,1],['split',laminates.split.name,6,.993]];
 frames.junior32=frames.prod32;
 export const frameList=id=>frames[id];
-export const frameDrive=(id,frame)=>hawkClass(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
+export const frameDrive=(id,frame)=>brushlessInClubOnly(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
 // The shop rates this complete motor at 45,000 rpm. Torque, mass
 // and transmission losses on the game supply have not been measured.
 export const falcon={name:'ZHB · аналог Falcon 4',rpm:45000,torque:.61};
 export const usesFalcon=(id,frame)=>id==='f132'&&frame==='mack';
-export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',prod32:'JK Hawk · M3',junior32:'JK Hawk · M3',f132:'Open · F32'};
+export const brushedName={es24:'Open · 1/24',es32:'Open · 1/32',prod24:'X-12 · C-Can',junior24:'ProSlot SpeedFX S16D · 2001',prod32:'JK Hawk · M3',junior32:'JK Hawk · M3',f132:'Open · F32'};
 // BLDC catalog entries are paired specifications. The 9T club set is a
 // calculated 12 V option. The regulations specify the winding, not its Kv.
 const es=[['d6','DoSlot 1105 · 17 500 Kv',17500,6],['d12','DoSlot 1105 · 18 500 Kv',18500,12]];
@@ -48,6 +50,7 @@ export const bldc={
  prod24:[['ru9','Production · 9T · 12 магнитов',9000,12],parma9,...es],
  prod32:[['adapter','Клубный · ~6 500 Kv',6500,12],['club','Клубный · ~9 000 Kv',9000,12],parma9]
 };
+bldc.junior24=[...bldc.prod24,zh12];
 bldc.junior32=bldc.prod32;
 // Millimetres in world space, independent of the shell scale.
 export function bellSpec(unit,wire9){
@@ -181,6 +184,7 @@ export function hardwareChoices(id,values={}){
    const counts=[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
   }
+  if(id==='junior24')out.can=select('Мотор группы 16',sixteen);
   if(id==='prod24'){
    out.can=select('Мотор',cans);
    if(values?.can!=='ps16')out.arm12=select('Якорь X-12',arms12);
@@ -210,11 +214,11 @@ export function equipment(id,s,base){
  const {name,kv,poles}=bell??{};
  const segments=s.segments??2;
  const lead=s.timing==null?0:s.timing-angles[id][0];
- const can=id==='prod24'&&!brushless?productionMotor(s.can,s):null;
+ const can=brushless?null:id==='junior24'?group16(s.can):id==='prod24'?productionMotor(s.can,s):null;
  const hawk=hawkClass(id)&&!brushless?hawkSpec(s):null;
  const bar=s.torsion?cheetahBar(s.torsion):null;
  const jBars=jPair(s),brace=standBrace(id,s.frame,s.brace);
- const winding=can?.group===16?.83:hawk?.replacement?1.025:1;
+ const winding=id==='prod24'&&can?.group===16?.83:hawk?.replacement?1.025:1;
  // Relative flux. The same field couples torque and back EMF. A
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
@@ -227,7 +231,7 @@ export function equipment(id,s,base){
  const flux=(1+.6*(.2-(s.airGap??.2)))*diameter**.65*stack**.28*(field?.gain??1);
  // Torque constant and back EMF both scale with the number of turns.
  // Only the stall current scales inversely with the circuit resistance.
- const turns=coil?.turnRatio??1;
+ const turns=coil?.turnRatio??can?.turnRatio??1;
  const factor=brushless?1:(1-.011*lead)*flux/winding*turns/(coil?.circuit??can?.circuit??1);
  const speed=brushless?1:(1+.012*lead)*winding/flux/turns;
  const rated=base.topEnd??base;
@@ -235,14 +239,14 @@ export function equipment(id,s,base){
  // Estimated loaded fraction of the Kv rating. The 50/45 change in
  // Production-24 full-throttle pull also scales the reference RPM.
  // Keep the relative ESC curve and the low-trigger response unchanged.
- const loaded=id==='prod24'?.90:.81;
+ const loaded=id==='prod24'||id==='junior24'?.90:.81;
  const rpm=fixed?falcon.rpm/referenceRpm:brushless?kv*12*loaded/referenceRpm:speed;
  const torque=fixed?falcon.torque:brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
  // Shaft length and steel density approximate the increment over 1.5 mm.
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,hawk,axial:axialKit(id,s),brushes:brushKit(id,s),bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,...(id==='junior24'?{laminate:laminates[s.frame]}:{}),can,coil,shaft,hawk,axial:axialKit(id,s),brushes:brushKit(id,s),bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-(id==='junior24'?7:3):(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,field,inertiaRatio:can?.inertiaRatio??stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),

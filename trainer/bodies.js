@@ -1,3 +1,4 @@
+import {dpi,dpiTop} from './dpi.js';
 import {junior,juniorTop,hoop} from './junior.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
@@ -33,7 +34,7 @@ const spider=[
  [67,41,7.9,6.8,14,12],[77,41,5,4.6,7.2,6.5],[84,41,1.65,1.65,1.65,1.65]
 ];
 const prototype=id=>id==='es32'||id==='junior32';
-const stationsFor=id=>id==='junior32'?junior:id==='es32'?spider:id==='prod24'?touring:compact;
+const stationsFor=id=>id==='junior24'?dpi:id==='junior32'?junior:id==='es32'?spider:id==='prod24'?touring:compact;
 const {lerp,smoothstep:step}=T.MathUtils;
 const hump=x=>Math.exp(-x*x);
 function touringTop([x,deck,lip,width,roof],a,small){
@@ -75,7 +76,7 @@ function spiderTop([x,,c,v,f,h],a){
 function upperSurface(id,radius,stretch){
  return (row,z)=>{
   const a=Math.abs(z);
-  const y=id==='junior32'?juniorTop(row,a):id==='es32'?spiderTop(row,a):touringTop(row,a,id==='prod32');
+  const y=id==='junior24'?dpiTop(row,a):id==='junior32'?juniorTop(row,a):id==='es32'?spiderTop(row,a):touringTop(row,a,id==='prod32');
   // A clearance floor belongs exclusively above the rear wheel. Extending
   // it to the nose would lift both corners of the front lip.
   const d=Math.abs(row[0]+51)/stretch;
@@ -103,7 +104,7 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
  c.width=204.8*s;c.height=153.6*s;
  const ctx=c.getContext('2d');
  ctx.translate(c.width/2,c.height/2);ctx.scale(s,s);
- const ink='#0e1524',white='#fffcf3',euro=prototype(id),sedan=id==='prod24',number=raceNumber(scheme,sedan?'24':'32');
+ const ink='#0e1524',white='#fffcf3',euro=prototype(id),sedan=id==='prod24',number=raceNumber(scheme,sedan||id==='junior24'?'24':'32');
  function box(col,...rect){ctx.fillStyle=col;ctx.fillRect(...rect)}
  function polygon(col,...points){
   ctx.fillStyle=col;ctx.beginPath();
@@ -125,6 +126,24 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
  if(!stock)printArt(ctx,scheme);
  for(const side of [-1,1]){
   ctx.save();ctx.scale(1,side);
+  if(id==='junior24'){
+   // Compact DPi canopy and sweep over the front wheel shoulders.
+   if(stock){
+    polygon(white,[-85,28],[-70,32],[-22,18],[19,19],[58,12],[26,24],[-5,24],[-54,34],[-85,37]);
+    polygon(accent,[-55,36],[23,21],[70,12],[39,22],[13,25]);
+    polygon(ink,[-85,61],[32,57],[68,47],[86,69],[86,77],[-85,77]);
+    box(white,-22,59,18,11);
+    ctx.save();ctx.scale(side,1);type(ink,number,-13*side,68,11.6,16);
+    type(white,'SLOTCAR',15*side,68,8,33);ctx.restore();
+   }
+   glass([-22,14.3],[-13,10.4],[5,10.1],[20,14.6],[18,15.6],[-19,15.6]);
+   polygon(ink,[55,27],[61,25],[74,33],[76,37],[59,36]);
+   polygon(white,[57,28],[61,26],[72,33],[73,35],[60,34]);
+   for(let j=0;j<3;j++){
+    ctx.fillStyle=ink;ctx.beginPath();ctx.arc(61+3.6*j,30+j*1.5,1.33,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();continue;
+  }
   if(euro){
    if(stock){
    polygon(white,[-85,4],[-44,11],[-8,14],[19,13],[71,4],[33,19],[-34,19],[-68,11]);
@@ -170,7 +189,17 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
   type(white,'SLOTCAR',10*side,69,8.9,38);
   ctx.restore();ctx.restore();
  }
- if(!euro){
+ if(id==='junior24'){
+  glass([5,-9],[11,-12],[21,-10.7],[26,-5],[27,0],[26,5],[21,10.7],[11,12],[5,9]);
+  if(stock){
+   box(accent,76,-40,4,80);
+   ctx.save();ctx.translate(-77,0);ctx.rotate(-Math.PI/2);
+   type(white,'S L O T C A R',0,4,10,67);ctx.restore();
+   ctx.save();ctx.translate(48,0);ctx.rotate(-Math.PI/2);
+   ctx.fillStyle=white;ctx.beginPath();ctx.arc(0,0,8.8,0,2*Math.PI);ctx.fill();
+   type(ink,number,0,4,11.4,15);ctx.restore();
+  }
+ }else if(!euro){
   const w=sedan?18:16.5;
   glass([5,-w+1],[7,-w],[24,-w-3.5],[27,-w+1],[28,0],[27,w-1],[24,w+3.5],[7,w],[5,w-1]);
   glass([-44,-w+2],[-28,-w+2],[-28,w-2],[-44,w-2],[-47,0]);
@@ -230,6 +259,11 @@ export function clubShell(opts){
  const panes=new T.BufferGeometry();
  for(const [name,attr] of Object.entries(geo.attributes))panes.setAttribute(name,attr);
  panes.setIndex(faces);add(glass,panes);
+ if(id==='junior24'){
+  add(black,new T.BoxGeometry(43,.72,21),-.7,12.2,0);
+  driver(opts,{x:1,y:1,z:0,scale:.91});
+  return;
+ }
  add(black,new T.BoxGeometry(69,1,45),-10,17,0);
  driver(opts,{x:0,y:3.5,z:saloon?9:7,scale:1.01});
  const metal=lacquer({color:0xbfc4c9,metalness:.63});

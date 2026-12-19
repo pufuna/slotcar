@@ -1,5 +1,5 @@
 import {paletteIndex,pilotStation} from './lanes.js';
-import {apron,hallScale,roomYaw} from './hall-plan.js';
+import {apron,hallScale,roomYaw,hallDoors,jambHalf,trimHalf,doorHead} from './hall-plan.js';
 import {groovedDeck} from './groove.js';
 import {fitHall} from './hall-fit.js';
 import {clubhouse} from './clubhouse.js';
@@ -280,11 +280,37 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  floor.repeat.set(original?28:id==='orsk'?14:22,(original?20:14)*(1+apron/14));
  box(0,-.8,apron/2,18,.08,14+apron,baked(mat(0xffffff,{map:floor}),'floor'));
  const plaster=mat(({orsk:0xfff4e3,umelets:0xcb9879,kuznetsk:0xffeed4,anaconda:0xf4ddce})[id]??0xedece3);
- box(0,1.3,-4.75,16,5,.16,baked(plaster.clone(),'back'));
+ // Split the actual plaster and skirting at each opening. Widths here
+ // are converted back to plan units because box() scales the interior.
+ const doors=hallDoors(id);
+ function partition(name,base){
+  const back=name==='back',side=name==='left'?-1:1;
+  const finish=baked(plaster.clone(),name),scale=back?sx:sz;
+  const end=back?8:5.5+apron;
+  let start=back?-8:-5.5;
+  function panel(l,r,bottom=-1.2){
+   const u=(l+r)/2,y=(bottom+3.8)/2,h=3.8-bottom;
+   if(back)box(u,y,-4.75,r-l,h,.16,finish);
+   else box(side*7.8,y,u,.15,h,r-l,finish);
+  }
+  function baseboard(l,r){
+   const u=(l+r)/2;
+   if(back)box(u,-.707,-4.67+.009/sz,r-l,.104,.018/sz,base);
+   else box(side*(7.725-.009/sx),-.707,u,.018/sx,.104,r-l,base);
+  }
+  let skirting=start;
+  for(const {at} of doors.filter(d=>d.wall===name).sort((a,b)=>a.at-b.at)){
+   panel(start,at-jambHalf/scale);
+   panel(at-jambHalf/scale,at+jambHalf/scale,doorHead-.76);
+   baseboard(skirting,at-trimHalf/scale);
+   start=at+jambHalf/scale;skirting=at+trimHalf/scale;
+  }
+  panel(start,end);baseboard(skirting,end);
+ }
+ partition('back',original?metal:blue);
  const lamp=new T.MeshBasicMaterial({color:0xffffff});
  if(original){
  for(const x of [-7.3,-4.95,4.95,7.3])box(x,1,-4.42,.51,3.8,.56,blue);
- box(0,-.7,-4.6,15.46,.09,.16,metal);
  }
  const exterior=canvasMap(1024,512,(c,w,h)=>{
   const grad=c.createLinearGradient(0,0,0,h);
@@ -311,8 +337,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const windowMat=new T.MeshBasicMaterial({map:exterior});
  if(id==='orsk')windowMat.color.setRGB(1.82,1.8,1.68);
  for(const sign of [-1,1]){
-  box(sign*7.8,1,apron/2,.15,4.7,11+apron,baked(plaster.clone(),sign===1?'right':'left'));
-  box(sign*7.68,-.68,apron/2,.12,.17,9.34+apron,metal);
+  partition(sign===1?'right':'left',id==='anaconda'&&sign===1?blue:metal);
   if(!original)continue;
   for(let j=-1;j<=1;j++){
    const z=j*3.1;
@@ -356,7 +381,6 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  }
  }else{
   const timber=mat(0x98603c),cream=mat(0xf0e3c9);
-  box(0,-.65,-4.55,15.5,.18,.12,blue);
   // In Orsk and Kuznetsk the windows run along the driver side.
   // They are visible in the end view and cast light across the table.
   wallFixtures=true;

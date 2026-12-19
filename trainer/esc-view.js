@@ -16,7 +16,7 @@ export function eCom({id,setup,frame,part,combine,metal}){
  // Top of the C95 bridge, Parma latch, pan rails or Dubick crossbar.
  // Half boards stand on the lower components, double boards on the sleeve.
  const [base,anchor,span]=setup.frame==='parma'?[3.82,1,6]:
-  id==='prod24'?[2.98,7.65,2.1]:hawkClass(id)?[2.2,6,9]:
+  id==='prod24'||id==='junior24'?[2.98,7.65,2.1]:hawkClass(id)?[2.2,6,9]:
   id==='f132'?[2.9,3,6]:setup.frame==='genesis'?[1.62,5,12]:
   id==='es24'?[3.17,0,4]:[2.39,0,4];
  const clearance=spec.lsp?1.55:both?1.9:half?1.10:0;

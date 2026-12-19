@@ -10,12 +10,12 @@ import {drives,guideArm} from './drive.js';
 import {setback} from './rubber.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
-const mass={es24:67,es32:54,prod24:92,prod32:68,junior32:66,f132:57};
+const mass={es24:67,es32:54,prod24:92,junior24:100,prod32:68,junior32:66,f132:57};
 export function choices(id,values={}){
  return {
   ...hardwareChoices(id,values),...gearChoices(id,values),
   ...(!productionFrameClass(id)||values?.drive==='bldc'||id==='prod24'&&(values?.can==='ps16'||['hand','ps'].includes(values?.arm12))?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
-  flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
+  flex:id==='junior24'?['Жёсткость шасси',['stock'],['По конструкции рамы']]:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
   ballast:['Балласт, г',[0,1,2,3,4,5,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']],
   bias:splitOptions(values?.ballast)
@@ -63,7 +63,7 @@ export function tunedProfile(id,tyres,values={},shape=0){
  // The reference acceleration already includes the stock armature.
  // Reflect the change in rotary inertia through the square of the gearing.
  const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):
-  kit.can?.arm?(1+.18*q*q)/(1+.18*kit.inertiaRatio*q*q):
+  kit.can?.inertiaRatio?(1+.18*q*q)/(1+.18*kit.inertiaRatio*q*q):
   kit.bell?1.12/(1+.12*kit.bell.inertiaRatio*q*q):1;
  // The ESC changes the braking circuit, independently of the gas ramp.
  // Use a lower reference brake on outrunners with a weak Kv dependence;

@@ -12,7 +12,7 @@ export const liveries=[
  {id:'pearl',name:'Жемчуг',base:'#f6f7fa',accent:'#ff4523'},
  {id:'sky',name:'Лазурь',base:'#46b7ed',accent:'#ff6727'}
 ];
-const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',junior32:'lime',f132:'sun'};
+const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',junior32:'lime',junior24:'violet',f132:'sun'};
 export function liveryFor(id,choice){
  const str=typeof choice==='string',end=points+3;
  const mod=str&&choice[end]===':'&&canonicalMould(id,choice.slice(0,end));
@@ -26,7 +26,8 @@ export function liveryFor(id,choice){
 
 // Cosmetic mould profiles share the class wheelbase and mounting points.
 export function shellNames(id){
- return id==='junior32'?['Спайдер U','Длинный обтекатель','Широкие крылья']:
+ return id==='junior24'?['Прототип U','Длинный нос','Узкий обтекатель']:
+  id==='junior32'?['Спайдер U','Длинный обтекатель','Широкие крылья']:
   id==='f132'?['Формула','Узкий нос','Широкий нос']:
   id.startsWith('prod')?['Туринг','Фастбэк','Купе']:
   ['Спайдер','Длинный обтекатель','Широкие крылья'];

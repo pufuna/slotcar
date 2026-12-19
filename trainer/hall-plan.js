@@ -44,3 +44,25 @@ export function hallView(course,n,aspect,menu=0){
  const v=Math.max(t-distance*top,Math.min(0,b-distance*bottom));
  return {fov,yaw,angle,distance,x:u*cy-v*sa*sy,y:v*ca,z:z0-u*sy-v*sa*cy};
 }
+
+// Wall coordinates before hall scaling. Leaf, trim and thresholds keep
+// their actual dimensions even when the raceway changes the room size.
+export const jambHalf=.49,trimHalf=.534,doorHead=2.073;
+export function hallDoors(id){
+ const oak=0xab683c,cream=0xf3ece0,beech=0xdfc79c;
+ const door=(wall,at,tone,exit=false,glazed=true)=>({wall,at,tone,exit,glazed});
+ switch(id){
+  case 'ufa':return [door('back',-.48,cream,true)];
+  case 'orsk':return [door('back',-3.65,oak,true),door('back',5.55,oak)];
+  case 'umelets':return [door('back',-1.91,cream)];
+  case 'anaconda':return [door('back',-5.71,cream),
+   door('right',-1.34,beech,true,false),door('right',.32,beech,false,false)];
+  case 'kuznetsk':return [door('left',3.42,cream,true)];
+  default:return [];
+ }
+}
+export function doorPose({wall,at},sx,sz){
+ if(wall==='back')return [at*sx,-4.67*sz,0];
+ const side=wall==='left'?-1:1;
+ return [side*7.725*sx,at*sz,-side*Math.PI/2];
+}

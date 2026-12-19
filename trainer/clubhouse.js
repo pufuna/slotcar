@@ -107,7 +107,6 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
   box(7.56,2,0,.26,.23,9.3,pale);
   for(const a of [-1,1])box(7.49,.62,2.11+a*.5,.135,2.53,.08,trim);
   for(let i=0;i<15;i++)box(7.46,-.53+i*.165,2.11,.062,.047,1.06,wood);
-  box(7.53,-.665,0,.16,.135,9.34,blue);
   for(const z of [-3.75,3.55])for(let i=0;i<4;i++)box(6.91,-.69+i*.127,z,.82,.123,1.14,i%2?blue:dark);
  }
  if(id==='umelets'||id==='kuznetsk'){
@@ -122,12 +121,10 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
   });
   plane('flag',mat(0xffffff,{map:flag}),-5.31,1.63,4.268+apron,.8,1.54,2,true).layers.set(3);
  }
- // Contact shadows at the skirting, cable trunking, outlets and duct grilles.
- box(0,-.696,-4.61,15.4,.11,.08,dark);
+ // Cable trunking and duct grilles. The skirting follows each partition.
  box(0,2.69,-4.62,15.46,.092,.13,pale);
  for(const side of [-1,1]){
   box(side*7.616,2.69,apron/2,.14,.092,9.24+apron,pale);
-  box(side*7.61,-.68,apron/2,.12,.14,9.24+apron,dark);
   for(const z of [-3.42,3.42]){
    box(side*7.59,2.32,z,.074,.29,.63,pale);
    for(let i=0;i<6;i++)box(side*7.54,2.22+i*.038,z,.025,.02,.56,metal);

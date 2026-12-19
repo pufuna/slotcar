@@ -2,7 +2,7 @@ import {nickname} from './heat.js';
 
 // A temporary address for a live room, not authentication. Never use a
 // nickname as a password. The host approves each pilot before joining.
-const protocol='slotcar-49';
+const protocol='slotcar-50';
 export async function roomAddress(name){
  const label=nickname(name).toLowerCase();
  if(!label)throw Error('name');

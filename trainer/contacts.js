@@ -15,7 +15,7 @@ const wires={stock:'Без шунтов',braid:'Медная плетёнка',s
 function parts(id,s){
  if(s.drive==='bldc'||id==='f132'&&s.frame==='mack')return null;
  if(hawkClass(id))return [['jk','fx'],['std','slot']];
- if(id==='prod24')return s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
+ if(id==='prod24'||id==='junior24')return id==='junior24'||s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
   [['c254','c255'],['c351','k476']];
  const coils=id==='es24'?['c161','c160','cam','d600']:['d600','cam','c161','c160'];
  return [coils,['std','slot']];
@@ -46,7 +46,7 @@ export function brushKit(id,s={}){
  // Slot Racing 16D dyno, like preload: the disconnected and connected
  // leads gave 55.08 and 56.47 W. Use this as a series-loss estimate
  // for the SpeedFX only. Do not equate motor power with road speed.
- const s16=id==='prod24'&&s.can==='ps16';
+ const s16=id==='junior24'||id==='prod24'&&s.can==='ps16';
  const bypass=wire?(s16?1-55.08/56.47:hawkClass(id)?0:.012):0;
  const contact=.12*(1/Math.sqrt(pressure)-1);
  const rub=pressure*(soft?.97:1);

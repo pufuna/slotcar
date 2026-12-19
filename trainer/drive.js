@@ -11,7 +11,7 @@ export const production32Scale=24/32;
 const prod32Unit=.001*production32Scale;
 export const drives={
  es24:setup(8.65,.001,7,36),es32:setup(9.4,.00089,7,38),
- prod24:setup(8.65,.001,9,35),prod32:setup(.00825/prod32Unit,prod32Unit,8,32),
+ junior24:setup(8.65,.001,8,35),prod24:setup(8.65,.001,9,35),prod32:setup(.00825/prod32Unit,prod32Unit,8,32),
  junior32:setup(.00825/prod32Unit,prod32Unit,8,33),
  f132:setup(8.3,.001,6,27)
 };
@@ -21,6 +21,6 @@ export const guideArm=id=>pivotMM(id)*(id==='es32'?.00081:drives[id].scale);
 // Half length and half width in metres, rounded out to the shell/tyre envelope.
 // F1 has open wheels and a narrower nose, so its box is an approximation.
 export const footprint={
- es24:[.0825,.0411],prod24:[.0851,.0411],es32:[.069,.0317],
+ es24:[.0825,.0411],junior24:[.0825,.0411],prod24:[.0851,.0411],es32:[.069,.0317],
  junior32:[.0639,.0309],prod32:[.0639,.0309],f132:[.075,.0332]
 };

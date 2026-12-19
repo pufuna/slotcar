@@ -10,8 +10,8 @@ import {setback} from './rubber.js';
 // The parts desk and the admission gate consume the same rows. Only check
 // characteristics represented in the simulation. No certification of real
 // parts or of a particular event's supplementary rules is implied.
-const clause={junior32:'4.8.2',prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
-const lengths={junior32:105,prod24:120,f132:110,es32:105,es24:125};
+const clause={junior24:'4.9.2',junior32:'4.8.2',prod32:'4.3.2',prod24:'4.4.2',f132:'4.5.2',es32:'4.6.2',es24:'4.7.2'};
+const lengths={junior24:120,junior32:105,prod24:120,f132:110,es32:105,es24:125};
 const number=n=>Number(n.toFixed(2)).toString().replace('.',',');
 const mm=n=>number(n)+' мм';
 export function technicalChecks(id,s,kit,wheels,wind){
@@ -29,8 +29,30 @@ export function technicalChecks(id,s,kit,wheels,wind){
  }
  min('Клиренс перед серией',s.clearance,.8,'4.2.12');
  max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
+ if(id==='junior24'){
+  const glass=kit.laminate,can=kit.can;
+  const frame='4.9.4',engine='4.9.5',body='4.9.3';
+  max('Ширина модели',Math.max(wings[id].width,wheels.edge*2),83);
+  min('Диаметр задней оси',wheels.axle,2.36);
+  check('Ось',wheels.solid?'Сплошная':'Трубчатая','Сплошная','4.9.7',wheels.solid);
+  max('Длина прототипа',wind.shellLength,165,body);
+  min('Высота кабины',wind.roof,26,body);
+  min('Боковое окно',wind.sideWindow,40,body);
+  check('Ниши передних колёс',mm(wind.archLow)+' – '+mm(wind.archHigh),'15–18 мм',body,wind.archLow>=15&&wind.archHigh<=18);
+  check('Стеклотекстолит',glass.parts+' дет. · '+mm(glass.gauge),'2–3 дет. · ≤ 2,2 мм',frame,
+   [2,3].includes(glass.parts)&&glass.gauge>0&&glass.gauge<=2.2);
+  check('Перемычки',glass.bridges.length+' × '+mm(glass.bridges[0]?.width??0),'Ширина ≥ 4 мм',frame,
+   glass.bridges.length===glass.parts-1&&glass.bridges.every(b=>b.width>=4));
+  if(s.ballast)check('Балласт на боковинах',s.ballast+' г · лента','Сверху',frame,
+    kit.lead?.grams===s.ballast&&kit.lead.cuts[0]?.bottom>kit.lead.seat&&kit.lead.tape>0);
+  check('Мотор и якорь',kit.brushless?'Бесколлекторный':can?.name,'Группа 16',engine,
+   !kit.brushless&&can?.group===16&&['ps16','d16'].includes(can.code),'Для ES-24U нужен коллекторный мотор группы 16');
+  if(can)check('Магниты',can.magnet?.material==='ferrite'?'Феррит · '+can.magnet.segments:'Другие','Два цельных',engine,
+   can.magnet?.material==='ferrite'&&can.magnet.segments===2);
+  if(kit.axial)max('Посадка опор вала',Math.max(kit.axial.cover.od,kit.axial.drive.od),6,'4.9.6');
+ }
  if(id==='prod32')max('Высота по крылу',wind.rear,35);
- else max('Высота заднего антикрыла',wind.rear,wings[id].max);
+ else max('Высота заднего антикрыла',wind.rear,wings[id].max,id==='junior24'?'4.9.3':rule);
  if(id==='prod24'){
   min('Крыша кабины',wind.roof,31);
   check('Крыша над антикрылом',mm(wind.roof-wind.rear),'> 0 мм',rule,wind.roof>wind.rear,'Опустите заднее антикрыло или уменьшите клиренс. Крыша должна быть выше антикрыла');

@@ -7,7 +7,7 @@ import {drives} from './drive.js';
 // Broadband level and high frequency gain. Motor and mesh frequencies follow the gearing.
 // These are listening presets. The reports contain several cars and narration.
 const voices={
- es24:[.70,1.05],es32:[.63,.94],prod24:[.89,.73],
+ es24:[.70,1.05],es32:[.63,.94],junior24:[.93,.77],prod24:[.89,.73],
  prod32:[.8,.69],junior32:[.77,.72],f132:[.82,.83]
 };
 export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup,mid=3.5){

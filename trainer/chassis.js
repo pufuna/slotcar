@@ -1,4 +1,5 @@
-import {hawkClass,productionFrameClass} from './frame-family.js';
+import {hawkClass,canDriveClass} from './frame-family.js';
+import {laminate,group16} from './fr4.js';
 import {axialKit} from './axial.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
@@ -25,7 +26,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
-const mounts=(id,setup)=>productionFrameClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
+const mounts=(id,setup)=>id==='junior24'?{xs:laminate(setup?.frame).mounts,edge:40.4,y:1.84+laminate(setup?.frame).gauge}:canDriveClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
@@ -148,7 +149,7 @@ export function fitMounts(car,id,setup){
  car.showChassis(false);
 }
 function assembly(car,id,setup){
- const f=id==='f132',prod=productionFrameClass(id),open=id==='es24';
+ const f=id==='f132',prod=canDriveClass(id),open=id==='es24';
  const {xs,edge,y}=mounts(id,setup);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
@@ -237,7 +238,7 @@ function assembly(car,id,setup){
  const pitchRadius=f?5.88/ratio:pair.pinion/scaleMM;
  const centre=pitch+pitchRadius;
  // The wider Group 12/16 can needs more rake to clear the rear axle.
- const can=id==='prod24'&&setup?.drive!=='bldc'?productionMotor(setup?.can,setup):null;
+ const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'?productionMotor(setup?.can,setup):null;
  // The can and both solder feet move as a unit. On the shortest
  // 72-pitch ES-24 pairs increase the angle just enough to clear the axle.
  const normalRake=can?.50:open?Math.max(.16,.16+.105*(7.58-centre)):id==='es32'?.32:.33;
@@ -253,7 +254,7 @@ function assembly(car,id,setup){
  shaft.rotation.y=tilt;
  const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||falcon,x12=can?.group===12;
  const hawk=hawkClass(id)&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
- const enamel=metal(hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
+ const enamel=metal(can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
  const resin=metal(hawk?(hawk.ps?0x0d5363:0xe9c887):falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';
  const width=sealed?7.45:can?can.diameter/2+.18+(can.magnet?.thickness??3.81)+.58:open?7.875:compact?7.645/scaleMM:7.55;

@@ -1,3 +1,4 @@
+import {laminate} from './fr4.js';
 import {hawkClass} from './frame-family.js';
 import {drives,guideArm,pivotMM} from './drive.js';
 import {setback} from './rubber.js';
@@ -39,6 +40,8 @@ const pads={
 };
 
 pads.junior32=pads.prod32;
+const fibre=[[19,30,10,1],[0,30,10,1],[-22.7,30,10,1]];
+pads.junior24={one:fibre,split:fibre};
 const products={.5:'Dubick 209',.8:'Lucky Bob LB1032',1:'Dubick 210'};
 const positions={front:'спереди',middle:'по центру',rear:'сзади'};
 const fmt=g=>String(g).replace('.',',');
@@ -72,7 +75,7 @@ export function ballastPlan(id,s){
  const [x,z,widthGrid,t,slope=0]=pads[id][frame][centre];
  const sy=1000*drives[id].scale,sx=1000*guideArm(id)/pivotMM(id),sz=id==='es32'?.77:sy;
  // Top surface includes the two bevels. All dimensions below in mm.
- const seat=id==='prod24'?(pads[id][frame]===c26?.8+panThickness(frame):1.77):
+ const seat=id==='junior24'?.8+laminate(frame).gauge:id==='prod24'?(pads[id][frame]===c26?.8+panThickness(frame):1.77):
   hawkClass(id)?.8+sy*(.74+.15):1.815*sy;
  const radius=.24,tape=.055,width=widthGrid*sz;
  const left=grams/2+(s.bias??0),right=grams-left;

@@ -57,7 +57,7 @@ export function formGrid(id){
   for(let j=0;j<nz;j++){
    const v=2*j/(nz-1)-1;
    if(id==='f132')grid.push([at,y+h*Math.sqrt(1-(v*.94)**2),v*.94*w]);
-   else grid.push([(id==='es24'?trimmedX(x):x)*sx,height(x,v*39)*sy,v*39*sz]);
+   else grid.push([(id==='es24'||id==='junior24'?trimmedX(x):x)*sx,height(x,v*39)*sy,v*39*sz]);
   }
  }
  tools.set(id,grid);

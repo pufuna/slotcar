@@ -1,4 +1,4 @@
-import {hawkClass,productionFrameClass} from './frame-family.js';
+import {hawkClass,canDriveClass} from './frame-family.js';
 import {drives} from './drive.js';
 import {bellSpec} from './equipment.js';
 
@@ -25,8 +25,8 @@ function seriesFor(id,s){
  return series.find(a=>a.module===Number(s?.module))??series.find(a=>a.module===standardModule(id));
 }
 function bore(id,s){
- if(s?.drive==='bldc')return bellSpec(s.unit??(id==='prod24'?'ru9':hawkClass(id)?'adapter':'d6')).shaft;
- return productionFrameClass(id)?2:Number(s?.shaft)===2?2:1.5;
+ if(s?.drive==='bldc')return bellSpec(s.unit??(id==='prod24'||id==='junior24'?'ru9':hawkClass(id)?'adapter':'d6')).shaft;
+ return canDriveClass(id)?2:Number(s?.shaft)===2?2:1.5;
 }
 export function gearChoices(id,s){
  const {pinion:p,spur:g}=drives[id];
@@ -64,7 +64,7 @@ export function gearDimensions(id,s){
  if(id==='f132')return null;
  const series=seriesFor(id,s),{pitch}=series;
  const p=s?.pinion??drives[id].pinion,g=s?.spur??drives[id].spur;
- const outside=productionFrameClass(id)&&tapered[series.dp]?.[s?.cut]?.[g];
+ const outside=canDriveClass(id)&&tapered[series.dp]?.[s?.cut]?.[g];
  const slope=outside?Math.tan(s.cut*Math.PI/180):0;
  const radius=outside?outside/2:(g+2)*pitch/2;
  // Reference the mesh at mid-face. Tyre wear uses the largest radius.

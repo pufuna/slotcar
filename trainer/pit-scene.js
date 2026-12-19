@@ -109,7 +109,7 @@ export function pitScene(canvas,world){
    camera.fov=seated?55:36;
    const model=bar&&seats.values().next().value.main;
    const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
-   const k=display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:rotor?(task==='rotorEnd'?Math.max(.034,.036/camera.aspect):Math.max(.037,.068/camera.aspect)):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.565,.82/camera.aspect):task?
+   const k=display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:rotor?(task==='rotorEnd'?Math.max(.034,.036/camera.aspect):Math.max(.037,.068/camera.aspect)):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.585,.952/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
     detail?Math.max(.345,.49/camera.aspect):
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);

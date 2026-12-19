@@ -3,24 +3,25 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // A removable foam insert, in mm. Each well contains the driver's actual
 // chassis for that class, with its fitted motor, gears and tyres.
-export const slots=['prod24','prod32','es32','es24','f132','junior32'];
+export const slots=['prod24','prod32','es32','es24','f132','junior32','junior24'];
 // Index 5 is the original empty spare slot in local and room desk saves.
-export const spareClass=i=>i===5?undefined:slots[i===6?5:i];
-// 444 mm inside the insert. Keep the 1:24 chassis full size.
-const widths=[86,67,68,86,70,67];
-export const offset=i=>widths.slice(0,i).reduce((x,w)=>x+w,-222)+widths[i]/2;
+export const spareClass=i=>i===5?undefined:slots[i>5?i-1:i];
+// Extend the removable insert by one full slot. Keep the 1:24 chassis full size.
+const widths=[86,67,68,86,70,67,86];
+export const insertWidth=widths.reduce((sum,w)=>sum+w,0);
+export const offset=i=>widths.slice(0,i).reduce((x,w)=>x+w,-insertWidth/2)+widths[i]/2;
 export function tray(profiles,current,make,byFrame=false){
- const box=new T.Group();
+ const box=new T.Group(),width=byFrame?444:insertWidth;
  function part(color,x,y,z,w,h,d){
   const piece=new T.Mesh(new RoundedBoxGeometry(w,h,d,1,1.3),
    new T.MeshStandardMaterial({color,roughness:.65}));
   piece.position.set(x,y,z);piece.receiveShadow=true;box.add(piece);
  }
- part(0x596573,0,-12,0,456,14,244);
- part(0x252a32,0,-4,0,446,8,232);
+ part(0x596573,0,-12,0,width+12,14,244);
+ part(0x252a32,0,-4,0,width+2,8,232);
  for(const side of [-1,1]){
-  part(0x9ca5ae,side*226,-2,0,4,28,246);
-  part(0x55616f,0,-2,side*121,456,28,5);
+  part(0x9ca5ae,side*(width/2+4),-2,0,4,28,246);
+  part(0x55616f,0,-2,side*121,width+12,28,5);
  }
  part(0x20232b,0,-4,130,86,13,16);
  for(const side of [-1,1]){

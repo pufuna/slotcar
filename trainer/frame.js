@@ -2,6 +2,7 @@ import {hawkClass,productionFrameClass} from './frame-family.js';
 // Plan views in mm, x towards the guide. The two halves of each flexure
 // are mirrored about the spine. Windows are open all the way through.
 import * as T from 'three';
+import {laminateFrame} from './laminate-frame.js';
 import {euroFrame} from './euro-frame.js';
 import {formulaFrame} from './formula-frame.js';
 import {productionFrame} from './production.js';
@@ -29,6 +30,7 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
   }
   ctx.fill('evenodd');
  }
+ if(id==='junior24')return laminateFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y});
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
  if(production)return productionFrame(id,design??(hawkClass(id)?'c1':'c26'),
   {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace:setup?.brace,torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});

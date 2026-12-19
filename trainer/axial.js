@@ -1,4 +1,4 @@
-import {hawkClass,productionFrameClass} from './frame-family.js';
+import {hawkClass,canDriveClass} from './frame-family.js';
 // Bearing envelope in mm. Free space and shim sizes in integer microns.
 // Stations are measured from the magnetic centre, not from either cap.
 const bearings={
@@ -21,7 +21,7 @@ const number=n=>String(n).replace('.',',');
 export const axialKeys=['coverSeat','driveSeat','coverShim','driveShim'];
 function catalogue(id,s){
  if(s.drive==='bldc'||id==='f132'&&s.frame==='mack')return null;
- const prod=productionFrameClass(id),hawk=hawkClass(id);
+ const prod=canDriveClass(id),hawk=hawkClass(id);
  const bore=prod?2:Number(s.shaft)||1.5;
  const list=bore===2?(prod?['m509','p2015','grw','zz','d607','d605','d606']:
   ['grw','zz','d605','d606','d607']):bore===1.25?['slim']:['mini','m763','m764'];
