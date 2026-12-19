@@ -1,3 +1,4 @@
+import {youthEvent} from './youth.js';
 import {dt} from './simulation.js';
 import {worst,intact} from './damage.js';
 import {applicable,operations,maintenanceDue,overhaul} from './mechanics.js';
@@ -10,7 +11,7 @@ export const validField=(n,ru,count)=>ru?Number.isInteger(count)&&count>=2&&coun
 export const qualifyingRuns=({russian,model})=>russian&&model==='g7'?2:1;
 export const isProduction=model=>model==='prod24'||model==='prod32';
 export function stagesRU({model,count,laneCount:n=8,cut,career}){
- if(career?.category==='u14'||isProduction(model)||count<=n)return ['final'];
+ if(youthEvent(career?.category)||isProduction(model)||count<=n)return ['final'];
  const stages=['final'];
  if(cut!=='direct'){
   stages.unshift('semi');

@@ -186,7 +186,7 @@ export class TimedHeat{
   this.drivers=this.sessions.map((s,i)=>{
    if(!s||!i)return null;
    const opponent=config.opponents?.[i];
-   return driver(s,opponent?.level??config.level,random,this.qual?1:opponent?.cornerPace);
+   return driver(s,opponent?.level??config.level,random,this.qual?(opponent?.qualPace??1):opponent?.cornerPace);
   });
   this.judged=!!(config.russian&&config.marshal&&!this.qual&&!trial);
   this.stops=groups.map(()=>[]);

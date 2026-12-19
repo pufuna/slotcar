@@ -1,0 +1,206 @@
+{
+  "event": "Первенство России · Санкт-Петербург · апрель 2026",
+  "laneCount": 8,
+  "age": [
+    6,
+    17
+  ],
+  "teamSize": 4,
+  "teamEntriesMaxObserved": 4,
+  "regulations": "https://slotracing.ru/wp-content/uploads/2025/12/Reglament_Pervenstvo_Rossii_SPb_apr_2026.pdf",
+  "results": "https://slotracing.ru/wp-content/uploads/2026/12/2026_apr_chempionat_i_pervenstvo_rossii_spb.pdf",
+  "officialRules": "https://rules.slotracing.ru/",
+  "scoringRule": "§1.3.6 table 1. Team rank by points then sum of individual places in the scoring classes, lower is better. Points apply to position among team nominations only. One nomination per class, up to 4 distinct classes of 5 observed, missing entries get 0. No names.",
+  "table1": [
+    400,
+    300,
+    225,
+    169,
+    127,
+    95,
+    71,
+    53,
+    40,
+    30,
+    22,
+    17,
+    13,
+    9,
+    7,
+    5,
+    4,
+    3,
+    2,
+    1
+  ],
+  "teamResultsPage": 2,
+  "teamColumns": [
+    "prod24",
+    "prod32",
+    "f132",
+    "es24",
+    "es32",
+    "sum"
+  ],
+  "scores": [
+    [
+      225,
+      400,
+      400,
+      0,
+      300,
+      1325
+    ],
+    [
+      400,
+      300,
+      0,
+      400,
+      225,
+      1325
+    ],
+    [
+      0,
+      0,
+      300,
+      300,
+      400,
+      1000
+    ],
+    [
+      169,
+      0,
+      225,
+      225,
+      169,
+      788
+    ],
+    [
+      300,
+      169,
+      0,
+      169,
+      127,
+      765
+    ],
+    [
+      71,
+      127,
+      169,
+      0,
+      95,
+      462
+    ],
+    [
+      95,
+      225,
+      127,
+      0,
+      0,
+      447
+    ],
+    [
+      0,
+      95,
+      0,
+      0,
+      71,
+      166
+    ],
+    [
+      127,
+      0,
+      0,
+      0,
+      0,
+      127
+    ]
+  ],
+  "classes": [
+    {
+      "id": "prod24",
+      "day": 2,
+      "minutes": 5,
+      "page": 6,
+      "participants": 28,
+      "qualifyingBest": 6.876,
+      "finalWinner": 295.67,
+      "teamNomineePlacements": [
+        6,
+        7,
+        8,
+        10,
+        11,
+        16,
+        18
+      ]
+    },
+    {
+      "id": "es32",
+      "day": 3,
+      "minutes": 5,
+      "page": 10,
+      "participants": 27,
+      "qualifyingBest": 6.458,
+      "finalWinner": 327.42,
+      "teamNomineePlacements": [
+        5,
+        6,
+        7,
+        12,
+        20,
+        22,
+        27
+      ]
+    },
+    {
+      "id": "prod32",
+      "day": 4,
+      "minutes": 3,
+      "page": 13,
+      "participants": 23,
+      "qualifyingBest": 7.987,
+      "finalWinner": 163.68,
+      "teamNomineePlacements": [
+        4,
+        6,
+        8,
+        19,
+        20,
+        23
+      ]
+    },
+    {
+      "id": "f132",
+      "day": 4,
+      "minutes": 5,
+      "page": 17,
+      "participants": 17,
+      "qualifyingBest": 7.663,
+      "finalWinner": 228.23,
+      "teamNomineePlacements": [
+        4,
+        11,
+        12,
+        14,
+        15
+      ]
+    },
+    {
+      "id": "es24",
+      "day": 5,
+      "minutes": 5,
+      "page": 21,
+      "participants": 25,
+      "qualifyingBest": 5.15,
+      "finalWinner": 301.45,
+      "teamNomineePlacements": [
+        5,
+        6,
+        11,
+        17
+      ]
+    }
+  ],
+  "note": "Anonymous data from the published April general youth tables. Only class counts, best times, distances and scoring places. One final classification per class. The group sizes and simulated traffic are not published race telemetry."
+}

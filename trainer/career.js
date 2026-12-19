@@ -1,4 +1,4 @@
-import {youthCalendar,youthClasses,youthTeams,youthGrid,youthEntry,youthLevels,youthCornerPace} from './youth.js';
+import {youthSeries,youthEvent,youthGrid,youthEntry,youthLevels,youthCornerPace,openCornerPace} from './youth.js';
 import {fieldEntries,pilotNames} from './opponents.js';
 import {circuit,laneIndex} from './track.js';
 import {finalRows,createSeries,TimedHeat,saveSurface,readSurface,freshLanes} from './competition.js';
@@ -26,7 +26,7 @@ export const schedule=[
  {event:'club',course:'umelets',model:'f132',minutes:2,date:'Сентябрь'},
  ...meeting('october',['29 октября','30 октября','31 октября','31 октября','1 ноября'],4)
 ];
-export const titles={u14:'Первенство России',club:'Клубный этап',april:'Чемпионат России',october:'Кубок России'};
+export const titles={u18:'Первенство России · 6–17 лет',u14:'Первенство России',club:'Клубный этап',april:'Чемпионат России',october:'Кубок России'};
 export const ranks=[['Дебютант',0],['Любитель',140],['Клубный пилот',340],['Эксперт',630],['Ас',1000]];
 export const rankOf=state=>ranks.findLastIndex(([,xp])=>xp<=state.xp);
 export const upgrades=[
@@ -36,12 +36,12 @@ export const upgrades=[
  {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','can','arm12','timing','segments','arm','endbell','spring','carbon','preload','shunts','coverSeat','driveSeat','coverShim','driveShim','shaft','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
  {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','wire9','measuredKv','board','program','escAuto','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}
 ];
-export const junior=state=>state.category==='u14';
-export const scheduleFor=state=>junior(state)?youthCalendar:schedule;
-export const meetingsFor=state=>junior(state)?['u14']:['april','october'];
-const teamsFor=event=>event==='u14'?youthTeams:teams;
+export const junior=state=>youthEvent(state.category);
+export const scheduleFor=state=>junior(state)?youthSeries[state.category].calendar:schedule;
+export const meetingsFor=state=>junior(state)?[state.category]:['april','october'];
+const teamsFor=event=>youthEvent(event)?youthSeries[event].teams:teams;
 export function newCareer(category='adult'){
- return {...(category==='u14'?{category}:{}),season:1,xp:0,balance:350,parts:[],setups:{},results:[],entries:{},archives:[],
+ return {...(youthEvent(category)?{category}:{}),season:1,xp:0,balance:350,parts:[],setups:{},results:[],entries:{},archives:[],
   name:'',short:true,lane:5,tyres:'black'};
 }
 export const nextEvent=state=>scheduleFor(state)[state.results.length];
@@ -62,7 +62,7 @@ export function careerNames(state,model){
  return numbers.map(n=>n?pilotNames[n-1]:state.name||'Вы');
 }
 export function appointment(state,event,model,team=0){
- if(event==='u14')return youthGrid(state,model).ids[team]??null;
+ if(youthEvent(event))return youthGrid(state,model).ids[team]??null;
  if(event==='club'||!teamClasses.includes(model))return null;
  const roster=[...teamClasses];
  const chosen=team===0?state.entries[event]:teamClasses[(team+(event==='april'?0:2))%4];
@@ -71,8 +71,8 @@ export function appointment(state,event,model,team=0){
  return team*4+(model===chosen?0:1+roster.indexOf(model));
 }
 export function teamTable(state,event){
- const calendar=scheduleFor(state),isYouth=event==='u14',clubs=teamsFor(event);
- const columns=(isYouth?youthClasses:teamClasses).map(model=>{
+ const calendar=scheduleFor(state),isYouth=youthEvent(event),clubs=teamsFor(event);
+ const columns=(isYouth?youthSeries[event].classes:teamClasses).map(model=>{
   const ids=isYouth?youthGrid(state,model).ids:clubs.map((_,i)=>appointment(state,event,model,i));
   const order=state.results.find(r=>calendar[r.index].event===event&&calendar[r.index].model===model)?.order??[];
   const eligible=isYouth?order.filter(id=>ids.includes(id)):order;
@@ -113,7 +113,11 @@ function entries(model,index){
   return {level,setup};
  });
 }
-export function startCareer(state,entry,omit=entry==='f132'?'prod32':'f132',random=Math.random){
+export function defaultOmission(state,entry){
+ if(state.category==='u18'&&entry!=='es24')return 'es24';
+ return entry==='f132'?'prod32':'f132';
+}
+export function startCareer(state,entry,omit=defaultOmission(state,entry),random=Math.random){
  const round=nextEvent(state);
  if(!round||state.active)throw Error('round');
  const {model,course,event,minutes}=round;
@@ -121,7 +125,7 @@ export function startCareer(state,entry,omit=entry==='f132'?'prod32':'f132',rand
  if(car.kit.issues.length)throw Error('inspection');
  if(event!=='club'&&!state.entries[event]){
   if(junior(state)){
-   youthEntry(entry,omit);
+   youthEntry(entry,omit,event);
    state.omit=omit;delete state.draft;
   }else if(!teamClasses.includes(entry))throw Error('entry');
   state.entries[event]=entry;
@@ -136,9 +140,14 @@ export function startCareer(state,entry,omit=entry==='f132'?'prod32':'f132',rand
  if(junior(state)){
   const names=careerNames(state,model);
   const levels=youthLevels(state,model);
+  const fastest=levels.indexOf(Math.max(...levels));
   for(const p of series.pilots){
    p.name=names[p.id];
-   if(p.id)Object.assign(opponents[p.id],{level:levels[p.id],cornerPace:youthCornerPace[model]});
+   if(!p.id)continue;
+   Object.assign(opponents[p.id],{level:levels[p.id],cornerPace:(event==='u18'?openCornerPace:youthCornerPace)[model]});
+   // Model the gap from the fastest ES-24 lap to the rest of the
+   // field as a higher qualifying target. Only change the AI target in the bend.
+   if(event==='u18'&&model==='es24'&&p.id===fastest)opponents[p.id].qualPace=1.105;
   }
  }
  return {series,banks:[freshLanes()]};
@@ -177,7 +186,7 @@ export function nextSeason(state){
 
 // One atomic localStorage entry contains the economy and the current heat.
 // An interrupted write cannot grant a duplicate prize on reload.
-const key=category=>category==='u14'?'slotcar-career-u14-v1':'slotcar-career-v1';
+const key=category=>youthEvent(category)?'slotcar-career-'+category+'-v1':'slotcar-career-v1';
 export function saveCareer(state,storage=localStorage){
  storage.setItem(key(state.category),JSON.stringify(state));
 }
@@ -187,7 +196,7 @@ export function loadCareer(storage=localStorage,category='adult'){
  const state=JSON.parse(data);
  if((state.category??'adult')!==category||!Array.isArray(state.results)||state.results.length>scheduleFor(state).length||
     !Array.isArray(state.parts)||!state.entries||state.active&&!currentRound(state,state.active.series))throw Error('career');
- if(junior(state)&&(state.entries.u14||state.results.length||state.active))youthEntry(state.entries.u14,state.omit);
+ if(junior(state)&&(state.entries[state.category]||state.results.length||state.active))youthEntry(state.entries[state.category],state.omit,state.category);
  return state;
 }
 export function checkpointCareer(state,series,banks){

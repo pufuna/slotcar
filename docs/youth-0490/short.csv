@@ -1,0 +1,6 @@
+model,drivers,qual_seconds,seconds_per_lane,group_a,group_b,group_c,group_d,runs,total_laps,player_laps,max_save_bytes,best_opponent_qual,leading_opponent_laps
+prod24,28,30,15,8,8,8,4,9,451,18,1109769,6.834,14.377
+es32,27,30,15,8,8,8,3,9,461,18,1108766,6.465,15.622
+prod32,23,30,15,8,8,7,0,9,342,16,853631,7.867,13.354
+f132,17,30,15,8,8,1,0,9,210,16,791880,7.669,11.240
+es24,25,30,15,8,8,8,1,9,420,20,1059590,5.148,14.843

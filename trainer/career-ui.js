@@ -1,10 +1,10 @@
 import {gearLabel} from './gearing.js';
 import {classes} from './classes.js';
 import {circuit} from './track.js';
-import {youthClasses} from './youth.js';
+import {youthEvent,youthSeries} from './youth.js';
 import {stageName} from './competition.js';
 import {nickname} from './heat.js';
-import {careerProtocol,finishFinal,appointment,careerCar,checkpointCareer,loadCareer,lockFor,nextEvent,nextSeason,
+import {defaultOmission,careerProtocol,finishFinal,appointment,careerCar,checkpointCareer,loadCareer,lockFor,nextEvent,nextSeason,
  purchase,rankOf,ranks,resumeCareer,saveCareer,scheduleFor,careerNames,meetingsFor,junior,startCareer,teamClasses,teams,teamTable,titles,upgrades} from './career.js';
 
 const $=id=>document.getElementById(id);
@@ -59,8 +59,8 @@ export function careerMenu(ui){
    return false;
   }
   try{localStorage.setItem(selected,category)}catch{}
-  event=junior(state)?'u14':state.entries.october?'october':'april';
-  entry=state.draft?.entry??'prod24';omit=state.draft?.omit??'f132';
+  event=junior(state)?state.category:state.entries.october?'october':'april';
+  entry=state.draft?.entry??'prod24';omit=state.draft?.omit??defaultOmission(state,entry);
   message='';
   return true;
  }
@@ -99,7 +99,7 @@ export function careerMenu(ui){
     '. «Вираж» · '+meetingsFor(state).map(e=>titles[e]+' — '+teamTable(state,e).find(t=>t.name===teams[0]).rank+' место').join(', ')+
     '. Новый сезон сохраняет опыт, бюджет и все приобретённые детали.'));
    const next=action('seasonAgain','Новый сезон',()=>{
-    if(next.dataset.confirm){nextSeason(state);entry='prod24';omit='f132';event=youth?'u14':'april';message='';save();draw()}
+    if(next.dataset.confirm){nextSeason(state);entry='prod24';omit=defaultOmission(state,entry);event=youth?state.category:'april';message='';save();draw()}
     else {next.dataset.confirm='1';next.textContent='Подтвердить новый сезон'}
    },'hot');
    root.append(next);return;
@@ -130,6 +130,7 @@ export function careerMenu(ui){
    }));
    root.append(inputs);
    if(youth&&!state.entries[meet]){
+    const {classes:youthClasses}=youthSeries[meet];
     const picks=tag('div','','seasonFields nominations');
     const changed=()=>{state.draft={entry,omit};save();draw()};
     picks.append(field('Мой класс за «Вираж»','seasonEntry',youthClasses.map(id=>[id,label(id)]),entry,v=>{
@@ -143,13 +144,15 @@ export function careerMenu(ui){
   }
   const times=state.short?'30 с + 15 с на дорожке':'1 мин + '+minutes+' мин на дорожке';
   const phase=active?stageName(active.phase,0,1)+(active.phase==='qual'?'':' · '+(active.round+1)+'/8'):
-   youth||model.startsWith('prod')?'Финал двух групп':'Два полуфинала и финал';
-  root.append(tag('p',(item.count??16)+' пилотов · '+times+' · '+phase));
+   youth?Math.ceil(item.count/8)+' группы финала':model.startsWith('prod')?'Финал двух групп':'Два полуфинала и финал';
+  const count=item.count??16;
+  const unit={one:'пилот',few:'пилота',many:'пилотов'}[new Intl.PluralRules('ru').select(count)];
+  root.append(tag('p',count+' '+unit+' · '+times+' · '+phase));
   if(meet!=='club'){
    const role=appointment(state,meet,model);
    const name=role===null?'Личный зачёт':role===0?'Ты выступаешь за «Вираж»':'За «Вираж» выступает '+careerNames(state,model)[role];
    root.append(tag('p',state.entries[meet]?name:youth?
-    'Лично ты едешь во всех пяти классах. За команду едут четыре пилота, каждый в одном классе. После старта заявку изменить нельзя.':
+    'Личный зачёт во всех пяти классах. За команду едут четыре пилота, каждый в одном классе. Заявка закрепляется при старте.':
     'Выбери один командный класс до старта. Лично ты едешь во всех пяти классах.','crewLine'));
   }
   const parts=tag('div','','raceSetup');
@@ -219,7 +222,7 @@ export function careerMenu(ui){
   if(state.results.length)root.append(action('seasonExport','Протокол сезона · CSV',()=>{
    const a=document.createElement('a');
    a.href=URL.createObjectURL(new Blob([careerProtocol(state)],{type:'text/csv;charset=utf-8'}));
-   a.download=(junior(state)?'Slotcar-U14-':'Slotcar-Season-')+state.season+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   a.download=(junior(state)?'Slotcar-'+state.category.toUpperCase()+'-':'Slotcar-Season-')+state.season+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }));
   for(const a of state.archives)root.append(tag('p','Сезон '+a.season+' · Побед '+a.wins+' · Места команды '+a.teamPlaces.join(' / ')));
  }
@@ -227,8 +230,10 @@ export function careerMenu(ui){
   const youth=junior(state);
   if(!youth)root.append(field('Соревнования','seasonMeet',meetingsFor(state).map(k=>[k,titles[k]]),event,v=>{event=v;draw()}));
   const rows=teamTable(state,event);
-  const t=table(['Место','Команда',...(youth?['Pr-24','Pr-32','F1-32','ES-24U','ES-32U']:['Pr-24','ES-32','F1-32','ES-24']),'Очки']);
-  for(const trow of rows)row(t,[trow.total?trow.rank:'—',trow.name,...trow.cells.map(c=>c.id===null&&state.entries[event]?'×':c.pts||'—'),trow.total],trow.name===teams[0]);
+  const labels=rows[0].cells.map(c=>label(c.model).replace('Production-','Pr-'));
+  const t=table(['Место','Команда',...labels,...(youth?['Σ мест']:[]),'Очки']);
+  for(const trow of rows)row(t,[trow.total?trow.rank:'—',trow.name,...trow.cells.map(c=>c.id===null&&state.entries[event]?'×':c.pts||'—'),
+   ...(youth?[trow.sum||'—']:[]),trow.total],trow.name===teams[0]);
   root.append(t,tag('h3','Вираж · состав'));
   if(!state.entries[event])root.append(tag('p','В начале соревнования ты выберешь свой командный класс. Остальные три места займут напарники.'));
   else{
@@ -240,7 +245,7 @@ export function careerMenu(ui){
    root.append(team);
   }
   root.append(tag('p',youth?
-   '× — без заявки. Очки зависят от места среди заявленных за команду. При равенстве очков побеждает команда с меньшей суммой личных мест.':
+   '× — без заявки. Очки зависят от места среди заявленных за команду. При равенстве очков выше команда с меньшей суммой личных мест (Σ мест).':
    'При равенстве очков выше команда с меньшей суммой мест. Production-32 идёт только в личный зачёт.'));
  }
  function shop(){
@@ -266,7 +271,7 @@ export function careerMenu(ui){
   open(){
    if(!state){
     let category='adult';
-    try{if(localStorage.getItem(selected)==='u14')category='u14'}catch{}
+    try{const saved=localStorage.getItem(selected);if(youthEvent(saved))category=saved}catch{}
     if(!selectSeries(category)){ui.show();return}
    }
    tab='race';draw();ui.show();

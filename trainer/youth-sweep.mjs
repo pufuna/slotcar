@@ -1,7 +1,9 @@
 // Run both calendar lengths with normal physics and reload the career
-// at each round boundary. Pass --full for 3/5 minute heats.
+// at each round boundary. Pass --full for 3/5 minute heats, --u18 for 6–17.
 import assert from 'node:assert/strict';
-import {youthCalendar} from './youth.js';
+import {youthSeries} from './youth.js';
+const category=process.argv.includes('--u18')?'u18':'u14';
+const {calendar:youthCalendar}=youthSeries[category];
 import {writeFileSync} from 'node:fs';
 import {careerCar,careerProtocol,checkpointCareer,loadCareer,newCareer,nextEvent,
  resumeCareer,saveCareer,startCareer,teamTable} from './career.js';
@@ -19,7 +21,7 @@ const course=circuit('anaconda');
 if(process.argv.includes('--qual')){
  console.log('model,seconds,lane,fastest,median,slowest');
  for(const [i,r] of youthCalendar.entries()){
-  const entry=newCareer('u14');entry.short=false;entry.results.length=i;
+  const entry=newCareer(category);entry.short=false;entry.results.length=i;
   const car=careerCar(entry,r.model);
   const {series,banks}=startCareer(entry,'prod24','f132',()=>.5);
   const heat=new TimedHeat(series,course,car,banks,()=>1);
@@ -31,14 +33,16 @@ if(process.argv.includes('--qual')){
  }
 }else await season();
 async function season(){
- let state=newCareer('u14');
+ let state=newCareer(category);
  state.short=!process.argv.includes('--full');
  state.name='Пилот';
  const snapshot=process.argv.find(s=>s.startsWith('--snapshot='))?.slice(11);
- console.log('model,drivers,qual_seconds,seconds_per_lane,group_a,group_b,runs,total_laps,player_laps,max_save_bytes,best_opponent_qual,leading_opponent_laps');
+ const groups=category==='u18'?4:2;
+ const labels=['group_a','group_b','group_c','group_d'].slice(0,groups);
+ console.log('model,drivers,qual_seconds,seconds_per_lane,'+labels.join(',')+',runs,total_laps,player_laps,max_save_bytes,best_opponent_qual,leading_opponent_laps');
  while(nextEvent(state)){
   const {model,count,minutes}=nextEvent(state),car=careerCar(state,model);
-  let {series,banks}=startCareer(state,'junior24','f132',rng);
+  let {series,banks}=startCareer(state,category==='u18'?'es24':'junior24','f132',rng);
   const {qual,duration}=series.config;
   assert.equal(qual,state.short?30:60);
   assert.equal(duration,state.short?15:minutes*60);
@@ -54,8 +58,8 @@ async function season(){
    if(choices.length)assert.ok(pickLane(series,choices.at(-1)));
    checkpointCareer(state,series,banks);
    saveCareer(state,storage);
-   bytes=Math.max(bytes,Buffer.byteLength(storage.getItem('slotcar-career-u14-v1')));
-   state=loadCareer(storage,'u14');
+   bytes=Math.max(bytes,Buffer.byteLength(storage.getItem('slotcar-career-'+category+'-v1')));
+   state=loadCareer(storage,category);
    if(!series.done){
     const packet=resumeCareer(state);
     assert.equal(JSON.stringify(series),JSON.stringify(packet.series));
@@ -63,7 +67,8 @@ async function season(){
    }
   }
   assert.equal(runs,9);
-  assert.deepEqual(series.groups.map(g=>g.length),[8,count-8]);
+  const sizes=Array.from({length:Math.ceil(count/8)},(_,i)=>Math.min(8,count-i*8));
+  assert.deepEqual(series.groups.map(g=>g.length),sizes);
   let total=0;
   for(const p of series.pilots){
    assert.equal(p.history.length,9);
@@ -82,8 +87,8 @@ async function season(){
   const fastest=Math.min(...bots.map(p=>p.history[0].score.best??Infinity));
   const farthest=Math.max(...bots.map(p=>p.score.laps+p.score.part));
   assert.ok(Number.isFinite(fastest)&&farthest>0);
-  console.log([model,count,qual,duration,8,count-8,runs,total,last.laps,bytes,fastest.toFixed(3),farthest.toFixed(3)].join(','));
+  console.log([model,count,qual,duration,...Array.from({length:groups},(_,i)=>sizes[i]??0),runs,total,last.laps,bytes,fastest.toFixed(3),farthest.toFixed(3)].join(','));
  }
  assert.equal(state.results.length,5);
- assert.ok(teamTable(state,'u14').every(t=>t.total>0));
+ assert.ok(teamTable(state,category).every(t=>t.total>0));
 }

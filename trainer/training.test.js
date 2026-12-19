@@ -7107,3 +7107,120 @@ test('Changing the rotor inertia, rear wheels and remaining radius changes the l
  const f=new Session(3,tunedProfile('f132')),light=new Session(3,tunedProfile('f132',null,{rim:'sk105'}));
  assert.ok(supportReaction(f,20)<0&&supportReaction(light,20)>f.pitchDelta);
 });
+
+import {openYouthClasses,openYouthCalendar} from './youth.js';
+const openYouthData=async()=>JSON.parse(await readFile(new URL('../docs/youth-0490/ru-2026-apr-u18.json',import.meta.url),'utf8'));
+test('U18 April general youth series has all 120 starts, correct durations and three or four complete final groups',async()=>{
+ const data=await openYouthData(),state=career.newCareer('u18');
+ assert.deepEqual(career.meetingsFor(state),['u18']);
+ assert.deepEqual(career.scheduleFor(state),openYouthCalendar);
+ assert.deepEqual(data.age,[6,17]);state.short=false;
+ assert.throws(()=>career.startCareer(state,'junior24','prod32'),/entry/);
+ assert.throws(()=>career.startCareer(state,'es32','junior32'),/entry/);
+ assert.throws(()=>career.startCareer(state,'es32','es32'),/entry/);
+ assert.deepEqual(state.entries,{});
+ assert.equal(data.classes.reduce((n,r)=>n+r.participants,0),120);
+ for(const [index,spec] of data.classes.entries()){
+  const r=career.nextEvent(state);
+  assert.equal(r.model,spec.id);assert.equal(r.date,spec.day+' апреля');
+  const {series,banks}=career.startCareer(state,'es24','f132',()=>.5);
+  const {config,pilots}=series;
+  assert.equal(config.qual,60);assert.equal(config.duration,spec.minutes*60);
+  assert.equal(config.count,spec.participants);assert.equal(config.course,'anaconda');
+  assert.equal(config.career.category,'u18');
+  assert.equal(new Set(pilots.map(p=>p.name)).size,config.count);
+  assert.deepEqual(pilots.map(p=>p.name),career.careerNames(state,r.model));
+  assert.deepEqual(stagesRU(config),['final']);
+  const specs=config.opponents.slice(1);
+  assert.equal(new Set(specs.map(p=>p.level)).size,specs.length);
+  for(const s of specs){
+   assert.ok(s.level>=0&&s.level<=2&&s.cornerPace>0&&s.cornerPace<=1);
+   assert.deepEqual(tunedProfile(r.model,s.tyres,s.setup).kit.issues,[]);
+  }
+  assert.equal(specs.filter(s=>s.qualPace).length,r.model==='es24'?1:0);
+  const heat=new TimedHeat(series,circuit(r.course),career.careerCar(state,r.model),banks,cleanRun);
+  heat.sessions.forEach((s,j)=>s.laps=[{time:5+j/100}]);heat.complete();
+  const expected=[[8,8,8,4],[8,8,8,3],[8,8,7],[8,8,1],[8,8,8,1]];
+  assert.deepEqual(series.groups.map(g=>g.length),expected[index]);
+  assert.equal(series.phase,'final');
+  assert.equal(series.groups.flat().length,r.count);
+  state.results.push({order:series.groups.flat(),index});
+ }
+ assert.equal(career.nextEvent(state),undefined);
+ assert.ok(career.nextSeason(state));assert.equal(state.season,2);
+ assert.equal(state.archives[0].teamPlaces.length,1);
+ assert.equal(state.category,'u18');assert.deepEqual(state.entries,{});
+ assert.equal(career.nextEvent(state).model,'prod24');
+});
+test('U18 published 45 entries reproduce all nine team totals and break the 1325 tie on individual places 22 and 24',async()=>{
+ const data=await openYouthData(),s=career.newCareer('u18');
+ career.startCareer(s,'prod24');
+ assert.equal(s.omit,'es24');assert.deepEqual(data.teamColumns.slice(0,-1),openYouthClasses);
+ for(const [index,spec] of data.classes.entries()){
+  const col=openYouthClasses.indexOf(spec.id);
+  const {ids}=youthGrid(s,spec.id);
+  const order=Array(spec.participants).fill(-1);
+  assert.equal(ids.length,data.scores.length);
+  for(const [team,id] of ids.entries()){
+   const pts=data.scores[team][col];
+   assert.equal(id===null,pts===0);
+   if(id!==null)order[spec.teamNomineePlacements[data.table1.indexOf(pts)]-1]=id;
+  }
+  const rest=order.map((_,i)=>i).filter(i=>!order.includes(i));
+  s.results.push({index,order:order.map(id=>id<0?rest.shift():id),short:false});
+ }
+ const rows=career.teamTable(s,'u18');
+ assert.deepEqual(rows.map(t=>[...t.cells.map(c=>c.pts),t.total]),data.scores);
+ assert.deepEqual(rows.map(t=>t.rank),[1,2,3,4,5,6,7,8,9]);
+ assert.deepEqual(rows.slice(0,2).map(t=>t.sum),[22,24]);
+ assert.equal(rows[1].cells[0].place,6);assert.equal(rows[1].cells[0].scoringPlace,1);
+ assert.equal(rows[1].cells[0].pts,400);assert.equal(rows[0].cells[3].id,null);
+ const csv=career.careerProtocol(s);
+ assert.match(csv,/6–17 лет/);assert.match(csv,/Место среди заявленных/);
+ assert.match(csv,/"Вираж";"22";"1325";"1"/);
+ assert.doesNotMatch(csv,/undefined|NaN|junior/);
+ assert.equal(csv.split('\r\n').filter(line=>line.startsWith('"1";')).length,120);
+});
+test('U18 covers every pair of team picks and keeps the same teammate identity across large grids',()=>{
+ for(const chosen of openYouthClasses)for(const omit of openYouthClasses.filter(m=>m!==chosen)){
+  const s=career.newCareer('u18');
+  s.entries.u18=chosen;s.omit=omit;
+  const seen=new Set();
+  for(const model of openYouthClasses){
+   const {numbers,ids}=youthGrid(s,model);
+   assert.equal(numbers.length,openYouthCalendar.find(r=>r.model===model).count);
+   assert.equal(new Set(numbers).size,numbers.length);
+   assert.equal(ids[0]===0,model===chosen);
+   assert.equal(ids[0]===null,model===omit);
+   for(const [club,id] of ids.entries())if(id!==null){
+    assert.ok(id>=0&&id<numbers.length);
+    assert.equal(Math.floor(numbers[id]/4),club);
+    assert.ok(!seen.has(numbers[id]));seen.add(numbers[id]);
+    assert.equal(career.appointment(s,'u18',model,club),id);
+   }
+  }
+  assert.equal(seen.size,29);
+ }
+});
+test('Adult, U14 and U18 active rounds have independent saves, entries, budgets and recovery',()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+ const states=['adult','u14','u18'].map(cat=>career.newCareer(cat));
+ const packets=states.map((s,i)=>{
+  s.name='Пилот '+i;s.lane=i+1;s.short=i!==2;
+  if(i===2)assert.ok(career.purchase(s,'tyre'));
+  const x=career.startCareer(s,'prod24','f132');
+  career.checkpointCareer(s,x.series,x.banks);career.saveCareer(s,storage);
+  return x;
+ });
+ assert.equal(data.size,3);
+ states.forEach((s,i)=>{
+  const copy=career.loadCareer(storage,s.category);
+  assert.equal(copy.name,s.name);assert.equal(copy.lane,s.lane);
+  assert.equal(copy.balance,s.balance);assert.deepEqual(copy.parts,s.parts);
+  assert.equal(copy.active.series.config.count,[16,13,28][i]);
+  assert.equal(career.checkpointCareer(copy,packets[(i+1)%3].series,[]),undefined);
+  assert.equal(career.resumeCareer(copy).series.config.career.category,s.category);
+ });
+ data.set('slotcar-career-u18-v1',data.get('slotcar-career-u14-v1'));
+ assert.throws(()=>career.loadCareer(storage,'u18'),/career/);
+});

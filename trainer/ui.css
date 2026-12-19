@@ -518,7 +518,7 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #careerHeader .seasonMeter{width:32%;display:grid;gap:6px;color:var(--good)}
 #careerHeader progress{width:100%;height:7px;accent-color:var(--good)}
 #careerSeries{display:flex;gap:6px;margin-top:15px}
-#careerSeries button{flex:auto;min-height:36px;font-size:14px;padding:7px 10px;background:var(--tile);color:var(--muted);border:var(--line)}
+#careerSeries button{flex:auto;white-space:normal;line-height:1.25;min-height:36px;font-size:14px;padding:7px 9px;background:var(--tile);color:var(--muted);border:var(--line)}
 #careerSeries button[aria-pressed=true]{color:var(--red);border-color:currentColor;background:color-mix(in srgb,var(--red) 6%,var(--tile))}
 #seasonBody .nominations{grid-template-columns:repeat(2,minmax(0,1fr))}
 #seasonNav{margin:10px 0 15px;background:var(--paper);padding:4px;gap:4px;border-radius:10px}
@@ -547,6 +547,11 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #seasonBody table{border-spacing:0;width:100%;font-size:13px}
 #seasonBody :is(td,th){border-bottom:var(--line);padding:8px 7px;text-align:right}
 #seasonBody th{color:var(--muted)}
+#seasonBody table:has(th:nth-child(9)) :is(th,td){padding-inline:5px}
+@media(max-width:680px){
+ #careerSeries button{font-size:12px;padding-inline:5px;height:auto}
+ #seasonBody table:has(th:nth-child(9)) :is(th,td){padding-inline:2px;font-size:11px}
+}
 #seasonBody :is(td,th):is(:first-child,:nth-child(2)){text-align:left}
 #seasonBody:has(table + h3) :is(td,th){padding-block:6px}
 #seasonBody .chosen{background:var(--hover);color:var(--good)}
@@ -554,9 +559,17 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 .pack button{height:35px;font-size:14px;min-width:119px}
 @media(max-height:705px){
  #modal:has(#careerPanel:not([hidden])){padding-block:14px}
- #seasonNav{margin:10px 0}
- #seasonBody .eventCard{min-height:88px;padding:10px 16px}
- .eventCard svg{height:70px}
+ #careerSeries{margin-top:8px}
+ #careerSeries button{min-height:32px;height:34px;padding-block:4px}
+ #seasonNav{margin:6px 0;padding:2px}
+ #seasonNav button{height:30px}
+ #seasonBody .eventCard{min-height:74px;padding:8px 14px}
+ #seasonBody .eventCard h3{margin:3px 0;font-size:21px}
+ .eventCard svg{height:57px}
+ #seasonBody .raceSetup{padding:7px 12px;margin:6px 0 8px}
+ #seasonBody .raceSetup span{margin-top:2px}
+ #seasonBody :is(select,input){height:33px}
+ #seasonBody .buttons{margin-top:6px}
  #seasonBody p,#seasonNote{margin:7px 0;font-size:13px}
  #seasonBody .seasonFields label{margin-top:9px}
  #seasonBody :is(th,td){padding:5px}
