@@ -19,11 +19,11 @@ export function boardRows(id,local,rivals,records,network){
  for(const {rival} of rivals)cars[rival.index]=rival;
  return cars.map((car,i)=>{
   const last=car?.laps.at(-1),finished=car?.finish!=null;
-  const best=Math.min(!network&&records[i]>0?records[i]:Infinity,car?bestLap(car):Infinity);
+  const best=Math.min(car?.carried?.best??Infinity,!network&&records[i]>0?records[i]:Infinity,car?bestLap(car):Infinity);
   return {
    number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local.index,
-   lap:car?String(car.laps.length+(finished?0:1)):'—',
-   clock:!car?'—':finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
+   lap:car?String((car.carried?.laps??0)+car.laps.length+(finished?0:1)):'—',
+   clock:!car?'—':car.clock+1e-8<car.pitTime?'СЕРВИС':finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
    last:last?seconds(last.time):'—',
    best:Number.isFinite(best)?seconds(best):'—'
   };
@@ -36,7 +36,7 @@ export function paintBoard(c,rows,network){
   c.fillText(text,x,y,limit);
  }
  c.fillStyle='#101e32';c.fillRect(0,0,960,608);
- label(network==='bots'?'ГОНКА С БОТАМИ':network?'СОВМЕСТНЫЙ ЗАЕЗД':'ТРЕНИРОВКА',35,50,35,'#f1f7ff','left',620);
+ label(network==='bots'?'ГОНКА С БОТАМИ':typeof network==='string'?network.toUpperCase():network?'СОВМЕСТНЫЙ ЗАЕЗД':'ТРЕНИРОВКА',35,50,35,'#f1f7ff','left',620);
  label('ВРЕМЯ В СЕКУНДАХ',925,48,21,'#b1c8e3','right',286);
  const xs=[112,278,451,638,827];
  ['ДОРОЖКА','КРУГ','СЕЙЧАС','ПРОШЛЫЙ','ЛУЧШИЙ'].forEach((t,i)=>label(t,xs[i],99,25,'#bfd3e9'));

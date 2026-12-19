@@ -1,3 +1,4 @@
+import {intact} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
 import {TyreSet} from './wear.js';
@@ -10,13 +11,13 @@ export const dt=1/240;
 // These coefficients are provisional until measured on a car.
 export class Session{
  constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
-  this.car=car;
+  this.car=car;this.damage=intact();
   this.index=index;
   this.previous={};
   this.course=course;
   this.track=lane(index,course);
   this.contact=new TyreContact(this.track,car,surface);
-  this.tyres=new TyreSet(car.id);
+  this.tyres=new TyreSet(car.id,car.setup);
   // Integrate rotation at the instantaneous radius. Recomputing it from
   // total distance would make every earlier lap spin faster as tyres wear.
   this.driveTravel=0;
@@ -71,6 +72,10 @@ export class Session{
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
   // road speed and increases tractive force per unit of motor torque.
   const {ratio,grip,drag}=this.tyres;
+  const {brush,axle,body}=this.damage;
+  // A poor pickup limits motor voltage. A bent axle binds under load,
+  // while a displaced shell loses more stability as speed increases.
+  throttle*=1-.32*brush;
   const shaftSpeed=this.v*ratio;
   let pull=power*throttle-emf*shaftSpeed;
   if(topEnd&&throttle>topEnd.from){
@@ -81,7 +86,7 @@ export class Session{
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
-  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k)*grip;
+  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k)*grip*(1-.14*axle-.12*body*Math.min(1,this.v*this.v/144));
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
   const rearShare=(1-this.guideShare)/.57;
@@ -101,7 +106,7 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-drag-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-drag-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   this.roll((this.wheelSpeed+previousWheel)*.5*dt);
   const longitudinal=drive/available;

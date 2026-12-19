@@ -1,3 +1,4 @@
+import {impact} from './damage.js';
 import {footprint,guideArm,drives} from './drive.js';
 // Trigger sensitivity. Midpoint passes a calibrated hardware input unchanged.
 export function response(raw,sensitivity=.5){
@@ -145,6 +146,7 @@ function slideStep(session,b,dt){
     Math.sign(Math.cos(angle))*Math.sin(angle)*width;
    b.omega=.4*b.omega-side*lever*Math.min(98,Math.abs(normal)*22);
    if(Math.abs(normal)>.7)b.hits++;
+   impact(session,Math.abs(normal),side*Math.sin(angle)*length/radius);
   }
  }
  // YXZ orientation: as the car turns across a ramp, part of its incline

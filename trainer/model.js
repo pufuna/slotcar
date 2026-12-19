@@ -101,7 +101,7 @@ function lacquer(options,backing=false){
  return material;
 }
 
-export function buildModel(id,choice,macro=false,tyres,rival=false){
+export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  const formula=id==='f132',small=id.endsWith('32');
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
@@ -197,6 +197,6 @@ export function buildModel(id,choice,macro=false,tyres,rival=false){
  const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));
  if(formula)contact.scale.set(.84,.80,1);
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
- fitMounts(car,id);fitWear(car);
+ fitMounts(car,id,setup);fitWear(car);
  return car;
 }

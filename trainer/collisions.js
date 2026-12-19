@@ -1,10 +1,11 @@
+import {impact} from './damage.js';
 import {footprint} from './drive.js';
 import {guided} from './motion.js';
 
 // Same-class heats. The chassis envelope is a rectangle in the local deck
 // plane. Only cars on the same level can exchange impulses.
 function envelope(s){
- if(s.finish!=null||s.loose?.rest&&s.out<s.loose.rest.duration)return null;
+ if(s.clock+1e-8<s.pitTime||s.finish!=null||s.loose?.rest&&s.out<s.loose.rest.duration)return null;
  const pose=s.loose?null:s.track.pose(s.s);
  const b=s.loose||guided(pose,s.slide,s.car,s.drift,s.track,s.s,s.overload);
  const c=Math.cos(b.yaw),d=Math.sin(b.yaw);
@@ -23,6 +24,7 @@ function strike(a,nx,nz,j,rx,rz){
  const load=Math.min(1,Math.abs(s.slide));
  const severity=j*(.61+.56*Math.abs(side))+.6*load;
  s.impacts++;
+ impact(s,j,(rx*c+rz*d)/a.l);
  if(!s.loose&&severity>2.65*Math.sqrt(s.car.grip/80))s.deslot();
  if(s.loose){
   const b=s.loose;

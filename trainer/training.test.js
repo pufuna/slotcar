@@ -2000,3 +2000,173 @@ test('Bot race can have a solo mistake with a stationary player and no contact',
  assert.equal(player.s,-.24);assert.equal(player.offs,0);
  assert.equal(bot.impacts,0);assert.ok(bot.offs>0);assert.ok(bot.finish>0);
 });
+
+import {createSeries,assignedLane,TimedHeat,freshLanes,saveSurface,readSurface,protocol} from './competition.js';
+test('Qualification, heats and finals rotate every number once per stage at all venues',()=>{
+ for(const course of venues.map(v=>circuit(v.id)))for(const count of [8,16]){
+  const series=createSeries({count,name:'Пилот',lane:5,qual:1,duration:1,level:1});
+  const banks=[freshLanes(),freshLanes()];
+  for(let n=0;n<=(count===8?8:16);n++){
+   const race=new TimedHeat(series,course,classes[0],banks,cleanRun);
+   assert.equal(race.cars.length,n?8:1);
+   for(const grid of race.grids){
+    assert.equal(new Set(grid.map(s=>s.index)).size,n?8:1);
+    grid.forEach(s=>assert.equal(laneNumber(s.index,course.id),assignedLane(series,s.pilotId)));
+   }
+   for(const [i,s] of race.sessions.entries()){
+    if(n===0)assert.equal(laneNumber(s.index,course.id),5);
+    s.started=true;s.s=(.9-i*.04)*s.track.length;s.clock=6;
+    s.laps.push({time:4+i*.1,offs:0});
+    s.tyres.advance(1);
+   }
+   race.complete();
+   if(n===0&&count===16)assert.deepEqual(series.groups[0],[0,3,4,7,8,11,12,15]);
+   if(n===8&&count===16)assert.deepEqual(series.groups[0],[0,1,2,3,4,5,6,7]);
+  }
+  assert.ok(series.done);
+  for(const p of series.pilots){
+   assert.equal(p.wear,count+1);
+   for(let j=1;j<count;j+=8)assert.equal(new Set(p.history.slice(j,j+8).map(h=>h.lane)).size,8);
+  }
+  assert.equal(protocol(series).split('\r\n').length,1+count*(count+1));
+ }
+});
+test('Timed heats preserve partial lap, tyre wear and track surface through a saved lane change',()=>{
+ const course=circuit('orsk'),banks=[freshLanes()];
+ const series=createSeries({count:8,lane:1,qual:5,duration:8,level:1});
+ const qual=new TimedHeat(series,course,classes[0],banks,cleanRun);
+ while(!qual.results)qual.step(0,.55,0);
+ assert.equal(qual.rows().at(-1).id,0);
+ const a=new TimedHeat(series,course,classes[0],banks,cleanRun);
+ const drive=autoDriver(a.player,1,cleanRun);
+ while(!a.results)a.step(drive(a.tick),.55,0);
+ const old=a.player;
+ assert.ok(old.s>0&&old.laps.length&&old.tyres.loss>0);
+ const snapshot=JSON.parse(JSON.stringify(series));
+ const restored=readSurface(JSON.parse(JSON.stringify(saveSurface(banks[0]))));
+ assert.deepEqual(restored[old.index].film,banks[0][old.index].film);
+ const b=new TimedHeat(snapshot,course,classes[0],[restored],cleanRun);
+ assert.notEqual(old.index,b.player.index);
+ assert.ok(Math.abs(old.s/old.track.length-b.player.s/b.player.track.length)<1e-10);
+ assert.equal(b.player.lapTime,old.lapTime);assert.equal(b.player.tyres.loss,old.tyres.loss);
+ assert.equal(b.player.v,0);assert.equal(b.remaining,8);
+ const before=b.rows().find(r=>r.id===0);
+ for(let i=0;i<720;i++)b.step(1,.55,0);
+ assert.equal(b.player.clock,0);
+ const nextDrive=autoDriver(b.player,1,cleanRun);
+ while(!b.results)b.step(nextDrive(b.tick),.55,0);
+ assert.ok(b.player.laps[0].time>old.lapTime);
+ assert.equal(b.rows().find(r=>r.id===0).laps,before.laps+b.player.laps.length);
+ assert.equal(b.tick,8/dt);
+});
+
+import {tunedProfile} from './setup.js';
+import {impact,intact,worst} from './damage.js';
+import {service} from './competition.js';
+test('Garage defaults preserve all five classes. Changes affect gearing, balance, wear and braking',()=>{
+ for(const base of classes){
+  const id=base.id,d=drives[id],stock=tunedProfile(id),bad=tunedProfile(id,null,{spur:-2,pinion:0,motor:'invalid',ballast:8});
+  assert.equal(stock.setupKey,'');assert.deepEqual(stock,bad);
+  for(const key of ['braking','grip','aero','power','emf','topEnd'])assert.deepEqual(stock[key],base[key]);
+  const short=tunedProfile(id,null,{pinion:d.pinion-1}),long=tunedProfile(id,null,{spur:d.spur-2});
+  assert.ok(short.rollout<stock.rollout&&long.rollout>stock.rollout);
+  assert.ok(short.braking>stock.braking&&short.power>long.power);
+  assert.notEqual(short.setupKey,long.setupKey);
+  const speed=(car,v,gas)=>{
+   const s=new Session(3,car);s.v=v;
+   for(let j=0;j<20;j++)s.tick(gas);
+   return s.v;
+  };
+  assert.ok(speed(short,8,0)<speed(long,8,0));
+  assert.ok(speed(tunedProfile(id,null,{motor:'rpm'}),16,1)>speed(tunedProfile(id,null,{motor:'torque'}),16,1));
+  const front=tunedProfile(id,null,{ballast:4,position:'front'}),back=tunedProfile(id,null,{ballast:4,position:'rear'});
+  assert.ok(front.guideShare>.43&&back.guideShare<.43&&back.power<base.power);
+  const soft=new Session(3,tunedProfile(id,null,{compound:'soft',clearance:.6}));
+  const hard=new Session(3,tunedProfile(id,null,{compound:'hard',clearance:1}));
+  assert.ok(soft.car.grip>hard.car.grip&&soft.car.aero>hard.car.aero);
+  soft.tyres.advance(2100);hard.tyres.advance(2100);
+  assert.equal(soft.tyres.clearance,0);assert.ok(soft.tyres.drag>0&&hard.tyres.clearance>.6);
+  soft.replaceTyres();assert.equal(soft.tyres.clearance,.6);
+ }
+ assert.ok(tunedProfile('prod32','colour').grip<tunedProfile('prod32','black').grip);
+});
+test('Custom gears turn at the audible ratio and repair restores the shell and brush position',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const d=drives[id];
+   const p=tunedProfile(id,null,{pinion:d.pinion+1,spur:d.spur-1,ballast:4});
+   const m=buildModel(id,undefined,false,null,false,p.setup);
+   const get=n=>m.getObjectByName(n);
+   m.setWheelTravel(get('rear-wheels').userData.radius*.3);
+   assert.ok(Math.abs(get('drive-pinion').rotation.z-.3*p.ratio)<1e-6);
+   const state=soundState(id,0,1,0,{p:[0,0,0],yaw:0},3,2,0,6,p.setup);
+   assert.ok(Math.abs(state.base-6000/p.rollout)<1e-5);assert.equal(state.tooth,p.setup.pinion);
+   const z=get('sill-pins').position.z,y=get('brush-left').position.y;
+   m.setDamage({body:1,brush:1});
+   assert.ok(get('sill-pins').position.z>z&&get('brush-left').position.y>y);
+   m.setDamage(intact());assert.equal(get('sill-pins').position.z,z);assert.equal(get('brush-left').position.y,y);
+  }
+ }finally{delete globalThis.document}
+});
+test('Damage depends on impact speed and direction, excludes soft contacts and stock online sessions',()=>{
+ for(const venue of venues)for(const base of classes){
+  const course=circuit(venue.id),car=tunedProfile(base.id);
+  for(const speed of [2,13]){
+   const pair=obstacle(course,car,speed),contacts=new Contacts();
+   contacts.resolve(pair);
+   for(const s of pair)assert.equal(worst(s.damage)>0,speed===13);
+   const d=structuredClone(pair[0].damage);
+   contacts.resolve(pair);assert.deepEqual(pair[0].damage,d);
+  }
+  const clean=new Session(4,car,course),front=new Session(4,car,course),back=new Session(4,car,course);
+  const net=new Session(4,base,course);impact(net,12,1);assert.deepEqual(net.damage,intact());
+  impact(front,12,1);impact(back,12,-1);
+  assert.ok(front.damage.brush&&!front.damage.axle&&back.damage.axle&&!back.damage.brush);
+  for(const s of [clean,front,back]){s.v=7;s.tick(.65)}
+  assert.ok(clean.v>front.v&&clean.v>back.v&&front.gripFactor<clean.gripFactor);
+  for(let n=0;n<10;n++)impact(front,30,1);
+  assert.equal(worst(front.damage),1);
+ }
+});
+test('Pit service is charged once after save/reload. A full timed cup finishes with 16 pilots',()=>{
+ const course=circuit('umelets'),car=tunedProfile('prod32','colour',{motor:'rpm',compound:'soft',pinion:7});
+ let series=createSeries({count:16,name:'=formula',lane:3,qual:8,duration:7,level:2,setup:car.setup});
+ const banks=[freshLanes(),freshLanes()];
+ let last;
+ for(let n=0;n<=16;n++){
+  const race=new TimedHeat(series,course,car,banks,botRandom(n+700));
+  const pilot=race.player;
+  if(n===0)impact(pilot,8,1);
+  if(n===1)assert.ok(pilot.damage.brush>0&&pilot.tyres.seconds>0);
+  if(n===2){
+   assert.deepEqual(pilot.damage,intact());assert.equal(pilot.tyres.seconds,0);
+   const s=pilot.s;
+   while(race.tick<3/dt)race.step(1,.55,0);
+   assert.equal(pilot.s,s);assert.equal(pilot.tyres.seconds,0);
+   race.step(1,.55,0);assert.ok(pilot.s>s);
+  }
+  if(n>=3)assert.equal(pilot.pitTime,0);
+  const gas=autoDriver(pilot,2,cleanRun);
+  while(!race.results)race.step(gas(race.tick),.55,0);
+  if(n===1)service(series.pilots[0]);
+  series=JSON.parse(JSON.stringify(series));last=race;
+ }
+ assert.equal(series.done,true);assert.ok(series.pilots.every(p=>p.history.length===17&&p.score.laps>0));
+ assert.ok(protocol(series).includes("'=formula"));
+ for(const rows of last.results)for(let j=1;j<8;j++){
+  const a=rows[j-1],b=rows[j];assert.ok(a.laps+a.part>=b.laps+b.part);
+ }
+});
+test('A hard solo rail strike persists after pickup, without a second car or time-based damage',()=>{
+ const s=new Session(4,tunedProfile('es24'),circuit('ufa'));
+ for(let i=0;i<8/dt&&!worst(s.damage);i++)s.tick(1);
+ assert.ok(s.loose?.hits>0&&s.damage.body>0&&s.damage.axle>0);
+ assert.equal(s.impacts,0);
+ for(let i=0;i<2/dt;i++)s.tick(0);
+ assert.equal(s.out,0);
+ const d={...s.damage};assert.ok(worst(d)>0);
+ for(let i=0;i<2/dt;i++)s.tick(0);
+ assert.deepEqual(s.damage,d);
+});

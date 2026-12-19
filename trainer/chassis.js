@@ -79,7 +79,7 @@ function part(parent,name,geometry,material){
  mesh.name=name;parent.add(mesh);return mesh;
 }
 
-export function fitMounts(car,id){
+export function fitMounts(car,id,setup){
  const formula=id==='f132';
  const {xs,edge,y}=mounts(formula);
  const pins=[];
@@ -91,7 +91,13 @@ export function fitMounts(car,id){
  part(car,'sill-pins',mergeGeometries(pins),metal(0xece7df));
  // The drivetrain is also visible through the open tail during a lap.
  const body=car.children.filter(m=>!['rear-axle','front-axle','shadow'].includes(m.name));
- assembly(car,id);
+ assembly(car,id,setup);
+ const offsets=body.map(m=>m.position.z);
+ const brush=car.getObjectByName('brush-left'),height=brush.position.y;
+ car.setDamage=d=>{
+  for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+d.body*1.6;
+  brush.position.y=height+d.brush*.6;
+ };
  car.showChassis=visible=>{
   car.getObjectByName('frame-contact').visible=visible;
   car.getObjectByName('shadow').visible=!visible;
@@ -99,7 +105,7 @@ export function fitMounts(car,id){
  };
  car.showChassis(false);
 }
-function assembly(car,id){
+function assembly(car,id,setup){
  const f=id==='f132',prod=id.startsWith('prod'),open=id==='es24';
  const {xs,edge,y}=mounts(f);
  const rear=car.getObjectByName('rear-axle').position;
@@ -130,7 +136,11 @@ function assembly(car,id){
  if(f)add(steel,rod(.94,59),43,7.6,0);
  add(steel,rod(1.03,f?56:64),rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
- const {pinion:count,spur,ratio}=drives[id];
+ const {pinion:count,spur}=setup??drives[id],ratio=spur/count;
+ if(setup?.ballast){
+  const at=setup.position==='front'?29:setup.position==='rear'?-24:3;
+  for(const sign of [-1,1])box(titanium,at,2.4,sign*(f?9:22),5+setup.ballast*2,1.3,6);
+ }
  // Cancel shell stretch in the fixed bearing frame. The gear itself
  // must rotate in a circular XY plane at every tooth angle.
  const bearing=new T.Group();bearing.name='gear-bearing';frame.add(bearing);

@@ -334,3 +334,55 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #botPanel #botGo:hover{background:#ff4b39}
 #botNote{font-size:13px}
 @media(max-width:1110px){#garage button{padding:0 7px;font-size:12px;gap:4px}}
+
+#cup,#workshop{position:absolute;z-index:2;top:calc(2.6vh + 156px);left:2.8vw;background:#0d1016ed;color:white;border:var(--line);border-radius:11px;padding:0 15px;font-size:14px}
+#workshop{top:calc(2.6vh + 206px)}
+#cup svg,#workshop svg{width:20px;color:#ffd061}
+#workshop svg{color:#7ac4ff}
+.driving :is(#cup,#workshop),.botHeat :is(#cup,#workshop),main:has(#garage:not([hidden])) :is(#cup,#workshop){display:none}
+#cup:hover,#workshop:hover{background:#242b35}
+#modal:has(#tourPanel:not([hidden]),#tunePanel:not([hidden])){width:min(610px,94vw);padding:24px 27px}
+:is(#tourPanel,#tunePanel) h2{margin:5px 0;font-size:24px}
+.eyebrow{letter-spacing:.13em;color:#ff7966;font-size:11px;font-weight:800}
+:is(#tourPanel,#tunePanel) p{font-size:14px;margin:9px 0 16px}
+.pairFields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.pairFields label{display:grid;gap:6px;margin:0;color:#c5ccda;font-size:13px}
+.pairFields select{width:100%;margin:0;height:40px;padding:0 10px}
+:is(#tourPanel,#tunePanel) button{padding:0 14px;font-size:14px}
+:is(#tourPanel,#tunePanel) .buttons{gap:7px;flex-wrap:wrap}
+:is(#tourPanel,#tunePanel) .hot{background:#ed3826;color:white;flex:1}
+:is(#tourPanel,#tunePanel) .hot:hover{background:#ff4b39}
+#tourResume{width:100%;color:#96eed5;margin-bottom:16px}
+#tourRoute{display:flex;gap:6px;margin:12px 0 16px}
+#tourRoute b{border-top:4px solid;background:#252b35;padding:6px 0;border-radius:4px;text-align:center;flex:1}
+#tourStatus{color:#90dec9}
+#tourStatus:empty,#tourRoute:empty{display:none}
+#tourGroups button{font-size:13px;height:32px;margin:0 0 10px}
+#tourGroups [aria-pressed=true]{background:#384e67}
+.tableScroll{max-height:35vh;overflow:auto}
+#tourStandings table{width:100%;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+#tourStandings :is(td,th){padding:6px;text-align:right;border-bottom:var(--line)}
+#tourStandings th{position:sticky;top:0;background:#222933;color:#b9c3cf;font-size:12px}
+#tourStandings :is(td,th):nth-child(2){text-align:left;overflow-wrap:anywhere;max-width:134px}
+#tourStandings .me{background:#234260}
+@media(max-height:680px){#modal:has(#tourPanel:not([hidden])){padding-block:14px}#tourStandings :is(td,th){padding:3px}#tourPanel p{margin-block:5px}}
+#tuneFromView{position:absolute;z-index:2;top:calc(2.6vh + 62px);left:50%;transform:translateX(-50%);background:#152537ed;border:1px solid #53667c;color:#b9daff;font-size:14px}
+#tuneStats{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0 18px;background:#1f2936;border:1px solid #36465c;padding:12px 0;border-radius:10px}
+#tuneStats span{font-size:12px;color:#a8bed9;padding-left:14px}
+#tuneStats span+span{border-left:var(--line)}
+#tuneStats b{font-size:17px;display:block;color:white;margin-top:3px}
+#tunePanel #tuneDelta{color:#8cdccf;text-align:center;margin:14px 0 10px;font-size:13px}
+#tunePanel .tuneNote{font-size:13px;color:#b2bccc}
+#tunePanel select:disabled{opacity:.55}
+@media(max-height:720px){#tunePanel #tuneStats{margin-block:8px;padding:8px 0}#tuneFields select{height:32px}#tuneFields{row-gap:7px}#tunePanel .tuneNote{margin:6px 0}}
+#damageAlert{position:absolute;right:2.8vw;bottom:2.6vh;pointer-events:none;color:#ffd299;background:#251913e8;border:1px solid #925e32;font-size:13px;border-radius:8px;padding:8px 11px}
+#tuneService{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-top:var(--line);padding-top:10px}
+#tuneService small{grid-column:span 3;font-size:11px;color:#a8bed9;font-weight:600;letter-spacing:.07em}
+#tuneService button,#tourService button{height:32px;font-size:13px;background:#51342a;color:#ffc292}
+#tuneService button:disabled{color:#86e0ce;background:#1a3030;opacity:1}
+#tourService{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#d9e3f2}
+#tourService button:not(:disabled):hover,#tuneService button:not(:disabled):hover{background:#834331}
+.botHeat #message{top:22%}
+.driving #damageAlert{bottom:auto;top:2.6vh;opacity:var(--hudAlpha,1)}
+.driving[data-dash=none] #damageAlert{display:none}
+@media(max-width:1300px){body:not(.driving) #damageAlert{bottom:calc(2.6vh + 56px)}}

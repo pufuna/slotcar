@@ -18,6 +18,10 @@
 <div class="info"><span class="dot"></span>Тренировка<span id="separator">/</span><button id="laneButton"><i></i><span>Дорожка 5</span><svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button></div>
 <button id="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3 3 0 0 1 0 6M17 14q5 1 5 6"/></svg>С друзьями</button>
 <button id="bots"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h2v20H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/></svg>Гонка с ботами</button>
+<button id="cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>Соревнования</button>
+<button id="workshop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V7l9-4 9 4v14M6 21V10h12v11M6 14h12M6 18h12"/></svg>Гараж</button>
+<button id="tuneFromView" hidden>Настроить модель</button>
+<div id="damageAlert" hidden></div>
 <button id="botBar" hidden title="Результаты и пауза · Esc"></button>
 <button id="raceBar" hidden title="Комната · Esc"></button>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
@@ -94,6 +98,40 @@
 <p id="setHelp"></p>
 <div class="buttons"><button id="backTyres">Назад</button><button id="changeSet">Сменить шины</button></div>
 </section>
+<section id="tunePanel" hidden>
+ <small class="eyebrow">НАСТРОЙКИ МОДЕЛИ</small>
+ <h2 id="tuneTitle">Гараж</h2>
+ <div id="tuneStats"></div>
+ <div id="tuneFields" class="pairFields"></div>
+ <p id="tuneDelta"></p>
+ <div id="tuneService"></div>
+ <p class="tuneNote">Мягкая резина быстрее изнашивается. Низкое шасси раньше начинает задевать полотно. Изменения сохранятся для этого класса и сбросят текущую тренировку.</p>
+ <div class="buttons"><button id="tuneStock">Заводские</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
+</section>
+<section id="tourPanel" hidden>
+ <small id="tourLabel" class="eyebrow">КЛУБНЫЙ КУБОК</small>
+ <h2 id="tourTitle">Соревнования</h2>
+ <p id="tourInfo"></p>
+ <div id="tourConfig">
+  <button id="tourResume" hidden></button>
+  <div class="pairFields">
+   <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>
+   <label>Боты<select id="tourLevel"><option>Начинающие</option><option selected>Клубные</option><option>Эксперты</option></select></label>
+   <label>Квалификация<select id="tourQual"><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option></select></label>
+   <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="300">5 минут</option></select></label>
+  </div>
+  <p id="tourRules"></p>
+ </div>
+ <div id="tourStandings" hidden>
+  <div class="buttons" id="tourGroups"></div>
+  <div class="tableScroll"><table><thead><tr><th>Место</th><th>Пилот</th><th>Дор.</th><th>Круги</th><th>Лучший</th><th>Сходы</th><th>Удары</th></tr></thead><tbody id="tourRows"></tbody></table></div>
+  <p id="tourNext"></p>
+  <div id="tourService"><span id="tourCondition"></span><button id="tourRepair">Ремонт и шины · 3 с</button></div>
+ </div>
+ <div id="tourRoute"></div>
+ <p id="tourStatus"></p>
+ <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
+</section>
 <section id="botPanel" hidden>
  <h2 id="botTitle">Гонка с ботами</h2>
  <p id="botSetup"></p>
@@ -105,7 +143,7 @@
  </div>
  <div id="botResult" hidden>
   <table><thead><tr><th>Место</th><th>Пилот</th><th>Время</th><th>Сходы</th><th>Удары</th></tr></thead><tbody id="botRows"></tbody></table>
-  <p id="botNote"></p>
+  <p id="botHealth"></p><p id="botNote"></p>
  </div>
  <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botExit">В тренировку</button></div>
 </section>

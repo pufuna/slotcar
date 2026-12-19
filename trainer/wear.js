@@ -5,7 +5,9 @@ import {drives} from './drive.js';
 export const freshClearance=.8;
 export const tyreLife=3600;
 export class TyreSet{
- constructor(id){
+ constructor(id,setup){
+  this.initial=setup?.clearance??freshClearance;
+  this.rate=setup?.compound==='soft'?1.35:setup?.compound==='hard'?.75:1;
   const {radius,scale}=drives[id];
   this.freshRadius=radius*scale*1000;
   this.replace();
@@ -18,8 +20,8 @@ export class TyreSet{
   this.seconds+=dt;
   const whole=Math.round(this.seconds);
   if(Math.abs(whole-this.seconds)<1e-6)this.seconds=whole;
-  this.loss=freshClearance*Math.min(1,this.seconds/tyreLife);
-  this.clearance=freshClearance-this.loss;
+  this.loss=Math.min(this.initial,freshClearance*this.rate*this.seconds/tyreLife);
+  this.clearance=this.initial-this.loss;
   this.diameter=2*(this.freshRadius-this.loss);
   this.ratio=2*this.freshRadius/this.diameter;
   // Provisional tuning from slotracing.ru/tires-are-important/. Small

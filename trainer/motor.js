@@ -6,9 +6,10 @@ const voices={
  es24:[.70,1.05],es32:[.63,.94],prod24:[.89,.73],
  prod32:[.8,.69],f132:[.82,.83]
 };
-export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed){
+export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup){
  const [brush,brightness]=voices[id];
- const {hzPerMetre:pitch,pinion:tooth}=drives[id];
+ const d=drives[id],tooth=setup?.pinion??d.pinion;
+ const pitch=d.hzPerMetre*(setup?setup.spur/tooth/d.ratio:1);
  const {p,yaw}=pose;
  const dx=p[0]-stationX-(index-3.5)*.51,dz=p[2]-station-.485;
  const distance=Math.hypot(dx,dz,p[1]-1.02);
@@ -82,7 +83,7 @@ export function audioGraph(c){
     gain.gain.setTargetAtTime(0,t,.012);continue;
    }
    const tone=soundState(r.car.id,r.v,0,r.slide,r.track.pose(r.s),game.index,
-    game.course.station,game.course.stationX,r.wheelSpeed*r.tyres.ratio);
+    game.course.station,game.course.stationX,r.wheelSpeed*r.tyres.ratio,r.car.setup);
    source.frequency.setTargetAtTime(3*tone.base,t,.015);
    gain.gain.setTargetAtTime(.014*motor*tone.level,t,.015);
    stereo.pan.setTargetAtTime(tone.pan*(mix.widthStereo??100)/100,t,.022);
@@ -94,7 +95,7 @@ export function audioGraph(c){
   const roll=game.wheelSpeed??v;
   const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
   const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio);
+    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup);
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);
