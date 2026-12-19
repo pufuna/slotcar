@@ -1,0 +1,56 @@
+// Exercise full 60-second heats with real throttle commands, impacts, wear
+// and a checkpoint round trip after every lane. No historical driver data.
+import assert from 'node:assert/strict';
+import {createSeries,freeLanes,pickLane,TimedHeat,freshLanes,protocol} from './competition.js';
+import {saveCup,loadCup} from './tour-ui.js';
+import {classification} from './career.js';
+import {template,design} from './layout.js';
+import {circuit,venues,forgetLayout} from './track.js';
+import {driver} from './racing.js';
+import {fieldEntries} from './opponents.js';
+import {tunedProfile} from './setup.js';
+
+console.log('track,slots,class,entrants,heats,laps,max_save_bytes,stops,protocol_rows');
+for(const [track,model,count,cut] of [
+ ['ufa','prod24',29],['umelets','prod32',25],['anaconda','f132',24,'short'],
+ ['kuznetsk','es32',27],['orsk','es24',40],[4,'prod32',39],[5,'f132',33],
+ [6,'prod24',35],[7,'es32',37,'direct']
+]){
+ const custom=typeof track==='number';
+ const venue=custom?design(template(0,track,110)):venues.find(v=>v.id===track);
+ if(custom)venues.push(venue);
+ const course=circuit(venue.id),car=tunedProfile(model),n=course.lanes;
+ let seed=67836;
+ const rng=()=>((seed=seed*16807%2147483647)/2147483647);
+ const cfg={course:venue.id,model,lane:1,name:'Тест',count,level:1,russian:true,byDistance:true,marshal:true,cut,duration:60,
+  opponents:fieldEntries(car,count,1,'field',true,course,n-1),setup:car.setup};
+ let cup=createSeries(cfg,rng),roads=[freshLanes()],runs=0,bytes=0,stops=0;
+ const storage={setItem(key,text){this.text=text},getItem(){return this.text}};
+ while(!cup.done){
+  const heat=new TimedHeat(cup,course,car,roads,rng);
+  const own=driver(heat.player,2,rng);
+  while(!heat.results)heat.step(heat.tick<0?0:own(heat.tick),.55,0);
+  runs++;stops+=heat.stops.flat().length;
+  if(!cup.done&&(heat.qual||heat.round===n-1))roads=cup.groups.map(freshLanes);
+  const choices=freeLanes(cup);
+  if(choices.length)assert.ok(pickLane(cup,choices.at(-1)));
+  assert.ok(saveCup(cup,roads,storage));
+  bytes=Math.max(bytes,Buffer.byteLength(storage.text));
+  const read=loadCup(storage);
+  assert.equal(JSON.stringify(read.series),JSON.stringify(cup));
+  cup=read.series;roads=read.banks;
+  assert.ok(cup.pilots.every(p=>Number.isFinite(p.wear)&&Number.isFinite(p.score.part)));
+  assert.ok(runs<=1+n*4);
+ }
+ let total=0;
+ for(const p of cup.pilots){
+  for(let i=1;i<p.history.length;i+=n)assert.equal(new Set(p.history.slice(i,i+n).map(h=>h.lane)).size,n);
+  total+=p.history.flatMap(h=>h.times).length;
+ }
+ const table=protocol(cup);
+ assert.ok(!/NaN|undefined|Infinity/.test(table));
+ assert.equal(new Set(classification(cup)).size,count);
+ assert.equal(table.split('\r\n').filter(row=>/;"[0-9]+"$/.test(row)).length,count);
+ console.log([track,n,model,count,runs,total,bytes,stops,table.split('\r\n').length-1].join(','));
+ if(custom)forgetLayout(venue.id);
+}

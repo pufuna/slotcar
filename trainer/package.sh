@@ -16,7 +16,7 @@ mv dist/win/electron.exe dist/win/Slotcar.exe
 node icon.mjs
 mkdir -p dist/win/resources/app
 cp -R maps fonts main.cjs preload.cjs update.cjs ui.css index.html scene.min.js package.json dist/win/resources/app/
-for lib in peerjs peerjs-js-binarypack eventemitter3 webrtc-adapter sdp @msgpack/msgpack; do
+for lib in fflate peerjs peerjs-js-binarypack eventemitter3 webrtc-adapter sdp @msgpack/msgpack; do
  printf '\n%s\n' "$lib"
  cat node_modules/"$lib"/LICENSE*
 done >dist/win/resources/app/peerjs-licenses.txt

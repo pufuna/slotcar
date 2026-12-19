@@ -66,7 +66,7 @@ export function driver(session,level,random=Math.random){
  // Sample once per manoeuvre, not once per frame. A driver can hold the
  // trigger too long on entry or squeeze it early as the turn opens up.
  const chance=blend(.075,.034,.011),delaySteps=blend(17,12,6);
- let gas=0,holdUntil=0,ready=0,braking=false,opening=false;
+ let gas=0,holdUntil=0,ready=0,braking=false,opening=false,start=0;
  return tick=>{
   const {s,v,clock,out,slide}=session;
   if(out){
@@ -74,7 +74,11 @@ export function driver(session,level,random=Math.random){
    braking=opening=false;
    return gas=0;
   }
-  if(clock<reaction)return gas=0;
+  if(session.restart){
+   start=clock;session.restart=false;
+   holdUntil=0;ready=tick;opening=braking=false;
+  }
+  if(clock-start<reaction)return gas=0;
   if(tick%4!==0||tick<holdUntil)return gas;
   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
   const target=speed[(i+n)%n];

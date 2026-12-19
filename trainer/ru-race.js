@@ -3,35 +3,72 @@ import {worst,intact} from './damage.js';
 import {applicable,operations,maintenanceDue,overhaul} from './mechanics.js';
 // Adapted from rules.slotracing.ru §§ 2.4, 2.5. Time is compared at the
 // resolution of the scoring system. Group order never awards a podium.
+export const maxField=40;
+export const validField=(n,ru,count)=>ru?Number.isInteger(count)&&count>=2&&count<=maxField:count===n||count===n*2;
+export const isProduction=model=>model==='prod24'||model==='prod32';
+export function stagesRU({model,count,laneCount:n=8,cut}){
+ if(isProduction(model)||count<=n)return ['final'];
+ const stages=['final'];
+ if(cut!=='direct'){
+  stages.unshift('semi');
+  if(count>2*n&&cut!=='short')stages.unshift('quarter');
+ }
+ if(count>n*2**(stages.length-1))stages.unshift('prelim');
+ return stages;
+}
+export function placesRU(series,phase){
+ const stages=stagesRU(series.config),i=stages.indexOf(phase);
+ if(i<0||phase==='final')return 0;
+ return (series.config.laneCount??8)*2**(stages.length-i-2);
+}
+const distance=r=>Math.round((r.laps+r.part)*1000);
+const ms=t=>Math.round(t*1000);
 export function compareRU(a,b,qual){
+ const draw=(a.call??a.id)-(b.call??b.id);
  if(qual){
-  const first=(a.times??[]).map(t=>Math.round(t*1000)).sort((x,y)=>x-y);
-  const second=(b.times??[]).map(t=>Math.round(t*1000)).sort((x,y)=>x-y);
+  if(a.byDistance){
+   return distance(b)-distance(a)||ms(a.best??Infinity)-ms(b.best??Infinity)||draw;
+  }
+  const first=(a.times??[]).map(ms).sort((x,y)=>x-y);
+  const second=(b.times??[]).map(ms).sort((x,y)=>x-y);
   for(let i=0;i<Math.max(first.length,second.length);i++){
    const d=(first[i]??Infinity)-(second[i]??Infinity);
    if(d)return d;
   }
-  return a.id-b.id;
+  return draw;
  }
- return b.laps-a.laps||Math.round(b.part*1000)-Math.round(a.part*1000)||a.seed-b.seed||a.id-b.id;
+ return distance(b)-distance(a)||(b.raced??0)-(a.raced??0)||a.seed-b.seed||draw;
+}
+// §2.5.6. Scoring credit never changes a car's position, unfinished lap,
+// tyre condition or lap counter. §2.5.22 compares race-only distances next.
+export function raceRow(p,score,phase,byDistance){
+ const row={...score,id:p.id,name:p.name,seed:p.seed,call:p.call};
+ if(!byDistance)return row;
+ if(phase==='qual')return {...row,byDistance:true};
+ const credit=p.credit??0,raced=distance(score),total=credit+raced;
+ return {...row,credit,raced,laps:Math.floor(total/1000),part:total%1000/1000};
 }
 export function splitRU(series,order){
- const n=series.config.laneCount??8;
- if(series.phase==='qual'){
-  const ids=order[0].map((r,i)=>{
-   series.pilots[r.id].seed=i+1;return r.id;
+ const n=series.config.laneCount??8,qual=series.phase==='qual';
+ let ids;
+ if(qual){
+  ids=order[0].map((r,i)=>{
+   const p=series.pilots[r.id];p.seed=i+1;
+   if(series.config.byDistance)p.credit=distance(r);
+   return r.id;
   });
-  const production=series.config.model.startsWith('prod');
-  series.phase=ids.length===n||production?'final':'semi';
-  series.groups=ids.length===n?[ids]:[ids.slice(0,n),ids.slice(n)];
  }else{
-  const ids=order.flat().sort((a,b)=>compareRU(a,b,false)).map(r=>r.id);
-  series.eliminated=ids.slice(n);
-  series.groups=[ids.slice(0,n)];
-  series.phase='final';
-  // A new series after the semis includes scrutineering on fresh tyres.
-  for(const id of series.groups[0])Object.assign(series.pilots[id],{wear:0,exposure:0});
+  const ranked=ruTable(order).map(r=>r.id),limit=placesRU(series,series.phase);
+  series.eliminated=ranked.slice(limit).concat(series.eliminated??[]);
+  ids=ranked.slice(0,limit);
+  for(const id of ids)Object.assign(series.pilots[id],{wear:0,exposure:0});
  }
+ const stages=stagesRU(series.config);
+ series.phase=stages[stages.indexOf(series.phase)+1];
+ // A contains the leaders. The weakest (possibly incomplete) group
+ // is called first. Groups run concurrently on independent copies.
+ series.groups=[];
+ for(let i=0;i<ids.length;i+=n)series.groups.push(ids.slice(i,i+n));
 }
 export function ruTable(rows){
  return rows.flat().sort((a,b)=>compareRU(a,b,false));
@@ -42,7 +79,7 @@ export function pitSeconds(heat,job){
  return job==='repair'?heat.pitDuration:operations[job]?.seconds;
 }
 export function canPit(heat,s,job='repair'){
- if(s.finish!=null||heat.player?.finish!=null||heat.results||heat.trial||heat.tick<0||s.out||s.servicing||s.clock+1e-8<s.pitTime)return false;
+ if(heat.stoppage||s.finish!=null||heat.player?.finish!=null||heat.results||heat.trial||heat.tick<0||s.out||s.servicing||s.clock+1e-8<s.pitTime)return false;
  if(job==='repair'){
   if(!heat.lapRace&&!heat.series.config.russian)return false;
  }else if(!applicable(s.car,job)||!s.mechanics[operations[job].keys[0]])return false;

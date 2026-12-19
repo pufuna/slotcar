@@ -9,7 +9,9 @@ import {drives} from './drive.js';
 // No opponent receives a grip multiplier, an extra volt or a time handicap.
 export const abilities=['Начинающий','Любитель','Клубный','Спортсмен','Эксперт'];
 export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',stock:'Заводская'};
-export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим'];
+export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
+ 'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
+ 'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
 const motorFields=['drive','can','arm','rotor','airGap','motor','timing','segments','unit','esc','escBrake'];
 export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
 // Each driver rehearses on a private surface using only trigger inputs.

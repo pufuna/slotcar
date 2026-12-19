@@ -320,6 +320,7 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #bots{top:calc(2.6vh + 106px)}
 #bots svg{width:20px;color:#ff6247}
 #bots:hover,#botBar:hover{background:#242b35}
+#botBar.judge{background:#a62118;color:#fff;border-color:#fc8766}
 #botBar{height:36px;font-variant-numeric:tabular-nums}
 .driving #bots,main:has(#garage:not([hidden])) #bots,.botHeat #friends,.botHeat #bots,.botHeat .info{display:none}
 #modal:has(#botPanel:not([hidden])){width:min(748px,95vw);padding:24px 28px}
@@ -395,9 +396,15 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #tourRoute b{border-top:4px solid;background:#252b35;padding:6px 0;border-radius:4px;text-align:center;flex:1}
 #tourStatus{color:#90dec9}
 #tourStatus:empty,#tourRoute:empty{display:none}
-#tourGroups button{font-size:13px;height:32px;margin:0 0 10px}
+#tourPanel #tourGroups{gap:5px;margin-bottom:8px}
+#tourPanel #tourGroups button{font-size:13px;height:30px;padding:0 10px}
+#tourSummary{margin-bottom:10px;font-size:13px;line-height:1.55;color:#99e5d0;font-variant-numeric:tabular-nums}
+#tourStandings .through td{border-bottom:2px solid #65ccb1}
+#tourStandings td small{display:block;color:#a8bed6;font-size:11px}
+#tourStandings .me td small{color:#d8eafc}
 #tourGroups [aria-pressed=true]{background:#384e67}
 .tableScroll{max-height:35vh;overflow:auto}
+#tourStandings .tableScroll{position:relative}
 #tourStandings table{width:100%;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
 #tourStandings :is(td,th){padding:6px;text-align:right;border-bottom:var(--line)}
 #tourStandings th{position:sticky;top:0;background:#222933;color:#b9c3cf;font-size:12px}

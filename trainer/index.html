@@ -354,14 +354,18 @@
   <div class="pairFields">
    <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>
    <label>Боты<select id="tourLevel"></select></label>
-   <label>Квалификация<select id="tourQual"><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option></select></label>
+   <label id="tourQualTime">Квалификация<select id="tourQual"><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option></select></label>
+   <label id="tourQualMode" hidden>Квалификация · 1 мин<select id="tourScoring"><option value="lap">Лучший круг</option><option value="distance">Дистанция в зачёт</option></select></label>
    <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="240">4 минуты</option><option value="300">5 минут</option></select></label>
   </div>
   <label class="tourMode">Машины соперников<select id="tourCars"></select></label>
+  <label class="tourMode" id="tourBracket" hidden>Отбор<select id="tourCut"><option value="full">Полная схема</option><option value="short">Без четвертьфинала</option><option value="direct">Сразу в финал из отбора</option></select></label>
+  <label class="tourMode" id="tourJudge" hidden>Судейский стоп<select id="tourMarshal"><option value="no">Выкл.</option><option value="yes">Завал, мост и датчики</option></select></label>
   <p id="tourRules"></p>
  </div>
  <div id="tourStandings" hidden>
   <div class="buttons" id="tourGroups"></div>
+  <div id="tourSummary" hidden></div>
   <div class="tableScroll"><table><thead><tr><th>Место</th><th>Пилот</th><th>Дор.</th><th>Круги</th><th>Лучший</th><th>Сходы</th><th>Удары</th></tr></thead><tbody id="tourRows"></tbody></table></div>
   <p id="tourNext"></p>
   <label id="lanePick" class="tourMode" hidden>Старт в финале<select id="finalLane"></select></label>

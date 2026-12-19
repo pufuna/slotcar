@@ -4273,3 +4273,175 @@ test('Russian stint timer allows each whole minute from one to twenty and restor
  for(let i=1;i<=20;i++)assert.equal(heat(60*i),60*i);
  for(const invalid of [-60,0,15,61,1260,NaN])assert.equal(heat(invalid),60);
 });
+
+import {stagesRU,placesRU,validField,splitRU} from './ru-race.js';
+import {stopZone,checkMarshal} from './marshal.js';
+import {loadCup,saveCup,raceLabel} from './tour-ui.js';
+test('Every Russian bracket from two to forty entrants keeps the weakest partial group and a complete classification',()=>{
+ for(let n=4;n<=8;n++){
+  for(const count of [1,2.5,41,'8',null])assert.ok(!validField(n,true,count));
+  for(let count=2;count<=40;count++)for(const cut of ['full','short','direct'])for(const model of ['es32','prod24']){
+   const config={count,cut,laneCount:n,model};
+   const pilots=Array.from({length:count},(_,id)=>({id}));
+   const s={config,pilots,phase:'qual'};
+   const stages=stagesRU(config);
+   const qualified=pilots.map(p=>({id:p.id,times:[4+p.id*.01]}));
+   splitRU(s,[qualified]);
+   let survivors=count;
+   if(model==='prod24')assert.deepEqual(stages,['final']);
+   for(const stage of stages){
+    assert.equal(s.phase,stage);
+    assert.equal(s.groups.length,Math.ceil(survivors/n));
+    assert.equal(s.groups.at(-1).length,survivors%n||n);
+    assert.deepEqual(s.groups.flat(),Array.from({length:survivors},(_,i)=>i));
+    if(stage==='final')break;
+    const take=placesRU(s,stage);
+    assert.ok(take<survivors);
+    splitRU(s,s.groups.map(g=>g.map(id=>({id,laps:count-id,part:0}))));
+    survivors=take;
+    assert.deepEqual(s.eliminated,Array.from({length:count-take},(_,i)=>take+i));
+   }
+   assert.equal(survivors,model==='prod24'?count:Math.min(count,n));
+  }
+ }
+});
+test('Production distance qualifier awards a single credit, breaks ties on race distance and never moves the start',()=>{
+ for(const model of ['prod24','prod32']){
+  const cfg={course:'ufa',russian:true,model,count:9,byDistance:true,lane:3,level:1};
+  const series=createSeries(cfg,cleanRun),course=circuit(),car=tunedProfile(model);
+  const banks=[freshLanes(),freshLanes()];
+  const next=trial=>new TimedHeat(series,course,car,banks,cleanRun,trial);
+  const qual=next();
+  const add=(s,time,fraction)=>{
+   s.started=true;s.clock=6;s.laps.push({time});s.s=fraction*s.track.length;
+  };
+  add(qual.player,5,.75);add(qual.sessions[1],3,.5);add(qual.sessions[2],4,.75);
+  assert.deepEqual(qual.rows().slice(0,3).map(p=>p.id),[2,0,1]);
+  qual.complete();assert.throws(()=>next(true));
+  assert.equal(series.pilots[0].credit,1750);
+  assert.equal(series.pilots[0].score.part,0);
+  assert.deepEqual(series.groups.map(g=>g.length),[8,1]);
+  for(let j=0;j<8;j++){
+   const h=next();
+   if(j===0)assert.ok(h.player.s<0&&!h.player.started);
+   else assert.equal(h.player.s,.25*h.player.track.length);
+   add(h.player,5,.25);add(h.sessions[1],4,.5);
+   h.complete();
+   const top=ruTable(h.results).slice(0,2);
+   assert.deepEqual(top.map(r=>r.id),[1,0]);
+   assert.deepEqual(top.map(r=>r.laps+r.part),[3+j,3+j]);
+   assert.equal(series.pilots[0].history.at(-1).stint,j?1:1.25);
+  }
+  assert.equal(career.classification(series)[0],1);
+  const last=protocol(series).split('\r\n').slice(-9);
+  assert.equal(last.filter(r=>r.endsWith(';"1"')).length,1);
+  assert.ok(last.some(r=>r.includes(';"1,750";"8,250";"";"2"')));
+ }
+ for(const model of ['es24','es32','f132']){
+  assert.ok(!createSeries({model,russian:true,byDistance:true,count:6}).config.byDistance);
+ }
+});
+test('Russian call order survives no result, a quarter-final exit and subsequent rounds as spectator',()=>{
+ const cfg={course:'ufa',russian:true,model:'es32',count:33,lane:3,level:1};
+ const series=createSeries(cfg,()=>0),course=circuit(),car=tunedProfile(cfg.model);
+ const next=()=>new TimedHeat(series,course,car,series.groups.map(freshLanes),cleanRun);
+ const q=next();
+ assert.equal(q.rows().at(-1).id,0);
+ // Best qualifier loses in the quarter-final. Last qualifier wins the prelim.
+ q.sessions.forEach((s,i)=>s.laps=[{time:4+i/100}]);q.complete();
+ for(const phase of ['prelim','quarter','semi','final']){
+  assert.equal(series.phase,phase);
+  for(let j=0;j<8;j++){
+   const heat=next();
+   assert.equal(heat.spectator,['semi','final'].includes(phase));
+   for(const s of heat.sessions)if(s){
+    const id=s.pilotId;
+    s.started=true;s.s=(id===0&&phase==='prelim'?.98:id/40)*s.track.length;
+   }
+   heat.complete();
+  }
+  if(phase==='prelim')assert.deepEqual(series.eliminated,[1]);
+ }
+ const order=career.classification(series);
+ assert.equal(order[0],32);assert.equal(order.indexOf(0)+1,32);assert.equal(order.at(-1),1);
+ const csv=protocol(series).split('\r\n');
+ assert.equal(csv.filter(row=>row.endsWith(';"32"')).length,1);
+ assert.ok(csv.some(row=>row.startsWith('"Четвертьфинал А"')&&row.endsWith(';"32"')));
+});
+test('Large compressed cup preserves full precision, track lock and old uncompressed channels',()=>{
+ const storage=layoutStorage(),{id}=saveTrack(template(0,4),storage);
+ try{
+  const s=createSeries({course:id,russian:true,model:'prod24',count:40,lane:1,level:1});
+  splitRU(s,[s.pilots]);
+  const roads=s.groups.map(freshLanes);
+  const lane=roads.at(-1)[1];
+  lane.lastPass[7]=Math.PI;lane.warmth[17]=.418;lane.film[8190]=.159;
+  for(const p of s.pilots)p.history=[{times:Array.from({length:550},(_,i)=>Math.sin(i))}];
+  assert.ok(saveCup(s,roads,storage));
+  assert.ok(storage.getItem('club-cup-v1').length<500000);
+  assert.throws(()=>removeTrack(id,storage),/кубка/);
+  const saved=loadCup(storage);
+  assert.deepEqual(saved.series,JSON.parse(JSON.stringify(s)));
+  for(const key of ['film','warmth','lastPass'])assert.deepEqual(saved.banks.at(-1)[1][key],lane[key]);
+  const legacy=roads[9].map(l=>[l.time,...[l.film,l.warmth,l.lastPass].map(a=>Buffer.from(a.buffer).toString('base64'))]);
+  assert.equal(readSurface(legacy)[1].lastPass[7],Math.PI);
+  const corrupt=saveSurface(roads[9]);corrupt[1][1]='!abc';
+  assert.throws(()=>readSurface(corrupt));
+ }finally{forgetLayout(id)}
+});
+test('The judge distinguishes upper deck, tunnel, timing gate and open road in each of the five halls',()=>{
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const s=new Session(3,tunedProfile('prod24'),circuit(id)),zones=new Set();
+  for(s.s=0;s.s<s.track.length;s.s+=.075)zones.add(stopZone(s));
+  assert.deepEqual(zones,new Set(['','Датчики','На мосту','Под мостом']),id);
+  s.s=s.track.length-.03;assert.equal(stopZone(s),'Датчики');
+ }
+});
+test('Marshal freezes time, temperature, road and work, reseats only affected guides and leaves axles and tyres alone',()=>{
+ const {series,next}=ruFixture('prod24');
+ series.config.marshal=true;
+ const h=next(),[me,inPit,fine]=h.cars;
+ h.tick=0;
+ me.started=true;me.s=.02;me.deslot();me.damage={brush:.22,axle:.15,body:.1};
+ me.tyres.advance(912);fine.damage.body=.13;
+ assert.ok(requestPit(h,inPit));
+ for(let j=0;j<40&&!h.stoppage;j++)h.step(1,.55);
+ assert.match(raceLabel(h),/СТОП · Датчики/);
+ assert.equal(h.stops[0].length,1);assert.equal(h.stops[1].length,0);
+ assert.ok(h.cars.every(s=>!s.v));assert.ok(!canPit(h,fine));
+ const before=()=>h.sessions.map(s=>[s.s,s.clock,s.motorTemp,s.laps.length,s.contact.lane.time,s.tyres.seconds,s.servicing,s.pitTime]);
+ const state=before(),tick=h.tick;
+ for(let j=0;j<3/dt;j++)h.step(1,.55);
+ assert.equal(h.stoppage,null);assert.equal(h.tick,tick);assert.deepEqual(before(),state);
+ assert.equal(me.out,0);assert.equal(me.loose,null);assert.equal(me.s,.02);
+ assert.deepEqual(me.damage,{brush:0,body:0,axle:.15});assert.equal(fine.damage.body,.13);
+ assert.equal(me.offs,1);assert.equal(me.tyres.seconds,912);
+ h.step(1,.55);assert.ok(me.v>0);assert.ok(!fine.v);
+ assert.equal(h.tick,tick+1);assert.equal(inPit.servicing,'repair');
+ h.complete();assert.match(protocol(series),/Датчики/);
+});
+test('Only a pile-up stops an otherwise open bend, with identical consequences in unseen groups',()=>{
+ for(const enabled of [false,true]){
+  const {series,next}=ruFixture('prod32');series.config.marshal=enabled;
+  const h=next();h.tick=0;
+  h.player.s=.45;h.player.deslot();
+  for(let i=0;i<42;i++)h.step(0,.55);
+  assert.ok(!h.stoppage&&h.player.out);
+  if(!enabled){
+   h.cars[1].s=0;h.cars[1].deslot();
+   for(let j=0;j<40;j++)h.step(0,.55);
+   assert.ok(!h.stoppage);continue;
+  }
+  for(const [i,grid] of h.grids.entries()){
+   const [a,b]=obstacle(circuit(),tunedProfile('prod32'),12);
+   h.contacts[i].resolve([a,b]);
+   assert.ok(a.out&&b.out);
+   grid[0]=a;grid[1]=b;
+   a.s=b.s=.42;a.out=b.out=1.36;grid[2].v=8;
+  }
+  checkMarshal(h);
+  assert.equal(h.stoppage.reason,'Завал');assert.equal(h.stoppage.lanes.length,2);
+  assert.deepEqual(h.stops[0],h.stops[1]);assert.ok(!h.grids[1][0].out);
+  for(const grid of h.grids)assert.equal(grid[2].v,0);
+ }
+});

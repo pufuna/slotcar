@@ -575,6 +575,7 @@ function cupSetup(){
     cup=createSeries({russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
      opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,$('tourCars').value,$('tourFormat').value==='ru',course,game.index),
+     marshal:$('tourMarshal').value==='yes',byDistance:$('tourScoring').value==='distance',cut:$('tourCut').value,
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
     roads=[freshLanes()];
    }
@@ -1094,6 +1095,7 @@ function fmt(t){return t.toFixed(3).replace('.',',')}
 function text(id,str){const el=$(id);if(el.textContent!==String(str))el.textContent=str}
 function hud(throttle){
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
+ $('botBar').classList.toggle('judge',!!botRace?.stoppage);
  if(cup)text('botBar',raceLabel(botRace));
  else if(botRace){
   const place=standings(botRace.cars).indexOf(game)+1;
@@ -1155,7 +1157,7 @@ function frame(now){
    }
   }
  }
- engine(game,running,game.clock+1e-8<game.pitTime?0:gas,prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents);
+ engine(game,running&&!botRace?.stoppage,game.clock+1e-8<game.pitTime?0:gas,prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents);
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){

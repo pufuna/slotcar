@@ -1,6 +1,6 @@
 import {circuit} from './track.js';
 import {createSeries,TimedHeat,saveSurface,readSurface,freshLanes} from './competition.js';
-import {compareRU} from './ru-race.js';
+import {compareRU,raceRow} from './ru-race.js';
 import {tunedProfile} from './setup.js';
 import {nickname} from './heat.js';
 
@@ -117,7 +117,7 @@ export function startCareer(state,entry){
 export function classification(series){
  if(!series.done)throw Error('incomplete');
  const finalists=series.groups.flat().map(id=>{
-  const p=series.pilots[id];return {id,seed:p.seed,...p.score};
+  const p=series.pilots[id];return raceRow(p,p.score,'final',series.config.byDistance);
  });
  return [...finalists.sort((a,b)=>compareRU(a,b,false)).map(p=>p.id),...(series.eliminated??[])];
 }
