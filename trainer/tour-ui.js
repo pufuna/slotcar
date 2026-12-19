@@ -75,7 +75,8 @@ export function cupMenu(heat,options){
  $('tourConfig').hidden=!!heat;$('tourStandings').hidden=!heat;
  $('tourGo').hidden=!!series?.done;
  set('tourStatus','');set('tourInfo',description);
- set('tourExit',series?.config.career?'В карьеру':heat?'В тренировку':'Назад');
+ $('tourExit').hidden=!!heat&&!series.config.career;
+ set('tourExit',series?.config.career?'В карьеру':'Назад');
  $('tourExit').onclick=heat?leave:back;
  $('tourCSV').hidden=true;
  if(!heat){

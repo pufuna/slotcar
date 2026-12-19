@@ -47,6 +47,8 @@ export function friends(ui){
   show('launch',host&&!playing&&!pending&&connected().length>0);
   $('launch').disabled=host&&!complete();
   show('backRace',playing&&!ended);
+  show('roomNav',playing);show('leave',!playing);
+  if(playing)$('roomImpact').textContent=host?'Комната закроется для всех участников.':'Вы покинете комнату. Общий заезд завершится.';
   $('leave').textContent=net?(host?'Закрыть комнату':'Выйти из комнаты'):'Назад';
   if(!pending||playing){show('codeOut',false);show('codeIn',false)}
  }
@@ -357,10 +359,14 @@ export function friends(ui){
   ready=new Set();prepare(opts,local);
   for(const p of links)p.pipe.send({...opts,t:'heat',lane:p.index});
  };
- $('leave').onclick=()=>close();
+ $('roomHome').onclick=$('leave').onclick=()=>close();
  $('backRace').onclick=()=>room.close();
  room.oncancel=e=>{e.preventDefault();if(heat&&!ended)room.close();else if(!net)close()};
- $('raceBar').onclick=()=>{list();if(!room.open)room.showModal()};
+ $('raceBar').onclick=()=>{list();if(!room.open){
+  room.showModal();
+  if(!ended)$('backRace').focus({preventScroll:true});
+  room.scrollTop=0;
+ }};
  return {
   get active(){return !!heat},
   get open(){return room.open},

@@ -1,5 +1,5 @@
 import {euroField} from './euro-field.js';
-import {armatureWinding,windingOptions} from './winding.js';
+import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
 
 // The model names describe references for our own geometry. The mass
 // deltas, flex response and electrical curves are estimates, not dyno data.
@@ -25,19 +25,61 @@ const es=[['d6','DoSlot 1105 · 17 500 Kv',17500,6],['d12','DoSlot 1105 · 18 50
 const parma20=['p20','Parma 1106 · 20 000 Kv',20000,12];
 const parma12=['p12','Parma 0805 · 12 000 Kv',12000,12];
 const parma9=['p9','Parma 1105 · 9 000 Kv',9000,12];
+// The shop specifies the ZHUK windings, but gives no Kv. Both start
+// from the same provisional reference until a pilot enters a measurement.
+const estimate=16000;
+const zh6=['zh6','ZHUK & BSR · 6T · 6 магн.',estimate,6];
+const zh12=['zh12','ZHUK & BSR · 4T × 2 · 12 магн.',estimate,12];
+const high=['d6h','DoSlot 1105 · 21 500 Kv',21500,6];
+const low=['f11','DoSlot F32 · 11 000 Kv',11000,12];
+const calibration=[estimate,...Array.from({length:73},(_,n)=>8000+n*250).filter(n=>n!==estimate)];
+const kvOptions=['Kv для расчёта',calibration,calibration.map(v=>v.toLocaleString('ru')+(v===estimate?' · оценка':''))];
 export const bldc={
- es24:[...es,parma20],es32:[...es,parma20],f132:[['f32','DoSlot F32 · 13 000 Kv',13000,12],parma12,...es],
+ es24:[...es,parma20,high,zh6],es32:[...es,parma20,high,zh6,zh12],
+ f132:[['f32','DoSlot F32 · 13 000 Kv',13000,12],parma12,...es,low],
  prod24:[['ru9','Клубный 9T · ~9 000 Kv',9000,12],parma9,...es],
  prod32:[['adapter','Клубный · ~6 500 Kv',6500,12],['club','Клубный · ~9 000 Kv',9000,12],parma9]
 };
 // Millimetres in world space, independent of the shell scale.
 export function bellSpec(unit){
  const parma=['p9','p12','p20'].includes(unit);
- const bell=unit==='p12'?10:unit==='f32'?13.2:parma?13.8:14;
+ const flat=unit==='f32'||unit==='f11';
+ const custom=unit==='zh6'||unit==='zh12';
+ const doslot=flat||['d6','d12','d6h'].includes(unit);
+ const bell=unit==='p12'?10:flat?13.2:parma||custom?13.8:14;
+ // shaft is the pinion seat. Only the outer portion is ground down.
  const shaft=['ru9','p9','adapter','club'].includes(unit)?2:1.5;
- const depth=unit==='p20'?6:unit==='f32'?3:5;
- const stator=unit==='p12'?8:unit==='f32'?10.5:11;
- return {bell,shaft,stator,depth,parma,turns:unit==='ru9'?9:6};
+ const bore=custom||doslot?2:shaft;
+ const depth=unit==='p20'?6:flat?3:5;
+ const stator=unit==='p12'?8:flat?10.5:11;
+ const turns=unit==='ru9'?9:unit==='zh12'?4:6;
+ const strands=unit==='zh12'?2:1,gauge=custom?(strands===2?30:26):null;
+ const wire=gauge?wireDiameter(gauge):unit==='ru9'?.29:null;
+ return {bell,shaft,bore,stator,depth,parma,custom,doslot,turns,strands,gauge,wire,
+  length:flat?11:13,grams:doslot?(flat?4.2:6.2):null};
+}
+export function bellLabel(spec){
+ const mm=n=>String(n).replace('.',',');
+ const nose=mm(spec.shaft)+' мм';
+ return spec.bore===spec.shaft?'вал '+nose:'вал '+mm(spec.bore)+' мм, под трибку '+nose;
+}
+export function windingLabel(spec){
+ return spec.turns+' вит. · '+(spec.strands===2?'2 × ':'')+'AWG '+spec.gauge;
+}
+function brushlessModel(id,s){
+ const [,title,nominal,poles]=bldc[id].find(x=>x[0]===s.unit);
+ const spec=bellSpec(s.unit);
+ const kv=spec.custom?s.measuredKv:nominal;
+ const name=title+(spec.custom?' · '+(kv===estimate?'≈ ':'')+kv.toLocaleString('ru')+' Kv':'');
+ // Compare like-sized stators at the same normalised phase current.
+ // Ignore end-turn differences. R scales with turns / total copper area.
+ const loss=spec.custom?spec.turns/6*(wireDiameter(26)/spec.wire)**2/spec.strands:1;
+ // Thin rotating cup, mass proportional to diameter and stack length.
+ // The class baseline already includes its stock rotor and wiring.
+ const ref=bellSpec(bldc[id][0][0]);
+ const inertiaRatio=spec.depth/ref.depth*(spec.bell/ref.bell)**3;
+ const grams=spec.grams&&ref.grams?spec.grams-ref.grams:0;
+ return {spec,name,kv,poles,loss,inertiaRatio,grams};
 }
 // Reference blanks from Koford. Dimensions are inches in the paper
 // catalogue. The default .480 diameter on the two custom long arms
@@ -92,6 +134,7 @@ export function hardwareChoices(id,values={}){
  if(usesFalcon(id,values?.frame))return out;
  if(values?.drive==='bldc'){
   out.unit=select('Мотор и Kv',motors);
+  if(motors.some(([code])=>code===values.unit&&bellSpec(code).custom))out.measuredKv=kvOptions;
   out.esc=['Отклик регулятора',['normal','soft','fast'],['Линейный','Плавный старт','Быстрый старт']];
   out.escBrake=['Тормоз ESC',[100,80,60,40,20,0],[100,80,60,40,20,0].map(n=>n+' %')];
  }else{
@@ -127,7 +170,8 @@ export function hardwareChoices(id,values={}){
 export function equipment(id,s,base){
  const [,frame,grams,stability]=frames[id].find(x=>x[0]===s.frame);
  const brushless=s.drive==='bldc';
- const [,name,kv,poles]=bldc[id].find(x=>x[0]===s.unit)??[];
+ const bell=brushless?brushlessModel(id,s):null;
+ const {name,kv,poles}=bell??{};
  const segments=s.segments??2;
  const lead=s.timing==null?0:s.timing-angles[id][0];
  const can=id==='prod24'&&!brushless?productionMotor(s.can):null;
@@ -161,7 +205,7 @@ export function equipment(id,s,base){
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,hawk,bar,grams:grams+(brushless?-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,can,coil,shaft,hawk,bar,bell,grams:grams+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,field,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:brushless?s.escBrake/100:1,

@@ -1,3 +1,4 @@
+import {pilotStation} from './lanes.js';
 import {bldc,usesFalcon} from './equipment.js';
 import {factoryRadius,outerRadius} from './wheel-kit.js';
 import {standardModule} from './gearing.js';
@@ -14,7 +15,8 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const d=drives[id],tooth=setup?.pinion??d.pinion;
  const pitch=d.hzPerMetre*(factoryRadius(id)/outerRadius(id,setup?.clearance))*(setup?setup.spur/tooth/d.ratio:1);
  const {p,yaw}=pose;
- const dx=p[0]-stationX-(index-mid)*.51,dz=p[2]-station-.485;
+ const ear=pilotStation({stationX,station,mid},index);
+ const dx=p[0]-ear.x,dz=p[2]-ear.eyeZ;
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));

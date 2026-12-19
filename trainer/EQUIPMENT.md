@@ -135,13 +135,26 @@
 
 ### Бесколлекторные приводы
 
-| Мотор по каталогу Slot Racing Shop | Класс в игре | Kv | Колокол | Вал |
+| Мотор по каталогам Slot Racing Shop и DoSlot | Класс в игре | Kv | Колокол | Вал |
 | --- | --- | --- | --- | --- |
 | [Parma 0805 #1312B](http://slotracingshop.com/products/parma-beskollektornyj-motor-0805-12000kv---1312b) | F1-32 | 12 000 | 10 мм | 1,5 мм |
 | [Parma 1106 #1320B](http://slotracingshop.com/products/parma-beskollektornyj-motor-1106-20000kv---1320b) | ES-24 и ES-32 | 20 000 | 13,8 мм | 1,5 мм |
 | [Parma 1105 #1309A](http://slotracingshop.com/products/parma-beskollektornyj-motor-1105-9000kv---1309a) | Production в клубном режиме | 9 000 | 13,8 мм | 2 мм |
+| [DoSlot 1105 · 6 магнитов](https://doslot.de/Shop/product_info.php?info=p6253_doslot-brushless-motor-1105--6-magnet-.html) | ES-24 и ES-32, 17 500 также в F1-32 и клубном Production-24 | 17 500 или 21 500 | 14 мм | 2 → 1,5 мм |
+| [DoSlot 1105 · 12 магнитов](https://doslot.de/Shop/product_info.php?info=p6262_doslot-brushless-motor-1105--12-magnet-----18500kv.html) | F1-32, ES-24, ES-32 и клубный Production-24 | 18 500 | 14 мм | 2 → 1,5 мм |
+| [DoSlot 10.5-03](https://doslot.de/Shop/product_info.php?info=p6261_doslot-brushless-motor--10-5-03---12-magnet-.html) | F1-32 | 11 000 или 13 000 | 13,2 мм | 2 → 1,5 мм |
+| [ZHUK & BSR · 6 магнитов](http://slotracingshop.com/products/zhukbsr-beskollektornyj-motor-es---6-magnitov---komplektuyuschie-doslot-1105---6-vitkov-provoda-26-awg-zamenennyj-val-2-mm-iz-tverdoj-stali-proshlifovannyj-do-15-mm-pod-shesternyu-elektrodvigatelya-naruzhnyj-diametr-rotora-proshlifovan-do-138-mm-otbalansi) | ES-24 и ES-32 | Оценка 16 000 | 13,8 мм | 2 → 1,5 мм |
+| [ZHUK & BSR · 12 магнитов](http://slotracingshop.com/products/zhukbsr-beskollektornyj-motor-es---12-magnitov---komplektuyuschie-doslot-1105---4-vitka-provoda-30-awg-dvojnoj-namotki-zamenennyj-val-2-mm-iz-tverdoj-stali-proshlifovannyj-do-15-mm-pod-shesternyu-elektrodvigatelya-naruzhnyj-diametr-rotora-proshlifovan-do-) | ES-32 | Оценка 16 000 | 13,8 мм | 2 → 1,5 мм |
 
-Для Parma число магнитов в карточках магазина не указано. Для звука и 3D принято 12. У DoSlot F32 в заголовке карточки указан вал 1,5 мм, в описании 2 мм. Для игровой версии выбран первый вариант. Сопротивление обмотки и характеристики ESC для этих моторов оценочные. В меню «Тормоз ESC» можно ограничить действие тормоза пульта от 0 до 100%. При нуле электромагнитный тормоз выключен, сопротивление движению остаётся.
+[Настройка привода](../docs/drive-0310/bldcSetup.jpg) · [ZHUK & BSR в разборе](../docs/drive-0310/zh12.jpg) · [DoSlot 1105](../docs/drive-0310/d6h.jpg)
+
+Производитель показывает [вал](https://doslot.de/Shop/product_info.php?info=p6254_doslot-brushless-motorwelle-2mm--fuer-das-ritzel-reduziert-auf-1-5mm.html) 2 мм с проточкой под трибку 1,5 мм. На осмотре видны кольца подшипников и [втулки](https://doslot.de/Shop/product_info.php?info=p6285_doslot-motorwellen-distanz.html) 2 × 3 мм длиной 1,5, 2,5 или 3 мм. Положение ступени и толщина дополнительной шайбы рассчитаны по месту. Пропорции магнитов и внутренних опор приблизительные. Для F1-32 при переходе с 10.5-03 на 1105 прибавляется 2 г по разнице масс с проводами и разъёмом (4,2 и 6,2 г). Момент инерции колокола оценивается по диаметру и длине пакета.
+
+В карточках ZHUK & BSR указаны 6 витков AWG 26 или 4 витка двумя параллельными проводами AWG 30. Указаний Kv в этих карточках нет. Для обоих моторов начальная оценка 16 000 Kv. Если есть замер, в поле «Kv для расчёта» задайте значение от 8 000 до 26 000 с шагом 250. На нагрев влияет расчётное сопротивление обмотки с учётом длины и суммарного сечения меди. Изменения температуры и скорости требуют сравнения с живыми машинами.
+
+[Проверка 32 конфигураций](../docs/drive-0310/brushless.csv) выполняется командой `node bldc-sweep.mjs` в папке `trainer`. В таблице приведены расчёты холодного и прогретого привода, время на 3 м в секундах, скорость в м/с и тормозной путь в метрах. Перед прогревом сборка проходит упаковку и чтение по протоколу комнаты SC39.
+
+Для Parma число магнитов в карточках магазина не указано. Для звука и 3D принято 12. Сопротивление обмотки и характеристики ESC для этих моторов оценочные. В меню «Тормоз ESC» можно ограничить действие тормоза пульта от 0 до 100%. При нуле электромагнитный тормоз выключен, сопротивление движению остаётся.
 
 Для российского Production-24 в игре есть отдельный комплект 9T. По [§ 4.4.6.2](https://rules.slotracing.ru/) сделаны статор Ø 11 мм с пакетом длиной 5 мм, девять полюсов, по девять витков провода Ø 0,29 мм, колокол Ø 14 мм, 12 магнитов длиной 5 мм, вал Ø 2 мм и подшипники 2 × 5 мм. Обороты 9 000 Kv выбраны для симуляции. Для Parma 1105 нет подтверждения числа витков и магнитов, поэтому в российском формате игра предложит выбрать комплект 9T. Предварительная проверка в игре не заменяет техкомиссию.
 

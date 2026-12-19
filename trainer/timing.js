@@ -18,11 +18,12 @@ export function boardRows(id,local,rivals,records,network){
  if(local)cars[local.index]=local;
  for(const {rival} of rivals)cars[rival.index]=rival;
  return cars.map((car,i)=>{
-  const last=car?.laps.at(-1),finished=car?.finish!=null;
+  const previous=local?.otherLanes?.get(i);
+  const last=(car?.laps??previous)?.at(-1),finished=car?.finish!=null;
   const best=Math.min(car?.carried?.best??Infinity,!network&&records[i]>0?records[i]:Infinity,car?bestLap(car):Infinity);
   return {
    number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local?.index,
-   lap:car?String((car.carried?.laps??0)+car.laps.length+(finished?0:1)):'—',
+   lap:car?String((car.carried?.laps??0)+car.laps.length+(finished?0:1)):previous?.length?String(previous.length):'—',
    clock:!car?'—':car.clock+1e-8<car.pitTime?'СЕРВИС':finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
    last:last?seconds(last.time):'—',
    best:Number.isFinite(best)?seconds(best):'—'

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {formatModule} from './gearing.js';
-import {bellSpec} from './equipment.js';
+import {bellLabel,windingLabel} from './equipment.js';
 
 // Pack the straight conductors in one half-slot. Leave space for the
 // spindle, the adjacent pole's wires and the overhanging lamination shoe.
@@ -69,7 +69,8 @@ export function motorLabel({kit,setup:s}){
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
-  kit.brushless?kit.poles+' магнитов':'',s.module?'М'+formatModule(s.module):'','трибка '+s.pinion
+  kit.bell?.spec.custom?windingLabel(kit.bell.spec):kit.brushless?kit.poles+' магнитов':'',
+  kit.bell?bellLabel(kit.bell.spec):'',s.module?'М'+formatModule(s.module):'','трибка '+s.pinion
  ].filter(Boolean).join(' · ');
 }
 
@@ -79,7 +80,7 @@ export function motorDisplay(car,profile,field=false){
  const mm=car.scale.y*1000;
  const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
  const group=new T.Group();
- const stator=['stator','stator-windings','stator-hub','motor-bearing','stator-screw'];
+ const stator=['stator','stator-windings','stator-hub','motor-bearing','bearing-shield','stator-screw','shaft-spacer'];
  for(const obj of shaft.children){
   if(['armature','motor-spindle','drive-pinion',...stator].includes(obj.name))group.add(obj.clone());
  }
@@ -106,7 +107,13 @@ export function motorDisplay(car,profile,field=false){
   winding.userData.turns=loops.length;
  }else if(kit?.brushless){
   // Separate the bell from the stator to reveal the teeth and magnets.
-  arm.position.z=-(bellSpec(profile.setup.unit).depth+5)/mm;
+  arm.position.z=-(kit.bell.spec.depth+5)/mm;
+  // The press-fit shaft comes out with the bell. Slide the spacer
+  // stack and pinion clear of the bearing to expose the shoulder.
+  group.getObjectByName('motor-spindle').position.z+=arm.position.z;
+  const spacer=group.getObjectByName('shaft-spacer');
+  if(spacer)spacer.position.z+=1.55/mm;
+  group.getObjectByName('drive-pinion').position.z+=3.2/mm;
  }
  if(field&&kit?.field){
   // The steel straps and both stationary poles come from the race model.

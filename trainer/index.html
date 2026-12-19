@@ -98,10 +98,10 @@
 <div id="message" hidden></div>
 <div id="padHelp" class="hint"><kbd>✚</kbd> Меню <kbd>A</kbd> Выбор <kbd>X</kbd> Модель <kbd>Y</kbd> Камера <kbd>☰</kbd> Старт</div>
 <div id="padRotate" class="hint">Правый стик — поворот · LT / RT — масштаб · LB / RB — класс · View — проезд · B — назад</div>
-<div class="hint" id="rotate" hidden>Мышь — поворот · Колесо — масштаб <kbd>Пробел</kbd> Проезд или пауза <kbd>Esc</kbd> Назад</div><div class="hint" id="help"><kbd>Пробел</kbd> Газ <span id="zoomHelp"><kbd>Колесо</kbd> Масштаб</span> <kbd>C</kbd> Камера <kbd>Esc</kbd> Пауза <kbd>R</kbd> Заново</div></main>
+<div class="hint" id="rotate" hidden>Мышь — поворот · Колесо — масштаб <kbd>Пробел</kbd> Проезд или пауза <kbd>Esc</kbd> Назад</div><div class="hint" id="help"><kbd>Пробел</kbd> Газ <span id="zoomHelp"><kbd>Колесо</kbd> Масштаб</span> <kbd>C</kbd> Камера <span id="laneHelp"><kbd>L</kbd> Дорожка</span> <kbd>Esc</kbd> Пауза <kbd>R</kbd> Заново</div></main>
 <footer>
 <div id="dash">
-<strong id="badge">5</strong>
+<button id="badge" aria-haspopup="dialog" aria-keyshortcuts="L">5</button>
 <div><small id="raceCity">Модель</small><span id="modelName">ES-24</span></div>
 <div class="stat"><small>Круг</small><b id="lap">1</b></div>
 <div><small>Прошлый</small><b id="last">—</b></div>
@@ -117,6 +117,7 @@
 <div id="actions" class="buttons"><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
 </footer>
 <dialog id="room"><div id="pitDock" hidden></div><div id="pitSide">
+ <div class="raceNav" id="roomNav" hidden><button id="roomHome" aria-describedby="roomImpact">← Главное меню</button><span id="roomImpact"></span></div>
  <h2 id="roomTitle">С друзьями</h2>
  <p id="roomConfig"></p>
  <div id="netIntro">
@@ -238,6 +239,7 @@
  </div>
 </dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
+<div class="raceNav" id="raceNav" hidden><button id="raceHome" aria-describedby="raceImpact">← Главное меню</button><span id="raceImpact"></span></div>
 
 
 <section id="builder" hidden>
@@ -425,7 +427,7 @@
  <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botCSV" hidden>Протокол CSV</button><button id="botExit">Назад</button></div>
 </section>
 <section id="lanes"><h2>Дорожка</h2>
-<p>При смене дорожки начнётся новый заезд. Место пилота сместится вдоль прямой.</p>
+<p>Модель встанет перед стартом, камера «Пилот» переместится к выбранному посту. Завершённые круги и состояние модели сохранятся.</p>
 <div id="options"></div>
 <div class="surfaceRow"><b>Накат <output id="coatValue"></output></b><button id="cleanLane"></button></div>
 <p class="surfaceNote">Шины оставляют резину на полотне. На накатанных участках сцепление растёт до +4%. Накат сохраняется до закрытия игры.</p>

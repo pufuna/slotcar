@@ -1,0 +1,63 @@
+// Run with electron menu-smoke.cjs after npm run build.
+// An in-memory partition keeps this pilot's saves separate from the player's.
+const {app,BrowserWindow}=require('electron');
+const {join}=require('node:path');
+const assert=require('node:assert/strict');
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+async function test(){
+ const win=new BrowserWindow({width:1210,height:680,webPreferences:{
+  partition:'test-menu',contextIsolation:true,sandbox:true,backgroundThrottling:false
+ }});
+ const page=win.webContents;
+ const js=code=>page.executeJavaScript(code);
+ const until=async condition=>{
+  for(let i=0;i<80;i++){
+   if(await js(condition))return;
+   await sleep(100);
+  }
+  throw Error('Timed out waiting for '+condition);
+ };
+ const esc=async()=>{
+  win.focus();page.focus();
+  for(const type of ['keyDown','keyUp'])page.sendInputEvent({type,keyCode:'Escape'});
+  await until("el('modal').open&&visible('raceHome')");
+  assert.ok(await js("el('raceHome').getBoundingClientRect().bottom<innerHeight"));
+ };
+ const home="!el('modal').open&&visible('practice')&&el('botBar').hidden&&!document.body.classList.contains('botHeat')";
+ await win.loadFile(join(__dirname,'index.html'));
+ await js(`window.el=id=>document.getElementById(id);
+  window.visible=id=>!!el(id)?.getClientRects().length;
+  window.click=id=>el(id).click();0`);
+ await until(home);
+ assert.equal(await js("document.querySelectorAll('.toolTip,[data-marker]').length"),0);
+ await js("click('practice');click('badge');el('options').children[7].click()");
+ await until("!el('modal').open&&el('badge').textContent==='8'&&visible('workshop')");
+ await js("click('workshop')");
+ await until(home);
+ for(const [menu,start] of [['bots','botGo'],['cup','tourGo'],['career','seasonGo']]){
+  await js("click('"+menu+"')");
+  if(menu==='bots')await js("el('botCount').value='7';el('botCount').dispatchEvent(new Event('change'))");
+  await until("visible('"+start+"')&&!el('"+start+"').disabled");
+  await js("click('"+start+"')");
+  await until("visible('botBar')&&!el('modal').open&&el('badge').disabled");
+  await esc();
+  if(menu==='bots'){
+   await js("click('close')");
+   await until("visible('workshop')&&!el('modal').open");
+   await js("click('botBar')");
+   await until("visible('raceHome')");
+  }
+  await js("click('raceHome')");
+  await until(home);
+  if(menu!=='bots'){
+   await js("click('"+menu+"')");
+   await until(menu==='cup'?"visible('tourResume')":"el('seasonGo').textContent==='Продолжить'");
+   await js("click('close')");
+   await until(home);
+  }
+  console.log(menu,'→ menu OK');
+ }
+}
+app.whenReady().then(test).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});
+setTimeout(()=>app.exit(2),420000);

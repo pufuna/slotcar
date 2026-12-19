@@ -37,11 +37,15 @@ const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
  if(root===$('mould'))return $('formSource');
+ if(root===$('modal')&&!$('lanes').hidden)return $('options').querySelector('[aria-pressed=true]');
  if(root===$('modal')&&!$('settings').hidden){
   const page=$('settingsPage').querySelector('section:not([hidden])');
   return page.querySelector('[aria-pressed=true]')||items(page)[0]||$('graphicsDone');
  }
- if(root===$('modal'))return root.querySelector('section:not([hidden]) [aria-pressed=true]')||items(root).find(el=>el.id!=='close');
+ if(root===$('modal')&&!$('raceNav').hidden){
+  for(const id of ['botGo','tourGo'])if(available($(id)))return $(id);
+ }
+ if(root===$('modal'))return root.querySelector('section:not([hidden]) [aria-pressed=true]')||items(root).find(el=>el.id!=='close'&&el.id!=='raceHome')||$('raceHome');
  if(root===$('room'))return available($('backRace'))?$('backRace'):items(root)[0];
  if(!$('desk').hidden){
   if(!$('caseBar').hidden)return $('rackList').querySelector('[aria-pressed=true]');
@@ -165,7 +169,7 @@ export function padUI(ui){
     if(menu===$('modal')||menu===$('studio')||menu===$('mould'))menu.close();
     else if(available($('backRace')))$('backRace').click();
     else if(available($('netIntro')))$('leave').click();
-    else {mark($('leave'));return}
+    else {mark(available($('roomHome'))?$('roomHome'):$('leave'));return}
     mark(ui.running()?null:initial(document));return;
    }
    if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
@@ -183,6 +187,7 @@ export function padUI(ui){
     ui.pause();mark(ui.running()?null:$('run'));return;
    }
    if(action==='camera'){ui.camera();mark(null);return}
+   if(action==='view'&&!inspecting&&available($('badge'))){activate($('badge'));return}
    if(ui.running())return;
    if(action==='inspect'||(action==='back'&&inspecting)){
     $('inspect').click();mark(initial(document));return;
@@ -195,6 +200,8 @@ export function padUI(ui){
      $('tuneFromView').click();ui.desk.tool('case');mark(initial(document));return;
     }
    }else if(['prev','next','view'].includes(action)){
+    // A shoulder button must not abandon a paused race.
+    if(action==='next'&&available($('botBar'))){activate($('botBar'));return}
     activate($(action==='prev'?'location':action==='next'?'workshop':'pad'));return;
    }
   }

@@ -136,7 +136,7 @@ export function pitScene(canvas,world){
   if(!drag){
    const item=hit(e);
    canvas.style.cursor=item?'pointer':'grab';
-   points.hover(item,e.offsetX,e.offsetY);
+   points.hover(item);
    return;
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;

@@ -112,7 +112,7 @@ export function inspectionStand(){
    const {group,length,floor}=display;
    setPlanLens(lens,aspect,'es32',angle,pitch,zoom*.149/length);
    plate.position.y=floor-.00005;shade.visible=false;
-   if(mode==='fieldOnly')studio.add(fill);
+   if(mode==='fieldOnly'||(mode==='motorOnly'&&profile.kit?.brushless))studio.add(fill);
    studio.add(group);
    try{optics.draw(studio,lens,level,0)}
    finally{studio.remove(group,fill)}

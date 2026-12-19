@@ -1,6 +1,6 @@
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
-import {frameList,frameDrive,bellSpec,usesFalcon} from './equipment.js';
+import {frameList,frameDrive,bellLabel,windingLabel,usesFalcon} from './equipment.js';
 import {parts,worst} from './damage.js';
 import {lathe} from './wheel-ui.js';
 import {TyreSet} from './wear.js';
@@ -109,8 +109,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    pace.querySelector('b').textContent='≈ '+fmt(forecast.speed)+' км/ч';
   }
   const rpm=Math.round(kit.noLoad/100)*100;
-  const spec=kit.brushless&&bellSpec(s.unit);
-  const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, вал '+fmt(spec.shaft)+' мм. '+
+  const spec=kit.bell?.spec;
+  const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, '+bellLabel(spec)+'. '+
+   (spec.custom?windingLabel(spec)+'. Kv в каталоге не указан. Подставьте свой замер. ':spec.grams?fmt(spec.grams)+' г с проводкой. ':'')+
    (s.unit==='ru9'?'9 витков на полюс, 12 магнитов. ':spec.parma?'В модели принято 12 магнитов. ':kit.poles+' магн. ')+
    'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    usesFalcon(id,s.frame)?'Закрытый мотор в сборе · '+rpm.toLocaleString('ru')+' об/мин. Передаточное число меняется подбором трибки и ведомой шестерни.':
@@ -168,7 +169,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(!visible)continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
-   const values=['clearance','segments','timing'].includes(key)?[...list].sort((a,b)=>a-b):list;
+   const values=['clearance','segments','timing','measuredKv'].includes(key)?[...list].sort((a,b)=>a-b):list;
    values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];

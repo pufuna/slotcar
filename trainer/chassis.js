@@ -268,7 +268,7 @@ function assembly(car,id,setup){
  const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
  let powerPad,brushPad;
  if(bl){
-  powerPad=outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add});
+  powerPad=outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar:sleeve});
  }else{
  // The radial clearance is specified in physical mm. The ES-32
  // shell and its motor seat have different local coordinate scales.

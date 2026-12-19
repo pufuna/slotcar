@@ -19,7 +19,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 38.
+// Catalogue order is part of wire protocol 39.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -33,14 +33,18 @@ export function readCar(opts,data){
  let settings=choices(id,{drive:bl?'bldc':'dc'});
  const values={};
  let i=3;
- for(const key of Object.keys(settings)){
-  // Factory motors on the Mack and S16D omit the open motor controls.
-  if(!settings[key])continue;
+ // A unit can add a calibration after its own catalogue index.
+ // Rebuild the remaining key order whenever a parent selection changes.
+ let keys=Object.keys(settings);
+ for(let at=0;at<keys.length;at++){
+  const key=keys[at];
   const valuesList=settings[key][1];
   const value=valuesList[data[i++]];
   if(value===undefined)throw Error('part');
   values[key]=value;
-  if(['frame','arm','rotor','can','drive','module','cut','shaft','unit'].includes(key))settings=choices(id,values);
+  if(['frame','arm','rotor','can','drive','module','cut','shaft','unit'].includes(key)){
+   settings=choices(id,values);keys=Object.keys(settings);
+  }
  }
  const profile=tunedProfile(id,coloured?'colour':'black',values,scheme.shape);
  const canonical=packCar(profile,paint);

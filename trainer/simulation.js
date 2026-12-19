@@ -64,7 +64,7 @@ export class Session{
   // The input is normalised to the selected motor's stall torque.
   // Refer I²R back to the class reference circuit for thermal comparison.
   const coil=motor.coil;
-  const loss=coil?coil.resistance/coil.circuit**2:1;
+  const loss=coil?coil.resistance/coil.circuit**2:motor.bell?.loss??1;
   const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
   const wattsProxy=(loaded+.24*Math.min(1.44,revs*revs))*(motor.field?.loss??1);

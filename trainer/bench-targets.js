@@ -71,26 +71,14 @@ export function targets(root,tray,o){
 // use the projected centre of the same volume, also after orbit and zoom.
 export function pointers(canvas,world,invalidate){
  const stage=canvas.parentElement;
- const layer=document.createElement('div'),tip=document.createElement('div');
- layer.className='toolPoints';tip.className='toolTip';tip.hidden=true;
- stage.append(layer,tip);
+ const layer=document.createElement('div');
+ layer.className='toolPoints';stage.append(layer);
  let list,current,stamp=0;
  const point=new T.Vector3(),buttons=[];
  const title=item=>[item.mesh?.userData?.tool?.label,world.hint(item.action)].filter(Boolean).join(' · ');
- function hover(item,x,y){
-  if(current!==item){
-   current=item;stamp=performance.now();invalidate();
-   tip.hidden=!item;
-   if(item){
-    tip.textContent=title(item);
-    if(item.action.startsWith('ink-'))tip.style.setProperty('--ink','#'+item.action.slice(4));
-    else tip.style.removeProperty('--ink');
-   }
-  }
-  if(item){
-   tip.style.left=Math.max(8,Math.min(x+15,canvas.clientWidth-tip.offsetWidth-8))+'px';
-   tip.style.top=Math.max(8,Math.min(y-55,canvas.clientHeight-tip.offsetHeight-8))+'px';
-  }
+ function hover(item){
+  if(current===item)return;
+  current=item;stamp=performance.now();invalidate();
  }
  function clear(){hover(null)}
  function set(next){
@@ -107,11 +95,9 @@ export function pointers(canvas,world,invalidate){
    if(seen.has(key)||key.startsWith('ink-'))continue;
    seen.add(key);
    const b=document.createElement('button');
-   const marker={case:'Ящик с шасси',body:'Кузов',paint:'Покраска',gear:'Привод'}[key];
-   if(marker)b.dataset.marker=marker;
    const target=key===item.action?item:{...item,action:key};
    b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',title(target));
-   b.onfocus=b.onpointerenter=()=>hover(target,b.offsetLeft,b.offsetTop);
+   b.onfocus=b.onpointerenter=()=>hover(target);
    b.onblur=b.onpointerleave=clear;
    b.onclick=()=>{clear();world.tool(key)};
    buttons.push({b,item});layer.append(b);
@@ -122,21 +108,11 @@ export function pointers(canvas,world,invalidate){
   const now=performance.now(),dt=Math.max(12,now-stamp);
   stamp=now;
   if(list.step(current,dt*2))invalidate();
-  const labels=[];
   for(const {b,item} of buttons){
    point.copy(item.pos).applyMatrix4(matrix).project(lens);
    b.hidden=Math.abs(point.x)>.98||Math.abs(point.y)>.96||Math.abs(point.z)>1;
    const x=(point.x+1)*w/2,y=(1-point.y)*h/2;
    b.style.left=x+'px';b.style.top=y+'px';
-   if(!b.hidden&&b.dataset.marker){
-    const len=b.dataset.marker.length*8.6+22;
-    const left=(b.dataset.tool==='paint'||x+len>w-22)&&x>len+20;
-    const x0=left?x-len-16:x-10,x1=left?x+10:x+len+16;
-    const show=y>78&&x0>0&&x1<w&&y<h-20&&!labels.some(r=>Math.abs(r.y-y)<37&&x1>r.x0&&x0<r.x1);
-    b.classList.toggle('labelled',show);
-    b.classList.toggle('left',left);
-    if(show)labels.push({x0,x1,y});
-   }
   }
  }
  return {set,clear,tick,hover,hit:ray=>list?.pick(ray)};

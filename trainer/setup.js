@@ -53,14 +53,15 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const forward=position==='front'?.78:position==='rear'?.1:.43;
  // The reference acceleration already includes the stock armature.
  // Reflect the change in rotary inertia through the square of the gearing.
- const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):1;
+ const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):
+  kit.bell?1.12/(1+.12*kit.bell.inertiaRatio*q*q):1;
  const a=q*torque*effective*kit.torque*inertia,b=a*q/(rpm*kit.rpm);
  const out={...base,setup,kit,shell,wind,damageEnabled:true,setupKey:suffix.length?'-t1-'+suffix.join('-'):'',
   weight,ratio,wheels,rollout:2*Math.PI*wheels.radius/ratio,
-  power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*1.04*kit.brakeScale:b),
+  power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?effective*q*q*inertia*1.04*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*wheels.grip*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28)*wind.lift,
-  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95:0)-.28*(kit.can?.grams??0))/weight,
+  guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0))/weight,
   releaseLimit:(base.releaseLimit??.006)*(flex==='soft'?.90:flex==='hard'?1.12:1)};
  if(base.topEnd)out.topEnd={...base.topEnd,power:base.topEnd.power*a,emf:base.topEnd.emf*b};
  return out;

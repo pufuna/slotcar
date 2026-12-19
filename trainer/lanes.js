@@ -7,6 +7,11 @@ const schemes={
 export const paletteIndex=(number,n)=>schemes[n][number-1];
 export const stripeColor=(number,n)=>colors[paletteIndex(number,n)];
 export const slots=venue=>venue?.plan?.lanes??8;
+// Station panels are placed in physical slot order. Use the same
+// coordinates for the label, camera and the listener in every room.
+export const pilotStation=({stationX=0,station=2.745,mid=3.5},index)=>({
+ x:stationX+(index-mid)*.51,z:station,eyeZ:station+.485
+});
 export const lanesText=n=>n+(n===4?' дорожки':' дорожек');
 // Retain the original 1080 mm deck, its light maps and record keys on
 // the five club tracks and on unedited version 1 plans.

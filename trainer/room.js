@@ -1,4 +1,4 @@
-import {paletteIndex} from './lanes.js';
+import {paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw} from './hall-plan.js';
 import {groovedDeck} from './groove.js';
 import {clubhouse} from './clubhouse.js';
@@ -220,14 +220,15 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  }
  const start=road[0];
  for(let i=0;i<lanes;i++){
-  let x=course.stationX+(i-mid)*.51,z=course.station;
+  const {x,z}=pilotStation(course,i);
   const colourIndex=paletteIndex(laneNumber(i,id),lanes);
   box(x,-.042,z,.505,.075,.19,mat(laneColor(i,id)));
   const tag=canvasMap(512,128,(c,w,h)=>{
    c.font='900 48px Arial';c.fillStyle=colourIndex===1||colourIndex===5?'#111':'white';c.textAlign='center';
-   c.fillText(['GO RED','GO WHITE','GO GREEN','GO ORANGE','GO BLUE','GO YELLOW','GO PURPLE','GO BLACK'][colourIndex],w/2,80);
+   c.fillText('ДОРОЖКА '+laneNumber(i,id),w/2,80);
   });
   const sign=new T.Mesh(new T.PlaneGeometry(.31,.075),new T.MeshBasicMaterial({map:tag,transparent:true}));
+  sign.name='driver-station-'+laneNumber(i,id);
   sign.rotation.x=-pi/2;sign.position.set(x,-.003,z-.054);scene.add(sign);
   for(let j=-1;j<2;j++)socket(x+j*.04,z+.013,[ivory,black,cherry][j+1]);
   box(x,-.105,z-.03,.36,.065,.09,rail);
