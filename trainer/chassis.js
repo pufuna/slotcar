@@ -1,3 +1,4 @@
+import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
 import {laminate,group16} from './fr4.js';
 import {axialKit} from './axial.js';
@@ -240,14 +241,7 @@ function assembly(car,id,setup){
  const centre=pitch+pitchRadius;
  // The wider Group 12/16 can needs more rake to clear the rear axle.
  const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'?productionMotor(setup?.can,setup):null;
- // The can and both solder feet move as a unit. On the shortest
- // 72-pitch ES-24 pairs increase the angle just enough to clear the axle.
- const normalRake=can?.50:open?Math.max(.16,.16+.105*(7.58-centre)):id==='es32'?.32:.33;
- // A sloping face permits a shallower motor angle. The can and axle
- // still impose a lower bound. Keep Formula's longitudinal motor.
- const requested=pair?.slope?Math.atan(pair.slope):normalRake;
- const required=can?Math.max(.24,.36+(8.75-centre)*.09):hawkClass(id)?.23:.19;
- const tilt=f?-Math.PI/2:-(pair.slope?Math.max(required,requested):normalRake);
+ const tilt=-shaftAngle(id,setup,pair);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
  const pinionZ=setup?.frame==='c95'?c95PinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
@@ -606,7 +600,7 @@ function assembly(car,id,setup){
  car.setWheelTravel=(distance,roll)=>{
   move(distance,roll);
   gear.rotation.z=rotor.rotation.z;
-  const rotation=distance/rotor.userData.radius*ratio;
+  const rotation=distance/rotor.userData.radius*ratio*pinionDirection(id);
   armature.rotation.z=pinion.rotation.z=rotation%tau;
   for(const [item,fraction] of moving)item.rotation.z=rotation*fraction%tau;
  };

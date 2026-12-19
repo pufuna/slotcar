@@ -1,3 +1,4 @@
+import {driveMoments,supportReaction} from './reaction.js';
 import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
 import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
@@ -32,6 +33,8 @@ export class Session{
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
   this.guideLoad=this.guideShare;
+  this.moments=driveMoments(car);
+  this.rollDelta=this.pitchDelta=0;
   this.staticDifference=car.balance?car.balance.difference/car.weight:0;
   this.wheelbase=guideArm(car.id,car.setup?.frame)+this.contact.setback;
   this.loose=null;this.impacts=0;
@@ -49,9 +52,10 @@ export class Session{
  updateLoad(k){
   const rear=1-this.guideLoad,car=this.car,v2=this.v*this.v;
   const normal=1+car.aero*v2/car.grip;
+  this.normalScale=normal;
   const h=(car.pitchHeight??4*car.scale)*.001;
   const dynamic=Math.tanh(k*v2*h/(9.81*this.contact.halfGauge*rear*normal));
-  const bias=this.staticDifference/(normal*rear);
+  const bias=Math.max(-1,Math.min(1,(this.staticDifference+this.rollDelta)/(normal*rear)));
   this.skew=dynamic+(1-Math.abs(dynamic))*bias;
   this.distributeLoad();
   // Grip is calibrated on balanced cars. Use only the change in loss
@@ -66,6 +70,7 @@ export class Session{
  deslot(pose=this.track.pose(this.s)){
    this.throttle=0;this.loose=releaseGuide(this,pose);this.command=0;
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
+   this.rollDelta=this.pitchDelta=0;
    this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;
    this.updateLoad(0);
  }
@@ -143,7 +148,8 @@ export class Session{
   this.throttle=throttle;
   // During wheelspin the armature follows the tyres. Use the last
   // slip estimate but never inherit stale wheel speed on a re-slot.
-  const shaftSpeed=(this.v+this.spin*(1-Math.exp(-this.v*3)))*ratio;
+  const rollingSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
+  const shaftSpeed=rollingSpeed*ratio;
   let pull=power*throttle-emf*shaftSpeed;
   if(topEnd&&throttle>topEnd.from){
    const t=(throttle-topEnd.from)/(1-topEnd.from);
@@ -179,14 +185,20 @@ export class Session{
   // Change only its distribution here, never the static mass balance.
   const air=this.car.aero*this.v*this.v;
   const shift=(this.car.wind?.balance??0)*air/(this.car.grip+air);
-  this.guideLoad=Math.max(.08,Math.min(.85,this.guideShare+shift-transfer));
-  this.distributeLoad();
   const push=Math.max(0,drive);
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
   this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??this.car.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
+  // Use only the change in surface speed during this step, never a
+  // stale pre-impact or pre-marshalling wheel speed. The new loads act
+  // on the guide now and the tyre contact at the next force evaluation.
+  const reaction=supportReaction(this,(this.wheelSpeed-rollingSpeed)/dt);
+  const baseGuide=this.guideShare+shift-transfer;
+  this.guideLoad=Math.max(.08,Math.min(.85,baseGuide+reaction));
+  this.pitchDelta=this.guideLoad-Math.max(.08,Math.min(.85,baseGuide));
+  this.updateLoad(k);
   this.roll((this.wheelSpeed+previousWheel)*.5*dt,current);
   const longitudinal=drive/available;
   // Combined lateral load below already accounts for drive force. Only

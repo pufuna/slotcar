@@ -94,3 +94,25 @@ export function straightForecast(profile,course,index){
  }
  return null;
 }
+
+// A full trigger pulse and dynamic braking, with a sample on every
+// simulation step. Numbers in gf are equivalent support loads, scaled to
+// vehicle weight. The aero model influences the split, not the sum.
+export function loadBench(profile,course,warm=false,wear=0){
+ const s=straight(profile,course,wear);
+ s.motorTemp=startTemperature(profile,course,warm,wear);
+ const sample=()=>{
+  // On a straight the non-rotating L-R split is just static bias
+  // divided by aerodynamic loading, limited to the supported rear.
+  const rear=1-s.guideLoad+s.pitchDelta;
+  const bias=Math.max(-rear,Math.min(rear,s.staticDifference/s.normalScale));
+  return {left:s.leftLoad*profile.weight,guide:s.guideLoad*profile.weight,right:s.rightLoad*profile.weight,
+   speed:s.v*3.6,pitch:s.pitchDelta*profile.weight,roll:(s.leftLoad-s.rightLoad-bias)*profile.weight};
+ };
+ const points=[sample()],pulse=Math.round(.3/dt);
+ for(let i=0;i<2*pulse;i++){
+  s.tick(i<pulse?1:0,1);
+  points.push(sample());
+ }
+ return {points,pulse};
+}

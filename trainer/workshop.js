@@ -380,7 +380,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   saved=profile;active=0;populate();
   (fields.querySelector('select')??$('kitMotor')).focus();
  };
- for(const mode of ['acceleration','deceleration','released']){
+ for(const mode of ['acceleration','deceleration','released','loads']){
   $(mode).onclick=()=>{trial=mode;draw()};
  }
  for(const id of ['entrySpeed','entryBrake']){
@@ -406,9 +406,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  return pickFrame;
 }
 import {dt} from './simulation.js';
-import {bench,stopBench,straightForecast} from './bench.js';
+import {bench,stopBench,straightForecast,loadBench} from './bench.js';
 function compare(stock,profile,course,warm,pinned,trial){
- const braking=trial!=='acceleration',loose=trial==='released';
+ const loads=trial==='loads',braking=!loads&&trial!=='acceleration',loose=trial==='released';
+ $('loadChoice').hidden=$('loadProbe').hidden=!loads;
+ $('kitChart').setAttribute('aria-label','Скорость на прямой в километрах в час');
  const speed=+$('entrySpeed').value,brake=+$('entryBrake').value/100;
  for(const b of $('benchMode').children)b.setAttribute('aria-pressed',trial===b.id);
  $('benchControls').hidden=!braking;
@@ -437,18 +439,19 @@ function compare(stock,profile,course,warm,pinned,trial){
    braking?'На ровной прямой со свежими шинами. Свободный выбег измерен с отключённым тормозом пульта.':
    'Расчёт на чистой прямой со свежими шинами. Торможение с 8 м/с, пульт на 100%, с учётом ESC.');
  if(wear)$('kitConditions').textContent+=' Износ задан только для щёток коллекторных моторов на стенде.';
+ if(loads){
+  $('kitConditions').textContent=(warm?'После минуты нагрузки. ':'При 22 °C. ')+
+   'Полный газ до 300 мс, затем тормоз 100%. Двигайте ползунок и выбирайте опору над графиком. Нагрузки приведены к весу модели. Строки «Вращение» показывают вклад ротора и колёс в прижим токосъёмника и разность нагрузок слева и справа.'+
+   (wear?' Задан износ щёток.':'');
+  plotLoads([stock,profile].map(p=>loadBench(p,course,warm,wear)));
+  return;
+ }
  const runs=[stock,profile].map(p=>braking?stopBench(p,course,warm,speed,brake,wear):bench(p,course,warm,wear));
  [stock,profile].forEach(({kit},i)=>{runs[i].ohms=kit.coil?.ohms20??kit.can?.ohms20});
  const kind=loose?'off':'on';
  const max=braking?Math.ceil(speed*3.6/6)*6:Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;
  const duration=braking?Math.max(...runs.map(r=>r[kind].time)):1.5;
- const svg=$('kitChart');
- svg.replaceChildren();
- function node(type,attrs){
-  const n=document.createElementNS(svg.namespaceURI,type);
-  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
-  svg.append(n);return n;
- }
+ const node=chartNodes();
  for(let i=0;i<=3;i++){
   const y=119-34*i;
   node('line',{x1:38,x2:521,y1:y,y2:y,stroke:'#d7ccc1'});
@@ -478,4 +481,77 @@ function compare(stock,profile,course,warm,pinned,trial){
   }
   table.append(row);
  }
+}
+
+function chartNodes(){
+ const svg=$('kitChart');
+ svg.replaceChildren();
+ return (type,attrs)=>{
+  const n=document.createElementNS(svg.namespaceURI,type);
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+  svg.append(n);return n;
+ };
+}
+
+function plotLoads(runs){
+ const slider=$('loadTime'),table=$('kitNumbers'),buttons=[...$('loadChoice').children];
+ const end=runs[0].points.length-1,split=runs[0].pulse;
+ slider.max=end;
+ const x=i=>38+483*i/end;
+ // Keep the measurements in the same time slice when switching supports.
+ function select(button){
+  const key=button.dataset.load;
+  for(const b of buttons)b.setAttribute('aria-pressed',b===button);
+  $('kitChart').setAttribute('aria-label',button.textContent+' · нагрузка в грамм-силах за 600 миллисекунд');
+  $('kitLegend').firstElementChild.textContent='Нагрузка · гс';
+  const values=runs.flatMap(r=>r.points.map(p=>p[key]));
+  const min=Math.max(0,Math.floor(Math.min(...values))-1);
+  const step=Math.ceil((Math.max(...values)+1-min)/3);
+  const y=v=>114-31*(v-min)/step;
+  const node=chartNodes();
+  const text=(x,y,s,anchor='start')=>{
+   node('text',{x,y,fill:'var(--muted)','text-anchor':anchor,'font-size':12}).textContent=s;
+  };
+  node('rect',{x:x(split),y:19,width:x(end)-x(split),height:95,fill:'var(--red)',opacity:.06});
+  text(x(split/2),14,'ГАЗ','middle');text(x(split*1.5),14,'ТОРМОЗ','middle');
+  for(let i=0;i<4;i++){
+   const value=min+step*i;
+   node('line',{x1:x(0),x2:x(end),y1:y(value),y2:y(value),stroke:'#d7ccc1'});
+   text(6,y(value)+4,value);
+  }
+  for(const i of [0,split,end])text(x(i),131,Math.round(i*dt*1000)+' мс',i===0?'start':i===end?'end':'middle');
+  runs.forEach(({points},j)=>{
+   node('polyline',{points:points.map((p,i)=>x(i)+','+y(p[key])).join(' '),
+    stroke:j?'var(--good)':'var(--muted)','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
+  });
+  const marker=node('line',{stroke:'var(--red)','stroke-width':1.5,y1:18,y2:116});
+  const dots=runs.map((r,j)=>node('circle',{fill:j?'var(--good)':'var(--muted)',stroke:'white','stroke-width':1.5,r:j?4:5}));
+  table.replaceChildren();
+  const fields=[['left','Левое заднее'],['guide','Токосъёмник'],['right','Правое заднее'],
+   ['pitch','Вращение · флаг'],['roll','Вращение · Л − П'],['speed','Скорость']].map(([name,label])=>{
+    const row=document.createElement('div');row.append(label);
+    if(key===name)row.className='selectedLoad';
+    const cells=runs.map(()=>document.createElement('b'));row.append(...cells);table.append(row);
+    return {name,cells};
+   });
+  slider.oninput=()=>{
+   const i=+slider.value;
+   const stamp=fmt(i*dt*1000,1)+' мс · '+(!i?'старт':i<=split?'газ':'тормоз');
+   $('loadStamp').textContent=stamp;
+   slider.setAttribute('aria-valuetext',stamp);
+   marker.setAttribute('x1',x(i));marker.setAttribute('x2',x(i));
+   runs.forEach(({points},j)=>{
+    const p=points[i];
+    dots[j].setAttribute('cx',x(i));dots[j].setAttribute('cy',y(p[key]));
+    for(const {name,cells} of fields){
+     const n=p[name],signed=name==='pitch'||name==='roll';
+     cells[j].textContent=name==='speed'?fmt(n)+' км/ч':
+      (signed&&n>=.005?'+':'')+fmt(Math.abs(n)<.005?0:n,2)+' гс';
+    }
+   });
+  };
+  slider.oninput();
+ }
+ for(const b of buttons)b.onclick=()=>select(b);
+ select(buttons.find(b=>b.getAttribute('aria-pressed')==='true'));
 }

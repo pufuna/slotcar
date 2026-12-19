@@ -385,7 +385,7 @@
  </section>
  <div id="kitBench" hidden>
   <div id="benchMode" role="group" aria-label="Испытание на стенде">
-   <button id="acceleration">Разгон</button><button id="deceleration">Торможение</button><button id="released">Сход</button>
+   <button id="acceleration">Разгон</button><button id="deceleration">Торможение</button><button id="released">Сход</button><button id="loads">Нагрузки</button>
   </div>
   <div id="benchControls" hidden>
    <label>Скорость на входе<select id="entrySpeed"></select></label>
@@ -401,8 +401,15 @@
    <button id="kitClear">Сбросить А</button><span>Сравнение до закрытия настроек</span>
   </div>
   <div id="kitA"></div><div id="kitB"></div>
+  <div id="loadChoice" role="group" aria-label="Нагрузка на графике" hidden>
+   <button data-load="left">Левое заднее</button><button data-load="guide" aria-pressed="true">Токосъёмник</button><button data-load="right">Правое заднее</button>
+  </div>
   <div id="kitLegend"><b>Разгон за 1,5 с · км/ч</b><span id="kitReference">А · базовая</span><strong>Б · текущая</strong></div>
   <svg id="kitChart" viewBox="0 0 530 136" role="img" aria-label="Скорость на прямой в километрах в час"></svg>
+  <div id="loadProbe" hidden>
+   <output for="loadTime" id="loadStamp"></output>
+   <input type="range" min="0" max="144" step="1" value="6" aria-label="Момент измерения" id="loadTime">
+  </div>
   <div id="kitNumbers"></div>
   <p id="kitConditions"></p>
  </div>

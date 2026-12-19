@@ -47,7 +47,7 @@ export function checkMarshal(heat){
   heat.stops[index].push({time:heat.tick*dt,reason,lanes});
   for(const s of grid){
    s.v=s.wheelSpeed=s.throttle=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
-   s.guideLoad=s.guideShare;
+   s.guideLoad=s.guideShare;s.rollDelta=s.pitchDelta=0;s.updateLoad(0);
    s.restart=true;
   }
   contacts.touching.clear();

@@ -1253,3 +1253,17 @@ body:not(.driving) #lapDelta{display:none}
  .layoutToolbar button{height:30px}
  #layoutAngles,#layoutGrooves{flex:1 0 100%;justify-content:center}
 }
+
+/* Driven axle load traces on the straight bench */
+#fitSide :is(#benchMode,#loadChoice){display:flex;gap:4px;padding:0}
+#fitSide :is(#benchMode,#loadChoice) button{font-size:13px;flex:auto;padding-inline:5px;min-width:0;background:var(--tile);color:var(--muted);height:34px;border-radius:6px;white-space:nowrap}
+#fitSide :is(#benchMode,#loadChoice) button[aria-pressed=true]{background:var(--red);color:white}
+#loadProbe{display:flex;align-items:center;gap:14px;margin:6px 0 10px}
+#loadProbe output{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;min-width:138px}
+#loadProbe input{flex:1;min-width:50px;margin:0}
+#kitNumbers .selectedLoad{background:var(--tile);font-weight:750}
+#loadProbe:not([hidden])+#kitNumbers div{font-variant-numeric:tabular-nums;font-size:13px}
+@media(max-width:1050px){
+ #fitSide :is(#benchMode,#loadChoice) button{font-size:12px;padding-inline:3px}
+ #fitSide :is(#benchMode,#loadChoice){flex-wrap:wrap}
+}

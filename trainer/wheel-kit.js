@@ -64,12 +64,17 @@ export function wheelChoices(id){
  };
 }
 const inner={g7:19.90,junior24:19.90,prod24:19.90,es24:19.90,es32:15.33,prod32:14.94,junior32:14.94,f132:17.0};
-function pair(r,R){
+function foamMass(r,R){
+ const hub=r.diameter/2;
+ return 2*Math.PI*(R*R-hub*hub)*r.width*.00021;
+}
+export function pairInertia(r,R){
  const hub=r.diameter/2;
  // Two annular foam cylinders. The majority of rim mass sits in the barrel.
- const foam=2*Math.PI*(R*R-hub*hub)*r.width*.00021;
- const inertia=r.grams*.72*hub*hub+foam*(R*R+hub*hub)/2;
- return {mass:r.grams+foam,equivalent:inertia/(R*R)};
+ return r.grams*.72*hub*hub+foamMass(r,R)*(R*R+hub*hub)/2;
+}
+function pair(r,R){
+ return {mass:r.grams+foamMass(r,R),equivalent:pairInertia(r,R)/(R*R)};
 }
 export function wheelKit(id,setup){
  const family=rims[id],rim=family.find(r=>r.code===setup?.rim)??family[0];

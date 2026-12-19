@@ -1,3 +1,4 @@
+import {mass,reflected} from './reaction.js';
 import {lips} from './wing-spec.js';
 import {plateDelta,plateMoment} from './fr4.js';
 import {productionFrameClass} from './frame-family.js';
@@ -11,8 +12,6 @@ import {ballastPlan,splitOptions,scales} from './ballast.js';
 import {drives,guideArm} from './drive.js';
 import {setback} from './rubber.js';
 
-// Provisional club equipment and masses (g), independent of class regulations.
-const mass={g7:52,es24:67,es32:54,prod24:92,junior24:100,prod32:68,junior32:66,f132:57};
 export function choices(id,values={}){
  return {
   ...hardwareChoices(id,values),...gearChoices(id,values),
@@ -69,9 +68,10 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const pitchHeight=height+((kit.lead?.height??height)-height)*ballast/weight;
  // The reference acceleration already includes the stock armature.
  // Reflect the change in rotary inertia through the square of the gearing.
- const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):
-  kit.can?.inertiaRatio?(1+.18*q*q)/(1+.18*kit.inertiaRatio*q*q):
-  kit.bell?1.12/(1+.12*kit.bell.inertiaRatio*q*q):1;
+ const {brushed:dc,brushless:bl}=reflected;
+ const inertia=kit.armature?(1+dc)/(1+dc*kit.inertiaRatio*q*q):
+  kit.can?.inertiaRatio?(1+dc*q*q)/(1+dc*kit.inertiaRatio*q*q):
+  kit.bell?(1+bl)/(1+bl*kit.bell.inertiaRatio*q*q):1;
  // The ESC changes the braking circuit, independently of the gas ramp.
  // Use a lower reference brake on outrunners with a weak Kv dependence;
  // gearbox and tyre effects are already included in q and inertia.
