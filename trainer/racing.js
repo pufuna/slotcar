@@ -71,7 +71,7 @@ export class HeatQueue{
 
 // Build a braking envelope from the actual lane, including the downhill
 // run off the bridge. The driver can only move the trigger, at 60 Hz.
-export function driver(session,level,random=Math.random){
+export function driver(session,level,random=Math.random,cornerPace=1){
  const {car,track,index}=session,n=1800,dx=track.length/n,brake=.55;
  const seed=(index*5+3)%8;
  // Career entrants interpolate the three reference driver behaviours.
@@ -80,7 +80,9 @@ export function driver(session,level,random=Math.random){
  const speed=[],grade=[];
  for(let i=0;i<n;i++){
   const p=track.pose(i*dx);
-  speed.push(Math.sqrt(car.grip/Math.max(.01,Math.abs(p.k)/(margin*margin)-car.aero)));
+  // A cautious finalist lifts earlier. Keep the same full-throttle
+  // command on a long straight and the same physics as the qualifier.
+  speed.push(cornerPace*Math.sqrt(car.grip/Math.max(.01,Math.abs(p.k)/(margin*margin)-car.aero)));
   grade.push(p.slope);
  }
  for(let j=2*n-1;j>=0;j--){

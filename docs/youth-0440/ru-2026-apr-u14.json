@@ -1,0 +1,173 @@
+{
+  "event": "Первенство России · Санкт-Петербург · апрель 2026",
+  "laneCount": 8,
+  "age": [
+    6,
+    13
+  ],
+  "teamSize": 4,
+  "teamEntriesMaxObserved": 4,
+  "regulations": "https://slotracing.ru/wp-content/uploads/2025/12/Reglament_Pervenstvo_Rossii_SPb_apr_2026.pdf",
+  "results": "https://slotracing.ru/wp-content/uploads/2026/12/2026_apr_chempionat_i_pervenstvo_rossii_spb.pdf",
+  "officialRules": "https://rules.slotracing.ru/",
+  "scoringRule": "§1.3.6 table 1. Team rank by points then sum of individual places in the scoring classes, lower is better. Points apply to position among team nominations only. One nomination per class, up to 4 distinct classes of 5 observed, missing entries get 0. No names.",
+  "table1": [
+    400,
+    300,
+    225,
+    169,
+    127,
+    95,
+    71,
+    53,
+    40,
+    30,
+    22,
+    17,
+    13,
+    9,
+    7,
+    5,
+    4,
+    3,
+    2,
+    1
+  ],
+  "teamResultsPage": 3,
+  "teamColumns": [
+    "prod24",
+    "prod32",
+    "f132",
+    "junior24",
+    "junior32",
+    "sum"
+  ],
+  "scores": [
+    [
+      300,
+      225,
+      0,
+      400,
+      400,
+      1325
+    ],
+    [
+      400,
+      0,
+      300,
+      300,
+      225,
+      1225
+    ],
+    [
+      169,
+      169,
+      400,
+      0,
+      300,
+      1038
+    ],
+    [
+      0,
+      300,
+      225,
+      225,
+      169,
+      919
+    ],
+    [
+      225,
+      127,
+      169,
+      0,
+      0,
+      521
+    ],
+    [
+      0,
+      400,
+      0,
+      0,
+      0,
+      400
+    ]
+  ],
+  "classes": [
+    {
+      "id": "prod24",
+      "day": 2,
+      "minutes": 5,
+      "page": 7,
+      "participants": 13,
+      "qualifyingBest": 7.091,
+      "finalWinner": 295.67,
+      "teamNomineePlacements": [
+        1,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "id": "junior32",
+      "day": 3,
+      "minutes": 5,
+      "page": 11,
+      "participants": 15,
+      "qualifyingBest": 8.186,
+      "finalWinner": 253.4,
+      "teamNomineePlacements": [
+        3,
+        6,
+        11,
+        12
+      ]
+    },
+    {
+      "id": "prod32",
+      "day": 4,
+      "minutes": 3,
+      "page": 14,
+      "participants": 13,
+      "qualifyingBest": 8.326,
+      "finalWinner": 157.45,
+      "teamNomineePlacements": [
+        3,
+        6,
+        8,
+        9,
+        12
+      ]
+    },
+    {
+      "id": "f132",
+      "day": 4,
+      "minutes": 5,
+      "page": 18,
+      "participants": 10,
+      "qualifyingBest": 8.137,
+      "finalWinner": 218.27,
+      "teamNomineePlacements": [
+        1,
+        2,
+        5,
+        10
+      ]
+    },
+    {
+      "id": "junior24",
+      "day": 5,
+      "minutes": 5,
+      "page": 22,
+      "participants": 16,
+      "qualifyingBest": 7.294,
+      "finalWinner": 234.4,
+      "teamNomineePlacements": [
+        7,
+        14,
+        15
+      ]
+    }
+  ],
+  "note": "Anonymous transcription of published tables. Final only after qualifying in each of the five U14 classes, including junior32, junior24 and f132. Results tables show one common final classification across all contestants. Do not apply to all other events. Verify dates in §6.8. No replay or personal data."
+}

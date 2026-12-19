@@ -176,7 +176,11 @@ export class TimedHeat{
   this.grids=groups.map(ids=>ids.map(id=>this.sessions[id]));
   this.cars=this.qual?[this.player]:this.grids[this.active];
   this.carsCount=this.qual?series.pilots.length:this.cars.length;
-  this.drivers=this.sessions.map((s,i)=>s&&i?driver(s,config.opponents?.[i]?.level??config.level,random):null);
+  this.drivers=this.sessions.map((s,i)=>{
+   if(!s||!i)return null;
+   const opponent=config.opponents?.[i];
+   return driver(s,opponent?.level??config.level,random,this.qual?1:opponent?.cornerPace);
+  });
   this.judged=!!(config.russian&&config.marshal&&!this.qual&&!trial);
   this.stops=groups.map(()=>[]);
   this.contacts=groups.map(()=>new Contacts());

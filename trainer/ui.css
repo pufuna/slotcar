@@ -517,7 +517,11 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #careerHeader b{font-size:16px}
 #careerHeader .seasonMeter{width:32%;display:grid;gap:6px;color:var(--good)}
 #careerHeader progress{width:100%;height:7px;accent-color:var(--good)}
-#seasonNav{margin:18px 0 15px;background:var(--paper);padding:4px;gap:4px;border-radius:10px}
+#careerSeries{display:flex;gap:6px;margin-top:15px}
+#careerSeries button{flex:auto;min-height:36px;font-size:14px;padding:7px 10px;background:var(--tile);color:var(--muted);border:var(--line)}
+#careerSeries button[aria-pressed=true]{color:var(--red);border-color:currentColor;background:color-mix(in srgb,var(--red) 6%,var(--tile))}
+#seasonBody .nominations{grid-template-columns:repeat(2,minmax(0,1fr))}
+#seasonNav{margin:10px 0 15px;background:var(--paper);padding:4px;gap:4px;border-radius:10px}
 #seasonNav button{flex:1;background:none;border:none;height:34px;font-size:14px;color:var(--muted)}
 #seasonNav button[aria-pressed=true]{background:var(--hover);color:var(--primary)}
 #seasonBody p,#seasonNote{font-size:14px;margin:12px 0;line-height:1.45}
@@ -544,6 +548,7 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #seasonBody :is(td,th){border-bottom:var(--line);padding:8px 7px;text-align:right}
 #seasonBody th{color:var(--muted)}
 #seasonBody :is(td,th):is(:first-child,:nth-child(2)){text-align:left}
+#seasonBody:has(table + h3) :is(td,th){padding-block:6px}
 #seasonBody .chosen{background:var(--hover);color:var(--good)}
 .pack{border-top:var(--line);padding:12px 0}
 .pack button{height:35px;font-size:14px;min-width:119px}

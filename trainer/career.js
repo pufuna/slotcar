@@ -1,4 +1,6 @@
-import {circuit} from './track.js';
+import {youthCalendar,youthClasses,youthTeams,youthGrid,youthEntry,youthLevels,youthCornerPace} from './youth.js';
+import {fieldEntries,pilotNames} from './opponents.js';
+import {circuit,laneIndex} from './track.js';
 import {createSeries,TimedHeat,saveSurface,readSurface,freshLanes} from './competition.js';
 import {compareRU,raceRow} from './ru-race.js';
 import {tunedProfile} from './setup.js';
@@ -24,7 +26,7 @@ export const schedule=[
  {event:'club',course:'umelets',model:'f132',minutes:2,date:'Сентябрь'},
  ...meeting('october',['29 октября','30 октября','31 октября','31 октября','1 ноября'],4)
 ];
-export const titles={club:'Клубный этап',april:'Чемпионат России',october:'Кубок России'};
+export const titles={u14:'Первенство России',club:'Клубный этап',april:'Чемпионат России',october:'Кубок России'};
 export const ranks=[['Дебютант',0],['Любитель',140],['Клубный пилот',340],['Эксперт',630],['Ас',1000]];
 export const rankOf=state=>ranks.findLastIndex(([,xp])=>xp<=state.xp);
 export const upgrades=[
@@ -34,11 +36,15 @@ export const upgrades=[
  {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','can','arm12','timing','segments','arm','endbell','spring','carbon','preload','shunts','coverSeat','driveSeat','coverShim','driveShim','shaft','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
  {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','wire9','measuredKv','board','program','escAuto','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}
 ];
-export function newCareer(){
- return {season:1,xp:0,balance:350,parts:[],setups:{},results:[],entries:{},archives:[],
+export const junior=state=>state.category==='u14';
+export const scheduleFor=state=>junior(state)?youthCalendar:schedule;
+export const meetingsFor=state=>junior(state)?['u14']:['april','october'];
+const teamsFor=event=>event==='u14'?youthTeams:teams;
+export function newCareer(category='adult'){
+ return {...(category==='u14'?{category}:{}),season:1,xp:0,balance:350,parts:[],setups:{},results:[],entries:{},archives:[],
   name:'',short:true,lane:5,tyres:'black'};
 }
-export const nextEvent=state=>schedule[state.results.length];
+export const nextEvent=state=>scheduleFor(state)[state.results.length];
 export function purchase(state,id){
  const item=upgrades.find(v=>v.id===id);
  if(!item||state.parts.includes(id)||rankOf(state)<item.rank||state.balance<item.cost)return false;
@@ -51,7 +57,12 @@ export function careerCar(state,model){
  const values=Object.fromEntries(Object.entries(state.setups[model]??{}).filter(([k])=>!lockFor(state,k)));
  return tunedProfile(model,state.tyres,values);
 }
+export function careerNames(state,model){
+ const numbers=junior(state)?youthGrid(state,model).numbers:Array.from({length:16},(_,i)=>i);
+ return numbers.map(n=>n?pilotNames[n-1]:state.name||'Вы');
+}
 export function appointment(state,event,model,team=0){
+ if(event==='u14')return youthGrid(state,model).ids[team]??null;
  if(event==='club'||!teamClasses.includes(model))return null;
  const roster=[...teamClasses];
  const chosen=team===0?state.entries[event]:teamClasses[(team+(event==='april'?0:2))%4];
@@ -60,16 +71,20 @@ export function appointment(state,event,model,team=0){
  return team*4+(model===chosen?0:1+roster.indexOf(model));
 }
 export function teamTable(state,event){
- const rows=teams.map((name,i)=>{
-  let total=0,sum=0;
-  const cells=teamClasses.map(model=>{
-   const id=appointment(state,event,model,i);
-   const round=state.results.find(r=>schedule[r.index].event===event&&schedule[r.index].model===model);
-   const place=round?round.order.indexOf(id)+1:0;
-   const pts=teamPoints(place);
-   total+=pts;sum+=place;
-   return {id,model,place,pts};
+ const calendar=scheduleFor(state),isYouth=event==='u14',clubs=teamsFor(event);
+ const columns=(isYouth?youthClasses:teamClasses).map(model=>{
+  const ids=isYouth?youthGrid(state,model).ids:clubs.map((_,i)=>appointment(state,event,model,i));
+  const order=state.results.find(r=>calendar[r.index].event===event&&calendar[r.index].model===model)?.order??[];
+  const eligible=isYouth?order.filter(id=>ids.includes(id)):order;
+  return ids.map(id=>{
+   const place=order.indexOf(id)+1,scoringPlace=eligible.indexOf(id)+1;
+   return {id,model,place,scoringPlace,pts:teamPoints(scoringPlace)};
   });
+ });
+ const rows=clubs.map((name,i)=>{
+  const cells=columns.map(column=>column[i]);
+  let total=0,sum=0;
+  for(const c of cells){total+=c.pts;sum+=c.place}
   return {name,cells,total,sum};
  }).sort((a,b)=>b.total-a.total||a.sum-b.sum);
  rows.forEach((row,i)=>{
@@ -98,21 +113,34 @@ function entries(model,index){
   return {level,setup};
  });
 }
-export function startCareer(state,entry){
+export function startCareer(state,entry,omit=entry==='f132'?'prod32':'f132',random=Math.random){
  const round=nextEvent(state);
  if(!round||state.active)throw Error('round');
  const {model,course,event,minutes}=round;
  const car=careerCar(state,model);
  if(car.kit.issues.length)throw Error('inspection');
  if(event!=='club'&&!state.entries[event]){
-  if(!teamClasses.includes(entry))throw Error('entry');
+  if(junior(state)){
+   youthEntry(entry,omit);
+   state.omit=omit;delete state.draft;
+  }else if(!teamClasses.includes(entry))throw Error('entry');
   state.entries[event]=entry;
  }
  const index=state.results.length;
  state.name=nickname(state.name)||'Пилот';
- const series=createSeries({russian:true,career:{season:state.season,index,short:state.short},
-  course,model,tyres:car.tyres,setup:car.setup,lane:state.lane,name:state.name,count:16,
-  level:1,qual:60,duration:minutes*60,opponents:entries(model,index)});
+ const count=round.count??16,career={season:state.season,index,short:state.short};
+ if(junior(state))career.category=state.category;
+ const opponents=junior(state)?fieldEntries(car,count,1,'field',true,circuit(course),laneIndex(state.lane,course)):entries(model,index);
+ const series=createSeries({russian:true,career,course,model,tyres:car.tyres,setup:car.setup,
+  lane:state.lane,name:state.name,count,level:1,qual:60,duration:minutes*60,opponents},random);
+ if(junior(state)){
+  const names=careerNames(state,model);
+  const levels=youthLevels(state,model);
+  for(const p of series.pilots){
+   p.name=names[p.id];
+   if(p.id)Object.assign(opponents[p.id],{level:levels[p.id],cornerPace:youthCornerPace[model]});
+  }
+ }
  return {series,banks:[freshLanes()]};
 }
 export function classification(series){
@@ -122,15 +150,21 @@ export function classification(series){
  });
  return [...finalists.sort((a,b)=>compareRU(a,b,false)).map(p=>p.id),...(series.eliminated??[])];
 }
+function currentRound(state,series){
+ const {career,model,course}=series.config,round=nextEvent(state);
+ return !!career&&career.category===state.category&&career.season===state.season&&
+  career.index===state.results.length&&round?.model===model&&round?.course===course;
+}
 export function conclude(state,series){
+ if(!series.done||!currentRound(state,series))return;
  const {career}=series.config;
- if(!career||career.season!==state.season||career.index!==state.results.length||!series.done)return;
  const order=classification(series);
  const p=series.pilots[0],place=order.indexOf(0)+1;
  const laps=p.history.filter(h=>h.phase!=='qual').reduce((n,h)=>n+h.times.length,0);
  if(!laps)return;
- const xp=65+3*(16-place)+(place<=3?15:0);
- const prize=135+12*(16-place)+(place===1?80:0);
+ const merit=Math.round(15*(order.length-place)/(order.length-1));
+ const xp=65+3*merit+(place<=3?15:0);
+ const prize=135+12*merit+(place===1?80:0);
  const result={index:career.index,order,place,xp,prize,short:career.short,laps,
   best:Math.min(...p.history.filter(h=>h.score.best!=null).map(h=>h.score.best))};
  result.offs=p.history.filter((h,i,list)=>h.phase!==list[i+1]?.phase).reduce((n,h)=>n+h.score.offs,0);
@@ -139,25 +173,28 @@ export function conclude(state,series){
 }
 export function nextSeason(state){
  if(nextEvent(state)||state.active)return false;
- const teamPlaces=['april','october'].map(e=>teamTable(state,e).find(t=>t.name===teams[0]).rank);
+ const teamPlaces=meetingsFor(state).map(e=>teamTable(state,e).find(t=>t.name===teams[0]).rank);
  state.archives.push({season:state.season,wins:state.results.filter(r=>r.place===1).length,teamPlaces});
- state.season++;state.results=[];state.entries={};return true;
+ state.season++;state.results=[];state.entries={};delete state.omit;return true;
 }
 
 // One atomic localStorage entry contains the economy and the current heat.
 // An interrupted write cannot grant a duplicate prize on reload.
-const key='slotcar-career-v1';
+const key=category=>category==='u14'?'slotcar-career-u14-v1':'slotcar-career-v1';
 export function saveCareer(state,storage=localStorage){
- storage.setItem(key,JSON.stringify(state));
+ storage.setItem(key(state.category),JSON.stringify(state));
 }
-export function loadCareer(storage=localStorage){
- const data=storage.getItem(key);
- if(!data)return newCareer();
+export function loadCareer(storage=localStorage,category='adult'){
+ const data=storage.getItem(key(category));
+ if(!data)return newCareer(category);
  const state=JSON.parse(data);
- if(!Array.isArray(state.results)||state.results.length>schedule.length||!Array.isArray(state.parts))throw Error('career');
+ if((state.category??'adult')!==category||!Array.isArray(state.results)||state.results.length>scheduleFor(state).length||
+    !Array.isArray(state.parts)||!state.entries||state.active&&!currentRound(state,state.active.series))throw Error('career');
+ if(junior(state)&&(state.entries.u14||state.results.length||state.active))youthEntry(state.entries.u14,state.omit);
  return state;
 }
 export function checkpointCareer(state,series,banks){
+ if(!currentRound(state,series))return;
  if(series.done){
   state.active=null;
   return conclude(state,series);
@@ -186,17 +223,24 @@ export async function finishFinal(state,course,progress,random=Math.random){
 }
 
 export function careerProtocol(state){
- const names=createSeries({count:16,name:state.name}).pilots.map(p=>p.name);
- const rows=[['Сезон','Дата','Событие','Трасса','Класс','Секунд на дорожке','Место','Пилот','Команда в классе','Очки команды']];
+ const isYouth=junior(state);
+ const rows=[['Сезон','Дата','Событие','Трасса','Класс','Секунд на дорожке','Место','Пилот','Команда в классе',
+  ...(isYouth?['Место среди заявленных']:[]),'Очки команды']];
  for(const r of state.results){
-  const {date,event,course,model,minutes}=schedule[r.index];
+  const {date,event,course,model,minutes}=scheduleFor(state)[r.index];
+  const names=careerNames(state,model);
+  const scores=new Map();
+  if(event!=='club')for(const team of teamTable(state,event)){
+   const cell=team.cells.find(c=>c.model===model);
+   if(cell?.id!=null)scores.set(cell.id,{...cell,name:team.name});
+  }
   r.order.forEach((id,j)=>{
-   const team=teams.findIndex((_,i)=>appointment(state,event,model,i)===id);
+   const c=scores.get(id);
    rows.push([state.season,date,titles[event],circuit(course).name,model,r.short?15:minutes*60,j+1,
-    names[id],teams[team]??'',team<0?'':teamPoints(j+1)]);
+    names[id],c?.name??'',...(isYouth?[c?.scoringPlace??'']:[]),c?.pts??'']);
   });
  }
- for(const event of ['april','october']){
+ for(const event of meetingsFor(state)){
   if(!state.entries[event])continue;
   rows.push([], [titles[event],'Команда','Сумма мест','Очки','Место']);
   for(const t of teamTable(state,event))rows.push(['',t.name,t.sum,t.total,t.total?t.rank:'']);
