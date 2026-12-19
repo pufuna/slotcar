@@ -1,5 +1,7 @@
 # Slotcar Training · Три варианта интерфейса
 
+[Все экраны в PDF](../docs/interface-0280/Slotcar-Interface.pdf) · [Три главных меню на одной картинке](../docs/interface-0280/Slotcar-Preview.jpg) · [Скачать архив для Figma](https://github.com/pufuna/slotcar/releases/download/v0.28.0/Slotcar-Figma.zip)
+
 В каждом варианте 37 экранов. Для сравнения откройте [интерактивный просмотр](https://github.com/pufuna/slotcar/releases/download/v0.28.0/Slotcar-Interface.html) в браузере после скачивания. Интернет для просмотра не нужен.
 
 * **1 · Паддок**. Режимы и дорожка слева, на столе подписаны точки взаимодействия. Во время заезда вся информация переходит в нижнюю строку.
