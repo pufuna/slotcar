@@ -147,6 +147,7 @@ export function rounded(points){
   const turn=Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const d=r*Math.tan(Math.abs(turn)/2),sr=r*Math.sign(turn);
   const cx=x-d*Math.cos(a)-sr*Math.sin(a),cz=z-d*Math.sin(a)+sr*Math.cos(a);
+  if(Math.abs(turn)<1e-10){path.push([x,z]);continue}
   const steps=Math.ceil(Math.abs(turn)*r/.007);
   for(let j=0;j<=steps;j++){
    const angle=a+turn*j/steps;

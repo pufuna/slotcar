@@ -56,7 +56,7 @@ export function checkedGrid(opts,lobby=false){
  });
 }
 export function sameGrid(a,b){
- return ['course','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+ return ['course','layout','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
 export function details({kit,setup:s,tyres}){
  return [kit.frame,kit.name,s.pinion+'/'+s.spur,tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');

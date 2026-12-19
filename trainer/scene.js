@@ -1,3 +1,5 @@
+import {trackBuilder} from './builder.js';
+import {loadTracks} from './library.js';
 import {careerMenu} from './career-ui.js';
 import {StagedThrottle,stageCodes} from './stages.js';
 import {createSeries,TimedHeat,freshLanes} from './competition.js';
@@ -53,6 +55,7 @@ let chassisView=false,detailView='';
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
+loadTracks();
 let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
 const rubber=new RubberMap();
 function buildHall(){
@@ -80,7 +83,7 @@ function selectCourse(id){
  }
  scene.remove(room);
  const selected=laneNumber(game.index,course.id);
- course=circuit(id);localStorage.course=id;
+ course=circuit(id);if(!course.guest)localStorage.course=id;
  room=buildHall();
  renderer.shadowMap.needsUpdate=true;
  mode(viewMode);reset(laneIndex(selected,id));
@@ -363,7 +366,7 @@ function reset(index=game.index,session){
  acc=0;
  document.body.classList.remove('driving');
  text('venueName',course.city+' · '+course.name);
- text('venueDetails',(course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
+ text('venueDetails',(course.plan?'8 дорожек · ':course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
  document.title='Slotcar Training · '+course.city;
  for(const el of $('venueOptions').children)el.setAttribute('aria-pressed',el.dataset.id===course.id);
  const number=laneNumber(index,course.id),color=laneColor(index,course.id);
@@ -390,7 +393,7 @@ function reset(index=game.index,session){
 let opponents=[],previousSetup;
 function describeRace({course:id,model:mid,tyres,laps,format}){
  const v=venues.find(v=>v.id===id);
- return [v.city+' · '+v.name,classes.find(c=>c.id===mid).name,
+ return [v.city+' · '+v.name+(v.plan?' · '+v.length.toFixed(2).replace('.',',')+' м '+(v.reverse?'←':'→'):''),classes.find(c=>c.id===mid).name,
   mid==='prod32'&&(!format||format==='stock')?(tyres==='colour'?'Цветная резина':'Чёрная резина'):'',laps===undefined?'':laps?laps+' кр.':'Тренировка'].filter(Boolean).join('　');
 }
 const multiplayer=friends({
@@ -653,21 +656,11 @@ function panel(which){
  $('botPanel').hidden=which!=='botPanel';
  $('tyrePanel').hidden=which!=='tyrePanel';
  $('venues').hidden=which!=='venues';
+ $('builder').hidden=which!=='builder';
  $('releases').hidden=which!=='releases';
  $('lanes').hidden=which!=='lanes';$('modal').showModal();
 }
-for(const v of venues){
- const b=document.createElement('button'),c=circuit(v.id);
- const w=c.halfWidth,h=c.halfDepth;
- const pts=c.road.filter((p,i)=>i%6===0).map(p=>p.x.toFixed(3)+','+p.z.toFixed(3)).join(' ');
- b.dataset.id=v.id;
- b.innerHTML='<svg viewBox="'+[-w,-h,2*w,2*h].join(' ')+'"><polygon points="'+pts+'" /></svg>'+
-  '<span><b>'+v.city+' · '+v.name+'</b><small>'+v.address+' · '+String(v.length).replace('.',',')+' м</small></span>'+
-  '<em>'+(v.points?'Эскиз':'Паспорт')+'</em>';
- b.onclick=()=>{selectCourse(v.id);$('modal').close()};
- $('venueOptions').append(b);
-}
-$('location').onclick=()=>panel('venues');
+trackBuilder(()=>course,selectCourse,panel);
 const laneButtons=colors.map((_,i)=>{
  const b=document.createElement('button');
  b.innerHTML='<i></i>'+(i+1);

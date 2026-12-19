@@ -36,7 +36,7 @@ export function connection(internet,receive,open,fail){
   ch.onmessage=e=>{
    if(closed)return;
    try{
-    if(typeof e.data!=='string'||e.data.length>2048)throw Error('data');
+    if(typeof e.data!=='string'||e.data.length>4096)throw Error('data');
     receive(JSON.parse(e.data));
    }catch{error()}
   };

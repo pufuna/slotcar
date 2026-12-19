@@ -493,3 +493,29 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 }
 #seasonBody progress{display:block;width:100%;margin:12px 0 20px;accent-color:#7ce6b0}
 #seasonBody .buttons:has(#seasonAuto) button{padding-inline:12px;font-size:13px}
+
+/* Layout editor */
+#modal:has(#builder:not([hidden])){width:min(980px,95vw);padding:20px 24px}
+#builder .layoutHeader{display:flex;align-items:center;gap:22px;margin-bottom:12px}
+#builder h2{margin:0}
+#builder p{margin:12px 0 0;font-size:13px}
+.layoutTools{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.layoutTools label{margin:0;display:grid;gap:5px;font-weight:600;color:#b8c5d5;font-size:12px}
+.layoutTools input,.layoutTools select{width:auto;margin:0;font:inherit;font-size:14px;background:#232a34;padding:0 10px;border:1px solid #414a55;border-radius:6px;color:white;height:36px}
+.layoutTools input[type=number]{width:94px}
+#builder .layoutTools button,.libraryBar button,#layoutBack{height:36px;font-size:13px}
+#layoutBack{margin-right:32px}
+#builder .layoutTools+.layoutTools{margin-top:11px}
+#layoutName{width:100%;min-width:170px}
+.layoutTools label:has(#layoutName){flex:1}
+#layoutSave{margin-left:auto;background:#ed4134;color:white;font-size:14px}
+#layoutSave:hover{background:#ff5847}
+#layoutSave:disabled{background:#633c3c}
+#planView{display:block;width:100%;height:clamp(180px,calc(92vh - 375px),420px);touch-action:none;cursor:crosshair;margin-top:12px;border-radius:10px;background:#10171e}
+#layoutStatus{font-size:14px;min-height:18px;font-weight:650;color:#79ddc0;margin:9px 0}
+#layoutStatus.invalid,#layoutWarning{color:#ffa792}
+.libraryBar{margin:0 0 13px}
+#deleteLayout{margin-left:auto}
+#venueOptions span,#venueName{min-width:0;overflow-wrap:anywhere}
+#venueName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22vw}
+@media(max-height:730px){#planView{height:clamp(165px,calc(92vh - 318px),320px)}#builder p{font-size:12px}#modal:has(#builder:not([hidden])){padding:12px 20px}}

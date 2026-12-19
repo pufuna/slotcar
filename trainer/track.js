@@ -177,3 +177,10 @@ export function lane(index,course=circuit()){
  }
  return {length,at,pose,direction,roadUV,groove};
 }
+
+// Custom tracks use the same lane mesh, collision boundaries and timing as
+// the five club tracks. A guest circuit lives only for the life of its room.
+export function forgetLayout(id){
+ const i=venues.findIndex(v=>v.id===id&&v.plan);
+ if(i>=0){venues.splice(i,1);built.delete(id)}
+}

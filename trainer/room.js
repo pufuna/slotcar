@@ -443,7 +443,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
      box(x+side*.08,.26,-4.4,.04,.22,.07,metal);
     }
    }
-  }else{
+  }else if(!course.plan){
    box(0,2.38,-3.06,15.4,.47,.42,ivory);
    for(let i=-2;i<=2;i++){
     box(i*2.78,1.01,-3.04,.39,3.55,.4,ivory);

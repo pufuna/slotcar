@@ -94,8 +94,34 @@
  <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
 </dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
+<section id="builder" hidden>
+<div class="layoutHeader"><h2>Редактор трасс</h2><button id="layoutBack">К трассам</button></div>
+<div class="layoutTools">
+<label>Название<input id="layoutName" maxlength="32" autocomplete="off"></label>
+<label>Открыть шаблон<select id="layoutPreset"></select></label>
+<button id="layoutUndo">Отменить</button>
+<button id="layoutImport">Из файла</button><input id="layoutFile" type="file" accept=".json" hidden>
+<button id="layoutExport">В файл</button>
+</div>
+<canvas id="planView" width="1760" height="804" aria-label="Схема трассы сверху. Выбери точку для изменения координат или радиуса."></canvas>
+<div id="layoutStatus" role="status"></div>
+<div class="layoutTools">
+<label>Точка<select id="layoutPoint"></select></label>
+<label>X, см<input type="number" id="layoutX" min="-1000" max="1000"></label>
+<label>Y, см<input type="number" id="layoutY" min="0" max="800"></label>
+<label>Радиус, см<input type="number" id="layoutR" min="65" max="350"></label>
+<button id="layoutAdd">+ После точки</button><button id="layoutDrop">− Убрать</button>
+</div>
+<div class="layoutTools">
+<label>Старт, %<input type="number" id="layoutGate" min="5" max="95"></label>
+<label>По прямой<select id="layoutDir"><option value="1">← Влево</option><option value="0">→ Вправо</option></select></label>
+<label>Верх моста<select id="layoutUpper"><option value="0">Ветвь 1</option><option value="1">Ветвь 2</option></select></label>
+<button id="layoutSave" class="hot">Сохранить и ехать</button>
+</div>
+<p>Перетаскивай точки или вводи размеры. Клетка — метр. Пилоты стоят у прямой между точками 1 и 2. Радиус измеряется по центру полотна. Изменения сохраняются отдельной схемой.</p>
+</section>
 <section id="venues" hidden><h2>Выбор трассы</h2><p>Все трассы на 8 дорожек. Эскизы восстановлены по фотографиям. Конфигурация, направление и высоты приблизительные.</p>
-<div id="venueOptions"></div><p>Смена трассы начнёт новый заезд. Личные рекорды сохраняются отдельно.</p></section>
+<div class="layoutTools libraryBar"><button id="createLayout">+ Создать трассу</button><button id="editLayout" hidden>Изменить</button><button id="deleteLayout" hidden>Удалить</button></div><p id="layoutWarning" hidden></p><div id="venueOptions"></div><p>Смена трассы начнёт новый заезд. Личные рекорды сохраняются отдельно.</p></section>
 <section id="releases" hidden><h2>Обновления</h2>
 <p>Slotcar Training · <span id="version"></span></p>
 <p id="updateStatus" role="status"></p><progress id="download" hidden max="100"></progress>

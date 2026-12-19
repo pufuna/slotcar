@@ -1,3 +1,5 @@
+import {shareLayout,receiveLayout} from './library.js';
+import {forgetLayout} from './track.js';
 import {roomGarage} from './room-garage.js';
 import {formats,limits,readCar,checkedGrid,sameGrid,details} from './grid.js';
 import {HeatQueue} from './racing.js';
@@ -11,7 +13,7 @@ const show=(id,on=true)=>$(id).hidden=!on;
 const say=msg=>$('roomNotice').textContent=msg;
 const room=$('room');
 export function friends(ui){
- let queue,host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
+ let guestTrack,queue,host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
  let members=[],serial=0,timeout;
  const names=new Map(),entries=new Map();
  const garage=roomGarage(ui,data=>{
@@ -21,7 +23,7 @@ export function friends(ui){
  const complete=()=>config.format==='stock'||members.every(i=>entries.has(i));
  function grid(){
   const {course,model,tyres,laps,format,limit}=config;
-  return {course,model,tyres,laps,format,limit,lanes:members,cars:members.map(i=>entries.get(i)??null)};
+  return {course,layout:shareLayout(course),model,tyres,laps,format,limit,lanes:members,cars:members.map(i=>entries.get(i)??null)};
  }
  function formatText(opts){
   return [ui.describe(opts),formats[opts.format],opts.limit!=='any'?limits[opts.limit]:''].filter(Boolean).join(' · ');
@@ -75,6 +77,7 @@ export function friends(ui){
   for(const p of links)p.pipe.close();
   garage.reset();entries.clear();names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
   if(heat){queue=null;heat=null;ui.exit()}
+  if(guestTrack){forgetLayout(guestTrack);guestTrack=null}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
   config=ui.options();local=config.lane;
   $('roomTitle').textContent='С друзьями';
@@ -134,7 +137,10 @@ export function friends(ui){
   if(host&&t==='ready'&&heat&&!started){
    ready.add(p);if(ready.size===links.length)start();return;
   }
-  if(!host&&t==='lobby'&&!heat&&validHeat(packet)&&packet.lanes.includes(packet.lane)){
+  if(!host&&t==='lobby'&&!heat){
+   if(config.format&&packet.course!==config.course)throw Error('track');
+   guestTrack=receiveLayout(packet)??guestTrack;
+   if(!validHeat(packet)||!packet.lanes.includes(packet.lane))throw Error('room');
    checkedGrid(packet,true);
    if(config.format&&['format','limit','model','course','lane','tyres','laps'].some(k=>config[k]!==packet[k]))throw Error('room');
    entries.clear();

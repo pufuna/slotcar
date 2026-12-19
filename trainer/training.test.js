@@ -2566,3 +2566,106 @@ test('A non-finisher cannot earn credits by idling, the spectator final can canc
  assert.equal(career.checkpointCareer(state,final,[]),undefined);
  assert.equal(state.results.length,3);assert.equal(state.balance,350);assert.equal(state.active,null);
 });
+
+import {design,template,templates} from './layout.js';
+import {saveTrack,removeTrack,loadTracks,receiveLayout,shareLayout,savedTracks} from './library.js';
+import {forgetLayout} from './track.js';
+function layoutStorage(){
+ const data=new Map();
+ return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+}
+test('Editor rejects impossible radii, short staging, hidden instructions and corrupt coordinates',()=>{
+ const p=template();
+ for(const bad of [{version:2},{name:'<b>Неверно</b>'},{name:'\u202e'},{nodes:null},
+  {nodes:p.nodes.slice(0,3)},{start:97},{reverse:0},{upper:2},{nodes:Array(29).fill([0,0,70])}]){
+  assert.throws(()=>design({...p,...bad}));
+ }
+ for(const v of [[-600,0,NaN],[0,0,350],[-600,0,64],['1',0,70],[0,5,70],[700,0,70]]){
+  assert.throws(()=>design({...p,nodes:[v,...p.nodes.slice(1)]}));
+ }
+ const q=template(2);
+ q.nodes.splice(3,0,[0,400,80]);
+ assert.equal(design(q).length,design(template(2)).length);
+ const narrow=template(0);narrow.nodes[3][2]=300;
+ assert.throws(()=>design(narrow),/радиус/);
+});
+test('Custom bridge clears both decks with either branch on top, same red slot and opposite directions',()=>{
+ for(const upper of [0,1])for(const start of [5,95])for(const reverse of [true,false]){
+  const v=design({...template(1),upper,reverse,start});
+  const id=receiveLayout({course:v.id,layout:v.plan});
+  try{
+   const c=circuit(id),red=lane(laneIndex(1,id),c),black=lane(laneIndex(8,id),c);
+   assert.ok(red.at(0)[2]>black.at(0)[2]);
+   assert.equal(red.at(.1)[0]<red.at(0)[0],reverse);
+   assert.equal(c.road[0].y,0);
+   const decks=c.road.filter(p=>Math.abs(p.x)<.02&&Math.abs(p.z+.15)<.02);
+   assert.ok(decks.some(p=>p.y===0)&&decks.some(p=>p.y>.23));
+   assert.ok(decks.filter(p=>p.y>.23).every(p=>(p.nx<0)===!!upper));
+   assert.ok(Math.max(...c.road.map((p,i)=>Math.abs(p.y-c.road[(i+1)%count].y)*count/c.length))<.1);
+  }finally{forgetLayout(id)}
+ }
+});
+test('All five classes complete timed laps on all eight slots of every editor template',()=>{
+ for(let i=0;i<templates.length;i++){
+  const store=layoutStorage(),v=saveTrack(template(i),store);
+  try{
+   const c=circuit(v.id);
+   for(let j=0;j<8;j++){
+    const path=lane(j,c);
+    assert.deepEqual(path.at(0),path.at(path.length));
+    for(const car of classes){
+     const s=new Session(j,car,c),drive=autoDriver(s,2,cleanRun);
+     for(let k=0;k<7200&&!s.laps.length;k++)s.tick(drive(k),.55);
+     assert.ok(s.laps[0]?.time>0&&Number.isFinite(s.v),v.name+' '+car.id+' '+j);
+    }
+   }
+  }finally{removeTrack(v.id,store)}
+ }
+});
+test('Track library saves versions atomically and protects tracks used by a saved cup',()=>{
+ const storage=layoutStorage(),a=saveTrack(template(),storage),b=saveTrack({...template(),start:32},storage);
+ try{
+  assert.notEqual(a.id,b.id);assert.equal(saveTrack(template(),storage),a);
+  assert.throws(()=>saveTrack(template(2),{setItem(){throw Error()}}),/места/);
+  forgetLayout(a.id);forgetLayout(b.id);loadTracks(storage);
+  assert.equal(savedTracks().length,2);
+  storage.setItem('club-cup-v1',JSON.stringify({series:{config:{course:a.id}}}));
+  assert.throws(()=>removeTrack(a.id,storage),/кубка/);
+  removeTrack(b.id,storage);assert.equal(savedTracks().length,1);
+ }finally{forgetLayout(a.id);forgetLayout(b.id)}
+});
+test('Guest receives the host drawing once, refuses replacement, and leaves no local circuit behind',()=>{
+ const {plan:layout,id:course}=design(template(1));
+ const lobby={...twoPilots,course,layout,cars:[null,null]};
+ assert.throws(()=>receiveLayout({...lobby,course:'ufa'}));
+ assert.throws(()=>receiveLayout({...lobby,course:'local-other'}));
+ const guest=receiveLayout(lobby);
+ try{
+  assert.equal(guest,course);assert.equal(receiveLayout(lobby),undefined);
+  assert.equal(savedTracks().length,0);
+  assert.equal(checkedGrid(lobby,true).length,2);
+  const changed={...lobby,layout:{...layout,start:30}};
+  assert.throws(()=>receiveLayout(changed));
+  assert.equal(sameGrid(lobby,changed),false);
+  assert.deepEqual(shareLayout(guest),layout);
+  assert.throws(()=>receiveLayout({...lobby,layout:null}));
+ }finally{forgetLayout(guest)}
+ assert.equal(shareLayout(course),undefined);
+ assert.throws(()=>circuit(course));
+});
+test('The editor sends all eight garage entries and the drawing within the room limit',()=>{
+ const v=design(template(1)),store=layoutStorage(),host=saveTrack(v.plan,store);
+ try{
+  const snapshot={...twoPilots,course:host.id,layout:shareLayout(host.id),
+   lanes:[0,1,2,3,4,5,6,7],names:Array(8).fill('Я'.repeat(16)),
+   cars:Array.from({length:8},(_,i)=>packCar(tunedProfile('es24',null,{drive:i%2?'dc':'bldc'}),'#ff4400#778899'))};
+  const text=JSON.stringify(snapshot);
+  assert.ok(text.length<4096);
+  const remote=JSON.parse(text);
+  assert.equal(checkedGrid(remote).length,8);
+  const before=lane(4,circuit(host.id)).pose(12.345);
+  forgetLayout(host.id);receiveLayout(remote);
+  assert.deepEqual(lane(4,circuit(host.id)).pose(12.345),before);
+  assert.ok(sameGrid(snapshot,remote));
+ }finally{forgetLayout(host.id)}
+});

@@ -61,13 +61,36 @@ const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
  back:'vec2(P.x/16.+.5,(P.y+.76)/3.55)',left:'vec2(P.z/11.+.5,(P.y+.76)/3.55)',right:'vec2(P.z/11.+.5,(P.y+.76)/3.55)'
 };
+// User layouts have no baked maps. Project the whole table onto the floor
+// and only the elevated span onto the lower deck in hall space.
+function tableShadow(course,name,sx,sz){
+ const canvas=document.createElement('canvas');
+ canvas.width=1024;canvas.height=512;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='white';ctx.fillRect(0,0,1024,512);
+ const floor=name==='floor';
+ ctx.setTransform(1024/(18*sx),0,0,512/(14*sz),512,256);
+ ctx.lineWidth=1.09;ctx.lineJoin='round';ctx.lineCap='round';
+ ctx.beginPath();
+ let drawing=false;
+ for(const p of course.road){
+  if(!floor&&p.y<.2){drawing=false;continue}
+  if(!drawing)ctx.moveTo(p.x,p.z);else ctx.lineTo(p.x,p.z);
+  drawing=true;
+ }
+ if(floor)ctx.closePath();
+ ctx.filter=floor?'blur(18px)':'blur(5px)';
+ ctx.strokeStyle=floor?'#252525':'#484848';ctx.stroke();
+ return new T.CanvasTexture(canvas);
+}
 export function light(material,name,refresh,course,sx,sz,rubberTexture){
  if(typeof document==='undefined')return material;
  hallScale.value.set(sx,sz);
  glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
  const prefix=course.id==='ufa'?'':course.id+'-';
  const ready={value:false};
- const tex=new T.TextureLoader().load('maps/'+prefix+name+'.png',()=>{
+ const procedural=course.plan&&(name==='floor'||name==='road'&&course.spans.length);
+ const tex=course.plan ? (procedural?tableShadow(course,name,sx,sz):new T.Texture()) : new T.TextureLoader().load('maps/'+prefix+name+'.png',()=>{
   if(name==='road'){
    const {width,height}=tex.image;
    const canvas=document.createElement('canvas');
@@ -120,6 +143,12 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 bakedUV=${position.replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')};
     vec3 incoming=vec3(.69);
+    ${course.plan?`
+    vec2 gridPos=mod(P.xz/hallScale+.9,vec2(2.4,1.8))-vec2(1.2,.9);
+    incoming=vec3(.69,.682,.661)+.14*exp(-dot(gridPos,gridPos)*1.3);
+    incoming+=.085*smoothstep(3.,7.,abs(P.x/hallScale.x));
+    `:''}
+    ${procedural?'if(P.y<.01)incoming*=texture2D(lightingMap,P.xz/hallScale/vec2(18.,14.)+.5).r;':''}
     if(mapReady){
      incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,1.7)'}.rgb*2.5;
     }

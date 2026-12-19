@@ -67,7 +67,7 @@ export function online({host,mine,owner},ui,load=()=>import('peerjs')){
   channel.on('data',data=>{
    if(!peers.has(pipe))return;
    try{
-    if(typeof data!=='string'||data.length>2048)throw Error('size');
+    if(typeof data!=='string'||data.length>4096)throw Error('size');
     const packet=JSON.parse(data);
     if(!joined){
      if(host){
