@@ -675,10 +675,76 @@ test('Open motor ports expose a rotating armature and the five chassis have dist
    const section=[0,5,10,21,30].map(z=>above(car,12,z).intersectObjects(stock)
     .some(hit=>hit.point.y<.002));
    const crossSections={
-    es24:[false,false,false,false,false],es32:[false,true,true,true,true],f132:[false,true,true,true,false],
+    es24:[false,false,false,false,false],es32:[true,true,true,true,true],f132:[false,true,true,true,false],
     prod24:[false,true,false,false,false],prod32:[false,true,true,true,true]
    };
    assert.deepEqual(section,crossSections[id],id+' frame section');
+  }
+ }finally{delete globalThis.document}
+});
+
+import {euroCuts} from './euro-frame.js';
+import {stamping} from './frame.js';
+
+test('ES stamps tessellate the complete sheet minus through holes and leave room for both rear tyres',()=>{
+ const area=path=>Math.abs(path.reduce((sum,[x,z],i)=>{
+  const [a,b]=path[(i+1)%path.length];
+  return sum+x*b-a*z;
+ },0))/2;
+ for(const id of ['es32','es24'])for(const [frame] of frameList(id)){
+  const plans=euroCuts(id,frame);
+  for(const {outline,holes,depth} of plans){
+   const part=stamping(outline,holes,depth,0);
+   const p=part.attributes.position;
+   const projected=area(outline)-holes.reduce((s,h)=>s+area(h),0);
+   let triangles=0;
+   for(let i=0;i<p.count;i+=3){
+    const tri=[i,i+1,i+2];
+    if(tri.every(j=>p.getY(j)>depth-.0001))triangles+=area(tri.map(j=>[p.getX(j),p.getZ(j)]));
+   }
+   assert.ok(projected>0&&Math.abs(projected-triangles)<.001,id+' '+frame+' '+outline[0]);
+   for(const [x,z] of outline){
+    assert.ok(Math.abs(z)<40&&x<70);
+    assert.ok(Math.abs(z)<19||x>=-39,'wheel pocket');
+   }
+   part.dispose();
+  }
+ }
+});
+
+test('All six ES underside views have the correct slots, guide axis and motor window',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es32','es24'])for(const [frame] of frameList(id)){
+   const profile=tunedProfile(id,null,{frame});
+   const car=buildModel(id,'mint',true,null,false,profile.setup);
+   car.updateMatrixWorld(true);
+   const get=k=>car.getObjectByName(k);
+   const stock=get('chassis').children.filter(o=>o.name==='hardware');
+   const metalAt=(x,z)=>new Raycaster(car.localToWorld(new Vector3(x,0,z)),new Vector3(0,1,0),0,car.scale.y*1.25)
+    .intersectObjects(stock).length>0;
+   const small=id==='es32',dubick=frame==='dubick',genesis=frame==='genesis';
+   const label=id+' '+frame;
+   for(const sign of [-1,1]){
+    assert.ok(!metalAt(-46,sign*5)&&metalAt(-51,sign*15),label+' bearing foot');
+    assert.ok(metalAt(0,sign*39),label+' floating pan');
+    assert.equal(metalAt(0,sign*28),small,label+' shoulder');
+    if(small){
+     assert.equal(metalAt(25,sign*32.6),!dubick,label+' wedge');
+     assert.equal(metalAt(3.5,sign*30),frame!=='horky',label+' transverse slit');
+     assert.equal(metalAt(12,sign*16.88),!genesis,label+' long taper');
+    }else{
+     assert.equal(metalAt(0,sign*18.23),frame!=='dubick',label+' rear blade');
+     assert.equal(metalAt(0,sign*24),frame==='h16',label+' rear taper');
+    }
+   }
+   assert.equal(metalAt(12,0),small,label+' front spine');
+   assert.equal(metalAt(-46,0),!small&&dubick,label+' split motor window');
+   assert.equal(get('guide-pickup').position.x,64);
+   assert.equal(get('rear-axle').position.x,-51);
+   assert.equal(get('drive-pinion').parent,get('motor-assembly'));
+   assert.ok(profile.kit.checks.every(r=>!r.issue),label);
   }
  }finally{delete globalThis.document}
 });
@@ -1723,7 +1789,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-32-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-33-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1743,7 +1809,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-32',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-33',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2234,20 +2300,24 @@ test('All frame variants have finite geometry, segmented brushed fields or a fix
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
   for(const {id} of classes){
-   const counts=new Set();
+   const plates=[];
    for(const [frame] of frameList(id)){
     const p=tunedProfile(id,null,{frame,segments:24});
     const m=buildModel(id,undefined,false,null,false,p.setup);
     assert.equal(p.setup.frame,frame);
     const get=n=>m.getObjectByName(n);
-    let count=0;
+    const hardware=[];
     get('chassis').traverse(o=>{
      if(!o.isMesh)return;
      o.geometry.computeBoundingSphere();
      assert.ok(Number.isFinite(o.geometry.boundingSphere.radius));
-     count+=o.geometry.attributes.position.count;
+     if(o.name==='hardware')hardware.push(o.geometry.attributes.position.array);
     });
-    counts.add(count);
+    // Different pressings can share a topology (Horky 2016 and 2020).
+    // Compare the actual hardware independent of rotors, wiring and ESCs.
+    assert.ok(hardware.length);
+    for(const other of plates)assert.notDeepEqual(hardware,other,id+' '+frame+' repeats an earlier chassis');
+    plates.push(hardware);
     m.setWheelTravel(.023);
     if(p.kit.brushless){
      assert.ok(get('esc')&&!get('segments'));
@@ -2261,7 +2331,6 @@ test('All frame variants have finite geometry, segmented brushed fields or a fix
      if(id.startsWith('es'))assert.equal(get('field-segments').userData.count,12);
     }
    }
-   assert.equal(counts.size,frameList(id).length);
   }
  }finally{delete globalThis.document}
 });
@@ -3492,7 +3561,23 @@ test('9,000 approaches to a stranded car across all lanes, five venues and five 
  assert.equal(count,9000);
 });
 
-test('SC32 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+import {bendObstacle} from './contact-bend.js';
+test('The guide cannot clear a blocked slot at a tight apex just because the impact normal is oblique',()=>{
+ for(const course of venues.map(v=>circuit(v.id)))for(const {id} of classes){
+  const car=tunedProfile(id);
+  for(const sign of [-1,1])for(let lane=0;lane<8;lane++){
+   const [a,b]=bendObstacle(course,lane,car,sign,.45,7);
+   const queue=new Contacts(),pair=lane%2?[a,b]:[b,a];
+   for(let i=0;i<80;i++){
+    a.tick(.2);b.tick(0);queue.resolve(pair);
+    assert.ok(penetration(a,b)<.00025);
+   }
+   assert.ok(a.impacts&&a.offs,[course.id,id,lane,sign].join('/'));
+  }
+ }
+});
+
+test('SC33 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3753,7 +3838,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC32 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC33 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -3875,7 +3960,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC32 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC33 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -3915,7 +4000,7 @@ test('The F1 plan view preserves a millimetre between the flag and the grid at e
   assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
  }
 });
-test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC32',()=>{
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC33',()=>{
  const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
  const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
  const full=catalogue(id,closed.setup);

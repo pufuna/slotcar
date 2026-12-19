@@ -1,6 +1,7 @@
 // Plan views in mm, x towards the guide. The two halves of each flexure
 // are mirrored about the spine. Windows are open all the way through.
 import * as T from 'three';
+import {euroFrame} from './euro-frame.js';
 import {formulaFrame} from './formula-frame.js';
 import {productionFrame} from './production.js';
 
@@ -14,7 +15,7 @@ export function stamping(outline,windows=[],thickness=.82,bevel=.075){
 
 export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx}){
  const formula=id==='f132',production=id.startsWith('prod'),open=id==='es24';
- const design=setup?.frame,dubick=design==='dubick',classic=design==='h16',genesis=design==='genesis';
+ const design=setup?.frame;
  const spring=new T.MeshStandardMaterial({color:0x544d42,metalness:.24,roughness:.36});
  function sheet(material,outline,holes=[],base=.92,h=.82){
   add(material,stamping(outline,holes,h),0,base,0);
@@ -26,134 +27,17 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
   }
   ctx.fill('evenodd');
  }
- const collar=(x,z,r,h)=>add(steel,new T.CylinderGeometry(r,r+.31,h,16),x,1.8+h/2,z);
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
- const tongue=64;
- // Neck under the guide nut, with a fork cut down its centre.
- sheet(steel,[[tongue-21,-4],[tongue-15,-6],[tongue-6,-3.3],[tongue,-5],
-  [tongue+5,-2],[tongue+5,2],[tongue,5],[tongue-6,3.3],[tongue-15,6],[tongue-21,4]],
-  [[[tongue-19,-.6],[tongue-6,-.6],[tongue-6,.6],[tongue-19,.6]]],2,.65);
- if(production)productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring});
- else if(classic){
-  sheet(steel,[[-26,-1],[49,-1],[49,1],[-26,1]],[[[-21,-.37],[43,-.37],[43,.37],[-21,.37]]]);
- }else if(genesis){
-  sheet(steel,[[-39,-13],[-19,-10],[-19,10],[-39,13],[-39,15],[-19,15],[-19,24],[48,11],[53,11],
-    [53,-11],[48,-11],[-19,-24],[-19,-15],[-39,-15]],[
-    [[-16,21],[46,9],[46,10],[-16,22]],[[-16,-21],[46,-9],[46,-10],[-16,-22]]]);
- }else{
-  const w=open?(dubick?2.36:1.55):9.6;
-  sheet(steel,[[-24,-w], [29,-w],[tongue-16,-6],[tongue-16,6],[29,w],[-24,w]],
-   [[[-19,-.52],[tongue-20,-.52],[tongue-20,.52],[-19,.52]]]);
+ if(!production)euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,rear});
+ else{
+  const tongue=64;
+  // Neck under the guide nut, with a fork cut down its centre.
+  sheet(steel,[[tongue-21,-4],[tongue-15,-6],[tongue-6,-3.3],[tongue,-5],
+   [tongue+5,-2],[tongue+5,2],[tongue,5],[tongue-6,3.3],[tongue-15,6],[tongue-21,4]],
+   [[[tongue-19,-.6],[tongue-6,-.6],[tongue-6,.6],[tongue-19,.6]]],2,.65);
+  productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring});
  }
  for(const s of [-1,1]){
-  const side=(m,outline,holes=[],base,h)=>{
-   const mirror=path=>path.map(([x,z])=>[x,z*s]);
-   sheet(m,mirror(outline),holes.map(mirror),base,h);
-  };
-  if(!production){
-   if(classic){
-    // Horky 2016. Paired blades branch out to the axle carrier. The
-    // triangular fan either side of the guide is split from the pans.
-    side(steel,[[-40,18],[-29,17],[-23,13],[-22,1],[7,1],[-19,2],[-21,13],[-17,17],
-     [50,14],[51,15.5],[-19,19],[-24,16],[-29,19],[-40,20]]);
-    side(steel,[[12,.74],[48,12.7],[51,11.4],[51,6],[55,2],[60,2],[60,4],[54,8],[54,37],
-     [58,38],[60,36],[60,39.6],[50,39.6],[50,16],[42,13.4]]);
-    side(titanium,[[-40,21],[-34,21],[-30,23],[-22,20],[34,17],[-26,32],
-     [-26,36.5],[-16,38],[44,38],[46,36],[49,36],[49,39.6],[-40,39.6]],
-     [[[-32,25],[-25,23],[-25,29],[-32,32]]]);
-    box(steel,-20,2.24,29*s,1.1,.58,20);
-    for(const [x,z] of [[-21,18],[46,15],[-21,38.5],[46,38.5]]){
-     collar(x,z*s,.85,.98);
-     box(spring,x,2.75,z*s,3.8,.4,.7);
-     add(steel,rod(.54,4.1),x,2.22,z*s);
-    }
-    box(spring,4,2.05,s*3.1,1.11,.63,6.6);
-    box(brass,31,2.34,s*3,2,.75,6);
-   }else if(genesis){
-    // Mack Genesis. Long taper slots end at the small square motor
-    // opening. Each continuous pan pivots on the short transverse bar.
-    side(titanium,[[-39,15.8],[-20,15.8],[-20,26],[46,13],[48,14],[48,39.4],
-      [-30,39.4],[-30,37.7],[-39,37.7]],[
-      [[-18,27.2],[42,15.3],[42,16.3],[-18,28.2]],
-      [[43,19],[44.2,19],[44.2,36.9],[43,36.9]]]);
-    side(steel,[[-32,13.6],[-24,12],[-21,12],[-21,14.4],[-32,15.3]]);
-    side(steel,[[49,13.2],[53,12],[53,34],[58,36],[60,34],[60,39.4],[49,39.4]]);
-    box(steel,48.6,2,s*25.4,1.13,.53,22);
-    for(const x of [-29,32]){
-     box(steel,x,2.17,s*36.6,2.38,.67,5.4);
-     add(brass,rod(.59,6.6),x,2.84,s*36);
-     collar(x,36*s,.78,1.29);
-    }
-    box(spring,12,2.2,s*37.6,55,.52,.76);
-    add(steel,rod(.73,6),-34,2.4,s*33);
-   }else if(dubick){
-    const tip=51,tail=-38,out=edge-1;
-    if(open){
-     // Long spring strips, swept shoulders and open V at the motor.
-     side(steel,[[-40,19],[-27,19],[-23,17],[49,13],[49,15],[-21,20],[-26,23],[-40,23]]);
-     side(titanium,[[tail,24],[-21,21],[17,18],[-18,27],[-23,36],[42,37],[50,34],[53,34],
-       [53,39.6],[tail,39.6]],[[[-33,28],[-27,27],[-29,33],[-33,34]]]);
-     side(steel,[[26,2],[47,10],[52,10],[54,37],[57,37],[57,35],[60,35],[60,40],[50,40],[49,14],[25,4]]);
-     side(steel,[[-30,1],[-19,1],[-17,4],[-28,17],[-31,17],[-22,4],[-30,3]]);
-    }else{
-     // Full split floating pans on the ES32.
-     side(titanium,[[tail,14.4],[-19,14.4],[-14,11],[tip-12,11],[tip-6,14],[tip,14],
-      [tip,out-2],[tip-4,out],[tail+8,out],[tail+8,out-1.6],[tail,out-1.6]],
-      [[[tail+11,15.2],[tip-7,15.2],[tip-11,16.2],[tail+11,16.2]],
-       [[tail+6,out-4],[tip-5,out-4],[tip-6,out-3.1],[tail+6,out-3.1]]]);
-     box(steel,53,1.39,s*(edge-1)/2,4.2,.92,edge-1);
-     box(steel,48,1.37,s*25,10,.88,1.38);
-     box(steel,2,1.38,10.22*s,75,.77,.58);
-    }
-    for(const x of [tail+11,tip-10]){
-     const inner=open?17:11;
-     box(steel,x,2.22,s*(inner+out-2)/2,1.43,.68,out-inner+4);
-     for(const z of [inner,out-4]){
-      collar(x,z*s,.77,1.33);
-      add(brass,rod(.78,4.8),x,2.93,z*s);
-     }
-    }
-    box(steel,-18,2.12,s*7,1.55,.58,14.5);
-    box(spring,tip-12,2.85,s*14,10,.52,.78);
-   }else if(open){
-    // Euro24 2023, top and underside. The spring rails taper outward
-    // at the rear, with an open window between the flexure and side bar.
-    side(steel,[[-40,19],[-31,19],[-27,17],[-23,20],[-15,20],[51,14],
-     [53,14],[53,16],[-16,22],[-25,23],[-28,22],[-34,22],[-35,24],[-40,24]]);
-    side(titanium,[[-40,27],[-35,27],[-34,24],[-26,24],[-23,22],[6,19.5],
-     [9,20.2],[-29,36],[-11,38],[23,38],[28,37],[34,37],[37,38],
-     [46,38],[50,36],[53,36],[53,39.6],[-39,39.6],[-40,39]],
-     [[[-30,29],[-26,29],[-29,33]]]);
-    side(steel,[[25,1.4],[46,9],[50,12],[51,10],[51,6],[55,2],[60,2],[60,5],[54,10],
-     [54,37],[57,38],[58,36],[60,36],[59,40],[50,40],[50,16],[43,11],[25,3]]);
-    side(steel,[[-36,1],[-28,1],[-22,7],[-22,17],[-24,19],[-25,16],[-25,8],[-34,3]],[],1.86,.42);
-    box(steel,-21,2.14,s*28.5,1.32,.68,19);
-    for(const [x,z] of [[-21,21],[49,15],[-21,38],[49,38]]){
-     box(titanium,x,2.02,s*z,4,.54,3.07);
-     add(steel,rod(.57,3.7),x,2.69,z*s);
-     collar(x,z*s,.66,1.29);
-     box(spring,x,3.13,s*z,1.15,.42,3.32);
-    }
-    box(spring,-26,2.32,s*20,8.4,.51,.82);
-   }else{
-    // ES-32 uses a solid floating pan with a long, narrow flex slot.
-    const tip=51,end=-38,out=edge-1,inner=13.7;
-    side(titanium,[[end,17],[end+6,17],[end+9,inner],[tip-6,inner],[tip,17],
-     [tip,out-6],[tip-6,out-6],[tip-6,out],[end+10,out],[end+10,out-2],[end+7,out-2],
-     [end+7,out],[end,out]],[[[end+11,15],[tip-8,15],[tip-11,15.9],[end+11,15.9]],
-     [[-4,out-2],[-4,17.6],[-3,18.6],[-3,out-2]]]);
-    for(const z of [10.4,12.1])box(steel,4,1.36,z*s,77,.79,.92);
-    for(const x of [tip-9,end+13]){
-     box(steel,x,2.07,s*11,2,.56,16);
-     collar(x,s*12,.91,1.06);
-     box(spring,x,2.47,s*11,5,.44,.74);
-     add(brass,rod(.74,4),x,2.43,17*s);
-    }
-    const cross=53;
-    box(steel,cross,1.34,s*edge/2,4,.86,edge-1);
-    box(steel,(cross+tip)/2,1.36,s*(out-7.2),cross-tip+2,.84,2);
-   }
-  }
   // Body tubes, soldered ends and transverse stops on the floating side pans.
   for(const x of xs){
    const length=open?(x>0?6.8:8.7):10.2;
@@ -174,14 +58,16 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
     add(steel,bead.scale(1.73,1.15,1.15),x,y-.5,s*(edge-a));
    }
   }
+  if(!production)continue;
   // Rear cradle and folded cheeks. Bearings are flush with the axle holes.
   const z=s*15;
-  side(steel,[[rear.x-4,12],[rear.x+3,12],[-25,10],[-19,7],[-19,16],[rear.x-4,16]]);
+  const foot=[[rear.x-4,12],[rear.x+3,12],[-25,10],[-19,7],[-19,16],[rear.x-4,16]];
+  sheet(steel,foot.map(([x,z])=>[x,z*s]));
   const cheek=stamping([[-4,1],[9,1],[7,4],[4,rear.y-1],[3,rear.y+2.5],
    [1,rear.y+3.45],[-2,rear.y+3.45],[-4,rear.y+1]],[],1);
   add(steel,cheek.rotateX(-Math.PI/2),rear.x,0,z+.5);
   add(brass,rod(3.13,3.8),rear.x,rear.y,z);
   add(ink,rod(2.07,4),rear.x,rear.y,z);
  }
- box(steel,rear.x-4,2,0,1.15,2,31);
+ if(production)box(steel,rear.x-4,2,0,1.15,2,31);
 }

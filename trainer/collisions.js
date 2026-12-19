@@ -56,9 +56,24 @@ function contact(a,b,sweep){
 // The outer wing can graze an offset car without losing the guide.
 function blocked(a,b,nx,nz){
  if(a.s.loose||!b.s.loose)return false;
- const {p,yaw}=a.s.track.pose(a.s.s),c=Math.cos(yaw),d=Math.sin(yaw);
+ const {track,s}=a.s;
+ const {p,yaw}=track.pose(s),c=Math.cos(yaw),d=Math.sin(yaw);
  const x=b.x-p[0],z=b.z-p[2];
- return c*nx+d*nz>.45&&x*c+z*d>0&&Math.abs(z*c-x*d)<=extent(b,-d,c);
+ if(x*c+z*d<=0)return false;
+ // The guide follows the groove around the bend, not the tangent at
+ // the car centre. An angled shell may have a nearly lateral contact
+ // normal even though its centre covers the slot. For a side swipe,
+ // require the groove to enter the body well inside its outer edge.
+ const margin=c*nx+d*nz>.45?0:Math.min(a.w,b.w)*.35;
+ const distance=Math.hypot(x,z),radius=Math.hypot(b.l,b.w);
+ const end=distance+radius;
+ for(let at=Math.max(.005,distance-radius);at<=end;at+=.008){
+  const [u,h,v]=track.groove(s+at);
+  const dx=b.x-u,dz=b.z-v;
+  if(Math.abs(h-b.y)<=.03&&Math.abs(dx*b.c+dz*b.d)<=b.l-margin&&
+     Math.abs(dz*b.c-dx*b.d)<=b.w-margin)return true;
+ }
+ return false;
 }
 function strike(a,nx,nz,j,rx,rz,block){
  const {s,c,d}=a;

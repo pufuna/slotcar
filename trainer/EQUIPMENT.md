@@ -85,11 +85,40 @@
 
 | Класс | Ориентиры | Осмотр в игре |
 | --- | --- | --- |
-| ES-24 | [Horky 2016](http://slotracingshop.com/products/sh_12) ([в игре](../docs/horky-0150.jpg)), [Horky 2020](http://slotracingshop.com/products/horky-shassi-es-24-2020-v-sbore-bez-podshipnikov) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-24-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---242026) | [Бесколлекторная](../docs/es24-080.jpg) |
-| ES-32 | [Mack Genesis](http://slotracingshop.com/products/mack-shassi-132-genesis-dlya-beskollektornyh-motorov-v-sbore-bez-podshipnikov) ([в игре](../docs/genesis-0150.jpg)), [Horky 2016](http://slotracingshop.com/products/sh_11) и [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---322026) | [Коллекторная](../docs/es32dc-080.jpg) · [Бесколлекторная](../docs/es32bl-080.jpg) |
 | F1-32 | [Horky 2017](http://slotracingshop.com/products/sh_10), [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-f1-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---f12026), [Mack F1/32](http://slotracingshop.com/products/mack-shassi-f132-dlya-motorov-falcon-grupp-v-sbore-bez-podshipnikov) | [Три варианта](#формула-132) |
 | Production-24 | [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4), [JK C25](http://slotracingshop.com/products/sh_5), [JK C26](http://slotracingshop.com/products/jk-shassi-4-production-124-cheetah-aeolos-1-pan---c26) и [JK C95](http://slotracingshop.com/products/jk-shassi-4-isra-production-124-pod-beskollektornye-motory-s-j-torsionami-tolschinoj-1-mm-perednij-12-mm-zadnij---c95) | [C25](../docs/x25-0140.jpg) · [C26](../docs/prod24-0140.jpg) · [C95](../docs/prod24bl-080.jpg) |
 | Production-32 | [JK C1](http://slotracingshop.com/products/sh_2), [JK C5](http://slotracingshop.com/products/sh_3) и [Parma International 575](http://slotracingshop.com/products/shassi-production-132-international-32---575) | [C1](../docs/prod32-0140.jpg) · [Parma](../docs/prod32bl-080.jpg) |
+
+### Рамы Евроспорта
+
+Выберите ES-32 или ES-24 в ящике. В **Настройка и ремонт → Шасси и мотор** выберите раму и примените настройки. В **Осмотре** доступны **Шасси** и **Снизу**. Колёсико мыши меняет масштаб. В таблице название рамы ведёт на фотографии Slot Racing Shop. Оба вида справа сняты в игре.
+
+| Класс | Рама | Привод | В игре | Как отличить |
+| --- | --- | --- | --- | --- |
+| ES-32 | [Horky 2016](http://slotracingshop.com/products/sh_11) | Open | [Сверху](../docs/es32horky-top-0230.jpg) · [Снизу](../docs/es32horky-plan-0230.jpg) | Центральная пластина с коротким пазом у мотора, парные продольные полосы, поперечные прорези в боковинах. |
+| ES-32 | [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---322026) | Бесколлекторный | [Сверху](../docs/es32dubick-top-0230.jpg) · [Снизу](../docs/es32dubick-plan-0230.jpg) | Нос с боковыми упорами, узкие разрезные пластины, клиновидные окна по краям. |
+| ES-32 | [Mack Genesis](http://slotracingshop.com/products/mack-shassi-132-genesis-dlya-beskollektornyh-motorov-v-sbore-bez-podshipnikov) | Бесколлекторный | [Сверху](../docs/es32genesis-top-0230.jpg) · [Снизу](../docs/es32genesis-plan-0230.jpg) | Широкая центральная пластина, сходящиеся к носу прорези, передние шарниры. |
+| ES-24 | [Horky 2016](http://slotracingshop.com/products/sh_12) | Open | [Сверху](../docs/es24h16-top-0230.jpg) · [Снизу](../docs/es24h16-plan-0230.jpg) | Узкая центральная полоса, длинные треугольные боковины, открытые передние углы. |
+| ES-24 | [Horky 2020](http://slotracingshop.com/products/horky-shassi-es-24-2020-v-sbore-bez-podshipnikov) | Open | [Сверху](../docs/es24horky-top-0230.jpg) · [Снизу](../docs/es24horky-plan-0230.jpg) | Короткие треугольные боковины, расходящиеся к задней оси продольные полосы. |
+| ES-24 | [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-es-24-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---242026) | Бесколлекторный | [Сверху](../docs/es24dubick-top-0230.jpg) · [Снизу](../docs/es24dubick-plan-0230.jpg) | Раздвоенная задняя часть с тонкой перемычкой под двигателем, вырезы перед задними колёсами. |
+
+У Horky 2016 в каталоге доступен косой вид сверху. Форму скрытых кромок и толщину пластин восстановили приблизительно. За фиксированные точки взяты ось поворота токосъёмника и задняя ось модели в игре. Различия в конструкции рам перенесены в 3D. Влияние гибкости и массы на поведение осталось расчётным.
+
+В [российских правилах](https://rules.slotracing.ru/) по пп. 4.6.2 и 4.7.2 предельные ширина, длина и расстояние от оси токосъёмника до задней оси составляют для ES-32 соответственно 64, 142 и 105 мм, для ES-24 — 83, 165 и 125 мм. Пункты 4.6.3 и 4.7.3 запрещают шасси Production соответствующего масштаба на всероссийских соревнованиях. Приводы в таблице относятся к изображённым сборкам. По пп. 4.6.4 и 4.7.4 выбор двигателя в этих двух классах свободный.
+
+### Проверка столкновений
+
+[28 800 столкновений на прямых, CSV](../docs/contacts-0230.csv) · [11 520 в поворотах, CSV](../docs/bends-0230.csv) · [Исходный код](contact-sweep.mjs)
+
+Для повтора после установки зависимостей перейдите в каталог `trainer` и выполните `node contact-sweep.mjs > contacts.csv`. В каждом сценарии две одинаковые модели. Первая сошла и лежит на полотне у линии старта. Вторая идёт по пазу. Проверяются пять трасс, восемь дорожек, 16 рам, три угла, три положения и пять скоростей на входе. У обеих машин профиль из примеров в [наборе кузовов](https://raw.githubusercontent.com/pufuna/slotcar/v0.22.0/docs/Slotcar-Bodies-0.22.0.zip).
+
+В столбце `edge_offset` ноль означает, что центр лежащей модели находится прямо над пазом. При 0,36 и 0,83 ближайший край смещён от паза на соответствующую долю половины ширины второй машины. `yaw_rad` задаёт угол между машинами. Каждая строка объединяет 640 испытаний. `deslots` считает сходы второй модели, `passed_240mm` показывает, сколько машин продвинулись дальше 240 мм за 90 шагов. Машина может успеть проехать это расстояние до схода. `max_overlap_mm` показывает максимальное остаточное перекрытие габаритов после обработки контакта.
+
+При полном перекрытии паза вторая модель сошла во всех 9 600 испытаниях. При касании краем на 1 и 3 м/с со смещением 0,83 все 3 840 моделей остались в пазу. На 7 м/с с тем же смещением сошли 680 из 1 920. Эта серия охватывает стартовые прямые.
+
+Вторая серия запускается командой `node contact-sweep.mjs --bends > bends.csv`. На каждой дорожке выбраны два самых тесных участка с противоположными знаками кривизны. Знак поворота указан в `turn_sign`. Сошедшая машина лежит по центру пути вдоль паза, под углом около 26° или поперёк него. При скорости на входе 1, 3 и 7 м/с вторая машина во всех 11 520 сценариях ударилась и сошла. Раньше в 52 случаях с косой преградой она могла остаться в пазу.
+
+Когда корпуса соприкасаются, игра проверяет точки вдоль паза через 8 мм. Для касания боком порог зависит от того, насколько глубоко паз проходит под лежащей машиной. Порог сильного удара тоже учитывает направление контакта. Это проверка симуляции. Для переноса порогов удара на реальные машины нужны натурные замеры.
 
 ### Передние ушки Production
 
