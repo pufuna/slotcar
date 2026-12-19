@@ -59,7 +59,10 @@ dialog p{line-height:1.6;color:#c0c6d0}
 h2{margin-top:0}
 #close{position:absolute;right:17px;top:17px;background:none;border:none;font-size:24px}
 #options{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-#options button{height:64px;font-size:20px;position:relative;padding-bottom:7px}
+#options button{display:grid;grid-template-columns:16px auto;grid-template-rows:24px 18px;gap:2px 8px;align-content:center;justify-content:center;height:76px;font-size:20px;position:relative;padding:0 2px 10px}
+#options button i{align-self:center;justify-self:center}
+#options:has(> :nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
+#options small{grid-column:1/-1;letter-spacing:0;text-transform:none;font-weight:600;justify-content:center;color:#c4cbd7;font-size:12px;font-variant-numeric:tabular-nums}
 #options button:after{content:'';position:absolute;left:12%;width:76%;bottom:9px;height:4px;border-radius:4px;background:linear-gradient(to right,#73ddb1 var(--coat),#ffffff1c var(--coat))}
 .surfaceRow{display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:8px}
 #coatValue{color:#73ddb1;font-variant-numeric:tabular-nums}
@@ -170,6 +173,8 @@ footer{height:84px}
 #previewControls{border-left:var(--line);padding-left:15px;display:flex;align-items:center;gap:12px}
 #previewPlay{background:var(--red);color:white;font-size:13px;width:99px;padding:0;height:35px;white-space:nowrap}
 #previewPlay[aria-pressed=true]{background:#353b48}
+.lapRuler{display:grid;gap:3px}
+#previewScale{font-size:11px;line-height:14px;color:#c5c8cf;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 #previewPosition{width:clamp(110px,13vw,230px);margin:0;cursor:pointer;accent-color:var(--red)}
 #previewPlay:before{content:'';border-left:9px solid;border-top:6px solid transparent;border-bottom:6px solid transparent}
 #previewPlay[aria-pressed=true]:before{height:11px;width:3px;border:0;border-left:3px solid;border-right:3px solid}

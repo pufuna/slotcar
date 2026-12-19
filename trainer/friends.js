@@ -23,6 +23,7 @@ export function friends(ui){
   if(host){entries.set(local,data);broadcast();buttons()}
   else send({t:'car',data});
  },refreshDesks);
+ const capacity=()=>circuit(config.course).lanes;
  const complete=()=>config.format==='stock'||members.every(i=>entries.has(i));
  function grid(){
   const {course,model,tyres,laps,format,limit}=config;
@@ -42,7 +43,7 @@ export function friends(ui){
  const send=(packet,except)=>{for(const peer of connected())if(net&&peer!==except)peer.pipe.send(packet)};
  function buttons(){
   const playing=!!heat;
-  show('netIntro',!net);show('addPeer',host&&!cloud&&!playing&&!pending&&links.length<7);
+  show('netIntro',!net);show('addPeer',host&&!cloud&&!playing&&!pending&&links.length<capacity()-1);
   show('launch',host&&!playing&&!pending&&connected().length>0);
   $('launch').disabled=host&&!complete();
   show('backRace',playing&&!ended);
@@ -207,7 +208,7 @@ export function friends(ui){
   if(host)send({t:'input',lane,data:packet.data},p);
  }
  function peer(){
-  const p={index:host?nextLane(members):null};
+  const p={index:host?nextLane(members,capacity()):null};
   pending=p;links.push(p);
   p.pipe=connection($('connectionMode').value==='direct',data=>incoming(p,data),()=>{
    p.online=true;
@@ -261,7 +262,7 @@ export function friends(ui){
    own?ui.describe({...current,format:$('netFormat').value})+' · Дорожка '+laneNumber(current.lane,current.course):current.description;
   $('join').textContent=auto?'Запросить вход':'Войти по коду';
   $('netHelp').textContent=auto?
-   (joining?'Укажи ник друга и дождись его подтверждения.':'Сообщи друзьям свой ник и принимай их заявки. До 8 пилотов.')+
+   (joining?'Укажи ник друга и дождись его подтверждения.':'Сообщи друзьям свой ник и принимай их заявки. До '+capacity()+' пилотов.')+
     ' Связь через PeerJS и Google STUN. Сетевой адрес может быть виден другим участникам.':
    ($('connectionMode').value==='lan'?'Выберите этот способ на обоих ПК в одной сети.':'Поиск адреса через Google STUN. Прямое соединение доступно не во всех сетях.')+
     ' Коды содержат сетевые адреса. Передавай их только друзьям.';
@@ -288,7 +289,7 @@ export function friends(ui){
    connecting:()=>say('Ищем комнату «'+owner+'»…'),
    waiting:()=>say('Запрос отправлен. Дождись подтверждения хозяина.'),
    offline:()=>{if(!heat)say('Поиск комнат недоступен. Подключённые пилоты могут продолжать.')},
-   canJoin:()=>host&&!heat&&members.length<8,
+   canJoin:()=>host&&!heat&&members.length<capacity(),
    ask(pipe,decide){
     const row=document.createElement('div'),label=document.createElement('span');
     label.textContent=pipe.name+' хочет войти';
@@ -299,7 +300,7 @@ export function friends(ui){
    },
    cancel(pipe){asks.get(pipe)?.remove();asks.delete(pipe)},
    admit(pipe,name){
-    const p={pipe,online:true,index:host?nextLane(members):null};
+    const p={pipe,online:true,index:host?nextLane(members,capacity()):null};
     links.push(p);
     if(host){
      names.set(p.index,name);broadcast();

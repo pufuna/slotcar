@@ -15,7 +15,7 @@ export function rowPosition(course,n){
  return {x:-side*Math.min(2.85*sx,free),y:-.012,z:side*(nearWall*sz-1.82)};
 }
 
-// Fit the actual outline of the eight-lane deck and both ends of the
+// Fit the actual outline of the deck and both ends of the
 // workbench row, reserving the left side of the home view for the menu.
 // Each point gives two limits on the aim point for a given lens distance.
 export function hallView(course,n,aspect,menu=0){
@@ -33,7 +33,7 @@ export function hallView(course,n,aspect,menu=0){
   b=Math.min(b,v+bottom*d);t=Math.max(t,v+top*d);
  }
  for(const p of course.road){
-  for(const s of [-.54,.54])include((p.x+p.nx*s)*side,p.y+.04,(p.z+p.nz*s)*side);
+  for(const s of [-course.halfDeck,course.halfDeck])include((p.x+p.nx*s)*side,p.y+.04,(p.z+p.nz*s)*side);
  }
  for(const s of [-1,1]){
   const x=side*row.x+s*n*.49;

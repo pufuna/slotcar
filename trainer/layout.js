@@ -1,3 +1,4 @@
+import {section} from './lanes.js';
 import {rounded} from './venues.js';
 
 // Editable dimensions are integer centimetres, positive Y away from the drivers.
@@ -8,23 +9,31 @@ export const templates=[
  ['Скоростная',[[-700,0,155],[700,0,155],[700,400,165],[-700,400,165]]],
  ['Змейка',[[-775,0,90],[775,0,110],[775,540,100],[450,540,90],[450,210,90],[150,210,90],[150,540,90],[-150,540,90],[-150,210,90],[-450,210,90],[-450,540,90],[-775,540,100]]]
 ];
-export function template(index=0){
+export function template(index=0,lanes=8,spacing=120){
  const [name,nodes]=templates[index];
- return {version:1,name,nodes:structuredClone(nodes),start:50,reverse:true,upper:0};
+ return {version:2,lanes,spacing,name,nodes:structuredClone(nodes),start:50,reverse:true,upper:0};
 }
+// §5.1.3. Radius is entered at the centreline. Round up to whole cm.
+export const minRadius=p=>p.version===1?65:25+Math.ceil((p.lanes-1)*p.spacing/20);
 function requireValue(ok,why){if(!ok)throw Error(why)}
 const range=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 export function readLayout(value){
- requireValue(value?.version===1&&Array.isArray(value.nodes)&&range(value.nodes.length,4,28),'Нужны от 4 до 28 точек и формат версии 1.');
+ const current=value?.version===2;
+ requireValue(current?range(value.lanes,4,8)&&range(value.spacing,104,130):
+  value?.version===1&&value.lanes===undefined&&value.spacing===undefined,
+  'Нужен формат 1 или 2. Для версии 2 укажи от 4 до 8 дорожек и шаг от 104 до 130 мм.');
+ const minimum=minRadius(value);
+ requireValue(Array.isArray(value.nodes)&&range(value.nodes.length,4,28),'Нужны от 4 до 28 точек.');
  const {name,start,reverse,upper}=value;
  requireValue(typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=32&&/^[\p{L}\p{N} .()«»№–—_-]+$/u.test(name),'Название до 32 знаков. Используй буквы, цифры и пробелы.');
  requireValue(range(start,5,95)&&typeof reverse==='boolean'&&range(upper,0,1),'Проверь положение старта и направление.');
  const nodes=value.nodes.map((p,i)=>{
-  requireValue(Array.isArray(p)&&p.length===3&&range(p[0],-1000,1000)&&range(p[1],i<2?0:115,i<2?0:800)&&range(p[2],65,350),
-   'Точка '+(i+1)+'. X от −1000 до 1000, Y от 115 до 800, радиус от 65 до 350 см. Для первых двух точек Y = 0.');
+  requireValue(Array.isArray(p)&&p.length===3&&range(p[0],-1000,1000)&&range(p[1],i<2?0:115,i<2?0:800)&&range(p[2],minimum,350),
+   'Точка '+(i+1)+'. X от −1000 до 1000, Y от 115 до 800, радиус от '+minimum+' до 350 см. Для первых двух точек Y = 0.');
   return [...p];
  });
- return {version:1,name,nodes,start,reverse,upper};
+ const common={name,nodes,start,reverse,upper};
+ return current?{version:2,lanes:value.lanes,spacing:value.spacing,...common}:{version:1,...common};
 }
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function cut(points,i){
@@ -32,9 +41,9 @@ function cut(points,i){
  const incoming=Math.atan2(b[1]-a[1],b[0]-a[0]),outgoing=Math.atan2(c[1]-b[1],c[0]-b[0]);
  return b[2]*Math.tan(Math.acos(Math.cos(outgoing-incoming))/2);
 }
-// Find stretches whose 1.08 m decks could touch. Sample by distance, keeping
+// Find stretches whose decks could touch. Sample by distance, keeping
 // a 4 cm safety margin. Adjacent samples along the same bend are excluded.
-function clearance(path,total,upper){
+function clearance(path,total,upper,gap){
  const step=.04,grid=new Map(),samples=[];
  let dist=0,next=0;
  for(let i=0;i<path.length;i++){
@@ -48,14 +57,14 @@ function clearance(path,total,upper){
  }
  let lo=Infinity,hi=-Infinity,otherLo=Infinity,otherHi=-Infinity,cross=false;
  for(const p of samples){
-  const [x,y,t]=p,k=Math.floor(x/1.12)+64*Math.floor(y/1.12);
+  const [x,y,t]=p,k=Math.floor(x/gap)+64*Math.floor(y/gap);
   for(let dy=-64;dy<=64;dy+=64)for(let dx=-1;dx<=1;dx++){
    const bucket=grid.get(k+dy+dx);
    if(!bucket)continue;
    for(const [a,b,s] of bucket){
     if(t-s<1.6||total-(t-s)<1.6)continue;
     const d2=(a-x)**2+(b-y)**2;
-    if(d2>=1.12**2)continue;
+    if(d2>=gap**2)continue;
     if(d2<.04**2)cross=true;
     const l=upper?t:s,r=upper?s:t;
     lo=Math.min(l,lo);hi=Math.max(l,hi);
@@ -66,7 +75,7 @@ function clearance(path,total,upper){
   grid.get(k).push(p);
  }
  if(lo===Infinity)return [];
- requireValue(cross,'Полотна сближаются. Оставь между осями не меньше 112 см.');
+ requireValue(cross,'Полотна сближаются. Оставь между осями не меньше '+Math.round(gap*1000)+' мм.');
  const run=3.2;
  requireValue(hi-lo<6&&otherHi-otherLo<6&&lo>run&&hi+run<total&&(hi+run<otherLo||otherHi<lo-run),
   'Нужен один мост и по 320 см на оба склона. Попробуй поменять верхнюю ветвь.');
@@ -86,13 +95,14 @@ export function design(data){
   requireValue(d>.2&&cuts[i]+cuts[j]<=d+1e-7,'Точки '+(i+1)+' и '+(j+1)+' слишком близко. Уменьши радиус или раздвинь их.');
  });
  const a=p[0][0]+cuts[0],b=p[1][0]-cuts[1];
- requireValue(b-a>=4.2,'Для восьми пилотов оставь 420 см прямой между дугами точек 1 и 2.');
+ const deck=section(plan),staging=deck.lanes*51+12;
+ requireValue(b-a>=staging/100,'Для постов пилотов оставь '+staging+' см прямой между дугами точек 1 и 2.');
  const x=a+(b-a)*plan.start/100;
  const points=[[x,0],...p.slice(1),p[0]];
  const path=rounded(points);
  const total=path.reduce((sum,v,i)=>sum+length(v,path[(i+1)%path.length]),0);
  requireValue(total>=14&&total<=70,'Допустимая длина от 14 до 70 метров.');
- const spans=clearance(path,total,plan.upper);
+ const spans=clearance(path,total,plan.upper,2*deck.halfDeck+.04);
  const pilot=(a+b)/2;
  if(spans.length){
   const [s,,,end]=spans[0];

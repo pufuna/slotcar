@@ -1,11 +1,11 @@
 import {wheelKit} from './wheel-kit.js';
 import {guideArm} from './drive.js';
-// Thin strips in road UV space. The transverse pitch is 3.75 mm. Each
+// Thin strips in road UV space. Each lane spans 32 bins. Each
 // longitudinal bin represents one section of the ribbon, not a world point:
 // an overpass and the lane directly below it cannot share rubber.
 import {slipAngle} from './motion.js';
 export const rows=512,columns=32,maxBonus=.04;
-const pitch=.12/columns;
+
 const wrap=row=>(row%rows+rows)%rows;
 export const setback={es24:.051,prod24:.051,es32:.04131,prod32:.03825,f132:.044};
 
@@ -61,7 +61,7 @@ export class TyreContact{
   this.setback=setback[car.id];
  }
  sample(s,slide,drift,curvature){
-  const t=this.track,slip=slipAngle(slide,drift);
+  const t=this.track,pitch=(t.pitch??.12)/columns,slip=slipAngle(slide,drift);
   const reach=guideArm(this.car.id)+this.setback;
   const shift=-t.direction*(reach*Math.sin(slip)+curvature*this.setback**2*.5);
   this.axle=s-this.setback+reach*(1-Math.cos(slip));

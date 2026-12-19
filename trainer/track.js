@@ -1,14 +1,18 @@
 // Coordinates traced from the Ufa SYuT passport, using the start arrow for direction.
 // Drawing reference: https://slotracing.ru/wp-content/uploads/2024/05/pasport_trassi_ufa_bakalinskaia_64.jpg
 // X increases to the right, Z towards the pilots. Distances after scaling in metres.
-export const colors=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
+import {section,stripeColor} from './lanes.js';
+export {colors} from './lanes.js';
 // Keep geometry, records, station indices and tyre tracks tied to the slot.
 // The main straight faces the pilots (+Z), regardless of race direction.
 // Lane 1 (red) is always the closest. The index reversal is its own inverse.
-const fromPilots=(i,id)=>circuit(id).pilotStraight.nz>0?7-i:i;
+const fromPilots=(i,id)=>{
+ const c=circuit(id);
+ return c.pilotStraight.nz>0?c.lanes-1-i:i;
+};
 export const laneNumber=(index,id)=>fromPilots(index,id)+1;
 export const laneIndex=(number,id)=>fromPilots(number-1,id);
-export const laneColor=(index,id)=>colors[fromPilots(index,id)];
+export const laneColor=(index,id)=>stripeColor(laneNumber(index,id),circuit(id).lanes);
 export const count=2400;
 const center=[];
 let pen=[424,371];
@@ -131,9 +135,13 @@ export function circuit(id='ufa'){
   const gate=plane.reduce((best,p,i)=>distanceToGate(p)<distanceToGate(plane[best])?i:best,0);
   road.push(...road.splice(0,gate));
  }
- const extent=k=>Math.max(...road.map(p=>Math.abs(p[k])))+.54;
+ const deck=section(venue.plan);
+ const extent=k=>Math.max(...road.map(p=>Math.abs(p[k])))+deck.halfDeck;
  const stationX=venue.points?(venue.stationX-cx)*scale:0;
- const course={...venue,stationX,pilotStraight,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?pilotStraight.z+.635:2.745};
+ const course={...venue,...deck,stationX,pilotStraight,road,halfWidth:extent('x'),halfDepth:extent('z'),station:venue.points?pilotStraight.z+deck.halfDeck+.095:2.745};
+ // Cumulative distances along each actual groove at the road vertices.
+ // The mesh, distance marks and LapTimer must agree even in a hairpin.
+ course.distances=Array.from({length:deck.lanes},(_,index)=>lengths(slotPath(index,course)));
  built.set(id,course);
  return course;
 }
@@ -142,9 +150,13 @@ export function edge(i,off,h=0,path=road){
  const p=path[(i+count)%count];
  return [p.x+off*p.nx,p.y+h,p.z+off*p.nz];
 }
+function slotPath(index,course){
+ return course.road.map((_,i)=>edge(i,(index-course.mid)*course.pitch,0,course.road));
+}
 export function lane(index,course=circuit()){
- const path=course.road.map((_,i)=>edge(i,(index-3.5)*.12,0,course.road));
- const d=lengths(path),length=d.at(-1);
+ if(!Number.isInteger(index)||index<0||index>=course.lanes)throw RangeError('Нет такой дорожки');
+ const path=slotPath(index,course);
+ const d=course.distances[index],length=d.at(-1);
  const source=new Float64Array(count+1),pts=sample(path,d,count,source);
  source[count]=1;
  // Reverse travel independently of lane colours, stations and light maps.
@@ -175,7 +187,7 @@ export function lane(index,course=circuit()){
   const f=(u-d[j])/(d[j+1]-d[j]),a=path[j],b=path[(j+1)%count];
   return a.map((v,i)=>v+f*(b[i]-v));
  }
- return {length,at,pose,direction,roadUV,groove};
+ return {length,at,pose,direction,roadUV,groove,pitch:course.pitch};
 }
 
 // Custom tracks use the same lane mesh, collision boundaries and timing as

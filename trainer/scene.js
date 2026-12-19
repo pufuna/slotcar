@@ -39,6 +39,7 @@ import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {hallScale} from './hall-plan.js';
 import {guided,unseated,response} from './motion.js';
+import {lanesText,paletteIndex} from './lanes.js';
 import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
@@ -103,7 +104,7 @@ function selectCourse(id){
  course=circuit(id);if(!course.guest)localStorage.course=id;
  room=buildHall();
  renderer.shadowMap.needsUpdate=true;
- mode(viewMode);reset(laneIndex(selected,id));
+ mode(viewMode);reset(laneIndex(Math.min(selected,course.lanes),id));
 }
 function schemeFor(id){
  return liveryFor(id,localStorage.getItem('paint-'+id));
@@ -399,18 +400,19 @@ function loadRecords(){
  record=boardRecords[game.index];
 }
 function reset(index=game.index,session){
+ if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
  pits.park();
  acc=0;
  document.body.classList.remove('driving');
  text('venueName',course.city+' · '+course.name);
- text('venueDetails',(course.plan?'8 дорожек · ':course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
+ text('venueDetails',(course.plan?lanesText(course.lanes)+' · ':course.points?'Эскиз · ':'')+String(course.length).replace('.',',')+' м');
  document.title='Slotcar Training · '+course.city;
  for(const el of $('venueOptions').children)el.setAttribute('aria-pressed',el.dataset.id===course.id);
  const {number,color}=laneMark(index);
  car.setLane(number,color);
  $('badge').style.setProperty('--lane',color);
- $('badge').style.color=[2,4,6].includes(number)?'#151922':'#fff';
+ $('badge').style.color=[1,3,5].includes(paletteIndex(number,course.lanes))?'#151922':'#fff';
  loadStages(number);
  text('badge',number);text('modelName',model.name);
  text('last','—');running=paused=mouse=key=false;staged.clear();snap=true;
@@ -419,11 +421,12 @@ function reset(index=game.index,session){
  $('laneButton').style.setProperty('--lane',color);
  $('laneButton').querySelector('span').textContent='Дорожка '+number;
  const ordered=[];
- laneButtons.forEach((b,i)=>{
+ laneButtons.slice(0,course.lanes).forEach((b,i)=>{
   const n=laneNumber(i,course.id);
   ordered[n-1]=b;
   b.style.setProperty('--lane',laneColor(i,course.id));
-  b.lastChild.textContent=String(n);
+  b.querySelector('span').textContent=String(n);
+  b.querySelector('small').textContent=course.distances[i].at(-1).toFixed(2).replace('.',',')+' м';
   b.setAttribute('aria-pressed',index===i);
  });
  $('options').replaceChildren(...ordered);
@@ -552,14 +555,14 @@ function storeCup(){
  return cup.config.career?career.checkpoint(cup,roads):saveCup(cup,roads);
 }
 function checkpoint(){
- if(botRace.results&&(botRace.qual||botRace.round===7)&&!cup.done)
+ if(botRace.results&&(botRace.qual||botRace.round===course.lanes-1)&&!cup.done)
   roads=cup.groups.map(freshLanes);
  saved=storeCup();
 }
 function cupSetup(){
  cupMenu(cup?botRace:null,{
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
-  profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
+  lanes:course.lanes,profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
   start:previous=>{
    trainingLane=game.index;
@@ -656,8 +659,8 @@ function startBots(){
  rubber.courses.delete('bots');rubber.select('bots');reset();record=0;
  const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  const lanes=[game.index],levels=[];
- for(let j=0;j<+$('botCount').value;j++){
-  const i=nextLane(lanes);lanes.push(i);
+ for(let j=0;j<Math.min(course.lanes-1,+$('botCount').value);j++){
+  const i=nextLane(lanes,course.lanes);lanes.push(i);
   const {profile,level}=gridPilot(model,j,course,i);levels.push(level);
   const rival=new Session(i,profile,course,rubber.lanes[i]);
   const body=buildModel(profile.id,finishId(paints[j],profile.shell),false,profile.tyres,true,profile.setup,laneMark(i));
@@ -706,11 +709,11 @@ function change(){
  if(botRace&&paused)botSetup();
 }
 function showSurface(){
- rubber.lanes.forEach((lane,i)=>{
+ rubber.lanes.slice(0,course.lanes).forEach((lane,i)=>{
   const percent=Math.round(lane.coverage()*100);
   const el=laneButtons[i],number=laneNumber(i,course.id);
   el.style.setProperty('--coat',percent+'%');
-  el.title='Дорожка '+number+' · Накат '+percent+'%';
+  el.title='Дорожка '+number+' · '+el.querySelector('small').textContent+' · Накат '+percent+'%';
   el.setAttribute('aria-label',el.title);
   if(i===game.index){
    text('coatValue',percent+'%');
@@ -800,7 +803,7 @@ function panel(which){
 trackBuilder(()=>course,selectCourse,panel);
 const laneButtons=colors.map((_,i)=>{
  const b=document.createElement('button');
- b.innerHTML='<i></i>'+(i+1);
+ b.innerHTML='<i></i><span></span><small></small>';
  b.onclick=()=>{if(i!==game.index)reset(i);$('modal').close()};
  return b;
 });
@@ -980,7 +983,7 @@ function render(delta,now){
  updateTiming(now);
  function place(mesh,race,preview=false){
   const view=preview?race:playback(race,acc/dt);
-  const distance=preview?previewTravel-.24:view.s;
+  const distance=preview?previewTravel:view.s;
   const pose=race.track.pose(distance),loose=!preview&&view.loose;
   const body=loose?unseated(loose,race.car):
    guided(pose,preview?0:view.slide,race.car,preview?0:view.drift,race.track,distance,preview?0:view.overload);
@@ -1045,7 +1048,7 @@ function render(delta,now){
   // 210 mm deck spacing, 93 mm fascia and a margin for the near plane.
   const ceiling=T.MathUtils.lerp(Math.asin(Math.min(.5,.086/dist)),1.56,
    T.MathUtils.smoothstep(overhead,.61+dist,1.19+dist));
-  const outer=game.index===0||game.index===7;
+  const outer=game.index===0||game.index===course.lanes-1;
   const minPitch=driveView?.29:outer&&Math.abs(Math.sin(angle))>.28?.22:.055;
   const elevation=Math.min(ceiling,Math.max(pitch,minPitch));
   camera.position.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(dist).add(aim);
@@ -1053,7 +1056,7 @@ function render(delta,now){
   mobileView(camera,aim,viewMode,game.track,distance,body,model.scale,!!view.loose,prefs);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
-  camera.position.set(course.stationX+(game.index-3.5)*.51,prefs.eyeHeight/100,course.station+.485);
+  camera.position.set(course.stationX+(game.index-course.mid)*.51,prefs.eyeHeight/100,course.station+.485);
   const ahead=view.loose?[body.x,body.y,body.z]:game.track.at(distance+Math.min(.85,view.v*.055)*prefs.anticipate/100);
   camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,zoom,delta*prefs.followRate/100,snap);
  }else{
@@ -1159,8 +1162,11 @@ function frame(now){
   requestAnimationFrame(frame);return;
  }
  hud(gas);
- if(preview){
-  $('previewPosition').value=1000*(previewTravel%game.track.length)/game.track.length;
+ if(inspect){
+  const pos=$('previewPosition'),lap=game.track.length;
+  if(preview)pos.value=1000*(previewTravel%lap)/lap;
+  const metres=preview?previewTravel%lap:lap*pos.valueAsNumber/1000;
+  text('previewScale',String(pos.valueAsNumber/10).replace('.',',')+'/100 · '+metres.toFixed(2).replace('.',',')+' м');
  }
  const showFPS=$('fpsToggle').checked&&(running||preview);
  $('fps').hidden=!showFPS;

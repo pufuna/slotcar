@@ -1,6 +1,7 @@
-import {design,template,templates,readLayout} from './layout.js';
+import {section,lanesText,stripeColor} from './lanes.js';
+import {design,template,templates,readLayout,minRadius} from './layout.js';
 import {saveTrack,removeTrack} from './library.js';
-import {colors,venues,circuit} from './track.js';
+import {venues,circuit} from './track.js';
 import {rounded} from './venues.js';
 
 const $=id=>document.getElementById(id);
@@ -23,6 +24,7 @@ export function trackBuilder(current,activate,panel){
   for(let i=0;i<=800;i+=100)line([[-1100,-i],[1100,-i]],1.5,'#243444');
   const pts=plan.nodes.map(([a,b])=>[a,-b]);
   if(v){
+   const {lanes,mid,pitch,halfDeck}=section(plan),width=halfDeck*200;
    const path=rounded(v.points);
    const coords=[];
    path.forEach(([px,py],i)=>{
@@ -31,16 +33,16 @@ export function trackBuilder(current,activate,panel){
     for(let j=0;j<n;j++)coords.push([(px+j*(bx-px)/n)*100,(py+j*(by-py)/n)*100]);
    });
    function deck(seq,closed){
-    line(seq,112,'#607785',closed);line(seq,106,'#2e404e',closed);
+    line(seq,width+3,'#607785',closed);line(seq,width-3,'#2e404e',closed);
     const normals=seq.map((p,i)=>{
      const a=seq[i-1]??(closed?seq.at(-1):p),b=seq[i+1]??(closed?seq[0]:p);
      const d=Math.hypot(b[1]-a[1],b[0]-a[0])||1;
      return [(a[1]-b[1])/d,(b[0]-a[0])/d];
     });
-    colors.forEach((color,k)=>{
-     const offset=(3.5-k)*12;
+    for(let k=0;k<lanes;k++){
+     const offset=(mid-k)*pitch*100,color=stripeColor(k+1,lanes);
      line(seq.map(([x,y],i)=>[x+normals[i][0]*offset,y+normals[i][1]*offset]),4.3,color,closed);
-    });
+    }
    }
    deck(coords,true);
    if(v.spans.length){
@@ -50,14 +52,14 @@ export function trackBuilder(current,activate,panel){
      if(i)dist+=Math.hypot(x-coords[i-1][0],y-coords[i-1][1])/100;
      return dist>=a-.32&&dist<=b+.32;
     });
-    line(top,129,'#091117aa');deck(top,false);
+    line(top,width+19,'#091117aa');deck(top,false);
    }
    const gate=coords[0][0],d=plan.reverse?-1:1;
-   line([[gate,-54],[gate,54]],6,'white');
+   line([[gate,-width/2],[gate,width/2]],6,'white');
    line([[gate+d*23,-17],[gate+d*45,0],[gate+d*23,17]],7,'white');
-   for(let i=0;i<8;i++){
-    c.fillStyle=colors[7-i];
-    c.fillRect(v.stationX*100+(i-4)*51,65,48,13);
+   for(let i=0;i<lanes;i++){
+    c.fillStyle=stripeColor(lanes-i,lanes);
+    c.fillRect(v.stationX*100+(i-lanes/2)*51,width/2+8,48,13);
    }
   }
   if(!v){c.setLineDash([10,8]);line(pts,2,'#ff7765',true);c.setLineDash([])}
@@ -71,17 +73,22 @@ export function trackBuilder(current,activate,panel){
  }
  function fit(){
   canvas.height=Math.round(canvas.width*canvas.clientHeight/canvas.clientWidth);
-  const scale=Math.min(canvas.width/2190,canvas.height/995);
-  view={scale,x:canvas.width/2,y:canvas.height-97*scale};
+  const scale=Math.min(canvas.width/2190,canvas.height/1020);
+  view={scale,x:canvas.width/2,y:canvas.height-112*scale};
  }
  function status(msg,bad=false){
   $('layoutStatus').textContent=msg;$('layoutStatus').classList.toggle('invalid',bad);
  }
  function refresh(){
   let v;
+  $('layoutR').min=minRadius(plan);
   try{
    v=design(plan);
-   status(metres(v.length)+'　·　8 дорожек　·　Шаг 12 см　·　'+(v.spans.length?'Мост 23,5 см':'Без моста'));
+   const deck=section(plan);
+   const inner=Math.min(...plan.nodes.map(p=>p[2]))*10-Math.round(deck.mid*deck.pitch*1000);
+   status([metres(v.length),lanesText(deck.lanes),'Полотно '+Math.round(deck.halfDeck*2000)+' мм',
+    'Внутренний радиус от '+inner+' мм',v.spans.length?'Мост 23,5 см':'Без моста',
+    plan.version===1?'Схема 1':''].filter(Boolean).join('　·　'));
   }catch(e){status(e.message,true)}
   $('layoutSave').disabled=$('layoutExport').disabled=!v;
   $('layoutUndo').disabled=!history.length;
@@ -94,6 +101,8 @@ export function trackBuilder(current,activate,panel){
  }
  function sync(){
   $('layoutName').value=plan.name;
+  $('layoutLanes').value=plan.lanes??8;
+  $('layoutSpacing').value=plan.spacing??120;
   $('layoutGate').value=plan.start;
   $('layoutDir').value=+plan.reverse;
   $('layoutUpper').value=plan.upper;
@@ -111,7 +120,15 @@ export function trackBuilder(current,activate,panel){
  }
  new ResizeObserver(()=>{if(canvas.clientWidth&&plan){fit();refresh()}}).observe(canvas);
  $('layoutPreset').append(new Option('Шаблоны…',''),...templates.map(([name],i)=>new Option(name,i)));
- $('layoutPreset').onchange=e=>{if(e.target.value!==''){mark();reset(template(+e.target.value))}};
+ $('layoutPreset').onchange=e=>{if(e.target.value!==''){mark();reset(template(+e.target.value,plan.lanes,plan.spacing))}};
+ function changeSection(){
+  mark();
+  plan.version=2;plan.lanes=+$('layoutLanes').value;
+  plan.spacing=limit(Math.round(+$('layoutSpacing').value),104,130);
+  $('layoutSpacing').value=plan.spacing;
+  refresh();
+ }
+ $('layoutLanes').onchange=$('layoutSpacing').onchange=changeSection;
  $('layoutPoint').onchange=e=>{idx=+e.target.value;refresh()};
  $('layoutName').oninput=e=>{plan.name=e.target.value.trim();refresh()};
  $('layoutGate').onchange=e=>{mark();plan.start=+e.target.value;refresh()};
@@ -189,7 +206,7 @@ export function trackBuilder(current,activate,panel){
    b.querySelector('svg').setAttribute('viewBox',[-w,-h,2*w,2*h].join(' '));
    b.querySelector('polygon').setAttribute('points',pts);
    b.querySelector('b').textContent=item.city+' · '+item.name;
-   b.querySelector('small').textContent=item.address+' · '+metres(item.length);
+   b.querySelector('small').textContent=item.address+' · '+metres(item.length)+(item.plan?' · '+lanesText(course.lanes):'');
    b.querySelector('em').textContent=item.plan?'Своя':item.points?'Эскиз':'Паспорт';
    b.onclick=()=>{activate(item.id);$('modal').close()};
    list.append(b);

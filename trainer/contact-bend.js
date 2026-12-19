@@ -20,7 +20,7 @@ function peak(course,lane,track,sign){
 }
 
 export function bendObstacle(course,lane,car,sign,angle,speed){
- const a=new Session(lane,car,course),b=new Session(lane===7?6:lane+1,car,course);
+ const a=new Session(lane,car,course),b=new Session(lane===course.lanes-1?lane-1:lane+1,car,course);
  const at=peak(course,lane,a.track,sign);
  const frame=guided(a.track.pose(at),0,car,0,a.track,at);
  const section=Math.floor(a.track.roadUV(at)*course.road.length);

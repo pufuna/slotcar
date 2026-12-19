@@ -1789,7 +1789,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-33-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-34-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1809,7 +1809,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-33',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-34',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2663,7 +2663,7 @@ function layoutStorage(){
 }
 test('Editor rejects impossible radii, short staging, hidden instructions and corrupt coordinates',()=>{
  const p=template();
- for(const bad of [{version:2},{name:'<b>Неверно</b>'},{name:'\u202e'},{nodes:null},
+ for(const bad of [{version:3},{name:'<b>Неверно</b>'},{name:'\u202e'},{nodes:null},
   {nodes:p.nodes.slice(0,3)},{start:97},{reverse:0},{upper:2},{nodes:Array(29).fill([0,0,70])}]){
   assert.throws(()=>design({...p,...bad}));
  }
@@ -3620,7 +3620,7 @@ test('The guide cannot clear a blocked slot at a tight apex just because the imp
  }
 });
 
-test('SC33 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC34 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3881,7 +3881,7 @@ test('OBJ import discards materials, handles relative index quads and checks inv
  assert.throws(()=>encodeMould('prod24',[1]));
 });
 
-test('SC33 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
+test('SC34 shares eight full paint jobs and custom forms within one lobby packet, reconstructing the profile',()=>{
  const art=raceDesign();
  art.layers=art.layers.filter(l=>l.type===brush);
  art.layers[0].points=Array(986).fill(0);
@@ -4003,7 +4003,7 @@ test('The wing inspection uses the actual pitch on fresh tyres, including the F1
   }
  }finally{delete globalThis.document}
 });
-test('SC33 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
+test('SC34 reproduces aerodynamic trim, not client forces. Paint colour is neutral and the bounded shell travels with the model',()=>{
  for(const {id} of classes){
   const code=sampleMould(id),opts={model:id,format:'club',limit:'any'};
   const shapes=[0,1,2,code].map(shape=>{
@@ -4043,7 +4043,7 @@ test('The F1 plan view preserves a millimetre between the flag and the grid at e
   assert.ok(Math.abs(new Vector3(.001,0,0).project(camera).y+c.y)<1e-10);
  }
 });
-test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC33',()=>{
+test('ZHB is fixed to Mack in the workshop, in same-motor fields and on both sides of SC34',()=>{
  const id='f132',open=tunedProfile(id),room={model:id,format:'ru',limit:'dc'};
  const closed=tunedProfile(id,null,{...open.setup,frame:'mack',airGap:.15,timing:24,motor:'rpm'});
  const full=catalogue(id,closed.setup);
@@ -4120,4 +4120,156 @@ test('The inspection label handles bare stock network cars and player builds',()
   const car=tunedProfile(profile.id);
   assert.ok(frameLabel(car).includes(car.kit.name));
  }
+});
+import {distanceTable} from './light.js';
+import {sequence,section} from './lanes.js';
+import {minRadius} from './layout.js';
+test('Club plans preserve version 1 records and validate real widths, radii and pilot station lengths',()=>{
+ const oldKeys=['local-y8w4qs-u2lnrg','local-1nfoybe-xffom6','local-14tpiwu-eqtlgk','local-y46hfy-8o3csw'];
+ for(let i=0;i<templates.length;i++){
+  const {lanes,spacing,...p}=template(i);
+  const old=design({...p,version:1});
+  assert.equal(old.id,oldKeys[i]);assert.equal(section(old.plan).halfDeck,.54);
+  assert.notEqual(old.id,design(template(i)).id);
+ }
+ const club=template(0,4,104);
+ for(const patch of [{lanes:3},{lanes:9},{lanes:'5'},{lanes:5.5},{spacing:103},{spacing:131},{spacing:104.5},{version:1}]){
+  assert.throws(()=>design({...club,...patch}));
+ }
+ const compact=template(2,4,110);
+ compact.nodes=[[-200,0,85],[200,0,85],[200,450,85],[-200,450,85]];
+ assert.ok(design(compact));
+ assert.throws(()=>design({...compact,lanes:5}),/пилотов/);
+ for(let n=4;n<=8;n++)for(const p of [104,113,120,130]){
+  const plan=template(2,n,p),r=minRadius(plan);
+  assert.ok(r*10-(n-1)*p/2>=250&&r*10-(n-1)*p/2<260);
+  plan.nodes[1][2]=r;assert.ok(design(plan));
+  plan.nodes[1][2]--;assert.throws(()=>design(plan),/радиус/);
+ }
+});
+
+test('Club plans keep red nearest and black furthest. Grooves, timing, mesh, ruler and transfers use the same lane count',()=>{
+ for(let n=4;n<=8;n++)for(const reverse of [false,true]){
+  const storage=layoutStorage(),{id}=saveTrack({...template(1,n,reverse?104:130),reverse},storage);
+  try{
+   const c=circuit(id),table=distanceTable(c),paths=[];
+   assert.equal(c.lanes,n);
+   assert.ok(Math.abs(c.rail-c.mid*c.pitch-.15)<1e-10);
+   assert.equal(c.distances.length,n);
+   const deck=groovedDeck(c.road,new MeshBasicMaterial({side:DoubleSide}),c);
+   assert.equal(deck.children[0].geometry.attributes.position.count,(n+1)*2*(count+1));
+   assert.throws(()=>lane(n,c));
+   for(let i=0;i<n;i++){
+    const path=lane(i,c),point=path.groove(0);
+    assert.equal(laneNumber(i,id),n-i);
+    assert.equal(laneIndex(n-i,id),i);
+    if(i)assert.ok(Math.abs(point[2]-paths.at(-1)[2]-c.pitch)<1e-6);
+    paths.push(point);
+    const ray=new Raycaster(new Vector3(point[0],point[1]+.01,point[2]),new Vector3(0,-1,0));
+    const hit=ray.intersectObject(deck,true)[0];
+    assert.equal(hit.object.name,'slot-lining');
+    assert.ok(Math.abs(hit.distance-.019)<.00001);
+    for(let mark=1;mark<100;mark++){
+     const target=mark*path.length/100;
+     const u=path.roadUV(target)*count,j=Math.floor(u),k=2*((count+1)*i+j);
+     const metres=table[k]+(u-j)*(table[k+2]-table[k]);
+     assert.ok(Math.abs(metres-target)<.003,'Hundredth error '+Math.abs(metres-target));
+     assert.ok(Math.abs(table[k+1]-path.length)<.00001);
+    }
+   }
+   const rows=boardRows(id,new Session(n-1,classes[0],c),[],[],false);
+   assert.equal(rows.length,n);assert.ok(rows[0].local);
+   assert.equal(rows[0].color,colors[0]);assert.equal(rows.at(-1).color,colors[7]);
+   assert.equal(new Set(rows.map(r=>r.color)).size,n);
+   const lanes=[0];while(lanes.length<n)lanes.push(nextLane(lanes,n));
+   const opts={course:id,model:'es24',laps:5,lanes};
+   assert.equal(nextLane(lanes,n),undefined);
+   assert.ok(validHeat(opts));assert.ok(!validHeat({...opts,lanes:[n,0]}));
+   const payload={...opts,layout:shareLayout(id)};
+   forgetLayout(id);assert.equal(receiveLayout(payload),id);
+   assert.deepEqual(circuit(id).distances,c.distances);
+   assert.throws(()=>receiveLayout({...payload,layout:{...payload.layout,lanes:n===4?5:4}}));
+   forgetLayout(id);loadTracks(storage);assert.equal(circuit(id).lanes,n);
+  }finally{forgetLayout(id)}
+ }
+});
+
+test('A turning ES-24 wedged against the rail cannot be phased through by a slow bot. The same graze toward the centre is passable',()=>{
+ const {id}=saveTrack({...template(3,4,104),reverse:false},layoutStorage());
+ try{
+  const c=circuit(id),car=tunedProfile('es24',null,{frame:'horky',wing:'high'});
+  for(const side of [1,-1])for(const swap of [true,false]){
+   const a=new Session(3,car,c),b=new Session(2,car,c);
+   a.v=3;b.deslot();b.tick(0);
+   const p=guided(a.track.pose(0),0,car,0,a.track,0),[l,w]=footprint[car.id];
+   Object.assign(b.loose,{x:p.x+.22*car.scale,z:p.z+side*1.83*w,yaw:0,y:p.y});
+   const pair=swap?[a,b]:[b,a],queue=new Contacts();
+   for(let i=0;i<90;i++){
+    a.tick(.22);b.tick(0);queue.resolve(pair);
+    const q=a.loose??guided(a.track.pose(a.s),a.slide,car,a.drift,a.track,a.s,a.overload);
+    const r=b.loose;
+    const projected=(body,t)=>l*Math.abs(Math.cos(body.yaw-t))+w*Math.abs(Math.sin(body.yaw-t));
+    const overlap=Math.min(...[q.yaw,r.yaw,q.yaw+Math.PI/2,r.yaw+Math.PI/2].map(t=>
+     projected(q,t)+projected(r,t)-Math.abs((q.x-r.x)*Math.cos(t)+(q.z-r.z)*Math.sin(t))));
+    assert.ok(overlap<.0005,'Residual penetration in m '+overlap);
+   }
+   assert.ok(a.impacts>0);
+   if(side>0)assert.equal(a.offs,1);
+   else assert.ok(!a.offs&&a.s>.24);
+  }
+ }finally{forgetLayout(id)}
+});
+
+test('Club finals, Russian semi-finals and Production groups rotate every pilot once per actual slot, even on odd grids',()=>{
+ for(let n=4;n<=8;n++){
+  const {id}=saveTrack(template(0,n,110),layoutStorage());
+  try{
+   const course=circuit(id);
+   assert.throws(()=>createSeries({course:id,count:n+1,lane:1}));
+   assert.throws(()=>createSeries({course:id,count:n,lane:n+1}));
+   for(const [russian,model] of [[false,'es32'],[true,'es24'],[true,'prod24']])for(const count of [n,2*n]){
+    let series=createSeries({course:id,model,russian,level:1,count,lane:n,duration:1,qual:1});
+    const banks=[freshLanes(),freshLanes()];
+    const profile=tunedProfile(model);
+    const semi=count>n&&(!russian||model==='es24');
+    for(let i=0;!series.done;i++){
+     assert.ok(i<=2*n);
+     const race=new TimedHeat(series,course,profile,banks,cleanRun);
+     for(const grid of race.grids){
+      const ids=grid.map(s=>s.index);
+      assert.equal(new Set(ids).size,race.qual?1:n);
+      assert.ok(ids.every(k=>k>=0&&k<n));
+     }
+     for(const s of race.sessions)if(s){
+      s.started=true;s.clock=4;s.laps.push({time:3+s.pilotId*.01,offs:0});
+      s.s=s.track.length*(.85-.03*s.pilotId);
+     }
+     race.complete();
+     const free=freeLanes(series);
+     if(free.length)assert.ok(pickLane(series,free.at(-1)));
+     series=JSON.parse(JSON.stringify(series));
+    }
+    const order=sequence(n);
+    for(const p of series.pilots){
+     assert.equal(p.history[0].lane,n);
+     const finalist=!semi||!russian||p.id<n;
+     assert.equal(p.history.length,1+n*(Number(semi)+Number(finalist)));
+     for(let j=1;j<p.history.length;j+=n){
+      const step=p.history.slice(j,j+n).map(h=>h.lane);
+      const start=order.indexOf(step[0]);
+      assert.deepEqual(step,[...order,...order].slice(start,start+n));
+     }
+    }
+    const rows=protocol(series).split('\r\n');
+    assert.equal(rows.length,1+series.pilots.reduce((sum,p)=>sum+p.history.length,0));
+    if(!russian&&semi)assert.deepEqual(series.groups[0],Array.from({length:n},(_,i)=>i));
+   }
+  }finally{forgetLayout(id)}
+ }
+});
+
+test('Russian stint timer allows each whole minute from one to twenty and restores the default on invalid data',()=>{
+ const heat=duration=>createSeries({course:'ufa',russian:true,duration,lane:1,count:8}).config.duration;
+ for(let i=1;i<=20;i++)assert.equal(heat(60*i),60*i);
+ for(const invalid of [-60,0,15,61,1260,NaN])assert.equal(heat(invalid),60);
 });

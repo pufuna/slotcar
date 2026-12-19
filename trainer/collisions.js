@@ -108,8 +108,9 @@ function separate(a,b,nx,nz,h){
   return;
  }
  const step=(h+.00008)/(wa+wb);
- if(wa)displace(a.s,-nx*wa*step,-nz*wa*step);
- if(wb)displace(b.s,nx*wb*step,nz*wb*step);
+ const railA=wa&&displace(a.s,-nx*wa*step,-nz*wa*step);
+ const railB=wb&&displace(b.s,nx*wb*step,nz*wb*step);
+ return railA||railB;
 }
 export class Contacts{
  constructor(){this.touching=new Set()}
@@ -151,8 +152,21 @@ export class Contacts{
      if(stopA)a.s.deslot();
      if(stopB)b.s.deslot();
     }
-    separate(a,b,nx,nz,depth);
+    const constrained=separate(a,b,nx,nz,depth);
     bodies[i]=envelope(a.s);bodies[k]=envelope(b.s);moved=true;
+    // A loose shell can rotate into the rail while being pushed. If
+    // the rail rejected the correction and the bodies still intersect,
+    // a seated guide has no lateral escape. Release it and let the next
+    // pass move both cars. Do not book a second impact for this jam.
+    if(constrained&&pass<7&&!!a.s.loose!==!!b.s.loose){
+     const x=bodies[i],y=bodies[k];
+     if(x&&y&&contact(x,y,false)?.depth>.00025){
+      const stuck=a.s.loose?k:i;
+      const s=bodies[stuck].s;
+      s.deslot();bodies[stuck]=envelope(s);
+      this.touching.add(id);
+     }
+    }
    }
    if(!moved)return;
   }

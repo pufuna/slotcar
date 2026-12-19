@@ -1,16 +1,18 @@
 // Same 240 Hz model on each machine. Only batches of driver inputs are sent.
 // Live heats process complete ticks through HeatQueue.
 import {classes} from './classes.js';
+import {slots,centreOut} from './lanes.js';
 import {venues} from './track.js';
 export const lengths=[0,5,10,20];
 export function validHeat(o){
- return o&&venues.some(v=>v.id===o.course)&&classes.some(c=>c.id===o.model)
+ const venue=venues.find(v=>v.id===o?.course),n=slots(venue);
+ return !!venue&&classes.some(c=>c.id===o.model)
   &&(o.model==='prod32'?['black','colour'].includes(o.tyres):o.tyres===undefined)
-  &&lengths.includes(o.laps)&&Array.isArray(o.lanes)&&o.lanes.length>=2&&o.lanes.length<=8
-  &&new Set(o.lanes).size===o.lanes.length&&o.lanes.every(i=>Number.isInteger(i)&&i>=0&&i<8);
+  &&lengths.includes(o.laps)&&Array.isArray(o.lanes)&&o.lanes.length>=2&&o.lanes.length<=n
+  &&new Set(o.lanes).size===o.lanes.length&&o.lanes.every(i=>Number.isInteger(i)&&i>=0&&i<n);
 }
-export function nextLane(used){
- return [4,3,5,2,6,1,7,0].find(i=>!used.includes(i));
+export function nextLane(used,n=8){
+ return centreOut(n).map(k=>n-k).find(i=>!used.includes(i));
 }
 export function validInput(data){
  if(!Array.isArray(data)||data.length!==4||!data.every(Number.isFinite))return false;

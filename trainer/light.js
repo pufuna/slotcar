@@ -1,3 +1,4 @@
+import {count} from './track.js';
 import {apron,roomSide} from './hall-plan.js';
 import {contactUniforms,contactShader} from './contact.js';
 import {reflection} from './reflection.js';
@@ -72,7 +73,7 @@ function tableShadow(course,name,sx,sz){
  ctx.fillStyle='white';ctx.fillRect(0,0,1024,512);
  const floor=name==='floor';
  ctx.setTransform(1024/(18*sx),0,0,512/(14*sz),512,256);
- ctx.lineWidth=1.09;ctx.lineJoin='round';ctx.lineCap='round';
+ ctx.lineWidth=course.halfDeck*2+.01;ctx.lineJoin='round';ctx.lineCap='round';
  ctx.beginPath();
  let drawing=false;
  for(const p of course.road){
@@ -88,6 +89,32 @@ function tableShadow(course,name,sx,sz){
 export function setHallLight(course,sx,sz){
  hallScale.value.set(sx,sz);roomFacing.value=roomSide(course);
  glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
+}
+// §5.1.3. Physical hundredths on each lane, including the bridge ramps.
+// One texel per road vertex. Linear interpolation along the actual mesh
+// avoids stretching a centreline ruler over lanes of different lengths.
+export function distanceTable(course){
+ const data=new Float32Array(course.lanes*(count+1)*2);
+ course.distances.forEach((d,lane)=>{
+  const length=d[count];
+  for(let i=0;i<=count;i++){
+   const k=2*(lane*(count+1)+i);
+   data[k]=course.reverse?length-d[i]:d[i];data[k+1]=length;
+  }
+ });
+ return data;
+}
+function roadScale(material,course){
+ const stations=new T.DataTexture(distanceTable(course),count+1,course.lanes,T.RGFormat,T.FloatType);
+ stations.needsUpdate=true;
+ const canvas=document.createElement('canvas');
+ canvas.width=128;canvas.height=96*10;
+ const ctx=canvas.getContext('2d');
+ ctx.font='bold 64px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let i=1;i<10;i++)ctx.fillText(String(i*10),64,i*96+49);
+ const digits=new T.CanvasTexture(canvas);digits.flipY=false;
+ material.addEventListener('dispose',()=>{stations.dispose();digits.dispose()});
+ return {stations:{value:stations},digits:{value:digits}};
 }
 export function light(material,name,refresh,course,sx,sz,rubberTexture){
  if(typeof document==='undefined')return material;
@@ -107,7 +134,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
    // Read the same irradiance strip as the road. Smooth out individual
    // fasteners and sample the matching lane rather than the upper deck.
    course.exposure=(index,u)=>{
-    const x=Math.floor(width*(.5+(index-3.5)/9)),row=u*height;
+    const x=Math.floor(width*(.5+(index-course.mid)*course.pitch/(2*course.halfDeck))),row=u*height;
     const y=Math.floor(row),t=row-y;
     let value=0;
     for(let i=-2;i<=2;i++)value+=sample(x,y+i)*(1-t)+sample(x,y+i+1)*t;
@@ -121,6 +148,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
  tex.flipY=false;
  const road=name==='road';
  const floor=name==='floor';
+ const ruler=road&&roadScale(material,course);
  material.customProgramCacheKey=()=>prefix+name;
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
@@ -133,9 +161,11 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
   if(floor)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
    'diffuseColor *= textureGrad(map,vMapUv,1.35*dFdx(vMapUv),1.35*dFdy(vMapUv));');
   if(road){
-   Object.assign(shader.uniforms,reflection,{rubberMap:{value:rubberTexture}});
+   Object.assign(shader.uniforms,reflection,ruler,{rubberMap:{value:rubberTexture}});
    shader.fragmentShader=`uniform sampler2D modelImage;
     uniform sampler2D rubberMap;
+    uniform highp sampler2D stations;
+    uniform sampler2D digits;
     uniform mat4 reflectionMatrix;
     uniform vec3 footprint;
    `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -166,17 +196,18 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     `:''}
     outgoingLight=diffuseColor.rgb*incoming*1.24;
     ${road?`
-     // Unroll all eight lanes, excluding the two 60 mm shoulders.
+     // Each physical lane fills one of the eight columns in the rubber atlas.
      // The film map is unique around the lap. Only the base material tiles.
-     float across=uv2map.x*9.-.5;
-     float offset=abs(fract(across)-.5)*120.;
+     float across=(uv2map.x-.5)*${(course.halfDeck*2/course.pitch).toFixed(8)}+${(course.lanes/2).toFixed(1)};
+     float inLanes=step(0.,across)*(1.-step(${course.lanes}.,across));
+     float offset=abs(across-clamp(floor(across),0.,${course.lanes-1}.)-.5)*${(course.pitch*1000).toFixed(1)};
      float span=fwidth(across);
      float detail=1.-smoothstep(.025,.16,span);
      // Keep the bilinear filter footprint inside its lane.
      float texel=.5/32.;
      vec2 contactUV=vec2((floor(across)+clamp(fract(across),texel,1.-texel))/8.,bakedUV.y);
      float film=texture2D(rubberMap,contactUV).r;
-     film*=step(0.,across)*step(across,8.)*smoothstep(8.,13.,offset);
+     film*=inLanes*smoothstep(8.,13.,offset);
      float streak=1.;
      if(detailLevel>1.5){
       vec2 wearUV=vec2(across,uv2map.y);
@@ -188,6 +219,25 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
       float crumb=smoothstep(.72,.93,fleck)*min(1.,shoulder*9.);
       outgoingLight*=1.-.52*crumb*detail;
      }
+     // A short tick for each 1/100 lap, a longer one at every fifth.
+     // Keep paint clear of the braid and fade before it becomes subpixel.
+     float uMark=clamp(bakedUV.y,0.,1.)*${count}.;
+     int segmentMark=min(int(uMark),${count-1});
+     int slotMark=int(clamp(floor(across),0.,${course.lanes-1}.));
+     vec2 metres=mix(texelFetch(stations,ivec2(segmentMark,slotMark),0).rg,
+       texelFetch(stations,ivec2(segmentMark+1,slotMark),0).rg,uMark-float(segmentMark));
+     float mark=floor(100.*metres.x/metres.y+.5);
+     float mm=(metres.x-.01*mark*metres.y)*1000.;
+     float pixelMM=fwidth(metres.x)*1000.;
+     float aa=clamp(pixelMM*.5,.3,4.);
+     float sideMM=(fract(across)-.5)*${(course.pitch*1000).toFixed(1)};
+     float len=mod(mark,5.)<.5?45.:33.;
+     float tick=(1.-smoothstep(2.-aa,2.+aa,abs(mm)))*smoothstep(14.,16.,offset)*(1.-smoothstep(len-1.,len+1.,offset));
+     vec2 labelUV=vec2(.5+(${course.reverse?'-':''}mm-24.)/39.,.5+(sideMM-32.)/29.);
+     vec2 cellUV=clamp(labelUV,0.,1.);
+     float ink=texture2D(digits,vec2(cellUV.x,(floor(mark/10.)+cellUV.y)*.1)).a*float(mod(mark,10.)<.5);
+     float marking=max(ink,tick)*inLanes*step(.5,mark)*step(mark,99.5)*detail*(1.-smoothstep(3.,10.,pixelMM));
+     outgoingLight=mix(outgoingLight,incoming*vec3(.103,.109,.116),marking*.83);
      float coating=clamp(film*streak,0.,1.);
      outgoingLight=mix(outgoingLight,incoming*vec3(.026,.024,.023),.92*coating);
     `:''}
@@ -220,7 +270,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     ${road?`
     // Guide slot, metal braids and rubbered-in wheel paths reflect differently.
 
-    float braid=smoothstep(1.5,2.4,offset)*(1.-smoothstep(6.5,7.6,offset));
+    float braid=smoothstep(1.5,2.4,offset)*(1.-smoothstep(8.5,9.5,offset));
     float rubber=1.-smoothstep(6.,19.,abs(offset-35.));
     if(detailLevel>1.5){
      float weave=.5+.5*cos(uv2map.y*1608.+offset*4.);
@@ -230,7 +280,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     }
     if(detailLevel>1.5){
      // Grain in lane coordinates follows the curvature and gradient of the road.
-     vec2 lane=vec2(uv2map.x*9.,uv2map.y);
+     vec2 lane=vec2(across,uv2map.y);
      vec4 fine=texture2D(grainMap,lane*vec2(1.0,4.0));
      vec3 scuff=texture2D(grainMap,lane*vec2(.24,.07)).rgb;
      vec3 worn=texture2D(grainMap,lane*vec2(.14,.55)).rgb;

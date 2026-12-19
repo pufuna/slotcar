@@ -8,12 +8,12 @@ const voices={
  es24:[.70,1.05],es32:[.63,.94],prod24:[.89,.73],
  prod32:[.8,.69],f132:[.82,.83]
 };
-export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup){
+export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup,mid=3.5){
  const [brush,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];
  const d=drives[id],tooth=setup?.pinion??d.pinion;
  const pitch=d.hzPerMetre*(factoryRadius(id)/outerRadius(id,setup?.clearance))*(setup?setup.spur/tooth/d.ratio:1);
  const {p,yaw}=pose;
- const dx=p[0]-stationX-(index-3.5)*.51,dz=p[2]-station-.485;
+ const dx=p[0]-stationX-(index-mid)*.51,dz=p[2]-station-.485;
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
@@ -26,7 +26,7 @@ export function rivalSound(r,listener){
  const speed=r.loose?Math.hypot(r.loose.vx,r.loose.vz):r.v;
  const pose=r.loose?{p:[r.loose.x,r.loose.y,r.loose.z],yaw:Math.atan2(r.loose.vz,r.loose.vx)}:r.track.pose(r.s);
  const tone=soundState(r.car.id,speed,r.loose?0:r.throttle??0,r.slide,pose,listener.index,
-  listener.course.station,listener.course.stationX,r.wheelSpeed*r.tyres.ratio,r.car.setup);
+  listener.course.station,listener.course.stationX,r.wheelSpeed*r.tyres.ratio,r.car.setup,listener.course.mid);
  // BLDC electrical frequency = pole pairs × shaft revolutions per
  // second. Three pulses per revolution approximate the brushed commutator.
  const electrical=tone.base*tone.events;
@@ -136,7 +136,7 @@ export function audioGraph(c){
   const roll=game.wheelSpeed??v;
   const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
   const {base,tooth,brush,events,brightness,distance,pan:balance,level,hiss,load}=
-    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup);
+    soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup,game.course.mid);
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);

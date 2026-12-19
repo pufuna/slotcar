@@ -1,3 +1,4 @@
+import {paletteIndex} from './lanes.js';
 import {apron,hallScale,roomYaw} from './hall-plan.js';
 import {groovedDeck} from './groove.js';
 import {clubhouse} from './clubhouse.js';
@@ -37,18 +38,18 @@ export function paintOrskNumbers(c,w,h){
  c.font='bold 92px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9ea';
  for(let i=0;i<8;i++)c.fillText(String(laneNumber(i,'orsk')),w/2,pitch*(i+.5+37.5/120));
 }
-function surface(base,id){
+function surface(base,{id,halfDeck,lanes,pitch,mid}){
  let seed=217;
  const random=()=>((seed=seed*16807%2147483647)/2147483647);
- return canvasMap(2160,1024,(c,w,h)=>{
+ return canvasMap(Math.round(4000*halfDeck),1024,(c,w,h)=>{
  c.fillStyle=base;c.fillRect(0,0,w,h);
  for(let i=0;i<130000;i++){
   c.fillStyle=random()>.5?'#fff2':'#0002';c.fillRect(random()*w,random()*h,1,1);
  }
  function stripe(x,wd,color){c.fillStyle=color;c.fillRect(x-wd/2,0,wd,h)}
  stripe(w/2,w,'#fff1');
- for(let i=0;i<8;i++){
-  const x=w/2+(i-3.5)*240;
+ for(let i=0;i<lanes;i++){
+  const x=w/2+(i-mid)*pitch*2000;
   for(const s of [-1,1]){
    const g=c.createLinearGradient(x+s*37,0,x+s*107,0);
    g.addColorStop(0,'#1b160d00');g.addColorStop(.5,'#241c1516');g.addColorStop(1,'#0000');
@@ -56,22 +57,22 @@ function surface(base,id){
    for(let j=0;j<90;j++)stripe(x+s*(47+random()*54),random()*4,'#271a1102');
   }
   stripe(x,46,laneColor(i,id));
-  stripe(x,32,'#383534');stripe(x,29,'#94989a');
+  stripe(x,38,'#383534');stripe(x,36,'#94989a');
   // The conductive strips are woven braid on each side of the guide slot.
   for(const s of [-1,1]){
-   const metal=c.createLinearGradient(x+4*s,0,x+14*s,0);
+   const metal=c.createLinearGradient(x+4*s,0,x+18*s,0);
    metal.addColorStop(0,'#44403e');metal.addColorStop(.24,'#aaa39a');
    metal.addColorStop(.65,'#d0cfc8');metal.addColorStop(1,'#615f5a');
-   stripe(x+9*s,10,metal);
+   stripe(x+11*s,14,metal);
    for(let j=-4;j<h+4;j+=4){
     c.lineWidth=.85;
     for(let k=0;k<2;k++){
      c.strokeStyle=k?'#ffffff70':'#211f1dcc';
-     c.beginPath();c.moveTo(x+s*4,j+k);c.lineTo(x+s*9,j+3+k);c.lineTo(x+s*14,j+k);c.stroke();
+     c.beginPath();c.moveTo(x+s*4,j+k);c.lineTo(x+s*11,j+3+k);c.lineTo(x+s*18,j+k);c.stroke();
     }
    }
    for(let j=0;j<560;j++){
-    c.fillStyle=j%3?'#1a120a33':'#fffbef44';c.fillRect(x+s*(4+random()*10),random()*h,.65,random()*48);
+    c.fillStyle=j%3?'#1a120a33':'#fffbef44';c.fillRect(x+s*(4+random()*14),random()*h,.65,random()*48);
    }
   }
 
@@ -107,7 +108,7 @@ function surface(base,id){
  });
 }
 export function hall(scene,refresh,course=circuit(),rubberTexture){
- const {road,id}=course,original=id==='ufa';
+ const {road,id,lanes,mid,pitch,rail:wall,halfDeck:edgeWidth}=course,original=id==='ufa';
  const {sx,sz}=hallScale(course);
  let decor=false;
  const baked=(material,name)=>light(material,name,refresh,course,sx,sz,rubberTexture);
@@ -127,22 +128,22 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const rail=mat(course.rail),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
  grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel);
- const track=baked(mat(0xffffff,{map:surface(course.surface,id),roughness:.48,metalness:.08}),'road');
- scene.add(groovedDeck(road,track));
+ const track=baked(mat(0xffffff,{map:surface(course.surface,course),roughness:.48,metalness:.08}),'road');
+ scene.add(groovedDeck(road,track,course));
  for(const sign of [-1,1]){
-  ribbon(scene,road,[[sign*.54,-.093],[sign*.54,.032],[sign*.53,.032],[sign*.53,0]],rail);
-  ribbon(scene,road,[[sign*.541,-.037],[sign*.541,-.026]],metal);
+  ribbon(scene,road,[[sign*edgeWidth,-.093],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
+  ribbon(scene,road,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
  }
- ribbon(scene,road,[[.54,-.093],[-.54,-.093]],rail);
+ ribbon(scene,road,[[edgeWidth,-.093],[-edgeWidth,-.093]],rail);
  // Underpass shadows are included in the road illumination texture.
  const support=id==='orsk'?mat(0xb5b6be):wood;
  const stands=Math.floor(course.length);
  for(let i=0;i<stands;i++){
   const p=road[Math.floor(i*count/stands)];
   // Leave the entire lower crossing clear of the upper span's trestles.
-  if((p.y>.08||course.underpass)&&road.some(q=>q.y<p.y-.07&&Math.hypot(p.x-q.x,p.z-q.z)<1.17))continue;
+  if((p.y>.08||course.underpass)&&road.some(q=>q.y<p.y-.07&&Math.hypot(p.x-q.x,p.z-q.z)<edgeWidth*2+.09))continue;
   const rot=Math.atan2(-p.nz,p.nx);
-  box(p.x,p.y-.122,p.z,.97,.072,.07,rail,rot);
+  box(p.x,p.y-.122,p.z,edgeWidth*2-.11,.072,.07,rail,rot);
   if(id==='umelets'||id==='anaconda'){
    for(const side of [-1,1]){
     const x=p.x+p.nx*.4*side,z=p.z+p.nz*.4*side;
@@ -153,11 +154,11 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    continue;
   }
   // Plywood hourglass trestles under each span, visible from the drivers’ straight.
-  const half=(p.y+.6)/2;
+  const half=(p.y+.6)/2,foot=Math.min(.39,edgeWidth-.04);
   for(const sign of [-1,1]){
    const shape=new T.Shape();
-   shape.moveTo(-.39,0);shape.lineTo(.39,0);shape.lineTo(.085,half);
-   shape.lineTo(.39,half*2);shape.lineTo(-.39,half*2);shape.lineTo(-.085,half);
+   shape.moveTo(-foot,0);shape.lineTo(foot,0);shape.lineTo(.085,half);
+   shape.lineTo(foot,half*2);shape.lineTo(-foot,half*2);shape.lineTo(-.085,half);
    shape.closePath();
    if(!groups.has(support)) groups.set(support,[]);
    groups.get(support).push(new T.ExtrudeGeometry(shape,{depth:.016,bevelEnabled:false})
@@ -218,9 +219,9 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   ring(black,.0073,.0036,.0036,.0004);
  }
  const start=road[0];
- for(let i=0;i<8;i++){
-  let x=course.stationX+(i-3.5)*.51,z=course.station;
-  const colourIndex=laneNumber(i,id)-1;
+ for(let i=0;i<lanes;i++){
+  let x=course.stationX+(i-mid)*.51,z=course.station;
+  const colourIndex=paletteIndex(laneNumber(i,id),lanes);
   box(x,-.042,z,.505,.075,.19,mat(laneColor(i,id)));
   const tag=canvasMap(512,128,(c,w,h)=>{
    c.font='900 48px Arial';c.fillStyle=colourIndex===1||colourIndex===5?'#111':'white';c.textAlign='center';
@@ -233,16 +234,16 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   if(id==='umelets'){
    // Follow the oblique gate and keep both braids clear.
    for(const side of [-1,1])for(const column of [-1,1]){
-    const across=(i-3.5)*.12+side*.035,along=column*.027;
+    const across=(i-mid)*pitch+side*.035,along=column*.027;
     box(start.x+across*start.nx+along*start.nz,start.y+.0003,
      start.z+across*start.nz-along*start.nx,.054,.0003,.046,
      side===column?black:ivory,Math.atan2(start.nx,start.nz));
    }
   }else if(id==='kuznetsk'){
    for(let j=0;j<6;j++)for(let k=0;k<8;k++){
-    if(k!==3&&k!==4&&(j+k)%2===0)box(start.x+(j-2.5)*.015,start.y+.0003,start.z+(i-3.5)*.12+(k-3.5)*.015,.015,.0003,.015,ivory);
+    if(k!==3&&k!==4&&(j+k)%2===0)box(start.x+(j-2.5)*.015,start.y+.0003,start.z+(i-mid)*pitch+(k-3.5)*.015,.015,.0003,.015,ivory);
    }
-  }else for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-3.5)*.12+s*.034,.105,.0002,.047,original?cherry:ivory);
+  }else for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-mid)*pitch+s*(pitch/4+.004),.105,.0002,pitch/2-.013,original?cherry:ivory);
  }
  decor=true;
  let grainSeed=416;

@@ -1,12 +1,13 @@
 import * as T from 'three';
+import {section} from './lanes.js';
 import {edge,count} from './track.js';
 
-// Provisional dimensions in metres. The braid starts 2 mm either side of centre.
-export const slotWidth=.004,slotDepth=.008;
+// Russian rules §5.1.3, dimensions in metres. The braid starts 2 mm either side of centre.
+export const slotWidth=.004,slotDepth=.009;
 
-// Nine disconnected running surfaces. Do not triangulate the mouth of a slot.
+// Disconnected running surfaces. Do not triangulate the mouth of a slot.
 // U stays continuous across the gaps for lane markings, light maps and rubber.
-export function groovedDeck(road,material){
+export function groovedDeck(road,material,{halfDeck,mid,lanes,pitch}=section()){
  const deck=new T.Group();
  function strips(name,pairs,mat){
   const n=2*(count+1)*pairs.length;
@@ -20,7 +21,7 @@ export function groovedDeck(road,material){
    }
    for(const [off,h] of pair){
     pos.set(edge(i,off,h,road),p*3);
-    uv[2*p]=.5+off/1.08;uv[2*p+1]=i/count*72;p++;
+    uv[2*p]=.5+off/(2*halfDeck);uv[2*p+1]=i/count*72;p++;
    }
   }
   const geo=new T.BufferGeometry();
@@ -31,14 +32,14 @@ export function groovedDeck(road,material){
   mesh.receiveShadow=mesh.castShadow=name==='running-surface';
  }
  const top=[],inside=[];
- let left=-.54;
- for(let i=0;i<8;i++){
-  const center=(i-3.5)*.12,a=center-slotWidth/2,b=center+slotWidth/2;
+ let left=-halfDeck;
+ for(let i=0;i<lanes;i++){
+  const center=(i-mid)*pitch,a=center-slotWidth/2,b=center+slotWidth/2;
   top.push([[left,0],[a,0]]);
   inside.push([[a,0],[a,-slotDepth]],[[a,-slotDepth],[b,-slotDepth]],[[b,-slotDepth],[b,0]]);
   left=b;
  }
- top.push([[left,0],[.54,0]]);
+ top.push([[left,0],[halfDeck,0]]);
  strips('running-surface',top,material);
  strips('slot-lining',inside,new T.MeshStandardMaterial({color:0x241914,roughness:.96,side:T.DoubleSide}));
  return deck;

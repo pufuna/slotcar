@@ -25,6 +25,9 @@ export function initRivals(){
 }
 export function quickGrid(player,lane,course){
  const venue=course.id;
+ const count=$('botCount'),want=Number(count.value);
+ count.replaceChildren(...Array.from({length:course.lanes-1},(_,i)=>new Option(i+1,i+1)));
+ count.value=Math.min(want||3,course.lanes-1);
  const rows=$('botGrid'),level=$('botLevel'),cars=$('botCars');
  let edits=read().edits;
  if(!Array.isArray(edits))edits=[];
@@ -43,7 +46,7 @@ export function quickGrid(player,lane,course){
   const used=[lane];
   rows.replaceChildren();
   for(let i=0;i<Number($('botCount').value);i++){
-   const index=nextLane(used);used.push(index);
+   const index=nextLane(used,course.lanes);used.push(index);
    const name=pilotNames[i],row=document.createElement('div'),chip=document.createElement('i');
    const label=document.createElement('div'),info=document.createElement('span');
    const skill=document.createElement('select'),kit=document.createElement('select');

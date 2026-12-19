@@ -1,4 +1,4 @@
-import {laneColor,laneNumber} from './track.js';
+import {circuit,laneColor,laneNumber} from './track.js';
 
 const seconds=t=>t.toFixed(3).replace('.',',');
 const bests=new WeakMap();
@@ -14,7 +14,7 @@ function bestLap(car){
  return data.time;
 }
 export function boardRows(id,local,rivals,records,network){
- const cars=Array(8).fill(null);
+ const cars=Array(circuit(id).lanes).fill(null);
  if(local)cars[local.index]=local;
  for(const {rival} of rivals)cars[rival.index]=rival;
  return cars.map((car,i)=>{
@@ -41,7 +41,7 @@ export function paintBoard(c,rows,network){
  const xs=[112,278,451,638,827];
  ['ДОРОЖКА','КРУГ','СЕЙЧАС','ПРОШЛЫЙ','ЛУЧШИЙ'].forEach((t,i)=>label(t,xs[i],99,25,'#bfd3e9'));
  for(const [i,row] of rows.entries()){
-  const y=114+i*59;
+  const y=114+(472/rows.length-59)/2+i*472/rows.length;
   c.fillStyle=row.local?'#255876':row.active?'#27415f':i%2?'#1d3049':'#192b42';
   c.fillRect(28,y,904,56);
   c.fillStyle=row.color;c.fillRect(38,y+7,53,42);

@@ -1,3 +1,4 @@
+import {colors} from './lanes.js';
 import * as T from 'three';
 
 // §4.2.15. Put the spot under the existing lacquer lighting. Project it
@@ -34,7 +35,7 @@ export function fitLaneSticker(car,id,lane){
   car.userData.lane=number;car.userData.laneColor=color;
   const ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,256,256);
-  const ink=[2,3,4,6].includes(number)?'#121419':'#ffffff';
+  const ink=[1,2,3,5].includes(colors.indexOf(color))?'#121419':'#ffffff';
   ctx.beginPath();ctx.arc(128,128,122,0,2*Math.PI);
   ctx.fillStyle=ink;ctx.fill();
   ctx.beginPath();ctx.arc(128,128,117,0,2*Math.PI);

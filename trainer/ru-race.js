@@ -16,17 +16,18 @@ export function compareRU(a,b,qual){
  return b.laps-a.laps||Math.round(b.part*1000)-Math.round(a.part*1000)||a.seed-b.seed||a.id-b.id;
 }
 export function splitRU(series,order){
+ const n=series.config.laneCount??8;
  if(series.phase==='qual'){
   const ids=order[0].map((r,i)=>{
    series.pilots[r.id].seed=i+1;return r.id;
   });
   const production=series.config.model.startsWith('prod');
-  series.phase=ids.length===8||production?'final':'semi';
-  series.groups=ids.length===8?[ids]:[ids.slice(0,8),ids.slice(8)];
+  series.phase=ids.length===n||production?'final':'semi';
+  series.groups=ids.length===n?[ids]:[ids.slice(0,n),ids.slice(n)];
  }else{
   const ids=order.flat().sort((a,b)=>compareRU(a,b,false)).map(r=>r.id);
-  series.eliminated=ids.slice(8);
-  series.groups=[ids.slice(0,8)];
+  series.eliminated=ids.slice(n);
+  series.groups=[ids.slice(0,n)];
   series.phase='final';
   // A new series after the semis includes scrutineering on fresh tyres.
   for(const id of series.groups[0])Object.assign(series.pilots[id],{wear:0,exposure:0});

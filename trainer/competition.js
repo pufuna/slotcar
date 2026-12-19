@@ -3,7 +3,8 @@ import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
 import {newMechanics,operations} from './mechanics.js';
 import {compareRU,splitRU,servicing} from './ru-race.js';
-import {laneIndex,laneNumber} from './track.js';
+import {sequence,centreOut,slots} from './lanes.js';
+import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
 import {RubberLane} from './rubber.js';
 import {driver} from './racing.js';
@@ -11,17 +12,21 @@ import {intact,worst} from './damage.js';
 import {Contacts} from './collisions.js';
 
 // Public lane numbers, independent of the direction of the centre trace.
-export const rotation=[1,3,5,7,8,6,4,2];
-const grid=[4,5,3,6,2,7,1,8];
+export const rotation=sequence(8);
+const cycles=new Map([4,5,6,7,8].map(n=>[n,{order:sequence(n),grid:centreOut(n)}]));
+export const widthOf=series=>series.config.laneCount??8;
 export const serviceSeconds=3;
 export function service(pilot){
  pilot.damage=intact();pilot.wear=0;pilot.exposure=0;pilot.pit=true;
 }
 const empty=()=>({laps:0,part:0,best:null,offs:0,impacts:0,seconds:0,lapOffs:0});
 export function createSeries(config){
+ const n=slots(venues.find(v=>v.id===config.course));
+ if(![n,n*2].includes(config.count)||config.lane!=null&&(!Number.isInteger(config.lane)||config.lane<1||config.lane>n))throw RangeError('Проверь состав заезда и дорожку квалификации.');
+ config={...config,laneCount:n};
  if(config.russian){
   const short=config.career?.short;
-  const duration=[60,120,180,240,300].includes(config.duration)?config.duration:60;
+  const duration=Number.isInteger(config.duration)&&config.duration%60===0&&config.duration>=60&&config.duration<=1200?config.duration:60;
   config={...config,qual:short?30:60,duration:short?15:duration};
  }
  const pilots=Array.from({length:config.count},(_,id)=>({
@@ -33,17 +38,19 @@ export function assignedLane(series,id){
  if(series.phase==='qual')return series.config.lane;
  const group=series.groups.find(g=>g.includes(id));
  if(!group)return null;
+ const {order,grid}=cycles.get(widthOf(series));
  const first=(series.groups[series.choiceGroup]===group?series.grid:grid)[group.indexOf(id)];
- return rotation[(rotation.indexOf(first)+series.round)%8];
+ return order[(order.indexOf(first)+series.round)%order.length];
 }
 export function freeLanes(series){
  if(!series.config.russian||series.tried||series.phase!=='final'||series.round!==0||series.done)return [];
  const group=series.groups.find(g=>g.includes(0));
- return group?grid.slice(group.indexOf(0)):[];
+ return group?cycles.get(widthOf(series)).grid.slice(group.indexOf(0)):[];
 }
 export function pickLane(series,lane){
  const available=freeLanes(series);
  if(!available.includes(lane))return false;
+ const {grid}=cycles.get(widthOf(series));
  const index=grid.length-available.length;
  series.grid=grid.slice();series.grid.splice(grid.indexOf(lane),1);series.grid.splice(index,0,lane);
  series.choiceGroup=series.groups.findIndex(g=>g.includes(0));return true;
@@ -69,12 +76,13 @@ function ordered(series,group,sessions){
  }).sort((a,b)=>(series.config.russian?compareRU:compareRows)(a,b,series.phase==='qual'));
 }
 function advanceSeries(series,order){
- if(series.round===7&&series.phase==='final'){series.done=true;return}
- if(series.phase!=='qual'&&series.round<7){series.round++;return}
+ const n=widthOf(series);
+ if(series.round===n-1&&series.phase==='final'){series.done=true;return}
+ if(series.phase!=='qual'&&series.round<n-1){series.round++;return}
  if(series.config.russian)splitRU(series,order);
  else if(series.phase==='qual'){
   const ids=order[0].map(r=>r.id);
-  if(ids.length===8){series.phase='final';series.groups=[ids]}
+  if(ids.length===n){series.phase='final';series.groups=[ids]}
   else{
    series.phase='semi';
    // Snake seeding keeps the two groups balanced.
@@ -83,8 +91,13 @@ function advanceSeries(series,order){
   }
  }else{
   series.phase='final';
-  series.groups=[0,4].map(first=>order.flatMap(group=>group.slice(first,first+4))
-   .sort((a,b)=>compareRows(a,b,false)).map(r=>r.id));
+  // For odd sizes the two equal quotas leave one spot in final A.
+  // Award it to the better of the two remaining semi-finalists.
+  const quota=Math.floor(n/2),rank=(a,b)=>compareRows(a,b,false);
+  const a=order.flatMap(group=>group.slice(0,quota));
+  const b=order.flatMap(group=>group.slice(quota)).sort(rank);
+  if(n%2)a.push(b.shift());
+  series.groups=[a.sort(rank),b].map(group=>group.map(r=>r.id));
  }
  series.round=0;series.tried=false;
  for(const group of series.groups)for(const id of group)series.pilots[id].score=empty();
@@ -174,8 +187,8 @@ export class TimedHeat{
    if(series.config.russian){
     // Permitted free work at lane changes (§2.5.11). Never replace the
     // rear axle or tyres in this break. Preserve pre-service results.
-    if(!this.qual&&this.round<7){p.damage.brush=0;p.damage.body=0}
-   }else if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===7))service(p);
+    if(!this.qual&&this.round<widthOf(series)-1){p.damage.brush=0;p.damage.body=0}
+   }else if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===widthOf(series)-1))service(p);
    s.finish=s.clock;
   }
   advanceSeries(series,this.results);
@@ -209,6 +222,7 @@ export function readSurface(data){
 }
 
 export function protocol(series){
+ const n=widthOf(series);
  const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача']];
@@ -222,7 +236,7 @@ export function protocol(series){
    const m=p.mechanics,spec=series.config.opponents?.[p.id];
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
    const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
-   rows.push([stageName(p.phase,p.group,sorted.length/8),p.round+1,(p.phase==='qual'?j:j%8)+1,
+   rows.push([stageName(p.phase,p.group,sorted.length/n),p.round+1,(p.phase==='qual'?j:j%n)+1,
     name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
     ...['dry','support','gear','bearing','carbon','collector'].map(key=>

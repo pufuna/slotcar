@@ -130,7 +130,7 @@ function slideStep(session,b,dt){
  const angle=b.yaw-Math.atan2(-nx,nz);
  const [length,width]=footprint[session.car.id];
  const radius=width*Math.abs(Math.cos(angle))+length*Math.abs(Math.sin(angle));
- const excess=Math.abs(offset)+radius-.53;
+ const excess=Math.abs(offset)+radius-session.course.rail;
  if(excess>0){
   const side=Math.sign(offset);
   b.x-=side*excess*nx;b.z-=side*excess*nz;
@@ -157,6 +157,7 @@ function slideStep(session,b,dt){
  b.y=y;
  b.roll+=Math.max(-limit,Math.min(limit,roll-b.roll));
  b.pitch+=Math.max(-limit,Math.min(limit,pitch-b.pitch));
+ return excess>0;
 }
 
 // Apply a car-to-car correction on the same road section as the slide.
@@ -165,5 +166,5 @@ export function displace(session,x,z){
  const b=session.loose;
  if(b.rest)delete b.rest;
  b.x+=x;b.z+=z;
- slideStep(session,b,0);
+ return slideStep(session,b,0);
 }
