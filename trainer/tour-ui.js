@@ -6,7 +6,7 @@ import {classes} from './classes.js';
 import {slots,sequence,stripeColor} from './lanes.js';
 import {venues} from './track.js';
 import {maintenanceDue,operations} from './mechanics.js';
-import {ruTable,requestPit,canPit,isProduction,maxField,validField,placesRU,stagesRU} from './ru-race.js';
+import {qualifyingRuns,ruTable,requestPit,canPit,isProduction,maxField,validField,placesRU,stagesRU} from './ru-race.js';
 import {packBytes,unpackBytes,groupName,freeLanes,pickLane,service,widthOf,stageName,assignedLane,protocol,saveSurface,readSurface} from './competition.js';
 
 const $=id=>document.getElementById(id);
@@ -111,6 +111,8 @@ export function cupMenu(heat,options){
    $('tourJudge').hidden=!ru;
    $('tourBracket').hidden=!ru||prod||count<=2*n;
    if(count<=2*n)cut.value='full';
+   const attempts=qualifyingRuns({russian:ru,model});
+   $('tourQual').querySelector('[value="60"]').textContent=attempts>1?'2 × 1 минута':'1 минута';
    $('tourQual').disabled=ru;
    for(const option of timer.options)option.disabled=ru&&+option.value<60;
    if(ru){
@@ -118,7 +120,7 @@ export function cupMenu(heat,options){
     if(+timer.value<60)timer.value='60';
    }
    const stages=stagesRU({model,count,laneCount:n,cut:cut.value});
-   const time=+$('tourQual').value+(ru?stages.length:large?2:1)*n*+timer.value;
+   const time=attempts*+$('tourQual').value+(ru?stages.length:large?2:1)*n*+timer.value;
    set('tourLabel',ru?'РОССИЙСКИЕ ПРАВИЛА · АДАПТАЦИЯ':'КЛУБНЫЙ КУБОК');
    $('tourGo').disabled=ru&&options.profile.kit.issues.length>0;
    set('tourStatus',$('tourGo').disabled?'Техком · '+options.profile.kit.issues.join(' ')+' Исправьте на рабочем месте или выберите клубный формат.':'');
@@ -126,7 +128,7 @@ export function cupMenu(heat,options){
     const bracket=stages.map(phase=>stageName(phase,0,1)).join(' → ');
     const groups=Math.ceil(count/n),partial=count%n;
     const field=groups>1?'Групп — '+groups+(partial?', в первой — '+partial:'')+'. ':'';
-    set('tourRules','Квалификация по лучшему кругу. '+
+    set('tourRules',(attempts>1?'Две попытки по минуте на одной дорожке. В зачёт идёт лучший круг из обеих. ':'Квалификация по лучшему кругу. ')+
      (prod?'Финал Production с общим зачётом. ':bracket+'. ')+field+'До финиша — '+time/60+' мин езды.'+
      (model.startsWith('junior')?' На первенстве России 2026 года в Санкт-Петербурге в юниорских ES ехали по 5 мин на дорожке.':''));
     return;
@@ -155,6 +157,7 @@ export function cupMenu(heat,options){
   const globalRows=combined?ruTable(heat.grids.map((g,i)=>heat.rows(i))):heat.rows();
   const eliminated=series.eliminated?.includes(0);
   const overallPlace=eliminated?series.pilots.length-series.eliminated.length+1+series.eliminated.indexOf(0):globalRows.findIndex(r=>!r.id)+1;
+  const repeat=result&&heat.qual&&heat.round+1<heat.attempts;
   const finalRound=result&&heat.round===n-1;
   const cutoff=ru&&!heat.trial?placesRU(series,heat.phase):0;
   const distance=series.config.byDistance&&!heat.qual;
@@ -172,6 +175,7 @@ export function cupMenu(heat,options){
    const summary=all?'Места по этапам. Для каждого пилота показан его последний этап.':
     distance?'Сохранённый финал. Ранее начислено '+fmt(series.pilots[0].credit/1000)+' кр.':
     cutoff&&group===-1?'Дальше проходят первые '+cutoff+' по сумме кругов на всех дорожках.':
+    heat.attempts>1?(heat.round?'Лучший круг и число полных кругов за обе попытки. При равенстве сравниваются следующие лучшие времена.':'Предварительные места по лучшему кругу первой попытки.'):
     heat.qual?'Места по лучшему кругу. При равенстве сравниваются следующие лучшие времена.':'';
    set('tourSummary',summary);$('tourSummary').hidden=!summary;
    const rows=group<0?globalRows.slice():heat.rows(group);
@@ -236,6 +240,7 @@ export function cupMenu(heat,options){
    $('tourTrial').hidden=false;
    $('tourTrial').onclick=options.warmup;
   }
+  if(repeat)set('tourNext','Вторая попытка · Дорожка '+next+' · 1 минута. Старт с исходной позиции. Лучший круг сохранится.');
   if(heat.trial&&result)set('tourNext','Пробная минута завершена. Круги не учитываются. Старт на дорожке '+next+'.');
   if(ru&&done)set('tourNext','Ваше место — '+overallPlace+' из '+series.pilots.length+'. Победитель — '+globalRows[0].name+'.');
   else if(eliminated)set('tourNext','Ваше место — '+overallPlace+'. Дальше можно наблюдать за пилотом '+series.pilots[groups[0][0]].name+'.');
@@ -265,7 +270,7 @@ export function cupMenu(heat,options){
    $('tourRepair').title='Сервис занимает три секунды гоночного времени';
    $('tourRepair').onclick=()=>{if(requestPit(heat,car))proceed()};
   }else $('tourRepair').disabled=false;
-  route(done||!result&&heat.qual?0:next,n);
+  route(done||repeat||!result&&heat.qual?0:next,n);
   set('tourStatus',!saved?'Не удалось сохранить кубок. Продолжайте в этом окне.':
    done?'Итоги сохранены.':result?'Переход сохранён.':'При выходе текущий заезд начнётся заново.');
   set('tourGo',result?heat.qual||finalRound?'Начать этап':'На следующую дорожку':'Продолжить');
@@ -275,6 +280,7 @@ export function cupMenu(heat,options){
    set('tourStatus',stopLabel(heat.stoppage)+'. Время и ремонт остановлены.');
    $('tourRepair').hidden=true;
   }
+  if(repeat)set('tourGo','Вторая попытка');
   if(heat.trial&&result)set('tourGo','На старт');
   if(eliminated&&result)set('tourGo',series.phase==='final'?'Смотреть финал':'Смотреть дальше');
   $('tourGo').onclick=proceed;

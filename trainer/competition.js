@@ -3,7 +3,7 @@ import {safeName,csvRows} from './results.js';
 import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
 import {newMechanics,operations} from './mechanics.js';
-import {compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
+import {qualifyingRuns,compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
 import {sequence,centreOut,slots} from './lanes.js';
 import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
@@ -83,17 +83,29 @@ function result(p,s){
  return {laps:old.laps+s.laps.length,part:s.started?s.s/s.track.length:0,
   seconds:s.lapTime,lapOffs:s.lapOffs,best,offs:old.offs+s.offs,impacts:old.impacts+s.impacts};
 }
+// The scoring order uses all completed qualifying laps, while the
+// protocol must still list only the laps driven in that particular run.
+function qualifyingTimes(pilot,round,current){
+ return round===1?(pilot.history[0]?.times??[]).concat(current):current;
+}
 function ordered(series,group,sessions){
  return group.map(id=>{
   const p=series.pilots[id],s=sessions?.[id];
   const row=raceRow(p,s?result(p,s):p.score,series.phase,series.config.byDistance);
-  row.times=series.phase==='qual'?s?.laps.map(l=>l.time):null;
+  row.times=series.phase==='qual'?qualifyingTimes(p,series.round,s.laps.map(l=>l.time)):null;
   row.lane=assignedLane(series,id);
   return row;
  }).sort((a,b)=>(series.config.russian?compareRU:compareRows)(a,b,series.phase==='qual'));
 }
 function advanceSeries(series,order){
  const n=widthOf(series);
+ if(series.phase==='qual'&&series.round+1<qualifyingRuns(series.config)){
+  // Hold seeding until the second call. Start at the line again.
+  // Retain full laps, best lap, tyre wear and the state of the motor.
+  for(const p of series.pilots)p.score={...p.score,part:0,seconds:0,lapOffs:0};
+  series.round++;
+  return;
+ }
  if(series.round===n-1&&series.phase==='final'){series.done=true;return}
  if(series.phase!=='qual'&&series.round<n-1){series.round++;return}
  if(series.config.russian)splitRU(series,order);
@@ -132,6 +144,8 @@ export class TimedHeat{
   this.focus=this.spectator?groups[0][0]:0;
   this.active=groups.findIndex(g=>g.includes(this.focus));
   this.title=trial?'Пробная минута':stageName(phase,this.active,groups.length);
+  this.attempts=this.qual?qualifyingRuns(config):1;
+  if(this.attempts>1)this.title+=' · '+(this.round+1)+'/'+this.attempts;
   this.tick=-Math.round(3/dt);
   this.limit=Math.round((trial?60:this.qual?config.qual:config.duration)/dt);
   this.sessions=series.pilots.map(p=>{
@@ -152,7 +166,7 @@ export class TimedHeat{
    s.carried=p.score;
    Object.assign(s.damage,p.damage);
    s.pitTime=p.pit?serviceSeconds:0;s.serviced=s.pitTime;
-   if(p.score.seconds>0||p.score.part>0||p.score.laps){
+   if(!this.qual&&(p.score.seconds>0||p.score.part>0||p.score.laps)){
     s.s=p.score.part*s.track.length;s.started=true;
     s.lapStart=-p.score.seconds;s.lapOffs=p.score.lapOffs;
    }
@@ -262,7 +276,9 @@ export function protocol(series){
   const {russian,byDistance}=series.config;
   const ranked=series.pilots.filter(p=>p.history[i]).map(p=>{
    const h=p.history[i];
-   return {...h,...raceRow(p,h.score,h.phase,byDistance)};
+   const row={...h,...raceRow(p,h.score,h.phase,byDistance),stintTimes:h.times};
+   if(h.phase==='qual')row.times=qualifyingTimes(p,h.round,h.times);
+   return row;
   }).sort((a,b)=>(russian?compareRU:compareRows)(a,b,a.phase==='qual'));
   const places=new Map(ranked.map((r,j)=>[r.id,j+1]));
   const sorted=ranked.slice().sort((a,b)=>russian?b.group-a.group:a.group-b.group);
@@ -277,7 +293,7 @@ export function protocol(series){
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
    const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
    rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,position,
-    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),
+    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.stintTimes.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
     ...['dry','support','gear','bearing','carbon','collector'].map(key=>
      !m||p.brushless&&['carbon','collector'].includes(key)?'':fmt(m[key]*100)),

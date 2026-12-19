@@ -5,6 +5,9 @@ import {applicable,operations,maintenanceDue,overhaul} from './mechanics.js';
 // resolution of the scoring system. Group order never awards a podium.
 export const maxField=40;
 export const validField=(n,ru,count)=>ru?Number.isInteger(count)&&count>=2&&count<=maxField:count===n||count===n*2;
+// §2.4.1 and §2.4.5: G-7 has two separate starts on the same lane.
+// Keep the club timer independent, including its single 120 s option.
+export const qualifyingRuns=({russian,model})=>russian&&model==='g7'?2:1;
 export const isProduction=model=>model==='prod24'||model==='prod32';
 export function stagesRU({model,count,laneCount:n=8,cut}){
  if(isProduction(model)||count<=n)return ['final'];

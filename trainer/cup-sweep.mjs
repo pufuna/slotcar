@@ -6,12 +6,17 @@ import {saveCup,loadCup} from './tour-ui.js';
 import {classification} from './career.js';
 import {template,design} from './layout.js';
 import {circuit,venues,forgetLayout} from './track.js';
+import {qualifyingRuns} from './ru-race.js';
 import {driver} from './racing.js';
 import {fieldEntries} from './opponents.js';
 import {tunedProfile} from './setup.js';
 
 console.log('track,slots,class,entrants,heats,laps,max_save_bytes,stops,protocol_rows');
-for(const [track,model,count,cut] of [
+const wings=[
+ ['ufa','g7',8],['umelets','g7',10],['kuznetsk','g7',17],
+ ['anaconda','g7',9,'direct'],['orsk','g7',40]
+];
+for(const [track,model,count,cut] of process.argv.includes('--g7')?wings:[
  ['ufa','prod24',29],['umelets','prod32',25],['anaconda','f132',24,'short'],
  ['kuznetsk','es32',27],['orsk','es24',40],[4,'prod32',39],[5,'f132',33],
  [6,'prod24',35],[7,'es32',37,'direct']
@@ -40,11 +45,19 @@ for(const [track,model,count,cut] of [
   assert.equal(JSON.stringify(read.series),JSON.stringify(cup));
   cup=read.series;roads=read.banks;
   assert.ok(cup.pilots.every(p=>Number.isFinite(p.wear)&&Number.isFinite(p.score.part)));
-  assert.ok(runs<=1+n*4);
+  assert.ok(runs<=qualifyingRuns(cfg)+n*4);
  }
  let total=0;
  for(const p of cup.pilots){
-  for(let i=1;i<p.history.length;i+=n)assert.equal(new Set(p.history.slice(i,i+n).map(h=>h.lane)).size,n);
+  const attempts=qualifyingRuns(cfg);
+  assert.equal(p.history.filter(h=>h.phase==='qual').length,attempts);
+  for(let j=0;j<attempts;j++){
+   assert.equal(p.history[j].round,j);
+   assert.equal(p.history[j].lane,cfg.lane);
+  }
+  const timed=p.history.slice(0,attempts).flatMap(h=>h.times);
+  assert.equal(p.history[attempts-1].score.best,timed.length?Math.min(...timed):null);
+  for(let i=attempts;i<p.history.length;i+=n)assert.equal(new Set(p.history.slice(i,i+n).map(h=>h.lane)).size,n);
   total+=p.history.flatMap(h=>h.times).length;
  }
  const table=protocol(cup);

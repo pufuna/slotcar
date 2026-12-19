@@ -4416,6 +4416,15 @@ test('In every class and format a quicker lap beats a longer qualifying distance
   assert.deepEqual(q.rows().slice(0,4).map(r=>r.id),expected);
   q.complete();
   assert.deepEqual(q.rows().slice(0,4).map(r=>r.id),expected);
+  if(russian&&model==='g7'){
+   assert.equal(series.phase,'qual');
+   const repeat=next();
+   assert.deepEqual(repeat.rows().slice(0,4).map(r=>r.id),expected);
+   repeat.player.laps=[{time:5.5},{time:5.6}];
+   repeat.complete();
+   assert.deepEqual(repeat.rows().slice(0,4).map(r=>r.id),expected);
+  }
+  assert.equal(series.phase,'final');
   assert.deepEqual(series.groups[0].slice(0,4),expected);
   const table=protocol(series);
   assert.doesNotMatch(table,/Сходы|Удары/);
@@ -6568,4 +6577,61 @@ test('G-7 physical chassis lead, collision limits and interceptor profile match 
    }
   }
  }finally{delete globalThis.document}
+});
+
+test('G-7 §2.4.5 scores both starts, handles absence, ranks ties and resumes on the original lane',()=>{
+ const cfg={course:'ufa',russian:true,model:'g7',count:6,lane:6,level:2,qual:120,duration:60};
+ const car=tunedProfile('g7'),course=circuit('ufa'),storage=layoutStorage();
+ const first=createSeries(cfg,()=>.999);
+ const heat=new TimedHeat(first,course,car,[freshLanes()],cleanRun);
+ assert.equal(heat.remaining,60);
+ assert.match(raceLabel(heat),/1\/2/);
+ const post=(heat,groups)=>{
+  for(const [i,times] of groups.entries()){
+   const s=heat.sessions[i];s.laps=times.map(time=>({time}));
+   if(times.length){s.s=.6*s.track.length;s.started=true;s.clock=60;s.lapStart=58;s.lapOffs=1;s.tyres.advance(60)}
+  }
+  heat.complete();
+ };
+ post(heat,[[4.8,4.0],[4.0,4.6],[],[4.4],[],[]]);
+ assert.equal(first.phase,'qual');assert.equal(first.round,1);
+ assert.ok(first.pilots.every(p=>p.seed==null));
+ assert.deepEqual(heat.rows().map(r=>r.id),[1,0,3,2,4,5]);
+ assert.ok(saveCup(first,[freshLanes()],storage));
+ const {series,banks}=loadCup(storage);
+ const again=new TimedHeat(series,course,car,banks,cleanRun);
+ assert.match(raceLabel(again),/2\/2/);
+ assert.equal(again.remaining,60);
+ assert.ok(again.sessions.every(s=>s.s===-.24&&!s.started&&s.lapOffs===0&&s.index===heat.player.index));
+ assert.equal(again.player.tyres.seconds,60);
+ assert.equal(again.rows().find(r=>r.id===0).best,4);
+ post(again,[[4.2],[4.3],[3.9],[],[],[]]);
+ assert.deepEqual(again.rows().map(r=>r.id),[2,0,1,3,4,5]);
+ assert.equal(series.phase,'final');assert.equal(series.round,0);
+ assert.deepEqual(series.pilots.map(p=>p.seed),[2,3,1,4,5,6]);
+ assert.ok(series.pilots.every(p=>p.score.laps===0&&p.score.best==null&&p.score.part===0));
+ const csv=protocol(series).slice(1).split('\r\n').map(s=>s.slice(1,-1).split('";"'));
+ assert.equal(csv.length,13);
+ assert.deepEqual(csv.slice(7).map(r=>r[3]),again.rows().map(r=>r.name));
+ const me=csv.filter(r=>r[3]===series.pilots[0].name);
+ assert.deepEqual(me.map(r=>[r[1],r[7],r[13]]),[['1','4,000','4,800 4,000'],['2','4,000','4,200']]);
+ assert.equal(series.pilots[0].history[1].stint,1.6);
+});
+test('G-7 §2.4.1 runs for two distinct minutes at 240 Hz, preserving one free club attempt',()=>{
+ const cfg={course:'orsk',model:'g7',count:8,lane:1,level:1,qual:120,duration:60};
+ for(const russian of [true,false]){
+  const series=createSeries({...cfg,russian},cleanRun);
+  for(let k=0;k<(russian?2:1);k++){
+   const h=new TimedHeat(series,circuit('orsk'),tunedProfile('g7'),[freshLanes()],cleanRun);
+   const length=russian?60:120;
+   assert.equal(h.remaining,length);
+   for(let j=0;j<(3+length)*240-1;j++)h.step(0,.55,0);
+   assert.ok(!h.results);assert.equal(h.remaining,1);
+   h.step(0,.55,0);assert.ok(h.results);assert.equal(h.remaining,0);
+   assert.ok(h.sessions.slice(1).every(s=>s.laps.length));
+   assert.equal(series.phase,russian&&!k?'qual':'final');
+  }
+  assert.equal(series.pilots[0].history.length,russian?2:1);
+  assert.equal(series.pilots[0].score.laps,0);
+ }
 });
