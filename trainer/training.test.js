@@ -3472,6 +3472,49 @@ test('Each opponent uses its own live trigger, gearing and axle speed relative t
  car.deslot();assert.ok(rivalSound(car,player).slip>=.6);
 });
 
+test('Bot commutation follows motor pole pairs and axle rotation. A loose car retains tyre noise',()=>{
+ for(const id of ['es24','es32','prod24','f132']){
+  const player=new Session(0,tunedProfile(id));
+  const rivals=['d6','d12'].map(unit=>{
+   const profile=tunedProfile(id,null,{drive:'bldc',unit});
+   assert.equal(profile.setup.unit,unit);
+   const r=new Session(3,profile);
+   r.v=8;r.wheelSpeed=8;r.throttle=.6;
+   return r;
+  });
+  const [low,high]=rivals.map(r=>rivalSound(r,player));
+  assert.equal(low.electrical,3*low.base);
+  assert.equal(high.electrical,6*high.base);
+  assert.equal(high.electrical,2*low.electrical);
+  assert.equal(high.meshHz,low.meshHz);
+  const r=rivals[0];
+  assert.ok(low.powered&&high.powered);
+  r.wheelSpeed=12;
+  const slip=rivalSound(r,player);
+  assert.ok(Math.abs(slip.electrical/low.electrical-1.5)<1e-8);
+  assert.equal(slip.meshHz,slip.base*r.car.setup.pinion);
+  assert.equal(slip.pan,low.pan);
+  r.deslot();
+  const loose=rivalSound(r,player);
+  assert.ok(!loose.powered&&loose.hiss>0&&loose.slip>=.6);
+ }
+});
+
+test('Brushed rivals retain three commutation events independent of magnet segmentation. A stopped shaft is silent',()=>{
+ const player=new Session(1);
+ for(const id of ['es32','es24','f132'])for(const segments of [4,12,24]){
+  const r=new Session(3,tunedProfile(id,null,{drive:'dc',segments}));
+  r.v=7;r.wheelSpeed=7;
+  const on=rivalSound(r,player);
+  assert.equal(on.electrical,on.base*3);
+  assert.equal(on.powered,true);
+  r.wheelSpeed=0;
+  const braking=rivalSound(r,player);
+  assert.ok(!braking.powered&&braking.hiss>0);
+ }
+});
+
+
 import {rims,cuts,outerRadius} from './wheel-kit.js';
 import {TyreSet,exposure} from './wear.js';
 test('Matched cuts, rim masses, setup keys and online catalogue for all five classes',()=>{
