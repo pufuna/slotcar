@@ -1720,7 +1720,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-26-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-27-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1740,7 +1740,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-26',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-27',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -3064,6 +3064,123 @@ test('Open motor straps, end plates and brush springs are fixed while all three 
    assert.notEqual(shaft.getObjectByName('armature').rotation.z,0);
    const bl=buildModel(id,undefined,false,null,false,tunedProfile(id,null,{drive:'bldc'}).setup);
    assert.equal(bl.getObjectByName('brush-spring'),undefined);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Magnetic air gap trades launch torque and brake strength for top speed. Heating is isolated from race state',()=>{
+ const course=circuit();
+ for(const id of ['es24','es32','f132']){
+  const tight=tunedProfile(id,null,{airGap:.1});
+  const loose=tunedProfile(id,null,{airGap:.3});
+  const a=bench(tight,course),b=bench(loose,course);
+  const c=bench(tight,course,true),d=bench(loose,course,true);
+  assert.ok(a.sprint<b.sprint&&a.peak<b.peak&&a.braking<b.braking,id);
+  assert.ok(c.temperature>22&&c.temperature<d.temperature,id);
+  assert.ok(c.sprint>a.sprint&&c.rpm<a.rpm&&c.braking>a.braking,id);
+  assert.deepEqual(bench(tight,course),a);
+  assert.equal(tunedProfile(id,null,{airGap:-1}).setup.airGap,.2);
+  assert.equal(tunedProfile(id,null,{drive:'bldc',airGap:.1}).setup.airGap,undefined);
+ }
+});
+test('ESC brake is independent of launch, throttle brake and motor selection, including zero brake',()=>{
+ for(const {id} of classes){
+  const run=escBrake=>bench(tunedProfile(id,null,{drive:'bldc',escBrake}),circuit());
+  const a=run(0),b=run(60),c=run(100);
+  assert.deepEqual(a.curve,c.curve);
+  assert.ok(a.braking>b.braking&&b.braking>c.braking&&c.braking>0,id);
+  assert.equal(tunedProfile(id,null,{escBrake:0}).setup.escBrake,undefined);
+  assert.deepEqual(run(500),c);
+ }
+});
+test('Protocol 27 preserves the chosen frame, motor and settings across every class',()=>{
+ for(const {id} of classes){
+  const opts={model:id,format:'club',limit:'any'};
+  for(const [frame] of frameList(id)){
+   for(const [unit] of bldc[id]){
+    const p=tunedProfile(id,null,{frame,unit,escBrake:40,airGap:.15,timing:26});
+    const {profile}=readCar(opts,packCar(p,liveryFor(id).id));
+    assert.deepEqual(profile,p);
+    assert.equal(profile.setup.frame,frame);
+   }
+  }
+ }
+ const ru={model:'prod24',format:'ru',limit:'bldc'};
+ const car=unit=>packCar(tunedProfile('prod24',null,{frame:'c95',unit}),liveryFor('prod24').id);
+ assert.throws(()=>readCar(ru,car('p9')),/inspection/);
+ assert.equal(readCar(ru,car('ru9')).profile.setup.unit,'ru9');
+});
+test('BLDC dimensions in millimetres survive the model scale, including Russian Production-24 §4.4.6.2',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,unit,diameter,shaft,stator,stack] of [
+   ['prod24','ru9',14,2,11,5],['prod24','p9',13.8,2,11,5],['prod32','p9',13.8,2,11,5],
+   ['es32','p20',13.8,1.5,11,6],['es24','d6',14,1.5,11,5],['es32','d12',14,1.5,11,5],
+   ['f132','p12',10,1.5,8,5],['f132','f32',13.2,1.5,10.5,3]]){
+   const profile=tunedProfile(id,null,{drive:'bldc',unit});
+   assert.equal(profile.setup.unit,unit);
+   const car=buildModel(id,undefined,false,null,false,profile.setup);
+   const get=k=>car.getObjectByName(k);
+   car.updateMatrixWorld(true);
+   const measure=(key,dimension)=>{
+    const part=get(key),p=part.geometry.attributes.position;
+    const size=part.getWorldScale(new Vector3());
+    let r=0,min=Infinity,max=-Infinity;
+    for(let i=0;i<p.count;i++){
+     r=Math.max(r,Math.hypot(p.getX(i)*size.x,p.getY(i)*size.y));
+     const z=p.getZ(i)*size.z;min=Math.min(z,min);max=Math.max(z,max);
+    }
+    return 1000*(dimension==='depth'?max-min:2*r);
+   };
+   const close=(a,b)=>assert.ok(Math.abs(a-b)<.002,id+' '+unit+' '+a+' vs '+b);
+   close(measure('rotor-bell'),diameter);close(measure('motor-spindle'),shaft);
+   close(measure('stator'),stator);close(measure('stator','depth'),stack);
+   close(measure('bell-magnets','depth'),stack);
+   assert.ok(measure('bell-magnets')>measure('stator'));
+   assert.ok(measure('bell-trim')<=diameter+.002);
+   if(unit==='ru9'){
+    assert.equal(get('stator-windings').userData.turns,9);
+    assert.equal(get('stator').userData.teeth,9);
+    assert.equal(get('bell-magnets').userData.poles,12);
+    close(measure('motor-bearing'),5);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+test('Koford reference blanks use actual stack lengths, diameters and a positive running gap after scaling',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,rotor,d,l] of [
+   ['f132','h235',465,235],['f132','h240',480,240],['es24','k300',480,300],['es24','s300',459,300],
+   ['es32','h240',480,240],['es32','h300',480,300]]){
+   for(const airGap of [.1,.3]){
+    const p=tunedProfile(id,null,{rotor,segments:16,airGap});
+    assert.equal(p.setup.rotor,rotor);
+    const opts={model:id,format:'ru',limit:'dc'};
+    assert.deepEqual(readCar(opts,packCar(p,liveryFor(id).id)).profile,p);
+    const model=buildModel(id,undefined,false,null,false,p.setup);
+    const sample=name=>{
+     const node=model.getObjectByName(name),v=node.geometry.attributes.position;
+     const mm=node.getWorldScale(new Vector3()).y*1000;
+     let radius=0,min=Infinity,lo=Infinity,hi=-Infinity;
+     for(let i=0;i<v.count;i++){
+      const r=Math.hypot(v.getX(i),v.getY(i))*mm,z=v.getZ(i)*mm;
+      radius=Math.max(radius,r);min=Math.min(min,r);lo=Math.min(lo,z);hi=Math.max(hi,z);
+     }
+     return {radius,min,length:hi-lo};
+    };
+    const pole=sample('poles');
+    assert.ok(Math.abs(pole.length-.0254*l)<.002,id+' length '+pole.length);
+    assert.ok(Math.abs(2*pole.radius-.0254*d)<.005,id+' diameter '+2*pole.radius);
+    assert.ok(sample('winding').radius<pole.radius);
+    if(id!=='f132'){
+     const field=sample('field-segments');
+     assert.ok(Math.abs(field.min-pole.radius-airGap)<.025,id+' gap '+(field.min-pole.radius));
+     assert.equal(model.getObjectByName('field-segments').userData.count,8);
+    }
+   }
   }
  }finally{delete globalThis.document}
 });

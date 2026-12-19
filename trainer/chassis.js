@@ -1,3 +1,4 @@
+import {rotorSpec} from './equipment.js';
 import {openBell} from './open-motor.js';
 import {outrunner} from './brushless.js';
 import {pivotMM} from './drive.js';
@@ -185,7 +186,7 @@ function assembly(car,id,setup){
  seat.scale.set(stretch,1,car.scale.y/car.scale.z);
  const pitchRadius=(f?5.88:pitch)/ratio;
  const centre=pitch+pitchRadius;
- const tilt=f?-Math.PI/2:open?-.16:-.33;
+ const tilt=f?-Math.PI/2:open?-.16:id==='es32'?-.32:-.33;
  // Fit between the two rear uprights in the narrower ES-32 chassis.
  const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:open?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
@@ -194,7 +195,9 @@ function assembly(car,id,setup){
  const sealed=id==='prod32',x12=id==='prod24';
  const enamel=metal(sealed?0x266c54:x12?0xad4716:0xd5381b,.33,.23);
  const resin=metal(x12?0x173968:0x1d1b20,.12,.43);
- const width=sealed?7.45:x12?8:open?7.875:7.55,height=sealed?6.48:x12?6.75:open?5.45:5.33;
+ const compact=id==='es32';
+ const width=sealed?7.45:x12?8:open?7.875:compact?7.645/scaleMM:7.55;
+ const height=sealed?6.48:x12?6.75:open?5.45:compact?5.46/scaleMM:5.33;
  const half=sealed?10.6:x12?9.35:open?7.75:f?6.98:7.23;
  const motorParts=new Map();
  function motor(m,g,x=0,y=0,z=0){
@@ -211,6 +214,14 @@ function assembly(car,id,setup){
  if(bl){
   powerPad=outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add});
  }else{
+ // The radial clearance is specified in physical mm. The ES-32
+ // shell and its motor seat have different local coordinate scales.
+ const spec=rotorSpec(id,setup?.rotor);
+ const rotorRadius=prod?4.5:spec.diameter*.5/scaleMM;
+ const stack=prod?half*1.05:spec.stack/scaleMM;
+ const fieldRadius=prod?4.85:rotorRadius+(setup?.airGap??.2)/scaleMM;
+ const fieldLength=prod?half*1.72:stack+.13;
+ const poleAngle=prod?1.05:Math.asin((height-.48)/fieldRadius);
  const field=prod?titanium:metal(0x363136,.32,.4);
  const strap=prod?steel:metal(0x605952,.58,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
@@ -223,12 +234,12 @@ function assembly(car,id,setup){
    magnet.push([s*(width-3+2.42*Math.cos(t)),(height-.48)*Math.sin(t)]);
   }
   profile.push(...magnet.slice().reverse());
-  for(let i=16;i>=0;i--){
-   const a=1.05*(i/8-1);
-   magnet.push([s*4.85*Math.cos(a),4.85*Math.sin(a)]);
+  for(let i=40;i>=0;i--){
+   const a=poleAngle*(i/20-1);
+   magnet.push([s*fieldRadius*Math.cos(a),fieldRadius*Math.sin(a)]);
   }
-  const pieces=(setup?.segments??2)/2;
-  if(pieces===1)motor(field,stamping(magnet,[],half*1.72,.03).rotateX(-Math.PI/2),0,0,half*.86);
+  const pieces=(setup?.segments??(id.startsWith('es')?6:2))/2;
+  if(pieces===1)motor(field,stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),0,0,fieldLength*.5);
   else{
    const blocks=[];
    for(let i=0;i<pieces;i++){
@@ -238,10 +249,11 @@ function assembly(car,id,setup){
      const a=Math.PI*(t-.5);
      arc.push([s*(width-3+2.42*Math.cos(a)),(height-.48)*Math.sin(a)]);
     }
-    for(const t of [t1,(t0+t1)*.5,t0]){
-     const a=2.1*(t-.5);arc.push([s*4.85*Math.cos(a),4.85*Math.sin(a)]);
+    for(let j=0;j<=16;j++){
+     const t=t1+(t0-t1)*j/16;
+     const a=2*poleAngle*(t-.5);arc.push([s*fieldRadius*Math.cos(a),fieldRadius*Math.sin(a)]);
     }
-    blocks.push(stamping(arc,[],half*1.72,.02).rotateX(-Math.PI/2).translate(0,0,half*.86));
+    blocks.push(stamping(arc,[],fieldLength,.017).rotateX(-Math.PI/2).translate(0,0,fieldLength*.5));
    }
    part(shaft,'field-segments',combine(blocks),field).userData.count=pieces;
   }
@@ -269,7 +281,7 @@ function assembly(car,id,setup){
  if(!prod)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045,back=-half-5;
- const spindle=part(shaft,'motor-spindle',rod(.84,tip-back),steel);
+ const spindle=part(shaft,'motor-spindle',rod(prod?.84:.75/scaleMM,tip-back),steel);
  spindle.position.z=(tip+back)/2;
  cap(3.42,half+.58,1.15,steel);
  cap(2.15,half+1.26,1.24,brass);
@@ -279,20 +291,30 @@ function assembly(car,id,setup){
  cap(1.64,-half-4.12,1.5,brass);
  // Individual winding bundles wrap the laminated poles. Their angular
  // position follows the pinion rather than the slower rear axle.
- const coils=[],laminations=[rod(2.18,half*1.65)];
+ const coils=[],laminations=[rod(2.18,stack)];
+ const shaftScale=rotorRadius/4.5;
  for(let i=0;i<3;i++){
   const t=(i+.5)*tau/3;
   for(let j=0;j<6;j++){
    const path=[];
    for(const sign of [1,-1])for(let k=0;k<=8;k++){
     const a=k*Math.PI/8;
-    path.push(new T.Vector3((2.26+j*.24)*sign*Math.cos(a),2.27-j*.057,
-     sign*(half*.56+(1.1+j*.29)*Math.sin(a))));
+    path.push(new T.Vector3((2.26+j*.24)*sign*Math.cos(a)*shaftScale,(2.27-j*.057)*shaftScale,
+     sign*(stack*.51+(1.1+j*.29)*Math.sin(a))));
    }
    coils.push(new T.TubeGeometry(new T.CatmullRomCurve3(path,true),30,.155,6,true).rotateZ(t));
   }
-  laminations.push(new T.BoxGeometry(3.85,1.03,half*1.05).translate(0,3.7,0).rotateZ(t));
-  laminations.push(new T.BoxGeometry(1.82,2.1,half*1.06).translate(0,2.86,0).rotateZ(t));
+  // The edges of a rectangular pole shoe would sweep through the
+  // magnet tips. Machine the outside to a constant radius instead.
+  const shoe=[];
+  for(const sign of [1,-1])for(let n=0;n<=16;n++){
+   const a=sign*.47*(n/8-1),r=sign>0?rotorRadius-.015:3.26*shaftScale;
+   shoe.push([r*Math.sin(a),r*Math.cos(a)]);
+  }
+  const cap=stamping(shoe,[],stack-.03,.015).rotateX(-Math.PI/2).translate(0,0,stack*.5-.015).rotateZ(t);
+  cap.setIndex(Array.from({length:cap.attributes.position.count},(_,i)=>i));
+  laminations.push(cap);
+  laminations.push(new T.BoxGeometry(1.82*shaftScale,2.1*shaftScale,stack).translate(0,2.86*shaftScale,0).rotateZ(t));
  }
  part(armature,'winding',mergeGeometries(coils),enamel);
  part(armature,'poles',mergeGeometries(laminations),titanium);
@@ -301,11 +323,12 @@ function assembly(car,id,setup){
   const plates=[],slots=[];
   for(let j=0;j<3;j++){
    const a=tau*(j+.5)/3;
-   for(let i=-Math.floor(half*1.55);i<=Math.floor(half*1.55);i++)plates.push(new T.BoxGeometry(3.42,.09,.047)
-    .translate(0,4.22,i*.317).rotateZ(a));
+   const layers=Math.floor((stack/2-.05)/.317);
+   for(let i=-layers;i<=layers;i++)plates.push(new T.CylinderGeometry(rotorRadius-.007,rotorRadius-.007,.047,16,1,true,Math.PI-.45,.9)
+    .rotateX(Math.PI/2).translate(0,0,i*.317).rotateZ(a));
    slots.push(new T.BoxGeometry(.14,.28,2.69).translate(0,2.36,-half-1.6).rotateZ(a));
   }
-  part(armature,'laminations',mergeGeometries(plates),ink);
+  part(armature,'laminations',combine(plates),ink);
   part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(setup?.timing??0)*Math.PI/180;
   if(prod)for(const s of [-1,1]){
    motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);

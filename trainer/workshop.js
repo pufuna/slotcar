@@ -1,4 +1,4 @@
-import {frameDrive} from './equipment.js';
+import {frameDrive,bellSpec} from './equipment.js';
 import {parts,worst} from './damage.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
@@ -26,7 +26,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  repairs();
  const defaults=tunedProfile(id,tyres);
  const tabs=['kitGear','kitRide','kitTest'];
- let active=0,profile=game.car;
+ let active=0,profile=game.car,warm=false;
  const draft={...setup};
  const ride=['flex','compound','clearance','position','ballast'];
  const draw=()=>{
@@ -43,7 +43,12 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   $('tuneApply').onclick=()=>close(changed?s:null);
   $('kitDescription').hidden=active===2;
   const rpm=Math.round(kit.noLoad/100)*100;
-  const desc=kit.brushless?'Магнитов на колоколе — '+kit.poles+'. Холостой ход при 12 В ≈ '+rpm.toLocaleString('ru')+' об/мин.':
+  const spec=kit.brushless&&bellSpec(s.unit);
+  const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, вал '+fmt(spec.shaft)+' мм. '+
+   (s.unit==='ru9'?'9 витков на полюс, 12 магнитов. ':spec.parma?'В модели принято 12 магнитов. ':kit.poles+' магн. ')+
+   'При 12 В без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
+   kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
+    ' мм. Меньший зазор усиливает тягу и снижает предельные обороты.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   $('kitDescription').textContent=active===1?'Мягкие шины быстрее изнашиваются. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
    kit.frame+' · '+kit.name+'. '+desc;
@@ -54,13 +59,13 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
   $('kitRule').classList.toggle('warn',!!kit.issues.length);
-  if(active===2)compare(defaults,profile,game.course);
+  if(active===2)compare(defaults,profile,game.course,warm);
  };
  function populate(){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
   $('kitBench').hidden=active!==2;
   fields.hidden=active===2;
-  service.hidden=temporary||active===2;
+  service.hidden=temporary||active===2||(!game.out&&!worst(game.damage));
   fields.replaceChildren();
   const options=choices(id,profile.setup);
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
@@ -92,6 +97,8 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   }
   draw();
  }
+ $('kitCold').onclick=()=>{warm=false;draw()};
+ $('kitHot').onclick=()=>{warm=true;draw()};
  tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate()});
  $('tuneStock').onclick=()=>{
   for(const k of Object.keys(draft))delete draft[k];
@@ -101,8 +108,12 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  populate();
 }
 import {bench} from './bench.js';
-function compare(stock,profile,course){
- const runs=[bench(stock,course),bench(profile,course)];
+function compare(stock,profile,course,warm){
+ $('kitCold').setAttribute('aria-pressed',!warm);
+ $('kitHot').setAttribute('aria-pressed',warm);
+ $('kitConditions').textContent=(warm?'60 циклов по 0,6 с газа и 0,4 с торможения. ':'Старт при 22 °C. ')+
+  'Расчёт на чистой прямой со свежими шинами. Торможение с 8 м/с, пульт на 100%, с учётом ESC.';
+ const runs=[bench(stock,course,warm),bench(profile,course,warm)];
  const max=Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;
  const svg=$('kitChart');
  svg.replaceChildren();
@@ -121,7 +132,8 @@ function compare(stock,profile,course){
    stroke:j?'#77ead2':'#99acc8','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
  });
  const table=$('kitNumbers');table.replaceChildren();
- for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Скорость к 1,5 с',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1]]){
+ for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Скорость к 1,5 с',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1],
+  ['rpm','Макс. обороты',' об/мин',0,1],['temperature','Мотор перед тестом',' °C',1,1]]){
   const row=document.createElement('div');row.append(label);
   for(const { [key]:value } of runs){
    const b=document.createElement('b');b.textContent=value?fmt(value*mult,d)+unit:'—';row.append(b);

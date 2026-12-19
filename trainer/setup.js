@@ -40,10 +40,13 @@ export function tunedProfile(id,tyres,values={}){
  const rubber=compound==='soft'?1.045:compound==='hard'?.962:1;
  const bend=flex==='soft'?1.018:flex==='hard'?.986:1;
  const forward=position==='front'?.78:position==='rear'?.1:.43;
- const a=q*torque*light*kit.torque,b=a*q/(rpm*kit.rpm);
+ // The reference acceleration already includes the stock armature.
+ // Reflect the change in rotary inertia through the square of the gearing.
+ const inertia=kit.armature?1.18/(1+.18*kit.inertiaRatio*q*q):1;
+ const a=q*torque*light*kit.torque*inertia,b=a*q/(rpm*kit.rpm);
  const out={...base,setup,kit,damageEnabled:true,setupKey:suffix.length?'-t1-'+suffix.join('-'):'',
   weight,ratio,rollout:2*Math.PI*d.radius*d.scale*1000/ratio,
-  power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?light*q*q*1.04:b),
+  power:base.power*a,emf:base.emf*b,braking:base.braking*(kit.brushless?light*q*q*1.04*kit.brakeScale:b),
   grip:base.grip*kit.stability*rubber*bend*(1+(.8-clearance)*.06),
   aero:base.aero*rubber*light*(1+(.8-clearance)*.28),
   guideShare:.43+((forward-.43)*ballast+(kit.brushless?.95:0))/weight,

@@ -238,10 +238,13 @@
  <div id="tuneFields" class="pairFields"></div>
  <div id="kitDescription"></div>
  <div id="kitBench" hidden>
+  <div id="kitHeat" role="group" aria-label="Прогрев мотора">
+   <button id="kitCold">Холодный мотор</button><button id="kitHot">После минуты нагрузки</button>
+  </div>
   <div id="kitLegend"><b>Разгон за 1,5 с</b><span>Заводская</span><strong>Текущая</strong></div>
   <svg id="kitChart" viewBox="0 0 530 136" role="img" aria-label="Скорость на прямой в километрах в час"></svg>
   <div id="kitNumbers"></div>
-  <p>Расчёт на чистой прямой. Газ до упора, затем отдельный тест торможения с 8 м/с при тормозе 100%.</p>
+  <p id="kitConditions"></p>
  </div>
  <p id="kitRule"></p>
  <p id="tuneDelta"></p>

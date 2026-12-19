@@ -31,8 +31,8 @@ export const upgrades=[
  {id:'gear',name:'Передача',cost:190,rank:0,fields:['pinion','spur'],hint:'Трибки и ведомые шестерни'},
  {id:'tyre',name:'Шины',cost:220,rank:0,fields:['compound'],hint:'Мягкий и жёсткий составы'},
  {id:'pan',name:'Ходовая',cost:320,rank:1,fields:['flex','ballast','position'],hint:'Жёсткость и развесовка'},
- {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','timing','segments','arm'],hint:'Обмотки, роторы, магниты и опережение'},
- {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','esc'],hint:'Сменные рамы, моторы и регуляторы'}
+ {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','timing','segments','arm','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
+ {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}
 ];
 export function newCareer(){
  return {season:1,xp:0,balance:350,parts:[],setups:{},results:[],entries:{},archives:[],

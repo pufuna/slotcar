@@ -13,7 +13,7 @@ export function stamping(outline,windows=[],thickness=.82,bevel=.075){
 
 export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx}){
  const formula=id==='f132',production=id.startsWith('prod'),open=id==='es24';
- const design=setup?.frame,dubick=design==='dubick';
+ const design=setup?.frame,dubick=design==='dubick',classic=design==='h16',genesis=design==='genesis';
  const spring=new T.MeshStandardMaterial({color:0x544d42,metalness:.24,roughness:.36});
  function sheet(material,outline,holes=[],base=.92,h=.82){
   add(material,stamping(outline,holes,h),0,base,0);
@@ -32,7 +32,13 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
   [tongue+5,-2],[tongue+5,2],[tongue,5],[tongue-6,3.3],[tongue-15,6],[tongue-21,4]],
   [[[tongue-19,-.6],[tongue-6,-.6],[tongue-6,.6],[tongue-19,.6]]],2,.65);
  if(production)productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring});
- else{
+ else if(classic){
+  sheet(steel,[[-26,-1],[49,-1],[49,1],[-26,1]],[[[-21,-.37],[43,-.37],[43,.37],[-21,.37]]]);
+ }else if(genesis){
+  sheet(steel,[[-39,-13],[-19,-10],[-19,10],[-39,13],[-39,15],[-19,15],[-19,24],[48,11],[53,11],
+    [53,-11],[48,-11],[-19,-24],[-19,-15],[-39,-15]],[
+    [[-16,21],[46,9],[46,10],[-16,22]],[[-16,-21],[46,-9],[46,-10],[-16,-22]]]);
+ }else{
   const w=open?(dubick?2.36:1.55):9.6;
   sheet(steel,[[-24,-w], [29,-w],[tongue-16,-6],[tongue-16,6],[29,w],[-24,w]],
    [[[-19,-.52],[tongue-20,-.52],[tongue-20,.52],[-19,.52]]]);
@@ -43,7 +49,42 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
    sheet(m,mirror(outline),holes.map(mirror),base,h);
   };
   if(!production){
-   if(dubick){
+   if(classic){
+    // Horky 2016. Paired blades branch out to the axle carrier. The
+    // triangular fan either side of the guide is split from the pans.
+    side(steel,[[-40,18],[-29,17],[-23,13],[-22,1],[7,1],[-19,2],[-21,13],[-17,17],
+     [50,14],[51,15.5],[-19,19],[-24,16],[-29,19],[-40,20]]);
+    side(steel,[[12,.74],[48,12.7],[51,11.4],[51,6],[55,2],[60,2],[60,4],[54,8],[54,37],
+     [58,38],[60,36],[60,39.6],[50,39.6],[50,16],[42,13.4]]);
+    side(titanium,[[-40,21],[-34,21],[-30,23],[-22,20],[34,17],[-26,32],
+     [-26,36.5],[-16,38],[44,38],[46,36],[49,36],[49,39.6],[-40,39.6]],
+     [[[-32,25],[-25,23],[-25,29],[-32,32]]]);
+    box(steel,-20,2.24,29*s,1.1,.58,20);
+    for(const [x,z] of [[-21,18],[46,15],[-21,38.5],[46,38.5]]){
+     collar(x,z*s,.85,.98);
+     box(spring,x,2.75,z*s,3.8,.4,.7);
+     add(steel,rod(.54,4.1),x,2.22,z*s);
+    }
+    box(spring,4,2.05,s*3.1,1.11,.63,6.6);
+    box(brass,31,2.34,s*3,2,.75,6);
+   }else if(genesis){
+    // Mack Genesis. Long taper slots end at the small square motor
+    // opening. Each continuous pan pivots on the short transverse bar.
+    side(titanium,[[-39,15.8],[-20,15.8],[-20,26],[46,13],[48,14],[48,39.4],
+      [-30,39.4],[-30,37.7],[-39,37.7]],[
+      [[-18,27.2],[42,15.3],[42,16.3],[-18,28.2]],
+      [[43,19],[44.2,19],[44.2,36.9],[43,36.9]]]);
+    side(steel,[[-32,13.6],[-24,12],[-21,12],[-21,14.4],[-32,15.3]]);
+    side(steel,[[49,13.2],[53,12],[53,34],[58,36],[60,34],[60,39.4],[49,39.4]]);
+    box(steel,48.6,2,s*25.4,1.13,.53,22);
+    for(const x of [-29,32]){
+     box(steel,x,2.17,s*36.6,2.38,.67,5.4);
+     add(brass,rod(.59,6.6),x,2.84,s*36);
+     collar(x,36*s,.78,1.29);
+    }
+    box(spring,12,2.2,s*37.6,55,.52,.76);
+    add(steel,rod(.73,6),-34,2.4,s*33);
+   }else if(dubick){
     const tip=formula?29:51,tail=formula?-29:-38,out=edge-1;
     if(open){
      // Long spring strips, swept shoulders and open V at the motor.

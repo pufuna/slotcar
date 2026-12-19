@@ -57,7 +57,13 @@ export class Session{
  // circuit resistance are provisional. Network stock sessions have no kit.
  thermal(current=0){
   if(!this.car.kit)return;
-  const wattsProxy=Math.min(1,current*current)*(this.car.kit.brushless?1.15:1.55);
+  // Copper loss I²R plus speed-dependent iron loss. Dissipation and
+  // heating coefficients are club estimates, not measured temperatures.
+  const motor=this.car.kit;
+  const copper=1+.0039*(this.motorTemp-ambient);
+  const loaded=Math.min(1,current*current)*copper*(motor.brushless?1.15:1.55);
+  const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
+  const wattsProxy=loaded+.24*Math.min(1.44,revs*revs);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }
@@ -98,7 +104,9 @@ export class Session{
   // A poor pickup limits motor voltage. A bent axle binds under load,
   // while a displaced shell loses more stability as speed increases.
   throttle*=1-.32*brush;
-  const shaftSpeed=this.v*ratio;
+  // During wheelspin the armature follows the tyres. Use the last
+  // slip estimate but never inherit stale wheel speed on a re-slot.
+  const shaftSpeed=(this.v+this.spin*(1-Math.exp(-this.v*3)))*ratio;
   let pull=power*throttle-emf*shaftSpeed;
   if(topEnd&&throttle>topEnd.from){
    const t=(throttle-topEnd.from)/(1-topEnd.from);
