@@ -1,3 +1,4 @@
+import {motorDisplay} from './motor-view.js';
 import {withBareFrame} from './inspection.js';
 import {rowPosition,roomYaw,hallView} from './hall-plan.js';
 import * as T from 'three';
@@ -47,10 +48,20 @@ function updateSeat(root,entry,display){
  }
  const {extra,body,paint:second,...items}=o;
  part('bench',[items,name,number,color,!!entry.desk],()=>bench(o,name,number,color,entry.desk));
+ if(root.rotor){
+  root.rotor.group.removeFromParent();root.rotor.dispose();root.rotor=null;
+ }
  if(display){
   const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint));
   main.position.set(0,o.plate===3?4:18.5,121);
   main.showChassis(entry.bare??!!body);
+  main.visible=!['rotorSide','rotorEnd'].includes(entry.task)||!profile.kit?.can?.arm;
+  if(!main.visible){
+   root.rotor=motorDisplay(main,profile,false,entry.task);
+   const {group,floor}=root.rotor;
+   group.position.set(0,main.position.y-floor,121);
+   root.add(group);
+  }
   main.setWear(entry.wear??0);
   main.setDamage(entry.damage??{axle:0,body:0,brush:0});
  }else if(root.main){
@@ -80,6 +91,7 @@ export function pitScene(canvas,world){
   const width=count*.98;
   const seated=count===1&&!detail&&!drawer&&!wide;
   const support=task==='brace',mount=task==='mount',weigh=task==='ballast';
+  const rotor=task==='rotorSide'||task==='rotorEnd';
   let distance;
   if(wide){
    const view=hallView(venue,count,camera.aspect,0);
@@ -90,13 +102,13 @@ export function pitScene(canvas,world){
    camera.fov=seated?55:36;
    const model=bar&&seats.values().next().value.main;
    const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
-   const k=board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.565,.82/camera.aspect):task?
+   const k=rotor?(task==='rotorEnd'?Math.max(.034,.036/camera.aspect):Math.max(.037,.068/camera.aspect)):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.565,.82/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
     detail?Math.max(.345,.49/camera.aspect):
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
    distance=zoom*k*(tools&&seated?.91:1);
    camera.clearViewOffset();
-   const height=bar?(model.position.y+(board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
+   const height=rotor?(seats.values().next().value.rotor.group.position.y+(task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
    const center=board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
@@ -149,9 +161,9 @@ export function pitScene(canvas,world){
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
   points.clear();drag.moved=true;
-  const limit=bar?Infinity:detail ? 1.12 : wide ? .66 : .45;
+  const limit=bar||task?.startsWith('rotor')?Infinity:detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
-  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : .17,1.54);invalidate();
+  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : task?.startsWith('rotor')?.18:.17,task==='rotorEnd'?Math.PI/2-.0001:1.54);invalidate();
  };
  canvas.onwheel=e=>{
   points.clear();e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.53,1.48);invalidate();
@@ -208,9 +220,9 @@ export function pitScene(canvas,world){
    };
   },
   orbit(x,y,scale,step){
-   points.clear();const edge=bar?Infinity:detail?1.12:wide ? .66 : .45;
+   points.clear();const edge=bar||task?.startsWith('rotor')?Infinity:detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
-   angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : .17,1.54);
+   angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : task?.startsWith('rotor')?.18:.17,task==='rotorEnd'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
   },
   park(entries,course){
@@ -227,7 +239,9 @@ export function pitScene(canvas,world){
     else{
      angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;
      yaw=drawer ? 0 : task ? (task==='gear'?-.45:task==='wheels'?-.24:.27) : detail ? .48 : count===1 ? -.22 : 0;
-     if(task==='mount'){yaw=.58;angle=.43}
+     if(task==='rotorSide'){yaw=-.33;angle=.51}
+     else if(task==='rotorEnd'){yaw=0;angle=Math.PI/2-.0001}
+     else if(task==='mount'){yaw=.58;angle=.43}
      else if(task==='escTop'||task==='escBack'){yaw=0;angle=1.19}
      else if(task==='ballast'){yaw=.08;angle=1.10}
      else if(bar){yaw=task==='brace'?-1.35:1.42;angle=task==='brace'?.46:.87}

@@ -14,7 +14,7 @@ function advance(car,gas,brake,choke,laps){
 export class HeatQueue{
  constructor(cars,laps){
   this.cars=cars;this.laps=laps;this.contacts=new Contacts();
-  this.streams=new Map(cars.map(car=>[car.index,{sent:0,packets:[],car}]));
+  this.streams=new Map(cars.map(car=>[car.index,{sent:0,received:0,packets:[],car}]));
   this.tick=0;
  }
  sent(lane){return this.streams.get(lane).sent}
@@ -23,10 +23,34 @@ export class HeatQueue{
   if(!stream||!validInput(data))return false;
   if(stream.car.finish!=null)return true;
   if((stream.sent+data[0])*dt>elapsed+4||stream.sent-this.tick>2400)return false;
+  stream.received=Math.max(stream.received,elapsed);
   stream.sent+=data[0];stream.packets.push([...data]);return true;
  }
+ // A slow frame is not evidence that a peer stopped sending. Only
+ // time out a missing, unfinished lane, starting after the first frame.
+ missing(local,elapsed){
+  this.firstFrame??=elapsed;
+  for(const [lane,s] of this.streams){
+   if(lane===local||s.car.finish!=null||s.packets.length)continue;
+   if(elapsed-Math.max(this.firstFrame,s.received)>9)return true;
+  }
+  return false;
+ }
+ submit(local,elapsed,gas,brake,choke,send){
+  const s=this.streams.get(local);
+  if(s.car.finish!=null)return;
+  // Bound catch-up to four seconds. Keep room in every receiver's queue
+  // until the slowest pilot catches up. Older samples never repeat gas.
+  let due=Math.floor(elapsed/dt)-s.sent;
+  for(let j=0;j<16&&due>0&&s.sent-this.tick<8/dt;j++){
+   const n=Math.min(60,due),data=[n,due>60?0:gas,brake,choke];
+   if(!this.enqueue(local,data,elapsed))break;
+   if(send(data)===false)break;
+   due-=n;
+  }
+ }
  drain(){
-  for(let i=0;i<240;i++){
+  for(let i=0;i<4/dt;i++){
    let active=false;
    for(const {car,packets} of this.streams.values())if(car.finish==null){
     if(!packets.length)return;

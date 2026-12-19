@@ -389,15 +389,12 @@ export function friends(ui){
    // renderer catches up with the trigger released, never on full power.
    // Keep the local view on the same animation timestamp as the camera.
    const elapsed=Math.max(0,(now-started)/1000);
-   if(elapsed-queue.tick*dt>9){
+   if(queue.missing(local,elapsed)){
     close('Нет данных от пилота более 9 секунд. Создайте новый заезд.');return 0;
    }
-   let due=Math.floor(elapsed/dt)-queue.sent(local);
-   for(let j=0;j<4&&due>0&&car.finish==null&&heat;j++){
-    const n=Math.min(60,due),data=[n,due>60?0:gas,brake,choke];
-    if(!queue.enqueue(local,data,elapsed))break;
-    send({t:'input',lane:local,data});due-=n;
-   }
+   queue.submit(local,elapsed,gas,brake,choke,data=>{
+    send({t:'input',lane:local,data});return !!heat;
+   });
    if(!heat)return 0;
    queue.drain();
    return elapsed-queue.tick*dt;

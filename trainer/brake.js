@@ -6,7 +6,7 @@ import {contactResistance,meshEfficiency} from './mechanics.js';
 export const overrun=(car,v)=>v*(car.kit?.brushless ? .095 : .35);
 export function conductance(car,temp,mechanics){
  const k=car.kit;
- return 1/(1+.0039*(k?.coil?.copperShare??.65)*(temp-22)+contactResistance(mechanics,k?.hawk?.shunts));
+ return 1/(1+.0039*(k?.coil?.copperShare??k?.can?.copperShare??.65)*(temp-22)+contactResistance(mechanics,k?.hawk?.shunts));
 }
 
 // Speed across the road -> motor RPM -> back EMF. The running electronics

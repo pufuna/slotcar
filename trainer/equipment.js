@@ -102,21 +102,37 @@ export function rotorSpec(id,key){
  const [,name,diameter,length]=list.find(r=>r[0]===key)??list[0];
  return {name,diameter:25.4*diameter,stack:25.4*length};
 }
-// Group 12: the shops list the .518" Koford 468-BOX in eight timings.
-// The 8.89 mm stack is the rule minimum, not a measured motor.
-// Group 16: keep the complete SpeedFX separate from adjustable X-12 arms.
+// Russian 4.4.6.1. Use the minimum permitted stack as a nominal size.
+// PS-3006 is sold as a balanced replacement. Its unlisted dimensions and
+// winding are estimated from the X-12 class and the complete PS-3000.
 const cans=[
  ['o','Cahoza X-12 O · 230',0,1],['u','Cahoza X-12 U · 231',-1,1.09],
  ['ul','Cahoza X-12 UL · 232',-1.6,1.16],['ps16','ProSlot SpeedFX S16D · 2001',4,.88]
 ];
-export function productionMotor(can){
- const [code,name,grams,cooling]=cans.find(x=>x[0]===can)??cans[0];
- const group=code==='ps16'?16:12;
- return {code,name,grams,cooling,group,
-  // The S16D dimensions are approximate and for visualisation only.
-  diameter:group===12?.518*25.4:13,stack:group===12?8.89:10.4};
+const arms12=[
+ ['box','Koford 468-BOX',[42,38,45,40,44,46,47,48]],
+ ['hand','Koford M468-H12',[45,48]],
+ ['ps','ProSlot PS-3006',[30]]
+];
+const select12=code=>arms12.find(r=>r[0]===code)??arms12[0];
+export function productionMotor(can,s={}){
+ const [code,name,mass,cooling]=cans.find(x=>x[0]===can)??cans[0];
+ if(code==='ps16')return {code,name,grams:mass,cooling,group:16,turns:60,gauge:28,timing:30,
+  diameter:13,stack:10.4}; // The S16D dimensions are approximate.
+ const [arm,label,angles]=select12(s.arm12);
+ const timing=angles.includes(s.timing)?s.timing:angles[0];
+ // Model shorter end turns for the hand wind. The vendor gives the
+ // direction of both changes only. Keep the same back EMF per turn.
+ const turns=50,gauge=29,wire=wireDiameter(gauge),diameter=.518*25.4,stack=8.89;
+ const resistance=arm==='hand'?.97:1,circuit=.35+.65*resistance;
+ const length=turns*(2*stack+Math.PI*.67*diameter)/1000;
+ const area=Math.PI*wire**2/4,delta=3*length*area*8.96*(resistance-1);
+ return {code,name,grams:mass+delta,cooling,group:12,arm,label,timing,diameter,stack,turns,gauge,wire,
+  magnet:{length:12.7,height:13.97,thickness:3.81},resistance,circuit,copperShare:.65*resistance/circuit,
+  ohms20:.017241*length*resistance/area,inertiaRatio:1+.14*(resistance-1)};
 }
-const angles={es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:[42,38,45,40,44,46,47,48],f132:[28,24,26]};
+export const arm12Label=can=>can?.arm?can.label+' · '+(can.arm==='ps'?'≈ ':'')+can.timing+'°':'';
+const angles={es24:[24,20,22,26],es32:[24,20,22,26,28],prod24:arms12[0][2],f132:[28,24,26]};
 // The PS-4016 has two legal markings for the same replacement arm.
 // No motor constant is inferred from its marking or the endbell colour.
 export const hawkArms={m3:'JK M3A',ps:'PS-4016 RUS',hk:'PS-4016 НК'};
@@ -160,12 +176,15 @@ export function hardwareChoices(id,values={}){
    const counts=[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
   }
-  if(id==='prod24')out.can=select('Мотор',cans);
-  const leads=id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
+  if(id==='prod24'){
+   out.can=select('Мотор',cans);
+   if(values?.can!=='ps16')out.arm12=select('Якорь X-12',arms12);
+  }
+  const leads=out.arm12?select12(values?.arm12)[2]:id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
    id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
   if(leads&&(id!=='prod24'||values?.can!=='ps16')){
    const steps=id.startsWith('es')?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
-   out.timing=['Опережение коллектора',steps,steps.map(v=>v+'°')];
+   out.timing=['Опережение коллектора',steps,steps.map(v=>(out.arm12&&values?.arm12==='ps'?'≈ ':'')+v+'°')];
   }
   if(id==='prod32'){
    out.arm=['Ротор',Object.keys(hawkArms),Object.values(hawkArms)];
@@ -184,7 +203,7 @@ export function equipment(id,s,base){
  const {name,kv,poles}=bell??{};
  const segments=s.segments??2;
  const lead=s.timing==null?0:s.timing-angles[id][0];
- const can=id==='prod24'&&!brushless?productionMotor(s.can):null;
+ const can=id==='prod24'&&!brushless?productionMotor(s.can,s):null;
  const hawk=id==='prod32'&&!brushless?hawkSpec(s):null;
  const bar=s.torsion?cheetahBar(s.torsion):null;
  const jBars=jPair(s),brace=standBrace(id,s.frame,s.brace);
@@ -202,7 +221,7 @@ export function equipment(id,s,base){
  // Torque constant and back EMF both scale with the number of turns.
  // Only the stall current scales inversely with the circuit resistance.
  const turns=coil?.turnRatio??1;
- const factor=brushless?1:(1-.011*lead)*flux/winding*turns/(coil?.circuit??1);
+ const factor=brushless?1:(1-.011*lead)*flux/winding*turns/(coil?.circuit??can?.circuit??1);
  const speed=brushless?1:(1+.012*lead)*winding/flux/turns;
  const rated=base.topEnd??base;
  const referenceRpm=60*base.hzPerMetre*rated.power/rated.emf;
@@ -219,7 +238,7 @@ export function equipment(id,s,base){
  return {frame,can,coil,shaft,hawk,bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
-  armature,field,inertiaRatio:stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),
+  armature,field,inertiaRatio:can?.inertiaRatio??stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),
   name:fixed?falcon.name:brushless?name:hawk?'JK Hawk · '+hawk.rotor:can?.name??brushedName[id],torque,rpm,
   ramp:board?.ramp??(brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0),
   noLoad:brushless?kv*12:referenceRpm*rpm*(s.motor==='torque'?.94:s.motor==='rpm'?1.09:1)};

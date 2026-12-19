@@ -1,3 +1,4 @@
+import {armDetails,armStand,timingStand} from './armature-view.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {formatModule} from './gearing.js';
@@ -9,6 +10,7 @@ import {bellLabel,windingLabel} from './equipment.js';
 function paths(arm,coil,mm){
  const h=arm.stack/(2*mm),r=arm.diameter/(2*mm),s=r/4.5;
  const cells=[];
+ const shoulder=arm.arm?.68:.47;
  let step=coil.wire/mm;
  for(;step>.1;step*=.98){
   cells.length=0;
@@ -17,7 +19,7 @@ function paths(arm,coil,mm){
    for(let x=.96*s+step*(.5+.5*(row%2));x<r;x+=step){
     const d=Math.hypot(x,y);
     if(d<2.2+step/2||d>r-step*.62||x>Math.sqrt(3)*y-step*1.05)continue;
-    if(d>3.24*s-step/2&&Math.atan2(x,y)<.47+step*.6/d)continue;
+    if(d>3.24*s-step/2&&Math.atan2(x,y)<shoulder+step*.6/d)continue;
     cells.push({x,y});
    }
   }
@@ -65,9 +67,9 @@ function termination(arm,wire){
 export function motorLabel({kit,setup:s}){
  if(!kit)return 'Мотор';
  const {coil,shaft,armature}=kit;
- return [armature?.name??kit.name,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',
+ return [armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
-  s.timing?s.timing+'°':'',
+  s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
   kit.bell?.spec.custom?windingLabel(kit.bell.spec):kit.brushless?kit.poles+' магнитов':'',
   kit.bell?bellLabel(kit.bell.spec):'',s.module?'М'+formatModule(s.module):'','трибка '+s.pinion
@@ -76,8 +78,8 @@ export function motorLabel({kit,setup:s}){
 
 // Share the actual axle, rotor, copper, steel and pinion materials with
 // the race model. Build just one inspection-only mesh for detailed turns.
-export function motorDisplay(car,profile,field=false){
- const mm=car.scale.y*1000;
+export function motorDisplay(car,profile,field=false,stand=false){
+ const mm=stand?car.scale.y:car.scale.y*1000;
  const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
  const group=new T.Group();
  const stator=['stator','stator-hex','stator-windings','stator-hub','motor-bearing','bearing-shield','stator-screw','shaft-spacer'];
@@ -95,16 +97,29 @@ export function motorDisplay(car,profile,field=false){
  const arm=group.getObjectByName('armature');
  arm.rotation.z=group.getObjectByName('drive-pinion').rotation.z=0;
  const created=[];
+ const x12=kit?.can?.arm?kit.can:null;
+ const windingSpec=kit?.coil??x12;
  if(!kit?.brushless&&arm.getObjectByName('commutator')){
-  created.push(...termination(arm,(kit?.coil?.wire??.32)/mm));
+  created.push(...termination(arm,(windingSpec?.wire??.32)/mm));
  }
- if(kit?.coil){
-  const loops=paths(kit.armature,kit.coil,mm);
+ if(windingSpec){
+  const loops=paths(kit.armature??x12,windingSpec,mm);
   const pole=mergeGeometries(loops);
   const detailed=mergeGeometries([1,3,5].map(i=>pole.clone().rotateZ(i*Math.PI/3)));
   const winding=arm.getObjectByName('winding');
   winding.geometry=detailed;created.push(detailed);
   winding.userData.turns=loops.length;
+  if(x12){
+   created.push(...armDetails(arm,x12,group.getObjectByName('motor-spindle').material));
+   if(stand){
+    group.getObjectByName('drive-pinion').removeFromParent();
+    if(stand==='rotorEnd')created.push(...timingStand(group,x12));
+    else{
+     arm.rotation.z=.47;
+     created.push(...armStand(group));
+    }
+   }
+  }
  }else if(kit?.brushless){
   // Separate the bell from the stator to reveal the teeth and magnets.
   arm.position.z=-(kit.bell.spec.depth+5)/mm;

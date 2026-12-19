@@ -103,6 +103,10 @@ export function technicalChecks(id,s,kit,wheels,wind){
    if(can.group===12){
     max('Диаметр якоря',can.diameter,13.2,section);
     min('Пакет железа',can.stack,8.89,section);
+    for(const [key,label,nominal] of [['length','Длина',12.7],['height','Высота',13.97],['thickness','Толщина',3.81]]){
+     const value=can.magnet[key];
+     check(label+' магнита',mm(value),mm(nominal)+' ± 10%',section,Math.abs(value/nominal-1)<=.1+1e-8);
+    }
    }
   }
  }

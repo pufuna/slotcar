@@ -232,7 +232,7 @@ function assembly(car,id,setup){
  const pitchRadius=f?5.88/ratio:pair.pinion/scaleMM;
  const centre=pitch+pitchRadius;
  // The wider Group 12/16 can needs more rake to clear the rear axle.
- const can=id==='prod24'&&setup?.drive!=='bldc'?productionMotor(setup?.can):null;
+ const can=id==='prod24'&&setup?.drive!=='bldc'?productionMotor(setup?.can,setup):null;
  // The can and both solder feet move as a unit. On the shortest
  // 72-pitch ES-24 pairs increase the angle just enough to clear the axle.
  const normalRake=can?.50:open?Math.max(.16,.16+.105*(7.58-centre)):id==='es32'?.32:.33;
@@ -248,11 +248,11 @@ function assembly(car,id,setup){
  shaft.rotation.y=tilt;
  const falcon=usesFalcon(id,setup?.frame),sealed=id==='prod32'||falcon,boxed=prod||falcon,x12=can?.group===12;
  const hawk=id==='prod32'&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
- const enamel=metal(hawk?0xb4551d:sealed?0x266c54:x12?0xad4716:0xd5381b,.33,.23);
+ const enamel=metal(hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
  const resin=metal(hawk?(hawk.ps?0x0d5363:0xe9c887):falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';
- const width=sealed?7.45:can?can.diameter/2+.18+3.81+.58:open?7.875:compact?7.645/scaleMM:7.55;
- const height=sealed?6.48:can?7.465:open?5.45:compact?5.46/scaleMM:5.33;
+ const width=sealed?7.45:can?can.diameter/2+.18+(can.magnet?.thickness??3.81)+.58:open?7.875:compact?7.645/scaleMM:7.55;
+ const height=sealed?6.48:can?(can.magnet?.height??13.97)/2+.48:open?5.45:compact?5.46/scaleMM:5.33;
  const half=falcon?9.35:sealed?10.6:can?9.35:open?7.75:f?6.98:7.23;
  const motorParts=new Map();
  function motor(m,g,x=0,y=0,z=0){
@@ -277,7 +277,7 @@ function assembly(car,id,setup){
  const stack=sealed?half*1.05:spec.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
  const pack=id.startsWith('es')?euroField(spec,setup?.segments??6):null;
- const fieldLength=sealed?half*1.72:can?12.7:stack+.13;
+ const fieldLength=sealed?half*1.72:can?(can.magnet?.length??12.7):stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
  const strap=boxed?steel:metal(0x605952,.58,.32);
@@ -395,6 +395,9 @@ function assembly(car,id,setup){
  // position follows the pinion rather than the slower rear axle.
  const coils=[],laminations=[rod(2.18,stack)];
  const shaftScale=rotorRadius/4.5;
+ const poleHalf=x12?.68:.47;
+ const varnish=x12?metal(can.arm==='ps'?0x235e68:can.arm==='hand'?0x66162c:0x9b2031,.35,.22):null;
+ if(x12)armature.userData.rotor=can.label;
  for(let i=0;i<3;i++){
   const t=(i+.5)*tau/3;
   for(let j=0;j<6;j++){
@@ -410,7 +413,7 @@ function assembly(car,id,setup){
   // magnet tips. Machine the outside to a constant radius instead.
   const shoe=[];
   for(const sign of [1,-1])for(let n=0;n<=16;n++){
-   const a=sign*.47*(n/8-1),r=sign>0?rotorRadius-.015:3.26*shaftScale;
+   const a=sign*poleHalf*(n/8-1),r=sign>0?rotorRadius-.015:3.26*shaftScale;
    shoe.push([r*Math.sin(a),r*Math.cos(a)]);
   }
   const cap=stamping(shoe,[],stack-.03,.015).rotateX(-Math.PI/2).translate(0,0,stack*.5-.015).rotateZ(t);
@@ -419,19 +422,21 @@ function assembly(car,id,setup){
   laminations.push(new T.BoxGeometry(1.82*shaftScale,2.1*shaftScale,stack).translate(0,2.86*shaftScale,0).rotateZ(t));
  }
  part(armature,'winding',mergeGeometries(coils),enamel);
- part(armature,'poles',mergeGeometries(laminations),hawk&&!hawk.replacement?metal(0x456148,.41):titanium);
+ part(armature,'poles',mergeGeometries(laminations),varnish??(hawk&&!hawk.replacement?metal(0x456148,.41):titanium));
  {
   // Laminations along each exposed pole and the commutator segment gaps.
   const plates=[],slots=[];
+  const surface=rotorRadius+(x12?.016:-.007);
   for(let j=0;j<3;j++){
    const a=tau*(j+.5)/3;
    const layers=Math.floor((stack/2-.05)/.317);
-   for(let i=-layers;i<=layers;i++)plates.push(new T.CylinderGeometry(rotorRadius-.007,rotorRadius-.007,.047,16,1,true,Math.PI-.45,.9)
+   for(let i=-layers;i<=layers;i++)plates.push(new T.CylinderGeometry(surface,surface,x12?.065:.047,x12?32:16,1,true,Math.PI-poleHalf+.02,2*poleHalf-.04)
     .rotateX(Math.PI/2).translate(0,0,i*.317).rotateZ(a));
-   slots.push(new T.BoxGeometry(.14,.28,2.69).translate(0,2.36,-half-1.6).rotateZ(a));
+   slots.push(new T.BoxGeometry(.14,.28,x12?3.03:2.69).translate(0,2.36,-half-1.6).rotateZ(a));
+   if(x12)slots.push(new T.BoxGeometry(.14,.92,.07).translate(0,1.94,-half-3.1).rotateZ(a));
   }
   part(armature,'laminations',combine(plates),ink);
-  part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(setup?.timing??0)*Math.PI/180;
+  part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(can?.timing??setup?.timing??0)*Math.PI/180;
   if(boxed&&!hawk)for(const s of [-1,1]){
    motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);
    motor(ink,new T.BoxGeometry(1.25,.23,.09).rotateZ(s*.6),s*3.47,3.55,-half-.79);
