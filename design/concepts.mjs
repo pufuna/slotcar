@@ -3,16 +3,19 @@
 import fs from 'node:fs';
 import {join} from 'node:path';
 const dest=process.argv[2]||'out';
-const themes=[
+import {daylight,outline,paddockHome,paddockHUD} from './paddock.js';
+const light=process.argv.includes('--paddock');
+const themes=light?daylight:[
  {name:'Паддок',dark:'#10131B',card:'#1E232F',ink:'#FFFFFF',muted:'#A9B6CB',accent:'#FF4931',on:'#FFFFFF',second:'#72DFD1',r:6},
  {name:'Стапель',dark:'#F2F1E9',card:'#E3E6E4',ink:'#122638',muted:'#506272',accent:'#164DE1',on:'#FFFFFF',second:'#AC3914',r:2},
  {name:'Эфир',dark:'#151225',card:'#302B46',ink:'#FFFFFF',muted:'#C2BAD6',accent:'#D4FB57',on:'#111729',second:'#BAA9FF',r:22}
 ];
-const actions={home:'Рабочее место',tracks:'Выбор трассы',builder:'Редактор трассы',lane:'Дорожка',drawer:'Ящик с моделями',frame:'Шасси',motor:'Мотор',gear:'Передача',ride:'Ходовая',wheels:'Колёса и шины',repair:'Ремонт',oil:'Обслуживание',aero:'Аэродинамика',bench:'Стенд',tech:'Техосмотр',body:'Кузов',colour:'Покраска',mould:'Форма кузова',inspect:'Осмотр',bots:'Гонка с ботами',friends:'С друзьями',lobby:'Комната',cup:'Соревнования',career:'Карьера',race:'Заезд',pause:'Пауза',result:'Протокол',settings:'Графика',sound:'Звук',camera:'Камера',hud:'Интерфейс',pad:'Пульт',devices:'Устройства',desk:'Оформление стола',update:'Обновление',parts:'Кнопки и состояния',confirm:'Подтверждение'};
+const actions={home:'Рабочее место',tracks:'Выбор трассы',builder:'Редактор трассы',lane:'Дорожка',drawer:'Ящик с моделями',frame:'Шасси',motor:'Мотор',gear:'Передача',ride:'Ходовая',wheels:'Колёса и шины',repair:'Ремонт',oil:'Обслуживание',aero:'Аэродинамика',bench:'Стенд',tech:'Техосмотр',body:'Кузов',colour:'Покраска',mould:'Форма кузова',inspect:'Осмотр',bots:'Гонка с ботами',friends:'С друзьями',lobby:'Комната',cup:'Соревнования',qual:'Квалификация',career:'Карьера',race:'Заезд',pause:'Пауза',result:'Протокол',settings:'Графика',sound:'Звук',camera:'Камера',hud:'Интерфейс',pad:'Пульт',devices:'Устройства',desk:'Оформление стола',update:'Обновление',parts:'Кнопки и состояния',confirm:'Подтверждение'};
 const lanes=['#ED343B','#F4F4F4','#17A869','#F57C20','#2585EA','#F4BD21','#954BCF','#292C32'];
 const pages=Object.keys(actions);
 const screens=[];
 const icons={
+ track:outline,chevron:'M9 5L16 12 9 19',slashes:'M1 20L9 4M7 20L15 4M13 20L21 4',
  forward:'M4 12H20M12 4L20 12 12 20',back:'M20 12H4M12 4L4 12 12 20',
  play:'M6 3L20 12 6 21Z',gear:'M6 4H18L23 12 18 20H6L1 12Z M15 12A3 3 0 1 0 9 12A3 3 0 1 0 15 12',
  flag:'M4 21V4L13 2V5L21 4V14L12 15V12L4 14',race:'M2 14L5 6H19L22 14V19H19V17H5V19H2Z M4 12H20 M6 14H8M16 14H18',
@@ -28,13 +31,13 @@ const menu=[['tracks','pin'],['lane','flag'],['drawer','box'],['body','race'],['
 for(const [theme,t] of themes.entries())for(const key of pages){
  const layers=[],hot=[];
  const {ink,dark,card,muted,accent,on,second,r}=t;
- const A=theme===0,B=theme===1,C=theme===2;
+ const A=light||theme===0,B=!light&&theme===1,C=!light&&theme===2;
  const area=(x,y,w,h,go,name=actions[go])=>hot.push({x,y,w,h,go,name});
  const rect=(x,y,w,h,fill=dark,radius=0,opacity=1)=>layers.push({type:'rect',x,y,w,h,fill,r:radius,opacity});
  const pic=(src,x=0,y=0,w=1440,h=900)=>layers.push({type:'pic',src,x,y,w,h});
  const line=(x,y,w,h=1)=>rect(x,y,w,h,ink,0,.14);
  const txt=(str,x,y,size=19,fill=ink,weight=600,anchor='start')=>layers.push({type:'text',x,y,str:String(str),size,fill,weight,anchor});
- const icon=(name,x,y,fill=ink,size=24)=>layers.push({type:'icon',x,y,d:icons[name],fill,size,name});
+ const icon=(name,x,y,fill=ink,size=24)=>layers.push({type:'icon',x,y,d:icons[name],stroke:name==='track'?.5:name==='slashes'?3:2,fill,size,name});
  const chip=(x,y,w,h,label,go,primary=false,symbol)=>{
   rect(x,y,w,h,primary?accent:card,C?h/2:r);
   const c=primary?on:ink;
@@ -90,6 +93,7 @@ for(const [theme,t] of themes.entries())for(const key of pages){
   txt(name,x,y+50,A?46:42,ink,800);
  }
  function home(){
+  if(light)return paddockHome({t,rect,txt,pic,icon,line,chip,area,marker,lanes,modes,metrics});
   if(A){
    pic('home',220,0,1220,900);
    rect(0,0,423,900,dark);rect(0,119,6,74,accent);
@@ -165,7 +169,7 @@ for(const [theme,t] of themes.entries())for(const key of pages){
   bots:['track','Одиночная гонка   /   Орск',[['Соперники','7 ботов',null,1],['Уровень','Клубный'],['Дистанция','20 кругов'],['Ошибки пилотов','Вкл.'],['Дорожка','02','lane']],'Начать гонку','race'],
   friends:['home','Сетевая игра   /   SC36',[['Ник','Пилот 07',null,1],['Создать комнату','Орск','lobby'],['По приглашению','Войти','lobby'],['Локальная сеть','Поиск','lobby']],'Открыть комнату','lobby'],
   lobby:['home','Орск   /   3 из 8 участников',[['01   Алексей','Готов'],['02   Пилот 07','За столом','home',1],['03   Даниил','Готов'],['Приглашение','Поделиться','friends']],'Я готов','race'],
-  cup:['map','Смена дорожек   /   8 серий',[['Класс','Production-24','drawer'],['Заезд','3 мин',null,1],['Перерыв','1 мин'],['Моя смена','2 → 4 → 6 → 8'],['Допуск','Проверить','tech']],'На техосмотр','tech'],
+  cup:['map','Смена дорожек   /   8 серий',[['Класс','Production-24','drawer'],['Заезд','3 мин',null,1],['Квалификация','Лучший круг','qual'],['Моя смена','2 → 4 → 6 → 8'],['Допуск','Проверить','tech']],'На техосмотр','tech'],
   career:['track','Сезон 01   /   Клубный зачёт',[['Позиция','3 из 12'],['Очки','42'],['Пройдено','2 из 5',null,.4],['Следующий этап','Орск','cup'],['Последний этап','Протокол','result']],'К соревнованиям','cup'],
   settings:['home','Параметры   /   Видео',[['Качество','Высокое',null,1],['Частота кадров','Без лимита'],['Сглаживание','4×'],['Тени','Высокие'],['Отражения','Вкл.']],'Сохранить','home'],
   sound:['track','Параметры   /   Микшер',[['Громкость','65 %',null,.65],['Двигатель','85 %',null,.85],['Соперники','48 %',null,.48],['Стыки и сходы','58 %',null,.58],['Эхо зала','24 %',null,.24]],'Сохранить','home'],
@@ -174,7 +178,7 @@ for(const [theme,t] of themes.entries())for(const key of pages){
   pad:['motor','Управление   /   Курок',[['Скорость','50 %',null,.5],['Ступень чока','2 из 6',null,.33],['Тормоз','55 %',null,.55],['Мёртвая зона','3 %',null,.2],['Калибровка','Xbox 360','devices']],'Сохранить','home'],
   devices:['home','Управление   /   Вход газа',[['Контроллер','Xbox 360',null,1],['Газ','RT  /  R2'],['Ноль','0,00'],['Максимум','1,00'],['Проверка газа','72 %',null,.72]],'Записать калибровку','pad'],
   desk:['home','Рабочее место   /   Комплект',[['Ящик','Графит',null,1],['Стапель','Алюминий'],['Коврик','Сетка'],['Паяльник','Красный'],['Модель','Production-24','drawer']],'Применить','home'],
-  update:['home','Система   /   Windows x64',[['Установлено','0.27.0'],['Доступно','0.28.0',null,1],['Передача','Расчёт скорости','gear'],['Пульт','Настройки','pad']],'Обновить','confirm']
+  update:['home','Система   /   Windows x64',[['Установлено','0.27.0'],['Доступно','0.28.1',null,1],['Передача','Расчёт скорости','gear'],['Пульт','Настройки','pad']],'Обновить','confirm']
  };
  function controls(x,y,w,step,rows){
   list(x,y,w,rows.map(([a,b,c,d])=>[a,b,c,d===1]),step);
@@ -269,6 +273,7 @@ for(const [theme,t] of themes.entries())for(const key of pages){
   nav(66,807,1308,[['inspect','Кузов'],['frame','Рама'],['motor','Мотор'],['gear','Пара'],['wheels','Диски'],['ride','Снизу'],['home','К столу']]);
  }
  function race(){
+  if(light)return paddockHUD({t,rect,txt,pic,chip,metrics,line});
   pic('track');
   const data=[['КРУГ','08 / 20'],['СЕЙЧАС','3,712'],['ПРОШЛЫЙ','4,863'],['ЛУЧШИЙ','4,825']];
   if(A){
@@ -298,7 +303,7 @@ for(const [theme,t] of themes.entries())for(const key of pages){
   const x=A?95:B?780:440,y=C?374:200;
   rect(x,y,560,436,dark,r);
   if(A)rect(x,y,6,436,accent);
-  title(paused?'Пауза':'Обновить игру?',paused?'Орск    /    Круг 08 из 20':'Версия 0.28.0',x+40,y+45);
+  title(paused?'Пауза':'Обновить игру?',paused?'Орск    /    Круг 08 из 20':'Версия 0.28.1',x+40,y+45);
   txt(paused?'Дорожка 2    ·    Production-24':'Игра закроется для установки новой версии.',x+40,y+149,18,muted);
   if(paused){
    chip(x+40,y+200,480,63,'Продолжить','race',true,'play');
@@ -311,20 +316,33 @@ for(const [theme,t] of themes.entries())for(const key of pages){
   }
  }
  function results(){
+  const qual=key==='qual';
   pic('track');rect(0,0,1440,900,'#111522',0,.47);
-  rect(112,60,1216,780,dark,r);title('Результаты','Орск    /    Гонка с ботами',165,116);
+  rect(112,60,1216,780,dark,r);title(qual?'Квалификация':'Результаты',qual?'Орск    /    Лучший круг':'Орск    /    Гонка с ботами',165,116);
   chip(1045,117,228,57,'Главное меню','home',false,'back');
-  const cols=[188,292,630,802,981,1170];
-  const rows=[['МЕСТО','ПИЛОТ','ДОРОЖКА','КРУГИ','ЛУЧШИЙ','СХОДЫ'],['01','Алексей','1','20','4,791','0'],['02','Пилот 07','2','20','4,825','1'],['03','Даниил','3','19','4,944','1'],['04','Михаил','4','19','5,013','3'],['05','Андрей','5','18','5,092','2'],['06','Кирилл','6','18','5,105','2'],['07','Илья','7','17','5,162','3'],['08','Олег','8','16','5,201','5']];
+  const cols=[188,292,600,772,951,1120];
+  const rows=qual?[
+   ['МЕСТО','ПИЛОТ','ДОРОЖКА','ЛУЧШИЙ, С','КРУГИ','ОТСТАВАНИЕ, С'],
+   ['01','Алексей','2','4,791','10','—'],['02','Пилот 07','2','4,825','12','+0,034'],
+   ['03','Даниил','2','4,944','11','+0,153'],['04','Михаил','2','5,013','10','+0,222'],
+   ['05','Андрей','2','5,092','11','+0,301'],['06','Кирилл','2','5,105','10','+0,314'],
+   ['07','Илья','2','5,162','9','+0,371'],['08','Олег','2','—','0','—']
+  ]:[
+   ['МЕСТО','ПИЛОТ','ДОРОЖКА','КРУГИ','ФИНИШ, С','ЛУЧШИЙ, С'],
+   ['01','Алексей','1','20','102,163','4,791'],['02','Пилот 07','2','20','104,859','4,825'],
+   ['03','Даниил','3','19','—','4,944'],['04','Михаил','4','19','—','5,013'],
+   ['05','Андрей','5','18','—','5,092'],['06','Кирилл','6','18','—','5,105'],
+   ['07','Илья','7','17','—','5,162'],['08','Олег','8','16','—','5,201']
+  ];
   rows.forEach((row,i)=>{
    const y=236+i*54;
    if(i===2)rect(163,y-24,1110,49,card,r);
    else line(165,y+26,1110);
-   if(i)rect(676,y-9,18,18,lanes[i-1],5);
-   row.forEach((s,j)=>txt(s,cols[j],y,i?18:13,i===2?accent:i?ink:muted,i===2?800:600));
+   if(i)rect(643,y-9,18,18,lanes[qual?1:i-1],5);
+   row.forEach((s,j)=>txt(s,cols[j],y,i?18:13,i===2?accent:i&&j===3?second:i?ink:muted,i===2||j===3?800:600));
   });
   txt('Лучший круг    /    4,791 с',183,765,20,second,800);
-  chip(1021,735,252,60,'Ещё заезд','race',true,'play');
+  chip(1021,735,252,60,qual?'В финал':'Ещё заезд','race',true,'play');
  }
  function components(){
   rect(0,0,1440,900,dark);bar();title('Элементы управления','Система   /   '+t.name,64,143);
@@ -349,7 +367,7 @@ for(const [theme,t] of themes.entries())for(const key of pages){
  else if(key==='inspect')inspection();
  else if(key==='race')race();
  else if(key==='pause'||key==='confirm')overlay();
- else if(key==='result')results();
+ else if(key==='result'||key==='qual')results();
  else if(key==='parts')components();
  else pane();
  screens.push({key,theme,layers,hot});
@@ -359,7 +377,7 @@ const read=(file)=>fs.readFileSync(file,'utf8');
 const b64=file=>fs.readFileSync(file).toString('base64');
 const names=[...new Set(screens.flatMap(s=>s.layers.filter(l=>l.type==='pic').map(l=>l.src)))];
 const images=Object.fromEntries(names.map(name=>[name,b64('../docs/interface-0280/bg-'+name+'.jpg')]));
-const bundle=JSON.stringify({themes,actions,pages,screens,images}).replaceAll('<','\\u003c');
+const bundle=JSON.stringify({light,themes,actions,pages,screens,images}).replaceAll('<','\\u003c');
 for(const s of screens)for(const h of s.hot){
  if(!actions[h.go]||h.x<0||h.y<0||h.x+h.w>1440||h.y+h.h>900)throw Error(JSON.stringify(h));
 }
@@ -369,7 +387,13 @@ if(reachable.size!==pages.length)throw Error('Missing link '+pages.filter(k=>!re
 const fonts=['latin','cyrillic'].map((lang,i)=>'@font-face{font-family:Manrope;font-weight:200 900;src:url(data:font/woff2;base64,'+b64('../trainer/fonts/manrope-'+lang+'-wght-normal.woff2')+') format("woff2");unicode-range:'+(i?'U+0400-052F,U+2116':'U+0000-03FF,U+2000-2115,U+2117-27FF')+'}').join('');
 fs.mkdirSync(dest,{recursive:true});
 const save=(name,str)=>fs.writeFileSync(join(dest,name),str);
-save('Slotcar-Interface.html',read('viewer.html').replace('/*fonts*/',()=>fonts).replace('/*bundle*/',()=>bundle)+'\n<!--\n'+read('../trainer/fonts/manrope-LICENSE.txt').replaceAll('--','—')+'\n-->');
+save(light?'Paddock-Light.html':'Slotcar-Interface.html',read('viewer.html').replace('/*fonts*/',()=>fonts).replace('/*bundle*/',()=>bundle)+'\n<!--\n'+read('../trainer/fonts/manrope-LICENSE.txt').replaceAll('--','—')+'\n-->');
 save('code.js','const demo='+bundle+';\n'+read('figma.js'));
-for(const name of ['manifest.json','README.md'])save(name,read(name));
+const manifest=JSON.parse(read('manifest.json'));
+if(light){
+ manifest.name='Slotcar Training · Светлый Паддок';
+ manifest.id='1683354279218401294';
+}
+save('manifest.json',JSON.stringify(manifest,null,2));
+save('README.md',read('README.md').split('## Сравнение без скачивания')[0]);
 console.log(pages.length+' pages, '+screens.length+' designs, '+names.length+' photos');

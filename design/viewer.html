@@ -20,6 +20,7 @@ figure{margin:0;min-width:0}figcaption{text-align:center;font-size:16px;margin:1
 .compare svg{height:auto;aspect-ratio:1.6}
 @media (max-aspect-ratio:1/1){.compare{display:flex;justify-content:flex-start;overflow:auto}.compare figure{width:100%}}
 @media(max-width:850px){nav{padding:6px;gap:4px}button,select{font-size:12px;padding:5px 8px;min-height:33px}footer{font-size:10px;text-align:center}button>i{margin-right:4px}}
+.light,.light main{background:#e5e9ef;color:#14263b}.light nav{background:#fff;border-bottom-color:#ccd3dc}.light button,.light select{background:#f1f3f6;color:#203040}.light button[aria-pressed=true]{border-color:var(--primary,#315f89);color:var(--primary,#315f89);background:#fff}.light footer{color:#455368}
 </style>
 <nav aria-label="Сравнить макеты">
 <button id="prev" title="Предыдущий экран">←</button><select id="picker" aria-label="Выбрать экран"></select><button id="next" title="Следующий экран">→</button>
@@ -28,7 +29,11 @@ figure{margin:0;min-width:0}figcaption{text-align:center;font-size:16px;margin:1
 <main id="stage"></main>
 <footer>Макет  ·  кнопки меняют экраны, значения для примера  ·  1, 2, 3 — стиль  ·  ← → экраны  ·  Esc — назад  ·  F — на весь экран</footer>
 <script>
-const {screens,themes,actions,pages,images}=/*bundle*/;
+const {light,screens,themes,actions,pages,images}=/*bundle*/;
+if(light){
+ document.title='Светлый Паддок · Slotcar Training';
+ document.body.classList.add('light');
+}
 const $=id=>document.getElementById(id);
 let theme=0,key='home',compare=false,trail=[];
 const n=(name,attrs,parent)=>{
@@ -43,7 +48,7 @@ function draw(index,root){
   const {x,y,w:width,h:height,fill}=l;
   if(l.type==='rect')n('rect',{x,y,width,height,fill,rx:l.r,opacity:l.opacity},svg);
   if(l.type==='pic')n('image',{x,y,width,height,href:'data:image/jpeg;base64,'+images[l.src],preserveAspectRatio:'xMidYMid slice'},svg);
-  if(l.type==='icon')n('path',{d:l.d,fill:'none',stroke:fill,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round',transform:'translate('+x+' '+y+') scale('+l.size/24+')'},svg);
+  if(l.type==='icon')n('path',{d:l.d,fill:'none',stroke:fill,'stroke-width':l.stroke,'stroke-linejoin':'round','stroke-linecap':'round',transform:'translate('+x+' '+y+') scale('+l.size/24+')'},svg);
   if(l.type==='text')n('text',{x,y:y+l.size*.36,'text-anchor':l.anchor,'font-weight':l.weight,'font-size':l.size,fill},svg).textContent=l.str;
  }
  for(const h of screen.hot){

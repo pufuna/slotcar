@@ -581,7 +581,7 @@ function cupSetup(){
     cup=createSeries({russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
      opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,$('tourCars').value,$('tourFormat').value==='ru',course,game.index),
-     marshal:$('tourMarshal').value==='yes',byDistance:$('tourScoring').value==='distance',cut:$('tourCut').value,
+     marshal:$('tourMarshal').value==='yes',cut:$('tourCut').value,
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
     roads=[freshLanes()];
    }
@@ -635,15 +635,15 @@ function botSetup(){
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
    kit.textContent=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car,true);
    cell.append(kit);
-   row.insertCell().textContent=r.finish!=null?fmt(r.finish)+' с':r.laps.length+' кр.';
+   row.insertCell().textContent=r.laps.length;
+   row.insertCell().textContent=r.finish!=null?fmt(r.finish):'—';
    row.insertCell().textContent=r.laps.length?fmt(Math.min(...r.laps.map(l=>l.time))):'—';
-   row.insertCell().textContent=r.offs;row.insertCell().textContent=r.impacts;
-   row.insertCell().textContent=r.servicing?'Ещё '+Math.ceil(r.pitTime-r.clock)+' с':r.serviced?r.serviced+' с':'—';
+   row.insertCell().textContent=r.servicing?'Ещё '+Math.ceil(r.pitTime-r.clock)+' с':r.serviced?String(r.serviced).replace('.',','):'—';
   });
   $('botJobs').hidden=finished;
   $('quickRepair').disabled=!canPit(botRace,game);
   text('botHealth',assessment(game.damage)+'　·　Клиренс '+mm(game.tyres.clearance));
-  text('botNote',finished?'Места на момент твоего финиша. Время от старта с учётом сходов.':
+  text('botNote',finished?'Завершено кругов — '+game.laps.length+' из '+botRace.laps+'. Места на момент твоего финиша.':
     'Круг '+(game.laps.length+1)+' из '+botRace.laps+'　·　Пилоты остановлены');
  }
  panel('botPanel');
@@ -1146,10 +1146,10 @@ function hud(throttle){
  else if(botRace){
   const place=standings(botRace.cars).indexOf(game)+1;
   text('botBar',game.servicing?'Сервис · До выезда '+Math.ceil(game.pitTime-game.clock)+' с':botRace.countdown?'Старт через '+botRace.countdown:
-   (game.finish!=null?'Финиш':'Круг '+(game.laps.length+1)+' / '+botRace.laps)+'　·　'+place+' из '+botRace.cars.length+'　·　Удары '+game.impacts+'　·　Esc');
+   (game.finish!=null?'Финиш':'Круг '+(game.laps.length+1)+' / '+botRace.laps)+'　·　'+place+' из '+botRace.cars.length+'　·　Esc');
  }
  text('run',botRace&&game.finish!=null?'Итоги':running?'Ⅱ Пауза':paused?'Продолжить':'Старт');
- text('lap',(game.carried?.laps??0)+game.laps.length+(game.finish==null?1:0));text('offs',(game.carried?.offs??0)+game.offs);
+ text('lap',(game.carried?.laps??0)+game.laps.length+(game.finish==null?1:0));
 text('best',record?fmt(record):'—');
  const tyres=game.tyres;
  text('clearance',mm(tyres.clearance));

@@ -2123,9 +2123,11 @@ test('Qualification, heats and finals rotate every number once per stage at all 
 });
 test('Timed heats preserve partial lap, tyre wear and track surface through a saved lane change',()=>{
  const course=circuit('orsk'),banks=[freshLanes()];
- const series=createSeries({count:8,lane:1,qual:5,duration:8,level:1});
+ // Give the drivers enough time for a timed lap. Partial progress no longer breaks a qualifying tie.
+ const series=createSeries({count:8,lane:1,qual:15,duration:8,level:1});
  const qual=new TimedHeat(series,course,classes[0],banks,cleanRun);
  while(!qual.results)qual.step(0,.55,0);
+ assert.ok(qual.rows().slice(0,-1).every(r=>r.best>0));
  assert.equal(qual.rows().at(-1).id,0);
  const a=new TimedHeat(series,course,classes[0],banks,cleanRun);
  const drive=autoDriver(a.player,1,cleanRun);
@@ -3394,10 +3396,11 @@ test('Quick race CSV counts every lap, protects nicknames and keeps the unfinish
  bot.finish=25.048;bot.laps=Array.from({length:5},()=>({time:4.9,offs:0}));
  const text=sprintProtocol(race,'-Пилот'),lines=text.slice(1).split('\r\n');
  assert.equal(lines.length,9);
- assert.ok(lines.every(row=>row.split(';').length===15));
- assert.ok(lines[5].includes('"Финиш";"25,048"'));
- assert.ok(lines[7].includes('"\'-Пилот";"1"')&&lines[7].includes('"7,130";"1"'));
- assert.ok(lines[8].includes('"3";"";"1";"Не завершён";"16,780";"2";"0";"3,000"'));
+ assert.ok(lines.every(row=>row.split(';').length===13));
+ assert.doesNotMatch(text,/Сходы|Удары/);
+ assert.ok(lines[5].includes('"Финиш";"25,048";"5"'));
+ assert.ok(lines[7].includes('"\'-Пилот";"1"')&&lines[7].includes('"7,130";"Завершён"'));
+ assert.ok(lines[8].includes('"3";"";"Не завершён";"16,780";"2";"3,000"'));
  assert.ok(lines[1].includes('Mack Genesis')&&lines[1].includes('Спортсмен'));
 });
 function penetration(a,b){
@@ -4311,41 +4314,49 @@ test('Every Russian bracket from two to forty entrants keeps the weakest partial
   }
  }
 });
-test('Production distance qualifier awards a single credit, breaks ties on race distance and never moves the start',()=>{
- for(const model of ['prod24','prod32']){
-  const cfg={course:'ufa',russian:true,model,count:9,byDistance:true,lane:3,level:1};
+test('In every class and format a quicker lap beats a longer qualifying distance, live and in the CSV',()=>{
+ for(const {id:model} of classes)for(const russian of [true,false]){
+  const cfg={course:'ufa',russian,model,count:8,byDistance:true,lane:3,level:1,qual:60,duration:60};
   const series=createSeries(cfg,cleanRun),course=circuit(),car=tunedProfile(model);
-  const banks=[freshLanes(),freshLanes()];
-  const next=trial=>new TimedHeat(series,course,car,banks,cleanRun,trial);
-  const qual=next();
-  const add=(s,time,fraction)=>{
-   s.started=true;s.clock=6;s.laps.push({time});s.s=fraction*s.track.length;
+  assert.equal(series.config.byDistance,false);
+  const banks=[freshLanes()];
+  const next=()=>new TimedHeat(series,course,car,banks,cleanRun);
+  const q=next();
+  const add=(id,times,fraction)=>{
+   const s=q.sessions[id];s.started=true;s.clock=60;s.laps=times.map(time=>({time}));s.s=fraction*s.track.length;
   };
-  add(qual.player,5,.75);add(qual.sessions[1],3,.5);add(qual.sessions[2],4,.75);
-  assert.deepEqual(qual.rows().slice(0,3).map(p=>p.id),[2,0,1]);
-  qual.complete();assert.throws(()=>next(true));
-  assert.equal(series.pilots[0].credit,1750);
-  assert.equal(series.pilots[0].score.part,0);
-  assert.deepEqual(series.groups.map(g=>g.length),[8,1]);
-  for(let j=0;j<8;j++){
-   const h=next();
-   if(j===0)assert.ok(h.player.s<0&&!h.player.started);
-   else assert.equal(h.player.s,.25*h.player.track.length);
-   add(h.player,5,.25);add(h.sessions[1],4,.5);
-   h.complete();
-   const top=ruTable(h.results).slice(0,2);
-   assert.deepEqual(top.map(r=>r.id),[1,0]);
-   assert.deepEqual(top.map(r=>r.laps+r.part),[3+j,3+j]);
-   assert.equal(series.pilots[0].history.at(-1).stint,j?1:1.25);
-  }
-  assert.equal(career.classification(series)[0],1);
-  const last=protocol(series).split('\r\n').slice(-9);
-  assert.equal(last.filter(r=>r.endsWith(';"1"')).length,1);
-  assert.ok(last.some(r=>r.includes(';"1,750";"8,250";"";"2"')));
+  add(0,[5,6,6,6],.95);
+  add(1,[3],.1);
+  add(2,[4.0002,5.9,6],.99);
+  add(3,[4.0004,5.7],.05);
+  add(4,[],.999);
+  const expected=[1,3,2,0];
+  assert.deepEqual(q.rows().slice(0,4).map(r=>r.id),expected);
+  q.complete();
+  assert.deepEqual(q.rows().slice(0,4).map(r=>r.id),expected);
+  assert.deepEqual(series.groups[0].slice(0,4),expected);
+  const table=protocol(series);
+  assert.doesNotMatch(table,/Сходы|Удары/);
+  assert.deepEqual(table.split('\r\n').slice(1,5).map(s=>s.split(';')[3]),expected.map(id=>'"'+series.pilots[id].name+'"'));
+  assert.ok(series.pilots.every(p=>!p.credit&&!p.score.laps&&!p.score.part));
+  const final=next();
+  assert.ok(final.player.s<0&&!final.player.started);
+  final.sessions[1].laps=[{time:3}];final.player.laps=[{time:6},{time:7}];
+  assert.equal(final.rows()[0].id,0);
  }
- for(const model of ['es24','es32','f132']){
-  assert.ok(!createSeries({model,russian:true,byDistance:true,count:6}).config.byDistance);
- }
+});
+test('Saved Production finals keep credited distance without counting it a second time',()=>{
+ const {series,next}=ruFixture('prod24');
+ series.config.byDistance=true;
+ for(const p of series.pilots)p.credit=0;
+ series.pilots[0].credit=1750;
+ const heat=next();
+ heat.player.started=true;heat.player.s=heat.player.track.length*.25;
+ heat.player.laps=[{time:5}];
+ heat.complete();
+ const r=heat.rows().find(r=>r.id===0);
+ assert.equal(r.laps+r.part,3);
+ assert.equal(next().rows().find(r=>r.id===0).laps,3);
 });
 test('Russian call order survives no result, a quarter-final exit and subsequent rounds as spectator',()=>{
  const cfg={course:'ufa',russian:true,model:'es32',count:33,lane:3,level:1};

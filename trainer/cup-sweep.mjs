@@ -22,7 +22,7 @@ for(const [track,model,count,cut] of [
  const course=circuit(venue.id),car=tunedProfile(model),n=course.lanes;
  let seed=67836;
  const rng=()=>((seed=seed*16807%2147483647)/2147483647);
- const cfg={course:venue.id,model,lane:1,name:'Тест',count,level:1,russian:true,byDistance:true,marshal:true,cut,duration:60,
+ const cfg={course:venue.id,model,lane:1,name:'Тест',count,level:1,russian:true,marshal:true,cut,duration:60,
   opponents:fieldEntries(car,count,1,'field',true,course,n-1),setup:car.setup};
  let cup=createSeries(cfg,rng),roads=[freshLanes()],runs=0,bytes=0,stops=0;
  const storage={setItem(key,text){this.text=text},getItem(){return this.text}};

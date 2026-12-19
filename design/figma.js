@@ -38,7 +38,7 @@ async function importScreens(){
     x-=l.anchor==='middle'?node.width/2:l.anchor==='end'?node.width:0;
     y-=node.height/2;
    }else if(l.type==='icon'){
-    node=figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="'+l.size+'" height="'+l.size+'" viewBox="0 0 24 24"><path stroke="'+l.fill+'" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" d="'+l.d+'"/></svg>');
+    node=figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="'+l.size+'" height="'+l.size+'" viewBox="0 0 24 24"><path stroke="'+l.fill+'" stroke-width="'+l.stroke+'" fill="none" stroke-linecap="round" stroke-linejoin="round" d="'+l.d+'"/></svg>');
     node.name='Иконка / '+l.name;
    }else{
     node=figma.createRectangle();node.resize(l.w,l.h);

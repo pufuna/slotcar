@@ -3,7 +3,7 @@ import {safeName,csvRows} from './results.js';
 import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
 import {newMechanics,operations} from './mechanics.js';
-import {compareRU,splitRU,servicing,validField,isProduction,raceRow} from './ru-race.js';
+import {compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
 import {sequence,centreOut,slots} from './lanes.js';
 import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
@@ -25,7 +25,7 @@ const empty=()=>({laps:0,part:0,best:null,offs:0,impacts:0,seconds:0,lapOffs:0})
 export function createSeries(config,random=Math.random){
  const n=slots(venues.find(v=>v.id===config.course));
  if(!validField(n,config.russian,config.count)||config.lane!=null&&(!Number.isInteger(config.lane)||config.lane<1||config.lane>n))throw RangeError('Проверь состав заезда и дорожку квалификации.');
- config={...config,laneCount:n,byDistance:!!(config.russian&&isProduction(config.model)&&config.byDistance)};
+ config={...config,laneCount:n,byDistance:false};
  if(config.russian){
   const short=config.career?.short;
   const duration=Number.isInteger(config.duration)&&config.duration%60===0&&config.duration>=60&&config.duration<=1200?config.duration:60;
@@ -71,9 +71,10 @@ const stageTitles={qual:'Квалификация',prelim:'Предварите�
 export const stageName=(phase,group,count)=>stageTitles[phase]+
  (phase!=='qual'&&count>1&&group>=0?' '+groupName(group):'');
 export function compareRows(a,b,qual){
+ if(qual)return compareQualifying(a,b);
  const time=(a.best??Infinity)-(b.best??Infinity);
  const distance=b.laps-a.laps||b.part-a.part;
- return (qual?time||distance:distance||time)||a.offs-b.offs||a.id-b.id;
+ return distance||time||a.offs-b.offs||a.id-b.id;
 }
 function result(p,s){
  const old=p.score;
@@ -86,7 +87,7 @@ function ordered(series,group,sessions){
  return group.map(id=>{
   const p=series.pilots[id],s=sessions?.[id];
   const row=raceRow(p,s?result(p,s):p.score,series.phase,series.config.byDistance);
-  row.times=series.phase==='qual'&&series.config.russian?s.laps.map(l=>l.time):null;
+  row.times=series.phase==='qual'?s?.laps.map(l=>l.time):null;
   row.lane=assignedLane(series,id);
   return row;
  }).sort((a,b)=>(series.config.russian?compareRU:compareRows)(a,b,series.phase==='qual'));
@@ -250,7 +251,7 @@ export function readSurface(data){
 
 export function protocol(series){
  const n=widthOf(series);
- const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
+ const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача',
   'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки','Место в соревновании']];
@@ -275,7 +276,7 @@ export function protocol(series){
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
    const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
    rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,position,
-    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),
+    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
     ...['dry','support','gear','bearing','carbon','collector'].map(key=>
      !m||p.brushless&&['carbon','collector'].includes(key)?'':fmt(m[key]*100)),

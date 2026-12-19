@@ -12,7 +12,7 @@ export function saveCSV(text,filename){
 }
 export function sprintProtocol(heat,playerName){
  const rows=[['Место','Пилот','Дорожка','Трасса','Класс','Уровень','Модель и передача',
-  'Круг','Время круга, с','Сходы за круг','Состояние','Время заезда, с','Сходы всего','Удары всего','Сервис, с']];
+  'Круг','Время круга, с','Состояние','Время заезда, с','Полных кругов','Сервис, с']];
  const fmt=n=>n.toFixed(3).replace('.',',');
  for(const [rank,s] of standings(heat.cars).entries()){
   const i=heat.cars.indexOf(s),name=i?pilotNames[i-1]:nickname(playerName)||'Вы';
@@ -20,11 +20,11 @@ export function sprintProtocol(heat,playerName){
    s.car.name,i?abilityName(s.level):'Пилот',equipmentLine(s.car)];
   // A partial lap has no recorded lap time. Totals appear just once,
   // beside each driver's last row, including drivers yet to cross start.
-  s.laps.forEach((lap,j)=>rows.push([...base,j+1,fmt(lap.time),lap.offs,
+  s.laps.forEach((lap,j)=>rows.push([...base,j+1,fmt(lap.time),
    s.finish!=null&&j===s.laps.length-1?'Финиш':'Завершён']));
-  if(s.finish==null)rows.push([...base,s.laps.length+1,'',s.lapOffs,
+  if(s.finish==null)rows.push([...base,s.laps.length+1,'',
    s.servicing?'Сервис':s.started?'Не завершён':'До старта круга']);
-  rows.at(-1).push(fmt(s.finish??s.clock),s.offs,s.impacts,fmt(s.serviced));
+  rows.at(-1).push(fmt(s.finish??s.clock),s.laps.length,fmt(s.serviced));
  }
  for(const row of rows)while(row.length<rows[0].length)row.push('');
  return csvRows(rows);

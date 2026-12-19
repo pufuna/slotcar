@@ -97,7 +97,7 @@
 </button>
 <button id="pause" title="Пауза · Esc" aria-label="Пауза">Ⅱ</button>
 </div>
-<div id="actions" class="buttons"><span>Сходы　<b id="offs">0</b></span><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
+<div id="actions" class="buttons"><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
 </footer>
 <dialog id="room"><div id="pitDock" hidden></div><div id="pitSide">
  <h2 id="roomTitle">С друзьями</h2>
@@ -366,7 +366,6 @@
    <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>
    <label>Боты<select id="tourLevel"></select></label>
    <label id="tourQualTime">Квалификация<select id="tourQual"><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option></select></label>
-   <label id="tourQualMode" hidden>Квалификация · 1 мин<select id="tourScoring"><option value="lap">Лучший круг</option><option value="distance">Дистанция в зачёт</option></select></label>
    <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="240">4 минуты</option><option value="300">5 минут</option></select></label>
   </div>
   <label class="tourMode">Машины соперников<select id="tourCars"></select></label>
@@ -377,7 +376,7 @@
  <div id="tourStandings" hidden>
   <div class="buttons" id="tourGroups"></div>
   <div id="tourSummary" hidden></div>
-  <div class="tableScroll"><table><thead><tr><th>Место</th><th>Пилот</th><th>Дор.</th><th>Круги</th><th>Лучший</th><th>Сходы</th><th>Удары</th></tr></thead><tbody id="tourRows"></tbody></table></div>
+  <div class="tableScroll"><table><thead><tr><th>Место</th><th>Пилот</th><th>Дор.</th><th id="tourPrimary"></th><th id="tourSecondary"></th><th id="tourGap">Отставание, с</th></tr></thead><tbody id="tourRows"></tbody></table></div>
   <p id="tourNext"></p>
   <label id="lanePick" class="tourMode" hidden>Старт в финале<select id="finalLane"></select></label>
   <div id="tourService"><span id="tourCondition"></span><button id="raceService">Привод</button><button id="tourRepair">Ремонт и шины · 3 с</button></div>
@@ -401,7 +400,7 @@
   <p id="botChoice"></p>
  </div>
  <div id="botResult" hidden>
-  <table><thead><tr><th>Место</th><th>Пилот</th><th>Заезд</th><th>Лучший</th><th>Сходы</th><th>Удары</th><th>Сервис</th></tr></thead><tbody id="botRows"></tbody></table>
+  <table><thead><tr><th>Место</th><th>Пилот</th><th>Круги</th><th>Финиш, с</th><th>Лучший, с</th><th>Сервис, с</th></tr></thead><tbody id="botRows"></tbody></table>
   <p id="botHealth"></p>
   <div class="buttons" id="botJobs"><button id="quickRepair">Ремонт и шины · 3 с</button><button id="quickDrive">Обслужить привод</button></div>
   <p id="botNote"></p>

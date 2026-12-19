@@ -23,28 +23,34 @@ export function placesRU(series,phase){
 }
 const distance=r=>Math.round((r.laps+r.part)*1000);
 const ms=t=>Math.round(t*1000);
-export function compareRU(a,b,qual){
+// A full lap is required. Resolve a tie at the precision shown in the UI
+// using subsequent fastest laps, never the unfinished part of the track.
+export function compareQualifying(a,b){
  const draw=(a.call??a.id)-(b.call??b.id);
- if(qual){
-  if(a.byDistance){
-   return distance(b)-distance(a)||ms(a.best??Infinity)-ms(b.best??Infinity)||draw;
-  }
-  const first=(a.times??[]).map(ms).sort((x,y)=>x-y);
-  const second=(b.times??[]).map(ms).sort((x,y)=>x-y);
-  for(let i=0;i<Math.max(first.length,second.length);i++){
-   const d=(first[i]??Infinity)-(second[i]??Infinity);
-   if(d)return d;
-  }
-  return draw;
+ const times=r=>r.times?.length?r.times:r.best!=null?[r.best]:[];
+ const first=times(a),second=times(b);
+ if(!first.length||!second.length)return second.length-first.length||draw;
+ const best=ms(a.best??Math.min(...first))-ms(b.best??Math.min(...second));
+ if(best)return best;
+ const sorted=list=>list.map(ms).sort((x,y)=>x-y);
+ const left=sorted(first),right=sorted(second);
+ for(let i=1;i<Math.max(left.length,right.length);i++){
+  const d=(left[i]??Infinity)-(right[i]??Infinity);
+  if(d)return d;
  }
+ return draw;
+}
+export function compareRU(a,b,qual){
+ if(qual)return compareQualifying(a,b);
+ const draw=(a.call??a.id)-(b.call??b.id);
  return distance(b)-distance(a)||(b.raced??0)-(a.raced??0)||a.seed-b.seed||draw;
 }
 // §2.5.6. Scoring credit never changes a car's position, unfinished lap,
 // tyre condition or lap counter. §2.5.22 compares race-only distances next.
 export function raceRow(p,score,phase,byDistance){
  const row={...score,id:p.id,name:p.name,seed:p.seed,call:p.call};
- if(!byDistance)return row;
- if(phase==='qual')return {...row,byDistance:true};
+ // A final already saved under the former rules keeps its awarded credit.
+ if(!byDistance||phase==='qual')return row;
  const credit=p.credit??0,raced=distance(score),total=credit+raced;
  return {...row,credit,raced,laps:Math.floor(total/1000),part:total%1000/1000};
 }
@@ -54,7 +60,6 @@ export function splitRU(series,order){
  if(qual){
   ids=order[0].map((r,i)=>{
    const p=series.pilots[r.id];p.seed=i+1;
-   if(series.config.byDistance)p.credit=distance(r);
    return r.id;
   });
  }else{

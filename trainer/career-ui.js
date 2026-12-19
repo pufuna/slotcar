@@ -169,11 +169,11 @@ export function careerMenu(ui){
   controls.append(go);root.append(controls);
  }
  function calendar(){
-  const t=table(['Дата','Трасса','Класс','Место','Лучший','Сходы']);
+  const t=table(['Дата','Трасса','Класс','Место','Лучший, с','Круги']);
   schedule.forEach(({date,course,model},i)=>{
    const r=state.results[i];
    row(t,[date,circuit(course).name,label(model),r?r.place:i===state.results.length?'Старт':'—',
-    r?r.best.toFixed(3).replace('.',','):'—',r?r.offs:'—'],i===state.results.length);
+    r?r.best.toFixed(3).replace('.',','):'—',r?.laps??'—'],i===state.results.length);
   });
   root.append(t,tag('p','Петербург · расписание 2026 года. Четыре клубных этапа добавлены для игры.'));
   if(state.results.length)root.append(action('seasonExport','Протокол сезона · CSV',()=>{

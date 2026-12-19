@@ -76,7 +76,7 @@ export function friends(ui){
    label.textContent=(name?number+' · '+name:'Дорожка '+number)+(car.index===local?' · ты':'');
    label.title=label.textContent;
    el.append(chip,label,b);
-   b.textContent=heat?(car.finish!=null?car.finish.toFixed(3).replace('.',',')+' с':car.laps.length+' кр.')+'　·　Сходы '+car.offs+'　·　Контакты '+car.impacts:'В комнате';
+   b.textContent=heat?car.laps.length+' кр.'+(car.finish!=null?'　·　'+car.finish.toFixed(3).replace('.',',')+' с':''):'В комнате';
    if(!heat&&config.format&&config.format!=='stock'){
     const packed=entries.get(car.index);
     b.textContent=packed?'Готов':'У стола';
@@ -112,7 +112,7 @@ export function friends(ui){
   if(room.open)list();
   if(!ended&&order.every(car=>car.finish!=null)){
    ended=true;
-   $('roomTitle').textContent='Финиш';say('Результат по времени от старта с учётом сходов.');
+   $('roomTitle').textContent='Финиш';say('Круги и время от старта до финиша.');
    buttons();list();if(!room.open)room.showModal();
   }
  }

@@ -120,7 +120,6 @@ main{width:100%;height:calc(100vh - var(--top) - 84px)}
 #dash .meter div{background:#ff5843}
 #dash #pct{font:750 1em Manrope}
 footer{height:84px}
-#actions span{color:#bec6d1}
 #pause{display:none}
 .driving main{height:100vh}
 .driving header,.driving .hint,.driving #map,.driving #actions{display:none}
@@ -138,7 +137,7 @@ footer{height:84px}
 #venueOptions [aria-pressed=true]{border-color:#ff675b;background:#282c35}
 #venueOptions [aria-pressed=true] svg{stroke:#ff675b}
 #controls .note{font-size:12px;margin-top:-13px}
-@media(max-width:1180px){#actions span,.divider,#pad span{display:none}#location{max-width:23vw}#location b{font-size:12px}#location small{display:none}#run{width:135px}}
+@media(max-width:1180px){.divider,#pad span{display:none}#location{max-width:23vw}#location b{font-size:12px}#location small{display:none}#run{width:135px}}
 @media(max-width:1000px){header{gap:9px}#location{max-width:19vw}#brand{font-size:17px}nav button{padding:0 8px}#dash{gap:12px}}
 #finish,#paints{display:flex;align-items:center}
 #finish{position:absolute;z-index:1;bottom:2.6vh;left:50%;transform:translateX(-50%);padding:9px 16px;gap:15px;background:#0d1016ed;border:var(--line);border-radius:13px;box-shadow:0 6px 24px #0003}
@@ -407,6 +406,8 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #tourStandings th{position:sticky;top:0;background:#222933;color:#b9c3cf;font-size:12px}
 #tourStandings :is(td,th):nth-child(2){text-align:left;overflow-wrap:anywhere;max-width:134px}
 #tourStandings .me{background:#234260}
+#tourStandings td.score,#botPanel tbody td:nth-child(3){font-weight:800;color:#88f1d0}
+#botPanel :is(td,th):nth-child(n+3),#tourStandings :is(td,th):nth-child(n+4){white-space:nowrap}
 @media(max-height:680px){#modal:has(#tourPanel:not([hidden])){padding-block:14px}#tourStandings :is(td,th){padding:3px}#tourPanel p{margin-block:5px}}
 #tuneFromView{position:absolute;z-index:2;top:calc(2.6vh + 62px);left:50%;transform:translateX(-50%);background:#152537ed;border:1px solid #53667c;color:#b9daff;font-size:14px}
 #tuneStats{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0 18px;background:#1f2936;border:1px solid #36465c;padding:12px 0;border-radius:10px}

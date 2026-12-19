@@ -32,6 +32,17 @@ jobs:
           7z x dist/Slotcar-Training.exe -o"$RUNNER_TEMP/installer" -y
           diff -qr dist/win "$RUNNER_TEMP/installer/staging"
           cp dist/Slotcar-Training.exe "../$installer"
+      - name: Build standalone UI previews and offline Figma importers
+        if: github.ref_name == 'v0.28.1'
+        working-directory: design
+        run: |
+          node concepts.mjs "$RUNNER_TEMP/styles"
+          node concepts.mjs "$RUNNER_TEMP/light" --paddock
+          for variant in styles light; do
+            node --check "$RUNNER_TEMP/$variant/code.js"
+          done
+          (cd "$RUNNER_TEMP/styles" && zip -q Slotcar-Figma.zip manifest.json code.js README.md)
+          (cd "$RUNNER_TEMP/light" && zip -q Paddock-Figma.zip manifest.json code.js README.md)
       - name: Publish verified Windows installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,5 +53,9 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "Slotcar Training $GITHUB_REF_NAME"
           fi
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
-          gh release upload "$GITHUB_REF_NAME" "$installer" "$checksum"
+          assets=("$installer" "$checksum")
+          if [[ "$GITHUB_REF_NAME" == v0.28.1 ]]; then
+            assets+=("$RUNNER_TEMP"/{styles,light}/*.{html,zip} docs/interface-0280/Slotcar-Interface.pdf docs/paddock-0281/Paddock-Light.pdf)
+          fi
+          gh release upload "$GITHUB_REF_NAME" "${assets[@]}"
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
