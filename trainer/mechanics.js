@@ -1,0 +1,60 @@
+import {drives} from './drive.js';
+
+// Wear indices in [0,1] describe condition, not probability of failure.
+// Turn budgets and loss coefficients are estimates for the simulator.
+// See SERVICE.md for the reference run and limitations.
+export const operations={
+ oil:{title:'Смазка задней оси',action:'Смазать опоры',seconds:2,keys:['dry']},
+ supports:{title:'Опоры задней оси',action:'Заменить опоры',seconds:10,keys:['support','dry']},
+ mesh:{title:'Трибка и ведомая',action:'Заменить пару',seconds:8,keys:['gear']},
+ bearings:{title:'Подшипники мотора',action:'Заменить подшипники',seconds:12,keys:['bearing']},
+ brushes:{title:'Щётки двигателя',action:'Заменить щётки',seconds:5,keys:['carbon'],dc:true},
+ collector:{title:'Коллектор',action:'Обслужить коллектор',seconds:15,keys:['collector'],dc:true}
+};
+export function applicable(car,job){
+ return Object.hasOwn(operations,job)&&!(car.kit?.brushless&&operations[job].dc);
+}
+export function maintenanceDue(state,car){
+ for(const job of ['supports','oil','mesh','bearings','brushes','collector']){
+  if(applicable(car,job)&&state[operations[job].keys[0]]>=.8)return job;
+ }
+}
+export function overhaul(state,car,job){
+ if(!applicable(car,job))return false;
+ for(const key of operations[job].keys)state[key]=0;
+ return true;
+}
+export function newMechanics(saved){
+ const state={axleTurns:0,motorTurns:0,dry:0,support:0,gear:0,bearing:0,carbon:0,collector:0};
+ if(saved)for(const key of Object.keys(state)){
+  const value=saved[key];
+  if(Number.isFinite(value)&&value>=0)state[key]=key.endsWith('Turns')?value:Math.min(1,value);
+ }
+ return state;
+}
+
+// Integrate actual sponge rotation including slip and de-slot coast.
+// No accumulated distance is re-evaluated at the new tyre radius.
+export function runGear(state,profile,tyres,travel,current,temp,bent){
+ if(travel<=0)return;
+ const axle=travel*1000/(Math.PI*tyres.diameter);
+ const motor=axle*(profile.ratio??drives[profile.id].ratio);
+ const load=Math.min(1,Math.abs(current));
+ const hot=Math.max(0,Math.min(1,(temp-35)/50));
+ state.axleTurns+=axle;
+ state.motorTurns+=motor;
+ const dry=state.dry**2;
+ const bind=1+2*bent;
+ state.dry=Math.min(1,state.dry+axle*(1+.4*load)/330000);
+ state.support=Math.min(1,state.support+axle*(1+4*dry)*bind/5600000);
+ state.gear=Math.min(1,state.gear+motor*(.45+1.65*load)*(bind+state.support*2+tyres.rub*4)/7900000);
+ state.bearing=Math.min(1,state.bearing+motor*(1+hot*.5+load*.3)/24000000);
+ if(profile.kit?.brushless)return;
+ state.carbon=Math.min(1,state.carbon+motor*(.68+load)*(1+.5*hot)/3900000);
+ state.collector=Math.min(1,state.collector+motor*(.38+load)*(1+hot+state.carbon**2)/9600000);
+}
+// Mechanical drag opposes rotation even at zero current. Electrical
+// resistance reduces driving and dynamic braking current in both directions.
+export const contactResistance=m=>.14*m.carbon**2+.09*m.collector**2;
+export const meshEfficiency=m=>1-.10*m.gear**2;
+export const binding=(m,v)=>(.17+.038*v)*(m.dry**2+1.5*m.support**2+1.2*m.bearing**2);

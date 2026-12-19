@@ -93,7 +93,7 @@ export function bench(o,name,number,color){
  // Bench, apron and a non-reflective self-healing cutting mat.
  block(top,0,-18,-15,978,36,710,6);
  block(black,0,-59,298,946,46,22);
- for(const x of [-445,445])for(const z of [-308,288])block(brushed,x,-346,z,42,625,42,3);
+ for(const x of [-445,445])for(const z of [-308,288])block(brushed,x,-392,z,42,712,42,3);
  block(black,0,1.8,96,658,3.6,383,1.75);
  add(indeck,new T.PlaneGeometry(654,379).rotateX(-Math.PI/2),0,3.7,96);
  const H=[322,335,200,442][o.box],W=[440,475,484,555][o.box];
@@ -187,8 +187,8 @@ export function bench(o,name,number,color){
   tube(bulb,-290,H-17,-36,58,4);
  }
  if(o.lamp!==3){
-  const lamp=new T.PointLight(bulb.color,120000,850,2);
-  lamp.position.set(o.lamp===1?-250:0,H*.8,-32);group.add(lamp);
+  const lamp=new T.PointLight(bulb.color,.12,.85,2);
+  lamp.layers.set(4);lamp.position.set(o.lamp===1?-250:0,H*.8,-32);group.add(lamp);
  }
  // Setup block and adjustable rear axle gauge.
  if(o.plate!==3){

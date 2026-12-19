@@ -56,7 +56,8 @@ export function settings(ui){
    tab.setAttribute('aria-pressed',selected);$(tab.dataset.page).hidden=!selected;
   }
   $('settingsPage').scrollTop=0;
-  $('defaults').disabled=id==='devicesPage';
+  $('defaults').disabled=id==='devicesPage'||id==='stationPage';
+  ui.station(id==='stationPage');
   $('cameraMode').value=ui.view();
   update('pilotScale',Math.round(ui.zoom()*100));
  }

@@ -3,7 +3,7 @@ import {validHeat} from './heat.js';
 import {liveryFor,liveries} from './paint.js';
 import {choices,tunedProfile} from './setup.js';
 
-export const formats={stock:'Равные машины',club:'Свой гараж',ru:'Гараж · российские правила'};
+export const formats={stock:'Равные машины',club:'Своя модель',ru:'Своя модель · российские правила'};
 export const limits={any:'Любой мотор',dc:'Только коллекторные',bldc:'Только бесколлекторные'};
 
 export function allowedRoom({format,limit,model}){
@@ -18,7 +18,7 @@ export function inspection(opts,profile){
 
 // The packet contains indices in the local parts catalogue. No forces,
 // arbitrary settings, asset URLs or geometry are accepted from another peer.
-// Catalogue order is part of wire protocol 24.
+// Catalogue order is part of wire protocol 25.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),

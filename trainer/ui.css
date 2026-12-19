@@ -521,7 +521,7 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 @media(max-height:730px){#planView{height:clamp(165px,calc(92vh - 318px),320px)}#builder p{font-size:12px}#modal:has(#builder:not([hidden])){padding:12px 20px}}
 
 /* Pilot benches share a single on-demand viewer between the solo and room dialogs. */
-#modal:has(#pitSolo:not([hidden])),#room:has(#pitDock:not([hidden])){
+#room:has(#pitDock:not([hidden])){
  width:min(1220px,96vw);max-width:98vw;height:min(1000px,94vh);max-height:96vh;
  padding:0;overflow:auto;background:#14181e
 }
@@ -529,16 +529,14 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
  display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) clamp(345px,28vw,432px);width:min(1680px,98vw)
 }
 #room:has(#pitDock:not([hidden])) #pitSide{min-width:0;padding:20px;overflow:auto;background:#1a1f26;border-left:var(--line)}
-#pitDock,#pitSolo{height:100%;min-width:0;min-height:0}
+#pitDock{height:100%;min-width:0;min-height:0}
 #pitView{height:100%;min-height:480px;display:flex;flex-direction:column;font-size:14px}
 #pitView .pitHead,.pitRow,#pitStyles,#pitTabs,#pitAngles,#pitSeats{display:flex;align-items:center;gap:7px}
 #pitView .pitHead{height:64px;flex-shrink:0;padding:0 20px;gap:18px}
-#pitSolo .pitHead{padding-right:76px}
 #pitView h2{margin:0;font-size:22px;white-space:nowrap;letter-spacing:-.7px}
 #pitCaption{color:#aab5c5;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pitView button{height:35px;font-size:13px;border-radius:8px;padding:0 14px;white-space:nowrap}
-#pitTune,#pitReset{margin-left:auto}
-#modal:has(#pitSolo:not([hidden])) #close{top:12px;right:13px;width:40px;padding:0}
+#pitReset{margin-left:auto}
 #pitStage{position:relative;flex:1;min-height:200px;background:#282c32;border-block:var(--line);overflow:hidden}
 #pitCanvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 #pitCanvas:active{cursor:grabbing}
@@ -560,7 +558,6 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #pitFields select:disabled{opacity:.5}
 @media(max-height:735px),(max-width:1080px){
  #pitView .pitHead{height:50px;padding-left:14px}
- #modal:has(#pitSolo:not([hidden])) #close{top:5px}
  #pitControls{padding:8px 12px 12px}
  #pitTabs{margin:2px 0 6px}
  #pitView button{padding:0 9px;height:31px;font-size:12px}
@@ -569,4 +566,94 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 @media(max-width:935px){
  #room[open]:has(#pitDock:not([hidden])){display:block}
  #pitDock{height:72vh;min-height:480px}
+}
+
+#tourService{gap:7px;flex-wrap:wrap}
+#tourCondition{flex:1;min-width:215px}
+#tourService #raceService,#tyreService{background:#263c49;color:#98e9ed}
+#tourService #raceService:hover,#tyreService:hover{background:#35556b}
+#modal:has(#drivePanel:not([hidden])){width:min(696px,96vw)}
+#drivePanel h2{margin:5px 0;font-size:24px}
+#drivePanel p,#driveHelp{font-size:13px;margin:6px 0;line-height:1.55}
+#driveStats{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0;padding:14px;border:var(--line);border-radius:11px;background:#0e1218;color:#aab8ca;font-size:12px}
+#driveStats b{display:block;color:white;font-size:17px;font-variant-numeric:tabular-nums}
+#driveJobs>div{display:grid;grid-template-columns:minmax(150px,1fr) 65px minmax(200px,38%);align-items:center;gap:14px;font-size:14px;border-bottom:var(--line);padding:9px 0}
+#driveJobs progress{width:100%;height:6px;display:block;margin-top:6px;accent-color:#58d4c6}
+#driveJobs b{text-align:right;font-size:14px;font-variant-numeric:tabular-nums;color:#84dacc}
+#driveJobs .due b,#drivePanel #driveNotes{color:#ffb06e}
+#driveJobs .due progress{accent-color:#ff8c50}
+#driveJobs button,#driveBack{height:34px;padding:0 10px;font-size:13px}
+#driveJobs button:disabled{opacity:.55;cursor:default}
+#drivePanel .buttons{margin-top:8px;justify-content:space-between}
+#driveBack{min-width:112px;background:#dd3929;color:#fff}
+#driveHelp{color:#98a6bb}
+#drivePanel #driveLoss{margin-top:12px;color:#c7e9f4}
+@media(max-height:740px){
+ #modal:has(#drivePanel:not([hidden])){padding:16px 21px}
+ #driveJobs>div{padding:5px 0}
+ #driveStats{margin:6px 0;padding:9px 12px}
+}
+
+/* The first screen is the pilot's seat in the real track scene. */
+body.atDesk main{height:calc(100vh - var(--top))}
+body.atDesk footer,body.atDesk nav,body:not(.atDesk) #deskTitle,
+body.atDesk main>:not(#desk,#screen){display:none!important}
+body.atDesk #screen{visibility:hidden}
+body.atDesk #deskTitle{margin-left:auto;font-size:1.04em;color:#d9dfea}
+body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#65d8ae;margin-right:10px}
+#desk{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) clamp(72px,10.5vh,102px);z-index:2;--rail:clamp(181px,18vw,276px)}
+#deskStage{min-height:0;grid-area:1/1}
+#deskStage #pitView{min-height:0}
+#deskStage #pitStage{border:0}
+#deskStage :is(.pitHead,#pitSeats),#desk[data-page=case] #pitAngles{display:none}
+#deskStage #pitAngles{left:50%;transform:translateX(-50%);top:2.4vh}
+#desk[data-page=body] #pitAngles{display:none}
+#deskModes{grid-area:1/1;align-self:stretch;width:calc(var(--rail) * 1.55);position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(5px,1vh,14px);padding-left:2.4vw;background:linear-gradient(90deg,#090d14bb,transparent);pointer-events:none}
+#deskModes small,#modelCard small{font-size:.77em;text-transform:uppercase;letter-spacing:.13em;color:#c7cfdd}
+#deskModes small{color:white;text-shadow:0 1px 5px #000;margin:0 0 6px 6px}
+#deskModes button,#deskBar button,#caseBar button,#bodyBar>button{height:clamp(37px,5.6vh,60px);padding-inline:1.3vw;color:#f4f6fb;border:var(--line);border-radius:9px;white-space:nowrap;background:#202632}
+#deskModes button{width:var(--rail);background:#10141bed;justify-content:flex-start;pointer-events:auto;font-size:1.06em;gap:.93vw}
+#deskModes #practice{background:linear-gradient(120deg,#ff4b35,#df3121);color:white;font-weight:800;border-color:#ff8f7a6b}
+#deskModes #deskLane{font-size:.94em;margin-top:-3px;margin-bottom:1vh;height:clamp(30px,4.7vh,46px);gap:1.15vw}
+#deskLane i{margin-left:3px}
+#deskLane:after{content:'›';margin-left:auto;font-size:1.3em}
+#deskModes svg{width:1.4em;height:1.4em}
+#deskModes :is(#desk-bots,#desk-career) svg{fill:currentColor;stroke:none}
+#deskModes button:hover,#deskBar button:hover,#caseBar button:hover,#bodyBar>button:hover{background:#374251}
+#deskModes #practice:hover{filter:brightness(1.13)}
+#deskBar,#bodyBar,#caseBar{grid-area:2/1;background:#0f1219;border-top:var(--line);display:flex;align-items:center;padding:0 2.4vw;gap:.78vw}
+#deskBar #openCase{background:#353e50}
+#deskBar #openCase:hover{background:#485776}
+#modelCard{margin-right:auto;border-left:4px solid var(--body);padding-left:1.25vw;display:grid;min-width:0}
+#modelCard b{font:600 clamp(17px,1.63vw,32px) Barlow,Manrope,sans-serif}
+#modelCard span{font-size:.88em;color:#bec8d7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#deskBar .needs:after{content:'';width:7px;height:7px;border-radius:50%;background:#ff9944}
+#rackList,#colourPick{display:flex;gap:.5vw;align-items:center;margin:auto}
+#rackList button[aria-pressed=true]{border-color:#ff6b54;background:#963b2b}
+#bodyBar #shellShape{font:inherit;padding:9px;border-radius:7px;background:#1f2631;border:var(--line)}
+#tyreSwitch #tyreChoice{border-left:0;padding:12px 0}
+#modal:has(#stationPage:not([hidden])):has(#settings:not([hidden])){width:min(1120px,96vw)}
+#settingsPage:has(#stationPage:not([hidden])){padding:0 0 0 10px;scrollbar-gutter:auto}
+#stationPage{height:100%}
+#stationPage #pitView{min-height:448px}
+#stationPage .pitHead{height:64px;padding-right:65px}
+#stationPage #pitFields select{max-width:100%;margin:0;padding:5px}
+#stationPage #pitFields label{gap:4px}
+#stationPage #pitStyles button{padding-inline:10px}
+@media(max-width:1110px){
+ #deskBar button,#caseBar button,#bodyBar>button{padding-inline:.85vw;font-size:12px}
+ #bodyBar #paints button{width:29px;height:30px}
+ #deskBar #openCase svg{display:none}
+ #stationPage #pitFields{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #stationPage #pitView{min-height:524px}
+ #stationPage #pitStyles button{padding-inline:5px}
+ #stationPage .pitRow{flex-wrap:wrap}
+}
+@media(max-width:930px){
+ #deskBar,#caseBar,#bodyBar{padding-inline:1.2vw;gap:.5vw}
+ #bodyBar #deskResetPaint{display:none}
+ #deskBar button,#caseBar button{padding-inline:7px;font-size:11px}
+ #modelCard{padding-left:7px}
+ #modelCard b{font-size:14px}
+ #deskModes button{font-size:13px}
 }

@@ -1,7 +1,8 @@
 import {assessment} from './damage.js';
 import {classes} from './classes.js';
 import {colors,venues} from './track.js';
-import {ruTable,requestPit} from './ru-race.js';
+import {maintenanceDue,operations} from './mechanics.js';
+import {ruTable,requestPit,canPit} from './ru-race.js';
 import {freeLanes,pickLane,service,rotation,stageName,assignedLane,protocol,saveSurface,readSurface} from './competition.js';
 
 const $=id=>document.getElementById(id);
@@ -31,7 +32,7 @@ function exportCSV(series){
 }
 export function raceLabel(heat){
  const pit=heat.player.pitTime-heat.player.clock;
- if(pit>1e-8&&!heat.countdown)return 'Сервис · До выезда '+Math.ceil(pit)+' с';
+ if(pit>1e-8&&!heat.countdown)return (operations[heat.player.servicing]?.title??'Сервис')+' · До выезда '+Math.ceil(pit)+' с';
  const left=heat.remaining;
  const time=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
  const rank=heat.rows().findIndex(r=>r.id===heat.focus)+1;
@@ -85,7 +86,7 @@ export function cupMenu(heat,options){
    const time=+$('tourQual').value+(large&&!(ru&&prod)?16:8)*+$('tourTime').value;
    set('tourLabel',ru?'РОССИЙСКИЕ ПРАВИЛА · АДАПТАЦИЯ':'КЛУБНЫЙ КУБОК');
    $('tourGo').disabled=ru&&options.profile.kit.issues.length>0;
-   set('tourStatus',$('tourGo').disabled?'Техосмотр · '+options.profile.kit.issues.join(' ')+' Исправьте в гараже или выберите клубный формат.':'');
+   set('tourStatus',$('tourGo').disabled?'Техосмотр · '+options.profile.kit.issues.join(' ')+' Исправьте на рабочем месте или выберите клубный формат.':'');
    if(ru){
     set('tourRules','Квалификация по лучшему кругу. '+(prod?'Система Production. Сразу финал, общий зачёт всех групп.':
      large?'Два полуфинала. Восемь лучших по дистанции из общего зачёта выходят в финал.':'После квалификации все восемь пилотов выходят в финал.')+
@@ -168,13 +169,17 @@ export function cupMenu(heat,options){
   const p=series.pilots[0],car=heat.player;
   set('tourCondition',result&&p.pit?'Ремонт и замена шин · Выезд через 3 с после старта':
    assessment(result&&!heat.spectator?p.damage:car.damage)+' · '+fmt(car.tyres.clearance)+' мм · ≈ '+Math.round(car.motorTemp)+' °C');
+  const due=maintenanceDue(car.mechanics,car.car);
+  $('raceService').textContent=due?'Привод !':'Привод';
+  $('raceService').title=due?'Требует внимания · '+operations[due].title:'Осмотр и обслуживание привода';
+  $('raceService').onclick=options.diagnose;
   set('tourRepair',ru&&heat.qual?'Ремонт без шин · 3 с':'Ремонт и шины · 3 с');
   $('tourRepair').hidden=!result||done||p.pit;
   $('tourRepair').title='Ремонт и замена шин за 3 секунды следующего заезда';
   $('tourRepair').onclick=()=>{service(p);options.service()};
   if(ru){
    $('tourRepair').hidden=result||heat.trial||heat.spectator||!!heat.countdown;
-   $('tourRepair').disabled=!!car.out||!!car.servicing||heat.limit-heat.tick<heat.pitTicks;
+   $('tourRepair').disabled=!canPit(heat,car);
    $('tourRepair').title='Сервис занимает три секунды гоночного времени';
    $('tourRepair').onclick=()=>{if(requestPit(heat,car))proceed()};
   }else $('tourRepair').disabled=false;
@@ -183,7 +188,7 @@ export function cupMenu(heat,options){
    done?'Итоги сохранены.':result?'Переход сохранён.':'При выходе текущий заезд начнётся заново.');
   set('tourGo',result?heat.qual||finalRound?'Начать этап':'На следующую дорожку':'Продолжить');
   if(ru&&result&&!done&&saved&&!heat.trial&&!heat.qual&&heat.round<7)set('tourStatus','Переход сохранён. Щётки и кузов поправлены, ось и шины без замены.');
-  if(ru&&!result&&!heat.trial&&!heat.qual&&!heat.spectator&&saved)set('tourStatus','Сервис занимает 3 с заезда. При выходе заезд начнётся заново.');
+  if(ru&&!result&&!heat.trial&&!heat.qual&&!heat.spectator&&saved)set('tourStatus','Повреждения и шины — 3 с. Для обслуживания мотора выбери «Привод». При выходе заезд начнётся заново.');
   if(heat.trial&&result)set('tourGo','На старт');
   if(eliminated&&result)set('tourGo','Смотреть финал');
   $('tourGo').onclick=proceed;

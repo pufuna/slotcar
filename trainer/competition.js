@@ -1,5 +1,6 @@
 import {tunedProfile} from './setup.js';
-import {compareRU,splitRU,requestPit} from './ru-race.js';
+import {newMechanics,operations,maintenanceDue,overhaul} from './mechanics.js';
+import {compareRU,splitRU,requestPit,pitSeconds} from './ru-race.js';
 import {laneIndex,laneNumber} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
 import {RubberLane} from './rubber.js';
@@ -112,6 +113,8 @@ export class TimedHeat{
    const profile=spec?tunedProfile(config.model,'black',spec.setup):car;
    const s=new Session(lane,profile,course,surface);
    s.pilotId=p.id;s.tyres.advance(p.wear);s.motorTemp=p.motorTemp??s.motorTemp;
+   s.mechanics=newMechanics(p.mechanics);
+   s.jobs=p.pit?['repair']:[];
    s.carried=p.score;
    Object.assign(s.damage,p.damage);
    s.pitTime=p.pit?serviceSeconds:0;s.serviced=s.pitTime;
@@ -138,15 +141,22 @@ export class TimedHeat{
   if(this.tick<0){this.tick++;return}
   for(const [i,s] of this.sessions.entries()){
    if(!s)continue;
-   if(i&&this.series.config.russian&&this.tick%24===0&&
-     (worst(s.damage)>.38||s.tyres.clearance<.2))requestPit(this,s);
+   if(i&&this.tick%24===0&&!this.trial){
+    const repair=this.series.config.russian&&(worst(s.damage)>.38||!this.qual&&(s.tyres.clearance<.2||s.tyres.rub>0));
+    const job=repair?'repair':maintenanceDue(s.mechanics,s.car);
+    if(job)requestPit(this,s,job);
+   }
    if(s.clock+1e-8<s.pitTime){
     // Time on the clock (including an unfinished lap) and on the surface
     // elapses during repairs. No motor current or tyre wear in the pits.
     s.clock+=dt;s.contact.lane.advanceTime(dt);s.thermal();
     if(s.servicing&&s.clock+1e-8>=s.pitTime){
-     if(!this.qual)s.replaceTyres();
-     s.damage=intact();s.servicing=false;s.serviced+=serviceSeconds;
+     const job=s.servicing;
+     if(job==='repair'){
+      if(!this.qual)s.replaceTyres();
+      s.damage=intact();
+     }else overhaul(s.mechanics,s.car,job);
+     s.jobs.push(job);s.servicing=false;s.serviced+=pitSeconds(this,job);
     }
    }else if(i)s.tick(this.drivers[i](this.tick),.55);
    else s.tick(gas,brake,choke);
@@ -161,7 +171,7 @@ export class TimedHeat{
   if(this.trial){
    for(const s of this.sessions)if(s){
     const p=series.pilots[s.pilotId];
-    p.motorTemp=s.motorTemp;p.wear=s.tyres.seconds;p.damage={...s.damage};s.finish=s.clock;
+    p.mechanics={...s.mechanics};p.motorTemp=s.motorTemp;p.wear=s.tyres.seconds;p.damage={...s.damage};s.finish=s.clock;
    }
    series.tried=true;
    return;
@@ -171,7 +181,9 @@ export class TimedHeat{
    const p=series.pilots[i],score=result(p,s);
    p.history.push({phase:series.phase,round:this.round,group:series.groups.findIndex(g=>g.includes(i)),
     lane:laneNumber(s.index,s.course.id),score,stint:score.laps+score.part-p.score.laps-p.score.part,
+    jobs:s.jobs.slice(),mechanics:{...s.mechanics},brushless:!!s.car.kit?.brushless,
     pit:s.serviced,motorTemp:s.motorTemp,damage:{...s.damage},times:s.laps.map(l=>l.time)});
+   p.mechanics={...s.mechanics};
    p.motorTemp=cooled(s.motorTemp,series.config.russian?60:0);
    p.score=score;p.wear=s.tyres.seconds;p.damage={...s.damage};p.pit=false;
    if(series.config.russian){
@@ -212,7 +224,9 @@ export function readSurface(data){
 }
 
 export function protocol(series){
- const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с']];
+ const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
+  'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
+  'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %']];
  const fmt=n=>n.toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
@@ -220,8 +234,13 @@ export function protocol(series){
    .sort((a,b)=>a.group-b.group||(series.config.russian?compareRU:compareRows)(a,b,a.phase==='qual'));
   for(const [j,p] of sorted.entries()){
    const name=/^[=+@-]/.test(p.name)?"'"+p.name:p.name;
+   const m=p.mechanics;
+   const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
    rows.push([stageName(p.phase,p.group,sorted.length/8),p.round+1,(p.phase==='qual'?j:j%8)+1,
-    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' ')]);
+    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),
+    jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
+    ...['dry','support','gear','bearing','carbon','collector'].map(key=>
+     !m||p.brushless&&['carbon','collector'].includes(key)?'':fmt(m[key]*100))]);
   }
  }
  return '\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');

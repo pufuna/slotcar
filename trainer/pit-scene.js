@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {tray,pickTool,slots as models} from './drawer.js';
 import {bench} from './pit-bench.js';
 import {buildModel,liveries} from './model.js';
 import {checkDesk} from './pit-parts.js';
@@ -17,8 +18,7 @@ function car({id,tyres,setup},paint,spare=false){
  model.scale.multiplyScalar(1000);
  model.traverse(mesh=>{
   if(!mesh.isMesh)return;
-  // The race shaders sample the venue's environment in metres. Here the
-  // room and all equipment share an independent, millimetre-scale light rig.
+  // Use the bench finish without race-only reflections on the duplicate car.
   const m=mesh.material;
   m.onBeforeCompile=T.Material.prototype.onBeforeCompile;
   m.customProgramCacheKey=T.Material.prototype.customProgramCacheKey;
@@ -32,8 +32,7 @@ function car({id,tyres,setup},paint,spare=false){
  });
  return model;
 }
-const models=['prod24','prod32','es32','es24','f132'];
-function updateSeat(root,entry){
+function updateSeat(root,entry,display){
  const {data,profile,paint,name,number,color}=entry,o=checkDesk(data);
  function part(key,values,make){
   const signature=JSON.stringify(values);
@@ -45,96 +44,147 @@ function updateSeat(root,entry){
  }
  const {extra,body,paint:second,...items}=o;
  part('bench',[items,name,number,color],()=>bench(o,name,number,color));
- const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint));
- main.position.set(0,o.plate===3?4:18.5,121);
- main.showChassis(!!body);
+ if(display){
+  const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint));
+  main.position.set(0,o.plate===3?4:18.5,121);
+  main.showChassis(entry.bare??!!body);
+  main.setWear(entry.wear??0);
+  main.setDamage(entry.damage??{axle:0,body:0,brush:0});
+ }else if(root.main){
+  release(root.main);root.main=null;
+ }
  const spare=part('spare',[extra,second],()=>models[extra]?car({id:models[extra]},liveries[second].id,true):new T.Group());
  spare.position.set(-228,4,126);spare.rotation.y=.39;
 }
-export function pitScene(canvas){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,6,18000);
- scene.background=new T.Color(0x303743);
- const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
- const env=pmrem.fromScene(room,.025);
- scene.environment=env.texture;scene.environmentIntensity=.44;
- room.dispose();pmrem.dispose();
- const sun=new T.DirectionalLight(0xfff3e4,1.66);
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
- sun.shadow.normalBias=.42;sun.shadow.bias=-.00015;sun.shadow.camera.far=7500;
- scene.add(sun,sun.target,new T.HemisphereLight(0xf2f7ff,0xa9a2a3,1.02));
- function backdrop(color,y,z,h,d){
-  const mesh=new T.Mesh(new T.BoxGeometry(17000,h,d),new T.MeshStandardMaterial({color}));
-  mesh.position.set(0,y,z);mesh.receiveShadow=true;scene.add(mesh);
- }
- backdrop(0x414b5a,0,-411,4500,30);
- backdrop(0x303844,-690,0,44,9000);
- for(let i=0;i<6;i++)backdrop(0x333d4b,100+i*173,-394,5,6);
- backdrop(0x253343,460,-393,75,7);
- backdrop(0xb64331,421,-393,9,7);
+// Stage coordinates in metres, with a clear aisle behind the sockets.
+// Keep even the outer seats clear of the timekeeper and side walls.
+export function rowPosition(course,n){
+ const sx=course.id==='ufa'?1:(course.halfWidth+1.85)/7.7;
+ const free=6.18*sx-n*.49;
+ return {x:T.MathUtils.clamp(course.stationX,-Math.max(0,free),Math.max(0,free)),y:-.012,z:course.station+1};
+}
+export function pitScene(canvas,world){
+ const {scene,renderer}=world;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ const camera=new T.PerspectiveCamera(36,1,.005,60);
+ camera.layers.enable(4);
+ const row=new T.Group();row.name='pilot-benches';row.scale.setScalar(.001);scene.add(row);
+ const pmrem=new T.PMREMGenerator(renderer),sample=new RoomEnvironment();
+ const env=pmrem.fromScene(sample,.025);
+ sample.dispose();pmrem.dispose();
  const seats=new Map(),target=new T.Vector3();
- let count=0,x=0,tall=false,detail=false,yaw=0,angle=.59,zoom=1,frame,drag;
+ let drawer,tools;
+ let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  function draw(){
   frame=null;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||!count)return;
-  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setSize(w,h,false);
   camera.aspect=w/h;
-  const width=count*980;
-  const k=detail?Math.max(345,490/camera.aspect):Math.max(tall?1415:1285,395+width*1.58/camera.aspect);
+  const width=count*.98;
+  camera.fov=wide?43:36;
+  const k=drawer?Math.max(.53,.82/camera.aspect):detail?Math.max(.345,.49/camera.aspect):wide?
+   Math.max(3.82,2.1+width*1.48/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
   const distance=zoom*k;
-  target.set(x,detail?26:tall?153:132,detail?121:0);
+  // Make space for the mode selector without introducing a second room.
+  if(tools&&!drawer&&!detail)camera.setViewOffset(w,h,-Math.round(w*.052),0,w,h);
+  else camera.clearViewOffset();
+  target.set(x,drawer ? .135 : detail ? .026 : wide ? .26 : tall ? .153 : .132,drawer ? .042 : detail ? .121 : wide ? -1.26 : 0).add(row.position);
   camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw).add(target);
+  camera.near=detail ? .002 : .014;
+  if(camera.position.y<2.63)camera.layers.enable(1);else camera.layers.disable(1);
   camera.lookAt(target);camera.updateProjectionMatrix();
-  sun.position.set(x-550,3100,1250);sun.target.position.x=x;
-  const size=detail?430:width*.56+160;
-  Object.assign(sun.shadow.camera,{left:-size,right:size,top:size,bottom:-size});
-  sun.shadow.camera.updateProjectionMatrix();
-  renderer.render(scene,camera);
+  // Copy the same renderer, track, light maps, rubber and timing display.
+  world.render(camera,venue);
+  const source=renderer.domElement;
+  const scale=Math.min(1.5,Math.max(devicePixelRatio,source.width/w));
+  canvas.width=w*scale;canvas.height=h*scale;
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
  }
  function invalidate(){if(!frame)frame=requestAnimationFrame(draw)}
  const observer=new ResizeObserver(invalidate);observer.observe(canvas);
+ const picker=new T.Raycaster(),inverse=new T.Matrix4();
+ function hit(e){
+  if(!tools||!count)return;
+  const rect=canvas.getBoundingClientRect();
+  picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
+  return pickTool(picker.ray.applyMatrix4(inverse.copy(row.matrixWorld).invert()),tools,!!drawer);
+ }
  canvas.onpointerdown=e=>{
+  if(e.button)return;
   canvas.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,yaw,angle};
  };
+ canvas.onpointerup=e=>{
+  if(drag&&!drag.moved){
+   const item=hit(e);if(item)world.tool(item);
+  }
+  drag=null;
+ };
  canvas.onlostpointercapture=()=>drag=null;
  canvas.onpointermove=e=>{
-  if(!drag)return;
-  const limit=detail?1.12:.45;
+  if(!drag){
+   const item=hit(e);
+   canvas.style.cursor=item?'pointer':'grab';
+   canvas.title=item?world.hint(item):'Повернуть мышью · Приблизить колёсиком';
+   return;
+  }
+  if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
+  drag.moved=true;
+  const limit=detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
-  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,.17,1.54);invalidate();
+  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : .17,1.54);invalidate();
  };
  canvas.onwheel=e=>{
   e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.53,1.48);invalidate();
  };
- return {
-  set(entries,focus,close,reset){
+ function arrange(entries,course,display){
+   venue=course;
+   const desk=display&&entries[0].desk?entries[0]:null;
+   tools=desk?checkDesk(desk.data):null;
+   if(drawer&&!desk?.tray){release(drawer);drawer=null}
+   if(desk?.tray&&!drawer){
+    drawer=tray(models.map(world.profile),desk.profile.id,profile=>car(profile,undefined,true));
+    drawer.position.set(0,125,42);
+    drawer.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.envMap=env.texture});
+    row.add(drawer);
+   }
+   row.position.copy(rowPosition(course,entries.length));
    for(const [lane,root] of seats)if(!entries.some(p=>p.lane===lane)){
     seats.delete(lane);release(root);
    }
    for(const [i,p] of entries.entries()){
     if(!seats.has(p.lane)){
-     const root=new T.Group();scene.add(root);seats.set(p.lane,root);
+     const root=new T.Group();row.add(root);seats.set(p.lane,root);
     }
     const root=seats.get(p.lane);
     root.position.x=(i-(entries.length-1)/2)*980;
-    updateSeat(root,p);
+    updateSeat(root,p,display);
+    root.traverse(o=>{
+     if(o.material?.isMeshStandardMaterial){
+      o.material.envMap=env.texture;o.material.envMapIntensity=.4;
+     }
+    });
    }
+   renderer.shadowMap.needsUpdate=true;
+ }
+ return {
+  invalidate,
+  orbit(x,y,scale,step){
+   const edge=detail?1.12:wide ? .66 : .45;
+   yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
+   angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : .17,1.54);
+   zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
+  },
+  park(entries,course){
+   count=0;arrange(entries,course,false);
+  },
+  set(entries,focus,close,overview,reset,course){
+   arrange(entries,course,true);
    tall=entries.some(p=>(focus===null||p.lane===focus)&&checkDesk(p.data).box===3);
-   detail=close;count=focus===null?entries.length:1;
-   x=seats.get(focus)?.position.x??0;
-   if(reset){zoom=1;angle=detail ? .47 : .59;yaw=detail ? .48 : 0}
+   detail=close;wide=overview;count=focus===null?entries.length:1;
+   x=(seats.get(focus)?.position.x??0)*.001;
+   if(reset){zoom=1;angle=drawer ? 1.16 : detail ? .47 : wide ? .31 : .59;yaw=drawer ? 0 : detail ? .48 : wide ? .21 : 0}
    invalidate();
-  },
-  clear(){
-   for(const root of seats.values())release(root);
-   seats.clear();count=0;renderer.renderLists.dispose();
-  },
-  dispose(){
-   this.clear();observer.disconnect();cancelAnimationFrame(frame);
-   release(scene);env.dispose();renderer.dispose();
   }
  };
 }

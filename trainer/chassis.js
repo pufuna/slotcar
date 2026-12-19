@@ -3,7 +3,7 @@ import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
-import {drives} from './drive.js';
+import {drives,prod32Module,spurRadiusMM} from './drive.js';
 import * as T from 'three';
 import {roomUniforms,specular,modelExposure} from './light.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -148,16 +148,21 @@ function assembly(car,id,setup){
  bearing.position.set(rear.x,rear.y,f?2.45:17.95);
  bearing.scale.x=car.scale.y/car.scale.x;
  const gear=new T.Group();gear.name='driven-gear';bearing.add(gear);
- const rim=f?6.55:6.16;
+ // Scale the pitch circles and shift the complete motor with the mesh.
+ // Production-32 geometry is in shell units before the 3/4 transform.
+ const scaleMM=1000*car.scale.y;
+ const pitch=id==='prod32'?spurRadiusMM(spur)/scaleMM:6.25;
+ const depth=id==='prod32'?prod32Module/scaleMM-.026:.4;
+ const rim=f?6.55:pitch-.09;
  // Turn a recessed web and boss, leaving the axle ends and bearings exposed.
  const teeth=[rod(rim,.52),rod(3.2,1.65)];
  for(const side of [-1,1]){
   teeth.push(new T.TorusGeometry(rim-.52,.55,8,64).translate(0,0,.32*side));
-  for(let i=0;i<6;i++)teeth.push(new T.BoxGeometry(3,.55,.44)
-   .translate(4.21,0,side*.44).rotateZ(tau*i/6));
+  for(let i=0;i<6;i++)teeth.push(new T.BoxGeometry(rim-3.16,.55,.44)
+   .translate((rim+2.26)/2,0,side*.44).rotateZ(tau*i/6));
  }
  if(!f){
-  const blank=tooth(6.25,10.26/spur,.4,1.75);
+  const blank=tooth(pitch,pitch*1.642/spur,depth,1.75);
   for(let i=0;i<spur;i++)teeth.push(blank.clone().rotateZ(tau*i/spur));
  }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
   .translate(5.88,0,-.95).rotateZ(tau*i/spur));
@@ -177,8 +182,8 @@ function assembly(car,id,setup){
  const shaft=new T.Group();shaft.name='motor-assembly';seat.add(shaft);
  const stretch=car.scale.y/car.scale.x;
  seat.scale.set(stretch,1,car.scale.y/car.scale.z);
- const pitchRadius=(f?5.88:6.25)/ratio;
- const centre=6.25+pitchRadius;
+ const pitchRadius=(f?5.88:pitch)/ratio;
+ const centre=pitch+pitchRadius;
  const tilt=f?-Math.PI/2:open?-.16:-.33;
  // Fit between the two rear uprights in the narrower ES-32 chassis.
  const pinionZ=f?-25-rear.x-5.88:id==='es32'?15.4:open?16.5:17.5;
@@ -198,7 +203,7 @@ function assembly(car,id,setup){
  const mbox=(m,x,y,z,l,h,w)=>motor(m,new T.BoxGeometry(l,h,w),x,y,z);
  const cap=(r,z,w,m)=>motor(m,rod(r,w),0,0,z);
  const armature=new T.Group();armature.name='armature';shaft.add(armature);
- const faceWidth=f?2.83:id==='es32'?2.08:2.50;
+ const faceWidth=f?2.83:sealed?1.65:id==='es32'?2.08:2.50;
  const terminalZ=-half-2.32;
  const bl=setup?.drive==='bldc';
  let powerPad;
@@ -335,7 +340,7 @@ function assembly(car,id,setup){
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
  const cogs=[rod(pitchRadius-.17,faceWidth-.03)];
  {
-  const blank=tooth(pitchRadius,.286,.33,faceWidth);
+  const blank=tooth(pitchRadius,id==='prod32'?pitchRadius*1.59/count:.286,id==='prod32'?depth:.33,faceWidth);
   for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
  }
  part(pinion,'pinion',mergeGeometries(cogs),brass);

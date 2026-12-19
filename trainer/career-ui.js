@@ -122,7 +122,7 @@ export function careerMenu(ui){
   root.append(parts);
   if(car.kit.issues.length)root.append(tag('p',car.kit.issues.join(' '),'blocked'));
   const controls=tag('div','','buttons');
-  if(!active)controls.append(action('seasonTune','Гараж',()=>{
+  if(!active)controls.append(action('seasonTune','Рабочее место',()=>{
    ui.workshop(car,venue,key=>lockFor(state,key),setup=>{
     if(setup){state.setups[model]=setup;save()}
     draw();ui.show();

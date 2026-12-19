@@ -12,7 +12,22 @@ export const liveries=[
 ];
 const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',f132:'sun'};
 export function liveryFor(id,choice){
+ if(typeof choice==='string'&&/^s[12]:/.test(choice)){
+  const colour=choice.slice(3);
+  if(liveries.some(p=>p.id===colour)||/^#[a-f0-9]{6}#[a-f0-9]{6}$/.test(colour))
+   return {...liveryFor(id,colour),id:choice,colour,shape:+choice[1]};
+ }
  if(typeof choice==='string'&&/^#[a-f0-9]{6}#[a-f0-9]{6}$/.test(choice))
   return {id:choice,name:'Своя',base:choice.slice(0,7),accent:choice.slice(7)};
  return liveries.find(p=>p.id===choice)??liveries.find(p=>p.id===defaults[id]);
+}
+
+// Cosmetic mould profiles share the class wheelbase and mounting points.
+export function shellNames(id){
+ return id==='f132'?['Формула','Узкий нос','Широкий нос']:
+  id.startsWith('prod')?['Туринг','Фастбэк','Купе']:
+  ['Спайдер','Длинный обтекатель','Широкие крылья'];
+}
+export function finishId(scheme,shape){
+ return shape===1||shape===2?'s'+shape+':'+(scheme.colour??scheme.id):scheme.colour??scheme.id;
 }

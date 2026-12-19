@@ -112,11 +112,14 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  let decor=false;
  const baked=(material,name)=>light(material,name,refresh,course,sx,sz,rubberTexture);
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,side:T.DoubleSide,...opts});
- const groups=new Map();
+ const groups=new Map(),pilotWall=new Map();
  function box(x,y,z,w,h,d,m,rot=0){
+  // The workshop camera can look through the wall behind the drivers.
+  // Keep the windows and furniture on that side in their own batch.
+  const batch=decor&&z>=4?pilotWall:groups;
   if(decor){x*=sx;z*=sz;w*=sx;d*=sz}
-  if(!groups.has(m))groups.set(m,[]);
-  groups.get(m).push(new T.BoxGeometry(w,h,d).rotateY(rot).translate(x,y,z));
+  if(!batch.has(m))batch.set(m,[]);
+  batch.get(m).push(new T.BoxGeometry(w,h,d).rotateY(rot).translate(x,y,z));
  }
  const rail=mat(course.rail),metal=mat(0x6a737c,{metalness:.4}),ivory=mat(0xe7e6e2),blue=mat(course.wall),black=mat(0x171b20);
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
@@ -391,8 +394,8 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
       pos.setXYZ(k,(x+dir*(.84-width*u))*sx,2.56*t-.06,(4.36+.055*fold+.055*t)*sz);
      }
      cloth.computeVertexNormals();
-     if(!groups.has(drape))groups.set(drape,[]);
-     groups.get(drape).push(cloth);
+     if(!pilotWall.has(drape))pilotWall.set(drape,[]);
+     pilotWall.get(drape).push(cloth);
      if(dir===1){
       box(x+1.06,1.0,4.53,.39,3.54,.22,linen);
       for(let m=-1;m<=1;m++)box(x+1.06+m*.114,1.0,4.4,.094,3.52,.04,ivory);
@@ -492,6 +495,10 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
   box(j*2.4+.3,2.752,k*1.8+.3,.617,.056,.617,grid);
   box(j*2.4+.3,2.72,k*1.8+.3,.566,.02,.566,lamp);
   for(let i=-2;i<=2;i++)box(j*2.4+.3+i*.1,2.706,k*1.8+.3,.012,.012,.58,grid);
+ }
+ for(const [material,geos] of pilotWall){
+  const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
+  obj.layers.set(3);obj.receiveShadow=true;scene.add(obj);
  }
  for(const [material,geos] of groups){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);

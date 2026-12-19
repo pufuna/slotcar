@@ -42,6 +42,11 @@ function initial(root){
  }
  if(root===$('modal'))return root.querySelector('section:not([hidden]) [aria-pressed=true]')||items(root).find(el=>el.id!=='close');
  if(root===$('room'))return available($('backRace'))?$('backRace'):items(root)[0];
+ if(!$('desk').hidden){
+  if(!$('caseBar').hidden)return $('rackList').querySelector('[aria-pressed=true]');
+  if(!$('bodyBar').hidden)return $('shellShape');
+  return $('practice');
+ }
  if(!$('garage').hidden)return $('garage').querySelector('[aria-pressed=true]');
  return $('run');
 }
@@ -141,7 +146,8 @@ export function padUI(ui){
   if(!ready)return;
   const menu=dialog(),inspecting=ui.inspect();
   if(!menu){
-   if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
+   if(ui.desk.active&&(x||y||zoom)){hints(true);ui.desk.orbit(x,y,zoom,Math.min(delta,.06))}
+   else if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
    else if(!inspecting&&y)ui.zoom(-y,delta);
   }
   if(!action)return;
@@ -162,6 +168,14 @@ export function padUI(ui){
    }
    if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
   }else{
+   if(ui.desk.active){
+    if(action==='back'){ui.desk.back();mark(initial(document));return}
+    if(action==='start'){activate($('practice'));return}
+    if(action==='camera'){ui.desk.camera();return}
+    if(action==='inspect'){activate($('openCase'));return}
+    if(action==='chassis'){activate($('shell'));return}
+    if(action==='rear'){activate($('deskInspect'));return}
+   }
    if(action==='start'||(action==='back'&&ui.running())){
     ui.pause();mark(ui.running()?null:$('run'));return;
    }

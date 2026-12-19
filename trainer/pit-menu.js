@@ -10,7 +10,8 @@ const groups=[
 function button(text,action){
  const el=document.createElement('button');el.textContent=text;el.onclick=action;return el;
 }
-export function pitMenu(){
+export function pitMenu(world){
+ let venue,wide=false,racing=false;
  let scene,members=[],own,focus=null,close=false,onchange,variant=+localStorage.getItem('pit-variant')||0;
  if(!Number.isInteger(variant)||!presets[variant])variant=0;
  const view=$('pitView'),box=$('pitFields');
@@ -41,52 +42,77 @@ export function pitMenu(){
   $('pitStyles').append(b);
  });
  $('pitReset').onclick=()=>change([...presets[variant]]);
- function choose(lane,detail=false){focus=lane;close=detail;update(true)}
+ function choose(lane,detail=false,hall=false){if(!members.length)return;focus=lane;close=detail;wide=hall;update(true)}
+ $('pitHall').onclick=()=>choose(null,false,true);
  $('pitHome').onclick=()=>choose(own);
  $('pitAll').onclick=()=>choose(null);
  $('pitCloseup').onclick=()=>choose(focus??own,!close);
- $('pitCanvas').ondblclick=()=>$('pitCloseup').click();
+ $('pitCanvas').ondblclick=()=>{if(!members[0]?.desk)$('pitCloseup').click()};
  function update(reset){
   const me=members.find(m=>m.lane===own);
   const showing=members.find(m=>m.lane===focus);
   const other=showing&&focus!==own;
-  $('pitControls').hidden=!!other;
+  $('pitControls').hidden=!!other||!!me.desk;
   $('pitReadOnly').hidden=!other;
   $('pitAll').hidden=members.length===1;
   $('pitHome').textContent=other?'К себе':'Моё место';
   active($('pitHome'),focus===own&&!close);active($('pitCloseup'),close);
-  active($('pitAll'),focus===null);
+  active($('pitAll'),focus===null&&!wide);active($('pitHall'),wide);
   $('pitSeats').replaceChildren();
   if(members.length>1)for(const m of members){
    const b=button(m.number+' · '+m.name+(m===me?' · ты':''),()=>choose(m.lane));
    b.style.setProperty('--swatch',m.color);
    active(b,focus===m.lane);$('pitSeats').append(b);
   }
-  $('pitCaption').textContent=(showing??me).profile.name+'   /   '+(showing??me).name;
+  $('pitCaption').textContent=venue.city+' · '+venue.name+'   /   '+(showing??me).profile.name+'   /   '+(showing??me).name;
   [...$('pitStyles').children].forEach((b,i)=>active(b,i===variant));
   selects.forEach((el,i)=>el.lastChild.value=me.data[i]);
   selects[10].lastChild.disabled=me.data[9]===5;
   selects[6].lastChild.disabled=me.data[5]===3;
-  scene??=pitScene($('pitCanvas'));
-  scene.set(members,focus,close,reset);
+  scene??=pitScene($('pitCanvas'),world);
+  scene.set(members,focus,close,wide,reset,venue);
  }
- function hide(){
-  members=[];scene?.clear();onchange=null;
-  $('pitDock').hidden=true;$('pitSolo').append(view);
+ function park(){
+  if(!racing&&!members.length){
+   scene??=pitScene($('pitCanvas'),world);
+   scene.park([world.entry()],world.course());
+  }
  }
- $('modal').addEventListener('close',()=>{if(!$('modal').open&&view.parentNode===$('pitSolo'))hide()});
+ function hide(start=false){
+  if(!members.length&&!racing)return;
+  racing=start;
+  if(start)scene.park(members,venue);
+  members=[];onchange=null;
+  world.end();park();
+  $('pitDock').hidden=true;$('deskStage').append(view);
+ }
  return {
-  hide,
-  show(list,lane,notify){
-   const entering=!members.length||own!==lane;
+  hide,park,
+  orbit:(...args)=>scene?.orbit(...args),
+  atTable(entry,style,reset=false){
+   const dest=$(style?'stationPage':'deskStage');
+   const entering=view.parentNode!==dest;
+   if(entering)dest.append(view);
+   venue=world.course();members=[entry];own=entry.lane;onchange=null;
+   if(entering||reset||focus!==null&&focus!==own){
+    focus=own;wide=false;close=!!entry.preview;
+   }
+   $('pitTitle').textContent='Рабочее место';
+   update(entering||reset);
+  },
+  invalidate:()=>scene?.invalidate(),
+  get active(){return members.length>0},
+  show(list,lane,notify,track=world.course()){
+   venue=track;
+   const entering=!members.length||own!==lane||view.parentNode!==$('pitDock');
    own=lane;members=list;onchange=notify;
-   const dest=$(notify?'pitDock':'pitSolo');
+   const dest=$('pitDock');
    if(view.parentNode!==dest)dest.append(view);
    dest.hidden=false;
-   $('pitTune').hidden=!!notify;
-   $('pitTitle').textContent=notify?'Общий гараж':'Мой гараж';
-   if(entering||!members.some(m=>m.lane===focus)){
-    focus=notify?null:own;close=false;
+
+   $('pitTitle').textContent='Рабочие места';
+   if(entering||focus!==null&&!members.some(m=>m.lane===focus)){
+    wide=true;focus=null;close=false;
    }
    update(entering);
   }

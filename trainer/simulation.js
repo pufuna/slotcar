@@ -1,3 +1,4 @@
+import {newMechanics,runGear,contactResistance,meshEfficiency,binding} from './mechanics.js';
 import {intact} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
@@ -19,6 +20,7 @@ export class Session{
   this.course=course;
   this.track=lane(index,course);
   this.contact=new TyreContact(this.track,car,surface);
+  this.mechanics=newMechanics();
   this.tyres=new TyreSet(car.id,car.setup);
   // Integrate rotation at the instantaneous radius. Recomputing it from
   // total distance would make every earlier lap spin faster as tyres wear.
@@ -45,7 +47,8 @@ export class Session{
   this.wheelTravel=this.spin=0;
   this.wheelSpeed=this.v;
  }
- roll(distance){
+ roll(distance,current=0){
+  runGear(this.mechanics,this.car,this.tyres,distance,current,this.motorTemp,this.damage.axle);
   this.wheelTravel+=distance;
   this.driveTravel+=distance*this.tyres.ratio;
  }
@@ -101,10 +104,12 @@ export class Session{
    const t=(throttle-topEnd.from)/(1-topEnd.from);
    pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
   }
-  const winding=1/(1+.0039*.65*(this.motorTemp-ambient));
+  const mech=this.mechanics;
+  const winding=1/(1+.0039*.65*(this.motorTemp-ambient)+contactResistance(mech));
   const electric=(throttle>0?pull*ratio/(1+.085*choke):-this.v*brake*braking*ratio**2)*winding;
-  this.thermal(electric/(power*ratio));
-  const demand=electric-(throttle>0?0:this.v*.35);
+  const current=electric/(power*ratio);
+  this.thermal(current);
+  const demand=electric*meshEfficiency(mech)-(throttle>0?0:this.v*.35);
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
@@ -128,9 +133,9 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-drag-axle*(.8+.28*this.v)-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-.027*this.v*this.v-.6-drag-binding(mech,this.v)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
-  this.roll((this.wheelSpeed+previousWheel)*.5*dt);
+  this.roll((this.wheelSpeed+previousWheel)*.5*dt,current);
   const longitudinal=drive/available;
   // Combined lateral load below already accounts for drive force. Only
   // the static balance corrects steady support, avoiding double counting.

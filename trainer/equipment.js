@@ -49,6 +49,7 @@ export function equipment(id,s,base){
  const torque=brushless?Math.min(1.31,1.09/Math.sqrt(rpm)):factor;
  const issues=[];
  if(s.clearance<.8)issues.push('Клиренс перед серией от 0,8 мм (§ 4.2.12).');
+ if(id==='prod32'&&s.pinion<8)issues.push('Production-32 допускает трибку с 8 зубьями и более (§ 4.3.9).');
  if(id==='prod32'&&brushless)issues.push('Для Production-32 нужен JK Hawk (§ 4.3.6).');
  if(id==='prod24'&&brushless&&s.unit!=='ru9')issues.push('Вариант Б требует 9 витков и 12 магнитов (§ 4.4.6.2).');
  return {frame,grams:grams+(brushless?-3:0),stability,brushless,kv,poles,segments,

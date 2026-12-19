@@ -124,7 +124,7 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
     c.fillStyle='rgba(0,0,0,'+(.065+.064*Math.sin(x*.071))+')';c.fillRect(x,0,2,576);
    }
   });
-  plane('flag',mat(0xffffff,{map:flag}),-5.31,1.63,4.268,.8,1.54,2,true);
+  plane('flag',mat(0xffffff,{map:flag}),-5.31,1.63,4.268,.8,1.54,2,true).layers.set(3);
  }
  // Contact shadows at the skirting, cable trunking, outlets and duct grilles.
  box(0,-.696,-4.61,15.4,.11,.08,dark);

@@ -1,4 +1,5 @@
 import {parts,worst} from './damage.js';
+import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
@@ -6,7 +7,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  const {id,tyres,setup}=game.car;
  const fields=$('tuneFields'),controls={};
  fields.replaceChildren();
- $('tuneTitle').textContent=(locked?'Карьера · ':temporary?'На этот заезд · ':'Гараж · ')+game.car.name;
+ $('tuneTitle').textContent=(locked?'Карьера · ':temporary?'На этот заезд · ':'Рабочее место · ')+game.car.name;
  const service=$('tuneService');
  function repairs(){
   service.replaceChildren();
@@ -45,6 +46,11 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
   $('kitDescription').textContent=active===1?'Мягкие шины быстрее изнашиваются. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
    kit.frame+' · '+kit.name+'. '+desc;
+  if(id==='prod32'&&active===0){
+   const {gearGap}=new TyreSet(id,s);
+   $('kitDescription').textContent+=' Модуль 0,4 мм. Зазор под шестернёй '+fmt(gearGap,2)+' мм.'+
+    (gearGap<s.clearance?' При износе шин шестерня коснётся трассы раньше шасси.':'');
+  }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
   $('kitRule').classList.toggle('warn',!!kit.issues.length);
   if(active===2)compare(defaults,profile,game.course);

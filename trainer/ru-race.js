@@ -1,3 +1,4 @@
+import {applicable,operations} from './mechanics.js';
 // Adapted from rules.slotracing.ru §§ 2.4, 2.5. Time is compared at the
 // resolution of the scoring system. Group order never awards a podium.
 export function compareRU(a,b,qual){
@@ -32,10 +33,21 @@ export function splitRU(series,order){
 export function ruTable(rows){
  return rows.flat().sort((a,b)=>compareRU(a,b,false));
 }
-export function requestPit(heat,s){
- if(!heat.series.config.russian||heat.results||heat.trial||heat.tick<0||s.out||
-  heat.limit-heat.tick<heat.pitTicks||s.servicing)return false;
- s.servicing=true;s.pitTime=s.clock+heat.pitDuration;
+// The menu books work. The clock only advances after the restart.
+// Legacy club crash repairs are booked separately at a lane change.
+export function pitSeconds(heat,job){
+ return job==='repair'?heat.pitDuration:operations[job]?.seconds;
+}
+export function canPit(heat,s,job='repair'){
+ if(heat.results||heat.trial||heat.tick<0||s.out||s.servicing||s.clock+1e-8<s.pitTime)return false;
+ if(job==='repair'){
+  if(!heat.series.config.russian)return false;
+ }else if(!applicable(s.car,job)||!s.mechanics[operations[job].keys[0]])return false;
+ return heat.limit-heat.tick>=Math.round(pitSeconds(heat,job)*heat.pitTicks/heat.pitDuration);
+}
+export function requestPit(heat,s,job='repair'){
+ if(!canPit(heat,s,job))return false;
+ s.servicing=job;s.pitTime=s.clock+pitSeconds(heat,job);
  s.v=s.wheelSpeed=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
  return true;
 }

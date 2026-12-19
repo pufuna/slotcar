@@ -10,7 +10,7 @@ import {dt} from './simulation.js';
 import {online} from './online.js';
 import {connection} from './link.js';
 import {nickname,roster,validHeat,nextLane,standings} from './heat.js';
-import {laneColor,laneNumber} from './track.js';
+import {laneColor,laneNumber,circuit} from './track.js';
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id).hidden=!on;
 const say=msg=>$('roomNotice').textContent=msg;
@@ -60,7 +60,7 @@ export function friends(ui){
   }),local,data=>{
    desks.set(local,data);
    send({t:'desk',lane:local,data});
-  });
+  },circuit(config.course));
  }
  function list(){
   const table=$('standings');table.replaceChildren();
@@ -78,7 +78,7 @@ export function friends(ui){
    b.textContent=heat?(car.finish!=null?car.finish.toFixed(3).replace('.',',')+' с':car.laps.length+' кр.')+'　·　Сходы '+car.offs+'　·　Контакты '+car.impacts:'В комнате';
    if(!heat&&config.format&&config.format!=='stock'){
     const packed=entries.get(car.index);
-    b.textContent=packed?'Готов':'В гараже';
+    b.textContent=packed?'Готов':'У стола';
     if(packed){
      const {profile}=readCar(config,packed);
      const small=document.createElement('small');small.textContent=details(profile);
@@ -120,7 +120,7 @@ export function friends(ui){
   const cars=checkedGrid(opts);
   if(!host&&!sameGrid(config,opts))throw Error('changed grid');
   if(opts.format!=='stock'&&!garage.matches(opts.cars[opts.lanes.indexOf(lane)]))throw Error('entry');
-  ui.pits.hide();garage.reset();config=opts;local=lane;members=opts.lanes;
+  ui.pits.hide(true);garage.reset();config=opts;local=lane;members=opts.lanes;
   heat=ui.setup(opts,lane,cars);queue=new HeatQueue(heat,opts.laps);
   for(const el of [...$('requests').children])el.reject();
   $('roomTitle').textContent=opts.laps?'Гонка · '+opts.laps+' кругов':'Общая тренировка';

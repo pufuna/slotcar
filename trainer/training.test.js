@@ -720,7 +720,7 @@ test('Anglewinder gears mesh at the opposite upright, Formula remains inline',()
    }else{
     assert.ok(gear.z<0&&pinion.z<motor.z&&motor.z<0,id);
     assert.ok(Math.abs(gear.z-pinion.z)<1e-8&&Math.abs(gear.y-pinion.y)<1e-8);
-    const pitch=6.25*(1+1/drives[id].ratio)*car.scale.y;
+    const pitch=id==='prod32'?.0002*(drives[id].spur+drives[id].pinion):6.25*(1+1/drives[id].ratio)*car.scale.y;
     assert.ok(Math.abs(pinion.x-gear.x-pitch)<1e-8);
    }
   }
@@ -1710,7 +1710,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-24-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-25-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1730,7 +1730,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-24',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-25',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2408,7 +2408,7 @@ test('Eight different builds simulate identical wear, heat, motion and damage on
     q.drain();
    }
    assert.equal(q.tick,2160);
-   return q.cars.map(s=>[s.s,s.v,s.offs,s.impacts,s.damage,s.tyres.seconds,s.motorTemp,s.laps]);
+   return q.cars.map(s=>[s.s,s.v,s.offs,s.impacts,s.damage,s.tyres.seconds,s.motorTemp,s.mechanics,s.laps]);
   };
   const received=checkedGrid(JSON.parse(bytes)).map(c=>c.profile);
   assert.deepEqual(simulate(profiles,24),simulate(received,4));
@@ -2704,4 +2704,239 @@ test('Bench cosmetics cannot override heat parameters or a technical inspection'
  const a={...twoPilots,desks:[presets[0],presets[1]]};
  assert.ok(sameGrid(a,{...a,desks:[presets[3],presets[2]]}));
  assert.ok(!sameGrid(a,{...a,model:'fake'}));
+});
+
+test('Production-32 meshes keep 0.4 mm module, tyre gap and rule 4.3.9 for all pairs',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const pinion of [7,8,9])for(const spur of [30,31,32,33,34]){
+   const p=tunedProfile('prod32','black',{pinion,spur});
+   const label=pinion+'/'+spur;
+   assert.equal(p.kit.issues.length,pinion<8?1:0);
+   const opts={model:'prod32',format:'ru',limit:'any'};
+   const packed=packCar(p,'mint');
+   if(pinion<8)assert.throws(()=>readCar(opts,packed));
+   else assert.deepEqual(readCar(opts,packed).profile.setup,p.setup);
+   assert.deepEqual(readCar({...opts,format:'club'},packed).profile.setup,p.setup);
+   const car=buildModel(p.id,'mint',false,'black',false,p.setup);
+   const get=n=>car.getObjectByName(n);
+   const tyres=get('tyres').geometry.attributes.position;
+   let inner=Infinity;
+   for(let j=0;j<tyres.count;j++)inner=Math.min(inner,Math.abs(tyres.getZ(j))*car.scale.z);
+   const drive=get('drive-pinion'),gear=get('driven-gear');
+   const gap=gear.getWorldPosition(new Vector3()).distanceTo(drive.getWorldPosition(new Vector3()));
+   assert.ok(Math.abs(gap-(pinion+spur)*.0002)<1e-8,label);
+   const state=new Session(3,p).tyres;
+   let lowest=Infinity;
+   for(let j=0;j<80;j++){
+    car.setWheelTravel(Math.PI*state.diameter*.001*j/80);
+    car.updateMatrixWorld(true);
+    const edge=new Box3().setFromObject(drive,true).min.z;
+    assert.ok(inner+edge>.00005,label+' clearance '+(inner+edge));
+    lowest=Math.min(lowest,new Box3().setFromObject(gear,true).min.y);
+   }
+   assert.ok(Math.abs(1000*lowest-state.gearGap)<.04,label);
+   state.advance(3600);
+   assert.equal(state.rub>0,spur===33||spur===34);
+  }
+ }finally{delete globalThis.document}
+});
+
+import {applicable,newMechanics,operations,overhaul,runGear,maintenanceDue} from './mechanics.js';
+import {canPit} from './ru-race.js';
+
+test('Shaft and axle turns integrate wheel travel at the current diameter, not elapsed time',()=>{
+ for(const {id} of classes)for(const drive of ['dc','bldc']){
+  const car=tunedProfile(id,'black',{drive,pinion:drives[id].pinion+1});
+  const s=new Session(3,car);
+  for(let n=0;n<240;n++)s.tick(0);
+  assert.deepEqual(s.mechanics,newMechanics());
+  s.roll(s.tyres.diameter*Math.PI/1000,.4);
+  s.tyres.advance(1386);
+  s.roll(s.tyres.diameter*Math.PI/100,.4);
+  const m=s.mechanics;
+  assert.ok(Math.abs(m.axleTurns-11)<1e-10);
+  assert.ok(Math.abs(m.motorTurns-11*car.ratio)<1e-10);
+  assert.equal(!!m.carbon,drive==='dc');
+  assert.equal(!!m.collector,drive==='dc');
+  assert.ok(m.bearing&&m.dry&&m.gear&&m.support);
+  const old={...m};s.replaceTyres();assert.deepEqual(s.mechanics,old);
+  // Deliberately use a slick lane so even the soft-start ESC breaks traction.
+  s.contact.sample=()=>.32;
+  for(let j=0;j<20;j++)s.tick(1);
+  assert.ok(s.wheelTravel>s.rollTravel,id+' '+drive);
+  assert.ok(Math.abs(m.motorTurns-s.driveTravel*drives[id].hzPerMetre*car.ratio/drives[id].ratio)<1e-8);
+ }
+});
+
+test('Hot loaded motors, bent axles and dry oil films accelerate different kinds of wear',()=>{
+ const s=new Session(4,tunedProfile('prod32'));
+ const run=(amps,temp,bent,dry=0)=>{
+  const m=newMechanics({dry});
+  runGear(m,s.car,s.tyres,50,amps,temp,bent);
+  return m;
+ };
+ const cold=run(.1,22,0),load=run(.6,22,0),hot=run(.6,70,0),bent=run(.1,22,.7);
+ assert.ok(load.gear>cold.gear&&hot.carbon>load.carbon&&hot.collector>load.collector&&hot.bearing>load.bearing);
+ assert.ok(run(.1,22,0,.8).support>cold.support);
+ assert.ok(bent.support>cold.support&&bent.gear>cold.gear);
+ const m=run(.1,22,0,1);const support=m.support;
+ assert.equal(maintenanceDue(m,s.car),'oil');
+ overhaul(m,s.car,'oil');
+ assert.equal(m.dry,0);assert.equal(m.support,support);
+ assert.equal(maintenanceDue(m,s.car),undefined);
+ assert.ok(!overhaul(m,s.car,'bad'));
+ assert.deepEqual(newMechanics({gear:NaN,bearing:-1,unknown:1}),newMechanics());
+});
+
+test('Service restores acceleration or coast independently. A worn commutator weakens dynamic braking',()=>{
+ const profile=tunedProfile('es24');
+ function run(saved,v,gas,brake,job){
+  const s=new Session(3,profile);
+  Object.assign(s.mechanics,saved);
+  if(job)overhaul(s.mechanics,s.car,job);
+  s.s=0;s.track={...s.track,length:1e4,pose:()=>({k:0,slope:0})};
+  s.v=s.wheelSpeed=v;
+  for(let i=0;i<50;i++)s.tick(gas,brake);
+  return s.v;
+ }
+ for(const [part,job] of [['carbon','brushes'],['collector','collector'],['gear','mesh']]){
+  const m={[part]:.9};
+  assert.ok(run(m,10,.88,.55)<run(m,10,.88,.55,job));
+  assert.ok(run(m,8,0,.6)>run(m,8,0,.6,job));
+ }
+ for(const [part,job] of [['bearing','bearings'],['support','supports'],['dry','oil']]){
+  const m={[part]:.9};
+  assert.ok(run(m,8,0,0)<run(m,8,0,0,job));
+ }
+});
+
+test('All service jobs cost race time, never substitute tyres, and survive a saved lane change',()=>{
+ for(const drive of ['dc','bldc']){
+  const {series}=ruFixture('prod24');
+  const profile=tunedProfile('prod24','black',{drive});
+  const next=()=>new TimedHeat(series,circuit(),profile,[freshLanes(),freshLanes()],cleanRun);
+  const heat=next(),s=heat.player;
+  s.tyres.advance(1400);s.damage.axle=.2;s.motorTemp=56;
+  s.mechanics=newMechanics({motorTurns:3e5,axleTurns:2e4});
+  for(const [job,op] of Object.entries(operations)){
+   if(applicable(profile,job))s.mechanics[op.keys[0]]=.53;
+  }
+  assert.ok(!requestPit(heat,s,'oil'));
+  heat.tick=0;
+  let billed=0;
+  for(const [job,op] of Object.entries(operations)){
+   if(op.dc&&drive==='bldc'){assert.ok(!requestPit(heat,s,job));continue}
+   const before={...s.mechanics};
+   assert.ok(requestPit(heat,s,job));
+   assert.ok(!requestPit(heat,s,'repair'));
+   for(let j=1;j<op.seconds/dt;j++)heat.step(1,.55,0);
+   assert.deepEqual(s.mechanics,before);
+   heat.step(1,.55,0);billed+=op.seconds;
+   for(const k of op.keys)before[k]=0;
+   assert.deepEqual(s.mechanics,before);
+   assert.equal(s.serviced,billed);assert.equal(s.v,0);assert.equal(s.tyres.seconds,1400);
+   assert.equal(s.damage.axle,.2);assert.ok(s.motorTemp<56);
+  }
+  assert.ok(Math.abs(s.clock-billed)<1e-8);
+  s.roll(20,.56);
+  heat.complete();
+  const saved=JSON.parse(JSON.stringify(series));
+  const resumed=new TimedHeat(saved,circuit(),profile,[freshLanes(),freshLanes()],cleanRun);
+  assert.deepEqual(resumed.player.mechanics,s.mechanics);
+  assert.equal(saved.pilots[0].history.at(-1).pit,billed);
+  assert.match(protocol(saved),/Смазать опоры/);
+  const prev=saved.pilots[0].history.at(-1).mechanics.dry;
+  resumed.player.roll(60);assert.equal(saved.pilots[0].history.at(-1).mechanics.dry,prev);
+  assert.ok(!canPit(heat,s,'oil'));
+ }
+});
+
+test('Ineligible work, deslots and short intervals never start repairs. AI uses the same service clock',()=>{
+ const {series,next}=ruFixture('prod32'),heat=next(),s=heat.player;
+ const trial=new TimedHeat(series,circuit(),s.car,[freshLanes(),freshLanes()],cleanRun,true);
+ trial.tick=0;trial.player.roll(50,.2);
+ assert.ok(!requestPit(trial,trial.player,'oil'));
+ trial.complete();assert.deepEqual(next().player.mechanics,trial.player.mechanics);
+ s.mechanics.dry=.94;
+ heat.tick=heat.limit-479;assert.ok(!canPit(heat,s,'oil'));
+ heat.tick=heat.limit-480;assert.ok(canPit(heat,s,'oil'));
+ heat.tick=0;s.out=1;
+ assert.ok(!requestPit(heat,s,'oil'));s.out=0;
+ const bot=heat.sessions[1];bot.mechanics.dry=.93;
+ for(let j=0;j<480;j++)heat.step(0,.55,0);
+ assert.equal(bot.mechanics.dry,0);assert.equal(bot.serviced,2);assert.deepEqual(bot.jobs,['oil']);
+ assert.equal(s.mechanics.dry,.94);
+});
+
+import {rowPosition} from './pit-scene.js';
+import {bench as workbench} from './pit-bench.js';
+import {slots,offset,pickTool} from './drawer.js';
+import {Ray} from 'three';
+import {finishId,shellNames} from './paint.js';
+test('All four benches reach the hall floor with an aisle for one to eight drivers, including custom tracks',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const boxes=presets.map(data=>new Box3().setFromObject(workbench(checkDesk(data),'Пилот',1,'red'),true));
+  function check(c){
+   const sx=c.id==='ufa'?1:(c.halfWidth+1.85)/7.7,sz=c.id==='ufa'?1:(c.halfDepth+2.25)/4.7;
+   for(let n=1;n<=8;n++){
+    const p=rowPosition(c,n);
+    for(const box of boxes){
+     assert.ok(Math.abs(p.y+box.min.y/1000+.76)<.001);
+     assert.ok(p.z+box.min.z/1000>c.station+.6);
+     assert.ok(p.z+box.max.z/1000<4.68*sz,c.id+' end wall');
+     assert.ok(Math.abs(p.x)+(n-1)*.49+box.max.x/1000<=6.18*sx,c.id+' side wall');
+    }
+   }
+  }
+  for(const v of venues)check(circuit(v.id));
+  for(let i=0;i<templates.length;i++){
+   const v=saveTrack(template(i),layoutStorage());
+   try{check(circuit(v.id))}finally{forgetLayout(v.id)}
+  }
+ }finally{delete globalThis.document}
+});
+test('Oblique picks use the correct foam well, selected tools and hidden equipment',()=>{
+ for(const data of presets){
+  const desk=checkDesk(data);
+  for(const pos of [[0,940,400],[-130,655,520],[240,850,440]]){
+   const ray=(...p)=>new Ray(new Vector3(...pos),new Vector3(...p).sub(new Vector3(...pos)).normalize());
+   for(const [i,id] of slots.entries())assert.equal(pickTool(ray(offset(i),138,42),desk,true),id);
+   assert.equal(pickTool(ray(0,170,-221),desk,false),'case');
+   assert.equal(pickTool(ray(0,24,112),desk,false),'body');
+   assert.equal(pickTool(ray(540,33,213),desk,false),undefined);
+   assert.equal(pickTool(ray(327,42,153),desk,false),desk.iron===3?undefined:'repair');
+   assert.equal(pickTool(ray(-248,35,-48),desk,false),desk.rack===3?undefined:'tyres');
+  }
+ }
+});
+test('Each cosmetic mould keeps class dimensions, shares paint with guests and preserves drive geometry',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of slots){
+   const model=tunedProfile(id),opts={model:id,format:'club',limit:'any'};
+   const base=liveryFor(id,'#ee4422#771133');
+   const shapes=new Set();
+   let frame;
+   for(const i of shellNames(id).keys()){
+    const paint=finishId(base,i);
+    assert.equal(readCar(opts,packCar(model,paint)).paint,paint);
+    const group=buildModel(id,paint,false,model.tyres,true,model.setup);
+    const shell=group.getObjectByName(id+'-lexan');
+    assert.ok(shell,id);
+    const array=shell.geometry.attributes.position.array;
+    assert.ok(array.every(Number.isFinite));
+    shapes.add(array.reduce((a,v,j)=>a+v*(j%19),0));
+    const box=new Box3().setFromObject(group.getObjectByName('chassis'),true);
+    if(frame)assert.deepEqual(box,frame);
+    frame=box;
+   }
+   assert.equal(shapes.size,3,id);
+   for(const invalid of ['s3:mint','s1:s1:mint','s2:bad','s0:mint'])assert.throws(()=>readCar(opts,packCar(model,invalid)));
+  }
+ }finally{delete globalThis.document}
 });

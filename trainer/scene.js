@@ -1,3 +1,6 @@
+import {workplace} from './desk-home.js';
+import {serviceMenu} from './service-ui.js';
+import {maintenanceDue,operations} from './mechanics.js';
 import {localDesk} from './pit-parts.js';
 import {pitMenu} from './pit-menu.js';
 import {trackBuilder} from './builder.js';
@@ -20,7 +23,7 @@ import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
 import {profiles,qualityFor,pixelScale,configureScene} from './graphics.js';
-import {detailLevel,focusDistance,modelExposure} from './light.js';
+import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
 import {follow,mobileView} from './sight.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
@@ -50,6 +53,7 @@ function createRenderer(){
   throw error;
  }
 }
+camera.layers.enable(3);
 const renderer=createRenderer();
 const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
@@ -63,17 +67,16 @@ const rubber=new RubberMap();
 function buildHall(){
  rubber.select(course.id);
  const group=new T.Group();
- hall(group,()=>{snap=true;probe.release()},course,rubber.texture);
+ hall(group,()=>{snap=true;probe.release();pits.invalidate()},course,rubber.texture);
  group.traverse(o=>{if(o.isLight)o.layers.enable(2)});
  configureScene(group,quality,renderer);
  scene.add(group);
  return group;
 }
 let room=buildHall();
-function selectCourse(id){
- if(course.id===id)return;
+function disposeHall(group){
  const materials=new Set();
- room.traverse(obj=>{
+ group.traverse(obj=>{
   obj.geometry?.dispose();
   obj.shadow?.dispose();
   if(obj.material)materials.add(obj.material);
@@ -83,7 +86,11 @@ function selectCourse(id){
   mat.userData.lightMapTexture?.dispose();
   mat.dispose();
  }
- scene.remove(room);
+ scene.remove(group);
+}
+function selectCourse(id){
+ if(course.id===id)return;
+ disposeHall(room);
  const selected=laneNumber(game.index,course.id);
  course=circuit(id);if(!course.guest)localStorage.course=id;
  room=buildHall();
@@ -129,7 +136,7 @@ function mount(profile,paint){
  for(const b of $('tyreChoice').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.tyres===model.tyres);
  $('paintName').textContent=scheme.name;
  $('basePaint').value=scheme.base;$('trimPaint').value=scheme.accent;
- for(const button of $('paints').children)button.setAttribute('aria-pressed',button.dataset.paint===scheme.id);
+ for(const button of $('paints').children)button.setAttribute('aria-pressed',button.dataset.paint===(scheme.colour??scheme.id));
 }
 for(const profile of classes){
  const button=document.createElement('button');
@@ -188,27 +195,28 @@ rearView.onclick=()=>{
 };
 $('garage').append(chassis,gears,brush,slot,rearView);
 for(const id of ['basePaint','trimPaint'])$(id).onchange=()=>{
- if(!inspect||multiplayer.active)return;
- localStorage.setItem('paint-'+model.id,$('basePaint').value+$('trimPaint').value);
- mount(model);snap=true;
+ if(!(inspect||desk.active)||multiplayer.active)return;
+ desk.colour($('basePaint').value+$('trimPaint').value);
 };
 for(const scheme of liveries){
  const b=document.createElement('button');
  b.dataset.paint=scheme.id;
  b.title=scheme.name;b.setAttribute('aria-label',scheme.name);
  b.style.setProperty('--base',scheme.base);b.style.setProperty('--accent',scheme.accent);
- b.onclick=()=>{
-  if(scheme.id===car.userData.livery)return;
-  localStorage.setItem('paint-'+model.id,scheme.id);
-  mount(model);snap=true;
- };
+ b.onclick=()=>desk.colour(scheme.id);
  $('paints').appendChild(b);
 }
 for(const b of $('tyreChoice').querySelectorAll('button')){
  b.onclick=()=>{
   if(model.id!=='prod32'||model.tyres===b.dataset.tyres||multiplayer.active)return;
+  if(game.out||botRace||running)return;
   localStorage.prod32Tyres=b.dataset.tyres;
-  mount(preferredProfile(model.id));reset();
+  mount(preferredProfile(model.id));
+  // Retain the clock and the mechanical state while changing rubber.
+  // A lap across two compounds is timed, but never a compound record.
+  game.car=game.contact.car=model;game.replaceTyres();
+  mixedLap=game.started;loadRecords();snap=true;desk.refresh();
+  if($('modal').open&&!$('tyrePanel').hidden)tyrePanel();
  };
 }
 let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
@@ -219,6 +227,7 @@ const views=['pilot','all','chase','hood'];
 let viewMode=views.includes(localStorage.view)?localStorage.view:'pilot';
 const mobile=()=>viewMode==='hood'||viewMode==='chase';
 function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
+let desk,returnToDesk=false;
 let game,running=false,paused=false,record=0,key=false,mouse=false;
 let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
 const startOnGas=triggerStart();
@@ -264,7 +273,7 @@ screen.addEventListener('webglcontextlost',()=>{
  $('message').textContent='Восстанавливаем изображение…';$('message').hidden=false;
 });
 screen.addEventListener('webglcontextrestored',()=>{
- graphicsLost=false;
+ graphicsLost=false;pits.invalidate();
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  applyQuality();
@@ -314,7 +323,7 @@ $('graphicsDone').onclick=()=>$('modal').close();
 $('fpsToggle').checked=localStorage.showFPS==='true';
 $('fpsToggle').onchange=()=>{localStorage.showFPS=$('fpsToggle').checked};
 const settingsPage=settings({
- graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),redraw:()=>{snap=true},
+ station:edit=>desk.station(edit),graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),redraw:()=>{snap=true},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
 text('buildID','v'+version);
@@ -358,13 +367,24 @@ function mode(next,showModel=false){
  $('map').hidden=next==='all'||inspect;
  $('zoomHelp').hidden=next==='all';
 }
-$('inspect').onclick=()=>mode(viewMode,!inspect);
+function inspectCar(){
+ if(inspect&&returnToDesk){myBench();return}
+ returnToDesk=desk.active;
+ if(returnToDesk)desk.leave();
+ mode(viewMode,!inspect);
+}
+$('inspect').onclick=inspectCar;
 $('pilot').onclick=()=>mode('pilot');
 $('overview').onclick=()=>mode('all');
 $('mobileView').onclick=()=>mode(viewMode==='chase'?'hood':'chase');
-let boardRecords=[];
+let boardRecords=[],mixedLap=false;
+function loadRecords(){
+ boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
+ record=boardRecords[game.index];
+}
 function reset(index=game.index,session){
  game=session??new Session(index,model,course,rubber.lanes[index]);
+ pits.park();
  acc=0;
  document.body.classList.remove('driving');
  text('venueName',course.city+' · '+course.name);
@@ -378,8 +398,7 @@ function reset(index=game.index,session){
  text('badge',number);text('modelName',model.name);
  text('last','—');running=paused=mouse=key=false;staged.clear();snap=true;
  if(!cup)localStorage.lane=index;
- boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
- record=boardRecords[index];
+ mixedLap=false;loadRecords();
  $('laneButton').style.setProperty('--lane',color);
  $('laneButton').querySelector('span').textContent='Дорожка '+number;
  const ordered=[];
@@ -391,6 +410,7 @@ function reset(index=game.index,session){
   b.setAttribute('aria-pressed',index===i);
  });
  $('options').replaceChildren(...ordered);
+ desk?.refresh();
 }
 let opponents=[],previousSetup;
 function describeRace({course:id,model:mid,tyres,laps,format}){
@@ -398,7 +418,50 @@ function describeRace({course:id,model:mid,tyres,laps,format}){
  return [v.city+' · '+v.name+(v.plan?' · '+v.length.toFixed(2).replace('.',',')+' м '+(v.reverse?'←':'→'):''),classes.find(c=>c.id===mid).name,
   mid==='prod32'&&(!format||format==='stock')?(tyres==='colour'?'Цветная резина':'Чёрная резина'):'',laps===undefined?'':laps?laps+' кр.':'Тренировка'].filter(Boolean).join('　');
 }
-const pits=pitMenu();
+// Use a second camera on the actual hall. A guest may inspect the host's
+// circuit before accepting a grid without losing an unfinished solo run.
+let hostHall,hostSurface;
+function pilotEntry(){
+ return {profile:model,wear:game.tyres.loss,damage:game.damage,paint:schemeFor(model.id).id,
+  name:nickname(localStorage.pilotName)||'Пилот',lane:game.index,color:laneColor(game.index,course.id),
+  number:laneNumber(game.index,course.id),data:localDesk()};
+}
+const pits=pitMenu({
+ scene,renderer,course:()=>course,entry:pilotEntry,
+ tool:item=>desk.tool(item),hint:item=>desk.hint(item),profile:preferredProfile,
+ render(lens,venue){
+  if(graphicsLost)return;
+  if(venue.id!==course.id&&!hostHall){
+   hostHall=new T.Group();hostSurface=new RubberMap();hostSurface.texture.needsUpdate=true;
+   hall(hostHall,()=>pits.invalidate(),venue,hostSurface.texture);
+   configureScene(hostHall,quality,renderer);scene.add(hostHall);
+   renderer.shadowMap.needsUpdate=true;
+  }
+  room.visible=!hostHall;
+  const visible=car.visible;car.visible=false;
+  focusDistance.value=0;contact.release();reflection.release();probe.release();
+  try{renderer.render(scene,lens)}
+  finally{car.visible=visible;room.visible=true}
+ },
+ end(){
+  if(hostHall){
+   disposeHall(hostHall);hostSurface.texture.dispose();hostHall=hostSurface=null;
+   const original=course.id==='ufa';
+   setHallLight(course,original?1:(course.halfWidth+1.85)/7.7,original?1:(course.halfDepth+2.25)/4.7);
+  }
+  renderer.shadowMap.needsUpdate=true;snap=true;
+ }
+});
+desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar,resume:()=>paused,
+ pick(id){
+  if(id!==model.id){mount(preferredProfile(id));reset()}
+ },
+ paint(id){localStorage.setItem('paint-'+model.id,id);mount(model);snap=true}
+});
+$('friends').addEventListener('click',()=>desk.leave());
+$('room').addEventListener('close',()=>{
+ if(!$('room').open&&!multiplayer.active&&!botRace)myBench();
+});
 const multiplayer=friends({pits,
  options(){
   const opts={course:course.id,model:model.id,tyres:model.tyres,lane:game.index};
@@ -469,7 +532,7 @@ function checkpoint(){
 function cupSetup(){
  cupMenu(cup?botRace:null,{
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
-  profile:model,show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
+  profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
   start:previous=>{
    trainingLane=game.index;
@@ -541,6 +604,7 @@ function clearRivals(){
  opponents=[];
 }
 function botMode(active){
+ if(active)desk.leave();
  document.body.classList.toggle('botHeat',active);
  for(const id of ['location','inspect','friends','laneButton','wearButton'])$(id).disabled=active;
  $('botBar').hidden=!active;
@@ -582,9 +646,10 @@ function exitRace(){
  }else if(cup)mount(preferredProfile(model.id));
  cup=roads=null;rubber.courses.delete('cup');
  rubber.select(course.id);reset(index);
- if(returning)career.open();
+ myBench();if(returning)career.open();
 }
 function change(){
+ if(desk.active)return;
  if(botRace&&game.finish!=null){botSetup();return}
  if(multiplayer.active){mouse=key=false;staged.clear();multiplayer.menu();return}
  if(multiplayer.open)return;
@@ -616,6 +681,8 @@ $('cleanLane').onclick=()=>{
 const mm=value=>value.toFixed(2).replace('.',',');
 function tyrePanel(){
  const t=game.tyres;
+ $('tyreSwitch').append($('tyreChoice'));
+ for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=!!game.out;
  text('setLabel',model.name+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина · Мотор ≈ '+Math.round(game.motorTemp)+' °C');
  text('setDiameter',mm(t.diameter)+' мм');
  text('setClearance',mm(t.clearance)+' мм');
@@ -625,25 +692,38 @@ function tyrePanel(){
  $('setWear').value=t.loss/t.initial;
  $('changeSet').disabled=t.loss===0||!!game.out;
  text('setHelp',game.out?'Продолжи заезд до возвращения модели в паз.':
+  t.rub?'Шестерня задевает полотно. Пора сменить резину.':
   t.clearance<.18?'Шасси задевает полотно. Пора сменить резину.':
   'Замена сохранит круги и накат дорожки. Новый заезд начинается на свежих шинах.');
 }
+$('modal').addEventListener('close',()=>{
+ if(!$('modal').open){
+  $('finish').insertBefore($('tyreChoice'),$('previewControls'));
+  for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=false;
+ }
+});
 function myBench(){
  if(multiplayer.active||botRace)return;
- panel('pitSolo');
- pits.show([{profile:model,paint:schemeFor(model.id).id,name:nickname(localStorage.pilotName)||'Пилот',
-  lane:game.index,color:laneColor(game.index,course.id),number:laneNumber(game.index,course.id),data:localDesk()}],game.index);
+ if(running)change();
+ if(inspect)mode(viewMode);
+ returnToDesk=false;desk.enter();
 }
 $('workshop').onclick=myBench;
-$('pitTune').onclick=$('tuneFromView').onclick=e=>{
- const back=e.currentTarget===$('pitTune');
+function diagnose(back){
+ if(multiplayer.active||botRace&&!cup)return;
+ serviceMenu(game,cup?botRace:null,back,()=>{$('modal').close();change()});
+ panel('drivePanel');
+}
+$('pitService').onclick=()=>diagnose(()=>$('modal').close());
+$('tyreService').onclick=()=>diagnose(()=>{tyrePanel();panel('tyrePanel')});
+$('pitTune').onclick=$('tuneFromView').onclick=()=>{
  if(multiplayer.active||botRace)return;
  openWorkshop(game,setup=>{
   if(setup){
    localStorage['setup-'+model.id]=JSON.stringify(setup);
    mount(preferredProfile(model.id));reset();
   }
-  if(back)myBench();else $('modal').close();
+  $('modal').close();
  });
  panel('tunePanel');
 };
@@ -657,7 +737,7 @@ $('changeSet').onclick=()=>{
 };
 $('backTyres').onclick=()=>$('modal').close();
 function panel(which){
- $('pitSolo').hidden=which!=='pitSolo';
+ $('drivePanel').hidden=which!=='drivePanel';
  if(which==='lanes')showSurface();
  if(running)change();
  $('settings').hidden=!['graphics','controls','devicesPage'].includes(which);
@@ -738,10 +818,15 @@ $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
  if($('modal').open||multiplayer.open||e.repeat)return;
+ if(desk.active){
+  if(e.code==='Escape')desk.back();
+  if(e.code==='KeyC')desk.camera();
+  return;
+ }
  if(e.code==='KeyC')cycleView();
  if(e.code==='KeyR'&&!multiplayer.active)$('reset').click();
  if(e.code==='Escape'){
-  if(inspect)mode(viewMode);else if(paused||running)change();
+  if(inspect)inspectCar();else if(paused||running)change();else if(!botRace&&!multiplayer.active)myBench();
  }
  if(stageCodes.includes(e.code)&&!inspect){
   e.preventDefault();staged.press(e.code);if(!running)change();
@@ -806,7 +891,7 @@ $('serial').onclick=async()=>{
  }
 };
 const navigatePad=padUI({
- running:()=>running,inspect:()=>inspect,pause:change,
+ desk, running:()=>running,inspect:()=>inspect,pause:change,
  camera:()=>cycleView(),
  orbit(x,y,scale,delta){
   const step=Math.min(delta,.06)*prefs.orbitRate/100;
@@ -839,7 +924,7 @@ function input(now,delta){
   text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
  }
  controllerInput=gas;
- if(multiplayer.open||multiplayer.active&&!document.hasFocus())return 0;
+ if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return 0;
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
  return (key||mouse)?1:Math.max(staged.gas,physical?picoGas(gas,physical):response(controllerInput,sensitivity));
 }
@@ -964,11 +1049,13 @@ text('best',record?fmt(record):'—');
  text('clearance',mm(tyres.clearance));
  text('diameter','Ø '+mm(tyres.diameter));
  $('wearButton').disabled=multiplayer.active||!!botRace;
- const state=tyres.clearance<.18?'low':tyres.clearance<.4?'used':'normal';
+ const state=tyres.rub||tyres.clearance<.18?'low':tyres.clearance<.4?'used':'normal';
  if($('wearButton').dataset.state!==state)$('wearButton').dataset.state=state;
  const hurt=worst(game.damage)>=.005;
- $('damageAlert').hidden=!hurt||inspect;
- if(hurt)text('damageAlert',assessment(game.damage));
+ const due=maintenanceDue(game.mechanics,game.car);
+ const warning=tyres.rub?'Шестерня задевает полотно':due?'Сервис · '+operations[due].title:'';
+ $('damageAlert').hidden=!(hurt||warning)||inspect;
+ if(hurt||warning)text('damageAlert',[warning,hurt?assessment(game.damage):''].filter(Boolean).join(' · '));
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
  const msg=inspect||botRace?.countdown||botRace&&game.finish!=null?'':paused?(document.body.classList.contains('gamepad')?'Пауза · Menu или новое нажатие газа':'Пауза · Отпустите и нажмите газ или Esc'):game.out?'Круг · '+fmt(game.lapTime)+' с':running&&!botRace&&!multiplayer.active&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
  $('message').hidden=!msg;text('message',msg);
@@ -1003,7 +1090,8 @@ function frame(now){
   if(n<game.laps.length){
    const lap=game.laps.at(-1);
    text('last',fmt(lap.time));
-   if(!record||lap.time<record){
+   const eligible=!mixedLap;mixedLap=false;
+   if(eligible&&(!record||lap.time<record)){
     record=lap.time;
     if(!multiplayer.active&&!botRace)localStorage[recordKey(model.id,game.index,course.id,model.tyres)+(model.setupKey??"")]=record;
    }
@@ -1029,9 +1117,9 @@ function frame(now){
   }
  }else frames=fpsTime=0;
  if(running||changed||snap)rubber.sync(running&&!snap?now:0);
- if(snap||running||changed||preview){
+ if(!pits.active&&(snap||running||changed||preview)){
   render(Math.min(.25,(now-lastDraw)/1000),now);lastDraw=now;
  }
  changed=running;requestAnimationFrame(frame);
 }
-reset(Number(localStorage.lane??4));mode(viewMode);requestAnimationFrame(frame);
+reset(Number(localStorage.lane??4));mode(viewMode);desk.enter();requestAnimationFrame(frame);

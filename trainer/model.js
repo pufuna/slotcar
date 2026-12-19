@@ -87,6 +87,30 @@ function lacquer(options,backing=false){
  return material;
 }
 
+// Only reshape the moulded upper shell. Leave wheels, gear clearances,
+// mounting pins, tray and rear aperture at their class dimensions.
+export function mould(geo,id,shape){
+ if(!shape)return;
+ const pos=geo.attributes.position;
+ const fall=t=>1-T.MathUtils.smoothstep(Math.abs(t),.34,1);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+  if(id==='f132'){
+   const f=fall((x-48)/34)*fall(z/14)*T.MathUtils.smoothstep(y,2,5);
+   pos.setZ(i,z*(1+(shape===1?-.22:.26)*f));
+  }else if(id.startsWith('prod')){
+   const roof=fall((x+10)/56)*fall(z/34)*T.MathUtils.smoothstep(y,19,30);
+   pos.setX(i,x+(shape===1?-8:5)*roof);
+   pos.setY(i,y-(shape===1?1.3:2.9)*roof);
+   pos.setZ(i,z*(1-(shape===1?.04:.15)*roof));
+  }else{
+   const span=fall((x-18)/64)*T.MathUtils.smoothstep(y,5,12);
+   if(shape===1)pos.setX(i,x+8*span*fall(z/25));
+   else pos.setZ(i,z*(1-.23*span*fall(z/37)));
+  }
+ }
+ geo.computeVertexNormals();
+}
 export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  const formula=id==='f132',small=id.endsWith('32');
  const scheme=liveryFor(id,choice),paint=scheme.base;
@@ -139,6 +163,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  fitWheels(car,id,tyres);
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
+  mould(geo,id,scheme.shape);
   const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);
  }
  const number=document.createElement('canvas');number.width=192;number.height=128;

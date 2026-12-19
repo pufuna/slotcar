@@ -83,10 +83,13 @@ function tableShadow(course,name,sx,sz){
  ctx.strokeStyle=floor?'#252525':'#484848';ctx.stroke();
  return new T.CanvasTexture(canvas);
 }
-export function light(material,name,refresh,course,sx,sz,rubberTexture){
- if(typeof document==='undefined')return material;
+export function setHallLight(course,sx,sz){
  hallScale.value.set(sx,sz);
  glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
+}
+export function light(material,name,refresh,course,sx,sz,rubberTexture){
+ if(typeof document==='undefined')return material;
+ setHallLight(course,sx,sz);
  const prefix=course.id==='ufa'?'':course.id+'-';
  const ready={value:false};
  const procedural=course.plan&&(name==='floor'||name==='road'&&course.spans.length);
