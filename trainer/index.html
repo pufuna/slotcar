@@ -287,9 +287,9 @@
 <section id="tyrePanel" hidden>
 <h2>Задние шины</h2><p id="setLabel"></p>
 <div id="setGrid">
-<div><small>Диаметр</small><b id="setDiameter"></b></div>
-<div><small>Клиренс</small><b id="setClearance"></b></div>
-<div><small>Износ по радиусу</small><b id="setLoss"></b></div>
+<div><small>Ø левой шины</small><b id="setDiameter"></b></div>
+<div><small>Ø правой шины</small><b id="setRightDiameter"></b></div>
+<div><small>Мин. клиренс</small><b id="setClearance"></b></div>
 <div><small>В движении</small><b id="setTime"></b></div>
 </div>
 <div id="tyreSwitch"></div>
@@ -318,8 +318,13 @@
    <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button><button data-part="ballast">Балласт</button>
   </div>
   <div id="balance" hidden aria-live="polite">
-   <div><span>Задняя ось<b id="rearLoad"></b></span><span>Токосъёмник<b id="guideLoad"></b></span></div>
+   <div class="scaleReadings">
+    <span>Левое заднее<b id="leftLoad"></b></span>
+    <span>Токосъёмник<b id="guideLoad"></b></span>
+    <span>Правое заднее<b id="rightLoad"></b></span>
+   </div>
    <div class="weighBar" aria-hidden="true"><i></i></div>
+   <strong id="loadGap"></strong>
    <small id="leadSpec"></small>
   </div>
   <div id="braceStats" hidden><span>Усилитель <small id="braceEffect"></small></span><b id="braceMass"></b></div>

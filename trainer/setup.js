@@ -4,7 +4,7 @@ import {raceProfile} from './classes.js';
 import {equipment,hardwareChoices,frameDrive} from './equipment.js';
 import {wheelChoices,wheelKit} from './wheel-kit.js';
 import {gearChoices} from './gearing.js';
-import {ballastPlan} from './ballast.js';
+import {ballastPlan,splitOptions,scales} from './ballast.js';
 import {drives} from './drive.js';
 
 // Provisional club equipment and masses (g), independent of class regulations.
@@ -15,7 +15,8 @@ export function choices(id,values={}){
   ...(!id.startsWith('prod')||values?.drive==='bldc'||id==='prod24'&&values?.can==='ps16'?{}:{motor:['Характер обмотки',['stock','torque','rpm'],['Стандарт','Тяговый','Оборотистый']]}),
   flex:['Жёсткость шасси',['stock','soft','hard'],['Средняя','Гибкое','Жёсткое']],
   ...wheelChoices(id),wing:wingChoice(id),
-  ballast:['Балласт, г',[0,1,2,3,4,5,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']]
+  ballast:['Балласт, г',[0,1,2,3,4,5,6]],position:['Расположение',['middle','front','rear'],['По центру','К токосъёмнику','К задней оси']],
+  bias:splitOptions(values?.ballast)
  };
 }
 export function tunedProfile(id,tyres,values={},shape=0){
@@ -68,6 +69,7 @@ export function tunedProfile(id,tyres,values={},shape=0){
   guideShare:.43+((forward-.43)*ballast-.43*wheels.grams+(kit.brushless?.95-.28*kit.bell.grams:0)-.28*(kit.can?.grams??0)
    +(kit.brace?(kit.brace.share-.43)*kit.brace.grams:0))/weight,
   releaseLimit:(base.releaseLimit??.006)*(flex==='soft'?.90:flex==='hard'?1.12:1)};
+ out.balance=scales(out);
  if(base.topEnd)out.topEnd={...base.topEnd,power:base.topEnd.power*a,emf:base.topEnd.emf*b};
  return out;
 }

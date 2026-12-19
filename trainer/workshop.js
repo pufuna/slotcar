@@ -74,7 +74,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
  }
  const draft={...setup};
- const ride=['flex','torsion','frontBar','rearBar','brace','clearance','position','ballast'];
+ const ride=['flex','torsion','frontBar','rearBar','brace','clearance','position','ballast','bias'];
  const wheel=['compound','rim','clearance','treatment'];
  $('airSpeed').value=36;
  $('airSpeed').oninput=()=>windTunnel(profile,defaults);
@@ -118,10 +118,17 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(weighing){
     const added=kit.lead;
     $('fitName').textContent=added?'Балласт · '+ballastLabel(kit):'Без балласта';
-    $('guideLoad').textContent=fmt(weight*guideShare,2)+' г';
-    $('rearLoad').textContent=fmt(weight*(1-guideShare),2)+' г';
-    $('balance').style.setProperty('--rear',100*(1-guideShare)+'%');
-    $('leadSpec').textContent=added?added.product+'  ·  '+fmt(added.thickness)+' мм  ·  '+fmt(added.grams/2)+' г на сторону':
+    const {left,right,guide,difference}=profile.balance;
+    $('guideLoad').textContent=fmt(guide,2)+' г';
+    $('leftLoad').textContent=fmt(left,2)+' г';
+    $('rightLoad').textContent=fmt(right,2)+' г';
+    const gap=Math.abs(difference),alert=gap>2;
+    const mark=$('balance').querySelector('i'),size=Math.min(50,gap*10);
+    mark.style.left=(difference>0?50-size:50)+'%';
+    mark.style.width=size+'%';
+    $('balance').classList.toggle('alert',alert);
+    $('loadGap').textContent=gap?(difference>0?'Слева':'Справа')+' тяжелее на '+fmt(gap,2)+' г'+(alert?' · Проверьте развесовку':''):'Задние колёса нагружены поровну';
+    $('leadSpec').textContent=added?added.product+'  ·  '+fmt(added.thickness)+' мм  ·  На задней оси '+fmt(left+right,2)+' г':
      'Выберите массу от 1 до 6 г и место установки.';
    }
    $('barTiming').hidden=weighing||!kit.jBars&&!kit.bar;
@@ -202,7 +209,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(active===1&&partView==='ballast'){
    const b=kit.lead;
    $('kitDescription').textContent=b?
-    'Центр груза в '+fmt(b.fromAxle)+' мм от задней оси. На токосъёмник приходится '+fmt(b.grams*b.share,2)+' г из '+b.grams+' г добавленного веса.':
+    'До задней оси '+fmt(b.fromAxle)+' мм. Токосъёмник получил ещё '+fmt(b.grams*b.share,2)+' г. Стороны указаны по ходу движения.':
     'На весах показана статическая нагрузка. В движении она меняется при разгоне и торможении.';
   }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
@@ -232,24 +239,23 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
-    if(key==='ballast'||key==='position')partView='ballast';
+    if(['ballast','position','bias'].includes(key))partView='ballast';
     if(key==='module')delete draft.cut;
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(['rotor','can','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
+    }else if(['ballast','rotor','can','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
      populate();controls[key].focus();
     }else{
-     if(key==='ballast')controls.position.disabled=!profile.setup.ballast||!!locked?.('position');
      draw();
     }
    };
    if(key==='position')select.disabled=!profile.setup.ballast;
-   if(key==='endbell'&&list.length===1)select.disabled=true;
+   if((key==='endbell'||key==='bias')&&list.length===1)select.disabled=true;
    const required=locked?.(key);
    if(required){
     select.disabled=true;select.title='Магазин · '+required;

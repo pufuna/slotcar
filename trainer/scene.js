@@ -466,7 +466,7 @@ function describeRace({course:id,model:mid,tyres,laps,format}){
 // circuit before accepting a grid without losing an unfinished solo run.
 let hostHall,hostSurface;
 function pilotEntry(){
- return {profile:model,wear:game.tyres.loss,damage:game.damage,paint:schemeFor(model.id).id,
+ return {profile:model,wear:game.tyres,damage:game.damage,paint:schemeFor(model.id).id,
   name:nickname(localStorage.pilotName)||'Пилот',lane:game.index,color:laneColor(game.index,course.id),
   number:laneNumber(game.index,course.id),data:localDesk()};
 }
@@ -767,16 +767,16 @@ $('cleanLane').onclick=()=>{
 const mm=value=>value.toFixed(2).replace('.',',');
 function tyrePanel(){
  const t=game.tyres;
- if($('modal').classList.contains('serviceDesk'))pits.fit(model,'wheels',null,game.damage,false,t.loss);
+ if($('modal').classList.contains('serviceDesk'))pits.fit(model,'wheels',null,game.damage,false,t);
  $('tyreSwitch').append($('tyreChoice'));
  for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=!!game.out;
  text('setLabel',model.name+' · '+t.wheels.rim.name+' Ø '+mm(t.wheels.rim.diameter)+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина · Мотор ≈ '+Math.round(game.motorTemp)+' °C');
- text('setDiameter',mm(t.diameter)+' мм');
+ text('setDiameter',mm(2*(t.freshRadius-t.leftLoss))+' мм');
+ text('setRightDiameter',mm(2*(t.freshRadius-t.rightLoss))+' мм');
  text('setClearance',mm(t.clearance)+' мм');
- text('setLoss',mm(t.loss)+' мм');
  const seconds=Math.floor(t.seconds);
  text('setTime',Math.floor(seconds/60)+' мин '+String(seconds%60).padStart(2,'0')+' с');
- $('setWear').value=t.loss/t.initial;
+ $('setWear').value=1-t.clearance/t.initial;
  $('changeSet').disabled=t.loss===0||!!game.out;
  text('setHelp',game.out?'Продолжи заезд до возвращения модели в паз.':
   t.rub?'Шестерня задевает полотно. Пора сменить резину.':
@@ -845,7 +845,7 @@ function serviceDesk(which){
  $('fitLabel').textContent='Рабочее место   /   '+model.name;
  $('fitName').textContent=wheels?'Задняя ось':model.kit.name;
  $('fitHint').textContent='Повернуть мышью  ·  Приблизить колёсиком';
- const look=reset=>pits.fit(model,wheels?'wheels':'gear',null,game.damage,reset,game.tyres.loss);
+ const look=reset=>pits.fit(model,wheels?'wheels':'gear',null,game.damage,reset,game.tyres);
  $('fitReset').onclick=()=>look(true);
  look(true);
 }
@@ -1080,7 +1080,7 @@ function render(delta,now){
   else mesh.aimPickup(body.heading,body.grade);
   mesh.tyreUse.value=tyreUse(race.wheelTravel);
   mesh.setDamage(race.damage);
-  mesh.setWear(race.tyres.loss);
+  mesh.setWear(race.tyres);
   mesh.setWheelTravel(preview?previewTravel*race.tyres.ratio:view.driveTravel,preview?previewTravel:view.rollTravel);
   return {body,view,distance,yaw:pose.yaw};
  }

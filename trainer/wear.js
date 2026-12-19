@@ -1,3 +1,4 @@
+import {drives} from './drive.js';
 import {gearDimensions} from './gearing.js';
 import {factoryRadius,freshClearance,wheelKit} from './wheel-kit.js';
 export {freshClearance};
@@ -17,6 +18,8 @@ export class TyreSet{
   this.tack=setup?.treatment==='sticky'?1:setup?.treatment==='dry'?-1:0;
   this.wheels=wheelKit(id,setup);
   this.freshRadius=this.wheels.radius;
+  // Lateral position of the driven gear, in rear half-gauges.
+  this.gearSide=id==='f132'?0:-17.95*(id==='es32'?.77:drives[id].scale*1000)/this.wheels.offset;
   this.gearRadius=gearDimensions(id,setup)?.radius??null;
   // dR/dt proportional to -1/R (more revolutions per metre as R falls).
   // Integrate analytically so ageing a saved set does not depend on frame rate.
@@ -24,18 +27,27 @@ export class TyreSet{
   this.replace();
  }
  replace(){
-  this.seconds=this.exposure=0;
+  this.seconds=this.exposure=this.split=0;
   this.advance(0);
  }
- advance(dt,dose=dt){
+ lossAt(dose){
+  const r=this.freshRadius;
+  const loss=r-Math.sqrt(Math.max(0,r*r-this.areaRate*dose));
+  return loss>this.initial-1e-9?this.initial:loss;
+ }
+ advance(dt,dose=dt,skew=0){
   this.seconds+=dt;
   this.exposure+=dose;
+  // Split a provisional 35% of the wear dose by contact pressure.
+  // Keep the calibrated mean unchanged and retain the sign on a lane swap.
+  this.split+=dose*.35*skew;
   const whole=Math.round(this.seconds);
   if(Math.abs(whole-this.seconds)<1e-6)this.seconds=whole;
   const r=this.freshRadius;
-  const loss=r-Math.sqrt(Math.max(0,r*r-this.areaRate*this.exposure));
-  this.loss=loss>this.initial-1e-9?this.initial:loss;
-  this.clearance=this.initial-this.loss;
+  this.leftLoss=this.lossAt(this.exposure+this.split);
+  this.rightLoss=this.lossAt(this.exposure-this.split);
+  this.loss=(this.leftLoss+this.rightLoss)/2;
+  this.clearance=this.initial-Math.max(this.leftLoss,this.rightLoss);
   this.diameter=2*(r-this.loss);
   this.ratio=2*r/this.diameter;
   // The initial difference in conditioning fades with running. Hardness
@@ -43,7 +55,8 @@ export class TyreSet{
   const low=Math.max(0,1-this.clearance/.4);
   const surface=this.tack*Math.exp(-this.exposure/640);
   this.grip=(1+.012*Math.min(1,this.loss/.2)-.14*low**2)*(1+.035*surface);
-  this.gearGap=this.gearRadius===null?null:this.diameter/2-this.gearRadius;
+  const tilt=this.gearSide*(this.leftLoss-this.rightLoss)/2;
+  this.gearGap=this.gearRadius===null?null:this.diameter/2+tilt-this.gearRadius;
   this.rub=this.gearGap===null?0:Math.min(1,Math.max(0,-this.gearGap/.25));
   this.drag=3*this.rub+4*Math.max(0,1-this.clearance/.18)**2+.36*Math.max(0,surface);
  }
@@ -51,6 +64,7 @@ export class TyreSet{
  // be a large spur rather than the chassis. Time remaining at reference pace.
  get reserve(){
   const gap=Math.min(this.clearance,this.gearGap??Infinity);
-  return Math.max(0,gap*(this.diameter-gap)/this.areaRate);
+  const diameter=2*(this.freshRadius-Math.max(this.leftLoss,this.rightLoss));
+  return Math.max(0,gap*(diameter-gap)/this.areaRate);
  }
 }

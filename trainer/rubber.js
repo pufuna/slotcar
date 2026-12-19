@@ -60,7 +60,7 @@ export class TyreContact{
   this.halfGauge=wheels.offset/1000;
   this.setback=setback[car.id];
  }
- sample(s,slide,drift,curvature){
+ sample(s,slide,drift,curvature,skew=0){
   const t=this.track,pitch=(t.pitch??.12)/columns,slip=slipAngle(slide,drift);
   const reach=guideArm(this.car.id)+this.setback;
   const shift=-t.direction*(reach*Math.sin(slip)+curvature*this.setback**2*.5);
@@ -77,12 +77,14 @@ export class TyreContact{
   for(let x=0;x<columns;x++){
    const z=(x+.5-columns/2)*pitch;
    const d=Math.abs(Math.abs(z-shift)-this.halfGauge);
-   const patch=Math.min(1,Math.max(0,(this.width*.5-d)/pitch+.5));
+   // Road UV follows the drawing, even when travel is reversed.
+   const load=(z-shift)*t.direction<0?1+skew:1-skew;
+   const patch=load*Math.min(1,Math.max(0,(this.width*.5-d)/pitch+.5));
    this.weights[x]=patch;
    grip+=patch*(film[a+x]*wa+film[b+x]*wb);
    total+=patch;
   }
-  return 1+maxBonus*grip/total;
+  return total>0?1+maxBonus*grip/total:1;
  }
  deposit(advance,slide,spin){
   if(!(advance>0))return;

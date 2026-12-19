@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // for ES-32, where X and Z scales differ. The adhesive sits under each
 // cut so a shortened top layer never spans an unsupported gap.
 export function leadPair(plan,metal){
- const {x,z,sx,sy,sz,width,angle,radius,thickness,tape,cuts}=plan;
+ const {x,z,sx,sy,sz,width,angle,radius,thickness,tape,rightSign,leftCuts,rightCuts}=plan;
  const assembly=new T.Group();
  assembly.name='ballast';
  assembly.position.x=x/sx;
@@ -22,7 +22,7 @@ export function leadPair(plan,metal){
   return g.rotateX(Math.PI/2).rotateY(-side*angle)
    .translate(0,bottom+t,side*z).scale(1/sx,1/sy,1/sz);
  }
- for(const side of [-1,1])for(const {length,bottom} of cuts){
+ for(const side of [-1,1])for(const {length,bottom} of side===rightSign?rightCuts:leftCuts){
   lead.push(strip(length,bottom,thickness,0,side));
   glue.push(strip(length,bottom-tape,tape,.08,side));
  }

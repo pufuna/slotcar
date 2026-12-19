@@ -30,18 +30,42 @@ export class Session{
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
   this.guideLoad=this.guideShare;
+  this.staticDifference=car.balance?car.balance.difference/car.weight:0;
   this.wheelbase=guideArm(car.id)+this.contact.setback;
   this.loose=null;this.impacts=0;
   this.rollTravel=this.wheelTravel=this.wheelSpeed=0;
   this.s=-.24;
   this.clock=this.v=this.overload=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
+  this.updateLoad(0);
   this.laps=[];this.started=false;
   this.lapOffs=0;
+ }
+ // Rear normal forces in fractions of the total supported load.
+ // Positive curvature turns right. The left (outside) patch gains load.
+ // Soften the rigid-body transfer near lift-off. Approximate downforce
+ // by the speed-dependent part of the existing lateral grip model.
+ updateLoad(k){
+  const rear=1-this.guideLoad,car=this.car,v2=this.v*this.v;
+  const normal=1+car.aero*v2/car.grip;
+  const h=(car.pitchHeight??4*car.scale)*.001;
+  const dynamic=Math.tanh(k*v2*h/(9.81*this.contact.halfGauge*rear*normal));
+  const bias=this.staticDifference/(normal*rear);
+  this.skew=dynamic+(1-Math.abs(dynamic))*bias;
+  this.distributeLoad();
+  // Grip is calibrated on balanced cars. Use only the change in loss
+  // from unequal contact pressures relative to that same corner.
+  return (1-.08*this.skew**2)/(1-.08*dynamic**2);
+ }
+ distributeLoad(){
+  const rear=1-this.guideLoad;
+  this.leftLoad=rear*(1+this.skew)/2;
+  this.rightLoad=rear-this.leftLoad;
  }
  deslot(pose=this.track.pose(this.s)){
    this.throttle=0;this.loose=releaseGuide(this,pose);this.command=0;
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
    this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;
+   this.updateLoad(0);
  }
  replaceTyres(){
   this.tyres.replace();
@@ -127,7 +151,8 @@ export class Session{
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
-  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k)*grip*(1-.14*axle-.12*body*Math.min(1,this.v*this.v/144));
+  const loadGrip=this.updateLoad(k);
+  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k,this.skew)*loadGrip*grip*(1-.14*axle-.12*body*Math.min(1,this.v*this.v/144));
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
   const rearShare=(1-this.guideShare)/.57;
@@ -148,6 +173,7 @@ export class Session{
   const air=this.car.aero*this.v*this.v;
   const shift=(this.car.wind?.balance??0)*air/(this.car.grip+air);
   this.guideLoad=Math.max(.08,Math.min(.85,this.guideShare+shift-transfer));
+  this.distributeLoad();
   const push=Math.max(0,drive);
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
@@ -178,7 +204,7 @@ export class Session{
    this.deslot(pose);return;
   }
   const advance=(previous+this.v)*.5*dt;
-  if(advance>0)this.tyres.advance(dt,exposure(dt,advance,this.spin,this.slide));
+  if(advance>0)this.tyres.advance(dt,exposure(dt,advance,this.spin,this.slide),this.skew);
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){

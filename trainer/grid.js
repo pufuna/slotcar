@@ -22,7 +22,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 42.
+// Catalogue order is part of wire protocol 43.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -45,7 +45,7 @@ export function readCar(opts,data){
   const value=valuesList[data[i++]];
   if(value===undefined)throw Error('part');
   values[key]=value;
-  if(['frame','arm','rotor','can','drive','module','cut','shaft','unit'].includes(key)){
+  if(['frame','arm','rotor','can','drive','module','cut','shaft','unit','ballast'].includes(key)){
    settings=choices(id,values);keys=Object.keys(settings);
   }
  }

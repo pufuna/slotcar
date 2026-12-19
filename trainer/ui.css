@@ -1168,9 +1168,13 @@ body:not(.driving) #lapDelta{display:none}
 :is(#barTiming,#braceStats) b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--good)}
 
 #balance{margin-top:14px;font-variant-numeric:tabular-nums}
-#balance>div:first-child{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
-#balance span+span{text-align:right}
-#balance b{display:block;color:var(--primary);font-size:21px;letter-spacing:-.4px;margin-top:3px}
-#balance .weighBar{background:var(--red);height:8px;overflow:hidden;border-radius:4px;margin:9px 0}
-#balance i{display:block;height:100%;width:var(--rear);background:#127974;border-right:2px solid var(--paper)}
+#balance .scaleReadings{display:grid;grid-template-columns:repeat(3,1fr);font-size:12px;color:var(--muted);gap:4px}
+#balance .scaleReadings span{text-align:center;background:var(--tile);border-radius:7px;padding:8px 0}
+#balance b{display:block;color:var(--primary);font-size:19px;letter-spacing:-.4px;margin-top:3px}
+#balance .weighBar{position:relative;background:var(--tile);height:7px;border-radius:4px;margin:10px 0}
+#balance .weighBar::after{content:'';position:absolute;top:-2px;left:50%;width:2px;height:11px;background:var(--muted)}
+#balance i{position:absolute;height:100%;border-radius:4px;background:#127974}
+#balance strong{display:block;font:800 13px/1.5 Manrope;color:#127974}
+#balance.alert strong{color:var(--red)}
+#balance.alert i{background:var(--red)}
 #balance small{display:block;letter-spacing:0;text-transform:none;font:600 12px/1.5 Manrope;color:var(--muted)}

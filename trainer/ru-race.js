@@ -66,7 +66,7 @@ export function splitRU(series,order){
   const ranked=ruTable(order).map(r=>r.id),limit=placesRU(series,series.phase);
   series.eliminated=ranked.slice(limit).concat(series.eliminated??[]);
   ids=ranked.slice(0,limit);
-  for(const id of ids)Object.assign(series.pilots[id],{wear:0,exposure:0});
+  for(const id of ids)Object.assign(series.pilots[id],{wear:0,exposure:0,split:0});
  }
  const stages=stagesRU(series.config);
  series.phase=stages[stages.indexOf(series.phase)+1];

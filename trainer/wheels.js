@@ -170,15 +170,20 @@ export function fitWear(car){
  pivot.add(assembly);car.add(pivot);
  const base=pivot.position.x-rear.position.x;
  car.userData.wear=null;
- car.setWear=loss=>{
-  const mm=Math.round(loss*1000)/1000;
-  if(car.userData.wear===mm)return;
-  car.userData.wear=mm;
-  const delta=mm/unit;
-  pivot.rotation.z=Math.asin((cut+mm)/(unit*base));
+ const gauge=2*axle.userData.kit.offset*car.scale.y/car.scale.z;
+ car.setWear=wear=>{
+  // A scalar is still useful for a lathe preview with two identical cuts.
+  const left=Math.round((wear.leftLoss??wear)*1000),right=Math.round((wear.rightLoss??wear)*1000);
+  const key=left*10000+right;
+  if(car.userData.wear===key)return;
+  car.userData.wear=key;
+  const pitch=Math.asin((cut+(left+right)/2000)/(unit*base));
+  const roll=Math.asin((right-left)/(1000*gauge));
+  pivot.rotation.set(roll,0,pitch,'ZXY');
+  const dl=left/(1000*unit),dr=right/(1000*unit);
   for(const {pos,fresh,shrink} of parts){
    for(let i=0;i<pos.count;i++){
-    const scale=1-delta*shrink[i];
+    const scale=1-(fresh[3*i+2]<0?dl:dr)*shrink[i];
     pos.setXY(i,fresh[3*i]*scale,fresh[3*i+1]*scale);
    }
    pos.needsUpdate=true;
