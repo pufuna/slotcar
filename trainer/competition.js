@@ -1,6 +1,8 @@
+import {safeName,csvRows} from './results.js';
+import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
-import {newMechanics,operations,maintenanceDue,overhaul} from './mechanics.js';
-import {compareRU,splitRU,requestPit,pitSeconds} from './ru-race.js';
+import {newMechanics,operations} from './mechanics.js';
+import {compareRU,splitRU,servicing} from './ru-race.js';
 import {laneIndex,laneNumber} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
 import {RubberLane} from './rubber.js';
@@ -11,7 +13,6 @@ import {Contacts} from './collisions.js';
 // Public lane numbers, independent of the direction of the centre trace.
 export const rotation=[1,3,5,7,8,6,4,2];
 const grid=[4,5,3,6,2,7,1,8];
-const names=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим'];
 export const serviceSeconds=3;
 export function service(pilot){
  pilot.damage=intact();pilot.wear=0;pilot.pit=true;
@@ -110,7 +111,7 @@ export class TimedHeat{
    const bank=groups.findIndex(g=>g.includes(p.id));
    const surface=this.qual&&p.id?new RubberLane():surfaces[bank][lane];
    const spec=config.opponents?.[p.id];
-   const profile=spec?tunedProfile(config.model,'black',spec.setup):car;
+   const profile=spec?tunedProfile(config.model,spec.tyres??'black',spec.setup):car;
    const s=new Session(lane,profile,course,surface);
    s.pilotId=p.id;s.tyres.advance(p.wear);s.motorTemp=p.motorTemp??s.motorTemp;
    s.mechanics=newMechanics(p.mechanics);
@@ -141,24 +142,8 @@ export class TimedHeat{
   if(this.tick<0){this.tick++;return}
   for(const [i,s] of this.sessions.entries()){
    if(!s)continue;
-   if(i&&this.tick%24===0&&!this.trial){
-    const repair=this.series.config.russian&&(worst(s.damage)>.38||!this.qual&&(s.tyres.clearance<.2||s.tyres.rub>0));
-    const job=repair?'repair':maintenanceDue(s.mechanics,s.car);
-    if(job)requestPit(this,s,job);
-   }
-   if(s.clock+1e-8<s.pitTime){
-    // Time on the clock (including an unfinished lap) and on the surface
-    // elapses during repairs. No motor current or tyre wear in the pits.
-    s.clock+=dt;s.contact.lane.advanceTime(dt);s.thermal();
-    if(s.servicing&&s.clock+1e-8>=s.pitTime){
-     const job=s.servicing;
-     if(job==='repair'){
-      if(!this.qual)s.replaceTyres();
-      s.damage=intact();
-     }else overhaul(s.mechanics,s.car,job);
-     s.jobs.push(job);s.servicing=false;s.serviced+=pitSeconds(this,job);
-    }
-   }else if(i)s.tick(this.drivers[i](this.tick),.55);
+   if(servicing(this,s,!!i))continue;
+   if(i)s.tick(this.drivers[i](this.tick),.55);
    else s.tick(gas,brake,choke);
   }
   if(!this.qual)this.grids.forEach((grid,i)=>this.contacts[i].resolve(grid));
@@ -226,22 +211,24 @@ export function readSurface(data){
 export function protocol(series){
  const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
-  'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %']];
+  'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача']];
  const fmt=n=>n.toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
   const sorted=series.pilots.filter(p=>p.history[i]).map(p=>({id:p.id,name:p.name,seed:p.seed,...p.history[i],...p.history[i].score}))
    .sort((a,b)=>a.group-b.group||(series.config.russian?compareRU:compareRows)(a,b,a.phase==='qual'));
   for(const [j,p] of sorted.entries()){
-   const name=/^[=+@-]/.test(p.name)?"'"+p.name:p.name;
-   const m=p.mechanics;
+   const name=safeName(p.name);
+   const m=p.mechanics,spec=series.config.opponents?.[p.id];
+   const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup);
    const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
    rows.push([stageName(p.phase,p.group,sorted.length/8),p.round+1,(p.phase==='qual'?j:j%8)+1,
     name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
     ...['dry','support','gear','bearing','carbon','collector'].map(key=>
-     !m||p.brushless&&['carbon','collector'].includes(key)?'':fmt(m[key]*100))]);
+     !m||p.brushless&&['carbon','collector'].includes(key)?'':fmt(m[key]*100)),
+    p.id?abilityName(spec?.level??series.config.level):'Пилот',car?equipmentLine(car):'']);
   }
  }
- return '\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');
+ return csvRows(rows);
 }

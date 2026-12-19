@@ -1,0 +1,99 @@
+import {frameList,frameDrive,bldc} from './equipment.js';
+import {tunedProfile} from './setup.js';
+import {Session,dt} from './simulation.js';
+import {driver} from './racing.js';
+import {drives} from './drive.js';
+
+// Levels interpolate the same trigger model used by the championship.
+// No opponent receives a grip multiplier, an extra volt or a time handicap.
+export const abilities=['Начинающий','Любитель','Клубный','Спортсмен','Эксперт'];
+export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',stock:'Заводская'};
+export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим'];
+const motorFields=['drive','arm','rotor','airGap','motor','timing','segments','unit','esc','escBrake'];
+export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
+// Each driver rehearses on a private surface using only trigger inputs.
+// Cache a result by the actual course object so deleting and redrawing a
+// custom layout under the same title never reuses an obsolete ratio.
+const rehearsals=new WeakMap();
+export function trialLap(car,course,lane,level){
+ const s=new Session(lane,car,course);
+ const control=driver(s,level,()=>1);
+ for(let i=0;i<60/dt&&!s.offs&&s.laps.length<2;i++)s.tick(control(i),.55);
+ return s.laps[1]?.time??Infinity;
+}
+export function selectGears(player,course,lane,level,russian){
+ let cache=rehearsals.get(course);
+ if(!cache)rehearsals.set(course,cache=new Map());
+ const key=[player.id,player.tyres,player.setupKey,lane,level,russian].join('/');
+ if(cache.has(key))return cache.get(key);
+ const {pinion:p,spur:s}=drives[player.id],spec=player.setup;
+ const trials=[[spec.pinion,spec.spur],[p,s],[p,s+2],[p,s-2],[p+1,s],[p-1,s],[p+1,s+1],[p-1,s-1]];
+ const seen=new Set();
+ const budget=[1,2,3,5,7][Math.round(level*2)];
+ let time=Infinity,chosen=player;
+ for(const [pinion,spur] of trials){
+  if(seen.size>=budget)break;
+  const car=tunedProfile(player.id,player.tyres,{...spec,pinion,spur});
+  if(seen.has(car.setupKey)||russian&&car.kit.issues.length)continue;
+  seen.add(car.setupKey);
+  const lap=trialLap(car,course,lane,level);
+  if(lap<time){chosen=car;time=lap}
+ }
+ if(cache.size>=128)cache.clear();
+ cache.set(key,chosen);
+ return chosen;
+}
+export function opponent(player,index,mode='match',russian=false,course,lane,level=1){
+ const {id,setup,tyres}=player;
+ if(mode==='match')return player;
+ if(mode==='gears')return selectGears(player,course,lane,level,russian);
+ if(mode==='stock')return tunedProfile(id,'black');
+ const same=mode==='motor',d=drives[id];
+ const frames=frameList(id).filter(([frame])=>!same||!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive);
+ const frame=frames[index%frames.length][0];
+ const drive=frameDrive(id,frame)??(!russian&&index%4===3?'bldc':'dc');
+ const spec={frame,drive,
+  pinion:d.pinion+[0,1,0,-1,0,1,0][index%7],spur:d.spur+[1,2,-1,-2,0,1,-2][index%7],
+  flex:['soft','stock','hard'][index%3],ballast:[2,0,0,2,4][index%5],
+  compound:['stock','soft','stock','hard'][index%4],position:index%2?'rear':'front'};
+ if(id==='prod32'&&russian)spec.pinion=Math.max(8,spec.pinion);
+ if(same){
+  for(const key of motorFields)if(key in setup)spec[key]=setup[key];
+ }else if(drive==='bldc'){
+  const units=bldc[id];
+  spec.unit=russian&&id==='prod24'?'ru9':units[Math.floor(index/frames.length)%units.length][0];
+  spec.esc=index%2?'normal':'fast';
+  spec.escBrake=index%3?100:80;
+ }else{
+  spec.airGap=[.15,.2,.25][index%3];spec.segments=[8,6,10,16][index%4];
+  spec.motor=['stock','rpm','torque'][index%3];
+  spec.timing=id==='prod24'?[38,42,45][index%3]:[24,26][index%2];
+  if(index%2){
+   spec.arm='ps';
+   spec.rotor=id==='es24'?'s300':id==='es32'?'h300':'h240';
+  }
+ }
+ const car=tunedProfile(id,same?tyres:'black',spec);
+ if(russian&&car.kit.issues.length)throw Error('opponent inspection');
+ return car;
+}
+// Store the accepted configuration, not a generator seed. The exact same
+// motor, gear pair and tyres travel with the pilot after every lane change.
+export function fieldEntries(player,count,level,mode,russian,course,lane){
+ return Array.from({length:count},(_,i)=>{
+  if(!i)return null;
+  const {tyres,setup}=opponent(player,i-1,mode,russian,course,lane,level);
+  return {tyres,setup,level};
+ });
+}
+export function equipmentLine(car,compact=false){
+ const {setup:s,kit:k}=car;
+ if(compact){
+  const frame=({c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c95:'JK C95',parma:'Parma 575',genesis:'Genesis',
+   h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
+  const motor=k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.armature?.name??(s.arm==='ps'?'PS-4016':s.arm?'M3A':'X-12');
+  return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
+ }
+ return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
+  s.pinion+' / '+s.spur,car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
+}

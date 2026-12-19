@@ -273,10 +273,11 @@
   <label class="tourMode">Регламент<select id="tourFormat"><option value="ru">Российский · адаптация</option><option value="club">Клубный · свободный</option></select></label>
   <div class="pairFields">
    <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>
-   <label>Боты<select id="tourLevel"><option>Начинающие</option><option selected>Клубные</option><option>Эксперты</option></select></label>
+   <label>Боты<select id="tourLevel"></select></label>
    <label>Квалификация<select id="tourQual"><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option></select></label>
    <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="240">4 минуты</option><option value="300">5 минут</option></select></label>
   </div>
+  <label class="tourMode">Машины соперников<select id="tourCars"></select></label>
   <p id="tourRules"></p>
  </div>
  <div id="tourStandings" hidden>
@@ -294,16 +295,23 @@
  <h2 id="botTitle">Гонка с ботами</h2>
  <p id="botSetup"></p>
  <div id="botOptions">
-  <label>Соперники<select id="botCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
-  <label>Уровень<select id="botLevel"><option>Начинающий</option><option selected>Клубный</option><option>Эксперт</option></select></label>
-  <label>Круги<select id="botLaps"><option>5</option><option>10</option><option>20</option></select></label>
-  <p>Старт после отсчёта. Боты могут поздно затормозить или рано дать газ. Чем выше уровень, тем реже они ошибаются.</p>
+  <div class="pairFields">
+   <label>Соперники<select id="botCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+   <label>Круги<select id="botLaps"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select></label>
+   <label>Уровень группы<select id="botLevel"></select></label>
+   <label>Машины соперников<select id="botCars"></select></label>
+  </div>
+  <div class="botHeader"><small>СТАРТОВЫЙ СОСТАВ</small><button id="botGridReset">Сбросить замены</button></div>
+  <div id="botGrid"></div>
+  <p id="botChoice"></p>
  </div>
  <div id="botResult" hidden>
-  <table><thead><tr><th>Место</th><th>Пилот</th><th>Время</th><th>Сходы</th><th>Удары</th></tr></thead><tbody id="botRows"></tbody></table>
-  <p id="botHealth"></p><p id="botNote"></p>
+  <table><thead><tr><th>Место</th><th>Пилот</th><th>Заезд</th><th>Лучший</th><th>Сходы</th><th>Удары</th><th>Сервис</th></tr></thead><tbody id="botRows"></tbody></table>
+  <p id="botHealth"></p>
+  <div class="buttons" id="botJobs"><button id="quickRepair">Ремонт и шины · 3 с</button><button id="quickDrive">Обслужить привод</button></div>
+  <p id="botNote"></p>
  </div>
- <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botExit">В тренировку</button></div>
+ <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botCSV" hidden>Протокол CSV</button><button id="botExit">Назад</button></div>
 </section>
 <section id="lanes"><h2>Дорожка</h2>
 <p>При смене дорожки начнётся новый заезд. Место пилота сместится вдоль прямой.</p>

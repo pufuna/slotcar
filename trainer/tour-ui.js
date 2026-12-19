@@ -1,3 +1,5 @@
+import {saveCSV} from './results.js';
+import {equipmentLine} from './opponents.js';
 import {assessment} from './damage.js';
 import {classes} from './classes.js';
 import {colors,venues} from './track.js';
@@ -24,11 +26,7 @@ export function loadCup(){
  }catch{return null}
 }
 function exportCSV(series){
- const a=document.createElement('a');
- const file=new Blob([protocol(series)],{type:'text/csv;charset=utf-8'});
- a.href=URL.createObjectURL(file);
- a.download='Slotcar-'+series.config.course+'-'+series.config.model+'.csv';
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ saveCSV(protocol(series),'Slotcar-'+series.config.course+'-'+series.config.model+'.csv');
 }
 export function raceLabel(heat){
  const pit=heat.player.pitTime-heat.player.clock;
@@ -126,6 +124,7 @@ export function cupMenu(heat,options){
     if(!r.id)row.className='me';
     [i+1,r.name,r.lane,fmt(r.laps+r.part),r.best?fmt(r.best):'—',r.offs,r.impacts].forEach((t,k)=>{
      const cell=row.insertCell();cell.textContent=t;
+     if(k===1)cell.title=equipmentLine(heat.sessions[r.id].car);
      if(k===2)cell.style.borderLeft='4px solid '+colors[r.lane-1];
     });
    });

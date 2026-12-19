@@ -1,4 +1,5 @@
 import {dt} from './simulation.js';
+import {servicing} from './ru-race.js';
 import {Contacts} from './collisions.js';
 import {validInput} from './heat.js';
 
@@ -103,17 +104,22 @@ export function driver(session,level,random=Math.random){
 export class BotHeat{
  constructor(player,rivals,laps,level,random=Math.random){
   this.player=player;this.cars=[player,...rivals];this.laps=laps;
-  this.drivers=rivals.map(rival=>driver(rival,level,random));
+  this.lapRace=true;this.pitDuration=3;
+  for(const s of this.cars){s.jobs=[];s.serviced=s.pitTime=0;s.servicing=false}
+  this.drivers=rivals.map((rival,i)=>{
+   rival.level=Array.isArray(level)?level[i]:level;
+   return driver(rival,rival.level,random);
+  });
   this.contacts=new Contacts();this.tick=-Math.round(3/dt);
  }
  get countdown(){return Math.max(0,Math.ceil(-this.tick*dt))}
  step(gas,brake,choke){
   if(this.player.finish!=null)return;
   if(this.tick<0){this.tick++;return}
-  advance(this.player,gas,brake,choke,this.laps);
+  if(!servicing(this,this.player,false))advance(this.player,gas,brake,choke,this.laps);
   this.drivers.forEach((drive,i)=>{
    const rival=this.cars[i+1];
-   if(rival.finish==null)advance(rival,drive(this.tick),.55,0,this.laps);
+   if(rival.finish==null&&!servicing(this,rival,true))advance(rival,drive(this.tick),.55,0,this.laps);
   });
   this.contacts.resolve(this.cars);this.tick++;
  }

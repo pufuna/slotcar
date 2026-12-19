@@ -317,15 +317,48 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #bots:hover,#botBar:hover{background:#242b35}
 #botBar{height:36px;font-variant-numeric:tabular-nums}
 .driving #bots,main:has(#garage:not([hidden])) #bots,.botHeat #friends,.botHeat #bots,.botHeat .info{display:none}
-#modal:has(#botPanel:not([hidden])){width:min(524px,93vw)}
+#modal:has(#botPanel:not([hidden])){width:min(748px,95vw);padding:24px 28px}
+#modal:has(#botPanel:not([hidden]) #botResult:not([hidden])){width:min(810px,95vw)}
 #botPanel h2{margin-bottom:6px}
 #botSetup{color:#e4e9f4;font-size:14px}
-#botOptions label{margin:12px 0;justify-content:space-between}
-#botOptions select{width:58%}
+#botOptions .pairFields{grid-template-columns:1fr 1fr 1.45fr 1.55fr;gap:12px}
+#botOptions select{font-size:14px}
+#botOptions p,#botHealth{font-size:13px;margin:12px 0 0}
+#botOptions .botHeader{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}
+#botOptions small{font-size:11px;color:#a6bad4;letter-spacing:.1em}
+#botOptions .botHeader button{font-size:12px;border:0;height:28px;padding:0 10px}
+#botGridReset:disabled{opacity:.5}
+#botGrid{background:#1c222c;border:var(--line);border-radius:11px;overflow:auto;max-height:49vh}
+#botGrid>div{display:grid;grid-template-columns:27px 1fr 135px 168px;align-items:center;gap:12px;padding:9px 13px;font-size:14px}
+#botGrid>div+div{border-top:var(--line)}
+#botPanel #botGrid i{font-style:normal;font-weight:800;display:grid;place-items:center;width:27px;height:29px;border-radius:6px}
+#botGrid select{font-size:13px;height:34px;padding:5px 8px;margin:0;width:100%;color:#bfcddc}
+#botGrid select.override{background:#173a3e;border-color:#397069;color:#a9f6e1}
+#botGrid>div>div{min-width:0}
+#botGrid span,#botPanel td span{display:block;color:#a5b5c9;font-size:12px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#botPanel td span{white-space:normal;font-size:11px}
+#botPanel #botJobs button{font-size:13px;height:32px}
+#botJobs button:disabled{opacity:.46}
+@media(max-height:800px){
+ #modal:has(#botPanel:not([hidden])){padding-block:14px}
+ #botPanel #botGrid>div{padding-block:4px}
+ #botPanel #botGrid{max-height:45vh}
+ #botPanel #botResult td{padding-block:4px}
+ #botPanel #botResult td span{white-space:nowrap;max-width:254px}
+ #botPanel #botResult .buttons,#botPanel .buttons{margin-top:10px}
+ #botPanel p{margin-block:8px}
+}
+@media(max-width:680px){
+ #botPanel #botOptions .pairFields{grid-template-columns:repeat(2,1fr)}
+ #botPanel #botGrid>div{grid-template-columns:27px 1fr 1fr}
+ #botGrid>div>div{grid-column:span 2}
+ #botGrid select:first-of-type{grid-column:2}
+ #botResult{overflow-x:auto}
+}
 #botPanel table{width:100%;border-spacing:0;font-variant-numeric:tabular-nums;font-size:14px}
 #botPanel td,#botPanel th{text-align:right;padding:7px 5px;border-bottom:var(--line)}
 #botPanel th{font-size:12px;color:#b9c3d1}
-#botPanel :is(td,th):nth-child(2){text-align:left;overflow-wrap:anywhere;max-width:145px}
+#botPanel :is(td,th):nth-child(2){text-align:left;overflow-wrap:anywhere;max-width:220px}
 #botPanel i{display:inline-block;width:10px;height:10px;border:1px solid #ffffff50;border-radius:3px;margin-right:8px}
 #botPanel tr.me{background:#233854;color:#fff}
 #botPanel .buttons{gap:8px;margin-top:18px;flex-wrap:wrap}

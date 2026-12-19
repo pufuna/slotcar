@@ -3184,3 +3184,137 @@ test('Koford reference blanks use actual stack lengths, diameters and a positive
   }
  }finally{delete globalThis.document}
 });
+
+import {abilities,abilityName,equipmentLine,opponent,fieldEntries,selectGears,trialLap} from './opponents.js';
+
+test('Quick race and cup presets preserve personal equipment or share only the motor with legal parts',()=>{
+ for(const {id} of classes){
+  for(const drive of ['dc','bldc']){
+   const player=tunedProfile(id,'colour',{drive,airGap:.15,segments:16,timing:26,escBrake:40,esc:'fast',motor:'rpm'});
+   const original=JSON.stringify(player);
+   assert.equal(opponent(player,2),player);
+   assert.deepEqual(opponent(player,2,'stock'),tunedProfile(id));
+   const other=new Set();
+   for(let i=0;i<7;i++){
+    const bot=opponent(player,i,'motor');
+    for(const k of ['drive','arm','timing','airGap','rotor','segments','motor','unit','esc','escBrake']){
+     assert.equal(bot.setup[k],player.setup[k],id+' '+k);
+    }
+    assert.equal(bot.tyres,player.tyres);
+    other.add(bot.setupKey);
+   }
+   assert.equal(JSON.stringify(player),original);
+   assert.ok(other.size>=4);
+  }
+  const fleet=fieldEntries(tunedProfile(id),16,1.5,'field',true);
+  assert.equal(fleet[0],null);
+  const frames=new Set();
+  for(const s of fleet.slice(1)){
+   const bot=tunedProfile(id,s.tyres,s.setup);
+   assert.deepEqual(bot.kit.issues,[]);
+   assert.equal(s.level,1.5);
+   frames.add(s.setup.frame);
+  }
+  assert.equal(frames.size,frameList(id).length);
+ }
+});
+test('Gear trials use the actual lane, preserve the rest of the car and never take an illegal Russian pinion',()=>{
+ const course=circuit('orsk');
+ for(const {id} of classes){
+  const player=tunedProfile(id,'colour',{spur:drives[id].spur-1,ballast:2,flex:'hard'});
+  const saved=JSON.stringify(player);
+  for(const l of [0,4]){
+   const novice=selectGears(player,course,l,0,true);
+   assert.deepEqual(novice,player);
+   const tuned=selectGears(player,course,l,2,true);
+   assert.equal(tuned,selectGears(player,course,l,2,true));
+   const before=trialLap(player,course,l,2),after=trialLap(tuned,course,l,2);
+   assert.ok(after>0&&after<=before&&Number.isFinite(after));
+   assert.deepEqual(tuned.kit.issues,[]);
+   for(const k of Object.keys(player.setup))if(!['pinion','spur'].includes(k))
+    assert.equal(tuned.setup[k],player.setup[k]);
+  }
+  assert.equal(JSON.stringify(player),saved);
+ }
+});
+test('Five levels act through the throttle. Each driver may use a different combination in one race',()=>{
+ const player=tunedProfile('es32');
+ const skills=abilities.map((name,i)=>{
+  assert.equal(name,abilityName(i/2));
+  return trialLap(player,circuit(),3,i/2);
+ });
+ skills.forEach((time,i)=>assert.ok(Number.isFinite(time)&&(!i||time<skills[i-1])));
+ const cars=Array.from({length:8},(_,i)=>new Session(i,i?opponent(player,i-1,'field'):player));
+ const levels=[0,.5,1,1.5,2,.5,1.5];
+ const heat=new BotHeat(cars[0],cars.slice(1),5,levels,cleanRun);
+ assert.deepEqual(cars.slice(1).map(s=>s.level),levels);
+ for(let i=0;i<56/dt;i++)heat.step(0,.55,0);
+ for(const s of cars.slice(1))assert.ok(s.finish>0&&s.laps.length===5&&s.impacts===0);
+ assert.equal(heat.player.laps.length,0);
+});
+test('In a lap race the service clock, tyre replacement, automatic repairs and timing apply to all drivers',()=>{
+ const cars=[1,3,7].map(i=>new Session(i,tunedProfile('es24')));
+ const [me,bot,other]=cars;
+ const heat=new BotHeat(me,[bot,other],10,1,cleanRun);
+ me.damage.axle=bot.damage.axle=.5;
+ me.tyres.advance(960);bot.tyres.advance(480);
+ assert.equal(canPit(heat,me),false);
+ heat.tick=0;
+ me.s=3;me.started=true;me.lapStart=-2;me.v=10;me.motorTemp=55;
+ assert.ok(requestPit(heat,me));
+ assert.equal(me.v,0);assert.ok(!canPit(heat,me));
+ for(let n=0;n<3/dt;n++)heat.step(1,.55,0);
+ for(const c of [me,bot]){
+  assert.deepEqual(c.damage,intact());assert.equal(c.tyres.seconds,0);
+  assert.deepEqual(c.jobs,['repair']);assert.equal(c.serviced,3);
+  assert.equal(c.pitTime,3);assert.ok(!c.servicing);
+ }
+ assert.equal(me.s,3);assert.ok(Math.abs(me.lapTime-5)<1e-8);
+ assert.ok(me.motorTemp<55&&other.s>1);
+ me.mechanics.dry=.5;me.damage.brush=.2;
+ assert.ok(requestPit(heat,me,'oil'));
+ for(let n=0;n<2/dt;n++)heat.step(1,.55,0);
+ assert.equal(me.mechanics.dry,0);assert.equal(me.damage.brush,.2);
+ assert.equal(me.serviced,5);assert.deepEqual(me.jobs,['repair','oil']);
+ me.finish=6;
+ assert.ok(!canPit(heat,me));assert.ok(!canPit(heat,bot));
+});
+test('Mixed cup retains per-driver tyres and setup at lane changes and lists equipment in the CSV',()=>{
+ const car=tunedProfile('prod32','colour',{frame:'c5',pinion:9});
+ const entries=fieldEntries(car,8,.5,'motor',true);
+ entries[3].tyres='black';
+ let series=createSeries({russian:true,course:'ufa',count:8,qual:60,duration:60,model:car.id,lane:1,
+  level:.5,tyres:car.tyres,setup:car.setup,opponents:entries});
+ const banks=[freshLanes()];
+ for(let n=0;n<9;n++){
+  const heat=new TimedHeat(series,circuit(),car,banks,cleanRun);
+  for(const [i,s] of heat.sessions.entries()){
+   assert.equal(s.car.tyres,i===3?'black':'colour');
+   assert.deepEqual(s.car.setup,i?entries[i].setup:car.setup);
+   s.laps=[{time:5+i/10}];
+  }
+  heat.complete();series=JSON.parse(JSON.stringify(series));
+ }
+ const csv=protocol(series);
+ assert.ok(csv.includes('Любитель')&&csv.includes('Модель и передача'));
+ assert.ok(csv.includes(equipmentLine(tunedProfile(car.id,entries[3].tyres,entries[3].setup))));
+ assert.ok(csv.includes('цветная'));
+});
+
+import {sprintProtocol} from './results.js';
+test('Quick race CSV counts every lap, protects nicknames and keeps the unfinished lap separate',()=>{
+ const course=circuit('orsk'),p=tunedProfile('es32');
+ const me=new Session(laneIndex(1,'orsk'),p,course);
+ const bot=new Session(laneIndex(8,'orsk'),opponent(p,2,'field'),course);
+ const race=new BotHeat(me,[bot],5,1.5);
+ me.laps=[{time:4.012,offs:0},{time:7.13,offs:1}];
+ me.clock=16.78;me.started=true;me.lapOffs=1;me.offs=2;me.serviced=3;
+ bot.finish=25.048;bot.laps=Array.from({length:5},()=>({time:4.9,offs:0}));
+ const text=sprintProtocol(race,'-Пилот'),lines=text.slice(1).split('\r\n');
+ assert.equal(lines.length,9);
+ assert.ok(lines.every(row=>row.split(';').length===15));
+ assert.ok(lines[5].includes('"Финиш";"25,048"'));
+ assert.ok(lines[7].includes('"\'-Пилот";"1"')&&lines[7].includes('"7,130";"1"'));
+ assert.ok(lines[8].includes('"3";"";"1";"Не завершён";"16,780";"2";"0";"3,000"'));
+ assert.ok(lines[1].includes('Mack Genesis')&&lines[1].includes('Спортсмен'));
+});
