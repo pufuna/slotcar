@@ -1,3 +1,4 @@
+import {StagedThrottle,stageCodes} from './stages.js';
 import {createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
 import {BotHeat} from './racing.js';
@@ -205,6 +206,18 @@ const aim=new T.Vector3(),target=new T.Vector3();
 let pilot=localStorage.view!=='all', game,running=false,paused=false,record=0,key=false,mouse=false;
 let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
 const startOnGas=triggerStart();
+const staged=new StagedThrottle(localStorage);
+function loadStages(number){
+ staged.select(course.id,number);
+ text('stageTitle','Ступени газа · '+course.name+' · дорожка '+number);
+ staged.values.forEach((value,i)=>{
+  const el=$('keyGas'+i);el.value=value;
+  el.nextElementSibling.textContent=value+'%';
+  el.oninput=()=>{
+   staged.set(i,el.valueAsNumber);el.nextElementSibling.textContent=el.value+'%';
+  };
+ });
+}
 function control(id,out,initial,update){
  const el=$(id);
  el.value=localStorage.getItem('control-'+id)??initial;
@@ -336,8 +349,9 @@ function reset(index=game.index,session){
  const number=laneNumber(index,course.id),color=laneColor(index,course.id);
  $('badge').style.setProperty('--lane',color);
  $('badge').style.color=[2,4,6].includes(number)?'#151922':'#fff';
+ loadStages(number);
  text('badge',number);text('modelName',model.name);
- text('last','—');running=paused=mouse=key=false;snap=true;
+ text('last','—');running=paused=mouse=key=false;staged.clear();snap=true;
  if(!cup)localStorage.lane=index;
  boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
  record=boardRecords[index];
@@ -400,7 +414,7 @@ function checkpoint(){
 function cupSetup(){
  cupMenu(cup?botRace:null,{
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
-  show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
+  profile:model,show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=saveCup(cup,roads);cupSetup()},
   start:previous=>{
    trainingLane=game.index;
@@ -410,24 +424,25 @@ function cupSetup(){
     selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup));
     trainingLane=laneIndex(c.lane,c.course);
    }else{
-    cup=createSeries({setup:model.setup,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
+    cup=createSeries({russian:$('tourFormat').value==='ru',setup:model.setup,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:$('tourLevel').selectedIndex,
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
     roads=[freshLanes()];
    }
    saved=saveCup(cup,roads);startStint();
   },
+  warmup:()=>startStint(true),
   proceed:()=>{
    if(botRace.results)return startStint();
    $('modal').close();change();
   }
  });
 }
-function startStint(){
+function startStint(trial=false){
  $('modal').close();mode(pilot);clearRivals();botMode(true);
- botRace=new TimedHeat(cup,course,model,roads);
+ botRace=new TimedHeat(cup,course,model,roads,Math.random,trial);
  rubber.courses.set('cup',roads[botRace.active]);rubber.select('cup');
- reset(botRace.player.index,botRace.player);record=cup.pilots[0].score.best||0;
+ reset(botRace.player.index,botRace.player);record=cup.pilots[botRace.focus].score.best||0;
  const paints=liveries.filter(s=>s.id!==schemeFor(model.id).id);
  for(const rival of botRace.cars){
   if(rival===game)continue;
@@ -511,11 +526,11 @@ function exitRace(){
 }
 function change(){
  if(botRace&&game.finish!=null){botSetup();return}
- if(multiplayer.active){mouse=key=false;multiplayer.menu();return}
+ if(multiplayer.active){mouse=key=false;staged.clear();multiplayer.menu();return}
  if(multiplayer.open)return;
  if(graphicsLost&&!running)return;
  if(inspect)mode(pilot);
- if(running){paused=true;running=false;mouse=key=false}
+ if(running){paused=true;running=false;mouse=key=false;staged.clear()}
  else if(!$('modal').open){paused=false;running=true}
  document.body.classList.toggle('driving',running);
  if(botRace&&paused)botSetup();
@@ -541,7 +556,7 @@ $('cleanLane').onclick=()=>{
 const mm=value=>value.toFixed(2).replace('.',',');
 function tyrePanel(){
  const t=game.tyres;
- text('setLabel',model.name+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина');
+ text('setLabel',model.name+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина · Мотор ≈ '+Math.round(game.motorTemp)+' °C');
  text('setDiameter',mm(t.diameter)+' мм');
  text('setClearance',mm(t.clearance)+' мм');
  text('setLoss',mm(t.loss)+' мм');
@@ -668,13 +683,16 @@ window.onkeydown=e=>{
  if(e.code==='Escape'){
   if(inspect)mode(pilot);else if(paused||running)change();
  }
+ if(stageCodes.includes(e.code)&&!inspect){
+  e.preventDefault();staged.press(e.code);if(!running)change();
+ }
  if(e.code==='Space'){
   e.preventDefault();
   if(inspect){if(detailView!=='brush')playPreview(!playing);return}
   key=true;if(!running)change();
  }
 };
-window.onkeyup=e=>{if(e.code==='Space')key=false};
+window.onkeyup=e=>{staged.release(e.code);if(e.code==='Space')key=false};
 screen.onpointerdown=e=>{
  if(e.button)return;
  screen.setPointerCapture(e.pointerId);
@@ -689,7 +707,7 @@ screen.onpointermove=e=>{
 screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
  mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
 };
-window.onblur=()=>{if(running&&!multiplayer.active)change();mouse=key=false};
+window.onblur=()=>{if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
 let port,reader,level=null,stamp=0,low=null,high=null;
 function serialStatus(){
  const connected=Boolean(port);
@@ -762,7 +780,7 @@ function input(now,delta){
  controllerInput=gas;
  if(multiplayer.open||multiplayer.active&&!document.hasFocus())return 0;
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
- return (key||mouse)?1:physical?picoGas(gas,physical):response(controllerInput,sensitivity);
+ return (key||mouse)?1:Math.max(staged.gas,physical?picoGas(gas,physical):response(controllerInput,sensitivity));
 }
 function render(delta,now){
  room.userData.updateTiming(game,opponents,boardRecords,cup?botRace.title:botRace?'bots':multiplayer.active,running,now);
@@ -899,6 +917,7 @@ function frame(now){
  if(graphicsLost){requestAnimationFrame(frame);return}
  let gas=input(now,delta);
  const stop=physical?.brake??brake,step=physical?.step??choke;
+ if(cup&&botRace.spectator)gas=0;
  if(multiplayer.active&&(!multiplayer.driving||game.finish!=null))gas=0;
  if(running){
   const n=game.laps.length;
@@ -912,7 +931,7 @@ function frame(now){
     acc-=dt;
    }
    if(botRace&&game.finish!=null){
-    running=false;paused=true;mouse=key=false;
+    running=false;paused=true;mouse=key=false;staged.clear();
     if(cup)checkpoint();
     document.body.classList.remove('driving');botSetup();snap=true;
    }

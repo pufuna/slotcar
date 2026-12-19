@@ -7,11 +7,13 @@ import {classes} from './classes.js';
 import {coast,rearSlip,releaseGuide,traction} from './motion.js';
 import {circuit,lane} from './track.js';
 export const dt=1/240;
+const ambient=22;
+export const cooled=(temp=ambient,seconds=0)=>ambient+(temp-ambient)*Math.exp(-seconds/70);
 // Initial drive model. SI units, effective forces referred to the drive wheels.
 // These coefficients are provisional until measured on a car.
 export class Session{
  constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
-  this.car=car;this.damage=intact();
+  this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
   this.index=index;
   this.previous={};
   this.course=course;
@@ -34,7 +36,7 @@ export class Session{
   this.lapOffs=0;
  }
  deslot(pose=this.track.pose(this.s)){
-   this.loose=releaseGuide(this,pose);
+   this.loose=releaseGuide(this,pose);this.command=0;
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
    this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;
  }
@@ -47,11 +49,21 @@ export class Session{
   this.wheelTravel+=distance;
   this.driveTravel+=distance*this.tyres.ratio;
  }
+ // One lumped winding. Current is estimated from requested axle torque
+ // before saturation. Time constants, current scale and winding share of
+ // circuit resistance are provisional. Network stock sessions have no kit.
+ thermal(current=0){
+  if(!this.car.kit)return;
+  const wattsProxy=Math.min(1,current*current)*(this.car.kit.brushless?1.15:1.55);
+  const cooling=(this.motorTemp-ambient)*(1+this.v*.055)/70;
+  this.motorTemp+=dt*(wattsProxy-cooling);
+ }
  tick(throttle,brake=.55,choke=0){
   remember(this);
   this.clock+=dt;
   this.contact.lane.advanceTime(dt);
   if(this.out>0){
+   this.thermal();
    this.out=Math.max(0,this.out-dt);
    if(this.out){
     coast(this,dt);
@@ -72,6 +84,13 @@ export class Session{
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
   // road speed and increases tractive force per unit of motor torque.
   const {ratio,grip,drag}=this.tyres;
+  const ramp=this.car.kit?.ramp;
+  if(ramp){
+   // ESC current rise under load. A released trigger goes straight to
+   // dynamic braking, even on the slowest soft-start preset.
+   this.command=throttle<=this.command?throttle:this.command+(throttle-this.command)*(-Math.expm1(-dt/ramp));
+   throttle=this.command;
+  }
   const {brush,axle,body}=this.damage;
   // A poor pickup limits motor voltage. A bent axle binds under load,
   // while a displaced shell loses more stability as speed increases.
@@ -82,7 +101,10 @@ export class Session{
    const t=(throttle-topEnd.from)/(1-topEnd.from);
    pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
   }
-  const demand=throttle>0?pull*ratio/(1+.085*choke):-this.v*(.35+brake*braking*ratio**2);
+  const winding=1/(1+.0039*.65*(this.motorTemp-ambient));
+  const electric=(throttle>0?pull*ratio/(1+.085*choke):-this.v*brake*braking*ratio**2)*winding;
+  this.thermal(electric/(power*ratio));
+  const demand=electric-(throttle>0?0:this.v*.35);
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.

@@ -1,3 +1,4 @@
+import {bldc} from './equipment.js';
 import {drives} from './drive.js';
 // Motor harmonics, brush/gear noise and wheel contact synthesized locally.
 // Brush noise and high frequency gain. Motor and mesh frequencies follow the gearing.
@@ -15,7 +16,8 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const distance=Math.hypot(dx,dz,p[1]-1.02);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
- return {base,tooth,brush,brightness,distance,pan:.84*dx/distance,
+ const poles=setup?.drive==='bldc'?bldc[id].find(u=>u[0]===setup.unit)?.[3]:0;
+ return {base,tooth,brush:poles?.09:brush,events:poles?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -84,7 +86,7 @@ export function audioGraph(c){
    }
    const tone=soundState(r.car.id,r.v,0,r.slide,r.track.pose(r.s),game.index,
     game.course.station,game.course.stationX,r.wheelSpeed*r.tyres.ratio,r.car.setup);
-   source.frequency.setTargetAtTime(3*tone.base,t,.015);
+   source.frequency.setTargetAtTime(tone.events*tone.base,t,.015);
    gain.gain.setTargetAtTime(.014*motor*tone.level,t,.015);
    stereo.pan.setTargetAtTime(tone.pan*(mix.widthStereo??100)/100,t,.022);
   }
@@ -94,7 +96,7 @@ export function audioGraph(c){
   const v=game.loose?Math.hypot(game.loose.vx,game.loose.vz):game.v;
   const roll=game.wheelSpeed??v;
   const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
-  const {base,tooth,brush,brightness,distance,pan:balance,level,hiss,load}=
+  const {base,tooth,brush,events,brightness,distance,pan:balance,level,hiss,load}=
     soundState(game.car.id,v,game.out?0:gas,game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup);
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
@@ -115,7 +117,7 @@ export function audioGraph(c){
   scrub(1050+90*v,.31*hiss*slip*road,t);
   caseRing(2850+Math.min(2600,1.5*f),.22*hiss*brightness*(.42+.58*load)*motor,t);
   shaft(f,.034*load*motor,t);whine(1.998*f,.03*load*motor,t);
-  pair(3*f,.047*load*brightness*motor,t);
+  pair(Math.min(16500,events*f),.047*load*brightness*motor,t);
   gear(tooth*f,.017*load*brightness*motor*Math.min(1,10500/(tooth*f)),t);
   mesh(3.1*f+310,.29*load*brush*motor,t);
   air(1750+v*310,.26*hiss*brush*road,t);

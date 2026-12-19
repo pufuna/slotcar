@@ -386,3 +386,27 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 .driving #damageAlert{bottom:auto;top:2.6vh;opacity:var(--hudAlpha,1)}
 .driving[data-dash=none] #damageAlert{display:none}
 @media(max-width:1300px){body:not(.driving) #damageAlert{bottom:calc(2.6vh + 56px)}}
+#kitTabs{display:flex;gap:3px;background:#0e1117;border-radius:10px;padding:4px;margin:12px 0}
+#kitTabs button{background:transparent;flex:auto;border:0;height:34px;color:#a6b0c1}
+#kitTabs button[aria-pressed=true]{color:white;background:#313d4d}
+#kitDescription,#tunePanel #kitRule,#kitBench p{font-size:13px;color:#b9c9df;margin:10px 0;line-height:1.55}
+#tunePanel #kitRule{color:#8ed6bd;font-size:12px}
+#tunePanel #kitRule.warn{color:#ffd184}
+#kitNumbers div,#kitLegend{display:grid;grid-template-columns:1fr 25% 25%;font-size:14px;padding:5px 0}
+#kitNumbers div{border-top:var(--line)}
+#kitLegend span,#kitNumbers b:first-of-type{color:#a7b8d5}
+#kitLegend strong,#kitNumbers b:last-child{color:#77ead2}
+#kitChart{width:100%;background:#141c26;border-radius:9px}
+#tunePanel #tuneStats{margin:8px 0 12px}
+#tunePanel .pairFields label{min-width:0}
+#tunePanel select{min-width:0;text-overflow:ellipsis}
+@media(max-height:820px){#tunePanel #tuneStats{padding-block:7px}#tunePanel #tuneFields{row-gap:7px}#tunePanel #tuneFields select{height:34px}#tunePanel :is(p,#kitDescription,#kitRule,#tuneDelta){margin-block:6px}#modal:has(#tunePanel:not([hidden])){padding-block:15px}#tunePanel .tuneNote{display:none}}
+#tourPanel .tourMode{display:grid;grid-template-columns:1fr 1.65fr;gap:12px;margin:6px 0 14px;font-size:14px}
+#tourPanel .tourMode select{width:100%;margin:0;height:38px}
+#tourPanel select:disabled{opacity:.62}
+#tourPanel:has(#tourGo:disabled) #tourStatus{color:#ffb87a}
+#tourPanel #tourGo:disabled{opacity:.45}
+#tuneFromView{left:2.8vw;transform:none;font-size:13px;height:34px;padding:0 12px}
+@media(max-width:1110px){main:has(#garage:not([hidden])) :is(#rotate,#padRotate){display:none!important}}
+#tourPanel .buttons:has(#tourTrial:not([hidden])) button{padding-inline:10px;font-size:13px}
+#tourPanel .buttons:has(#tourTrial:not([hidden])) #tourGo{min-width:123px}

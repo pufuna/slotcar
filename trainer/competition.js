@@ -1,5 +1,6 @@
+import {compareRU,splitRU,requestPit} from './ru-race.js';
 import {laneIndex,laneNumber} from './track.js';
-import {Session,dt} from './simulation.js';
+import {Session,dt,cooled} from './simulation.js';
 import {RubberLane} from './rubber.js';
 import {driver} from './racing.js';
 import {intact,worst} from './damage.js';
@@ -15,6 +16,7 @@ export function service(pilot){
 }
 const empty=()=>({laps:0,part:0,best:null,offs:0,impacts:0,seconds:0,lapOffs:0});
 export function createSeries(config){
+ if(config.russian)config={...config,qual:60,duration:[60,120,180,300].includes(config.duration)?config.duration:60};
  const pilots=Array.from({length:config.count},(_,id)=>({
   id,name:id?names[id-1]:config.name||'Вы',score:empty(),wear:0,damage:intact(),history:[]
  }));
@@ -23,8 +25,21 @@ export function createSeries(config){
 export function assignedLane(series,id){
  if(series.phase==='qual')return series.config.lane;
  const group=series.groups.find(g=>g.includes(id));
- const first=grid[group.indexOf(id)];
+ if(!group)return null;
+ const first=(series.groups[series.choiceGroup]===group?series.grid:grid)[group.indexOf(id)];
  return rotation[(rotation.indexOf(first)+series.round)%8];
+}
+export function freeLanes(series){
+ if(!series.config.russian||series.tried||series.phase!=='final'||series.round!==0||series.done)return [];
+ const group=series.groups.find(g=>g.includes(0));
+ return group?grid.slice(group.indexOf(0)):[];
+}
+export function pickLane(series,lane){
+ const available=freeLanes(series);
+ if(!available.includes(lane))return false;
+ const index=grid.length-available.length;
+ series.grid=grid.slice();series.grid.splice(grid.indexOf(lane),1);series.grid.splice(index,0,lane);
+ series.choiceGroup=series.groups.findIndex(g=>g.includes(0));return true;
 }
 export const stageName=(phase,group,count)=>phase==='qual'?'Квалификация':
  (phase==='semi'?'Полуфинал':'Финал')+(count===2?(group?' Б':' А'):'');
@@ -43,13 +58,14 @@ function result(p,s){
 function ordered(series,group,sessions){
  return group.map(id=>{
   const p=series.pilots[id],s=sessions?.[id];
-  return {id,name:p.name,lane:assignedLane(series,id),...(s?result(p,s):p.score)};
- }).sort((a,b)=>compareRows(a,b,series.phase==='qual'));
+  return {id,name:p.name,seed:p.seed,times:series.phase==='qual'&&series.config.russian?s.laps.map(l=>l.time):null,lane:assignedLane(series,id),...(s?result(p,s):p.score)};
+ }).sort((a,b)=>(series.config.russian?compareRU:compareRows)(a,b,series.phase==='qual'));
 }
 function advanceSeries(series,order){
  if(series.round===7&&series.phase==='final'){series.done=true;return}
  if(series.phase!=='qual'&&series.round<7){series.round++;return}
- if(series.phase==='qual'){
+ if(series.config.russian)splitRU(series,order);
+ else if(series.phase==='qual'){
   const ids=order[0].map(r=>r.id);
   if(ids.length===8){series.phase='final';series.groups=[ids]}
   else{
@@ -63,41 +79,46 @@ function advanceSeries(series,order){
   series.groups=[0,4].map(first=>order.flatMap(group=>group.slice(first,first+4))
    .sort((a,b)=>compareRows(a,b,false)).map(r=>r.id));
  }
- series.round=0;
- for(const p of series.pilots)p.score=empty();
+ series.round=0;series.tried=false;
+ for(const group of series.groups)for(const id of group)series.pilots[id].score=empty();
 }
 export const freshLanes=()=>Array.from({length:8},()=>new RubberLane());
 export class TimedHeat{
- constructor(series,course,car,surfaces,random=Math.random){
+ constructor(series,course,car,surfaces,random=Math.random,trial=false){
   this.series=series;
   const {config,phase,groups}=series;
-  this.qual=phase==='qual';this.round=series.round;
-  this.active=groups.findIndex(g=>g.includes(0));
-  this.title=stageName(phase,this.active,groups.length);
+  this.trial=trial;this.qual=phase==='qual';this.round=series.round;
+  this.pitDuration=serviceSeconds;this.pitTicks=Math.round(serviceSeconds/dt);
+  this.spectator=!!series.eliminated?.includes(0);
+  this.focus=this.spectator?groups[0][0]:0;
+  this.active=groups.findIndex(g=>g.includes(this.focus));
+  this.title=trial?'Пробная минута':stageName(phase,this.active,groups.length);
   this.tick=-Math.round(3/dt);
-  this.limit=Math.round((this.qual?config.qual:config.duration)/dt);
+  this.limit=Math.round((trial?60:this.qual?config.qual:config.duration)/dt);
   this.sessions=series.pilots.map(p=>{
-   const lane=laneIndex(assignedLane(series,p.id),course.id);
+   const number=assignedLane(series,p.id);
+   if(!number)return null;
+   const lane=laneIndex(number,course.id);
    // Qualifying attempts are independent even though all pilots run the
    // same physical lane. Each subsequent group has its own racing surface.
    const bank=groups.findIndex(g=>g.includes(p.id));
    const surface=this.qual&&p.id?new RubberLane():surfaces[bank][lane];
    const s=new Session(lane,car,course,surface);
-   s.pilotId=p.id;s.tyres.advance(p.wear);
+   s.pilotId=p.id;s.tyres.advance(p.wear);s.motorTemp=p.motorTemp??s.motorTemp;
    s.carried=p.score;
    Object.assign(s.damage,p.damage);
-   s.pitTime=p.pit?serviceSeconds:0;
+   s.pitTime=p.pit?serviceSeconds:0;s.serviced=s.pitTime;
    if(p.score.seconds>0||p.score.part>0||p.score.laps){
     s.s=p.score.part*s.track.length;s.started=true;
     s.lapStart=-p.score.seconds;s.lapOffs=p.score.lapOffs;
    }
    return s;
   });
-  this.player=this.sessions[0];
+  this.player=this.sessions[this.focus];
   this.grids=groups.map(ids=>ids.map(id=>this.sessions[id]));
   this.cars=this.qual?[this.player]:this.grids[this.active];
   this.carsCount=this.qual?series.pilots.length:this.cars.length;
-  this.drivers=this.sessions.map((s,i)=>i?driver(s,config.level,random):null);
+  this.drivers=this.sessions.map((s,i)=>s&&i?driver(s,config.level,random):null);
   this.contacts=groups.map(()=>new Contacts());
  }
  get countdown(){return Math.max(0,Math.ceil(-this.tick*dt))}
@@ -109,10 +130,17 @@ export class TimedHeat{
   if(this.results)return;
   if(this.tick<0){this.tick++;return}
   for(const [i,s] of this.sessions.entries()){
-   if(this.tick*dt<s.pitTime){
+   if(!s)continue;
+   if(i&&this.series.config.russian&&this.tick%24===0&&
+     (worst(s.damage)>.38||s.tyres.clearance<.2))requestPit(this,s);
+   if(s.clock+1e-8<s.pitTime){
     // Time on the clock (including an unfinished lap) and on the surface
     // elapses during repairs. No motor current or tyre wear in the pits.
-    s.clock+=dt;s.contact.lane.advanceTime(dt);
+    s.clock+=dt;s.contact.lane.advanceTime(dt);s.thermal();
+    if(s.servicing&&s.clock+1e-8>=s.pitTime){
+     if(!this.qual)s.replaceTyres();
+     s.damage=intact();s.servicing=false;s.serviced+=serviceSeconds;
+    }
    }else if(i)s.tick(this.drivers[i](this.tick),.55);
    else s.tick(gas,brake,choke);
   }
@@ -123,13 +151,27 @@ export class TimedHeat{
   if(this.results)return;
   const {series}=this;
   this.results=series.groups.map((g,i)=>this.rows(i));
+  if(this.trial){
+   for(const s of this.sessions)if(s){
+    const p=series.pilots[s.pilotId];
+    p.motorTemp=s.motorTemp;p.wear=s.tyres.seconds;p.damage={...s.damage};s.finish=s.clock;
+   }
+   series.tried=true;
+   return;
+  }
   for(const [i,s] of this.sessions.entries()){
+   if(!s)continue;
    const p=series.pilots[i],score=result(p,s);
    p.history.push({phase:series.phase,round:this.round,group:series.groups.findIndex(g=>g.includes(i)),
     lane:laneNumber(s.index,s.course.id),score,stint:score.laps+score.part-p.score.laps-p.score.part,
-    pit:s.pitTime,damage:{...s.damage},times:s.laps.map(l=>l.time)});
+    pit:s.serviced,motorTemp:s.motorTemp,damage:{...s.damage},times:s.laps.map(l=>l.time)});
+   p.motorTemp=cooled(s.motorTemp,series.config.russian?60:0);
    p.score=score;p.wear=s.tyres.seconds;p.damage={...s.damage};p.pit=false;
-   if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===7))service(p);
+   if(series.config.russian){
+    // Permitted free work at lane changes (§2.5.11). Never replace the
+    // rear axle or tyres in this break. Preserve pre-service results.
+    if(!this.qual&&this.round<7){p.damage.brush=0;p.damage.body=0}
+   }else if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===7))service(p);
    s.finish=s.clock;
   }
   advanceSeries(series,this.results);
@@ -163,16 +205,16 @@ export function readSurface(data){
 }
 
 export function protocol(series){
- const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки, %','Ось, %','Кузов, %','Время кругов, с']];
+ const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сходы','Удары','Сервис, с','Щётки, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с']];
  const fmt=n=>n.toFixed(3).replace('.',',');
- const count=series.pilots[0].history.length;
+ const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
-  const sorted=series.pilots.map(p=>({id:p.id,name:p.name,...p.history[i],...p.history[i].score}))
-   .sort((a,b)=>a.group-b.group||compareRows(a,b,a.phase==='qual'));
+  const sorted=series.pilots.filter(p=>p.history[i]).map(p=>({id:p.id,name:p.name,seed:p.seed,...p.history[i],...p.history[i].score}))
+   .sort((a,b)=>a.group-b.group||(series.config.russian?compareRU:compareRows)(a,b,a.phase==='qual'));
   for(const [j,p] of sorted.entries()){
    const name=/^[=+@-]/.test(p.name)?"'"+p.name:p.name;
-   rows.push([stageName(p.phase,p.group,series.pilots.length/8),p.round+1,(p.phase==='qual'?j:j%8)+1,
-    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.times.map(fmt).join(' ')]);
+   rows.push([stageName(p.phase,p.group,sorted.length/8),p.round+1,(p.phase==='qual'?j:j%8)+1,
+    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.offs,p.impacts,p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.times.map(fmt).join(' ')]);
   }
  }
  return '\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');

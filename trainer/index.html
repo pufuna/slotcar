@@ -101,11 +101,20 @@
 <section id="tunePanel" hidden>
  <small class="eyebrow">НАСТРОЙКИ МОДЕЛИ</small>
  <h2 id="tuneTitle">Гараж</h2>
+ <div id="kitTabs"><button id="kitGear">Шасси и мотор</button><button id="kitRide">Ходовая</button><button id="kitTest">Стенд</button></div>
  <div id="tuneStats"></div>
  <div id="tuneFields" class="pairFields"></div>
+ <div id="kitDescription"></div>
+ <div id="kitBench" hidden>
+  <div id="kitLegend"><b>Разгон за 1,5 с</b><span>Заводская</span><strong>Текущая</strong></div>
+  <svg id="kitChart" viewBox="0 0 530 136" role="img" aria-label="Скорость на прямой в километрах в час"></svg>
+  <div id="kitNumbers"></div>
+  <p>Расчёт на чистой прямой. Газ до упора, затем отдельный тест торможения с 8 м/с при тормозе 100%.</p>
+ </div>
+ <p id="kitRule"></p>
  <p id="tuneDelta"></p>
  <div id="tuneService"></div>
- <p class="tuneNote">Мягкая резина быстрее изнашивается. Низкое шасси раньше начинает задевать полотно. Изменения сохранятся для этого класса и сбросят текущую тренировку.</p>
+ <p class="tuneNote">Применение настроек начнёт тренировку заново. Изменения сохранятся для этого класса.</p>
  <div class="buttons"><button id="tuneStock">Заводские</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
 </section>
 <section id="tourPanel" hidden>
@@ -114,6 +123,7 @@
  <p id="tourInfo"></p>
  <div id="tourConfig">
   <button id="tourResume" hidden></button>
+  <label class="tourMode">Регламент<select id="tourFormat"><option value="ru">Российский · адаптация</option><option value="club">Клубный · свободный</option></select></label>
   <div class="pairFields">
    <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>
    <label>Боты<select id="tourLevel"><option>Начинающие</option><option selected>Клубные</option><option>Эксперты</option></select></label>
@@ -126,11 +136,12 @@
   <div class="buttons" id="tourGroups"></div>
   <div class="tableScroll"><table><thead><tr><th>Место</th><th>Пилот</th><th>Дор.</th><th>Круги</th><th>Лучший</th><th>Сходы</th><th>Удары</th></tr></thead><tbody id="tourRows"></tbody></table></div>
   <p id="tourNext"></p>
+  <label id="lanePick" class="tourMode" hidden>Старт в финале<select id="finalLane"></select></label>
   <div id="tourService"><span id="tourCondition"></span><button id="tourRepair">Ремонт и шины · 3 с</button></div>
  </div>
  <div id="tourRoute"></div>
  <p id="tourStatus"></p>
- <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
+ <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="tourTrial" hidden>Пробная минута</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
 </section>
 <section id="botPanel" hidden>
  <h2 id="botTitle">Гонка с ботами</h2>
@@ -216,6 +227,11 @@
 <p class="note">Отклик курка. 0% — мягче, 50% — без коррекции, 100% — резче. На полном газу разницы нет.</p>
 <label>Ступень чока <input id="choke" type="range" min="0" max="6" value="0"><output id="cl">0</output></label>
 <label>Тормоз <input id="brake" type="range" min="0" max="100" value="55"><output id="bl">55%</output></label>
+<h3 id="stageTitle">Ступени газа</h3>
+<p class="note">Зажмите Z, X или V в любой раскладке. Из нажатых клавиш действует самая сильная. Пробел всегда даёт полный газ. Значения сохраняются по трассам и дорожкам.</p>
+<label>Z · Я <input id="keyGas0" type="range" min="1" max="100"><output></output></label>
+<label>X · Ч <input id="keyGas1" type="range" min="1" max="100"><output></output></label>
+<label>V · М <input id="keyGas2" type="range" min="1" max="100"><output></output></label>
 <label><input id="gasResume" type="checkbox">Начинать и продолжать заезд курком</label>
 <label>Мёртвая зона газа<input type="range" id="deadZone" min="0" max="15" step="0.5"><output></output></label>
 <p class="note">Калибровка газа и выбор оси находятся в разделе «Устройства».</p>

@@ -1,3 +1,4 @@
+import {outrunner} from './brushless.js';
 import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
@@ -132,7 +133,7 @@ function assembly(car,id,setup){
  ctx.translate(320,176);ctx.scale(3.2,3.2);
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
- buildFrame(id,{add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
+ buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
  if(f)add(steel,rod(.94,59),43,7.6,0);
  add(steel,rod(1.03,f?56:64),rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
@@ -196,6 +197,14 @@ function assembly(car,id,setup){
  }
  const mbox=(m,x,y,z,l,h,w)=>motor(m,new T.BoxGeometry(l,h,w),x,y,z);
  const cap=(r,z,w,m)=>motor(m,rod(r,w),0,0,z);
+ const armature=new T.Group();armature.name='armature';shaft.add(armature);
+ const faceWidth=f?2.83:id==='es32'?2.08:2.50;
+ const terminalZ=-half-2.32;
+ const bl=setup?.drive==='bldc';
+ let powerPad;
+ if(bl){
+  powerPad=outrunner({id,setup,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add});
+ }else{
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
  for(const s of [-1,1]){
   // Arched field magnets, wrapped in a rolled steel cheek.
@@ -210,7 +219,24 @@ function assembly(car,id,setup){
    const a=1.05*(i/8-1);
    magnet.push([s*4.85*Math.cos(a),4.85*Math.sin(a)]);
   }
-  motor(titanium,stamping(magnet,[],half*1.72,.03).rotateX(-Math.PI/2),0,0,half*.86);
+  const pieces=(setup?.segments??2)/2;
+  if(pieces===1)motor(titanium,stamping(magnet,[],half*1.72,.03).rotateX(-Math.PI/2),0,0,half*.86);
+  else{
+   const blocks=[];
+   for(let i=0;i<pieces;i++){
+    const t0=i/pieces+.004,t1=(i+1)/pieces-.004;
+    const arc=[];
+    for(const t of [t0,(t0+t1)*.5,t1]){
+     const a=Math.PI*(t-.5);
+     arc.push([s*(width-3+2.42*Math.cos(a)),(height-.48)*Math.sin(a)]);
+    }
+    for(const t of [t1,(t0+t1)*.5,t0]){
+     const a=2.1*(t-.5);arc.push([s*4.85*Math.cos(a),4.85*Math.sin(a)]);
+    }
+    blocks.push(stamping(arc,[],half*1.72,.02).rotateX(-Math.PI/2).translate(0,0,half*.86));
+   }
+   part(shaft,'field-segments',combine(blocks),titanium).userData.count=pieces;
+  }
   motor(steel,stamping(profile,[],half*2,.035).rotateX(-Math.PI/2),0,0,half);
   if(prod){
    // The small stamped motor has one oval vent, the larger X-12 a wide port.
@@ -230,7 +256,6 @@ function assembly(car,id,setup){
   }
  }
  // Terminate the shaft at the pinion rather than inside the rear tyre.
- const faceWidth=f?2.83:id==='es32'?2.08:2.50;
  const tip=pinionZ+faceWidth/2+.045,back=-half-5;
  const spindle=part(shaft,'motor-spindle',rod(.84,tip-back),steel);
  spindle.position.z=(tip+back)/2;
@@ -242,7 +267,6 @@ function assembly(car,id,setup){
  cap(1.64,-half-4.12,1.5,brass);
  // Individual winding bundles wrap the laminated poles. Their angular
  // position follows the pinion rather than the slower rear axle.
- const armature=new T.Group();armature.name='armature';shaft.add(armature);
  const coils=[],laminations=[rod(2.18,half*1.65)];
  for(let i=0;i<3;i++){
   const t=(i+.5)*tau/3;
@@ -270,7 +294,7 @@ function assembly(car,id,setup){
    slots.push(new T.BoxGeometry(.14,.28,2.69).translate(0,2.36,-half-1.6).rotateZ(a));
   }
   part(armature,'laminations',mergeGeometries(plates),ink);
-  part(armature,'segments',mergeGeometries(slots),ink);
+  part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(setup?.timing??0)*Math.PI/180;
   for(const s of [-1,1]){
    motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);
    motor(ink,new T.BoxGeometry(1.25,.23,.09).rotateZ(s*.6),s*3.47,3.55,-half-.79);
@@ -278,7 +302,6 @@ function assembly(car,id,setup){
   motor(steel,new T.TorusGeometry(2.77,.16,8,32),0,0,half+1.16);
   motor(steel,new T.TorusGeometry(1.78,.11,8,32),0,0,-half-4.1);
  }
- const terminalZ=-half-2.32;
  for(const s of [-1,1]){
   if(sealed){
    mbox(brass,s*4,1.3,terminalZ,1.58,2,4.7);
@@ -308,6 +331,7 @@ function assembly(car,id,setup){
   else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
  }
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
+ }
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
  const cogs=[rod(pitchRadius-.17,faceWidth-.03)];
  {
@@ -354,12 +378,14 @@ function assembly(car,id,setup){
   box(copper,guide+1,3.48,s*5,12,.54,3.6);
   for(let j=0;j<9;j++)box(brass,guide-4+j,3.82,s*5,.35,.19,3.6);
   // Insulated leads loop over the side pans, with slack for chassis flex.
-  const end=new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9)
+  const end=bl?powerPad(s):new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9)
     .applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
   add(steel,new T.SphereGeometry(1.31,12,8),end.x,end.y,end.z);
   const points=[end];
   const point=(x,h,z)=>points.push(new T.Vector3(x,h,z*s));
-  if(open){
+  if(bl){
+   point(22,4.28,2.48);point(guide-23,4.19,2.52);point(guide-11,4.87,10);point(guide-3,4.72,9.2);point(guide,4.8,5);
+  }else if(open){
    point(-29,7.2,-6*s);point(-20,5.86,1.22-4*s);
    point(-15,5.4,1.04-2.62*s);point(3,3.72,1.04);
    point(27,3.72,1.06);point(43,3.72,1.11);

@@ -23,30 +23,97 @@ export function openWorkshop(game,close){
  }
  repairs();
  const defaults=tunedProfile(id,tyres);
- function update(){
-  const profile=tunedProfile(id,tyres,Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value])));
-  controls.position.disabled=!profile.setup.ballast;
-  const {ratio,rollout,weight,guideShare}=profile;
+ const tabs=['kitGear','kitRide','kitTest'];
+ let active=0,profile=game.car;
+ const draft={...setup};
+ const ride=['flex','compound','clearance','position','ballast'];
+ const draw=()=>{
+  const {kit,setup:s,ratio,rollout,weight,guideShare}=profile;
   const stats=$('tuneStats');stats.replaceChildren();
   for(const [label,value] of [['Передача',fmt(ratio,2)+' ∶ 1'],['За оборот',fmt(rollout,2)+' мм'],['Масса',weight+' г'],['На флаге',fmt(guideShare*100)+' %']]){
    const block=document.createElement('span'),b=document.createElement('b');
    b.textContent=value;block.append(label,b);stats.append(block);
   }
-  const delta=(key)=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
+  const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
   $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Зацеп '+delta('grip');
-  const changed=Object.keys(controls).some(k=>setup[k]!==profile.setup[k]);
+  const changed=JSON.stringify(setup)!==JSON.stringify(s);
   $('tuneApply').textContent=changed?'Применить и начать заново':'Готово';
-  $('tuneApply').onclick=()=>close(changed?profile.setup:null);
+  $('tuneApply').onclick=()=>close(changed?s:null);
+  $('kitDescription').hidden=active===2;
+  const rpm=Math.round(kit.noLoad/100)*100;
+  const desc=kit.brushless?'Магнитов на колоколе — '+kit.poles+'. Холостой ход при 12 В ≈ '+rpm.toLocaleString('ru')+' об/мин.':
+   s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
+  $('kitDescription').textContent=active===1?'Мягкие шины быстрее изнашиваются. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
+   kit.frame+' · '+kit.name+'. '+desc;
+  $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
+  $('kitRule').classList.toggle('warn',!!kit.issues.length);
+  if(active===2)compare(defaults,profile,game.course);
+ };
+ function populate(){
+  tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
+  $('kitBench').hidden=active!==2;
+  fields.hidden=active===2;
+  service.hidden=active===2;
+  fields.replaceChildren();
+  const options=choices(id,profile.setup);
+  for(const key of Object.keys(controls))if(!options[key])delete controls[key];
+  for(const [key,[title,list,labels]] of Object.entries(options)){
+   if(active===2||ride.includes(key)!==(active===1))continue;
+   const select=document.createElement('select'),label=document.createElement('label');
+   controls[key]=select;select.id='tune-'+key;
+   list.forEach((v,i)=>select.add(new Option(labels?.[i]??String(v).replace('.',','),v,false,v===profile.setup[key])));
+   select.onchange=()=>{
+    draft[key]=list[select.selectedIndex];
+    if(key==='frame'&&id!=='prod32')draft.drive=['dubick','c95'].includes(draft.frame)?'bldc':'dc';
+    profile=tunedProfile(id,tyres,draft);
+    if(key==='drive'){
+     draft.frame=profile.setup.frame;populate();controls.drive.focus();
+    }else if(key==='frame'&&id!=='prod32'){
+     populate();controls.frame.focus();
+    }else{
+     if(key==='ballast')controls.position.disabled=!profile.setup.ballast;
+     draw();
+    }
+   };
+   if(key==='position')select.disabled=!profile.setup.ballast;
+   label.append(title,select);fields.append(label);
+  }
+  draw();
  }
- for(const [key,[title,choicesList,labels]] of Object.entries(choices(id))){
-  const select=document.createElement('select'),label=document.createElement('label');
-  controls[key]=select;select.id='tune-'+key;
-  choicesList.forEach((value,i)=>select.add(new Option(labels?.[i]??String(value).replace('.',','),value,false,value===setup[key])));
-  select.onchange=update;label.append(title,select);fields.append(label);
- }
+ tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;populate()});
  $('tuneStock').onclick=()=>{
-  Object.values(controls).forEach(s=>s.selectedIndex=0);update();
+  for(const k of Object.keys(draft))delete draft[k];
+  Object.assign(draft,defaults.setup);profile=defaults;populate();
  };
  $('tuneCancel').onclick=()=>close(null);
- update();
+ populate();
+}
+import {bench} from './bench.js';
+function compare(stock,profile,course){
+ const runs=[bench(stock,course),bench(profile,course)];
+ const max=Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;
+ const svg=$('kitChart');
+ svg.replaceChildren();
+ function node(type,attrs){
+  const n=document.createElementNS(svg.namespaceURI,type);
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+  svg.append(n);return n;
+ }
+ for(let i=0;i<=3;i++){
+  const y=119-34*i;
+  node('line',{x1:38,x2:521,y1:y,y2:y,stroke:'#36465c'});
+  node('text',{x:5,y:y+4,fill:'#bac8d7','font-size':12}).textContent=Math.round(max*i/3);
+ }
+ runs.forEach((r,j)=>{
+  node('polyline',{points:r.curve.map((v,i)=>[38+483*i/(r.curve.length-1),119-102*v*3.6/max].join(',')).join(' '),
+   stroke:j?'#77ead2':'#99acc8','stroke-width':j?2.5:5,'stroke-dasharray':j?'none':'6 4',fill:'none'});
+ });
+ const table=$('kitNumbers');table.replaceChildren();
+ for(const [key,label,unit,d,mult] of [['sprint','Первые 3 м',' с',3,1],['peak','Скорость к 1,5 с',' км/ч',1,3.6],['braking','Тормозной путь',' м',2,1]]){
+  const row=document.createElement('div');row.append(label);
+  for(const { [key]:value } of runs){
+   const b=document.createElement('b');b.textContent=value?fmt(value*mult,d)+unit:'—';row.append(b);
+  }
+  table.append(row);
+ }
 }

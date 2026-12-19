@@ -2170,3 +2170,173 @@ test('A hard solo rail strike persists after pickup, without a second car or tim
  for(let i=0;i<2/dt;i++)s.tick(0);
  assert.deepEqual(s.damage,d);
 });
+
+import {frameList,bldc} from './equipment.js';
+import {bench} from './bench.js';
+import {StagedThrottle} from './stages.js';
+import {freeLanes,pickLane} from './competition.js';
+import {compareRU,requestPit,ruTable} from './ru-race.js';
+
+test('Three overlapping throttle keys recall their values by venue and public lane',()=>{
+ const storage={},key=new StagedThrottle(storage);
+ key.select('orsk',1);key.set(0,39);key.press('KeyZ');key.press('KeyX');
+ assert.equal(key.gas,.55);key.release('KeyX');assert.equal(key.gas,.39);
+ key.select('ufa',1);assert.equal(key.gas,0);key.press('KeyZ');assert.equal(key.gas,.3);
+ key.select('orsk',8);assert.equal(key.values[0],30);
+ key.select('orsk',1);assert.equal(key.values[0],39);
+});
+test('Garage equipment changes the physical curve and electrical sound without changing wheel pitch',()=>{
+ for(const {id} of classes){
+  const dc=tunedProfile(id),bl=tunedProfile(id,null,{drive:'bldc'});
+  const check=bench(bl,circuit());
+  assert.ok(check.curve.every(Number.isFinite)&&check.peak>8&&check.sprint>0&&check.braking>0);
+  assert.ok(bl.kit.brushless&&!dc.kit.brushless&&frameList(id).length>=2);
+  assert.equal(bl.kit.noLoad,12*bl.kit.kv);
+  const a=new Session(3,bl),b=new Session(3,tunedProfile(id,null,{drive:'bldc',esc:'soft'}));
+  a.tick(1);b.tick(1);assert.ok(a.v>b.v&&b.v>0);
+  b.tick(0);assert.equal(b.command,0);
+  for(const [unit,,kv,poles] of bldc[id]){
+   const k=tunedProfile(id,null,{drive:'bldc',unit});
+   assert.equal(k.kit.kv,kv);
+   const sound=soundState(id,0,1,0,{p:[0,0,0],yaw:0},3,2,0,6,k.setup);
+   assert.equal(sound.events,poles/2);assert.equal(sound.tooth,drives[id].pinion);
+  }
+ }
+ for(const id of ['es24','es32']){
+  const early=tunedProfile(id,null,{timing:26}),late=tunedProfile(id,null,{timing:20});
+  assert.ok(early.power<late.power&&early.power/early.emf>late.power/late.emf);
+  assert.notEqual(early.setupKey,late.setupKey);
+ }
+ assert.equal(tunedProfile('prod32',null,{drive:'bldc'}).kit.issues.length,1);
+ assert.equal(tunedProfile('prod24',null,{frame:'c95'}).kit.issues.length,0);
+ assert.equal(tunedProfile('prod24',null,{drive:'bldc',unit:'d6',clearance:.7}).kit.issues.length,2);
+});
+test('All frame variants have finite geometry, segmented brushed fields or a fixed ESC and rotating bell',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const counts=new Set();
+   for(const [frame] of frameList(id)){
+    const p=tunedProfile(id,null,{frame,segments:24});
+    const m=buildModel(id,undefined,false,null,false,p.setup);
+    assert.equal(p.setup.frame,frame);
+    const get=n=>m.getObjectByName(n);
+    let count=0;
+    get('chassis').traverse(o=>{
+     if(!o.isMesh)return;
+     o.geometry.computeBoundingSphere();
+     assert.ok(Number.isFinite(o.geometry.boundingSphere.radius));
+     count+=o.geometry.attributes.position.count;
+    });
+    counts.add(count);
+    m.setWheelTravel(.023);
+    if(p.kit.brushless){
+     assert.ok(get('esc')&&!get('segments'));
+     assert.equal(get('stator').userData.teeth,9);
+     assert.equal(get('bell-magnets').userData.poles,p.kit.poles);
+     assert.equal(get('rotor-bell').parent.rotation.z,get('drive-pinion').rotation.z);
+     assert.ok(get('rotor-bell').parent.rotation.z!==0);
+     assert.equal(get('stator').parent.rotation.z,0);
+    }else{
+     assert.ok(!get('esc')&&get('segments'));
+     if(id.startsWith('es'))assert.equal(get('field-segments').userData.count,12);
+    }
+   }
+   assert.equal(counts.size,frameList(id).length);
+  }
+ }finally{delete globalThis.document}
+});
+function ruFixture(model='es24'){
+ const cfg={course:'ufa',russian:true,count:16,model,lane:1,level:2,qual:30,duration:15};
+ const series=createSeries(cfg);
+ const banks=[freshLanes(),freshLanes()];
+ const next=()=>new TimedHeat(series,circuit(),tunedProfile(model),banks,cleanRun);
+ const qual=next();
+ assert.equal(qual.remaining,60);
+ for(const [id,s] of qual.sessions.entries())s.laps=[{time:4+id*.01}];
+ qual.complete();return {series,next};
+}
+test('Russian scoring uses the next qualifying time, a pooled Production final and lane priority',()=>{
+ assert.ok(compareRU({id:0,times:[5,4.0002]},{id:1,times:[4.0004,4.8]},true)>0);
+ const {series,next}=ruFixture('prod24');
+ assert.equal(series.phase,'final');assert.equal(freeLanes(series).length,8);
+ assert.ok(pickLane(series,8));assert.equal(assignedLane(series,0),8);
+ const race=next();assert.equal(race.remaining,60);
+ assert.equal(assignedLane(series,8),4);
+ for(const g of race.grids)assert.equal(new Set(g.map(s=>s.index)).size,8);
+ race.sessions[15].laps=[{time:3}];race.complete();
+ assert.equal(ruTable(race.results)[0].id,15);
+ assert.ok(!pickLane(series,1));
+});
+test('Russian semis select eight by overall distance, eliminated player can watch a real final',()=>{
+ const {series,next}=ruFixture();
+ for(let n=0;n<8;n++){
+  const race=next();
+  for(let i=8;i<16;i++)race.sessions[i].laps=[{time:5}];
+  race.complete();
+ }
+ assert.deepEqual(series.groups,[[8,9,10,11,12,13,14,15]]);
+ assert.equal(assignedLane(series,0),null);
+ for(let n=0;n<8;n++){
+  const race=next();assert.ok(race.spectator);assert.equal(race.player.pilotId,8);
+  assert.equal(race.cars.length,8);race.tick=0;
+  for(let i=0;i<180;i++)race.step(0,.55,0);
+  assert.ok(race.player.v>0);
+  race.complete();
+ }
+ assert.ok(series.done);assert.equal(series.pilots[0].history.length,9);
+ assert.equal(protocol(series).split('\r\n').length,1+16*9+8*8);
+});
+test('Russian service consumes live time, interval fixes only braids and shell',()=>{
+ const {series,next}=ruFixture();
+ const race=next(),s=race.player;
+ assert.equal(requestPit(race,s),false);
+ s.tyres.advance(1080);s.damage.axle=.55;
+ race.tick=0;assert.ok(requestPit(race,s));
+ for(let j=0;j<719;j++)race.step(1,.55,0);
+ assert.equal(s.tyres.seconds,1080);assert.equal(s.v,0);
+ race.step(1,.55,0);assert.deepEqual(s.damage,intact());assert.equal(s.tyres.seconds,0);
+ assert.equal(s.serviced,3);s.damage={axle:.1,brush:.2,body:.3};
+ s.tyres.advance(55);race.complete();
+ const p=series.pilots[0];
+ assert.equal(p.wear,55);assert.deepEqual(p.damage,{axle:.1,brush:0,body:0});
+ assert.equal(p.history.at(-1).damage.body,.3);
+});
+test('Trial minute holds the selected grid and conditions tyres without scoring laps or allowing service',()=>{
+ const {series}=ruFixture('prod32');pickLane(series,3);
+ const banks=[freshLanes(),freshLanes()];
+ const race=new TimedHeat(series,circuit(),tunedProfile('prod32'),banks,cleanRun,true);
+ race.tick=0;assert.equal(requestPit(race,race.player),false);
+ for(let i=0;i<2/dt;i++)race.step(.22,.55,0);
+ race.player.laps.push({time:5});race.complete();
+ assert.equal(series.pilots[0].history.length,1);assert.equal(series.pilots[0].score.laps,0);
+ assert.ok(series.pilots[0].wear>0);assert.ok(!pickLane(series,8));
+ assert.equal(assignedLane(series,0),3);
+});
+test('Motor heating responds to current, reduces drive and cools at rest in each class',()=>{
+ for(const {id} of classes)for(const drive of ['dc','bldc']){
+  const p=tunedProfile(id,null,{drive});
+  const hot=new Session(3,p),cold=new Session(3,p);
+  for(let n=0;n<60/dt;n++)hot.thermal(.7);
+  const peak=hot.motorTemp;
+  assert.ok(peak>35&&peak<65);
+  hot.tick(.35);cold.tick(.35);assert.ok(hot.v<cold.v);
+  for(let n=0;n<60/dt;n++)hot.thermal();
+  assert.ok(hot.motorTemp<peak&&hot.motorTemp>22);
+ }
+});
+test('Qualifying permits repairs without tyre replacement, then a short cool-down before racing',()=>{
+ const series=createSeries({russian:true,model:'es24',count:8,lane:1,level:2});
+ const race=new TimedHeat(series,circuit(),tunedProfile('es24'),[freshLanes()],cleanRun);
+ const s=race.player;
+ race.tick=0;s.damage.axle=.7;s.tyres.advance(48);s.motorTemp=52;
+ assert.ok(requestPit(race,s));
+ for(let n=0;n<race.pitTicks;n++)race.step(1,.55,0);
+ assert.equal(s.tyres.seconds,48);assert.equal(s.damage.axle,0);assert.ok(s.motorTemp<52);
+ race.complete();
+ const p=series.pilots[0];
+ assert.equal(p.history[0].motorTemp,s.motorTemp);
+ assert.ok(p.motorTemp>22&&p.motorTemp<s.motorTemp);
+ assert.equal(new TimedHeat(series,circuit(),s.car,[freshLanes()],cleanRun).player.motorTemp,p.motorTemp);
+});
