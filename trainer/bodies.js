@@ -1,6 +1,7 @@
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
-import {loftShell,driver} from './eurosport.js';
+import {shapedHeight} from './mould-profile.js';
+import {loftShell,driver,profile} from './eurosport.js';
 import {printFrontWheels,rearRadius} from './wheels.js';
 
 // Production: the wide hood is continuous from wing to wing. Heights are
@@ -181,10 +182,15 @@ export function paintTouring(c,id,scheme,stretch,s=c.width/204.8){
 
 }
 
+export function clubHeight(id,stretch){
+ const raw=upperSurface(id,rearRadius(id),stretch);
+ const stations=id==='es32'?spider:id==='prod24'?touring:compact;
+ return (x,z)=>raw(profile(x,stations),z);
+}
 export function clubShell(opts){
  const {id,add,liner,black,lacquer,scheme,stretch,macro}=opts;
  const euro=id==='es32',saloon=id==='prod24',radius=rearRadius(id);
- const geo=loftShell(add,liner,macro,euro?spider:saloon?touring:compact,upperSurface(id,radius,stretch),radius,stretch,opts.rival);
+ const geo=loftShell(add,liner,macro,euro?spider:saloon?touring:compact,shapedHeight(id,scheme.shape,upperSurface(id,radius,stretch)),radius,stretch,opts.rival);
  const map=transfer(id,scheme,macro,stretch);
  const skin=lacquer({map,roughness:.19,metalness:.065,alphaTest:euro?0:.5},true);
  skin.name=id+'-lexan';add(skin,geo);

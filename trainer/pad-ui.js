@@ -36,6 +36,7 @@ const dialog=()=>$('modal').open?$('modal'):document.querySelector('dialog[open]
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
+ if(root===$('mould'))return $('formSource');
  if(root===$('modal')&&!$('settings').hidden){
   const page=$('settingsPage').querySelector('section:not([hidden])');
   return page.querySelector('[aria-pressed=true]')||items(page)[0]||$('graphicsDone');
@@ -145,7 +146,7 @@ export function padUI(ui){
   const {action,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
   if(!ready)return;
   const menu=dialog(),inspecting=ui.inspect();
-  if(menu===$('studio')&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
+  if((menu===$('studio')||menu===$('mould'))&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
   if(!menu){
    if(ui.desk.active&&(x||y||zoom)){hints(true);ui.desk.orbit(x,y,zoom,Math.min(delta,.06))}
    else if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
@@ -161,7 +162,7 @@ export function padUI(ui){
    }
    if(action==='back'){
     if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark(typing);return}
-    if(menu===$('modal')||menu===$('studio'))menu.close();
+    if(menu===$('modal')||menu===$('studio')||menu===$('mould'))menu.close();
     else if(available($('backRace')))$('backRace').click();
     else if(available($('netIntro')))$('leave').click();
     else {mark($('leave'));return}

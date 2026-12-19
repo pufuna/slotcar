@@ -47,7 +47,7 @@ export function pitMenu(world){
  $('pitHome').onclick=()=>choose(own);
  $('pitAll').onclick=()=>choose(null);
  $('pitCloseup').onclick=()=>choose(focus??own,!close);
- $('pitCanvas').ondblclick=()=>{if(!members[0]?.desk)$('pitCloseup').click()};
+ $('pitCanvas').ondblclick=()=>{if(!members[0]?.desk&&!members[0]?.fitting)$('pitCloseup').click()};
  function update(reset){
   const me=members.find(m=>m.lane===own);
   const showing=members.find(m=>m.lane===focus);
@@ -90,7 +90,7 @@ export function pitMenu(world){
   hide,park,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   atTable(entry,style,reset=false){
-   const dest=$(style?'stationPage':'deskStage');
+   const dest=$(entry.fitting?'formView':style?'stationPage':'deskStage');
    const entering=view.parentNode!==dest;
    if(entering)dest.append(view);
    venue=world.course();members=[entry];own=entry.lane;onchange=null;

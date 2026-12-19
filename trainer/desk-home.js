@@ -1,3 +1,4 @@
+import {editMould,shapeOptions} from './forming.js';
 import {editCoat} from './studio.js';
 import {encodeArt} from './stencils.js';
 import {slots} from './drawer.js';
@@ -37,10 +38,8 @@ export function workplace(ui){
    for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(id===key));
    if(preview){
     const select=$('shellShape');
-    if(select.dataset.model!==id){
-     select.dataset.model=id;
-     select.replaceChildren(...shellNames(id).map((text,i)=>new Option(text,i)));
-    }
+    select.replaceChildren(...shellNames(id).map((text,i)=>new Option(text,i)),
+     ...shapeOptions(id,paint.shape).map(([code,text])=>new Option(text,code)));
     select.value=String(paint.shape??0);
     $('bareFrame').textContent=bare?'Поставить кузов':'Снять кузов';
    }
@@ -123,7 +122,15 @@ export function workplace(ui){
   const entry=ui.entry();
   editCoat(entry.profile,liveryFor(entry.profile.id,entry.paint),ui.pits,colour);
  };
- $('shellShape').onchange=e=>colour(null,+e.target.value);
+ $('openMould').onclick=()=>{
+  editMould(ui.entry(),ui.pits,code=>{
+   if(code)colour(null,code);else refresh(true);
+  });
+ };
+ $('shellShape').onchange=e=>{
+  const value=e.target.value;
+  colour(null,value.length===1?+value:value);
+ };
  $('deskResetPaint').onclick=()=>colour(liveryFor(ui.entry().profile.id).id,0);
  for(const b of table.querySelectorAll('.toDesk'))b.onclick=()=>show();
  $('modal').addEventListener('close',()=>{

@@ -1,3 +1,4 @@
+import {shapedHeight} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {printFrontWheels} from './wheels.js';
@@ -35,7 +36,7 @@ const stations=[
 ];
 const smooth=T.MathUtils.smoothstep,lerp=T.MathUtils.lerp;
 const gaussian=x=>Math.exp(-x*x);
-function profile(x,stations){
+export function profile(x,stations){
  const i=stations.findIndex(s=>s[0]>=x);
  if(i<=0)return stations[i===0?0:stations.length-1];
  const a=stations[i-1],b=stations[i];
@@ -71,8 +72,9 @@ function upper(row,z){
  y+=1.27*gaussian((x+53)/4.3)*gaussian((a-37)/1.6);
  return y;
 }
-export function euroShell(add,trim,fine,rival){
- return loftShell(add,trim,fine,stations,upper,8.65,1,rival);
+export const euroHeight=(x,z)=>upper(profile(x,stations),z);
+export function euroShell(add,trim,fine,rival,shape){
+ return loftShell(add,trim,fine,stations,shapedHeight('es24',shape,upper),8.65,1,rival);
 }
 
 // Shared cut lines and developed UVs. Track the real tyre radius even when

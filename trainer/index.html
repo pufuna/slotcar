@@ -50,6 +50,7 @@
  <div id="bodyBar" hidden>
   <button class="toDesk">← На стол</button>
   <select id="shellShape" aria-label="Кузов"></select>
+  <button id="openMould" title="Примерка, импорт и экспорт OBJ">Форма</button>
   <button id="bareFrame"></button>
   <div id="colourPick"></div>
   <button id="openStudio">Покраска</button>
@@ -134,6 +135,52 @@
  <div id="standings"></div>
  <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
 </div></dialog>
+<dialog id="mould" aria-labelledby="formTitle">
+ <div class="formTop">
+  <strong id="formTitle">Форма кузова</strong><span id="formClass"></span>
+  <button id="formCancel">Отмена</button><button id="formApply">На модель</button>
+ </div>
+ <div class="formTools">
+  <h3>Заготовка</h3>
+  <div class="formLine">
+   <select id="formSource" aria-label="Основа профиля"></select>
+   <button id="formOpen">Открыть OBJ</button>
+   <input type="file" id="formFile" accept=".obj" hidden>
+  </div>
+  <div id="formImported" hidden>
+   <div id="formFilename"></div>
+   <select id="formAxis" aria-label="Ориентация исходной сетки">
+    <option value="y+x">Верх Y · нос +X</option><option value="y-x">Верх Y · нос −X</option>
+    <option value="y+z">Верх Y · нос +Z</option><option value="y-z">Верх Y · нос −Z</option>
+    <option value="z+x">Верх Z · нос +X</option><option value="z-x">Верх Z · нос −X</option>
+    <option value="z+y">Верх Z · нос +Y</option><option value="z-y">Верх Z · нос −Y</option>
+   </select>
+   <div id="formStats"></div>
+  </div>
+  <div class="formLine"><h3>Профиль</h3><button id="formZero">Сбросить правки</button></div>
+  <div id="formSliders"></div>
+  <div class="formLine"><h3>Мои формы</h3></div>
+  <div class="formLine">
+   <select id="formSlot" aria-label="Ячейка формы"></select>
+   <button id="formSave">Сохранить</button>
+  </div>
+  <div id="formMessage" role="status"></div>
+  <div class="formExport">
+   <p id="formExplain"></p>
+   <div class="formLine"><button id="formBlank">Шаблон OBJ</button><button id="formExport">Скачать форму</button></div>
+  </div>
+ </div>
+ <div id="formView"></div>
+ <div class="formFoot">
+  <div><b>Сечение по центру</b><small>Пунктир — штатный профиль</small></div>
+  <svg id="formPlot" viewBox="0 0 360 82" aria-label="Профиль формы, нос справа">
+   <path d="M5 22H355 M5 43H355 M5 64H355" stroke="#ffffff19"/>
+   <path id="formBase" fill="none" stroke="#c3cfda" stroke-dasharray="4 4" stroke-width="1.5"/>
+   <path id="formLine" fill="none" stroke="#79dfc8" stroke-width="2.5"/>
+  </svg>
+  <button id="formCompare" aria-pressed="false">Показать исходный</button>
+ </div>
+</dialog>
 <dialog id="studio" aria-labelledby="coatTitle">
  <div class="coatTop">
   <strong id="coatTitle">Покраска кузова</strong><span id="coatCar"></span>

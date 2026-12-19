@@ -16,9 +16,9 @@ export function inspection(opts,profile){
  return issues;
 }
 
-// The packet contains indices in the local parts catalogue. No forces,
-// arbitrary settings, asset URLs or geometry are accepted from another peer.
-// Catalogue order is part of wire protocol 29.
+// Peers exchange catalogue indices, paint and a bounded height field.
+// Never accept forces, arbitrary settings, asset URLs or triangle meshes.
+// Catalogue order is part of wire protocol 30.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),

@@ -1,3 +1,4 @@
+import {trimmedX} from './mould-profile.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {raceNumber} from './stencils.js';
 import {makeFormula,paintNose} from './formula.js';
@@ -92,7 +93,7 @@ function lacquer(options,backing=false){
 // Only reshape the moulded upper shell. Leave wheels, gear clearances,
 // mounting pins, tray and rear aperture at their class dimensions.
 export function mould(geo,id,shape){
- if(!shape)return;
+ if(!shape||typeof shape==='string')return;
  const pos=geo.attributes.position;
  const fall=t=>1-T.MathUtils.smoothstep(Math.abs(t),.34,1);
  for(let i=0;i<pos.count;i++){
@@ -144,7 +145,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  if(euro){
   const skin=lacquer({map:euroPaint(scheme,macro),roughness:.19,metalness:.065},true);
   skin.name='es24-lexan';
-  add(skin,euroShell(add,liner,macro,rival));
+  add(skin,euroShell(add,liner,macro,rival,scheme.shape));
   driver({add,black,lacquer,scheme,rival});
  }else clubShell({id,add,liner,black,lacquer,scheme,stretch,macro,rival});
  // The back is trimmed away below the spoiler. Its lower edge and the
@@ -173,7 +174,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
    const p=geo.attributes.position;
    for(let i=0;i<p.count;i++){
     const x=p.getX(i);
-    p.setX(i,x-.165*Math.min(0,x+69)-.111*Math.max(0,x-69));
+    p.setX(i,trimmedX(x));
    }
    geo.computeVertexNormals();
   }

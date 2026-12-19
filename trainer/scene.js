@@ -846,7 +846,7 @@ $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
- if($('studio').open||$('modal').open||multiplayer.open||e.repeat)return;
+ if($('mould').open||$('studio').open||$('modal').open||multiplayer.open||e.repeat)return;
  if(desk.active){
   if(e.code==='Escape')desk.back();
   if(e.code==='KeyC')desk.camera();

@@ -806,3 +806,60 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 #tunePanel:has(#kitSheet:not([hidden])) :is(#tuneStats,#tuneDelta){display:none}
 @media(max-height:760px){#kitSheet :is(th,td){padding:5px}}
 @media(max-width:600px){#kitTabs{flex-wrap:wrap}#kitSheet table{font-size:12px}}
+
+/* The forming panel reuses the camera and model on the pilot's desk. */
+#mould{width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;border:0;border-radius:0;padding:0;margin:0;background:#10141b;color:#f5f7fc;font-size:clamp(12px,.97vw,16px)}
+#mould[open]{display:grid;grid-template-columns:clamp(325px,29vw,515px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#mould :is(.formTop,.formLine,.formFoot){display:flex;align-items:center;gap:10px}
+#mould .formTop{padding:1.55vh 2vw;border-bottom:var(--line);grid-column:1/-1}
+#mould .formTop strong{font-size:1.38em;font-weight:800}
+#formClass{margin-right:auto;color:#afbbcc}
+#mould button,#mould select{background:#272e39;color:#edf1f7;border:var(--line);font:inherit;height:clamp(32px,4.35vh,44px);border-radius:8px;min-width:0;padding:0 .9em;white-space:nowrap}
+#mould select{flex:auto}
+#mould button:disabled{opacity:.42}
+#mould button:hover:enabled,#mould button[aria-pressed=true]{background:#39485e}
+#mould #formApply,#bodyBar #openMould{background:#df3a28;color:white}
+#mould #formApply:hover,#bodyBar #openMould:hover{background:#fa4a37}
+#bodyBar #openStudio{background:#242d38}
+#bodyBar #openStudio:hover{background:#374251}
+#mould .formTools{grid-area:2/1/4/2;overflow:auto;min-width:0;min-height:0;padding:2.35vh 1.65vw 2vh;background:#171c24;border-right:var(--line);display:flex;flex-direction:column;gap:1.24vh}
+#mould .formTools>*{flex-shrink:0}
+#mould h3{margin:0 auto 0 0;font-size:1.09em}
+#mould .formTools>.formLine:has(h3){padding-top:1.75vh;border-top:var(--line);margin-top:.55vh}
+#mould #formZero{font-size:.9em;height:29px;background:transparent;color:#bbc6d9}
+#formImported{background:#10141b;border-radius:8px;padding:12px}
+#formFilename{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#formAxis{width:100%;margin:9px 0}
+#formStats,#formExplain,#formMessage,#mould small{font-size:.94em;line-height:1.5;color:#b1bdcd}
+#formSliders{display:grid;row-gap:1.5vh}
+#formSliders label{display:grid;grid-template-columns:1fr auto;row-gap:.64vh;align-items:center}
+#formSliders output{font-variant-numeric:tabular-nums;color:#88e8cf}
+#formSliders input{grid-column:1/-1;width:100%;margin:0;height:18px;accent-color:#f34b37}
+#formMessage{color:#7ee1bb}
+#formMessage.warn{color:#ffc580}
+#mould .formExport{margin-top:auto}
+#mould .formExport button{flex:1;padding:0 .2em}
+#formView{grid-area:2/2;min-height:0;min-width:0}
+#formView #pitView,#formView #pitStage{min-height:0;border:0}
+#formView :is(.pitHead,#pitAngles,#pitSeats){display:none}
+#mould .formFoot{padding:1.4vh 2vw;grid-area:3/2;justify-content:space-between;border-top:var(--line)}
+#mould .formFoot small{display:block;margin-top:3px}
+#formPlot{min-width:0;height:clamp(58px,9vh,112px);flex:1}
+@media(max-width:1210px){
+ #bodyBar #paints{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+ #bodyBar #paints button{height:clamp(18px,3.8vh,30px);width:29px}
+ #bodyBar>button{padding-inline:.72vw;font-size:12px}
+ #bodyBar #shellShape{width:136px}
+}
+@media(max-width:950px){
+ #bodyBar #paintMix{flex-direction:column;gap:2px}
+ #bodyBar #paints button{width:22px}
+ #bodyBar #shellShape{width:115px}
+ #mould .formFoot>div{display:none}
+}
+@media(max-height:740px){
+ #mould .formTools{gap:7px;padding-top:12px}
+ #formSliders{row-gap:7px}
+ #formSliders label{row-gap:2px}
+ #formExplain{margin-block:4px 8px}
+}

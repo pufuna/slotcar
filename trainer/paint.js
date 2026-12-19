@@ -1,3 +1,4 @@
+import {canonicalMould,points} from './mould-profile.js';
 import {decodeArt} from './stencils.js';
 // Two-tone body and contrasting decals. A driver's choice is per class.
 export const liveries=[
@@ -13,8 +14,10 @@ export const liveries=[
 ];
 const defaults={es24:'scarlet',es32:'mint',prod24:'azure',prod32:'pink',f132:'sun'};
 export function liveryFor(id,choice){
- const shape=typeof choice==='string'&&/^s[12]:/.test(choice)?+choice[1]:0;
- const colour=shape?choice.slice(3):choice;
+ const str=typeof choice==='string',end=points+3;
+ const mod=str&&choice[end]===':'&&canonicalMould(id,choice.slice(0,end));
+ const shape=mod?choice.slice(0,end):str&&/^s[12]:/.test(choice)?+choice[1]:0;
+ const colour=shape?choice.slice(mod?end+1:3):choice;
  const selected=liveries.find(p=>p.id===colour)??(typeof colour==='string'&&/^#[a-f0-9]{6}#[a-f0-9]{6}$/.test(colour)?
   {id:colour,name:'Своя',base:colour.slice(0,7),accent:colour.slice(7)}:decodeArt(colour));
  if(!selected)return liveries.find(p=>p.id===defaults[id]);
@@ -28,5 +31,6 @@ export function shellNames(id){
   ['Спайдер','Длинный обтекатель','Широкие крылья'];
 }
 export function finishId(scheme,shape){
+ if(typeof shape==='string')return shape+':'+(scheme.colour??scheme.id);
  return shape===1||shape===2?'s'+shape+':'+(scheme.colour??scheme.id):scheme.colour??scheme.id;
 }

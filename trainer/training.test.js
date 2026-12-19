@@ -1723,7 +1723,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-29-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-30-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1743,7 +1743,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-29',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-30',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -3100,7 +3100,7 @@ test('ESC brake is independent of launch, throttle brake and motor selection, in
   assert.deepEqual(run(500),c);
  }
 });
-test('Protocol 29 preserves the chosen frame, motor and settings across every class',()=>{
+test('Protocol 30 preserves the chosen frame, motor and settings across every class',()=>{
  for(const {id} of classes){
   const opts={model:id,format:'club',limit:'any'};
   for(const [frame] of frameList(id)){
@@ -3492,7 +3492,7 @@ test('9,000 approaches to a stranded car across all lanes, five venues and five 
  assert.equal(count,9000);
 });
 
-test('SC29 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
+test('SC30 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
  for(const frame of ['c26','c25','champion'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
@@ -3602,6 +3602,115 @@ test('Lane spots follow all 40 slots without repainting the mould or persisting 
    let recycled=false;stamp.addEventListener('dispose',()=>recycled=true);surface.dispose();
    assert.ok(recycled);
    assert.equal(buildModel(id,'mint').setLane,undefined);
+  }
+ }finally{delete globalThis.document}
+});
+
+import {readObj,writeObj,scanObj,formGrid,pressTool,maxBytes} from './obj-mould.js';
+import {points,encodeMould,decodeMould,canonicalMould,pressing} from './mould-profile.js';
+const sampleMould=id=>pressTool(id,decodeMould(id),{front:3.4,middle:1.4,sides:3.8,back:1.6});
+
+test('OBJ upper moulds round-trip through Blender axes, translated and scaled triangles, across all five classes',()=>{
+ for(const {id} of classes){
+  const code=sampleMould(id);
+  assert.equal(code.length,734);assert.ok(canonicalMould(id,code));
+  const obj=readObj(writeObj(id,code));
+  assert.equal(obj.xyz.length,points);
+  assert.equal(obj.faces.length,1344);
+  const old=JSON.stringify(obj);
+  for(const [axis,rotate] of [
+   ['y+x',(x,y,z)=>[x,y,z]],['y-x',(x,y,z)=>[-x,y,-z]],
+   ['z+x',(x,y,z)=>[x,-z,y]],['z-x',(x,y,z)=>[-x,z,y]],
+   ['z+y',(x,y,z)=>[z,x,y]],['z-y',(x,y,z)=>[-z,-x,y]],
+   ['y+z',(x,y,z)=>[-z,y,x]],['y-z',(x,y,z)=>[z,y,-x]]
+  ]){
+   const xyz=obj.xyz.map(v=>rotate(...v).map((a,i)=>i+a*.001));
+   const scan=scanObj(id,{xyz,faces:obj.faces},axis);
+   assert.equal(scan.count,points);
+   assert.equal(pressTool(id,scan.heights),code,id+' '+axis);
+  }
+  assert.equal(JSON.stringify(obj),old);
+  const raw=scanObj(id,readObj(writeObj(id)));
+  assert.equal(pressTool(id,raw.heights),encodeMould(id,new Float64Array(points)));
+  const h=pressing(id,code);
+  assert.equal(h(.7,1),0);assert.equal(h(1,0),0);assert.equal(h(0,0),0);
+  assert.ok(h(.79,.2)>.4);
+  assert.equal(formGrid(id).length,points);
+ }
+});
+
+test('OBJ extrema preserve the datum and fit the same gauge in the file and in-game',()=>{
+ for(const {id} of classes)for(const d of [-2,4]){
+  const code=pressTool(id,decodeMould(id),{front:d,middle:d,sides:d,back:d});
+  const obj=readObj(writeObj(id,code));
+  assert.equal(pressTool(id,scanObj(id,obj).heights),code);
+  const y=obj.xyz.map(p=>p[1]),reference=formGrid(id).map(p=>p[1]);
+  assert.ok(Math.abs(Math.min(...y)-Math.min(...reference))<.00001);
+  assert.ok(Math.max(...y)<={es24:34.9,es32:32.4,prod24:34.95,prod32:29.25,f132:19}[id]);
+ }
+});
+
+test('OBJ import discards materials, handles relative index quads and checks invalid, oversized and sparse geometry',()=>{
+ const obj=readObj('mtllib ignored.mtl\nv 0 0 0\nv 100 0 0\nv 100 4 50\nv 0 2 50\nusemtl yellow\nf -4//1 -3/2 -2 -1 # skin');
+ assert.deepEqual(obj.faces,[[0,1,2],[0,2,3]]);
+ assert.equal(scanObj('es24',obj).count,points);
+ assert.deepEqual(Object.keys(obj),['xyz','faces']);
+ for(const text of ['v 1 2 3\nf 1 2 3','v 1e500 0 0','v NaN 0 0','f -1 -2 -3','v 1 2 3\nf 1 1 0',
+  'mtllib only','v 0 0 0\nf 1 1','x\0x',' '.repeat(maxBytes+1),'v 0 1 0\n'.repeat(40001)]){
+  assert.throws(()=>readObj(text));
+ }
+ assert.throws(()=>scanObj('prod32',obj,'y+z'));
+ assert.throws(()=>scanObj('prod32',{...obj,faces:[[0,1,1]]}));
+ assert.throws(()=>scanObj('es32',{...obj,xyz:obj.xyz.map(([x,y,z])=>[x,0,z])}));
+ assert.throws(()=>encodeMould('prod24',[1]));
+});
+
+test('SC30 shares eight full paint jobs and custom forms within one lobby packet, without changing physics',()=>{
+ const art=raceDesign();
+ art.layers=art.layers.filter(l=>l.type===brush);
+ art.layers[0].points=Array(986).fill(0);
+ const coat=decodeArt(encodeArt(art));
+ const name='Я'.repeat(16);
+ for(const {id} of classes){
+  const code=sampleMould(id),paint=finishId(coat,code),profile=tunedProfile(id);
+  const packet=packCar(profile,paint);
+  const opts={...twoPilots,t:'lobby',lane:0,model:id,tyres:id==='prod32'?'black':undefined,lanes:[0,1,2,3,4,5,6,7],
+   names:Array(8).fill(name),desks:Array(8).fill(presets[0]),cars:Array(8).fill(packet)};
+  const bytes=Buffer.byteLength(JSON.stringify({...opts,layout:{version:1,name:name+name,nodes:Array(28).fill([-1000,800,350]),start:95,upper:1,reverse:true}}));
+  assert.ok(bytes<32768,id+' '+bytes);
+  const copy=checkedGrid(JSON.parse(JSON.stringify(opts)));
+  assert.equal(copy.length,8);
+  assert.deepEqual(copy[7],{profile,paint});
+  assert.equal(liveryFor(id,copy[7].paint).shape,code);
+  assert.equal(finishId(liveryFor(id,paint),0),coat.id);
+  for(const broken of [code.slice(0,-1),code+'x',code.slice(0,3)+'!'+code.slice(4),code.slice(0,3)+'_'.repeat(points),
+   sampleMould(id==='prod24'?'prod32':'prod24')]){
+   assert.throws(()=>readCar(opts,packCar(profile,broken+':mint')),/paint/);
+  }
+ }
+});
+
+test('Moulding changes the upper skin for the race, the bench and opponents, leaving the axle and gears fixed',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes)for(const [macro,rival] of [[false,false],[false,true],[true,false]]){
+   const original=buildModel(id,'mint',macro,'black',rival);
+   const other=buildModel(id,sampleMould(id)+':mint',macro,'black',rival);
+   for(const name of ['rear-axle','drive-pinion','driven-gear','guide-pickup']){
+    const at=car=>car.getObjectByName(name).getWorldPosition(new Vector3());
+    assert.ok(at(original).distanceTo(at(other))<1e-10);
+   }
+   const skin=car=>car.getObjectByName(id+'-lexan').geometry;
+   assert.deepEqual(skin(original).attributes.uv.array,skin(other).attributes.uv.array);
+   const a=skin(original).attributes.position,b=skin(other).attributes.position;
+   let max=0;
+   for(let i=0;i<a.count;i++){
+    assert.equal(a.getX(i),b.getX(i));assert.equal(a.getZ(i),b.getZ(i));
+    max=Math.max(max,Math.abs(a.getY(i)-b.getY(i)));
+    if(id!=='f132'&&(Math.abs(a.getZ(i))>=39||a.getX(i)===a.getX(0)||a.getX(i)===a.getX(a.count-1)))assert.equal(a.getY(i),b.getY(i));
+   }
+   assert.ok(max>.8&&max<6.2,id+' '+max);
   }
  }finally{delete globalThis.document}
 });

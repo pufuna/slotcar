@@ -1,22 +1,30 @@
+import {pressing} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {driver} from './eurosport.js';
 
 // The open-wheel car uses its own millimetre geometry rather than a scaled closed shell.
+const noseRows=[[-46,16.9,1,0],[-41,16.4,10,1.25],[-34,14,14,3],[-19,10,16,9],[0,9,13,8],
+ [22,8,11,7],[48,7,8,5],[64,6,6,4],[73,6,4,3],[75,6,0,0]];
+const curvesFor=stations=>stations[0].map((_,k)=>new T.SplineCurve(stations.map(a=>new T.Vector2(a[0],a[k]))));
+const noseCurves=curvesFor(noseRows);
+export const noseSection=u=>noseCurves.map(c=>c.getPoint(.55+.34*u).y);
 export function makeFormula(opts){
  const {add,slab,oval,red:paint,black,scheme,macro,lacquer}=opts;
  const white=lacquer({color:0xffffff}),accent=lacquer({color:scheme.accent});
  accent.name='trim-coat';
  // Loft elliptical sections along the axis. End stations close the nose and tail.
  function hull(stations,z,mat){
-  const curves=stations[0].map((_,k)=>new T.SplineCurve(stations.map(a=>new T.Vector2(a[0],a[k]))));
+  const curves=curvesFor(stations);
+  const surface=stations===noseRows&&pressing('f132',scheme.shape);
   const points=[],indices=[],uv=[];
   const rows=opts.rival?26:macro?168:72,sides=opts.rival?14:macro?72:36;
   for(let i=0;i<=rows;i++){
    const [x,y,w,h]=curves.map(c=>c.getPoint(i/rows).y);
    for(let j=0;j<=sides;j++){
     const a=2*Math.PI*(j/sides-.5),b=i*(sides+1)+j;
-    points.push(x,y+Math.cos(a)*h,z+Math.sin(a)*w);
+    const delta=surface&&Math.cos(a)>0?surface((i/rows-.55)/.34,Math.sin(a)/.94):0;
+    points.push(x,y+Math.cos(a)*h+delta,z+Math.sin(a)*w);
     uv.push((x+50)/128,1-j/sides);
     if(i&&j)indices.push(b-sides-2,b-sides-1,b,b-sides-2,b,b-1);
    }
@@ -34,8 +42,7 @@ export function makeFormula(opts){
  const nose=lacquer({map:decal});nose.name='f132-lexan';
  slab(black,-6,1.3,0,65,1,51);
  slab(black,14,1.3,0,99,1,27);
- hull([[-46,16.9,1,0],[-41,16.4,10,1.25],[-34,14,14,3],[-19,10,16,9],[0,9,13,8],
- [22,8,11,7],[48,7,8,5],[64,6,6,4],[73,6,4,3],[75,6,0,0]],0,nose);
+ hull(noseRows,0,nose);
  hull([[-54,12,0,0],[-38,14,7,4],[-22,16,8,6],[-12,19,6,8],[-8,19,4,6],[-7,18,0,0]],0,paint);
  oval(black,-8,22,0,1.9,3.8,4);
  oval(black,3,15,0,15,4,9.3);
