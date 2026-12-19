@@ -1,5 +1,5 @@
 // Same 240 Hz model on each machine. Only batches of driver inputs are sent.
-// Lanes do not interact, so local steering never waits for a network round trip.
+// Live heats process complete ticks through HeatQueue.
 import {classes} from './classes.js';
 import {venues} from './track.js';
 export const lengths=[0,5,10,20];
@@ -12,11 +12,15 @@ export function validHeat(o){
 export function nextLane(used){
  return [4,3,5,2,6,1,7,0].find(i=>!used.includes(i));
 }
-export function applyInput(car,data,limit,elapsed){
- if(!car||!Array.isArray(data)||data.length!==4||!data.every(Number.isFinite))return false;
+export function validInput(data){
+ if(!Array.isArray(data)||data.length!==4||!data.every(Number.isFinite))return false;
  const [n,gas,brake,choke]=data;
- if(!Number.isInteger(n)||n<1||n>60||gas<0||gas>1||brake<0||brake>1||
-   !Number.isInteger(choke)||choke<0||choke>6||car.clock>elapsed+1||car.finish!=null)return false;
+ return Number.isInteger(n)&&n>=1&&n<=60&&gas>=0&&gas<=1&&brake>=0&&brake<=1&&
+   Number.isInteger(choke)&&choke>=0&&choke<=6;
+}
+export function applyInput(car,data,limit,elapsed){
+ if(!car||!validInput(data)||car.clock>elapsed+1||car.finish!=null)return false;
+ const [n,gas,brake,choke]=data;
  for(let i=0;i<n;i++){
   car.tick(gas,brake,choke);
   if(limit&&car.laps.length>=limit){

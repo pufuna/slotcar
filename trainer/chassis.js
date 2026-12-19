@@ -1,3 +1,4 @@
+import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
@@ -305,7 +306,7 @@ function assembly(car,id){
  }
  part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
- const guide=f?56:69;
+ const guide=pivotMM(id)+5;
  pickups(car,guide,metal,open);
  const jacket=open?metal(0xffc913,.042,.28):ink;
  if(open){

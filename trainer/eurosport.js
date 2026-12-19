@@ -70,17 +70,18 @@ function upper(row,z){
  y+=1.27*gaussian((x+53)/4.3)*gaussian((a-37)/1.6);
  return y;
 }
-export function euroShell(add,trim,fine){
- return loftShell(add,trim,fine,stations,upper,8.65,1);
+export function euroShell(add,trim,fine,rival){
+ return loftShell(add,trim,fine,stations,upper,8.65,1,rival);
 }
 
 // Shared cut lines and developed UVs. Track the real tyre radius even when
 // the body has different longitudinal and vertical scale (ES-32).
-export function loftShell(add,trim,fine,stations,upper,radius,stretch){
+export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=false){
  const positions=[],uv=[],indices=[];
- const step=fine ? .5 : 1;
+ // Preserve the same envelope and wheel cutouts on distant opponents.
+ const step=rival?2.6:fine?.5:1;
  const xs=[];
- for(let i=-85;i<=84;i+=step)xs.push(i);
+ for(let i=0;i<=Math.round(169/step);i++)xs.push(-85+i*step);
  // Exact lower corners keep the wheel opening from leaning with tessellation.
  const well=radius+1.5,span=well*stretch;
  for(const side of [-1,1])xs.push(-51+side*span,-51+side*(span+.01));
@@ -95,7 +96,7 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch){
   const cross=[];
   const h=upper(shape,39);
   const v=Math.min(1,(h-foot)*.35);
-  for(let z=-39;z<=39;z+=step)cross.push([z,upper(shape,z),z]);
+  for(let j=0;j<=Math.round(78/step);j++){const z=-39+j*step;cross.push([z,upper(shape,z),z])}
   for(const s of [-1,1]){
    const flank=[[edge-.93,h-.19*v,39.62],[edge-.4,h-.62*v,40.1],
     [edge-.14,h-1.27*v,40.55],[edge,foot+(h-foot)*.28,0],[edge,foot,0]];
@@ -186,19 +187,19 @@ export function euroPaint(scheme,fine){
 
 // A shallow vac-formed driver insert with the steering wheel, shoulders,
 // harness, gauntlets, full-face helmet, visor pivots and rolled edge.
-export function driver({add:put,black,lacquer,scheme},{x=0,y=0,z=-7.65,scale=1}={}){
+export function driver({add:put,black,lacquer,scheme,rival},{x=0,y=0,z=-7.65,scale=1}={}){
  function add(m,g,X=0,Y=0,Z=0){
   put(m,g.translate(X,Y,Z-z).scale(scale,scale,scale),x,y,z);
  }
  function oval(m,X,Y,Z,l,h,w){
-  add(m,new T.SphereGeometry(1,48,20).scale(l,h,w),X,Y,Z);
+  add(m,new T.SphereGeometry(1,rival?10:48,rival?6:20).scale(l,h,w),X,Y,Z);
  }
  const white=lacquer({color:0xfff9ea}),glove=lacquer({color:0xffbb0a});
  const suit=new T.MeshStandardMaterial({color:0x233145,roughness:.7});
  const band=lacquer({color:scheme.accent}),visor=lacquer({color:0x07121d,roughness:.12});
  const line=(m,r,...pts)=>{
   const path=pts.map(([x,y,d])=>new T.Vector3(x,y,z+d));
-  add(m,new T.TubeGeometry(new T.CatmullRomCurve3(path),18,r,8,false));
+  add(m,new T.TubeGeometry(new T.CatmullRomCurve3(path),rival?6:18,r,rival?4:8,false));
  };
  oval(black,5,14.2,z,12.85,2.67,6.38);
  oval(suit,2,16.7,z,6.45,2.7,5.75);

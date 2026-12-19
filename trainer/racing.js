@@ -1,0 +1,93 @@
+import {dt} from './simulation.js';
+import {Contacts} from './collisions.js';
+import {validInput} from './heat.js';
+
+function advance(car,gas,brake,choke,laps){
+ car.tick(gas,brake,choke);
+ if(laps&&car.laps.length>=laps)car.finish=car.lapStart;
+}
+
+// Keep one ordered stream per lane. Resolve a tick only once all its inputs
+// are present, irrespective of how WebRTC split them into messages.
+export class HeatQueue{
+ constructor(cars,laps){
+  this.cars=cars;this.laps=laps;this.contacts=new Contacts();
+  this.streams=new Map(cars.map(car=>[car.index,{sent:0,packets:[],car}]));
+  this.tick=0;
+ }
+ sent(lane){return this.streams.get(lane).sent}
+ enqueue(lane,data,elapsed){
+  const stream=this.streams.get(lane);
+  if(!stream||!validInput(data))return false;
+  if(stream.car.finish!=null)return true;
+  if((stream.sent+data[0])*dt>elapsed+4||stream.sent-this.tick>2400)return false;
+  stream.sent+=data[0];stream.packets.push([...data]);return true;
+ }
+ drain(){
+  for(let i=0;i<240;i++){
+   let active=false;
+   for(const {car,packets} of this.streams.values())if(car.finish==null){
+    if(!packets.length)return;
+    active=true;
+   }
+   if(!active)return;
+   for(const {car,packets} of this.streams.values())if(car.finish==null){
+    const p=packets[0];
+    advance(car,p[1],p[2],p[3],this.laps);
+    if(!--p[0])packets.shift();
+   }
+   this.contacts.resolve(this.cars);
+   this.tick++;
+  }
+ }
+}
+
+// Build a braking envelope from the actual lane, including the downhill
+// run off the bridge. The driver can only move the trigger, at 60 Hz.
+export function driver(session,level){
+ const {car,track,index}=session,n=1800,dx=track.length/n,brake=.55;
+ const seed=(index*5+3)%8;
+ const margin=[.64,.79,.915][level]-.007*seed;
+ const speed=[],grade=[];
+ for(let i=0;i<n;i++){
+  const p=track.pose(i*dx);
+  speed.push(Math.sqrt(car.grip/Math.max(.01,Math.abs(p.k)/(margin*margin)-car.aero)));
+  grade.push(p.slope);
+ }
+ for(let j=2*n-1;j>=0;j--){
+  const i=j%n,v=speed[(i+1)%n];
+  const decel=v*(.35+car.braking*brake)+.027*v*v+.6+9.81*grade[i];
+  speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
+ }
+ const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
+ let gas=0;
+ return tick=>{
+  const {s,v,clock,out}=session;
+  if(clock<reaction||out)return gas=0;
+  if(tick%4===0){
+   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
+   const target=speed[(i+n)%n];
+   const loss=car.emf*v+.027*v*v+.6+9.81*track.pose(s).slope;
+   gas=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
+  }
+  return gas;
+ };
+}
+export class BotHeat{
+ constructor(player,rivals,laps,level){
+  this.player=player;this.cars=[player,...rivals];this.laps=laps;
+  this.drivers=rivals.map(rival=>driver(rival,level));
+  this.contacts=new Contacts();this.tick=-Math.round(3/dt);
+ }
+ get countdown(){return Math.max(0,Math.ceil(-this.tick*dt))}
+ step(gas,brake,choke){
+  if(this.player.finish!=null)return;
+  if(this.tick<0){this.tick++;return}
+  advance(this.player,gas,brake,choke,this.laps);
+  this.drivers.forEach((drive,i)=>{
+   const rival=this.cars[i+1];
+   if(rival.finish==null)advance(rival,drive(this.tick),.55,0,this.laps);
+  });
+  this.contacts.resolve(this.cars);this.tick++;
+ }
+}

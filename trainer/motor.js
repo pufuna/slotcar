@@ -52,7 +52,7 @@ export function audioGraph(c){
  const scrub=voice('bandpass',2.4),caseRing=voice('bandpass',6);
  const air=voice('bandpass',1.25),mesh=voice('bandpass',4),rail=voice('bandpass',1.65);
  let mixEffects;
- let hits=0,wasOut=false,joint=null,lastClick=-1;
+ let contacts=0,hits=0,wasOut=false,joint=null,lastClick=-1;
  function click(t,strength,pitch){
   strength*=((mixEffects??100)/100);if(!strength)return;
   const burst=c.createBufferSource(),amp=c.createGain(),filter=c.createBiquadFilter();
@@ -61,11 +61,32 @@ export function audioGraph(c){
   burst.connect(filter).connect(amp).connect(pan);
   burst.start(t,.1,.07);
  }
- return function update(game,running,gas,volume,t=c.currentTime,mix={}){
+ // Lower-level individual motor notes in the same listener frame. Reuse
+ // at most seven channels even across repeated restarts and room changes.
+ const field=[];
+ function rivalChannel(){
+  const source=c.createOscillator(),gain=c.createGain(),stereo=c.createStereoPanner();
+  source.type='triangle';gain.gain.value=0;
+  source.connect(gain).connect(stereo).connect(master);source.start();
+  return {source,gain,stereo};
+ }
+ return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[]){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
   wet.gain.setTargetAtTime(.29*(mix.reverb??100)/100,t,.022);
   mixEffects=mix.impacts;
   master.gain.setTargetAtTime(volume,t,.015);
+  for(let i=0;i<Math.max(opponents.length,field.length);i++){
+   const {source,gain,stereo}=field[i]??=rivalChannel();
+   const r=opponents[i]?.rival;
+   if(!running||!r||r.finish!=null||r.loose||!r.v){
+    gain.gain.setTargetAtTime(0,t,.012);continue;
+   }
+   const tone=soundState(r.car.id,r.v,0,r.slide,r.track.pose(r.s),game.index,
+    game.course.station,game.course.stationX,r.wheelSpeed*r.tyres.ratio);
+   source.frequency.setTargetAtTime(3*tone.base,t,.015);
+   gain.gain.setTargetAtTime(.014*motor*tone.level,t,.015);
+   stereo.pan.setTargetAtTime(tone.pan*(mix.widthStereo??100)/100,t,.022);
+  }
   if(!running){
    bus.gain.setTargetAtTime(0,t,.009);joint=null;wasOut=!!game.out;return;
   }
@@ -77,6 +98,8 @@ export function audioGraph(c){
   if(game.out&&!wasOut)click(t,.26,2150);
   const impacts=game.loose?.hits??0;
   if(impacts>hits)click(t,.45,1150);
+  if(game.impacts>contacts)click(t,.42,1620);
+  contacts=game.impacts??0;
   hits=impacts;
   wasOut=!!game.out;
   const nextJoint=game.out?null:Math.floor(game.s/1.82);
@@ -111,9 +134,9 @@ export function motor(){
   if(context.state==='suspended')context.resume().catch(()=>{});
  }
  for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
- return (game,running,gas,volume,mix)=>{
+ return (game,running,gas,volume,mix,opponents)=>{
   if(running&&!active)unlock();
-  if(update&&(running||active))update(game,running,gas,volume,undefined,mix);
+  if(update&&(running||active))update(game,running,gas,volume,undefined,mix,opponents);
   active=running;
  };
 }

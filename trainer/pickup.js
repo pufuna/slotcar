@@ -22,8 +22,7 @@ export function pickups(car,guide,metal,open){
  blade.lineTo(11.9,-2.5);blade.lineTo(11.9,.92);blade.closePath();
  const keel=new T.Mesh(new T.ExtrudeGeometry(blade,{depth:1.04,bevelSegments:3,bevelThickness:.14,bevelSize:.14}).translate(0,0,-.52),housing);
  keel.name='guide-blade';
- // In the slot the blade is occluded by the opaque road. Fit it for the
- // inverted close-up only, so it never pokes through the road or a shadow.
+ joint.add(keel);
  const pad=new T.BoxGeometry(15.7,2.38,13.8).translate(4.85,1.94,0);
  add('guide-body',pad,housing);
  function weaveGeometry(){
@@ -78,15 +77,24 @@ export function pickups(car,guide,metal,open){
  car.guide=joint;
  // Use the physical contact strips during a race and resolve individual
  // strands only in the macro view.
- car.aimPickup=angle=>{
-  joint.rotation.y=Math.atan2(Math.sin(angle)*car.scale.x,Math.cos(angle)*car.scale.z);
+ // Cancel the nonuniform parent scale before rotating around the guide post.
+ // Otherwise the gap between the brushes changes in an ES-32 slide.
+ const rotation=new T.Matrix4(),axis=new T.Quaternion(),local=new T.Quaternion();
+ const scale=new T.Matrix4().makeScale(car.scale.x,car.scale.y,.001);
+ const undo=new T.Matrix4().makeScale(1/car.scale.x,1/car.scale.y,1/car.scale.z);
+ car.aimPickup=(angle,grade)=>{
+  if(grade===undefined)rotation.makeRotationY(angle);
+  else{
+   axis.setFromEuler(new T.Euler(0,-angle,grade,'YXZ'));
+   rotation.makeRotationFromQuaternion(local.copy(car.quaternion).invert().multiply(axis));
+  }
+  joint.matrixAutoUpdate=false;
+  joint.matrix.copy(undo).multiply(rotation).multiply(scale).setPosition(joint.position);
+  joint.matrixWorldNeedsUpdate=true;
  };
  car.inspectPickup=on=>{
   if(on){
-   joint.add(keel);
    weave??=add('woven-pickups',weaveGeometry(),filaments);
-  }else if(keel.parent){
-   keel.removeFromParent();keel.geometry.dispose();
   }
   if(weave)weave.visible=on;
   car.getObjectByName('frame-contact').visible=!on&&car.getObjectByName('shadow').visible===false;

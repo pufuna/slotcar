@@ -169,7 +169,7 @@ function transfer(id,{base,accent},fine,stretch){
 export function clubShell(opts){
  const {id,add,liner,black,lacquer,scheme,stretch,macro}=opts;
  const euro=id==='es32',saloon=id==='prod24',radius=rearRadius(id);
- const geo=loftShell(add,liner,macro,euro?spider:saloon?touring:compact,upperSurface(id,radius,stretch),radius,stretch);
+ const geo=loftShell(add,liner,macro,euro?spider:saloon?touring:compact,upperSurface(id,radius,stretch),radius,stretch,opts.rival);
  const map=transfer(id,scheme,macro,stretch);
  const skin=lacquer({map,roughness:.19,metalness:.065,alphaTest:euro?0:.5},true);
  skin.name=id+'-lexan';add(skin,geo);

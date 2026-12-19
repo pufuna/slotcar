@@ -1,3 +1,4 @@
+import {guideArm} from './drive.js';
 // Thin strips in road UV space. The transverse pitch is 3.75 mm. Each
 // longitudinal bin represents one section of the ribbon, not a world point:
 // an overpass and the lane directly below it cannot share rubber.
@@ -62,7 +63,7 @@ export class TyreContact{
  }
  sample(s,slide,drift,curvature){
   const t=this.track,slip=slipAngle(slide,drift);
-  const reach=.056*this.car.scale+this.setback;
+  const reach=guideArm(this.car.id)+this.setback;
   const shift=-t.direction*(reach*Math.sin(slip)+curvature*this.setback**2*.5);
   this.axle=s-this.setback+reach*(1-Math.cos(slip));
   this.u=t.roadUV(this.axle);

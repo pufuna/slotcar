@@ -13,3 +13,12 @@ export const drives={
  prod24:setup(8.65,.001,9,35),prod32:setup(.0077/prod32Unit,prod32Unit,8,32),
  f132:setup(8.3,.001,6,27)
 };
+export const pivotMM=id=>id==='f132'?51:64;
+export const guideArm=id=>pivotMM(id)*(id==='es32'?.00081:drives[id].scale);
+
+// Half length and half width in metres, rounded out to the shell/tyre envelope.
+// F1 has open wheels and a narrower nose, so its box is an approximation.
+export const footprint={
+ es24:[.0851,.0411],prod24:[.0851,.0411],es32:[.069,.0317],
+ prod32:[.0639,.0309],f132:[.075,.0332]
+};

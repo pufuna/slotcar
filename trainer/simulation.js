@@ -1,3 +1,4 @@
+import {guideArm} from './drive.js';
 import {remember} from './playback.js';
 import {TyreSet} from './wear.js';
 import {RubberLane,TyreContact} from './rubber.js';
@@ -23,13 +24,18 @@ export class Session{
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
   this.guideLoad=this.guideShare;
-  this.wheelbase=.056*car.scale+this.contact.setback;
-  this.loose=null;
+  this.wheelbase=guideArm(car.id)+this.contact.setback;
+  this.loose=null;this.impacts=0;
   this.rollTravel=this.wheelTravel=this.wheelSpeed=0;
   this.s=-.24;
   this.clock=this.v=this.overload=this.drift=this.turn=this.slide=this.out=this.lapStart=this.offs=0;
   this.laps=[];this.started=false;
   this.lapOffs=0;
+ }
+ deslot(pose=this.track.pose(this.s)){
+   this.loose=releaseGuide(this,pose);
+   this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
+   this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;
  }
  replaceTyres(){
   this.tyres.replace();
@@ -116,9 +122,7 @@ export class Session{
   const excess=Math.max(Math.abs(this.slide),kick)-1;
   this.overload=Math.max(0,this.overload+dt*excess*(excess>0?1:2));
   if(this.overload>(this.car.releaseLimit??.006)){
-   this.loose=releaseGuide(this,pose);
-   this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
-   this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;return;
+   this.deslot(pose);return;
   }
   const advance=(previous+this.v)*.5*dt;
   if(advance>0)this.tyres.advance(dt);

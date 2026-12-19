@@ -9,7 +9,7 @@ export function makeFormula(opts){
  function hull(stations,z,mat){
   const curves=stations[0].map((_,k)=>new T.SplineCurve(stations.map(a=>new T.Vector2(a[0],a[k]))));
   const points=[],indices=[],uv=[];
-  const rows=macro?168:72,sides=macro?72:36;
+  const rows=opts.rival?26:macro?168:72,sides=opts.rival?14:macro?72:36;
   for(let i=0;i<=rows;i++){
    const [x,y,w,h]=curves.map(c=>c.getPoint(i/rows).y);
    for(let j=0;j<=sides;j++){

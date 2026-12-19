@@ -1,14 +1,15 @@
+import {HeatQueue} from './racing.js';
 import {dt} from './simulation.js';
 import {online} from './online.js';
 import {connection} from './link.js';
-import {nickname,roster,validHeat,nextLane,applyInput,standings} from './heat.js';
+import {nickname,roster,validHeat,nextLane,standings} from './heat.js';
 import {laneColor,laneNumber} from './track.js';
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>$(id).hidden=!on;
 const say=msg=>$('roomNotice').textContent=msg;
 const room=$('room');
 export function friends(ui){
- let host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
+ let queue,host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
  let members=[],serial=0,timeout;
  const names=new Map();
  let mine='',cloud,joining=false;
@@ -40,7 +41,7 @@ export function friends(ui){
    label.textContent=(name?number+' · '+name:'Дорожка '+number)+(car.index===local?' · ты':'');
    label.title=label.textContent;
    el.append(chip,label,b);
-   b.textContent=heat?(car.finish!=null?car.finish.toFixed(3).replace('.',',')+' с':car.laps.length+' кр.')+'　·　Сходы '+car.offs:'В комнате';
+   b.textContent=heat?(car.finish!=null?car.finish.toFixed(3).replace('.',',')+' с':car.laps.length+' кр.')+'　·　Сходы '+car.offs+'　·　Контакты '+car.impacts:'В комнате';
    table.append(el);
   }
  }
@@ -49,7 +50,7 @@ export function friends(ui){
   cloud?.close();cloud=null;$('requests').replaceChildren();
   for(const p of links)p.pipe.close();
   names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
-  if(heat){heat=null;ui.exit()}
+  if(heat){queue=null;heat=null;ui.exit()}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
   config=ui.options();local=config.lane;
   $('roomTitle').textContent='С друзьями';
@@ -73,7 +74,7 @@ export function friends(ui){
  function prepare(opts,lane){
   if(heat||!validHeat(opts)||!opts.lanes.includes(lane))throw Error('heat');
   config=opts;local=lane;members=opts.lanes;
-  heat=ui.setup(opts,lane);
+  heat=ui.setup(opts,lane);queue=new HeatQueue(heat,opts.laps);
   for(const el of [...$('requests').children])el.reject();
   $('roomTitle').textContent=opts.laps?'Гонка · '+opts.laps+' кругов':'Общая тренировка';
   $('roomConfig').textContent=ui.options().description;
@@ -121,12 +122,7 @@ export function friends(ui){
   if(t!=='input'||!started||!heat)throw Error('state');
   const lane=host?p.index:packet.lane;
   if(lane===local)throw Error('lane');
-  const car=heat.find(s=>s.index===lane);
-  // A slow frame can deliver start and the first inputs together.
-  // Limit simulation work from the first observed batch on each lane.
-  if(!car)throw Error('lane');
-  car.receivedAt??=Math.min(performance.now(),started);
-  if(!applyInput(car,packet.data,config.laps,(performance.now()-car.receivedAt)/1000+3))throw Error('input');
+  if(!queue.enqueue(lane,packet.data,Math.max(0,(performance.now()-started)/1000)))throw Error('input');
   if(host)send({t:'input',lane,data:packet.data},p);
  }
  function peer(){
@@ -277,18 +273,23 @@ export function friends(ui){
   get driving(){return started>0&&performance.now()>=started&&!ended},
   menu:()=>$('raceBar').click(),display,
   step(car,gas,brake,choke,now=performance.now()){
-   if(car.finish!=null||!this.driving)return 0;
+   if(!this.driving)return 0;
    // Count the race from green, independent of frame rate. A stalled
    // renderer catches up with the trigger released, never on full power.
    // Keep the local view on the same animation timestamp as the camera.
    const elapsed=Math.max(0,(now-started)/1000);
-   let due=Math.floor((elapsed-car.clock)/dt);
+   if(elapsed-queue.tick*dt>9){
+    close('Нет данных от пилота более 9 секунд. Создайте новый заезд.');return 0;
+   }
+   let due=Math.floor(elapsed/dt)-queue.sent(local);
    for(let j=0;j<4&&due>0&&car.finish==null&&heat;j++){
     const n=Math.min(60,due),data=[n,due>60?0:gas,brake,choke];
-    if(!applyInput(car,data,config.laps,elapsed))break;
+    if(!queue.enqueue(local,data,elapsed))break;
     send({t:'input',lane:local,data});due-=n;
    }
-   return elapsed-car.clock;
+   if(!heat)return 0;
+   queue.drain();
+   return elapsed-queue.tick*dt;
   }
  };
 }

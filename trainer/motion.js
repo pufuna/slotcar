@@ -1,3 +1,4 @@
+import {footprint,guideArm,drives} from './drive.js';
 // Trigger sensitivity. Midpoint passes a calibrated hardware input unchanged.
 export function response(raw,sensitivity=.5){
  const x=Math.min(1,Math.max(0,raw));
@@ -21,19 +22,38 @@ export function slipAngle(slide,drift){
  return Math.max(-.42,Math.min(.42,drift+.034*slide+.235*slide**3*Math.abs(slide)));
 }
 // The guide stays in the slot while the rear rotates outwards.
-export function guided(pose,slide,car,drift=0){
+export function guided(pose,slide,car,drift=0,track,s,load=0){
  const {p,yaw,slope}=pose;
- const slip=slipAngle(slide,drift);
- const arm=.056*car.scale;
- return {x:p[0]+arm*(Math.cos(yaw)-Math.cos(yaw+slip)),y:p[1],
-  z:p[2]+arm*(Math.sin(yaw)-Math.sin(yaw+slip)),yaw:yaw+slip,pitch:Math.atan(slope)};
+ const arm=guideArm(car.id),theta=yaw+slipAngle(slide,drift);
+ const station=s+arm;
+ const pivot=track?.groove?track.groove(station):
+  [p[0]+arm*Math.cos(yaw),p[1]+arm*slope,p[2]+arm*Math.sin(yaw)];
+ let heading=yaw,grade=Math.atan(slope);
+ if(track?.groove){
+  const a=track.groove(station-.003),b=track.groove(station+.011);
+  heading=Math.atan2(b[2]-a[2],b[0]-a[0]);
+  grade=Math.atan2(b[1]-a[1],Math.hypot(b[2]-a[2],b[0]-a[0]));
+ }
+ // Tilt around the axle while the flag climbs the wall of the slot.
+ const lift=.0049*drives[car.id].scale*1000*Math.min(1,load/(car.releaseLimit??.006))**2;
+ const pitch=Math.atan(slope)+lift/(arm+.051*car.scale);
+ const reach=arm*Math.cos(pitch);
+ return {x:pivot[0]-reach*Math.cos(theta),y:pivot[1]+lift-arm*Math.sin(pitch),
+  z:pivot[2]-reach*Math.sin(theta),yaw:theta,pitch,heading,grade};
 }
 export function releaseGuide(session,pose){
- const {v,slide,car,s}=session;
- return {...guided(pose,slide,car,session.drift),
-  section:Math.floor(session.track.roadUV(s)*session.course.road.length),roll:0,
-  vx:v*Math.cos(pose.yaw),vz:v*Math.sin(pose.yaw),
-  omega:Math.max(-18,Math.min(18,pose.k*v+Math.sign(slide)*2)),hits:0};
+ const {v,slide,car,s,track,drift}=session;
+ const body=guided(pose,slide,car,drift,track,s);
+ const slip=slipAngle(slide,drift);
+ // The axle continues tangentially while yaw depends on existing slip.
+ return {...body,section:Math.floor(track.roadUV(s)*session.course.road.length),roll:0,
+  vx:v*Math.cos(pose.yaw),vz:v*Math.sin(pose.yaw),lift:.0049*drives[car.id].scale*1000,
+  omega:Math.max(-18,Math.min(18,pose.k*v+slip*v*1.35)),hits:0};
+}
+// A released blade rides over the deck until the marshal reseats it.
+export function unseated(b,car){
+ const tilt=b.lift/(guideArm(car.id)+.051*car.scale);
+ return {...b,y:b.y+.051*car.scale*tilt,pitch:b.pitch+tilt};
 }
 // Follow the cross sections used to draw the deck, starting at the previous
 // section. A global nearest-point search could switch decks at a crossover.
@@ -71,7 +91,8 @@ export function coast(session,dt){
   // Once settled, keep the exact world pose, including at the barrier.
   // Ease longer recoveries over more of the existing 1.5 s penalty.
   if(!b.rest){
-   const slot=session.track.pose(session.s);
+   const target=guided(session.track.pose(session.s),0,session.car,0,session.track,session.s);
+   const slot={p:[target.x,target.y,target.z],yaw:target.yaw,slope:Math.tan(target.pitch)};
    const distance=Math.hypot(slot.p[0]-b.x,slot.p[2]-b.z);
    // Smoothstep peaks at 1.5 times the mean speed. Start the return
    // earlier after a long slide so the model travels at most 8 m/s.
@@ -84,6 +105,7 @@ export function coast(session,dt){
   const u=1-session.out/rest.duration,t=u*u*(3-2*u);
   b.x=rest.x+(p[0]-rest.x)*t;b.z=rest.z+(p[2]-rest.z)*t;
   b.y=rest.y+(p[1]-rest.y)*t+.012*Math.sin(Math.PI*t);
+  b.lift=rest.lift*(1-t);
   b.roll=rest.roll*(1-t);
   b.pitch=rest.pitch+(Math.atan(slope)-rest.pitch)*t;
   b.yaw=rest.yaw+t*Math.atan2(Math.sin(yaw-rest.yaw),Math.cos(yaw-rest.yaw));
@@ -105,7 +127,8 @@ function slideStep(session,b,dt){
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.yaw+=b.omega*dt;
  const {nx,nz,y,offset,slope}=deck(session.course.road,b);
  const angle=b.yaw-Math.atan2(-nx,nz);
- const radius=(.041*Math.abs(Math.cos(angle))+.085*Math.abs(Math.sin(angle)))*session.car.scale;
+ const [length,width]=footprint[session.car.id];
+ const radius=width*Math.abs(Math.cos(angle))+length*Math.abs(Math.sin(angle));
  const excess=Math.abs(offset)+radius-.53;
  if(excess>0){
   const side=Math.sign(offset);
@@ -117,7 +140,10 @@ function slideStep(session,b,dt){
    const retain=.76-.36*Math.min(1,Math.abs(normal)/Math.max(speed,.001));
    b.vx=(b.vx-normal*nx)*retain-.08*normal*nx;
    b.vz=(b.vz-normal*nz)*retain-.08*normal*nz;
-   b.omega=.32*b.omega+side*session.track.direction*Math.min(6,Math.abs(normal)*.95);
+   // Torque changes sign when the tail, rather than nose, clips a rail.
+   const lever=Math.sign(Math.sin(angle))*Math.cos(angle)*length-
+    Math.sign(Math.cos(angle))*Math.sin(angle)*width;
+   b.omega=.4*b.omega-side*lever*Math.min(98,Math.abs(normal)*22);
    if(Math.abs(normal)>.7)b.hits++;
   }
  }

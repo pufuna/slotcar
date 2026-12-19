@@ -101,7 +101,7 @@ function lacquer(options,backing=false){
  return material;
 }
 
-export function buildModel(id,choice,macro=false,tyres){
+export function buildModel(id,choice,macro=false,tyres,rival=false){
  const formula=id==='f132',small=id.endsWith('32');
  const scheme=liveryFor(id,choice),paint=scheme.base;
  const car=new T.Group();
@@ -120,21 +120,21 @@ export function buildModel(id,choice,macro=false,tyres){
   batches.get(material).push(geometry.translate(x,y,z));
  }
  function oval(material,x,y,z,l,h,w){
-  add(material,new T.SphereGeometry(1,48,20).scale(l,h,w),x,y,z);
+  add(material,new T.SphereGeometry(1,rival?12:48,rival?8:20).scale(l,h,w),x,y,z);
  }
  function slab(material,x,y,z,l,h,w){
   add(material,new T.BoxGeometry(l,h,w),x,y,z);
  }
- if(formula)makeFormula({add,slab,oval,red,black,scheme,macro,lacquer});
+ if(formula)makeFormula({add,slab,oval,red,black,scheme,macro,lacquer,rival});
  else {
  const liner=new T.MeshStandardMaterial({color:0x352f35,side:T.DoubleSide,roughness:.48});
  const stretch=car.scale.y/car.scale.x;
  if(euro){
   const skin=lacquer({map:euroPaint(scheme,macro),roughness:.19,metalness:.065},true);
   skin.name='es24-lexan';
-  add(skin,euroShell(add,liner,macro));
-  driver({add,black,lacquer,scheme});
- }else clubShell({id,add,liner,black,lacquer,scheme,stretch,macro});
+  add(skin,euroShell(add,liner,macro,rival));
+  driver({add,black,lacquer,scheme,rival});
+ }else clubShell({id,add,liner,black,lacquer,scheme,stretch,macro,rival});
  // The back is trimmed away below the spoiler. Its lower edge and the
  // two narrow corner tabs frame the actual tyres, motor, gear and axle.
  const tail=tailColour(id,paint);

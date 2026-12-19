@@ -36,7 +36,7 @@ export function paintBoard(c,rows,network){
   c.fillText(text,x,y,limit);
  }
  c.fillStyle='#101e32';c.fillRect(0,0,960,608);
- label(network?'СОВМЕСТНЫЙ ЗАЕЗД':'ТРЕНИРОВКА',35,50,35,'#f1f7ff','left',620);
+ label(network==='bots'?'ГОНКА С БОТАМИ':network?'СОВМЕСТНЫЙ ЗАЕЗД':'ТРЕНИРОВКА',35,50,35,'#f1f7ff','left',620);
  label('ВРЕМЯ В СЕКУНДАХ',925,48,21,'#b1c8e3','right',286);
  const xs=[112,278,451,638,827];
  ['ДОРОЖКА','КРУГ','СЕЙЧАС','ПРОШЛЫЙ','ЛУЧШИЙ'].forEach((t,i)=>label(t,xs[i],99,25,'#bfd3e9'));

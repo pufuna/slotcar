@@ -1,3 +1,4 @@
+import {groovedDeck} from './groove.js';
 import {clubhouse} from './clubhouse.js';
 import {grainFinish} from './materials.js';
 import {detailLevel,light} from './light.js';
@@ -72,7 +73,7 @@ function surface(base,id){
     c.fillStyle=j%3?'#1a120a33':'#fffbef44';c.fillRect(x+s*(4+random()*10),random()*h,.65,random()*48);
    }
   }
-  stripe(x,8,'#08090c');
+
   for(let j=0;j<175;j++){
    const off=(random()>.5?1:-1)*(47+random()*54);
    c.fillStyle=random()>.4?'#12131417':'#d7cfc51c';
@@ -121,7 +122,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
  grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel);
  const track=baked(mat(0xffffff,{map:surface(course.surface,id),roughness:.48,metalness:.08}),'road');
- ribbon(scene,road,[[-.54,0],[.54,0]],track,72);
+ scene.add(groovedDeck(road,track));
  for(const sign of [-1,1]){
   ribbon(scene,road,[[sign*.54,-.093],[sign*.54,.032],[sign*.53,.032],[sign*.53,0]],rail);
   ribbon(scene,road,[[sign*.541,-.037],[sign*.541,-.026]],metal);
@@ -233,7 +234,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture){
    }
   }else if(id==='kuznetsk'){
    for(let j=0;j<6;j++)for(let k=0;k<8;k++){
-    if((j+k)%2===0)box(start.x+(j-2.5)*.015,start.y+.0003,start.z+(i-3.5)*.12+(k-3.5)*.015,.015,.0003,.015,ivory);
+    if(k!==3&&k!==4&&(j+k)%2===0)box(start.x+(j-2.5)*.015,start.y+.0003,start.z+(i-3.5)*.12+(k-3.5)*.015,.015,.0003,.015,ivory);
    }
   }else for(const s of [-1,1])box(start.x,start.y+.0002,start.z+(i-3.5)*.12+s*.034,.105,.0002,.047,original?cherry:ivory);
  }

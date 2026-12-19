@@ -310,3 +310,27 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #requests span{flex:1;overflow-wrap:anywhere}
 #room #requests button{padding:0 10px}
 #roomNotice:empty,#requests:empty{display:none}
+
+#bots,#botBar{position:absolute;z-index:2;top:2.6vh;left:2.8vw;background:#0d1016ed;color:white;border:var(--line);border-radius:11px;padding:0 15px;font-size:14px}
+#bots{top:calc(2.6vh + 106px)}
+#bots svg{width:20px;color:#ff6247}
+#bots:hover,#botBar:hover{background:#242b35}
+#botBar{height:36px;font-variant-numeric:tabular-nums}
+.driving #bots,main:has(#garage:not([hidden])) #bots,.botHeat #friends,.botHeat #bots,.botHeat .info{display:none}
+#modal:has(#botPanel:not([hidden])){width:min(524px,93vw)}
+#botPanel h2{margin-bottom:6px}
+#botSetup{color:#e4e9f4;font-size:14px}
+#botOptions label{margin:12px 0;justify-content:space-between}
+#botOptions select{width:58%}
+#botPanel table{width:100%;border-spacing:0;font-variant-numeric:tabular-nums;font-size:14px}
+#botPanel td,#botPanel th{text-align:right;padding:7px 5px;border-bottom:var(--line)}
+#botPanel th{font-size:12px;color:#b9c3d1}
+#botPanel :is(td,th):nth-child(2){text-align:left;overflow-wrap:anywhere;max-width:145px}
+#botPanel i{display:inline-block;width:10px;height:10px;border:1px solid #ffffff50;border-radius:3px;margin-right:8px}
+#botPanel tr.me{background:#233854;color:#fff}
+#botPanel .buttons{gap:8px;margin-top:18px;flex-wrap:wrap}
+#botPanel button{padding:0 14px}
+#botPanel #botGo{background:#ed3826;color:white;flex:1}
+#botPanel #botGo:hover{background:#ff4b39}
+#botNote{font-size:13px}
+@media(max-width:1110px){#garage button{padding:0 7px;font-size:12px;gap:4px}}

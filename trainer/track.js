@@ -165,5 +165,15 @@ export function lane(index,course=circuit()){
   const k=2*(Math.sin(yaw)*(p[0]-a[0])-Math.cos(yaw)*(p[2]-a[2]))/.04**2;
   return {p,yaw,k,slope:(b[1]-a[1])/.08};
  }
- return {length,at,pose,direction,roadUV};
+ // Interpolate on the very edges used by the mesh. The coarser uniform
+ // samples used to estimate curvature may cut the corner of an inner slot.
+ function groove(s){
+  const u=parameter(s)*length/count;
+  let j=Math.min(count-1,Math.floor(roadUV(s)*count));
+  while(j>0&&d[j]>u)j--;
+  while(j<count-1&&d[j+1]<u)j++;
+  const f=(u-d[j])/(d[j+1]-d[j]),a=path[j],b=path[(j+1)%count];
+  return a.map((v,i)=>v+f*(b[i]-v));
+ }
+ return {length,at,pose,direction,roadUV,groove};
 }

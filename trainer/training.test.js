@@ -98,6 +98,7 @@ test('Class body envelopes in mm including stock wheels, excluding ground shadow
     if(mesh.name!=='shadow'&&mesh.name!=='frame-contact')box.expandByObject(mesh,true);
    }
    const size=box.getSize(new Vector3()).multiplyScalar(1000);
+   size.y=box.max.y*1000; // Height above the deck excludes the guide in the slot.
    const [width,height]=limits[id];
    assert.ok(size.z<=width&&size.z>width-3,id+' width '+size.z);
    assert.ok(size.y+.35<=height&&size.y>height-4,id+' height '+size.y);
@@ -242,8 +243,8 @@ test('Power on exit produces recoverable rear slip about a fixed guide in both d
   assert.ok(full.drift*side>.055&&Math.abs(full.drift)>Math.abs(ramp.drift));
   assert.ok(ramp.drift*side>lift.drift*side);
   const b=guided(full.track.pose(0),full.slide,full.car,full.drift);
-  assert.ok(side*b.z<0&&Math.abs(b.z+.056*Math.sin(b.yaw))<1e-8);
-  assert.ok(Math.abs(b.x+.056*Math.cos(b.yaw)-.056)<1e-8);
+  assert.ok(side*b.z<0&&Math.abs(b.z+.064*Math.sin(b.yaw))<1e-8);
+  assert.ok(Math.abs(b.x+.064*Math.cos(b.yaw)-.064)<1e-8);
   for(let j=0;j<140;j++)full.tick(1);
   assert.ok(Math.abs(full.drift)<.005);
   assert.equal(full.offs,0);
@@ -962,7 +963,7 @@ test('The guide carries two separate contact braids directly over the rails, inc
    assert.ok(car.getObjectByName('woven-pickups').geometry.attributes.position.count>1000);
    assert.ok(car.getObjectByName('guide-blade'));
    car.inspectPickup(false);
-   assert.ok(!car.getObjectByName('guide-blade')&&!car.getObjectByName('woven-pickups').visible);
+   assert.ok(car.getObjectByName('guide-blade')&&!car.getObjectByName('woven-pickups').visible);
    car.rotation.y=-.23;car.aimPickup(.23);
    const p=car.guide.localToWorld(new Vector3(1,0,0)).sub(car.guide.getWorldPosition(new Vector3()));
    assert.ok(Math.abs(p.z)<1e-9);
@@ -1591,7 +1592,8 @@ test('Local deck, stable rest and continuous recovery across 12,000 forced relea
      }else assert.ok(displacement<.035,label);
     }
     assert.ok(parked&&s.s===start&&s.loose===null,label);
-    assert.ok(Math.hypot(b.x-pose.p[0],b.y-pose.p[1],b.z-pose.p[2])<.001,label);
+    const target=guided(pose,0,car,0,s.track,s.s);
+    assert.ok(Math.hypot(b.x-target.x,b.y-target.y,b.z-target.z)<.001,label);
     assert.ok(Math.abs(Math.sin((b.yaw-pose.yaw)/2))<.001,label);
     if(b.hits)rail=true;else free=true;
    }
@@ -1642,7 +1644,8 @@ test('Long slide from the Orsk bridge returns smoothly within the original penal
   }
   assert.ok(peak>0&&peak<8.1,car.id+' recovery speed '+peak);
   assert.ok(Math.abs(s.clock-1.5)<dt+.0001);
-  assert.ok(Math.hypot(b.x-pose.p[0],b.y-pose.p[1],b.z-pose.p[2])<.001);
+  const target=guided(pose,0,car,0,s.track,s.s);
+  assert.ok(Math.hypot(b.x-target.x,b.y-target.y,b.z-target.z)<.001);
  }
 });
 
@@ -1706,7 +1709,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-21-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-22-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1726,7 +1729,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-21',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-22',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -1811,4 +1814,149 @@ test('Interpolated timing gate, deslot, recovery and finish never change the rac
  }
  s.tick(1);s.finish=s.clock;
  assert.equal(playback(s,0),s);
+});
+
+import {guideArm} from './drive.js';
+import {slotWidth,slotDepth,groovedDeck} from './groove.js';
+import {Contacts} from './collisions.js';
+import {HeatQueue,BotHeat,driver as autoDriver} from './racing.js';
+import {MeshBasicMaterial,DoubleSide} from 'three';
+test('All 40 slots have open mouths and a recessed floor on the rendered deck',()=>{
+ for(const v of venues){
+  const course=circuit(v.id),deck=groovedDeck(course.road,new MeshBasicMaterial({side:DoubleSide}));
+  deck.updateMatrixWorld();
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.04);
+  for(let i=0;i<8;i++){
+   const path=lane(i,course),[x,y,z]=path.groove(.093);
+   ray.ray.origin.set(x,y+.01,z);
+   const hit=ray.intersectObject(deck)[0];
+   assert.equal(hit.object.name,'slot-lining');
+   assert.ok(Math.abs(hit.distance-.01-slotDepth)<.00001);
+   const {yaw}=path.pose(.093);
+   ray.ray.origin.set(x-.004*Math.sin(yaw),y+.01,z+.004*Math.cos(yaw));
+   assert.equal(ray.intersectObject(deck)[0].object.name,'running-surface');
+  }
+ }
+});
+
+test('Transformed guide clears the slot through tight hairpins, overpasses and both drift directions',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const profile of classes){
+   const model=buildModel(profile.id);
+   const blade=model.getObjectByName('guide-blade');
+   const box=new Box3().setFromBufferAttribute(blade.geometry.attributes.position);
+   const width=box.max.z*.001;
+   for(const v of venues)for(let i=0;i<8;i++){
+    const path=lane(i,circuit(v.id));
+    for(let n=0;n<160;n++){
+     const s=n*path.length/160,pose=path.pose(s),side=n%2?-1:1;
+     const b=guided(pose,.97*side,profile,.18*side,path,s);
+     model.position.set(b.x,b.y,b.z);model.rotation.set(0,-b.yaw,b.pitch,'YXZ');
+     model.aimPickup(b.heading,b.grade);model.updateMatrixWorld(true);
+     for(const a of [box.min.x,0,box.max.x]){
+      const tip=blade.localToWorld(new Vector3(a,box.min.y,0));
+      const [x,y,z]=path.groove(s+guideArm(profile.id)+a*model.scale.x);
+      const offset=Math.abs((tip.z-z)*Math.cos(b.heading)-(tip.x-x)*Math.sin(b.heading));
+      assert.ok(offset+width<slotWidth/2&&tip.y<y-.002&&tip.y>y-slotDepth,
+       [v.id,i,n,profile.id,offset,tip.y-y].join('/'));
+     }
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+function obstacle(course,car,speed,level=0){
+ const a=new Session(3,car,course),b=new Session(4,car,course);
+ a.s=b.s=0;a.v=speed;
+ b.deslot();b.tick(0);
+ const frame=guided(a.track.pose(0),0,car,0,a.track,0);
+ const d=.105*car.scale;
+ Object.assign(b.loose,{x:frame.x+d*Math.cos(frame.yaw),z:frame.z+d*Math.sin(frame.yaw),
+  yaw:frame.yaw+Math.PI/2,y:frame.y+level});
+ return [a,b];
+}
+test('Broadside strikes, soft bumps, pickup and separate bridge levels across 25 track/class pairs',()=>{
+ for(const venue of venues)for(const car of classes){
+  const course=circuit(venue.id);
+  for(const speed of [2,13]){
+   const pair=obstacle(course,car,speed),[a,b]=pair,contacts=new Contacts();
+   contacts.resolve(pair);contacts.resolve(pair);
+   assert.equal(a.impacts,1);assert.equal(b.impacts,1);
+   assert.equal(a.offs,speed===2?0:1);
+   assert.ok(a.v<speed&&b.out&&!b.loose.rest&&Math.hypot(b.loose.vx,b.loose.vz)>0);
+   for(let j=0;j<dt**-1*2;j++){
+    a.tick(0);b.tick(0);contacts.resolve(pair);
+   }
+   assert.equal(a.out,0);assert.equal(b.out,0);
+   assert.ok(Number.isFinite(a.s)&&Number.isFinite(b.s));
+  }
+  for(const height of [-.21,.21,0]){
+   const pair=obstacle(course,car,14,height);
+   if(!height)pair[1].out=.1;
+   new Contacts().resolve(pair);
+   assert.equal(pair[0].impacts,0);
+  }
+ }
+});
+test('Bot starts, pace, real throttle, finishes and independent standings',()=>{
+ for(const venue of venues)for(const car of classes){
+  const cars=Array.from({length:8},(_,i)=>new Session(i,car,circuit(venue.id)));
+  const race=new BotHeat(cars[0],cars.slice(1),5,2);
+  const pedal=autoDriver(cars[0],2);
+  assert.equal(race.countdown,3);
+  while(race.countdown)race.step(1,.55,0);
+  assert.ok(cars.every(c=>c.s===-.24&&c.clock===0));
+  for(let k=0;k<45/dt&&cars[0].finish==null;k++)race.step(pedal(race.tick),.55,0);
+  assert.ok(cars[0].finish>0&&cars.every(c=>c.laps.length>=4&&!c.impacts&&!c.offs),venue.id+car.id);
+  const end=race.tick;race.step(1,.55,0);assert.equal(race.tick,end);
+ }
+ const times=[0,1,2].map(level=>{
+  const c=new Session(),pedal=autoDriver(c,level);
+  for(let i=0;i<15/dt&&!c.laps.length;i++)c.tick(pedal(i));
+  return c.lapStart;
+ });
+ assert.ok(times[0]>times[1]&&times[1]>times[2]);
+});
+
+test('Network heats give identical collisions across packet boundaries and continue past a finish',()=>{
+ const run=(batch,order)=>{
+  const cars=obstacle(circuit('ufa'),classes[0],12);
+  const q=new HeatQueue(cars,0);
+  assert.ok(!q.enqueue(3,[61,1,.55,0],0)&&!q.enqueue(99,[2,0,.5,0],0));
+  for(let i=0;i<480;i+=batch)for(const index of order){
+   const packet=[batch,.14,.55,0];
+   assert.ok(q.enqueue(index,packet,i*dt));q.drain();
+   assert.equal(packet[0],batch);
+  }
+  assert.equal(q.tick,480);assert.ok(cars.every(c=>c.impacts===1));
+  cars[0].finish=2;
+  q.enqueue(4,[12,0,.55,0],2);q.drain();assert.equal(q.tick,492);
+  return cars.map(c=>[c.s,c.v,c.slide,c.offs,c.impacts,c.clock,c.driveTravel]);
+ };
+ assert.deepEqual(run(1,[3,4]),run(60,[4,3]));
+});
+
+test('A field at race pace can hit a full-throttle runaway and recover on every circuit',()=>{
+ for(const venue of venues){
+  let impacts=0;
+  for(const car of classes){
+   const cars=Array.from({length:8},(_,i)=>new Session(i,car,circuit(venue.id)));
+   const race=new BotHeat(cars[0],cars.slice(1),5,1);
+   for(let i=0;i<20/dt;i++){
+    race.step(1,.55,0);
+    for(const c of cars)if(c.loose){
+     const {x,y,z,omega,vx,vz}=c.loose;
+     assert.ok(Number.isFinite(x+y+z+omega)&&Math.hypot(vx,vz)<25);
+    }
+   }
+   assert.ok(cars[0].offs>1);
+   const contacts=cars.reduce((sum,c)=>sum+c.impacts,0);
+   assert.equal(contacts%2,0);
+   impacts+=contacts/2;
+  }
+  assert.ok(impacts>0,venue.id);
+ }
 });
