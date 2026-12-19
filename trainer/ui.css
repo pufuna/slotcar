@@ -519,3 +519,54 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #venueOptions span,#venueName{min-width:0;overflow-wrap:anywhere}
 #venueName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22vw}
 @media(max-height:730px){#planView{height:clamp(165px,calc(92vh - 318px),320px)}#builder p{font-size:12px}#modal:has(#builder:not([hidden])){padding:12px 20px}}
+
+/* Pilot benches share a single on-demand viewer between the solo and room dialogs. */
+#modal:has(#pitSolo:not([hidden])),#room:has(#pitDock:not([hidden])){
+ width:min(1220px,96vw);max-width:98vw;height:min(1000px,94vh);max-height:96vh;
+ padding:0;overflow:auto;background:#14181e
+}
+#room[open]:has(#pitDock:not([hidden])){
+ display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) clamp(345px,28vw,432px);width:min(1680px,98vw)
+}
+#room:has(#pitDock:not([hidden])) #pitSide{min-width:0;padding:20px;overflow:auto;background:#1a1f26;border-left:var(--line)}
+#pitDock,#pitSolo{height:100%;min-width:0;min-height:0}
+#pitView{height:100%;min-height:480px;display:flex;flex-direction:column;font-size:14px}
+#pitView .pitHead,.pitRow,#pitStyles,#pitTabs,#pitAngles,#pitSeats{display:flex;align-items:center;gap:7px}
+#pitView .pitHead{height:64px;flex-shrink:0;padding:0 20px;gap:18px}
+#pitSolo .pitHead{padding-right:76px}
+#pitView h2{margin:0;font-size:22px;white-space:nowrap;letter-spacing:-.7px}
+#pitCaption{color:#aab5c5;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pitView button{height:35px;font-size:13px;border-radius:8px;padding:0 14px;white-space:nowrap}
+#pitTune,#pitReset{margin-left:auto}
+#modal:has(#pitSolo:not([hidden])) #close{top:12px;right:13px;width:40px;padding:0}
+#pitStage{position:relative;flex:1;min-height:200px;background:#282c32;border-block:var(--line);overflow:hidden}
+#pitCanvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#pitCanvas:active{cursor:grabbing}
+#pitAngles,#pitSeats{position:absolute;left:14px;max-width:calc(100% - 28px);overflow:auto}
+#pitAngles{top:12px}
+#pitSeats{bottom:12px}
+#pitSeats button:before{content:'';background:var(--swatch);border:var(--line);width:11px;height:11px;border-radius:3px}
+#pitView #pitStage button{background:#0b0e13da;border-color:#ffffff30;height:32px}
+#pitView #pitStage button:hover,#pitView #pitStage [aria-pressed=true]{background:#e5e9f1;color:#141922}
+#pitControls,#pitReadOnly{padding:14px 20px 19px}
+#pitStyles [aria-pressed=true]{background:#d73525;border-color:#ff675b}
+#pitView #pitReset{color:#b6c1cf;background:transparent;border:0;padding:0 4px}
+#pitTabs{border-bottom:var(--line);margin:7px 0 10px;gap:22px}
+#pitTabs button{background:none;border:0;border-bottom:2px solid transparent;color:#95a2b3;padding:0;border-radius:0}
+#pitTabs button[aria-pressed=true]{color:white;border-color:var(--red)}
+#pitFields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#pitView #pitFields label{display:grid;margin:0;gap:5px;font-size:12px;color:#b9c3cf;white-space:nowrap;min-width:0}
+#pitFields select{font-size:14px;min-width:0;width:100%;padding:7px;text-overflow:ellipsis}
+#pitFields select:disabled{opacity:.5}
+@media(max-height:735px),(max-width:1080px){
+ #pitView .pitHead{height:50px;padding-left:14px}
+ #modal:has(#pitSolo:not([hidden])) #close{top:5px}
+ #pitControls{padding:8px 12px 12px}
+ #pitTabs{margin:2px 0 6px}
+ #pitView button{padding:0 9px;height:31px;font-size:12px}
+ #pitFields select{font-size:12px;padding:6px 3px}
+}
+@media(max-width:935px){
+ #room[open]:has(#pitDock:not([hidden])){display:block}
+ #pitDock{height:72vh;min-height:480px}
+}

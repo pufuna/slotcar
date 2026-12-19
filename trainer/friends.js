@@ -1,3 +1,6 @@
+import {checkDesk,assignDesks,localDesk,presets} from './pit-parts.js';
+import {tunedProfile} from './setup.js';
+import {liveries} from './paint.js';
 import {shareLayout,receiveLayout} from './library.js';
 import {forgetLayout} from './track.js';
 import {roomGarage} from './room-garage.js';
@@ -14,12 +17,12 @@ const say=msg=>$('roomNotice').textContent=msg;
 const room=$('room');
 export function friends(ui){
  let guestTrack,queue,host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
- let members=[],serial=0,timeout;
+ let desks=new Map(),members=[],serial=0,timeout;
  const names=new Map(),entries=new Map();
  const garage=roomGarage(ui,data=>{
   if(host){entries.set(local,data);broadcast();buttons()}
   else send({t:'car',data});
- });
+ },refreshDesks);
  const complete=()=>config.format==='stock'||members.every(i=>entries.has(i));
  function grid(){
   const {course,model,tyres,laps,format,limit}=config;
@@ -46,9 +49,23 @@ export function friends(ui){
   $('leave').textContent=net?(host?'Закрыть комнату':'Выйти из комнаты'):'Назад';
   if(!pending||playing){show('codeOut',false);show('codeIn',false)}
  }
+ function refreshDesks(){
+  if(!net||heat||!members.length)return;
+  ui.pits.show(members.map(lane=>{
+   const packed=entries.get(lane);
+   const stock={profile:tunedProfile(config.model,config.tyres),paint:liveries[lane].id};
+   const car=packed?readCar(config,packed):lane===local?garage.draft()??stock:stock;
+   return {...car,lane,name:names.get(lane)||'Пилот',color:laneColor(lane,config.course),
+    number:laneNumber(lane,config.course),data:desks.get(lane)??presets[0]};
+  }),local,data=>{
+   desks.set(local,data);
+   send({t:'desk',lane:local,data});
+  });
+ }
  function list(){
   const table=$('standings');table.replaceChildren();
   if(!net)return;
+  refreshDesks();
   const rows=heat?standings(heat):members.map(index=>({index}));
   for(const car of rows){
    const el=document.createElement('div'),chip=document.createElement('i'),b=document.createElement('b');
@@ -75,7 +92,7 @@ export function friends(ui){
   clearTimeout(timeout);serial++;$('linkUp').disabled=false;
   cloud?.close();cloud=null;$('requests').replaceChildren();
   for(const p of links)p.pipe.close();
-  garage.reset();entries.clear();names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
+  ui.pits.hide();desks.clear();garage.reset();entries.clear();names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
   if(heat){queue=null;heat=null;ui.exit()}
   if(guestTrack){forgetLayout(guestTrack);guestTrack=null}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
@@ -103,7 +120,7 @@ export function friends(ui){
   const cars=checkedGrid(opts);
   if(!host&&!sameGrid(config,opts))throw Error('changed grid');
   if(opts.format!=='stock'&&!garage.matches(opts.cars[opts.lanes.indexOf(lane)]))throw Error('entry');
-  garage.reset();config=opts;local=lane;members=opts.lanes;
+  ui.pits.hide();garage.reset();config=opts;local=lane;members=opts.lanes;
   heat=ui.setup(opts,lane,cars);queue=new HeatQueue(heat,opts.laps);
   for(const el of [...$('requests').children])el.reject();
   $('roomTitle').textContent=opts.laps?'Гонка · '+opts.laps+' кругов':'Общая тренировка';
@@ -119,11 +136,21 @@ export function friends(ui){
  function broadcast(){
   members=[local,...connected().map(p=>p.index)];
   const opts=grid();
-  for(const p of connected())p.pipe.send({...opts,t:'lobby',names:members.map(i=>names.get(i)),lane:p.index});
+  for(const p of connected())p.pipe.send({...opts,t:'lobby',desks:members.map(i=>desks.get(i)??presets[0]),names:members.map(i=>names.get(i)),lane:p.index});
   list();
  }
  function incoming(p,packet){
   const {t}=packet;
+  if(t==='desk'){
+   // An edit sent while the host presses Start must not abort the race.
+   if(heat)return;
+   const lane=host?p.index:packet.lane;
+   if(!p.online||lane===local||!members.includes(lane))throw Error('seat');
+   checkDesk(packet.data);
+   desks.set(lane,packet.data);
+   if(host)send({t:'desk',lane,data:packet.data},p);
+   refreshDesks();return;
+  }
   if(host&&t==='hello'&&!heat&&pending===p&&p.online&&!names.has(p.index)){
    names.set(p.index,nickname(packet.name));
    pending=null;clearTimeout(timeout);
@@ -154,7 +181,11 @@ export function friends(ui){
    const labels=roster(packet.lanes,packet.names);
    names.clear();
    for(const [lane,name] of labels)names.set(lane,name);
+   const first=!config.format;
+   desks=assignDesks(packet.lanes,packet.desks);
    config=packet;members=packet.lanes;local=packet.lane;
+   const data=localDesk();desks.set(local,data);
+   if(first)send({t:'desk',lane:local,data});
    $('roomConfig').textContent=formatText(packet);
    garage.open(config);
    if(config.format!=='stock')say(entries.has(local)?'Готово. Заезд запустит хозяин.':'Проверь свою модель и нажми «Я готов».');
@@ -284,7 +315,7 @@ export function friends(ui){
     if(heat)return close('Участник отключился. Создайте новый заезд.');
     const p=byPipe(pipe);
     if(!p)return;
-    entries.delete(p.index);names.delete(p.index);links=links.filter(link=>link!==p);
+    desks.delete(p.index);entries.delete(p.index);names.delete(p.index);links=links.filter(link=>link!==p);
     broadcast();buttons();say('Пилот вышел. Дорожка снова свободна.');
    }
   });
@@ -296,7 +327,7 @@ export function friends(ui){
  };
  $('host').onclick=()=>{
   saveName();if(automatic()&&!mine){say('Введи свой ник.');$('nickname').focus();return}
-  names.set(local,mine);net=host=true;members=[local];config.laps=+$('raceLength').value;
+  desks.set(local,localDesk());names.set(local,mine);net=host=true;members=[local];config.laps=+$('raceLength').value;
   config.format=$('netFormat').value;
   config.limit=config.format==='stock'?'any':$('motorLimit').value;
   garage.open(config);

@@ -1,3 +1,5 @@
+import {localDesk} from './pit-parts.js';
+import {pitMenu} from './pit-menu.js';
 import {trackBuilder} from './builder.js';
 import {loadTracks} from './library.js';
 import {careerMenu} from './career-ui.js';
@@ -396,7 +398,8 @@ function describeRace({course:id,model:mid,tyres,laps,format}){
  return [v.city+' · '+v.name+(v.plan?' · '+v.length.toFixed(2).replace('.',',')+' м '+(v.reverse?'←':'→'):''),classes.find(c=>c.id===mid).name,
   mid==='prod32'&&(!format||format==='stock')?(tyres==='colour'?'Цветная резина':'Чёрная резина'):'',laps===undefined?'':laps?laps+' кр.':'Тренировка'].filter(Boolean).join('　');
 }
-const multiplayer=friends({
+const pits=pitMenu();
+const multiplayer=friends({pits,
  options(){
   const opts={course:course.id,model:model.id,tyres:model.tyres,lane:game.index};
   return {...opts,description:describeRace(opts)+'　·　Дорожка '+laneNumber(game.index,course.id)};
@@ -625,14 +628,22 @@ function tyrePanel(){
   t.clearance<.18?'Шасси задевает полотно. Пора сменить резину.':
   'Замена сохранит круги и накат дорожки. Новый заезд начинается на свежих шинах.');
 }
-$('workshop').onclick=$('tuneFromView').onclick=()=>{
+function myBench(){
+ if(multiplayer.active||botRace)return;
+ panel('pitSolo');
+ pits.show([{profile:model,paint:schemeFor(model.id).id,name:nickname(localStorage.pilotName)||'Пилот',
+  lane:game.index,color:laneColor(game.index,course.id),number:laneNumber(game.index,course.id),data:localDesk()}],game.index);
+}
+$('workshop').onclick=myBench;
+$('pitTune').onclick=$('tuneFromView').onclick=e=>{
+ const back=e.currentTarget===$('pitTune');
  if(multiplayer.active||botRace)return;
  openWorkshop(game,setup=>{
   if(setup){
    localStorage['setup-'+model.id]=JSON.stringify(setup);
    mount(preferredProfile(model.id));reset();
   }
-  $('modal').close();
+  if(back)myBench();else $('modal').close();
  });
  panel('tunePanel');
 };
@@ -646,6 +657,7 @@ $('changeSet').onclick=()=>{
 };
 $('backTyres').onclick=()=>$('modal').close();
 function panel(which){
+ $('pitSolo').hidden=which!=='pitSolo';
  if(which==='lanes')showSurface();
  if(running)change();
  $('settings').hidden=!['graphics','controls','devicesPage'].includes(which);

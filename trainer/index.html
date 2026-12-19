@@ -59,7 +59,7 @@
 </div>
 <div id="actions" class="buttons"><span>Сходы　<b id="offs">0</b></span><button id="run">Старт</button><button id="reset" title="Начать заново" aria-label="Начать заново">↻</button></div>
 </footer>
-<dialog id="room">
+<dialog id="room"><div id="pitDock" hidden></div><div id="pitSide">
  <h2 id="roomTitle">С друзьями</h2>
  <p id="roomConfig"></p>
  <div id="netIntro">
@@ -92,8 +92,24 @@
  </section>
  <div id="standings"></div>
  <div class="buttons"><button id="addPeer" hidden>Ещё друг</button><button class="primary" id="launch" hidden>Старт</button><button id="backRace" hidden>На трассу</button><button id="leave">Назад</button></div>
-</dialog>
+</div></dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
+<section id="pitSolo" hidden>
+ <div id="pitView">
+  <div class="pitHead"><h2 id="pitTitle">Мой гараж</h2><span id="pitCaption"></span><button id="pitTune" class="primary">Настроить модель</button></div>
+  <div id="pitStage">
+   <canvas id="pitCanvas" aria-label="Столы моделистов. Перетаскивай для поворота камеры, крути колесо для приближения."></canvas>
+   <div id="pitAngles"><button id="pitAll">Общий вид</button><button id="pitHome">Моё место</button><button id="pitCloseup">Крупно</button></div>
+   <div id="pitSeats"></div>
+  </div>
+  <div id="pitControls">
+   <div class="pitRow"><div id="pitStyles"></div><button id="pitReset" title="Вернуть исходное оформление выбранного места">Сбросить стиль</button></div>
+   <div id="pitTabs"></div><div id="pitFields"></div>
+  </div>
+  <div id="pitReadOnly" hidden>Это место друга. Чтобы изменить свой стол, нажми «К себе».</div>
+ </div>
+</section>
+
 <section id="builder" hidden>
 <div class="layoutHeader"><h2>Редактор трасс</h2><button id="layoutBack">К трассам</button></div>
 <div class="layoutTools">

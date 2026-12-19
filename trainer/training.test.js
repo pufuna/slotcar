@@ -1,3 +1,4 @@
+import {assignDesks,checkDesk,fittings,localDesk,presets,saveDesk,selectDesk} from './pit-parts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lane,edge,count,laneNumber,laneIndex,laneColor,colors} from './track.js';
@@ -1709,7 +1710,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-23-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-24-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1729,7 +1730,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-23',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-24',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -2656,7 +2657,7 @@ test('Guest receives the host drawing once, refuses replacement, and leaves no l
 test('The editor sends all eight garage entries and the drawing within the room limit',()=>{
  const v=design(template(1)),store=layoutStorage(),host=saveTrack(v.plan,store);
  try{
-  const snapshot={...twoPilots,course:host.id,layout:shareLayout(host.id),
+  const snapshot={...twoPilots,t:'lobby',lane:7,desks:Array(8).fill(presets[3]),course:host.id,layout:shareLayout(host.id),
    lanes:[0,1,2,3,4,5,6,7],names:Array(8).fill('Я'.repeat(16)),
    cars:Array.from({length:8},(_,i)=>packCar(tunedProfile('es24',null,{drive:i%2?'dc':'bldc'}),'#ff4400#778899'))};
   const text=JSON.stringify(snapshot);
@@ -2668,4 +2669,39 @@ test('The editor sends all eight garage entries and the drawing within the room 
   assert.deepEqual(lane(4,circuit(host.id)).pose(12.345),before);
   assert.ok(sameGrid(snapshot,remote));
  }finally{forgetLayout(host.id)}
+});
+test('Four workbenches retain their own edits across switches, pilots and corrupt saves',()=>{
+ const me=layoutStorage(),guest=layoutStorage();
+ for(const [i,preset] of presets.entries()){
+  const data=selectDesk(i,me);
+  assert.deepEqual(data,preset);
+  data[0]=(data[0]+1)%4;
+  saveDesk(i,data,me);
+  assert.deepEqual(localDesk(me),data);
+  assert.deepEqual(selectDesk(i,guest),preset);
+ }
+ for(const i of [1,3,2,0])assert.equal(selectDesk(i,me)[0],(i+1)%4);
+ me.setItem('pit-variant-1','[]');me.setItem('pit-desk-v1','{');
+ assert.deepEqual(selectDesk(1,me),presets[1]);
+ assert.deepEqual(localDesk(me),presets[0]);
+ assert.throws(()=>saveDesk(-1,presets[0],me));
+});
+test('Every tool is a bounded catalogue index and remote seats cannot alias one another',()=>{
+ const order=[5,2,0,1,7,3,6,4];
+ const desks=assignDesks(order,order.map(i=>presets[i%4]));
+ assert.deepEqual([...desks.keys()],order);
+ desks.get(5)[1]=3;
+ assert.deepEqual(desks.get(1),presets[1]);
+ assert.equal(desks.get(1)[1],0);
+ for(const lanes of [[1,1],[9],[0,-1],[],[.5]])assert.throws(()=>assignDesks(lanes,lanes.map(()=>presets[0])));
+ assert.throws(()=>assignDesks(order,[presets[0]]));
+ for(const [i,[key,,list]] of fittings.entries()){
+  for(const [n] of list.entries())assert.equal(checkDesk(presets[0].with(i,n))[key],n);
+  for(const value of [-1,1.5,null,{},'0',list.length])assert.throws(()=>checkDesk(presets[0].with(i,value)));
+ }
+});
+test('Bench cosmetics cannot override heat parameters or a technical inspection',()=>{
+ const a={...twoPilots,desks:[presets[0],presets[1]]};
+ assert.ok(sameGrid(a,{...a,desks:[presets[3],presets[2]]}));
+ assert.ok(!sameGrid(a,{...a,model:'fake'}));
 });

@@ -2,7 +2,7 @@ import {details,inspection,packCar} from './grid.js';
 import {tunedProfile} from './setup.js';
 
 const $=id=>document.getElementById(id);
-export function roomGarage(ui,send){
+export function roomGarage(ui,send,preview){
  let draft,opts,paint,entry;
  function reset(){
   if(opts)ui.closeGarage();
@@ -18,6 +18,7 @@ export function roomGarage(ui,send){
   $('roomTools').hidden=!!entry;
   $('roomTyres').hidden=!!entry||opts.model!=='prod32';
   $('roomCompound').value=draft.tyres||'black';
+  preview();
  }
  $('enterCar').onclick=()=>{
   if(!opts||entry||inspection(opts,draft).length)return;
@@ -41,6 +42,7 @@ export function roomGarage(ui,send){
  };
  return {
   reset,
+  draft:()=>draft?{profile:draft,paint}:null,
   open(config){
    if(config.format==='stock'||opts)return;
    opts=config;
