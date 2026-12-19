@@ -1,4 +1,4 @@
-import {dynamicBrake,overrun,conductance} from './brake.js';
+import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
 import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
 import {intact} from './damage.js';
@@ -93,7 +93,8 @@ export class Session{
   const loss=coil?coil.resistance/coil.circuit**2:motor.bell?.loss??1;
   const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
-  const wattsProxy=(loaded+.24*Math.min(1.44,revs*revs))*(motor.field?.loss??1)*(motor.board?.heat??1);
+  const friction=brushDrag(this.car,this.wheelSpeed)*this.wheelSpeed;
+  const wattsProxy=Math.max(0,loaded+.24*Math.min(1.44,revs*revs)+.002*friction)*(motor.field?.loss??1)*(motor.board?.heat??1);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }
@@ -152,7 +153,7 @@ export class Session{
   const electric=(throttle>0?pull*ratio/(1+.085*choke):-brake*dynamicBrake(this.car,this.v,ratio)*(1-.32*brush))*winding;
   const current=electric/(power*ratio);
   this.thermal(current);
-  const demand=electric*meshEfficiency(mech)-(throttle>0?0:overrun(this.car,this.v));
+  const demand=electric*meshEfficiency(mech)-(throttle>0?brushDrag(this.car,this.v):overrun(this.car,this.v));
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.

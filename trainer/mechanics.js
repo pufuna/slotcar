@@ -50,8 +50,9 @@ export function runGear(state,profile,tyres,travel,current,temp,bent){
  state.gear=Math.min(1,state.gear+motor*(.45+1.65*load)*(bind+state.support*2+tyres.rub*4)/7900000);
  state.bearing=Math.min(1,state.bearing+motor*(1+hot*.5+load*.3)/24000000);
  if(profile.kit?.brushless)return;
- state.carbon=Math.min(1,state.carbon+motor*(.68+load)*(1+.5*hot)/3900000);
- state.collector=Math.min(1,state.collector+motor*(.38+load)*(1+hot+state.carbon**2)/9600000);
+ const b=profile.kit?.brushes;
+ state.carbon=Math.min(1,state.carbon+motor*(.68+load)*(1+.5*hot)*(b?.carbonRate??1)/3900000);
+ state.collector=Math.min(1,state.collector+motor*(.38+load)*(1+hot+state.carbon**2)*(b?.collectorRate??1)/9600000);
 }
 // Mechanical drag opposes rotation even at zero current. Electrical
 // resistance reduces driving and dynamic braking current in both directions.

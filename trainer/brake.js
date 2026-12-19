@@ -1,12 +1,16 @@
 // BSCRA, "Brakes and Auto Brake in Brushless Motors". An open hand
 // controller still leaves friction. Only a closed circuit brakes the motor.
 // Speeds in m/s, forces per unit mass in m/s². Coefficients are estimates.
+import {brushResistance} from './contacts.js';
 import {contactResistance,meshEfficiency} from './mechanics.js';
 
-export const overrun=(car,v)=>v*(car.kit?.brushless ? .095 : .35);
+// The reference race motor already includes the drag at normal pressure.
+// Apply only the change while driving, and the complete drag when coasting.
+export const brushDrag=(car,v)=>v*.255*((car.kit?.brushes?.rub??1)-1);
+export const overrun=(car,v)=>v*(car.kit?.brushless ? .095 : .35)+brushDrag(car,v);
 export function conductance(car,temp,mechanics){
  const k=car.kit;
- return 1/(1+.0039*(k?.coil?.copperShare??k?.can?.copperShare??.65)*(temp-22)+contactResistance(mechanics,k?.hawk?.shunts));
+ return 1/(1+.0039*(k?.coil?.copperShare??k?.can?.copperShare??.65)*(temp-22)+(k?.brushes?brushResistance(k.brushes,mechanics):contactResistance(mechanics)));
 }
 
 // Speed across the road -> motor RPM -> back EMF. The running electronics

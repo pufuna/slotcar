@@ -1,3 +1,4 @@
+import {brushLabel,contactKeys} from './contacts.js';
 import {escLabel} from './esc.js';
 import {ballastLabel} from './ballast.js';
 import {braceLabel} from './production-kit.js';
@@ -27,7 +28,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const damage={...game.damage};
  $('kitRepair').hidden=temporary;
  let partView='ride';
- const task=()=>active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd'].includes(partView)?partView:pages[active];
+ const task=()=>active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','brushFace','brushOpen'].includes(partView)?partView:pages[active];
+ const inspecting=()=>active===0&&partView.startsWith('brush')&&!!profile.kit.brushes;
+ $('motorMain').onclick=()=>{partView='ride';populate()};
+ $('motorBrushes').onclick=()=>{partView='brushFace';populate()};
+ for(const id of ['brushFace','brushOpen'])$(id).onclick=()=>{partView=id;draw()};
  const rotorViews=$('rotorAngles').querySelectorAll('button');
  for(const b of rotorViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  const boardViews=$('escAngles').querySelectorAll('button');
@@ -153,8 +158,30 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
   }
+  const brush=inspecting();
+  $('contactTabs').hidden=active!==0||!kit.brushes;
+  $('motorMain').setAttribute('aria-pressed',!brush);
+  $('motorBrushes').setAttribute('aria-pressed',brush);
+  $('brushPanel').hidden=!brush;
+  if(brush){
+   const b=kit.brushes;
+   $('fitName').textContent=b.name+' · '+b.turns+' вит.';
+   $('fitLabel').textContent='Щёточный узел   /   '+profile.name;
+   $('kitDescription').hidden=true;
+   for(const id of ['brushFace','brushOpen'])$(id).setAttribute('aria-pressed',id===partView);
+   const summary=$('brushStats');summary.replaceChildren();
+   for(const [name,value] of [['Прижим',b.pressure],['Трение',b.rub],['Темп износа',b.carbonRate]]){
+    const row=document.createElement('span'),v=document.createElement('b');
+    v.textContent=fmt(value*100,Math.abs(value*100-Math.round(value*100))<.01?0:1)+'%';
+    row.append(name,v);summary.append(row);
+   }
+   $('brushNote').textContent='Расчёт относительно штатной пары при одинаковом токе. '+
+    (b.spring==='c255'?'Пружина 255 по каталогу на 8% сильнее 254. ':'')+
+    (b.short?'Укороченная щётка с пазом имеет меньший запас длины. ':b.soft?'Более мягкая щётка быстрее расходуется и меньше изнашивает коллектор. ':'')+
+    (b.wire?'Шунт подводит ток прямо к щётке. Сравните торможение при износе 70% на стенде.':'Сильнее прижим — меньше потери в контакте, но больше трение.');
+  }
   const arm=kit.can?.arm;
-  $('rotorAngles').hidden=active!==0||!arm;
+  $('rotorAngles').hidden=active!==0||!arm||brush;
   if(!arm&&partView.startsWith('rotor'))partView='ride';
   if(active===0&&arm){
    for(const b of rotorViews)b.setAttribute('aria-pressed',b.dataset.focus===partView);
@@ -264,7 +291,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
     active===0&&key!=='frame'&&(key!=='drive'||id==='prod32')&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
-   if(!visible)continue;
+   if(!visible||active===0&&contactKeys.includes(key)!==inspecting())continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
    const values=['clearance','segments','timing','measuredKv','frontBar','rearBar','torsion'].includes(key)?[...list].sort((a,b)=>a-b):list;
@@ -298,7 +325,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    label.append(title,select);fields.append(label);
   }
-  if(active===0&&id!=='prod32'){
+  if(active===0&&!inspecting()&&id!=='prod32'){
    const note=document.createElement('button');note.className='motorFrame';
    note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);
@@ -318,6 +345,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $(id).replaceChildren(...options.map(v=>new Option(v+(speed?' м/с · '+fmt(v*3.6)+' км/ч':' %'),v)));
   $(id).value=speed?'8':'100';$(id).onchange=draw;
  }
+ $('benchWear').value='0';$('benchWear').onchange=draw;
  $('kitClear').onclick=()=>{saved=null;draw()};
  $('kitCold').onclick=()=>{warm=false;draw()};
  $('kitHot').onclick=()=>{warm=true;draw()};
@@ -345,8 +373,11 @@ function compare(stock,profile,course,warm,pinned,trial){
  $('kitClear').disabled=!pinned;
  $('kitSave').textContent=pinned?'Заменить А':'Запомнить А';
  $('kitReference').textContent=pinned?'А · своя':'А · базовая';
+ const contact=!loose&&[stock,profile].some(p=>p.kit.brushes);
+ $('simulatedWear').hidden=!contact;
+ const wear=contact?+$('benchWear').value:0;
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),braceLabel(kit),ballastLabel(kit),
+  kit.armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit,contact),barLabel(kit),braceLabel(kit),ballastLabel(kit),
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
@@ -361,7 +392,8 @@ function compare(stock,profile,course,warm,pinned,trial){
   (loose?'После схода контакт с пультом потерян. Автотормоз работает внутри платы. Прямая без бортов, возврат модели не учитывается.':
    braking?'На ровной прямой со свежими шинами. Свободный выбег измерен с отключённым тормозом пульта.':
    'Расчёт на чистой прямой со свежими шинами. Торможение с 8 м/с, пульт на 100%, с учётом ESC.');
- const runs=[stock,profile].map(p=>braking?stopBench(p,course,warm,speed,brake):bench(p,course,warm));
+ if(wear)$('kitConditions').textContent+=' Износ задан только для щёток коллекторных моторов на стенде.';
+ const runs=[stock,profile].map(p=>braking?stopBench(p,course,warm,speed,brake,wear):bench(p,course,warm,wear));
  [stock,profile].forEach(({kit},i)=>{runs[i].ohms=kit.coil?.ohms20??kit.can?.ohms20});
  const kind=loose?'off':'on';
  const max=braking?Math.ceil(speed*3.6/6)*6:Math.ceil(Math.max(...runs.map(r=>r.peak))*3.6/30)*30;

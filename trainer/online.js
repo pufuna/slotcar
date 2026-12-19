@@ -2,7 +2,7 @@ import {nickname} from './heat.js';
 
 // A temporary address for a live room, not authentication. Never use a
 // nickname as a password. The host approves each pilot before joining.
-const protocol='slotcar-46';
+const protocol='slotcar-47';
 export async function roomAddress(name){
  const label=nickname(name).toLowerCase();
  if(!label)throw Error('name');
@@ -32,10 +32,13 @@ export function online({host,mine,owner},ui,load=()=>import('peerjs')){
     if(!channel.open||channel.dataChannel.bufferedAmount>131072)return lost();
     try{channel.send(JSON.stringify(packet))}catch{lost()}
    },
-   close(){
+   close(notify=false){
     if(!peers.delete(pipe))return;
     clearTimeout(timeout);
     if(request)ui.cancel(pipe);
+    if(notify&&joined&&channel.open){
+     try{channel.send(JSON.stringify({t:'leave'}));return true}catch{}
+    }
     channel.close();
    }
   };
@@ -117,9 +120,16 @@ export function online({host,mine,owner},ui,load=()=>import('peerjs')){
   });
  }
  register().catch(()=>fail(messages.network));
- return {close(){
+ return {close(notify=false){
+  if(closed)return;
   closed=true;clearTimeout(timer);
-  for(const p of peers)p.close();
-  server?.destroy();
+  let flushing=false;
+  for(const p of peers)if(p.close(notify))flushing=true;
+  if(flushing){
+   // Release the nickname now. PeerJS keeps live data channels open
+   // after disconnect until destroy closes them.
+   server.disconnect();
+   setTimeout(()=>server.destroy(),500);
+  }else server?.destroy();
  }};
 }

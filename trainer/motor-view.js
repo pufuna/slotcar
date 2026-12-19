@@ -1,3 +1,4 @@
+import {brushLabel} from './contacts.js';
 import {armDetails,armStand,timingStand} from './armature-view.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -67,7 +68,7 @@ function termination(arm,wire){
 export function motorLabel({kit,setup:s}){
  if(!kit)return 'Мотор';
  const {coil,shaft,armature}=kit;
- return [armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',
+ return [armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit),
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',

@@ -1,3 +1,5 @@
+import {brushKit} from './contacts.js';
+import {fitBrushes} from './brush-view.js';
 import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
 import {euroField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
@@ -377,7 +379,7 @@ function assembly(car,id,setup){
  }
  if(hawk){
   armature.userData.rotor=hawk.rotor;
-  brushPad=hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,spec:hawk});
+  brushPad=hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,spec:hawk,brushes:brushKit(id,setup??{})});
  }else if(!boxed)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045,back=-half-5;
@@ -388,7 +390,7 @@ function assembly(car,id,setup){
  cap(1.33,half+2,1.38,titanium);
  part(armature,'commutator',rod(2.39,3),copper).position.z=-half-1.6;
  if(!hawk){
-  cap(boxed?3.23:2.61,-half-3.45,1.4,boxed?resin:steel);
+  cap(boxed?3.23:2.61,-half-3.68,1.02,boxed?resin:steel);
   cap(1.64,-half-4.12,1.5,brass);
  }
  // Individual winding bundles wrap the laminated poles. Their angular
@@ -432,7 +434,7 @@ function assembly(car,id,setup){
    const layers=Math.floor((stack/2-.05)/.317);
    for(let i=-layers;i<=layers;i++)plates.push(new T.CylinderGeometry(surface,surface,x12?.065:.047,x12?32:16,1,true,Math.PI-poleHalf+.02,2*poleHalf-.04)
     .rotateX(Math.PI/2).translate(0,0,i*.317).rotateZ(a));
-   slots.push(new T.BoxGeometry(.14,.28,x12?3.03:2.69).translate(0,2.36,-half-1.6).rotateZ(a));
+   slots.push(new T.BoxGeometry(.14,.16,x12?3.03:2.69).translate(0,2.325,-half-1.6).rotateZ(a));
    if(x12)slots.push(new T.BoxGeometry(.14,.92,.07).translate(0,1.94,-half-3.1).rotateZ(a));
   }
   part(armature,'laminations',combine(plates),ink);
@@ -444,20 +446,10 @@ function assembly(car,id,setup){
   motor(steel,new T.TorusGeometry(2.77,.16,8,32),0,0,half+1.16);
   if(!hawk)motor(steel,new T.TorusGeometry(1.78,.11,8,32),0,0,-half-4.1);
  }
- if(boxed&&!hawk)for(const s of [-1,1]){
-  if(sealed){
-   mbox(brass,s*4,1.3,terminalZ,1.58,2,4.7);
-   continue;
-  }
-  mbox(resin,s*4.45,0,terminalZ,5.25,7.36,3.6);
-  mbox(brass,s*4.65,.85,terminalZ-.8,4.8,2.91,3.06);
-  mbox(ink,s*6.71,.85,terminalZ-.8,1.4,1.9,1.77);
-  mbox(copper,s*5.25,2.99,terminalZ-.32,1,2.85,3);
-  motor(brass,rod(1,3.6),s*5.12,-2.61,terminalZ-1.37);
-  const coil=new T.CatmullRomCurve3(Array.from({length:49},(_,i)=>
-   new T.Vector3((5.12+1.36*Math.cos(tau*i/12))*s,-2.61+1.36*Math.sin(tau*i/12),terminalZ-3.06+i*.052)));
-  motor(steel,new T.TubeGeometry(coil,48,.19,6,false));
-  motor(steel,new T.BoxGeometry(.32,4,.34).rotateZ(-s*.34),6.95*s,-.62,terminalZ-2.64);
+ if(falcon)for(const s of [-1,1])mbox(brass,s*4,1.3,terminalZ,1.58,2,4.7);
+ if(!hawk&&!sealed){
+  const lug=fitBrushes({shaft,half,steel,ink,brass,copper,resin,metal,rod,part,combine,spec:brushKit(id,setup??{}),boxed});
+  if(boxed)brushPad=lug;
  }
  // Bent steel saddle between the can and the rear cradle. Keep the
  // bearing and shaft exposed in the cut-out above the lower flange.

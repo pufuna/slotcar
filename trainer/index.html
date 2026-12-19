@@ -311,7 +311,17 @@
  <div id="tuneStats"></div>
  <div id="fitPace" hidden><span>Конец прямой <small></small></span><b></b></div>
  <div id="frameCards"></div>
+ <div id="contactTabs" role="group" aria-label="Осмотр двигателя" hidden>
+  <button id="motorMain">Мотор</button><button id="motorBrushes">Щётки и пружины</button>
+ </div>
  <div id="tuneFields" class="pairFields"></div>
+ <section id="brushPanel" hidden aria-label="Щёточный узел">
+  <div id="brushViews" role="group" aria-label="Осмотр щёток">
+   <button id="brushFace">В сборе</button><button id="brushOpen">Без держателей</button>
+  </div>
+  <div id="brushStats"></div>
+  <p id="brushNote"></p>
+ </section>
  <div id="rotorAngles" role="group" aria-label="Осмотр якоря X-12" hidden>
   <button data-focus="ride">На шасси</button><button data-focus="rotorSide">Якорь</button><button data-focus="rotorEnd">Коллектор</button>
  </div>
@@ -372,6 +382,9 @@
   <div id="kitHeat" role="group" aria-label="Прогрев мотора">
    <button id="kitCold">Холодный мотор</button><button id="kitHot">После минуты нагрузки</button>
   </div>
+  <label id="simulatedWear" hidden>Износ щёток на стенде
+   <select id="benchWear"><option value="0">Новые</option><option value="0.4">40%</option><option value="0.7">70%</option><option value="0.9">90%</option></select>
+  </label>
   <div id="kitPin"><button id="kitSave" title="Запомнить текущую сборку на время настройки и перейти к выбору деталей">Запомнить А</button>
    <button id="kitClear">Сбросить А</button><span>Сравнение до закрытия настроек</span>
   </div>

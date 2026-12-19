@@ -1,3 +1,4 @@
+import {brushLabel} from './contacts.js';
 import {arm12Label} from './equipment.js';
 import {escLabel} from './esc.js';
 import {ballastLabel} from './ballast.js';
@@ -24,7 +25,7 @@ export function inspection(opts,profile){
 
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
-// Catalogue order is part of wire protocol 46.
+// Catalogue order is part of wire protocol 47.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -74,5 +75,5 @@ export function sameGrid(a,b){
  return ['course','layout','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
 export function details({kit,setup:s,tyres,wheels,wind}){
- return [kit.frame,kit.name,arm12Label(kit.can),escLabel(kit),kit.hawk?.bell,kit.hawk?.shunts?'шунты':'',barLabel(kit),braceLabel(kit),ballastLabel(kit),kit.coil&&kit.armature.name+' '+kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','),kit.field&&((kit.field.code??kit.field.count+' сегм.')+' · '+s.timing+'°'),gearLabel(s),wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
+ return [kit.frame,kit.name,arm12Label(kit.can),escLabel(kit),kit.hawk?.bell,brushLabel(kit),barLabel(kit),braceLabel(kit),ballastLabel(kit),kit.coil&&kit.armature.name+' '+kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','),kit.field&&((kit.field.code??kit.field.count+' сегм.')+' · '+s.timing+'°'),gearLabel(s),wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
 }

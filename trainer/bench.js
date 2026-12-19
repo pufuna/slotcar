@@ -2,15 +2,16 @@ import {Session,dt} from './simulation.js';
 
 // Replay the race integrator against a clean, flat virtual straight.
 // No bank, corners, previous rubber or hand throttle affect this comparison.
-function straight(profile,course){
+function straight(profile,course,wear=0){
  const s=new Session(3,profile,course);
+ if(profile.kit?.brushes)s.mechanics.carbon=Math.max(0,Math.min(1,wear));
  s.s=0;s.started=true;s.contact.sample=()=>1;s.contact.deposit=()=>{};
  s.track={...s.track,length:1e4,pose:()=>({k:0,slope:0})};
  return s;
 }
-function startTemperature(profile,course,warm){
+function startTemperature(profile,course,warm,wear){
  if(warm){
-  const cycle=straight(profile,course);
+  const cycle=straight(profile,course,wear);
   const hz=Math.round(1/dt);
   // Only transfer motor temperature. Keep the tyres and pickup fresh.
   for(let i=0;i<60*hz;i++)cycle.tick(i%hz<hz*.6?1:0,1);
@@ -22,8 +23,8 @@ function startTemperature(profile,course,warm){
 // A virtual flat deck lets the loose car roll to rest without a barrier
 // or a turn. Stop measuring before the marshal starts lifting the model.
 const deck=Array.from({length:120},(_,i)=>({x:i/10-1,z:0,y:0,nx:0,nz:1}));
-function stopTrial(profile,course,temperature,speed,brake,loose=false){
- const s=straight(profile,course);
+function stopTrial(profile,course,temperature,speed,brake,loose=false,wear=0){
+ const s=straight(profile,course,wear);
  s.motorTemp=temperature;s.v=s.wheelSpeed=speed;
  const curve=[speed];
  if(loose){
@@ -40,17 +41,17 @@ function stopTrial(profile,course,temperature,speed,brake,loose=false){
  }
  throw Error('braking trial failed to settle');
 }
-export function stopBench(profile,course,warm=false,speed=8,brake=1){
- const temperature=startTemperature(profile,course,warm);
- const on=stopTrial(profile,course,temperature,speed,brake);
- const off=stopTrial(profile,course,temperature,speed,0,true);
- const free=brake===0?on:stopTrial(profile,course,temperature,speed,0);
+export function stopBench(profile,course,warm=false,speed=8,brake=1,wear=0){
+ const temperature=startTemperature(profile,course,warm,wear);
+ const on=stopTrial(profile,course,temperature,speed,brake,false,wear);
+ const off=stopTrial(profile,course,temperature,speed,0,true,wear);
+ const free=brake===0?on:stopTrial(profile,course,temperature,speed,0,false,wear);
  return {on,off,free,braking:on.distance,coasting:free.distance,detached:off.distance,
   brakeTime:on.time,looseTime:off.time,temperature};
 }
-export function bench(profile,course,warm=false){
- const s=straight(profile,course);
- const temperature=s.motorTemp=startTemperature(profile,course,warm);
+export function bench(profile,course,warm=false,wear=0){
+ const s=straight(profile,course,wear);
+ const temperature=s.motorTemp=startTemperature(profile,course,warm,wear);
  const curve=[0];
  let sprint,peak=0,braking,rpm=0,launch;
  for(let i=1;i<=1.5/dt;i++){
@@ -62,7 +63,7 @@ export function bench(profile,course,warm=false){
   peak=Math.max(peak,s.v);
   rpm=Math.max(rpm,60000*s.wheelSpeed*s.tyres.ratio/profile.rollout);
  }
- braking=stopTrial(profile,course,temperature,8,1).distance;
+ braking=stopTrial(profile,course,temperature,8,1,false,wear).distance;
  return {sprint,peak,braking,curve,temperature,rpm,launch};
 }
 

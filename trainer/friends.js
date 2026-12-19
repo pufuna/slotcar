@@ -91,10 +91,11 @@ export function friends(ui){
    table.append(el);
   }
  }
- function close(msg=''){
+ function close(msg='',notify=false){
   clearTimeout(timeout);serial++;$('linkUp').disabled=false;
-  cloud?.close();cloud=null;$('requests').replaceChildren();
-  for(const p of links)p.pipe.close();
+  if(cloud)cloud.close(notify);
+  else for(const p of links)p.pipe.close(notify&&p.online);
+  cloud=null;$('requests').replaceChildren();
   ui.pits.hide();desks.clear();garage.reset();entries.clear();names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
   if(heat){queue=null;heat=null;ui.exit()}
   if(guestTrack){forgetLayout(guestTrack);guestTrack=null}
@@ -142,8 +143,16 @@ export function friends(ui){
   for(const p of connected())p.pipe.send({...opts,t:'lobby',desks:members.map(i=>desks.get(i)??presets[0]),names:members.map(i=>names.get(i)),lane:p.index});
   list();
  }
+ function freeSeat(p){
+  desks.delete(p.index);entries.delete(p.index);names.delete(p.index);links=links.filter(link=>link!==p);
+  broadcast();buttons();say('Пилот вышел. Дорожка снова свободна.');
+ }
  function incoming(p,packet){
   const {t}=packet;
+  if(t==='leave'&&p.online){
+   if(host&&cloud&&!heat){p.pipe.close();return freeSeat(p)}
+   return close(host?'Пилот вышел из комнаты. Создайте новый заезд.':'Хозяин закрыл комнату.',host);
+  }
   if(t==='desk'){
    // An edit sent while the host presses Start must not abort the race.
    if(heat)return;
@@ -328,9 +337,7 @@ export function friends(ui){
    left(pipe){
     if(heat)return close('Участник отключился. Создайте новый заезд.');
     const p=byPipe(pipe);
-    if(!p)return;
-    desks.delete(p.index);entries.delete(p.index);names.delete(p.index);links=links.filter(link=>link!==p);
-    broadcast();buttons();say('Пилот вышел. Дорожка снова свободна.');
+    if(p)freeSeat(p);
    }
   });
   buttons();list();
@@ -370,7 +377,7 @@ export function friends(ui){
   ready=new Set();prepare(opts,local);
   for(const p of links)p.pipe.send({...opts,t:'heat',lane:p.index});
  };
- $('roomHome').onclick=$('leave').onclick=()=>close();
+ $('roomHome').onclick=$('leave').onclick=()=>close('',true);
  $('backRace').onclick=()=>room.close();
  room.oncancel=e=>{e.preventDefault();if(heat&&!ended)room.close();else if(!net)close()};
  $('raceBar').onclick=()=>{list();if(!room.open){

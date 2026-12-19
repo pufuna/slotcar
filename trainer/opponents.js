@@ -1,3 +1,4 @@
+import {brushLabel} from './contacts.js';
 import {escLabel} from './esc.js';
 import {braceLabel} from './production-kit.js';
 import {barLabel} from './torsion.js';
@@ -16,7 +17,7 @@ export const equipmentModes={match:'Как у меня',motor:'Мой мотор
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
  'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
  'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
-const motorFields=['drive','can','arm12','arm','endbell','shunts','rotor','shaft','airGap','motor','timing','segments','unit','wire9','measuredKv','board','program','escAuto','esc','escBrake'];
+const motorFields=['drive','can','arm12','arm','endbell','spring','carbon','preload','shunts','rotor','shaft','airGap','motor','timing','segments','unit','wire9','measuredKv','board','program','escAuto','esc','escBrake'];
 export const abilityName=value=>abilities[Math.round(value*2)]??'Клубный';
 // Each driver rehearses on a private surface using only trigger inputs.
 // Cache a result by the actual course object so deleting and redrawing a
@@ -106,6 +107,12 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    spec.arm='ps';
    spec.rotor=id==='es24'?'s300':id==='es32'?'h300':'h240';
   }
+  const options=choices(id,spec);
+  if(options.spring){
+   const parts=options.spring[1],grades=options.carbon[1];
+   spec.spring=parts[index%parts.length];spec.carbon=grades[index%grades.length];
+   spec.shunts=['stock','braid','silver'][index%3];
+  }
   if(id==='prod32'){
    if(russian)spec.motor='stock';
    spec.arm=['m3','ps','hk'][index%3];spec.endbell=index%2?'ps4011':'m3e';
@@ -143,6 +150,6 @@ export function equipmentLine(car,compact=false){
   const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?'S16D':s.arm12==='ps'?'PS-3006':s.arm12==='hand'?'H12 '+s.timing+'°':'X-12 '+s.can.toUpperCase()):k.armature?.name??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
- return [k.frame,escLabel(k),k.brushless?k.name:k.armature?.name??k.name,arm12Label(k.can),k.hawk?.bell,k.hawk?.shunts?'шунты':'',barLabel(k),braceLabel(k),
+ return [k.frame,escLabel(k),k.brushless?k.name:k.armature?.name??k.name,arm12Label(k.can),k.hawk?.bell,brushLabel(k),barLabel(k),braceLabel(k),
   k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

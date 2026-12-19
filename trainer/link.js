@@ -1,7 +1,7 @@
 // Invitations contain only a single WebRTC data channel description. No
 // accounts, shared signalling endpoint, open listener or media permissions.
 // Input-only replication requires both pilots to use the same tyre and guide physics.
-const prefix='SC46-';
+const prefix='SC47-';
 export async function encodeLink(description){
  const bytes=new TextEncoder().encode(description.sdp);
  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
@@ -29,7 +29,7 @@ export function connection(internet,receive,open,fail){
  let closed=false,channel,timer;
  const error=()=>{if(!closed)fail()};
  function wire(ch){
-  if(channel||ch.label!=='slotcar-46'){ch.close();return}
+  if(channel||ch.label!=='slotcar-47'){ch.close();return}
   channel=ch;
   ch.onopen=()=>{if(!closed)open()};
   ch.onclose=ch.onerror=error;
@@ -66,13 +66,23 @@ export function connection(internet,receive,open,fail){
     ?'Внешний адрес найден. Доступность подтвердит подключение друга.'
     :'STUN не вернул внешний адрес. Прямое соединение через интернет может не получиться.';
   },
-  async offer(){wire(pc.createDataChannel('slotcar-46'));return local()},
+  async offer(){wire(pc.createDataChannel('slotcar-47'));return local()},
   async answer(code){pc.ondatachannel=e=>wire(e.channel);await pc.setRemoteDescription(await decodeLink(code,'offer'));return local()},
   async accept(code){await pc.setRemoteDescription(await decodeLink(code,'answer'))},
   send(packet){
    if(channel?.readyState!=='open'||channel.bufferedAmount>131072)return error();
    try{channel.send(JSON.stringify(packet))}catch(e){console.warn('Room message rejected',e.message);error()}
   },
-  close(){closed=true;clearTimeout(timer);channel?.close();pc.close()}
+  close(notify=false){
+   if(closed)return;
+   closed=true;clearTimeout(timer);
+   const finish=()=>{channel?.close();pc.close()};
+   // Closing the peer connection immediately aborts even a reliable SCTP
+   // channel. Detach first, then allow the final message to leave the queue.
+   if(notify&&channel?.readyState==='open'){
+    try{channel.send(JSON.stringify({t:'leave'}));setTimeout(finish,500);return}catch{}
+   }
+   finish();
+  }
  };
 }

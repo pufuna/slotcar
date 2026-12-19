@@ -1,3 +1,4 @@
+import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
 import {braceSizes,standBrace,nineGauges,nineWinding,windingName,nineKv} from './production-kit.js';
 import {barChoices,cheetahBar,jPair,thickPanMass} from './torsion.js';
@@ -139,7 +140,7 @@ export const hawkArms={m3:'JK M3A',ps:'PS-4016 RUS',hk:'PS-4016 НК'};
 export function hawkSpec(s={}){
  const arm=Object.hasOwn(hawkArms,s.arm)?s.arm:'m3';
  const replacement=arm!=='m3',ps=replacement&&s.endbell==='ps4011';
- return {rotor:hawkArms[arm],replacement,ps,bell:ps?'PS-4011':'JK M3E',shunts:s.shunts==='braid'};
+ return {rotor:hawkArms[arm],replacement,ps,bell:ps?'PS-4011':'JK M3E',shunts:['braid','silver'].includes(s.shunts)};
 }
 export function hardwareChoices(id,values={}){
  const list=frames[id],motors=bldc[id];
@@ -190,8 +191,8 @@ export function hardwareChoices(id,values={}){
    out.arm=['Ротор',Object.keys(hawkArms),Object.values(hawkArms)];
    const swap=hawkSpec(values??{}).replacement;
    out.endbell=swap?['Крышка',['m3e','ps4011'],['JK M3E','ProSlot PS-4011']]:['Крышка',['m3e'],['JK M3E']];
-   out.shunts=['Шунты щёток',['stock','braid'],['Без шунтов','Медная плетёнка']];
   }
+  Object.assign(out,brushOptions(id,values??{}));
  }
  return out;
 }
@@ -235,7 +236,7 @@ export function equipment(id,s,base){
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,hawk,bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,can,coil,shaft,hawk,brushes:brushKit(id,s),bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,field,inertiaRatio:can?.inertiaRatio??stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),
