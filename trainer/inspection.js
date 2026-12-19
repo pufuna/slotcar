@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {contactUniforms,contactShader} from './contact.js';
 import {matPalette} from './pit-bench.js';
 
 // Dedicated orthographic lens. No parallax between grid and undertray
@@ -31,10 +32,45 @@ function grid(){
  return map;
 }
 
+// The first indices in each hardware batch are the frame parts. Mask
+// everything else for one draw, including the wheels attached to the car.
+// Never leave the drivetrain hidden in the race scene, even after a GL error.
+export function withBareFrame(car,draw){
+ const chassis=car.getObjectByName('chassis');
+ const hidden=[],ranges=[];
+ function hide(o){if(o.visible){o.visible=false;hidden.push(o)}}
+ // The ride-height pivot wraps the assembly and the rear wheels.
+ // Keep the entire ancestor chain visible. Level the unloaded stamping.
+ const pivot=car.getObjectByName('rear-ride-height'),rake=pivot.rotation.z;
+ pivot.rotation.z=0;
+ for(let child=chassis;child!==car;child=child.parent){
+  for(const o of child.parent.children)if(o!==child)hide(o);
+ }
+ for(const o of chassis.children){
+  if(!o.userData.frameCount){hide(o);continue}
+  const g=o.geometry;
+  ranges.push([g,g.drawRange.start,g.drawRange.count]);
+  g.setDrawRange(0,o.userData.frameCount);
+ }
+ try{return draw()}
+ finally{
+  pivot.rotation.z=rake;
+  for(const [g,start,count] of ranges)g.setDrawRange(start,count);
+  for(const o of hidden)o.visible=true;
+ }
+}
+
 export function inspectionStand(){
  const lens=new T.OrthographicCamera(-1,1,1,-1,.015,1);
  const studio=new T.Scene();
  const plate=new T.Mesh(new T.PlaneGeometry(1.28,1.28),new T.MeshBasicMaterial({map:grid()}));
+ plate.material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,contactUniforms);
+  shader.vertexShader='varying vec3 matPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nmatPoint=(modelMatrix*vec4(position,1.)).xyz;');
+  shader.fragmentShader='varying vec3 matPoint;'+contactShader+shader.fragmentShader.replace('#include <opaque_fragment>',
+   'outgoingLight*=localShadow(matPoint);\n#include <opaque_fragment>');
+ };
  plate.rotation.x=-Math.PI/2;plate.position.y=-.022;
  const shade=new T.Mesh(new T.PlaneGeometry(.2,.11),new T.MeshBasicMaterial({transparent:true,opacity:.91,depthWrite:false}));
  shade.rotation.x=-Math.PI/2;shade.position.set(-.001,-.0219,.001);
@@ -43,14 +79,21 @@ export function inspectionStand(){
  studio.add(plate,shade,lamp,new T.HemisphereLight(0xf6faff,0x939fa5,1.55));
  return {
   mat(index){plate.material.color.set(matPalette[index]??matPalette[0])},
-  draw(optics,level,car,aspect,id,angle,pitch,zoom){
+  draw(optics,level,car,aspect,id,angle,pitch,zoom,bare,contact){
    setPlanLens(lens,aspect,id,angle,pitch,zoom);
    const parent=car.parent;
    shade.material.map=car.getObjectByName('frame-contact').material.map;
    shade.scale.set(car.scale.x*1000,car.scale.z*1000,1);
-   car.position.set(0,0,0);car.rotation.set(Math.PI,0,0);
+   plate.position.y=bare?0:-.022;
+   shade.visible=!bare;
+   car.position.set(0,0,0);car.rotation.set(bare?0:Math.PI,0,0);
    studio.add(car);
-   try{optics.draw(studio,lens,level,0)}
+   const render=()=>{
+    if(bare)contact.draw(studio,car,level,true);
+    else contact.release();
+    optics.draw(studio,lens,level,0);
+   };
+   try{if(bare)withBareFrame(car,render);else render()}
    finally{parent.add(car);shade.material.map=null}
   }
  };

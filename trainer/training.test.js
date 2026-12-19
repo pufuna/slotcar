@@ -4445,3 +4445,118 @@ test('Only a pile-up stops an otherwise open bend, with identical consequences i
   for(const grid of h.grids)assert.equal(grid[2].v,0);
  }
 });
+
+import {productionCuts,productionMounts} from './production.js';
+import {withBareFrame} from './inspection.js';
+
+test('Production stampings leave each catalogue window open after triangulation',()=>{
+ const area=path=>Math.abs(path.reduce((sum,[x,z],i)=>{
+  const [a,b]=path[(i+1)%path.length];
+  return sum+x*b-a*z;
+ },0))/2;
+ for(const id of ['prod24','prod32'])for(const [frame] of frameList(id)){
+  const plans=productionCuts(id,frame);
+  for(const {outline,holes,depth} of plans){
+   const part=stamping(outline,holes,depth,0);
+   const p=part.attributes.position;
+   const projected=area(outline)-holes.reduce((s,h)=>s+area(h),0);
+   let triangles=0;
+   for(let i=0;i<p.count;i+=3){
+    const tri=[i,i+1,i+2];
+    if(tri.every(j=>p.getY(j)>depth-.0001))triangles+=area(tri.map(j=>[p.getX(j),p.getZ(j)]));
+   }
+   assert.ok(projected>0&&Math.abs(projected-triangles)<.001,frame+' '+outline[0]);
+   part.dispose();
+  }
+ }
+});
+
+test('All 16 stripped frames are visible on the mat and restore the entire worn assembly after rendering',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes)for(const [frame] of frameList(id)){
+   const profile=tunedProfile(id,null,{frame});
+   const car=buildModel(id,'mint',true,null,false,profile.setup);
+   car.showChassis(true);car.setWear(.62);
+   const pivot=car.getObjectByName('rear-ride-height'),rake=pivot.rotation.z;
+   const snapshot=()=>{
+    const parts=[];
+    car.traverse(o=>parts.push([o.id,o.visible,o.geometry?.drawRange.start,o.geometry?.drawRange.count]));
+    return parts;
+   };
+   const before=snapshot();
+   let count=0;
+   withBareFrame(car,()=>{
+    assert.equal(pivot.rotation.z,0);
+    car.traverseVisible(o=>{
+     if(!o.isMesh)return;
+     assert.equal(o.name,'hardware',frame);
+     const {index,drawRange}=o.geometry;
+     assert.ok(drawRange.count>0&&drawRange.count<=index.count);
+     assert.equal(drawRange.count%3,0);
+     // The front axle spacers belong to the wheel assembly, not to the frame.
+     if(id==='f132'){
+      const p=o.geometry.attributes.position;
+      for(let i=0;i<drawRange.count;i++){
+       const v=index.getX(i);
+       if(p.getX(v)>40)assert.ok(Math.abs(p.getZ(v))<18,frame+' loose front spacer');
+      }
+     }
+     count+=drawRange.count;
+    });
+   });
+   assert.ok(count>9000,frame+' visible metal');
+   assert.equal(pivot.rotation.z,rake);assert.deepEqual(snapshot(),before);
+   assert.throws(()=>withBareFrame(car,()=>{throw new Error('redraw')}),/redraw/);
+   assert.equal(pivot.rotation.z,rake);assert.deepEqual(snapshot(),before);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Production frame-only view exposes the guide and axle bores, plate openings and matching body tubes',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['prod24','prod32'])for(const [frame] of frameList(id)){
+   const profile=tunedProfile(id,null,{frame});
+   const car=buildModel(id,'mint',true,null,false,profile.setup);
+   const get=k=>car.getObjectByName(k),group=get('chassis');
+   const {xs,y}=productionMounts(id,frame);
+   car.showChassis(true);car.setWear(.53);
+   withBareFrame(car,()=>{
+    car.updateMatrixWorld(true);
+    const metal=group.children.filter(o=>o.visible);
+    const ray=(x,y,z,dx,dy,dz,d=25)=>new Raycaster(group.localToWorld(new Vector3(x,y,z)),
+     new Vector3(dx,dy,-dz),0,d*car.scale.z);
+    const above=(x,z)=>ray(x,20,z,0,-1,0).intersectObjects(metal).length>0;
+    assert.ok(!above(64,0)&&above(64,3.8),frame+' guide eye');
+    assert.ok(!above(-39,0),frame+' motor window');
+    if(frame==='c95'||frame==='c26'){
+     assert.equal(above(-39,6),frame==='c95',frame+' rear rib');
+     assert.ok(!above(-39,10)&&!above(31,27));
+    }
+    if(frame==='c1'||frame==='c5')assert.equal(above(40,0),frame==='c5',frame+' front link');
+    if(frame==='champion')assert.ok(!above(-30.3,30.4)&&!above(-19.8,30.4));
+    for(const s of [-1,1]){
+     const axle=get('rear-axle').position;
+     const across=(x,h,z,len)=>ray(x,h,z*s,0,0,s,len).intersectObjects(metal).length>0;
+     assert.ok(!across(axle.x,axle.y,12,6)&&across(axle.x,axle.y+2.35,12,6),frame+' bush');
+     for(const x of xs){
+      assert.ok(ray(x+.11,y+.08,28*s,0,0,s,14).intersectObject(get('sill-pins')).length,frame+' pin '+x);
+      assert.ok(!across(x,y,33.2,6.8)&&across(x,y+.67,33.2,6.8),frame+' tube '+x);
+     }
+    }
+    const wheel=get('driven-gear');
+    const gearEdge=-new Box3().setFromObject(wheel,true).max.z/car.scale.z;
+    let lowest=Infinity;
+    for(const {geometry:g} of metal)for(let i=0;i<g.drawRange.count;i++){
+     const v=g.index.getX(i),p=g.attributes.position;
+     lowest=Math.min(lowest,p.getY(v)*1000*car.scale.y);
+     if(p.getX(v)<-39)assert.ok(Math.abs(p.getZ(v))<gearEdge,frame+' spur and tyre clearance');
+    }
+    assert.ok(Math.abs(lowest-.8)<.001,frame+' ground clearance '+lowest);
+   });
+  }
+ }finally{delete globalThis.document}
+});

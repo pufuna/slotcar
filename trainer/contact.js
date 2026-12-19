@@ -33,12 +33,12 @@ export function makeContact(renderer){
  camera.updateMatrixWorld();camera.layers.set(2);
  const transform=new T.Matrix4(),local=new T.Matrix4();
  const depth=new T.MeshDepthMaterial({side:T.DoubleSide});
- let target,last,visible,wear;
+ let target,last,visible,wear,frameOnly;
  function release(){
   target?.dispose();target=last=contactMap.value=null;
   contactStrength.value=0;
  }
- function draw(scene,car,level){
+ function draw(scene,car,level,bare=false){
   if(level<2){release();return}
   const size=level===3?1024:512;
   if(!target||target.width!==size){
@@ -48,7 +48,7 @@ export function makeContact(renderer){
   }
   car.updateMatrixWorld();
   transform.makeRotationFromQuaternion(car.quaternion).setPosition(car.position);
-  if(last!==car||wear!==car.userData.wear||visible!==car.getObjectByName('shadow').visible){
+  if(last!==car||frameOnly!==bare||wear!==car.userData.wear||visible!==car.getObjectByName('shadow').visible){
    const prev=renderer.getRenderTarget(),background=scene.background,old=scene.overrideMaterial;
    try{
     scene.background=null;scene.overrideMaterial=depth;
@@ -57,7 +57,7 @@ export function makeContact(renderer){
     camera.matrix.multiplyMatrices(transform,local);
     camera.updateMatrixWorld(true);
     renderer.setRenderTarget(target);renderer.render(scene,camera);
-    last=car;wear=car.userData.wear;visible=car.getObjectByName('shadow').visible;
+    last=car;frameOnly=bare;wear=car.userData.wear;visible=car.getObjectByName('shadow').visible;
    }finally{
     renderer.setRenderTarget(prev);scene.overrideMaterial=old;scene.background=background;
    }
@@ -67,7 +67,7 @@ export function makeContact(renderer){
   local.compose(camera.position,camera.quaternion,camera.scale);
   local.premultiply(transform).invert();
   contactMatrix.value.multiplyMatrices(camera.projectionMatrix,local);
-  contactStrength.value=visible?.58:.48;
+  contactStrength.value=bare?.72:visible?.58:.48;
  }
  return {draw,release,dispose(){release();depth.dispose()}};
 }

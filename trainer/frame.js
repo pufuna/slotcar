@@ -28,15 +28,9 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
   ctx.fill('evenodd');
  }
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
- if(!production)euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,rear});
- else{
-  const tongue=64;
-  // Neck under the guide nut, with a fork cut down its centre.
-  sheet(steel,[[tongue-21,-4],[tongue-15,-6],[tongue-6,-3.3],[tongue,-5],
-   [tongue+5,-2],[tongue+5,2],[tongue,5],[tongue-6,3.3],[tongue-15,6],[tongue-21,4]],
-   [[[tongue-19,-.6],[tongue-6,-.6],[tongue-6,.6],[tongue-19,.6]]],2,.65);
-  productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring});
- }
+ if(production)return productionFrame(id,design??(id==='prod32'?'c1':'c26'),
+  {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y});
+ euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,rear});
  for(const s of [-1,1]){
   // Body tubes, soldered ends and transverse stops on the floating side pans.
   for(const x of xs){
@@ -58,16 +52,5 @@ export function buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edg
     add(steel,bead.scale(1.73,1.15,1.15),x,y-.5,s*(edge-a));
    }
   }
-  if(!production)continue;
-  // Rear cradle and folded cheeks. Bearings are flush with the axle holes.
-  const z=s*15;
-  const foot=[[rear.x-4,12],[rear.x+3,12],[-25,10],[-19,7],[-19,16],[rear.x-4,16]];
-  sheet(steel,foot.map(([x,z])=>[x,z*s]));
-  const cheek=stamping([[-4,1],[9,1],[7,4],[4,rear.y-1],[3,rear.y+2.5],
-   [1,rear.y+3.45],[-2,rear.y+3.45],[-4,rear.y+1]],[],1);
-  add(steel,cheek.rotateX(-Math.PI/2),rear.x,0,z+.5);
-  add(brass,rod(3.13,3.8),rear.x,rear.y,z);
-  add(ink,rod(2.07,4),rear.x,rear.y,z);
  }
- if(production)box(steel,rear.x-4,2,0,1.15,2,31);
 }

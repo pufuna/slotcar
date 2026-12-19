@@ -117,7 +117,6 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
    [arc(front,v.radius,1.27)],.87).rotateX(-Math.PI/2);
   add(steel,post,0,0,s*14+.435);
   add(brass,rod(1.69,2.93),front,v.radius,s*14);
-  for(const z of [20.4,26.24])add(steel,rod(1.49,1.41),front,v.radius,s*z);
   side(titanium,[[32,9.6],[38,10.37],[39.7,11.19],[32,10.73]],[],2,.7);
  }
 }

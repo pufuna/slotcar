@@ -2,6 +2,7 @@ import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
 import {rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
 import {outrunner} from './brushless.js';
+import {productionMounts} from './production.js';
 import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
@@ -13,7 +14,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
-const mounts=(formula,setup)=>formula?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
+const mounts=(id,setup)=>id.startsWith('prod')?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
@@ -51,7 +52,7 @@ function metal(color,metalness=.38,roughness=.32){
     outgoingLight*=1.-pan*(.74*smoothstep(.71,.89,scratches.r)+.12);
    }
    outgoingLight*=modelExposure;
-   if(focusDistance>0.)outgoingLight*=localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));
+   if(contactStrength>0.)outgoingLight*=localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));
    #include <opaque_fragment>`);
  };
  return material;
@@ -84,8 +85,7 @@ function part(parent,name,geometry,material){
 }
 
 export function fitMounts(car,id,setup){
- const formula=id==='f132';
- const {xs,edge,y}=mounts(formula,setup);
+ const {xs,edge,y}=mounts(id,setup);
  const pins=[];
  for(const x of xs)for(const s of [-1,1]){
   // Horizontal pin seated in the tube at the very bottom of the side skirt.
@@ -111,7 +111,7 @@ export function fitMounts(car,id,setup){
 }
 function assembly(car,id,setup){
  const f=id==='f132',prod=id.startsWith('prod'),open=id==='es24';
- const {xs,edge,y}=mounts(f,setup);
+ const {xs,edge,y}=mounts(id,setup);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
  // Reflect the assembled anglewinder across the centreline. This keeps
@@ -137,7 +137,14 @@ function assembly(car,id,setup){
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
  buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
- if(f)for(const s of [-1,1])add(steel,rod(.94,17),frontAxle.x,frontAxle.radius,21*s);
+ // Frame-only inspection uses the first range of each existing material
+ // batch. There is no second mesh or additional race-time draw call.
+ const ranges=new Map();
+ for(const [m,parts] of batches)ranges.set(m,parts.reduce((n,g)=>n+(g.index??g.attributes.position).count,0));
+ if(f)for(const s of [-1,1]){
+  add(steel,rod(.94,17),frontAxle.x,frontAxle.radius,21*s);
+  for(const z of [20.4,26.24])add(steel,rod(1.49,1.41),frontAxle.x,frontAxle.radius,s*z);
+ }
  const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const axleRadius=rearSet.axle/(2000*car.scale.y);
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
@@ -175,9 +182,10 @@ function assembly(car,id,setup){
  }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
   .translate(5.88,0,-.95).rotateZ(tau*i/spur));
  part(gear,'teeth',mergeGeometries(teeth),drive);
- part(gear,'collar',rod(2.54,3.3),steel);
- part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,-1.02),ink);
- for(const side of [-1,1]){
+ // On Production the grub screw faces the wheel, clear of the bearing flange.
+ part(gear,'collar',rod(2.54,prod?2.96:3.3).translate(0,0,prod?.37:0),steel);
+ part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,prod?1.06:-1.02),ink);
+ if(!prod)for(const side of [-1,1]){
   const z=side*(f?13:15);
   for(const radius of [1.73,2.65])add(steel,new T.TorusGeometry(radius,.16,8,28),rear.x,rear.y,z+side*2);
   // Solder fillet, formed axle bracket and two removable spacers.
@@ -440,7 +448,7 @@ function assembly(car,id,setup){
   add(steel,new T.TorusGeometry(2.43,.2,8,32).rotateX(Math.PI/2),guide-5,5.25,0);
   for(let i=0;i<6;i++)add(ink,new T.CylinderGeometry(.42,.42,.18,12),
    guide-5+3.38*Math.cos(tau*i/6),5.24,3.38*Math.sin(tau*i/6));
-  for(const s of [-1,1]){
+  if(!prod)for(const s of [-1,1]){
    const z=s*(f?14:13);
    add(steel,new T.TorusGeometry(2.29,.19,8,32),rear.x,rear.y,z);
    add(brass,rod(1.91,.54),rear.x,rear.y,z+.44*s);
@@ -488,7 +496,10 @@ function assembly(car,id,setup){
   box(brass,guide,4.31,s*5,4.4,1.47,3.12);
   add(steel,new T.SphereGeometry(1.22,10,7),guide,4.59,s*5);
  }
- for(const [material,geos] of batches)part(frame,'hardware',combine(geos),material);
+ for(const [material,geos] of batches){
+  const mesh=part(frame,'hardware',combine(geos),material);
+  mesh.userData.frameCount=ranges.get(material)??0;
+ }
  // Separate soft contact patches follow the exposed metalwork.
  for(const s of [-1,1]){
   ctx.fillRect(rear.x-7,s*(f?25:30)-8,14,16);
