@@ -1,3 +1,4 @@
+import {thrust} from './axial.js';
 import {drives} from './drive.js';
 
 // Wear indices in [0,1] describe condition, not probability of failure.
@@ -48,7 +49,9 @@ export function runGear(state,profile,tyres,travel,current,temp,bent){
  state.dry=Math.min(1,state.dry+axle*(1+.4*load)/330000);
  state.support=Math.min(1,state.support+axle*(1+4*dry)*bind/5600000);
  state.gear=Math.min(1,state.gear+motor*(.45+1.65*load)*(bind+state.support*2+tyres.rub*4)/7900000);
- state.bearing=Math.min(1,state.bearing+motor*(1+hot*.5+load*.3)/24000000);
+ const fit=profile.kit?.axial;
+ const pressure=fit?.modified?1+.55*thrust(fit,temp)+.20*fit.slip:1;
+ state.bearing=Math.min(1,state.bearing+motor*(1+hot*.5+load*.3)*pressure/24000000);
  if(profile.kit?.brushless)return;
  const b=profile.kit?.brushes;
  state.carbon=Math.min(1,state.carbon+motor*(.68+load)*(1+.5*hot)*(b?.carbonRate??1)/3900000);

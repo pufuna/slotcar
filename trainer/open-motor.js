@@ -4,7 +4,7 @@ import {stamping} from './frame.js';
 // Open strap motor. Z runs from the brush end towards the pinion.
 // The live brush boxes sit above and below the commutator on insulating
 // spacers, with the springs and lead tabs on opposite sides of the shaft.
-export function openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox}){
+export function openBell({id,shaft,half,coverR,driveR,steel,brass,ink,copper,metal,rod,part,motor,mbox}){
  const tau=2*Math.PI,compact=id!=='es24';
  const circle=(r,x=0,y=0)=>Array.from({length:28},(_,i)=>[x+r*Math.cos(i*tau/28),y+r*Math.sin(i*tau/28)]);
  const ring=(r,t,z,m)=>motor(m,new T.TorusGeometry(r,t,8,32),0,0,z);
@@ -15,11 +15,12 @@ export function openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,mo
   [4.7,-5.24],[6.3,-3.6],[6.3,3.6],[4.7,5.24],[2.8,5.24],[1.85,4.18],[-1.85,4.18],[-2.8,5.24],[-4.7,5.24],[-6.3,3.6]];
  // The drive end is a pressed bearing carrier. The opposite end is a
  // narrow plate behind the exposed copper commutator.
- const front=stamping(outline,[circle(3.13)],.63,.045).rotateX(-Math.PI/2);
+ const driveHole=Math.max(3.13,driveR+.055),coverHole=Math.max(2.62,coverR+.055);
+ const front=stamping(outline,[circle(driveHole)],.63,.045).rotateX(-Math.PI/2);
  part(shaft,'drive-plate',front,steel).position.z=half+.31;
- const bell=stamping(outline,[circle(2.62)],.91,.042).rotateX(-Math.PI/2);
+ const bell=stamping(outline,[circle(coverHole)],.91,.042).rotateX(-Math.PI/2);
  part(shaft,'brush-plate',bell,cheek).position.z=-half-3.1;
- ring(3.17,.23,half+.39,brass);ring(2.45,.17,-half-4.1,steel);
+ ring(driveHole+.18,.17,half+.39,brass);ring(coverHole+.16,.14,-half-4.1,steel);
  const terminal=s=>new T.Vector3(s*tabX,3.62,-half-3.82);
  for(const s of [-1,1]){
   const z=-half-1.6;

@@ -1,3 +1,4 @@
+import {axialLabel} from './axial.js';
 import {brushLabel,brushResistance} from './contacts.js';
 import {gearLabel} from './gearing.js';
 import {applicable,binding,contactResistance,maintenanceDue,meshEfficiency,operations,overhaul} from './mechanics.js';
@@ -57,6 +58,7 @@ export function serviceMenu(car,heat,back,resume){
   const torque=b?meshEfficiency(m)*(1+b.contact-b.bypass)/(1+brushResistance(b,m)):meshEfficiency(m)/(1+contactResistance(m));
   $('driveLoss').textContent='Потеря тяги от износа ≈ '+fmt(100*(1-torque))+'%   ·   Сопротивление опор при 10 м/с ≈ '+fmt(binding(m,10),2)+' м/с²';
   if(b)$('driveLoss').textContent+=' · '+brushLabel(kit,true);
+  if(kit.axial?.modified)$('driveLoss').textContent+=' · '+axialLabel(kit);
   notes.textContent=blocked||message||(gap!=null&&gap<=0?'Шестерня задевает полотно. Смените задние шины.':
     due?'Пора обслужить узел «'+title(due)+'».':'');
   notes.hidden=!notes.textContent;

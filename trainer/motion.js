@@ -1,3 +1,4 @@
+import {bearingDrag} from './axial.js';
 import {detachedBrake,overrun} from './brake.js';
 import {impact} from './damage.js';
 import {footprint,guideArm,drives} from './drive.js';
@@ -120,7 +121,7 @@ export function coast(session,dt){
  const longitudinal=Math.abs(along);
  // Guide and pan drag remain during a broadside skid. The absence
  // of brush friction matters most when rolling parallel to the wheels.
- const decel=16+2.6*speed+4.8*sideways+overrun(session.car,longitudinal)-.35*longitudinal;
+ const decel=16+2.6*speed+4.8*sideways+overrun(session.car,longitudinal)+bearingDrag(session.car,longitudinal,session.motorTemp)-.35*longitudinal;
  const loss=Math.max(0,1-decel*dt/Math.max(.001,speed));
  const auto=Math.min(longitudinal*loss/dt,detachedBrake(session,longitudinal));
  const step=Math.sign(along)*auto*dt;

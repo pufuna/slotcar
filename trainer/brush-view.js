@@ -117,6 +117,8 @@ export function brushDisplay(car,uncovered=false){
  const hawk=assembly.getObjectByName('hawk-endbell');
  if(hawk){
   const bell=copy(hawk);
+  const seat=assembly.getObjectByName('cover-bearing');
+  if(seat)copy(seat).visible=!uncovered;
   bell.getObjectByName('hawk-hoods').visible=!uncovered;
   bell.getObjectByName('hawk-resin').visible=!uncovered;
   bell.getObjectByName('hawk-bushing').visible=!uncovered;
@@ -126,8 +128,8 @@ export function brushDisplay(car,uncovered=false){
    copy(item);
   }
  }
- copy(comm);
- copy(arm.getObjectByName('segments'));
+ copy(comm).position.z+=arm.position.z;
+ copy(arm.getObjectByName('segments')).position.z+=arm.position.z;
  const add=(name,g,m)=>{
   const o=new T.Mesh(g,m);o.name=name;o.castShadow=true;o.receiveShadow=true;
   group.add(o);owned.push(g);
@@ -144,8 +146,8 @@ export function brushDisplay(car,uncovered=false){
   add('hex-socket',new T.CylinderGeometry(.42,.42,.09,6).rotateX(Math.PI/2).translate(x,0,1.61),ink);
  }
  add('bore',rod(2.57,2.75).translate(0,0,2.87),ink);
- add('comm-end',rod(1.48,.24).translate(0,0,-1.62),ink);
- add('washer',new T.TorusGeometry(1.18,.12,8,36).translate(0,0,-1.81),brass);
+ add('comm-end',rod(1.48,.24).translate(0,0,-1.62+arm.position.z),ink);
+ add('washer',new T.TorusGeometry(1.18,.12,8,36).translate(0,0,-1.81+arm.position.z),brass);
  const axle=assembly.getObjectByName('motor-spindle').geometry;
  axle.computeBoundingBox();
  add('shaft',rod(axle.boundingBox.max.x,6.14),steel);

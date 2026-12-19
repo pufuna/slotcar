@@ -20,6 +20,10 @@ export function technicalChecks(id,s,kit,wheels,wind){
  }
  const min=(label,value,bound,section=rule)=>check(label,mm(value),'≥ '+mm(bound),section,value>=bound-1e-8);
  const max=(label,value,bound,section=rule)=>check(label,mm(value),'≤ '+mm(bound),section,value<=bound+1e-8);
+ if(kit.axial&&id.startsWith('prod')){
+  const {cover,drive}=kit.axial;
+  check('Посадка опор вала',number(cover.od)+' / '+mm(drive.od),'≤ 6 мм',id==='prod32'?'4.3.7':'4.4.6.1',Math.max(cover.od,drive.od)<=6);
+ }
  min('Клиренс перед серией',s.clearance,.8,'4.2.12');
  max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
  if(id==='prod32')max('Высота по крылу',wind.rear,35);

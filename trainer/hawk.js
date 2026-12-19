@@ -4,7 +4,7 @@ import {stamping} from './frame.js';
 
 // Brush end in motor-local coordinates. The two covers share the M3S
 // register, commutator and bearing axis. Shapes estimated from parts photos.
-export function hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,spec,brushes}){
+export function hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,socketR,spec,brushes}){
  const bell=new T.Group();
  bell.name='hawk-endbell';bell.position.z=-half;shaft.add(bell);
  bell.userData={...spec};
@@ -13,9 +13,9 @@ export function hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,r
  const face=(points,depth,hole=[])=>stamping(points,hole,depth,.045).rotateX(-Math.PI/2);
  const round=Array.from({length:36},(_,i)=>[Math.cos(i*Math.PI/18)*2.68,Math.sin(i*Math.PI/18)*2.68]);
  const base=[[4.6,6.12],[6.68,4.2],[6.68,-3.72],[4.4,-5.95],[-4.4,-5.95],[-6.68,-3.72],[-6.68,4.2],[-4.6,6.12]];
- mould.push(face(base,.52,[round]),sleeve(spec.ps?2.89:2.6,shaftR+.5,1.52).translate(0,0,-4));
- const bearing=sleeve(shaftR+.53,shaftR+.018,1.66).translate(0,0,-4.08);
- part(bell,'hawk-bushing',bearing,spec.ps?steel:brass);
+ mould.push(face(base,.52,[round]));
+ const socket=sleeve(socketR+(spec.ps?.47:.33),socketR+.02,1.46).translate(0,0,-4.19);
+ part(bell,'hawk-bushing',socket,resin);
  for(const side of [-1,1]){
   const x=side*4.62,y=3.51;
   // Two cast webs carry the oilite bushing beyond the rotating collector.

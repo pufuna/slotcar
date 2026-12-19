@@ -1,3 +1,4 @@
+import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {brushLabel,contactKeys} from './contacts.js';
 import {escLabel} from './esc.js';
 import {ballastLabel} from './ballast.js';
@@ -28,8 +29,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const damage={...game.damage};
  $('kitRepair').hidden=temporary;
  let partView='ride';
- const task=()=>active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','brushFace','brushOpen'].includes(partView)?partView:pages[active];
+ const task=()=>active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
  const inspecting=()=>active===0&&partView.startsWith('brush')&&!!profile.kit.brushes;
+ const measuring=()=>active===0&&partView.startsWith('axial')&&!!profile.kit.axial;
+ $('motorAxial').onclick=()=>{partView='axialParts';populate()};
+ const positions=$('axialViews').querySelectorAll('button');
+ for(const b of positions)b.onclick=()=>{partView=b.id;draw()};
  $('motorMain').onclick=()=>{partView='ride';populate()};
  $('motorBrushes').onclick=()=>{partView='brushFace';populate()};
  for(const id of ['brushFace','brushOpen'])$(id).onclick=()=>{partView=id;draw()};
@@ -158,9 +163,39 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
   }
-  const brush=inspecting();
+  const brush=inspecting(),axial=measuring();
+  $('motorAxial').setAttribute('aria-pressed',axial);
+  $('axialPanel').hidden=!axial;
+  if(axial){
+   $('kitDescription').hidden=true;
+   const k=kit.axial;
+   $('fitName').textContent='Вал Ø '+fmt(k.bore,2)+' мм';
+   $('fitLabel').textContent='Опоры вала   /   '+profile.name;
+   for(const b of positions)b.setAttribute('aria-pressed',b.id===partView);
+   const shift=partView==='axialCover'?k.lo:partView==='axialDrive'?k.hi:k.shift;
+   const span=k.a+k.b;
+   const pct=v=>100*v/span+'%';
+   $('axialRange').style.left=pct(k.left);
+   $('axialRange').style.right=pct(k.right);
+   $('axialCore').style.left=pct(k.a+shift);
+   $('axialGauge').style.setProperty('--centre',pct(k.a));
+   $('axialPlay').textContent=fmt(k.play/1000,3)+' мм';
+   const readout=$('axialStats');readout.replaceChildren();
+   for(const [name,value] of [['У крышки',shift-k.lo],['У трибки',k.hi-shift],['Люфт при 80 °C',Math.max(0,Math.round(hotPlay(k,80)))]]){
+    const row=document.createElement('span'),v=document.createElement('b');
+    v.textContent=value+' мкм';row.append(name,v);readout.append(row);
+   }
+   const warn=k.pressure||k.play<60;
+   $('axialReadout').classList.toggle('tight',!!warn);
+   const caution=(k.pressure?'Якорь смещён от центра поля на '+Math.abs(k.shift)+' мкм. Снимите часть шайб '+(k.shift>0?'у крышки':'у трибки')+'. ':'')+
+    (k.play<60?'При нагреве запас хода мал. Возрастут трение и износ. ':'');
+   $('axialNote').textContent=caution+
+    (partView==='axialParts'?'Слева лежит опора крышки, справа — опора стакана. Внутренние кольца для шайб. ':
+     'Красная риска показывает положение ротора, тёмная — центр магнитного поля. ')+
+    'Зазоры расчётные. Для хода оставлено от 20 мкм.';
+  }
   $('contactTabs').hidden=active!==0||!kit.brushes;
-  $('motorMain').setAttribute('aria-pressed',!brush);
+  $('motorMain').setAttribute('aria-pressed',!brush&&!axial);
   $('motorBrushes').setAttribute('aria-pressed',brush);
   $('brushPanel').hidden=!brush;
   if(brush){
@@ -181,7 +216,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     (b.wire?'Шунт подводит ток прямо к щётке. Сравните торможение при износе 70% на стенде.':'Сильнее прижим — меньше потери в контакте, но больше трение.');
   }
   const arm=kit.can?.arm;
-  $('rotorAngles').hidden=active!==0||!arm||brush;
+  $('rotorAngles').hidden=active!==0||!arm||brush||axial;
   if(!arm&&partView.startsWith('rotor'))partView='ride';
   if(active===0&&arm){
    for(const b of rotorViews)b.setAttribute('aria-pressed',b.dataset.focus===partView);
@@ -291,11 +326,16 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const visible=active===AERO?key==='wing'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
     active===0&&key!=='frame'&&(key!=='drive'||id==='prod32')&&key!=='wing'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
-   if(!visible||active===0&&contactKeys.includes(key)!==inspecting())continue;
+   if(!visible||active===0&&(contactKeys.includes(key)!==inspecting()||axialKeys.includes(key)!==measuring()))continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
    const values=['clearance','segments','timing','measuredKv','frontBar','rearBar','torsion'].includes(key)?[...list].sort((a,b)=>a-b):list;
    values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
+   if(key==='coverShim'){
+    const k=profile.kit.axial;
+    for(const o of select.options)o.disabled=k.a+k.b-Number(o.value)-k.right<20;
+   }
+   if((key==='coverSeat'||key==='driveSeat')&&list.length===1)select.disabled=true;
    select.onchange=()=>{
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
@@ -307,7 +347,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
-    }else if(['board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
+    }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&id!=='prod32'){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
      Object.assign(draft,profile.setup);
@@ -325,7 +365,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    label.append(title,select);fields.append(label);
   }
-  if(active===0&&!inspecting()&&id!=='prod32'){
+  if(active===0&&!inspecting()&&!measuring()&&id!=='prod32'){
    const note=document.createElement('button');note.className='motorFrame';
    note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);
@@ -377,7 +417,7 @@ function compare(stock,profile,course,warm,pinned,trial){
  $('simulatedWear').hidden=!contact;
  const wear=contact?+$('benchWear').value:0;
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit,contact),barLabel(kit),braceLabel(kit),ballastLabel(kit),
+  kit.armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit,contact),axialLabel(kit,!!(stock.kit.axial?.modified||profile.kit.axial?.modified)),barLabel(kit),braceLabel(kit),ballastLabel(kit),
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',

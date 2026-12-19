@@ -1165,10 +1165,10 @@ body:not(.driving) #lapDelta{display:none}
 #mountView{margin-top:12px;width:100%;height:39px;background:var(--tile);border:var(--line);color:var(--red);font-size:14px}
 #mountView:hover{background:var(--wash);border-color:var(--red)}
 #barBench{margin:16px 0 10px}
-:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
-:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
-:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews) button:hover{background:var(--hover)}
-:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews) button[aria-pressed=true]{background:var(--red);color:white}
+:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
+:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
+:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button:hover{background:var(--hover)}
+:is(#barAngles,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button[aria-pressed=true]{background:var(--red);color:white}
 :is(#barTiming,#braceStats){display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:12px 1px;border-bottom:var(--line)}
 :is(#barTiming,#braceStats) small{display:block;font:600 12px Manrope;letter-spacing:0;text-transform:none;color:var(--muted);margin-top:3px}
 :is(#barTiming,#braceStats) b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--good)}
@@ -1184,10 +1184,24 @@ body:not(.driving) #lapDelta{display:none}
 #balance.alert strong{color:var(--red)}
 #balance.alert i{background:var(--red)}
 #balance small{display:block;letter-spacing:0;text-transform:none;font:600 12px/1.5 Manrope;color:var(--muted)}
-#contactTabs,#brushViews{margin:12px 0}
-#brushStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-block:var(--line);padding:11px 0}
-#brushStats span{font-size:12px;color:var(--muted)}
-#brushStats b{display:block;color:var(--primary);font-size:17px;margin-top:3px}
-#brushNote{font-size:13px;color:var(--muted);line-height:1.55}
+#contactTabs,#brushViews,#axialViews{margin:12px 0}
+#brushStats,#axialStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-block:var(--line);padding:11px 0}
+#brushStats span,#axialStats span{font-size:12px;color:var(--muted)}
+#brushStats b,#axialStats b{display:block;color:var(--primary);font-size:17px;margin-top:3px}
+#brushNote,#axialNote{font-size:13px;color:var(--muted);line-height:1.55}
 #simulatedWear{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px;margin:10px 0}
 #simulatedWear select{width:37%;height:34px}
+
+#contactTabs #motorBrushes{flex:1.55}
+#axialViews button{padding-inline:3px;font-size:12px}
+#axialReadout{border:var(--line);border-radius:11px;padding:12px;background:var(--tile);font-variant-numeric:tabular-nums}
+#axialReadout>div:first-child{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+#axialReadout strong{font-size:19px;color:var(--green,var(--primary))}
+#axialReadout.tight strong{color:var(--red)}
+#axialGauge{position:relative;margin:16px 3px 14px;height:10px;background:#d1a063;border-radius:4px}
+#axialRange,#axialCore,#axialGauge:after{position:absolute;inset-block:0}
+#axialRange{width:auto;height:auto;background:#1c8981;border-radius:3px}
+#axialGauge:after{content:"";left:var(--centre);width:1px;background:var(--primary);top:-5px;bottom:-5px}
+#axialCore{z-index:1;top:-3px;bottom:-3px;width:4px;transform:translateX(-50%);background:var(--red);outline:1px solid var(--tile);border-radius:3px}
+#axialStats{border:0;padding:0;gap:4px}
+#axialStats b{font-size:15px}

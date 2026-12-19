@@ -1,3 +1,4 @@
+import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
 import {armDetails,armStand,timingStand} from './armature-view.js';
 import * as T from 'three';
@@ -68,7 +69,7 @@ function termination(arm,wire){
 export function motorLabel({kit,setup:s}){
  if(!kit)return 'Мотор';
  const {coil,shaft,armature}=kit;
- return [armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit),
+ return [armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit),axialLabel(kit),
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
@@ -80,7 +81,7 @@ export function motorLabel({kit,setup:s}){
 // Share the actual axle, rotor, copper, steel and pinion materials with
 // the race model. Build just one inspection-only mesh for detailed turns.
 export function motorDisplay(car,profile,field=false,stand=false){
- const mm=stand?car.scale.y:car.scale.y*1000;
+ const mm=stand||car.scale.y>.01?car.scale.y:car.scale.y*1000;
  const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
  const group=new T.Group();
  const stator=['stator','stator-hex','stator-windings','stator-hub','motor-bearing','bearing-shield','stator-screw','shaft-spacer'];

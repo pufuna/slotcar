@@ -1,3 +1,4 @@
+import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
 import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
@@ -93,7 +94,7 @@ export class Session{
   const loss=coil?coil.resistance/coil.circuit**2:motor.bell?.loss??1;
   const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
-  const friction=brushDrag(this.car,this.wheelSpeed)*this.wheelSpeed;
+  const friction=(brushDrag(this.car,this.wheelSpeed)+bearingDrag(this.car,this.wheelSpeed,this.motorTemp))*this.wheelSpeed;
   const wattsProxy=Math.max(0,loaded+.24*Math.min(1.44,revs*revs)+.002*friction)*(motor.field?.loss??1)*(motor.board?.heat??1);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
@@ -184,7 +185,7 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-axle*(.8+.28*this.v)-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   this.roll((this.wheelSpeed+previousWheel)*.5*dt,current);
   const longitudinal=drive/available;

@@ -1,3 +1,4 @@
+import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
 import {braceSizes,standBrace,nineGauges,nineWinding,windingName,nineKv} from './production-kit.js';
@@ -193,6 +194,8 @@ export function hardwareChoices(id,values={}){
    out.endbell=swap?['Крышка',['m3e','ps4011'],['JK M3E','ProSlot PS-4011']]:['Крышка',['m3e'],['JK M3E']];
   }
   Object.assign(out,brushOptions(id,values??{}));
+  const shaft=out.shaft?.[1].find(v=>v===Number(values?.shaft))??out.shaft?.[1][0];
+  Object.assign(out,axialOptions(id,{...values,shaft}));
  }
  return out;
 }
@@ -236,7 +239,7 @@ export function equipment(id,s,base){
  const shaft=armature?s.shaft:undefined;
  const shaftMass=shaft?Math.PI/4*(shaft**2-1.5**2)*18*.00785:0;
  const copperMass=coil?3*coil.lengthM*Math.PI*coil.wire**2/4*8.96*(1-1/coil.massRatio):0;
- return {frame,can,coil,shaft,hawk,brushes:brushKit(id,s),bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
+ return {frame,can,coil,shaft,hawk,axial:axialKit(id,s),brushes:brushKit(id,s),bar,jBars,brace,bell,board,grams:grams+(board?.delta??0)+(brace?.grams??0)+(brushless?bell.grams-3:(can?.grams??0))+shaftMass+copperMass,stability,brushless,kv,poles,segments,
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,field,inertiaRatio:can?.inertiaRatio??stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),

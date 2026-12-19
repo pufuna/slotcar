@@ -1,3 +1,5 @@
+import {axialKit} from './axial.js';
+import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
 import {fitBrushes} from './brush-view.js';
 import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
@@ -267,6 +269,7 @@ function assembly(car,id,setup){
  const faceWidth=f?2.83:sealed?1.65:can?1.54:id==='es32'?1.72:id==='prod24'?2.22:2.50;
  const terminalZ=-half-2.32;
  const bl=setup?.drive==='bldc';
+ const axial=axialKit(id,setup??{});
  const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
  let powerPad,brushPad;
  if(bl){
@@ -361,15 +364,19 @@ function assembly(car,id,setup){
   }
   if(!boxed||hawk&&s<0)continue;
   const end=s*half;
+  const hole=s<0?2.54:axial?axial.drive.od*.5/scaleMM+.035:0;
+  const aperture=Array.from({length:36},(_,i)=>[hole*Math.cos(i*tau/36),hole*Math.sin(i*tau/36)]);
   if(can){
    const outline=rect(width-2.5,height);
-   const ports=[];
+   const ports=[aperture];
    for(const a of [-1,1]){
     ports.push([[a*3.4,-5.85],[a*7.37,-5.85],[a*7.37,1.36],[a*4,-1.43]]);
     if(x12)ports.push([[a*.93,3.53],[a*2.39,4.6],[a*6.7,6.53],[a*.93,6.53]]);
    }
    const cover=stamping(outline,ports,.76,.045).rotateX(-Math.PI/2);
    motor(s<0?resin:steel,cover,0,0,end+.38);
+  }else if(hawk){
+   motor(steel,stamping(rect(width-2.5,height),[aperture],.67,.025).rotateX(-Math.PI/2),0,0,end+.335);
   }else mbox(s<0?resin:steel,0,0,end,2*width-5,2*height,.67);
   for(const a of [-1,1]){
    mbox(steel,a*(width-3.1),0,end,1.3,2*height,1);
@@ -379,17 +386,21 @@ function assembly(car,id,setup){
  }
  if(hawk){
   armature.userData.rotor=hawk.rotor;
-  brushPad=hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,spec:hawk,brushes:brushKit(id,setup??{})});
- }else if(!boxed)brushPad=openBell({id,shaft,half,steel,brass,ink,copper,metal,rod,part,motor,mbox});
+  brushPad=hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,socketR:axial.cover.od/2/scaleMM,spec:hawk,brushes:brushKit(id,setup??{})});
+ }else if(!boxed)brushPad=openBell({id,shaft,half,coverR:axial.cover.od/2/scaleMM,driveR:axial.drive.od/2/scaleMM,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
- const tip=pinionZ+faceWidth/2+.045,back=-half-5;
+ const tip=pinionZ+faceWidth/2+.045;
+ const back=axial?fitBearings({k:axial,shaft,armature,half,mm:scaleMM,steel,brass,ink,metal,sleeve,part,combine,hawk})/scaleMM:-half-5;
  const spindle=part(shaft,'motor-spindle',rod(shaftR,tip-back),steel);
- spindle.position.z=(tip+back)/2;
- cap(3.42,half+.58,1.15,steel);
- cap(2.15,half+1.26,1.24,brass);
- cap(1.33,half+2,1.38,titanium);
+ armature.position.z=(axial?.shift??0)/1000/scaleMM;
+ spindle.position.z=(tip+back)/2+armature.position.z;
+ if(!axial){
+  cap(3.42,half+.58,1.15,steel);
+  cap(2.15,half+1.26,1.24,brass);
+  cap(1.33,half+2,1.38,titanium);
+ }
  part(armature,'commutator',rod(2.39,3),copper).position.z=-half-1.6;
- if(!hawk){
+ if(!axial){
   cap(boxed?3.23:2.61,-half-3.68,1.02,boxed?resin:steel);
   cap(1.64,-half-4.12,1.5,brass);
  }
@@ -443,8 +454,7 @@ function assembly(car,id,setup){
    motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);
    motor(ink,new T.BoxGeometry(1.25,.23,.09).rotateZ(s*.6),s*3.47,3.55,-half-.79);
   }
-  motor(steel,new T.TorusGeometry(2.77,.16,8,32),0,0,half+1.16);
-  if(!hawk)motor(steel,new T.TorusGeometry(1.78,.11,8,32),0,0,-half-4.1);
+
  }
  if(falcon)for(const s of [-1,1])mbox(brass,s*4,1.3,terminalZ,1.58,2,4.7);
  if(!hawk&&!sealed){
@@ -475,7 +485,7 @@ function assembly(car,id,setup){
  }
  for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
  }
- const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ;shaft.add(pinion);
+ const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ+armature.position.z;shaft.add(pinion);
  const root=Math.max(shaftR+.06,pitchRadius-(f?.33:depth));
  const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
  {
@@ -576,11 +586,21 @@ function assembly(car,id,setup){
   new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,opacity:.66}));
  shade.rotation.x=-Math.PI/2;shade.position.y=.12;
  const rotor=car.getObjectByName('rear-wheels');
+ const moving=[];
+ if(axial)for(const side of ['cover','drive']){
+  const bearing=shaft.getObjectByName(side+'-bearing');
+  for(const item of bearing.children){
+   if(item.name==='inner-race')moving.push([item,1]);
+   if(item.name==='balls'||item.name==='cage')moving.push([item,bearing.userData.orbit]);
+  }
+ }
  const move=car.setWheelTravel;
  car.setWheelTravel=(distance,roll)=>{
   move(distance,roll);
   gear.rotation.z=rotor.rotation.z;
-  armature.rotation.z=pinion.rotation.z=distance/rotor.userData.radius*ratio%tau;
+  const rotation=distance/rotor.userData.radius*ratio;
+  armature.rotation.z=pinion.rotation.z=rotation%tau;
+  for(const [item,fraction] of moving)item.rotation.z=rotation*fraction%tau;
  };
  return frame;
 }

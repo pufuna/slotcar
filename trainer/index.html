@@ -312,9 +312,21 @@
  <div id="fitPace" hidden><span>Конец прямой <small></small></span><b></b></div>
  <div id="frameCards"></div>
  <div id="contactTabs" role="group" aria-label="Осмотр двигателя" hidden>
-  <button id="motorMain">Мотор</button><button id="motorBrushes">Щётки и пружины</button>
+  <button id="motorMain">Мотор</button><button id="motorBrushes">Щётки и пружины</button><button id="motorAxial">Опоры вала</button>
  </div>
  <div id="tuneFields" class="pairFields"></div>
+ <section id="axialPanel" hidden aria-label="Осевой люфт">
+  <div id="axialViews" role="group" aria-label="Положение ротора">
+   <button id="axialParts">Разложить</button><button id="axialCover">К крышке</button>
+   <button id="axialRest">Отпустить</button><button id="axialDrive">К трибке</button>
+  </div>
+  <div id="axialReadout" aria-live="polite">
+   <div><span>Осевой люфт при 22 °C</span><strong id="axialPlay"></strong></div>
+   <div id="axialGauge"><span id="axialRange"></span><span id="axialCore"></span></div>
+   <div id="axialStats"></div>
+  </div>
+  <p id="axialNote"></p>
+ </section>
  <section id="brushPanel" hidden aria-label="Щёточный узел">
   <div id="brushViews" role="group" aria-label="Осмотр щёток">
    <button id="brushFace">В сборе</button><button id="brushOpen">Без держателей</button>
