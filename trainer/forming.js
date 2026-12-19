@@ -1,6 +1,7 @@
 import {liveryFor,finishId} from './paint.js';
 import {canonicalMould,decodeMould,nz,points} from './mould-profile.js';
 import {formGrid,readObj,scanObj,pressTool,writeObj,maxBytes} from './obj-mould.js';
+import {readFbx,combineMeshes} from './fbx-mould.js';
 import {drives} from './drive.js';
 
 const $=id=>document.getElementById(id);
@@ -23,12 +24,13 @@ export function editMould(entry,pits,exit){
  const {id,name}=entry.profile,scheme=liveryFor(id,entry.paint),f=id==='f132',prod=id.startsWith('prod');
  const dialog=$('mould'),source=$('formSource'),axis=$('formAxis'),slotSelect=$('formSlot');
  const grid=formGrid(id),mm=drives[id].scale*1000;
- let base,scan,file,revision=0,invalid=false,compare=false,timer,code,last;
+ const part=$('formPart'),section=$('formSection'),tools=dialog.querySelector('.formTools');
+ let meshes,fileType,base,file,revision=0,invalid=false,compare=false,timer,code,last;
  const controls={};
  $('formClass').textContent=name;
  $('formTitle').textContent=f?'Обтекатель Формулы':'Форма кузова';
  $('formExplain').textContent=(f?'Меняется верх носового обтекателя. ':'Меняется верх кузова. Арки и крепления сохраняются. ')+
-  'Для Blender скачайте шаблон в мм. Нос вдоль +X, верх +Y. При импорте OBJ игра подгоняет профиль под шасси. Цвет задаётся в покраске.';
+  'Перетащите OBJ или FBX в окно. Для Blender скачайте шаблон в мм. Нос вдоль +X, верх +Y. Цвет задаётся в покраске.';
  function message(text,error=false){
   $('formMessage').textContent=text;$('formMessage').classList.toggle('warn',error);
  }
@@ -48,20 +50,32 @@ export function editMould(entry,pits,exit){
    slotSelect.add(new Option('№ '+n+' · '+(saved?'занято':'свободно'),n));
   }
   slotSelect.value=String(free||1);slotLabel();
-  if(file)options.push(new Option('Из OBJ','file'));
+  if(file)options.push(new Option('Из '+fileType,'file'));
   source.replaceChildren(...options);
   if(current)source.value=current;
  }
+ const centre=(nz-1)/2;
+ section.replaceChildren();
+ for(const offset of [0,-2,-4,-6,2,4,6]){
+  const index=centre+offset;
+  const label=f?Math.abs(offset)*100/centre+' %':Math.abs(grid[index][2]).toFixed(1).replace('.',',')+' мм';
+  section.add(new Option(!offset?'По центру':(offset<0?'Слева':'Справа')+' · '+label,index));
+ }
+ section.selectedIndex=0;
  function plot(h){
   const start=grid[0][0],width=grid.at(-1)[0]-start;
   const path=[];
-  for(let i=(nz-1)/2;i<points;i+=nz){
+  for(let i=Number(section.value);i<points;i+=nz){
    const [x,y]=grid[i];
    path.push((i<nz?'M':'L')+(5+(x-start)/width*350).toFixed(1)+' '+(78-(y+h[i]*mm)*(f?3.9:1.97)).toFixed(2));
   }
   return path.join(' ');
  }
- $('formBase').setAttribute('d',plot(decodeMould(id)));
+ section.onchange=()=>{
+  $('formBase').setAttribute('d',plot(decodeMould(id)));
+  $('formLine').setAttribute('d',plot(decodeMould(id,code)));
+ };
+ section.onchange();
  function preview(){
   clearTimeout(timer);
   if(!dialog.open)return;
@@ -89,8 +103,7 @@ export function editMould(entry,pits,exit){
  }
  function enable(enabled){
   invalid=!enabled;
-  for(const k of ['formApply','formSave','formExport','formCompare','formZero'])$(k).disabled=invalid;
-  for(const input of Object.values(controls))input.disabled=invalid;
+  reading(false);
  }
  function load(reset=true){
   message('');enable(true);
@@ -99,9 +112,9 @@ export function editMould(entry,pits,exit){
   $('formStats').textContent='';
   if(imported){
    try{
-    scan=scanObj(id,file,axis.value);
+    const scan=scanObj(id,file,axis.value);
     base=scan.heights;
-    $('formStats').textContent=file.faces.length.toLocaleString('ru')+' треуг. · '+Math.round(100*scan.count/points)+'% формы покрыто';
+    $('formStats').textContent=file.faces.length.toLocaleString('ru')+' треуг. · '+Math.round(100*scan.count/points)+'% покрытия';
    }catch(e){enable(false);message(e.message,true);return}
   }else base=decodeMould(id,source.value==='current'?scheme.shape:savedMould(id,source.value));
   controls.gain.parentElement.hidden=source.value==='stock';
@@ -121,19 +134,54 @@ export function editMould(entry,pits,exit){
   $('formSliders').append(label);controls[key]=input;
  }
  $('formOpen').onclick=()=>$('formFile').click();
- $('formFile').onchange=async e=>{
-  const item=e.target.files[0];e.target.value='';if(!item)return;
+ function selectMesh(refresh){
+  file=part.value==='all'?combineMeshes(meshes):meshes[Number(part.value)];
+  axis.value=file.axis??'y+x';
+  if(refresh){revision++;load(false)}
+ }
+ part.onchange=()=>selectMesh(true);
+ function reading(busy){
+  for(const input of [source,axis,part])input.disabled=busy;
+  for(const key of ['formApply','formSave','formExport','formCompare','formZero'])$(key).disabled=busy||invalid;
+  for(const input of Object.values(controls))input.disabled=busy||invalid;
+ }
+ async function openFile(item){
+  if(!item)return;
   const token=++revision;
+  reading(true);message('Читаю сетку…');
+  tools.scrollTop=0;
   try{
-   if(item.size>maxBytes)throw Error('Максимальный размер файла OBJ — 4 МБ.');
-   const text=await item.text();
+   const type=item.name.split('.').pop().toUpperCase();
+   if(type!=='OBJ'&&type!=='FBX')throw Error('Выберите файл OBJ или FBX.');
+   if(item.size>maxBytes)throw Error('Максимальный размер файла — 4 МиБ.');
+   const list=type==='FBX'?await readFbx(await item.arrayBuffer()):[readObj(await item.text())];
    if(!dialog.open||token!==revision)return;
-   file=readObj(text);
+   fileType=type;meshes=list;
+   part.replaceChildren(...list.map((m,i)=>new Option((i+1)+' · '+(m.name||type),i)));
+   part.hidden=list.length===1;
+   if(!part.hidden)part.add(new Option('Объединить все сетки','all'));
+   part.selectedIndex=0;
+   selectMesh(false);
    $('formFilename').textContent=item.name;
-   axis.value='y+x';library('file');load();
+   library('file');load();
   }catch(err){
    if(dialog.open&&token===revision)message(err.message+' Предыдущая форма сохранена.',true);
-  }
+  }finally{if(token===revision)reading(false)}
+ }
+ $('formFile').onchange=e=>{
+  const item=e.target.files[0];e.target.value='';openFile(item);
+ };
+ dialog.ondragover=e=>{
+  e.preventDefault();
+  if(e.dataTransfer.types.includes('Files'))dialog.classList.add('dropping');
+ };
+ dialog.ondragleave=e=>{
+  if(!dialog.contains(e.relatedTarget))dialog.classList.remove('dropping');
+ };
+ dialog.ondrop=e=>{
+  e.preventDefault();dialog.classList.remove('dropping');
+  if(e.dataTransfer.files.length===1)openFile(e.dataTransfer.files[0]);
+  else message('Перетащите один файл OBJ или FBX.',true);
  };
  $('formZero').onclick=()=>load();
  axis.onchange=()=>load(false);
@@ -143,7 +191,7 @@ export function editMould(entry,pits,exit){
   const n=slotSelect.value;
   try{localStorage.setItem(slot(id,n),code)}
   catch{message('Нет места для сохранения. Скачайте форму в OBJ.',true);return}
-  library(n);load();message('Форма '+n+' сохранена для '+name+'.');
+  revision++;library(n);load();message('Форма '+n+' сохранена для '+name+'.');
  };
  function save(blank){
   const a=document.createElement('a');
@@ -156,9 +204,9 @@ export function editMould(entry,pits,exit){
  $('formCancel').onclick=()=>dialog.close('cancel');
  $('formApply').onclick=()=>dialog.close('apply');
  dialog.onclose=()=>{
-  clearTimeout(timer);revision++;
+  clearTimeout(timer);revision++;meshes=file=null;dialog.classList.remove('dropping');
   exit(dialog.returnValue==='apply'&&!invalid?code:null);
  };
  dialog.returnValue='';dialog.showModal();
- library();load();
+ library();load();tools.scrollTop=0;
 }

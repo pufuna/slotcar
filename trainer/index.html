@@ -50,7 +50,7 @@
  <div id="bodyBar" hidden>
   <button class="toDesk">← На стол</button>
   <select id="shellShape" aria-label="Кузов"></select>
-  <button id="openMould" title="Примерка, импорт и экспорт OBJ">Форма</button>
+  <button id="openMould" title="Примерка кузова, импорт OBJ и FBX">Форма</button>
   <button id="bareFrame"></button>
   <div id="colourPick"></div>
   <button id="openStudio">Покраска</button>
@@ -145,11 +145,12 @@
   <h3>Заготовка</h3>
   <div class="formLine">
    <select id="formSource" aria-label="Основа профиля"></select>
-   <button id="formOpen">Открыть OBJ</button>
-   <input type="file" id="formFile" accept=".obj" hidden>
+   <button id="formOpen" title="Открыть OBJ или FBX с компьютера">OBJ / FBX…</button>
+   <input type="file" id="formFile" accept=".obj,.fbx" hidden>
   </div>
   <div id="formImported" hidden>
    <div id="formFilename"></div>
+   <select id="formPart" aria-label="Деталь из FBX" hidden></select>
    <select id="formAxis" aria-label="Ориентация исходной сетки">
     <option value="y+x">Верх Y · нос +X</option><option value="y-x">Верх Y · нос −X</option>
     <option value="y+z">Верх Y · нос +Z</option><option value="y-z">Верх Y · нос −Z</option>
@@ -158,6 +159,7 @@
    </select>
    <div id="formStats"></div>
   </div>
+  <div id="formMessage" role="status"></div>
   <div class="formLine"><h3>Профиль</h3><button id="formZero">Сбросить правки</button></div>
   <div id="formSliders"></div>
   <div class="formLine"><h3>Мои формы</h3></div>
@@ -165,7 +167,6 @@
    <select id="formSlot" aria-label="Ячейка формы"></select>
    <button id="formSave">Сохранить</button>
   </div>
-  <div id="formMessage" role="status"></div>
   <div class="formExport">
    <p id="formExplain"></p>
    <div class="formLine"><button id="formBlank">Шаблон OBJ</button><button id="formExport">Скачать форму</button></div>
@@ -173,7 +174,7 @@
  </div>
  <div id="formView"></div>
  <div class="formFoot">
-  <div><b>Сечение по центру</b><small>Пунктир — штатный профиль</small></div>
+  <div><select id="formSection" aria-label="Продольное сечение формы"></select><small>Пунктир — штатный профиль</small></div>
   <svg id="formPlot" viewBox="0 0 360 82" aria-label="Профиль формы, нос справа">
    <path d="M5 22H355 M5 43H355 M5 64H355" stroke="#ffffff19"/>
    <path id="formBase" fill="none" stroke="#c3cfda" stroke-dasharray="4 4" stroke-width="1.5"/>

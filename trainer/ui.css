@@ -829,7 +829,14 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 #mould #formZero{font-size:.9em;height:29px;background:transparent;color:#bbc6d9}
 #formImported{background:#10141b;border-radius:8px;padding:12px}
 #formFilename{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#formAxis{width:100%;margin:9px 0}
+#mould #formImported select{width:100%;margin-top:8px;font-size:.96em}
+#formStats{margin-top:8px;font-variant-numeric:tabular-nums}
+#formMessage:empty{display:none}
+#mould #formSection{width:100%;height:30px;font-weight:600}
+#mould .formFoot small{margin-top:5px}
+#mould.dropping #formView{outline:2px dashed #79dfc8;outline-offset:-6px}
+#mould .formTools{scrollbar-width:thin}
+#mould .formTools h3{line-height:1.35}
 #formStats,#formExplain,#formMessage,#mould small{font-size:.94em;line-height:1.5;color:#b1bdcd}
 #formSliders{display:grid;row-gap:1.5vh}
 #formSliders label{display:grid;grid-template-columns:1fr auto;row-gap:.64vh;align-items:center}
@@ -843,7 +850,7 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 #formView #pitView,#formView #pitStage{min-height:0;border:0}
 #formView :is(.pitHead,#pitAngles,#pitSeats){display:none}
 #mould .formFoot{padding:1.4vh 2vw;grid-area:3/2;justify-content:space-between;border-top:var(--line)}
-#mould .formFoot small{display:block;margin-top:3px}
+#mould .formFoot small{display:block}
 #formPlot{min-width:0;height:clamp(58px,9vh,112px);flex:1}
 @media(max-width:1210px){
  #bodyBar #paints{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
@@ -855,7 +862,9 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #bodyBar #paintMix{flex-direction:column;gap:2px}
  #bodyBar #paints button{width:22px}
  #bodyBar #shellShape{width:115px}
- #mould .formFoot>div{display:none}
+ #mould .formFoot small{display:none}
+ #mould .formFoot{padding-inline:10px;gap:6px}
+ #mould .formFoot button{padding-inline:8px}
 }
 @media(max-height:740px){
  #mould .formTools{gap:7px;padding-top:12px}

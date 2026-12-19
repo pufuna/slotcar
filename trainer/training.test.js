@@ -3610,6 +3610,94 @@ import {readObj,writeObj,scanObj,formGrid,pressTool,maxBytes} from './obj-mould.
 import {points,encodeMould,decodeMould,canonicalMould,pressing} from './mould-profile.js';
 const sampleMould=id=>pressTool(id,decodeMould(id),{front:3.4,middle:1.4,sides:3.8,back:1.6});
 
+import {readFbx,combineMeshes} from './fbx-mould.js';
+const fbxBytes=name=>readFile(new URL('./fixtures/'+name+'.fbx',import.meta.url));
+function checkPart(id,mesh,code){
+ const scan=scanObj(id,mesh,mesh.axis);
+ assert.equal(scan.count,points);
+ const shape=pressTool(id,scan.heights);
+ assert.equal(shape,code);
+ const car=tunedProfile(id,null,{},shape),paint=shape+':mint';
+ const copy=readCar({model:id,format:'club',limit:'any'},JSON.parse(JSON.stringify(packCar(car,paint))));
+ assert.equal(copy.paint,paint);assert.deepEqual(copy.profile,car);
+}
+
+test('FBX compressed Blender 7.4 meshes preserve names, parent scale, rotation, class grid and multiplayer setup',async()=>{
+ const parts=await readFbx(await fbxBytes('blender-prod24'));
+ assert.deepEqual(parts.map(m=>[m.name,m.axis]),[['prod24 · Матрица','y+x'],['prod24 · Спорт','y-z']]);
+ checkPart('prod24',parts[0],encodeMould('prod24',decodeMould('prod24')));
+ checkPart('prod24',parts[1],sampleMould('prod24'));
+ const combined=combineMeshes(parts);
+ assert.equal(combined.xyz.length,points*2);
+ assert.equal(combined.faces.length,2688);
+ assert.deepEqual(combined.faces[1344],parts[1].faces[0].map(x=>x+points));
+ assert.deepEqual(combined.xyz[points],parts[1].xyz[0]);
+});
+
+test('FBX uncompressed Assimp 7.5 with wide node offsets matches the original ES-32 tool',async()=>{
+ const bytes=await fbxBytes('assimp-es32');
+ const [part]=await readFbx(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length));
+ assert.equal(part.name,'es32');
+ assert.equal(part.xyz.length,2688);
+ checkPart('es32',part,sampleMould('es32'));
+});
+
+// Geometry and parent IDs deliberately differ by one above the safe integer
+// range. A skipped material can contain arbitrary brackets, URLs and commas.
+function asciiMesh(mesh){
+ const verts=mesh.xyz.flatMap(([x,y,z])=>[x,-z,y]);
+ const faces=mesh.faces.flatMap(([a,b,c])=>[a,b,-c-1]);
+ return `; FBX 7.5
+ FBXHeaderExtension: { FBXVersion: 7500 }
+ GlobalSettings: { Properties70: { P: "UpAxis","int","Integer","",2 } }
+ Objects: {
+  Geometry: 9007199254740992,"Geometry::top","Mesh" {
+   Vertices: *${verts.length} { a: ${verts.join(',\n')} }
+   PolygonVertexIndex: *${faces.length} { a: ${faces.join(',')} }
+  }
+  Model: 9007199254740993,"Model::Корпус","Mesh" {
+   Properties70: {
+    P: "Lcl Scaling","Lcl Scaling","","A",0.001,0.001,0.001
+    P: "Lcl Translation","Lcl Translation","","A",-100,102,-202
+   }
+  }
+  Video: 5,"Video::ignore","Clip" { Filename: "https://example.invalid/{;,}" }
+ }
+ Connections: { C: "OO",9007199254740992,9007199254740993 }
+ `;
+}
+const asciiFbx=s=>readFbx(new TextEncoder().encode(s));
+test('FBX ASCII follows +Z up, exact IDs, units and translation through all five OBJ templates',async()=>{
+ for(const {id} of classes){
+  const code=sampleMould(id),mesh=readObj(writeObj(id,code));
+  const [part]=await asciiFbx(asciiMesh(mesh));
+  assert.equal(part.axis,'z+x');assert.equal(part.name,'Корпус');
+  assert.ok(Math.abs(part.xyz[0][0]+100-mesh.xyz[0][0]*.001)<1e-8);
+  checkPart(id,part,code);
+ }
+});
+
+test('FBX rejects corrupt headers, invalid compressed sizes, missing corners and cyclic hierarchies',async()=>{
+ const compressed=await fbxBytes('blender-prod24'),wide=await fbxBytes('assimp-es32');
+ const p=compressed.indexOf(Buffer.from('Verticesd'))+9;
+ assert.ok(p>9);assert.equal(compressed.readUInt32LE(p+4),1);
+ for(const n of [3,points*3-3,points*3+3,120003]){
+  const broken=Buffer.from(compressed);broken.writeUInt32LE(n,p);
+  await assert.rejects(readFbx(broken),/FBX/);
+ }
+ const w=Buffer.from(wide);w.writeUInt32LE(1,31);
+ for(const bad of [w,wide.subarray(0,2000),compressed.subarray(0,p+200),new Uint8Array(maxBytes+1)]){
+  await assert.rejects(readFbx(bad),/FBX/);
+ }
+ const base=asciiMesh({xyz:[[1,2,3],[2,1,1],[4,2,0]],faces:[[0,1,2]]});
+ for(const bad of [
+  base.replace('7500','6100'),base.replace('*9','*8'),base.replace('*9','*999999999'),
+  base.replace('0,1,-3','0,1,2'),base.replace('0,1,-3','0,1,-4'),base.replace('0,1,-3','0,1,4294967293'),
+  base.replace('0,1,-3','0,1,NaN'),base.replace('Connections: {','Connections: { C: "OO",9007199254740993,9007199254740993'),
+  base.replace('0.001','0'),base.replace('a: 1,','a: NaN,'),base.slice(0,-4),'not an fbx'
+ ])await assert.rejects(asciiFbx(bad),/FBX/);
+});
+
 test('OBJ upper moulds round-trip through Blender axes, translated and scaled triangles, across all five classes',()=>{
  for(const {id} of classes){
   const code=sampleMould(id);

@@ -8,7 +8,7 @@ import {drives} from './drive.js';
 // paths, smoothing groups, normals, texture coordinates and all metadata.
 // Bounds limit both peak memory and raster work before constructing a mesh.
 export const maxBytes=4*1024*1024;
-const maxVertices=40000,maxTriangles=60000;
+export const maxVertices=40000,maxTriangles=60000;
 export function readObj(source){
  if(typeof source!=='string'||source.length>maxBytes)throw Error('Максимальный размер OBJ — 4 МБ.');
  if(source.includes('\0'))throw Error('Нужен текстовый Wavefront OBJ.');
