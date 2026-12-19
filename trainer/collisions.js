@@ -1,9 +1,9 @@
 import {impact} from './damage.js';
 import {footprint} from './drive.js';
-import {guided} from './motion.js';
+import {guided,displace} from './motion.js';
 
-// Same-class heats. The chassis envelope is a rectangle in the local deck
-// plane. Only cars on the same level can exchange impulses.
+// Same-class heats. Both loose and guided cars have a footprint in the
+// local deck plane. A marshal lifting a car, or a car in service, is clear.
 function envelope(s){
  if(s.clock+1e-8<s.pitTime||s.finish!=null||s.loose?.rest&&s.out<s.loose.rest.duration)return null;
  const pose=s.loose?null:s.track.pose(s.s);
@@ -16,19 +16,60 @@ function envelope(s){
 function extent(a,x,z){
  return a.l*Math.abs(a.c*x+a.d*z)+a.w*Math.abs(a.c*z-a.d*x);
 }
-function strike(a,nx,nz,j,rx,rz){
+function start(a){
+ const {s}=a,p=s.previous;
+ if(p.s===undefined||!!p.loose!==!!s.loose)return a;
+ if(p.loose&&Math.abs(Math.sin(p.loose.yaw-s.loose.yaw))>.16)return a;
+ const b=p.loose||guided(s.track.pose(p.s),p.slide,s.car,p.drift,s.track,p.s,p.overload);
+ // Do not sweep a reset, lane change or marshal placement.
+ return (b.x-a.x)**2+(b.z-a.z)**2>.025?a:b;
+}
+// Intersect all four separating-axis time intervals. Retain the first
+// contact normal, even if a fast nose has passed the edge by the next tick.
+function contact(a,b,sweep){
+ const x=b.x-a.x,z=b.z-a.z;
+ const span=sweep ? .52 : .2;
+ if(Math.abs(a.y-b.y)>.03||x*x+z*z>span*span)return;
+ const prevA=sweep?(a.start??=start(a)):a,prevB=sweep?(b.start??=start(b)):b;
+ let entry=0,exit=1,depth=Infinity,nx,nz,ex,ez;
+ for(const [u,v] of [[a.c,a.d],[-a.d,a.c],[b.c,b.d],[-b.d,b.c]]){
+  const reach=extent(a,u,v)+extent(b,u,v);
+  const p=x*u+z*v,h=reach-Math.abs(p);
+  if(h<depth){depth=h;nx=p<0?-u:u;nz=p<0?-v:v}
+  const before=(prevB.x-prevA.x)*u+(prevB.z-prevA.z)*v;
+  if(before>reach||before< -reach){
+   if(before*p>0&&h<=0)return;
+   const sign=Math.sign(before);
+   const t=(before-sign*reach)/(before-p);
+   if(t>entry){entry=t;ex=u*sign;ez=v*sign}
+  }
+  if(h<0)exit=Math.min(exit,(Math.sign(p)*reach-before)/(p-before));
+  if(entry>=exit)return;
+ }
+ if(entry>0){
+  nx=ex;nz=ez;
+  depth=extent(a,nx,nz)+extent(b,nx,nz)-x*nx-z*nz;
+ }else if(depth<=0)return;
+ return {nx,nz,depth};
+}
+// A guide cannot drive through an obstacle resting across the slot.
+// The outer wing can graze an offset car without losing the guide.
+function blocked(a,b,nx,nz){
+ if(a.s.loose||!b.s.loose)return false;
+ const {p,yaw}=a.s.track.pose(a.s.s),c=Math.cos(yaw),d=Math.sin(yaw);
+ const x=b.x-p[0],z=b.z-p[2];
+ return c*nx+d*nz>.45&&x*c+z*d>0&&Math.abs(z*c-x*d)<=extent(b,-d,c);
+}
+function strike(a,nx,nz,j,rx,rz,block){
  const {s,c,d}=a;
  const along=c*nx+d*nz,side=c*nz-d*nx;
- // Normal velocity change in m/s. A broadside hit can pull the guide free
- // with less energy than a bump along the slot, especially under load.
  const load=Math.min(1,Math.abs(s.slide));
  const severity=j*(.61+.56*Math.abs(side))+.6*load;
  s.impacts++;
  impact(s,j,(rx*c+rz*d)/a.l);
- if(!s.loose&&severity>2.65*Math.sqrt(s.car.grip/80))s.deslot();
+ if(!s.loose&&(block||severity>2.65*Math.sqrt(s.car.grip/80)))s.deslot();
  if(s.loose){
   const b=s.loose;
-  // A late second impact must leave time for sliding and a smooth pickup.
   if(b.rest)delete b.rest;
   s.out=Math.max(s.out,.85);
   b.vx+=j*nx;b.vz+=j*nz;
@@ -39,34 +80,66 @@ function strike(a,nx,nz,j,rx,rz){
   s.drift=Math.max(-.32,Math.min(.32,s.drift-.071*side*j));
  }
 }
+// Separate the shells on every solver pass. Seated guides have zero
+// lateral mobility. Nudge the loose shell clear instead of moving a slot.
+function separate(a,b,nx,nz,h){
+ const wa=a.s.loose?1/(a.s.car.weight??1):0,wb=b.s.loose?1/(b.s.car.weight??1):0;
+ if(!wa&&!wb){
+  // When both guides are seated it is the tail that moves. Rotate each
+  // tail about its own flag, never translate the car onto another lane.
+  const turn=Math.min(.09,(h+.00008)/(a.l+b.l));
+  a.s.drift=Math.max(-.32,Math.min(.32,a.s.drift+turn*(a.c*nz-a.d*nx)));
+  b.s.drift=Math.max(-.32,Math.min(.32,b.s.drift-turn*(b.c*nz-b.d*nx)));
+  return;
+ }
+ const step=(h+.00008)/(wa+wb);
+ if(wa)displace(a.s,-nx*wa*step,-nz*wa*step);
+ if(wb)displace(b.s,nx*wb*step,nz*wb*step);
+}
 export class Contacts{
  constructor(){this.touching=new Set()}
  resolve(cars){
   const bodies=cars.map(envelope);
-  for(let i=0;i<bodies.length;i++)for(let k=i+1;k<bodies.length;k++){
-   const a=bodies[i],b=bodies[k],id=8*i+k;
-   if(!a||!b||Math.abs(a.y-b.y)>.03){this.touching.delete(id);continue}
-   const x=b.x-a.x,z=b.z-a.z;
-   if(x*x+z*z>.04){this.touching.delete(id);continue}
-   // Separating axes of the two bodies. Use the least overlap as the
-   // collision normal and the centre of the contact patch for yaw.
-   let depth=Infinity,nx,nz;
-   for(const [u,v] of [[a.c,a.d],[-a.d,a.c],[b.c,b.d],[-b.d,b.c]]){
-    const p=x*u+z*v,h=extent(a,u,v)+extent(b,u,v)-Math.abs(p);
-    if(h<depth){depth=h;nx=p<0?-u:u;nz=p<0?-v:v}
+  // More than one pass is needed only for a pile-up, or when a rail
+  // stops one car from accepting its full displacement.
+  for(let pass=0;pass<8;pass++){
+   let moved=false;
+   for(let i=0;i<bodies.length;i++)for(let k=i+1;k<bodies.length;k++){
+    const a=bodies[i],b=bodies[k],id=8*i+k;
+    const ongoing=this.touching.has(id);
+    const hit=a&&b&&contact(a,b,!pass&&!ongoing);
+    if(!hit){
+     if(!pass&&ongoing){
+      // A submillimetre solver gap is still the same bump.
+      const close=a&&b&&Math.abs(a.y-b.y)<.03&&
+       [[a.c,a.d],[-a.d,a.c],[b.c,b.d],[-b.d,b.c]].every(([x,z])=>
+        Math.abs((b.x-a.x)*x+(b.z-a.z)*z)<extent(a,x,z)+extent(b,x,z)+.002);
+      // A loose pair can rebound, decelerate at different rates and
+      // settle together. Do not book damage twice for the same pile-up.
+      if(!close&&!(a?.s.loose&&b?.s.loose&&a.s.out>1.3&&b.s.out>1.3))this.touching.delete(id);
+     }
+     continue;
+    }
+    const {nx,nz,depth}=hit;
+    const closing=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;
+    const stopA=blocked(a,b,nx,nz),stopB=blocked(b,a,-nx,-nz);
+    if(!ongoing&&(closing>.12||closing>0&&(stopA||stopB))){
+     this.touching.add(id);
+     const ma=a.s.car.weight??1,mb=b.s.car.weight??1;
+     const impulse=1.12*closing/(ma+mb),x=(b.x-a.x)/2,z=(b.z-a.z)/2;
+     strike(a,-nx,-nz,impulse*mb,x,z,stopA);
+     strike(b,nx,nz,impulse*ma,-x,-z,stopB);
+    }
+    // If a soft touch develops into a trapped guide after the obstacle
+    // turns or hits a rail, release it without booking a second impact.
+    if(ongoing&&closing>0){
+     if(stopA)a.s.deslot();
+     if(stopB)b.s.deslot();
+    }
+    separate(a,b,nx,nz,depth);
+    bodies[i]=envelope(a.s);bodies[k]=envelope(b.s);moved=true;
    }
-   if(depth<=0){this.touching.delete(id);continue}
-   if(this.touching.has(id))continue;
-   const closing=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;
-   if(closing<.12)continue;
-   this.touching.add(id);
-   // Restitution 0.12. Ballast and chassis affect the impulse split.
-   const ma=a.s.car.weight??1,mb=b.s.car.weight??1;
-   const impulse=1.12*closing/(ma+mb);
-   strike(a,-nx,-nz,impulse*mb,x/2,z/2);
-   strike(b,nx,nz,impulse*ma,-x/2,-z/2);
-   // A third car must see the velocities after the first impact.
-   bodies[i]=envelope(a.s);bodies[k]=envelope(b.s);
+   if(!moved)return;
   }
  }
 }

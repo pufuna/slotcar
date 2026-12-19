@@ -105,7 +105,7 @@ export function coast(session,dt){
   if(session.out>=rest.duration)return;
   const u=1-session.out/rest.duration,t=u*u*(3-2*u);
   b.x=rest.x+(p[0]-rest.x)*t;b.z=rest.z+(p[2]-rest.z)*t;
-  b.y=rest.y+(p[1]-rest.y)*t+.012*Math.sin(Math.PI*t);
+  b.y=rest.y+(p[1]-rest.y)*t+.082*Math.sin(Math.PI*t);
   b.lift=rest.lift*(1-t);
   b.roll=rest.roll*(1-t);
   b.pitch=rest.pitch+(Math.atan(slope)-rest.pitch)*t;
@@ -157,4 +157,13 @@ function slideStep(session,b,dt){
  b.y=y;
  b.roll+=Math.max(-limit,Math.min(limit,roll-b.roll));
  b.pitch+=Math.max(-limit,Math.min(limit,pitch-b.pitch));
+}
+
+// Apply a car-to-car correction on the same road section as the slide.
+// Reuse the rail constraint, including on the bridge. Do not integrate time.
+export function displace(session,x,z){
+ const b=session.loose;
+ if(b.rest)delete b.rest;
+ b.x+=x;b.z+=z;
+ slideStep(session,b,0);
 }

@@ -137,7 +137,12 @@ function assembly(car,id,setup){
  ctx.fillStyle='#0009';
  buildFrame(id,{setup,add,box,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
  if(f)add(steel,rod(.94,59),43,7.6,0);
- add(steel,rod(1.03,f?56:64),rear.x,rear.y,0);
+ const rearSet=car.getObjectByName('rear-wheels').userData.kit;
+ const axleRadius=rearSet.axle/(2000*car.scale.y);
+ const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
+ const axle=rod(axleRadius,2*axleEnd/(1000*car.scale.z));
+ axle.scale(car.scale.y/car.scale.x,1,1);
+ add(steel,axle,rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
  const {pinion:count,spur}=setup??drives[id],ratio=spur/count;
  if(setup?.ballast){

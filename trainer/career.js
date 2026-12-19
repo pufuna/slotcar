@@ -29,7 +29,7 @@ export const ranks=[['Дебютант',0],['Любитель',140],['Клубн
 export const rankOf=state=>ranks.findLastIndex(([,xp])=>xp<=state.xp);
 export const upgrades=[
  {id:'gear',name:'Передача',cost:190,rank:0,fields:['pinion','spur'],hint:'Трибки и ведомые шестерни'},
- {id:'tyre',name:'Шины',cost:220,rank:0,fields:['compound'],hint:'Мягкий и жёсткий составы'},
+ {id:'tyre',name:'Шины',cost:220,rank:0,fields:['compound','rim','treatment'],hint:'Диски, составы и пропитка шин'},
  {id:'pan',name:'Ходовая',cost:320,rank:1,fields:['flex','ballast','position'],hint:'Жёсткость и развесовка'},
  {id:'arm',name:'Коллекторный мотор',cost:420,rank:1,fields:['motor','timing','segments','arm','airGap','rotor'],hint:'Обмотки, роторы, магниты и опережение'},
  {id:'frame',name:'Шасси и привод',cost:680,rank:2,fields:['frame','drive','unit','esc','escBrake'],hint:'Сменные рамы, моторы и регуляторы'}

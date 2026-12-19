@@ -1,0 +1,64 @@
+import {TyreSet} from './wear.js';
+import {materials} from './wheel-kit.js';
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
+export function lathe(profile){
+ const {wheels,setup:s,id}=profile;
+ const {rim,axle}=wheels;
+ const t=new TyreSet(id,s);
+ const minutes=+$('wheelTime').value;
+ const contact=t.reserve/60;
+ t.advance(minutes*60);
+ const warn=t.gearGap!==null&&t.gearGap<t.clearance;
+ $('wheelTimeValue').textContent=minutes+' мин';
+ $('wheelSpec').textContent=rim.name+' · '+materials[rim.material]+' · ширина '+fmt(rim.width,1)+
+  ' мм · ось '+fmt(axle)+' мм · '+(rim.measured?'':'≈ ')+fmt(rim.grams)+' г за пару дисков';
+ const stats=$('wheelForecast');
+ stats.replaceChildren();
+ for(const [label,value] of [
+  ['Ø колеса',t.diameter],['Клиренс',t.clearance],['Слой резины',(t.diameter-rim.diameter)/2],
+  [t.gearGap===null?'За оборот':'Под шестернёй',t.gearGap??profile.rollout/t.ratio]]){
+  const cell=document.createElement('span'),b=document.createElement('b');
+  b.textContent=fmt(value)+' мм';
+  if(value<=.001)b.className='critical';
+  cell.append(label,b);stats.append(cell);
+ }
+ $('wheelLimit').textContent='При 8 м/с '+(warn?'шестерня':'шасси')+' коснётся полотна примерно через '+fmt(contact,1)+' мин от старта.';
+ const ctx=$('wheelDrawing').getContext('2d');
+ ctx.save();ctx.scale(2,2);
+ ctx.clearRect(0,0,180,132);
+ ctx.translate(89,121);
+ const scale=5.8,r=t.diameter*scale/2,d=rim.diameter*scale/2,shaft=axle*scale/2;
+ function line(a,b,x,y,color,width=1){
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(x,y);ctx.stroke();
+ }
+ function circle(size,fill,edge,width=1){
+  ctx.beginPath();ctx.arc(0,0,size,0,Math.PI*2);
+  if(fill){ctx.fillStyle=fill;ctx.fill()}
+  if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke()}
+ }
+ const steel=ctx.createLinearGradient(-18,-31,17,28);
+ for(const [offset,color] of [[0,'#526780'],[.35,'#c7d7e8'],[.53,'#849ab2'],[.75,'#eef5ff'],[1,'#577089']])steel.addColorStop(offset,color);
+ ctx.fillStyle='#334155';ctx.fillRect(-82,0,164,5);
+ line(-82,0,82,0,'#a1bbd0');
+ ctx.translate(0,-r);
+ const plastic=rim.material==='plastic'||rim.material==='carbon';
+ circle(r,profile.tyres==='colour'?'#ad4928':'#090d14','#8291a6');
+ if(minutes>0){
+  ctx.setLineDash([2,4]);circle(wheels.radius*scale,null,'#f99956');ctx.setLineDash([]);
+ }
+ circle(d,plastic?'#283449':steel,'#b1bfcf');
+ circle(d-3,'#151c27',plastic?'#415167':'#a8b7c8');
+ circle(d-5,steel);
+ circle(shaft+4,'#445069','#f1f5f9');
+ circle(shaft,'#131d29','#9db0c8');
+ if(t.gearRadius){
+  ctx.setLineDash([3,3]);circle(t.gearRadius*scale,null,t.gearGap<=0?'#ff6047':'#ffc17b',1.5);ctx.setLineDash([]);
+ }
+ const y=r-scale*t.clearance;
+ line(-74,y,-r-3,y,'#54dfc9',2);
+ line(0,-r,73,-r,'#8596ad');
+ line(68,-r,68,r,'#92a9ba');
+ for(const k of [-1,1])line(64,k*r-k*4,72,k*r+k*4,'#d7e8ee');
+ ctx.restore();
+}

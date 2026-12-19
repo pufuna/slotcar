@@ -707,7 +707,7 @@ function tyrePanel(){
  const t=game.tyres;
  $('tyreSwitch').append($('tyreChoice'));
  for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=!!game.out;
- text('setLabel',model.name+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина · Мотор ≈ '+Math.round(game.motorTemp)+' °C');
+ text('setLabel',model.name+' · '+t.wheels.rim.name+' Ø '+mm(t.wheels.rim.diameter)+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина · Мотор ≈ '+Math.round(game.motorTemp)+' °C');
  text('setDiameter',mm(t.diameter)+' мм');
  text('setClearance',mm(t.clearance)+' мм');
  text('setLoss',mm(t.loss)+' мм');

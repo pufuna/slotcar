@@ -29,7 +29,7 @@ export function splitRU(series,order){
   series.groups=[ids.slice(0,8)];
   series.phase='final';
   // A new series after the semis includes scrutineering on fresh tyres.
-  for(const id of series.groups[0])series.pilots[id].wear=0;
+  for(const id of series.groups[0])Object.assign(series.pilots[id],{wear:0,exposure:0});
  }
 }
 export function ruTable(rows){

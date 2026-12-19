@@ -1,3 +1,4 @@
+import {wheelKit} from './wheel-kit.js';
 import {guideArm} from './drive.js';
 // Thin strips in road UV space. The transverse pitch is 3.75 mm. Each
 // longitudinal bin represents one section of the ribbon, not a world point:
@@ -6,12 +7,7 @@ import {slipAngle} from './motion.js';
 export const rows=512,columns=32,maxBonus=.04;
 const pitch=.12/columns;
 const wrap=row=>(row%rows+rows)%rows;
-const footprints={
- // Centre offset, tread width, axle setback in metres, from wheels.js.
- es24:[.0298,.0198,.051],prod24:[.0298,.0198,.051],
- es32:[.02295,.01525,.04131],prod32:[.02235,.01485,.03825],
- f132:[.0251,.0158,.044]
-};
+const setback={es24:.051,prod24:.051,es32:.04131,prod32:.03825,f132:.044};
 
 export class RubberLane{
  constructor(){
@@ -59,7 +55,10 @@ export class TyreContact{
   this.lane=lane;
   this.car=car;
   this.weights=new Float32Array(columns);
-  [this.halfGauge,this.width,this.setback]=footprints[car.id];
+  const wheels=car.wheels??wheelKit(car.id,car.setup);
+  this.width=wheels.rim.width/1000;
+  this.halfGauge=wheels.offset/1000;
+  this.setback=setback[car.id];
  }
  sample(s,slide,drift,curvature){
   const t=this.track,slip=slipAngle(slide,drift);

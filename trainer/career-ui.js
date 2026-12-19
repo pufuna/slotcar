@@ -118,7 +118,7 @@ export function careerMenu(ui){
   }
   const parts=tag('div','','raceSetup');
   parts.append(tag('b',car.kit.frame+' · '+car.kit.name),tag('span','Передача '+car.setup.pinion+'/'+car.setup.spur+
-   ' · '+car.weight+' г · Клиренс '+String(car.setup.clearance).replace('.',',')+' мм'));
+   ' · '+car.weight.toFixed(1).replace('.',',')+' г · Клиренс '+String(car.setup.clearance).replace('.',',')+' мм'));
   root.append(parts);
   if(car.kit.issues.length)root.append(tag('p',car.kit.issues.join(' '),'blocked'));
   const controls=tag('div','','buttons');

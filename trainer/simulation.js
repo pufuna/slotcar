@@ -2,7 +2,7 @@ import {newMechanics,runGear,contactResistance,meshEfficiency,binding} from './m
 import {intact} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
-import {TyreSet} from './wear.js';
+import {TyreSet,exposure} from './wear.js';
 import {RubberLane,TyreContact} from './rubber.js';
 import {classes} from './classes.js';
 import {coast,rearSlip,releaseGuide,traction} from './motion.js';
@@ -14,7 +14,7 @@ export const cooled=(temp=ambient,seconds=0)=>ambient+(temp-ambient)*Math.exp(-s
 // These coefficients are provisional until measured on a car.
 export class Session{
  constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
-  this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
+  this.throttle=0;this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
   this.index=index;
   this.previous={};
   this.course=course;
@@ -38,7 +38,7 @@ export class Session{
   this.lapOffs=0;
  }
  deslot(pose=this.track.pose(this.s)){
-   this.loose=releaseGuide(this,pose);this.command=0;
+   this.throttle=0;this.loose=releaseGuide(this,pose);this.command=0;
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
    this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;
  }
@@ -104,6 +104,7 @@ export class Session{
   // A poor pickup limits motor voltage. A bent axle binds under load,
   // while a displaced shell loses more stability as speed increases.
   throttle*=1-.32*brush;
+  this.throttle=throttle;
   // During wheelspin the armature follows the tyres. Use the last
   // slip estimate but never inherit stale wheel speed on a re-slot.
   const shaftSpeed=(this.v+this.spin*(1-Math.exp(-this.v*3)))*ratio;
@@ -165,7 +166,7 @@ export class Session{
    this.deslot(pose);return;
   }
   const advance=(previous+this.v)*.5*dt;
-  if(advance>0)this.tyres.advance(dt);
+  if(advance>0)this.tyres.advance(dt,exposure(dt,advance,this.spin,this.slide));
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){

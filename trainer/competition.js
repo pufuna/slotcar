@@ -15,7 +15,7 @@ export const rotation=[1,3,5,7,8,6,4,2];
 const grid=[4,5,3,6,2,7,1,8];
 export const serviceSeconds=3;
 export function service(pilot){
- pilot.damage=intact();pilot.wear=0;pilot.pit=true;
+ pilot.damage=intact();pilot.wear=0;pilot.exposure=0;pilot.pit=true;
 }
 const empty=()=>({laps:0,part:0,best:null,offs:0,impacts:0,seconds:0,lapOffs:0});
 export function createSeries(config){
@@ -113,7 +113,7 @@ export class TimedHeat{
    const spec=config.opponents?.[p.id];
    const profile=spec?tunedProfile(config.model,spec.tyres??'black',spec.setup):car;
    const s=new Session(lane,profile,course,surface);
-   s.pilotId=p.id;s.tyres.advance(p.wear);s.motorTemp=p.motorTemp??s.motorTemp;
+   s.pilotId=p.id;s.tyres.advance(p.wear,p.wear>0?p.exposure:0);s.motorTemp=p.motorTemp??s.motorTemp;
    s.mechanics=newMechanics(p.mechanics);
    s.jobs=p.pit?['repair']:[];
    s.carried=p.score;
@@ -156,7 +156,7 @@ export class TimedHeat{
   if(this.trial){
    for(const s of this.sessions)if(s){
     const p=series.pilots[s.pilotId];
-    p.mechanics={...s.mechanics};p.motorTemp=s.motorTemp;p.wear=s.tyres.seconds;p.damage={...s.damage};s.finish=s.clock;
+    p.mechanics={...s.mechanics};p.motorTemp=s.motorTemp;p.wear=s.tyres.seconds;p.exposure=s.tyres.exposure;p.damage={...s.damage};s.finish=s.clock;
    }
    series.tried=true;
    return;
@@ -170,7 +170,7 @@ export class TimedHeat{
     pit:s.serviced,motorTemp:s.motorTemp,damage:{...s.damage},times:s.laps.map(l=>l.time)});
    p.mechanics={...s.mechanics};
    p.motorTemp=cooled(s.motorTemp,series.config.russian?60:0);
-   p.score=score;p.wear=s.tyres.seconds;p.damage={...s.damage};p.pit=false;
+   p.score=score;p.wear=s.tyres.seconds;p.exposure=s.tyres.exposure;p.damage={...s.damage};p.pit=false;
    if(series.config.russian){
     // Permitted free work at lane changes (§2.5.11). Never replace the
     // rear axle or tyres in this break. Preserve pre-service results.

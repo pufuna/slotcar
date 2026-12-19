@@ -18,7 +18,7 @@ export function inspection(opts,profile){
 
 // The packet contains indices in the local parts catalogue. No forces,
 // arbitrary settings, asset URLs or geometry are accepted from another peer.
-// Catalogue order is part of wire protocol 27.
+// Catalogue order is part of wire protocol 28.
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
@@ -58,6 +58,6 @@ export function checkedGrid(opts,lobby=false){
 export function sameGrid(a,b){
  return ['course','layout','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
-export function details({kit,setup:s,tyres}){
- return [kit.frame,kit.name,s.pinion+'/'+s.spur,tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
+export function details({kit,setup:s,tyres,wheels}){
+ return [kit.frame,kit.name,s.pinion+'/'+s.spur,wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
 }

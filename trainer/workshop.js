@@ -1,5 +1,6 @@
 import {frameDrive,bellSpec} from './equipment.js';
 import {parts,worst} from './damage.js';
+import {lathe} from './wheel-ui.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
 const $=id=>document.getElementById(id);
@@ -25,14 +26,18 @@ export function openWorkshop(game,close,temporary=false,locked=null){
  }
  repairs();
  const defaults=tunedProfile(id,tyres);
- const tabs=['kitGear','kitRide','kitTest'];
+ const WHEELS=2,BENCH=3;
+ const tabs=['kitGear','kitRide','kitWheels','kitTest'];
  let active=0,profile=game.car,warm=false;
  const draft={...setup};
- const ride=['flex','compound','clearance','position','ballast'];
+ const ride=['flex','clearance','position','ballast'];
+ const wheel=['compound','rim','clearance','treatment'];
+ $('wheelTime').value=0;
+ $('wheelTime').oninput=()=>lathe(profile);
  const draw=()=>{
   const {kit,setup:s,ratio,rollout,weight,guideShare}=profile;
   const stats=$('tuneStats');stats.replaceChildren();
-  for(const [label,value] of [['Передача',fmt(ratio,2)+' ∶ 1'],['За оборот',fmt(rollout,2)+' мм'],['Масса',weight+' г'],['На флаге',fmt(guideShare*100)+' %']]){
+  for(const [label,value] of [['Передача',fmt(ratio,2)+' ∶ 1'],['За оборот',fmt(rollout,2)+' мм'],['Масса',fmt(weight,1)+' г'],['На флаге',fmt(guideShare*100)+' %']]){
    const block=document.createElement('span'),b=document.createElement('b');
    b.textContent=value;block.append(label,b);stats.append(block);
   }
@@ -41,7 +46,9 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   const changed=JSON.stringify(setup)!==JSON.stringify(s);
   $('tuneApply').textContent=changed?(locked?'Сохранить в карьере':temporary?'Взять в заезд':'Применить и начать заново'):'Готово';
   $('tuneApply').onclick=()=>close(changed?s:null);
-  $('kitDescription').hidden=active===2;
+  $('kitDescription').hidden=active>=WHEELS;
+  $('wheelLathe').hidden=active!==WHEELS;
+  if(active===WHEELS)lathe(profile);
   const rpm=Math.round(kit.noLoad/100)*100;
   const spec=kit.brushless&&bellSpec(s.unit);
   const desc=kit.brushless?'Колокол Ø '+fmt(spec.bell)+' мм, вал '+fmt(spec.shaft)+' мм. '+
@@ -50,7 +57,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
     ' мм. Меньший зазор усиливает тягу и снижает предельные обороты.':
    s.timing?'Больше опережение — выше обороты, но слабее старт.':'Штатный корпус Hawk. Сменный ротор меняет тягу и обороты.';
-  $('kitDescription').textContent=active===1?'Мягкие шины быстрее изнашиваются. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
+  $('kitDescription').textContent=active===1?'Клиренс зависит от диаметра колёс. Передний балласт нагружает токосъёмник, задний — ведущие колёса.':
    kit.frame+' · '+kit.name+'. '+desc;
   if(id==='prod32'&&active===0){
    const {gearGap}=new TyreSet(id,s);
@@ -59,23 +66,27 @@ export function openWorkshop(game,close,temporary=false,locked=null){
   }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
   $('kitRule').classList.toggle('warn',!!kit.issues.length);
-  if(active===2)compare(defaults,profile,game.course,warm);
+  if(active===BENCH)compare(defaults,profile,game.course,warm);
  };
  function populate(){
   tabs.forEach((key,i)=>$(key).setAttribute('aria-pressed',i===active));
-  $('kitBench').hidden=active!==2;
-  fields.hidden=active===2;
-  service.hidden=temporary||active===2||(!game.out&&!worst(game.damage));
+  $('kitBench').hidden=active!==BENCH;
+  fields.hidden=active===BENCH;
+  service.hidden=temporary||active>=WHEELS||(!game.out&&!worst(game.damage));
   fields.replaceChildren();
   const options=choices(id,profile.setup);
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
+  if(active===1)options.clearance=['Клиренс, мм',options.clearance[1]];
   for(const [key,[title,list,labels]] of Object.entries(options)){
-   if(active===2||ride.includes(key)!==(active===1))continue;
+   const visible=active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
+    active===0&&!ride.includes(key)&&!wheel.includes(key);
+   if(!visible)continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
-   list.forEach((v,i)=>select.add(new Option(labels?.[i]??String(v).replace('.',','),v,false,v===profile.setup[key])));
+   const values=key==='clearance'?[...list].sort((a,b)=>a-b):list;
+   values.forEach(v=>select.add(new Option(labels?.[list.indexOf(v)]??String(v).replace('.',','),v,false,v===profile.setup[key])));
    select.onchange=()=>{
-    draft[key]=list[select.selectedIndex];
+    draft[key]=values[select.selectedIndex];
     if(key==='frame'&&id!=='prod32')draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft);
     if(key==='drive'){
@@ -83,7 +94,7 @@ export function openWorkshop(game,close,temporary=false,locked=null){
     }else if(key==='frame'&&id!=='prod32'){
      populate();controls.frame.focus();
     }else{
-     if(key==='ballast')controls.position.disabled=!profile.setup.ballast;
+     if(key==='ballast')controls.position.disabled=!profile.setup.ballast||!!locked?.('position');
      draw();
     }
    };

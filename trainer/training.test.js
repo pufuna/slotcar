@@ -1113,13 +1113,15 @@ test('All rear rims have a continuous sloping web recessed inside the tyre',()=>
    const car=buildModel(id),rear=car.getObjectByName('rear-wheels');
    const rim=rear.getObjectByName('rims');
    rim.updateMatrixWorld();
-   const face=id==='f132'?33:39.7;
+   const kit=rear.userData.kit,unit=1000*car.scale.y;
+   const face=kit.edge/(car.scale.z*1000),hub=kit.axle/2+.98;
+   const inner=(hub+.3)/unit,outer=(kit.rim.diameter/2-.98)/unit;
    for(const sign of [-1,1]){
     for(let i=0;i<16;i++){
      const a=(i+.125)*Math.PI/8; // Sample between lathe seams.
      const depth=r=>new Raycaster(new Vector3(r*Math.cos(a),r*Math.sin(a),sign*face),new Vector3(0,0,-sign))
       .intersectObject(rim)[0]?.distance;
-     assert.ok(depth(3.9)>2.7&&depth(2.4)>depth(3.9),id+' conical inner surface');
+     assert.ok(depth(outer)>2.7&&depth(inner)>depth(outer),id+' conical inner surface');
     }
    }
   }
@@ -1446,7 +1448,7 @@ test('Fresh, run-in, cooled and cleaned compound remain local and respect the fo
  assert.equal(grip(),1);assert.equal(surface.heat(0),0);
 });
 
-test('One hour on black tyres consumes 0.8 mm of clearance and 1.6 mm of diameter, only while driving',()=>{
+test('One reference hour consumes 0.8 mm of clearance and 1.6 mm of diameter. Gentle laps wear more slowly',()=>{
  const s=new Session(4,raceProfile('prod32'),circuit('umelets'));
  const fresh=s.tyres.diameter;
  for(let j=0;j<600;j++)s.tick(0);
@@ -1454,13 +1456,14 @@ test('One hour on black tyres consumes 0.8 mm of clearance and 1.6 mm of diamete
  for(let j=1;j<=3600/dt;j++){
   s.tick(.22);
   if(j%(900/dt)===0){
-   const loss=j*dt/3600*.8;
    assert.equal(s.tyres.seconds,j*dt);
-   assert.ok(Math.abs(s.tyres.clearance-(.8-loss))<1e-8);
-   assert.ok(Math.abs(s.tyres.diameter-(fresh-2*loss))<1e-8);
+   assert.ok(s.tyres.loss>0&&s.tyres.loss<.8*j*dt/3600);
+   assert.ok(Math.abs(s.tyres.diameter-(fresh-2*s.tyres.loss))<1e-8);
   }
  }
  assert.equal(s.offs,0);assert.ok(s.laps.length>200);
+ assert.ok(s.tyres.clearance<.12&&s.tyres.clearance>0);
+ for(let i=0;i<600/dt&&s.tyres.clearance>0;i++)s.tick(.22);
  assert.equal(s.tyres.clearance,0);
  s.tick(.22);assert.equal(s.tyres.clearance,0);
  assert.ok(s.tyres.seconds>3600);assert.equal(s.tyres.diameter,fresh-1.6);
@@ -1469,7 +1472,7 @@ test('One hour on black tyres consumes 0.8 mm of clearance and 1.6 mm of diamete
  assert.deepEqual([s.clock,s.laps.length,s.s,s.contact.lane.revision,s.driveTravel],old);
  assert.equal(s.tyres.clearance,.8);
  assert.equal(s.tyres.diameter,fresh);assert.equal(s.tyres.ratio,1);
- while(!s.out&&s.clock<3615)s.tick(1);
+ const end=s.clock+15;while(!s.out&&s.clock<end)s.tick(1);
  assert.ok(s.out);
  const before=s.tyres.seconds;
  while(s.out)s.tick(1);
@@ -1720,7 +1723,7 @@ test('Room lookup normalises Cyrillic nicknames, spaces and case without publish
  const id=await roomAddress(' Вираж  21 ');
  assert.equal(id,await roomAddress('вИРАЖ 21'));
  assert.notEqual(id,await roomAddress('вираж 22'));
- assert.match(id,/^slotcar-27-[a-f0-9]{32}$/);
+ assert.match(id,/^slotcar-28-[a-f0-9]{32}$/);
  await assert.rejects(roomAddress('  '));
 });
 
@@ -1740,7 +1743,7 @@ test('Room requests require individual approval and expire safely on close',asyn
  t.after(()=>room.close());
  await ready;
  function knock(name){
-  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-27',serialization:'raw',
+  const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-28',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
   ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
@@ -1879,13 +1882,15 @@ test('Transformed guide clears the slot through tight hairpins, overpasses and b
  }finally{delete globalThis.document}
 });
 
-function obstacle(course,car,speed,level=0){
+import {footprint} from './drive.js';
+function obstacle(course,car,speed,level=0,edge=false){
  const a=new Session(3,car,course),b=new Session(4,car,course);
  a.s=b.s=0;a.v=speed;
  b.deslot();b.tick(0);
  const frame=guided(a.track.pose(0),0,car,0,a.track,0);
  const d=.105*car.scale;
- Object.assign(b.loose,{x:frame.x+d*Math.cos(frame.yaw),z:frame.z+d*Math.sin(frame.yaw),
+ const offset=edge?footprint[car.id][0]+footprint[car.id][1]*.32:0;
+ Object.assign(b.loose,{x:frame.x+d*Math.cos(frame.yaw)-offset*Math.sin(frame.yaw),z:frame.z+d*Math.sin(frame.yaw)+offset*Math.cos(frame.yaw),
   yaw:frame.yaw+Math.PI/2,y:frame.y+level});
  return [a,b];
 }
@@ -1896,7 +1901,7 @@ test('Broadside strikes, soft bumps, pickup and separate bridge levels across 25
    const pair=obstacle(course,car,speed),[a,b]=pair,contacts=new Contacts();
    contacts.resolve(pair);contacts.resolve(pair);
    assert.equal(a.impacts,1);assert.equal(b.impacts,1);
-   assert.equal(a.offs,speed===2?0:1);
+   assert.equal(a.offs,1); // The obstacle is centred directly across the slot.
    assert.ok(a.v<speed&&b.out&&!b.loose.rest&&Math.hypot(b.loose.vx,b.loose.vz)>0);
    for(let j=0;j<dt**-1*2;j++){
     a.tick(0);b.tick(0);contacts.resolve(pair);
@@ -1981,8 +1986,10 @@ test('Bots can deslot alone, recover and finish. Identical trigger replay produc
  const totals=[];
  for(let level=0;level<3;level++){
   let offs=0,clean=0;
-  for(const [v,venue] of venues.entries())for(const [id,car] of classes.entries()){
-   const course=circuit(venue.id),lane=(v+id*3)%8;
+  // An expert can legitimately stay in the slot for 200 laps. Repeat the
+  // same test on three different lanes with independent controller traces.
+  for(let offset=0;offset<3;offset++)for(const [v,venue] of venues.entries())for(const [id,car] of classes.entries()){
+   const course=circuit(venue.id),lane=(v+id*3+offset)%8;
    const bot=new Session(lane,car,course),replay=new Session(lane,car,course);
    const drive=autoDriver(bot,level,botRandom(2591+100433*lane+331*v+71*id));
    for(let tick=0;tick<150/dt&&bot.laps.length<8;tick++){
@@ -1997,10 +2004,10 @@ test('Bots can deslot alone, recover and finish. Identical trigger replay produc
    assert.deepEqual(replay.laps,bot.laps);
    offs+=bot.offs;clean+=bot.laps.filter(l=>!l.offs).length;
   }
-  assert.ok(offs>0&&clean>150);
+  assert.ok(offs>0&&clean>450,'level '+level+' clean '+clean+' offs '+offs);
   totals.push(offs);
  }
- console.log('Unassisted bot deslots per 200 laps from novice to expert',totals);
+ console.log('Unassisted bot deslots per 600 laps from novice to expert',totals);
  assert.ok(totals[0]>totals[1]&&totals[1]>totals[2]);
 });
 
@@ -2426,7 +2433,7 @@ test('Eight different builds simulate identical wear, heat, motion and damage on
 });
 test('A heavier chassis loses less speed than a lighter one in an otherwise identical bump',()=>{
  const compare=grams=>{
-  const [a,b]=obstacle(circuit(),tunedProfile('es24'),2);
+  const [a,b]=obstacle(circuit(),tunedProfile('es24'),2,0,true);
   a.car=tunedProfile('es24',null,{ballast:grams});
   new Contacts().resolve([a,b]);
   return [a.v,Math.hypot(b.loose.vx,b.loose.vz)];
@@ -3093,7 +3100,7 @@ test('ESC brake is independent of launch, throttle brake and motor selection, in
   assert.deepEqual(run(500),c);
  }
 });
-test('Protocol 27 preserves the chosen frame, motor and settings across every class',()=>{
+test('Protocol 28 preserves the chosen frame, motor and settings across every class',()=>{
  for(const {id} of classes){
   const opts={model:id,format:'club',limit:'any'};
   for(const [frame] of frameList(id)){
@@ -3317,4 +3324,170 @@ test('Quick race CSV counts every lap, protects nicknames and keeps the unfinish
  assert.ok(lines[7].includes('"\'-Пилот";"1"')&&lines[7].includes('"7,130";"1"'));
  assert.ok(lines[8].includes('"3";"";"1";"Не завершён";"16,780";"2";"0";"3,000"'));
  assert.ok(lines[1].includes('Mack Genesis')&&lines[1].includes('Спортсмен'));
+});
+function penetration(a,b){
+ const pos=s=>s.loose??guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload);
+ const p=pos(a),q=pos(b);
+ if(Math.abs(p.y-q.y)>.03||[a,b].some(s=>s.loose?.rest&&s.out<s.loose.rest.duration))return 0;
+ const r=(body,angle)=>l*Math.abs(Math.cos(body.yaw-angle))+w*Math.abs(Math.sin(body.yaw-angle));
+ const [l,w]=footprint[a.car.id];
+ return Math.min(...[p.yaw,q.yaw,p.yaw+Math.PI/2,q.yaw+Math.PI/2].map(angle=>
+  r(p,angle)+r(q,angle)-Math.abs((q.x-p.x)*Math.cos(angle)+(q.z-p.z)*Math.sin(angle))));
+}
+test('A runner clears a light clipping hit, but a direct blockage or a heavy hit takes the guide out, in either array order',()=>{
+ let count=0;
+ for(const {id} of venues)for(const car of classes)for(const reverse of [false,true]){
+  const course=circuit(id);
+  for(const [speed,edge,stop] of [[2,true,false],[2,false,true],[13,true,true],[18,false,true]]){
+   const [a,b]=obstacle(course,car,speed,0,edge);
+   const contacts=new Contacts(),pair=reverse?[b,a]:[a,b];
+   const before=[b.loose.x,b.loose.z];
+   contacts.resolve(pair);
+   const tag=[id,car.id,speed,edge,reverse].join('/');
+   assert.equal(a.impacts,1,tag);assert.equal(b.impacts,1,tag);
+   assert.equal(!!a.loose,stop,tag);
+   assert.ok(Math.hypot(b.loose.x-before[0],b.loose.z-before[1])>.001,tag);
+   for(let j=0;j<90;j++){
+    a.tick(.18);b.tick(0);contacts.resolve(pair);
+    assert.ok(penetration(a,b)<.00025,tag+' step '+j);
+   }
+   if(!stop)assert.ok(a.s>.25&&a.offs===0,tag);
+   else assert.equal(a.s,0,tag);
+   count++;
+  }
+ }
+ assert.equal(count,200);
+});
+
+test('Two fast loose cars cannot swap sides between ticks. A third car receives the impulse',()=>{
+ const course=circuit('ufa'),profile=tunedProfile('prod32');
+ const [a,b,c]=[2,3,4].map(i=>new Session(i,profile,course));
+ const {x,y,z,yaw}=guided(a.track.pose(0),0,profile,0,a.track,0);
+ const move=(s,offset,v)=>{
+  const t=yaw+Math.PI/2;
+  s.deslot();
+  Object.assign(s.loose,{x:x+Math.cos(t)*offset,z:z+Math.sin(t)*offset,y,yaw,
+   vx:v*Math.cos(t),vz:v*Math.sin(t),omega:0});
+  s.tick(0);
+ };
+ move(a,-.035,19);move(b,.035,-19);
+ const normal=s=>(s.loose.z-z)*Math.cos(yaw)-(s.loose.x-x)*Math.sin(yaw);
+ assert.ok(normal(a)>normal(b)); // paths crossed in the same 1/240 s
+ const solver=new Contacts();
+ solver.resolve([a,b]);
+ assert.equal(a.impacts,1);assert.equal(b.impacts,1);
+ assert.ok(normal(a)<normal(b)&&penetration(a,b)<.0001);
+ move(a,-.14,12);move(b,-.04,0);move(c,.025,0);
+ const pack=new Contacts();
+ for(let i=0;i<20;i++){
+  pack.resolve([a,b,c]);
+  for(const s of [a,b,c])s.tick(0);
+ }
+ assert.ok(c.impacts>0&&normal(c)>.025);
+ assert.ok(normal(a)<normal(b)&&normal(b)<normal(c));
+});
+
+import {rivalSound} from './motor.js';
+test('Each opponent uses its own live trigger, gearing and axle speed relative to the player',()=>{
+ const player=new Session(0),car=new Session(4,tunedProfile('es24',null,{unit:'p12',drive:'bldc',esc:'soft'}));
+ car.tick(1);
+ assert.ok(car.throttle>0&&car.throttle<1);
+ const first=rivalSound(car,player);
+ assert.equal(first.load,.22+.78*car.throttle);
+ car.v=car.wheelSpeed=9;
+ const atSpeed=rivalSound(car,player);
+ assert.ok(atSpeed.base>first.base);
+ assert.notEqual(atSpeed.pan,rivalSound(car,car).pan);
+ car.tick(0);
+ assert.equal(rivalSound(car,player).load,.22);
+ car.deslot();assert.ok(rivalSound(car,player).slip>=.6);
+});
+
+import {rims,cuts,outerRadius} from './wheel-kit.js';
+import {TyreSet,exposure} from './wear.js';
+test('Matched cuts, rim masses, setup keys and online catalogue for all five classes',()=>{
+ for(const {id} of classes){
+  const base=tunedProfile(id),keys=new Set();
+  for(const rim of rims[id])for(const clearance of cuts){
+   const car=tunedProfile(id,null,{rim:rim.code,clearance,treatment:'sticky'});
+   const packet=packCar(car,liveryFor(id).id),opts={format:'club',limit:'any',model:id};
+   assert.deepEqual(readCar(opts,packet).profile,car);
+   assert.equal(car.kit.issues.length,Number(clearance<.8));
+   assert.ok(!keys.has(car.setupKey));keys.add(car.setupKey);
+   assert.ok(car.wheels.edge*2<=(id==='f132'?68:id.endsWith('32')?64:83));
+   assert.ok(car.wheels.wall>clearance&&car.wheels.rim.width<=(id.endsWith('32')?16:20.7));
+   assert.ok(Math.abs(car.rollout*car.ratio-2*Math.PI*outerRadius(id,clearance))<1e-8);
+   const s=new Session(3,car);
+   assert.equal(s.contact.width*1000,rim.width);
+   assert.equal(s.tyres.diameter,2*car.wheels.radius);
+   if(clearance!==.8)assert.equal(car.rollout<base.rollout,clearance<.8);
+  }
+  const bad=packCar(base,liveryFor(id).id);
+  bad[bad.length-1]=999;
+  assert.throws(()=>readCar({model:id,format:'club',limit:'any'},bad));
+ }
+});
+test('Ageing by distance, slip and compound consumes 0.8 mm per reference hour, increasing as radius falls',()=>{
+ for(const {id} of classes){
+  const t=new TyreSet(id),dry=new TyreSet(id,{treatment:'dry'}),sticky=new TyreSet(id,{treatment:'sticky'});
+  assert.ok(dry.grip<t.grip&&t.grip<sticky.grip&&sticky.drag>t.drag);
+  assert.ok(Math.abs(t.reserve-3600)<1e-6);
+  t.advance(1800);
+  assert.ok(t.loss<.4&&t.loss>.37);
+  t.advance(1800);assert.equal(t.clearance,0);assert.equal(t.reserve,0);
+  dry.advance(600,exposure(600,4800));
+  sticky.advance(600,exposure(600,4800,.6,.4));
+  assert.ok(sticky.loss>dry.loss);
+  sticky.replace();assert.equal(sticky.exposure,0);assert.equal(sticky.clearance,.8);
+  const a=new TyreSet(id,{clearance:.55}),b=new TyreSet(id,{clearance:1.15});
+  a.advance(800);b.advance(800);assert.ok(a.loss>b.loss);
+ }
+});
+test('Mounted rear assemblies keep the catalogue dimensions and floor contact after truing and wear',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes)for(const rim of rims[id]){
+   const clearance=rim.offset?.5:1.25,profile=tunedProfile(id,null,{rim:rim.code,clearance});
+   const car=buildModel(id,'mint',false,'black',false,profile.setup);
+   const wheels=car.getObjectByName('rear-wheels');
+   const height=()=>new Box3().setFromObject(wheels.getObjectByName('rims'),true).getSize(new Vector3()).y;
+   car.updateMatrixWorld(true);
+   const metal=height();
+   for(const mm of [0,.38,clearance,0]){
+    car.setWear(mm);car.updateMatrixWorld(true);
+    const box=new Box3().setFromObject(wheels.getObjectByName('tyres'),true);
+    assert.ok(Math.abs(box.min.y)<.00001);
+    assert.ok(Math.abs(1000*box.max.y-2*(profile.wheels.radius-mm))<.01);
+    assert.ok(Math.abs(height()-metal)<.00001);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('9,000 approaches to a stranded car across all lanes, five venues and five classes',()=>{
+ const courseList=venues.map(v=>circuit(v.id));
+ let count=0;
+ for(const course of courseList)for(const car of classes)for(let lane=0;lane<8;lane++){
+  for(const angle of [0,.45,Math.PI/2])for(const offset of [0,.36,.83])for(const speed of [1,3,7,13,22]){
+   const a=new Session(lane,car,course),b=new Session(lane===7?6:lane+1,car,course);
+   a.s=b.s=0;a.v=speed;b.deslot();b.tick(0);
+   const p=guided(a.track.pose(0),0,car,0,a.track,0),[l,w]=footprint[car.id];
+   const d=.22*car.scale,c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+   const reach=l*Math.abs(Math.sin(angle))+w*Math.abs(Math.cos(angle));
+   const z=offset?(reach+offset*w)*(lane<=3?1:-1)*a.track.direction:0;
+   Object.assign(b.loose,{x:p.x+d*c-z*s,z:p.z+d*s+z*c,yaw:p.yaw-angle,y:p.y});
+   const queue=new Contacts(),pair=[a,b];
+   const tag=[course.id,car.id,lane,angle,offset,speed].join('/');
+   for(let i=0;i<90;i++){
+    a.tick(.22);b.tick(0);queue.resolve(pair);
+    assert.ok(penetration(a,b)<.00025,tag);
+   }
+   assert.ok(a.impacts>0,tag);
+   if(!offset)assert.equal(a.offs,1,tag);
+   else if(speed<=3)assert.ok(a.s>.24&&a.offs===0,tag);
+   count++;
+  }
+ }
+ assert.equal(count,9000);
 });

@@ -1,0 +1,76 @@
+import {drives} from './drive.js';
+
+// Slot Racing Shop. Width and seat diameter in mm, mass per PAIR in g.
+// Only 'measured' entries have a published mass. Other weights, cone depths,
+// dynamic characteristics and the sponge density are club estimates.
+const rim=(code,name,diameter,width,grams,material,measured=false,offset=false)=>
+ ({code,name,diameter,width,grams,material,measured,offset});
+const small=[
+ rim('bsv105','BSV',10.5,16,2.01,'plastic',true),
+ rim('sk105','S&K',10.5,16,1.6,'plastic',true),
+ rim('bsv95','BSV',9.5,16,1.55,'plastic'),
+ rim('dural11','BSV',11,16,2.6,'dural',false,true),
+ rim('t203','JK T203N',12,15.3,2.15,'plastic',false,true)
+];
+export const rims={
+ prod32:[rim('t205','JK T205N',10.5,15.3,1.91,'plastic',false,true),...small],f132:small,
+ prod24:[
+  rim('bsv105','BSV',10.5,20,2.37,'plastic',true),
+  rim('jk95','JK R3T',9.5,20,1.85,'carbon'),
+  rim('bsv102','BSV',10.2,20,2.05,'plastic'),
+  rim('jk11','JK R3I',11,20,2.5,'plastic')
+ ],
+ es32:[
+  rim('bsv105','BSV',10.5,16,1.81,'plastic'),
+  rim('bsv95','BSV',9.5,16,1.34,'plastic'),
+  rim('b52','B52',10.2,16,.97,'magnesium',true),
+  rim('offset','BSV',10.2,16,1.43,'plastic',false,true),
+  rim('bsv11','BSV',11,16,1.98,'plastic')
+ ],
+ es24:[
+  rim('sk105','S&K',10.5,20.2,1.7,'plastic',true),
+  rim('bsv95','BSV',9.5,20,1.61,'plastic'),
+  rim('b52','B52',10.2,20,1.38,'magnesium',true),
+  rim('sk11','S&K',11,20,1.86,'plastic',true)
+ ]
+};
+export const materials={plastic:'пластик',carbon:'углеволокно',magnesium:'магний',dural:'дюралюминий'};
+export const freshClearance=.8;
+export function factoryRadius(id){
+ const d=drives[id];
+ return d.radius*d.scale*1000;
+}
+export function outerRadius(id,clearance=freshClearance){
+ return factoryRadius(id)+(clearance-freshClearance);
+}
+// The axle mounts stay put. True both tyres to set the rear ride height.
+// The default stays first for saved cars. The workshop displays sorted values.
+export const cuts=[freshClearance,...Array.from({length:21},(_,i)=>(8+i)/20).filter(v=>v!==freshClearance)];
+export const treatments=['normal','dry','sticky'];
+export function wheelChoices(id){
+ const names=rims[id].map(r=>r.name+'  Ø '+String(r.diameter).replace('.',',')+(r.offset?' · сдвиг':''));
+ return {
+  rim:['Диск задней оси',rims[id].map(r=>r.code),names],
+  clearance:['Диаметр после проточки, мм',cuts,cuts.map(c=>(2*outerRadius(id,c)).toFixed(2).replace('.',',')+(c===freshClearance?' · штатный':''))],
+  compound:['Жёсткость шин',['stock','soft','hard'],['Средняя','Мягкая','Жёсткая']],
+  treatment:['Пропитка',treatments,['Обычная','Без пропитки','Цепкая']]
+ };
+}
+const inner={prod24:19.90,es24:19.90,es32:15.33,prod32:14.94,f132:17.0};
+function pair(r,R){
+ const hub=r.diameter/2;
+ // Two annular foam cylinders. The majority of rim mass sits in the barrel.
+ const foam=2*Math.PI*(R*R-hub*hub)*r.width*.00021;
+ const inertia=r.grams*.72*hub*hub+foam*(R*R+hub*hub)/2;
+ return {mass:r.grams+foam,equivalent:inertia/(R*R)};
+}
+export function wheelKit(id,setup){
+ const family=rims[id],rim=family.find(r=>r.code===setup?.rim)??family[0];
+ const R=outerRadius(id,setup?.clearance),ref=factoryRadius(id);
+ const stock=pair(family[0],ref),fresh=pair(rim,R);
+ const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
+ return {rim,wall,radius:R,axle:id.startsWith('es')?2:2.36,
+  edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
+  grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,
+  ratio:ref/R,grip:1+.018*compression+.17*(rim.width/family[0].width-1)};
+}

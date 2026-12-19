@@ -162,7 +162,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup){
  slab(red,83.8,1.43,0,.26,.61,80.8);
  slab(liner,83.68,1.12,0,.42,.125,80.8);
  }
- fitWheels(car,id,tyres);
+ fitWheels(car,id,tyres,setup);
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
   mould(geo,id,scheme.shape);

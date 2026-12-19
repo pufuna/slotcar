@@ -1,3 +1,4 @@
+import {rims} from './wheel-kit.js';
 import {frameList,frameDrive,bldc} from './equipment.js';
 import {tunedProfile} from './setup.js';
 import {Session,dt} from './simulation.js';
@@ -52,7 +53,8 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  const frames=frameList(id).filter(([frame])=>!same||!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive);
  const frame=frames[index%frames.length][0];
  const drive=frameDrive(id,frame)??(!russian&&index%4===3?'bldc':'dc');
- const spec={frame,drive,
+ const spec={frame,drive,rim:rims[id][index%rims[id].length].code,
+  treatment:['normal','dry','sticky'][index%3],
   pinion:d.pinion+[0,1,0,-1,0,1,0][index%7],spur:d.spur+[1,2,-1,-2,0,1,-2][index%7],
   flex:['soft','stock','hard'][index%3],ballast:[2,0,0,2,4][index%5],
   compound:['stock','soft','stock','hard'][index%4],position:index%2?'rear':'front'};
@@ -95,5 +97,5 @@ export function equipmentLine(car,compact=false){
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,k.brushless?k.name:k.armature?.name??(s.arm==='ps'?'PS-4016':k.name),
-  s.pinion+' / '+s.spur,car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
+  s.pinion+' / '+s.spur,car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

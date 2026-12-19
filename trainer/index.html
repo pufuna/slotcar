@@ -233,10 +233,21 @@
 <section id="tunePanel" hidden>
  <small class="eyebrow">НАСТРОЙКИ МОДЕЛИ</small>
  <h2 id="tuneTitle">Рабочее место</h2>
- <div id="kitTabs"><button id="kitGear">Шасси и мотор</button><button id="kitRide">Ходовая</button><button id="kitTest">Стенд</button></div>
+ <div id="kitTabs"><button id="kitGear">Шасси и мотор</button><button id="kitRide">Ходовая</button><button id="kitWheels">Колёса</button><button id="kitTest">Стенд</button></div>
  <div id="tuneStats"></div>
  <div id="tuneFields" class="pairFields"></div>
  <div id="kitDescription"></div>
+ <section id="wheelLathe" hidden aria-label="Проточка задних шин">
+  <div id="wheelSpec"></div>
+  <div class="wheelView">
+   <canvas id="wheelDrawing" width="360" height="264" role="img" aria-label="Колесо в разрезе, линия клиренса и дорожка"></canvas>
+   <div><label for="wheelTime">Прогноз износа <output id="wheelTimeValue"></output></label>
+    <input id="wheelTime" type="range" min="0" max="90" value="0" step="1">
+    <div id="wheelForecast"></div>
+   </div>
+  </div>
+  <div id="wheelLimit"></div>
+ </section>
  <div id="kitBench" hidden>
   <div id="kitHeat" role="group" aria-label="Прогрев мотора">
    <button id="kitCold">Холодный мотор</button><button id="kitHot">После минуты нагрузки</button>
@@ -355,6 +366,7 @@
 <section id="sound" hidden><h2>Звук</h2><label>Громкость <input id="volume" type="range" min="0" max="100" value="65"><output id="vol">65%</output></label>
 
 <label>Мотор и шестерни<input type="range" id="motorGain"><output></output></label>
+<label>Модели соперников<input type="range" id="rivalGain"><output></output></label>
 <label>Шины и направляющая<input type="range" id="roadGain"><output></output></label>
 <label>Сходы и стыки<input type="range" id="impacts"><output></output></label>
 <label>Отражения звука в зале<input type="range" id="reverb"><output></output></label>
