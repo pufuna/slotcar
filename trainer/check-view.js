@@ -2,7 +2,8 @@ import * as T from 'three';
 import {checkSheet} from './check-sheet.js';
 import {displayCar,releaseDisplay} from './pit-scene.js';
 import {photograph,visibleBounds} from './podium-view.js';
-import {laneNumber,laneColor} from './track.js';
+import {tunedProfile} from './setup.js';
+import {laneNumber,laneColor,laneIndex,venues} from './track.js';
 import {equipmentLine} from './opponents.js';
 
 const $=id=>document.getElementById(id);
@@ -40,7 +41,9 @@ function take(renderer,world,model,bottom,card){
 export function checkView(renderer,pits){
  const dialog=$('scrutineering'),pick=$('tcPick');
  const table=$('tcSheet'),toggle=$('tcToggle'),photos=dialog.querySelector('.tcFrames');
+ let onView;
  function readings(show){
+  onView?.(show);
   table.hidden=!show;photos.hidden=show;
   toggle.textContent=show?'Маркировка':'Замеры';
   toggle.setAttribute('aria-expanded',String(show));
@@ -48,8 +51,10 @@ export function checkView(renderer,pits){
  }
  toggle.onclick=()=>readings(table.hidden);
  $('tcClose').onclick=()=>dialog.close();
- dialog.onclose=()=>{if(!dialog.open)pick.onchange=null};
- return (heat,profile,paint,number)=>{
+ dialog.onclose=()=>{if(!dialog.open)pick.onchange=onView=null};
+ function admission(heat,profile,paint,number){
+  $('tcAudit').hidden=true;
+  onView=null;
   const entries=heat?heat.sessions.filter(Boolean).sort((a,b)=>a.entry-b.entry):
    [{entry:number,car:profile,raceColour:paint}];
   pick.replaceChildren(...entries.map(s=>new Option('№ '+s.entry+(heat?' · '+heat.series.pilots[s.pilotId].name:''),s.entry)));
@@ -71,7 +76,43 @@ export function checkView(renderer,pits){
    modelPhoto(renderer,pits,car,s.raceColour??paint,mark);
   };
   readings(false);pick.onchange=draw;draw();dialog.showModal();
- };
+ }
+ function verifyFinish({course,records,children}){
+  const mm=x=>x.toFixed(3).replace('.',',')+' мм';
+  const venue=venues.find(v=>v.id===course);
+  const options=records.map(r=>new Option((r.dsq?'ДСК · ':'')+'№ '+r.entry+' · '+r.name,r.entry));
+  pick.replaceChildren(...options);
+  pick.hidden=false;
+  pick.selectedIndex=Math.max(0,records.findIndex(r=>!r.id));
+  $('tcLevel').textContent=(venue?.city??'Кубок')+' · Финиш · § 2.3.13';
+  $('tcTitle').textContent='Итоговый Техком · '+records.length;
+  $('tcAudit').hidden=false;
+  let photo;
+  // The stored readings are authoritative. Rebuild the illustration
+  // only on demand, using the paint and parts from this particular race.
+  onView=show=>{
+   const r=records[pick.selectedIndex];
+   if(show||photo===r)return;
+   photo=r;
+   const car=tunedProfile('prod32',r.tyres,r.setup,r.shell);
+   modelPhoto(renderer,pits,car,r.paint,{entry:r.entry,number:r.lane,color:laneColor(laneIndex(r.lane,course),course)});
+  };
+  const draw=()=>{
+   const r=records[pick.selectedIndex];
+   checkSheet($('tcRows'),r);
+   $('tcState').textContent=r.dsq?'Дисквалификация · § 3.1.5':'Техком пройден';
+   $('tcState').classList.toggle('failed',r.dsq);
+   $('tcSpec').textContent='Production-32 · Вызваны первые '+Math.min(records.length,8)+' из общего зачёта'+
+    (children?' и '+Math.min(children,8)+' из детского. Совпадения учтены один раз.':'.');
+   $('tcPlaces').textContent='До проверки · общий '+r.overall+(r.child?' / детский '+r.child:'');
+   $('tcWear').textContent='Клиренс '+mm(r.clearance)+' · Ø колёс '+mm(r.diameter);
+   $('tcNote').textContent=r.dsq?r.checks.filter(c=>c.issue).map(c=>c.issue).join(' '):
+    'Клиренс и диаметр колёс показаны для справки. Износ шин за гонку допускается.';
+   readings(!table.hidden);
+  };
+  table.hidden=false;pick.onchange=draw;draw();dialog.showModal();
+ }
+ return {admission,verifyFinish};
 }
 
 export function modelPhoto(renderer,pits,car,paint,mark,card){

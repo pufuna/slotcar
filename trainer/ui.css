@@ -1414,3 +1414,14 @@ body:not(.driving) :is(#caution,#telemetry){display:none}
  #tourPanel:has(#tourStandings:not([hidden]))>.buttons{padding-block:6px 0}
  #tourPanel #tourStandings :is(td,th){padding:4px}
 }
+
+#tourPanel #childToggle{width:100%;height:34px;margin:0 0 10px;justify-content:space-between}
+#tourPanel #childRoster p{font-size:13px;margin:0 0 8px}
+#childNumbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(55px,1fr));gap:5px;margin:0 0 14px}
+#tourPanel #childNumbers button{padding:0 4px;height:33px;font-size:13px}
+#childNumbers .own{border:2px solid var(--primary)}
+#childNumbers [aria-pressed=true]{color:white;background:var(--red)}
+#tcAudit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin:10px 0 0;padding:10px 12px;border-radius:7px;background:var(--tile);font-variant-numeric:tabular-nums;font-size:14px}
+#scrutineering:has(#tcAudit:not([hidden])) #tcSheet :is(th,td){padding-block:clamp(4px,.8vh,9px)}
+#tourRows .disqualified td:first-child{color:var(--red);font-weight:800}
+#seasonBody button[id^=seasonCheck]{height:28px;padding:0 8px;margin-left:8px;font-size:12px}

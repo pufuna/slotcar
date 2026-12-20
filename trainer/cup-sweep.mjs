@@ -1,7 +1,7 @@
 // Exercise full 60-second heats with real throttle commands, impacts, wear
 // and a checkpoint round trip after every lane. No historical driver data.
 import assert from 'node:assert/strict';
-import {createSeries,freeLanes,pickLane,TimedHeat,freshLanes,protocol} from './competition.js';
+import {createSeries,finalRows,freeLanes,pickLane,TimedHeat,freshLanes,protocol} from './competition.js';
 import {saveCup,loadCup} from './tour-ui.js';
 import {classification} from './career.js';
 import {template,design} from './layout.js';
@@ -16,7 +16,9 @@ const wings=[
  ['ufa','g7',8],['umelets','g7',10],['kuznetsk','g7',17],
  ['anaconda','g7',9,'direct'],['orsk','g7',40]
 ];
-for(const [track,model,count,cut] of process.argv.includes('--g7')?wings:[
+const mixed=process.argv.includes('--prod32');
+const production=['ufa','umelets','anaconda','kuznetsk','orsk'].map((id,i)=>[id,'prod32',[2,8,17,24,40][i]]);
+for(const [track,model,count,cut] of mixed?production:process.argv.includes('--g7')?wings:[
  ['ufa','prod24',29],['umelets','prod32',25],['anaconda','f132',24,'short'],
  ['kuznetsk','es32',27],['orsk','es24',40],[4,'prod32',39],[5,'f132',33],
  [6,'prod24',35],[7,'es32',37,'direct']
@@ -29,6 +31,7 @@ for(const [track,model,count,cut] of process.argv.includes('--g7')?wings:[
  const rng=()=>((seed=seed*16807%2147483647)/2147483647);
  const cfg={course:venue.id,model,entry:count,lane:1,name:'Тест',count,level:1,russian:true,marshal:true,cut,duration:60,
   opponents:fieldEntries(car,count,1,'field',true,course,n-1),setup:car.setup};
+ if(mixed)cfg.juniors=Array.from({length:Math.ceil(count/2)},(_,i)=>2*i+1);
  let cup=createSeries(cfg,rng),roads=[freshLanes()],runs=0,bytes=0,stops=0;
  const storage={setItem(key,text){this.text=text},getItem(){return this.text}};
  while(!cup.done){
@@ -64,6 +67,19 @@ for(const [track,model,count,cut] of process.argv.includes('--g7')?wings:[
   for(let i=attempts;i<p.history.length;i+=n)assert.equal(new Set(p.history.slice(i,i+n).map(h=>h.lane)).size,n);
   total+=p.history.flatMap(h=>h.times).length;
  }
+ if(model==='prod32'){
+  const order=finalRows(cup);
+  const children=order.filter(r=>cfg.juniors?.includes(r.id===0?count:r.id===count-1?1:r.id+1));
+  const ids=new Set([...order.slice(0,8),...children.slice(0,8)].map(r=>r.id));
+  const {records}=cup.inspection;
+  assert.equal(cup.inspection.children,children.length);
+  assert.deepEqual(records.map(r=>r.id),[...ids]);
+  for(const r of records){
+   assert.ok(!r.dsq&&r.clearance>=0&&r.diameter>0);
+   assert.equal(r.overall,order.findIndex(d=>d.id===r.id)+1);
+   assert.equal(r.child,(children.findIndex(d=>d.id===r.id)+1)||null);
+  }
+ }else assert.equal(cup.inspection,undefined);
  const table=protocol(cup);
  assert.ok(!/NaN|undefined|Infinity/.test(table));
  assert.equal(new Set(classification(cup)).size,count);

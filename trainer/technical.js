@@ -14,7 +14,7 @@ const clause={g7:'4.11.2',junior24:'4.9.2',junior32:'4.8.2',prod32:'4.3.2',prod2
 const lengths={junior24:120,junior32:105,prod24:120,f132:110,es32:105,es24:125};
 const number=n=>Number(n.toFixed(2)).toString().replace('.',',');
 const mm=n=>number(n)+' мм';
-export function technicalChecks(id,s,kit,wheels,wind){
+export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
  const rows=[],rule=clause[id],junior=id==='junior32';
  const mods=junior?'4.8.4':id==='prod24'?'4.4.5':'4.3.5';
  const motorRule=junior?'4.8.5':'4.3.6',motorMods=junior?'4.8.6':'4.3.7';
@@ -27,8 +27,11 @@ export function technicalChecks(id,s,kit,wheels,wind){
   const {cover,drive}=kit.axial;
   check('Посадка опор вала',number(cover.od)+' / '+mm(drive.od),'≤ 6 мм',hawkClass(id)?motorMods:'4.4.6.1',Math.max(cover.od,drive.od)<=6);
  }
- min('Клиренс перед серией',s.clearance,.8,'4.2.12');
- max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
+ // §3.1.5. Do not judge mutable dimensions on a worn or damaged car.
+ if(!afterRace){
+  min('Клиренс перед серией',s.clearance,.8,'4.2.12');
+  max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
+ }
  if(id==='junior24'){
   const glass=kit.laminate,can=kit.can;
   const frame='4.9.4',engine='4.9.5',body='4.9.3';
@@ -58,8 +61,9 @@ export function technicalChecks(id,s,kit,wheels,wind){
   max('На 93,5 мм впереди оси',wind.interceptor,50.8);
   max('Передний спойлер',wind.spoiler,13);
   min('Передние колёса',wind.frontDisc,12.7);
- }else if(id==='prod32')max('Высота по крылу',wind.rear,35);
- else max('Высота заднего антикрыла',wind.rear,wings[id].max,id==='junior24'?'4.9.3':rule);
+ }else if(id==='prod32'){
+  if(!afterRace)max('Высота по крылу',wind.rear,35);
+ }else max('Высота заднего антикрыла',wind.rear,wings[id].max,id==='junior24'?'4.9.3':rule);
  if(id==='prod24'){
   min('Крыша кабины',wind.roof,31);
   check('Крыша над антикрылом',mm(wind.roof-wind.rear),'> 0 мм',rule,wind.roof>wind.rear,'Опустите заднее антикрыло или уменьшите клиренс. Крыша должна быть выше антикрыла');
@@ -80,7 +84,7 @@ export function technicalChecks(id,s,kit,wheels,wind){
  if(lengths[id])max('От флага до оси',(guideArm(id)+setback[id])*1000,lengths[id]);
  if(junior||id.startsWith('es'))min('Диаметр заднего колеса',wheels.radius*2,15);
  if(productionFrameClass(id)){
-  if(s.ballast){
+  if(s.ballast&&!afterRace){
    const b=kit.lead;
    check('Балласт на боковинах',s.ballast+' г · лента','Сверху',mods,
     b?.grams===s.ballast&&b.cuts[0]?.bottom>b.seat&&b.tape>0);
@@ -94,6 +98,9 @@ export function technicalChecks(id,s,kit,wheels,wind){
   min('От верха оси до низа рамы',wheels.radius-s.clearance+wheels.axle/2,8.6);
  }
  if(id==='prod32'){
+  check('Шасси',kit.frame,'JK C1 / C5 / Parma 575','4.3.4',['c1','c5','parma'].includes(s.frame));
+  check('Задняя ось и опоры',(wheels.solid?'Сплошная':'Трубчатая')+' · '+(wheels.bushings?'втулки':'шариковые'),
+   'Сплошная · втулки','4.3.8',wheels.solid&&wheels.bushings);
   check('Модуль редуктора',mm(s.module),'0,40 мм · 64 Pitch','4.3.9',s.module===.4,'Для Production-32 нужен модуль 0,40 мм');
   check('Трибка',s.pinion+' зуб.','≥ 8 зуб.','4.3.9',s.pinion>=8,'Production-32 допускает трибку с 8 зубьями и более');
  }

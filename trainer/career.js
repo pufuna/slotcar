@@ -168,11 +168,12 @@ export function conclude(state,series){
  const p=series.pilots[0],place=order.indexOf(0)+1;
  const laps=p.history.filter(h=>h.phase!=='qual').reduce((n,h)=>n+h.times.length,0);
  if(!laps)return;
- const merit=Math.round(15*(order.length-place)/(order.length-1));
- const xp=65+3*merit+(place<=3?15:0);
- const prize=135+12*merit+(place===1?80:0);
+ const merit=order.length>1?Math.round(15*(order.length-place)/(order.length-1)):15;
+ const xp=place?65+3*merit+(place<=3?15:0):0;
+ const prize=place?135+12*merit+(place===1?80:0):0;
  const result={index:career.index,order,place,xp,prize,short:career.short,laps,podium:cupPodium(series),
   best:Math.min(...p.history.filter(h=>h.score.best!=null).map(h=>h.score.best))};
+ if(series.inspection)result.inspection=series.inspection;
  result.offs=p.history.filter((h,i,list)=>h.phase!==list[i+1]?.phase).reduce((n,h)=>n+h.score.offs,0);
  state.balance+=prize;state.xp+=xp;state.results.push(result);
  return result;
@@ -240,11 +241,13 @@ export function careerProtocol(state){
    const cell=team.cells.find(c=>c.model===model);
    if(cell?.id!=null)scores.set(cell.id,{...cell,name:team.name});
   }
-  r.order.forEach((id,j)=>{
+  function add(id,place){
    const c=scores.get(id);
-   rows.push([state.season,date,titles[event],circuit(course).name,model,r.short?15:minutes*60,j+1,
-    names[id],c?.name??'',...(isYouth?[c?.scoringPlace??'']:[]),c?.pts??'']);
-  });
+   rows.push([state.season,date,titles[event],circuit(course).name,model,r.short?15:minutes*60,place,
+    names[id],c?.name??'',...(isYouth?[c?.scoringPlace||'']:[]),c?.pts??'']);
+  }
+  r.order.forEach((id,j)=>add(id,j+1));
+  for(const r0 of r.inspection?.records??[])if(r0.dsq)add(r0.id,'ДСК');
  }
  for(const event of meetingsFor(state)){
   if(!state.entries[event])continue;

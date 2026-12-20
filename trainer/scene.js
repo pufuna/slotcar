@@ -537,7 +537,7 @@ $('room').addEventListener('close',()=>{
  if(!$('room').open&&!multiplayer.active&&!botRace)myBench();
 });
 const awards=awardsView(renderer,pits);
-const technical=checkView(renderer,pits),dispatch=callBoard(renderer,pits);
+const {admission:technical,verifyFinish}=checkView(renderer,pits),dispatch=callBoard(renderer,pits);
 const raceLivery=s=>(s===game?car:opponents.find(o=>o.rival===s).body).userData.livery;
 const multiplayer=friends({pits,
  podium:(heat,name)=>awards.show(sprintPodium(heat,name,raceLivery,true)),
@@ -582,6 +582,7 @@ let botRace;
 initRivals();
 let cup,roads,saved=true,trainingLane,preSeason;
 const career=careerMenu({
+ verifyFinish,
  podium:awards.show,
  show:()=>panel('careerPanel'),
  workshop(profile,venue,locked,apply){
@@ -610,12 +611,12 @@ function checkpoint(){
 }
 function cupSetup(){
  cupMenu(cup?botRace:null,{
-  technical,paint:car.userData.livery,
+  technical,verifyFinish,paint:car.userData.livery,
   podium:awards.show,
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
   lanes:course.lanes,profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
-  start:previous=>{
+  start:(previous,juniors)=>{
    trainingLane=game.index;
    if(previous){
     cup=previous.series;roads=previous.banks;
@@ -623,7 +624,7 @@ function cupSetup(){
     selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
     trainingLane=laneIndex(c.lane,c.course);
    }else{
-    cup=createSeries({entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
+    cup=createSeries({juniors,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
      opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,$('tourCars').value,$('tourFormat').value==='ru',course,game.index),
      marshal:$('tourMarshal').value==='yes',cut:$('tourCut').value,

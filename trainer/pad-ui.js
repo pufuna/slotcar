@@ -175,7 +175,7 @@ export function padUI(ui){
    }
    if(menu===$('scrutineering')){
     if(action==='view'){$('tcToggle').click();return}
-    if(action==='back'||action==='start'){menu.close();mark($('checkEntry'));return}
+    if(action==='back'||action==='start'){menu.close();mark(available(document.activeElement)?document.activeElement:initial(dialog()||document));return}
     if((action==='prev'||action==='next')&&available($('tcPick'))){adjust($('tcPick'),action==='next'?1:-1);return}
    }
    if(menu===$('podium')){

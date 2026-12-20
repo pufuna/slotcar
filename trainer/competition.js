@@ -1,3 +1,4 @@
+import {postRace,childEntry} from './post-race.js';
 import {callPlan,handover,readmit} from './custody.js';
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate';
 import {safeName,csvRows} from './results.js';
@@ -95,6 +96,7 @@ function ordered(series,group,sessions){
   const row=raceRow(p,s?result(p,s):p.score,series.phase,series.config.byDistance);
   row.times=series.phase==='qual'?qualifyingTimes(p,series.round,s.laps.map(l=>l.time)):null;
   row.lane=assignedLane(series,id);
+  if(p.dsq)row.dsq=true;
   return row;
  }).sort((a,b)=>(series.config.russian?compareRU:compareRows)(a,b,series.phase==='qual'));
 }
@@ -102,7 +104,7 @@ function ordered(series,group,sessions){
 // In Russian multi-group finals all groups share one classification.
 export function finalRows(series){
  if(!series.done||series.phase!=='final')return [];
- const rows=series.groups.flatMap(group=>ordered(series,group));
+ const rows=series.groups.flatMap(group=>ordered(series,group)).filter(row=>!row.dsq);
  return series.config.russian?rows.sort((a,b)=>compareRU(a,b,false)):rows;
 }
 function advanceSeries(series,order){
@@ -249,6 +251,10 @@ export class TimedHeat{
    s.finish=s.clock;
   }
   advanceSeries(series,this.results);
+  if(series.done&&series.config.russian&&series.config.model==='prod32'){
+   postRace(series,this.sessions,finalRows(series));
+   this.results=series.groups.map(group=>ordered(series,group));
+  }
   readmit(this);
  }
 }
@@ -286,21 +292,27 @@ export function readSurface(data){
 
 export function protocol(series){
  const n=widthOf(series);
+ const report=series.inspection;
+ const readings=new Map(report?.records.map(r=>[r.id,r]));
+ const juniors=new Map(report?.children?finalRows(series).filter(r=>childEntry(series.config,r.id)).map((r,i)=>[r.id,i+1]):[]);
  const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача',
-  'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки',...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
+  'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки',
+  ...(report?['Место в детском зачёте','Итоговый Техком','Клиренс на финише, мм','Диаметр колёс на финише, мм']:[]),...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
  const fmt=n=>n.toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
   const {russian,byDistance}=series.config;
+  const inspected=report&&i===count-1;
   const ranked=series.pilots.filter(p=>p.history[i]).map(p=>{
    const h=p.history[i];
    const row={...h,...raceRow(p,h.score,h.phase,byDistance),stintTimes:h.times};
+   if(inspected&&p.dsq)row.dsq=true;
    if(h.phase==='qual')row.times=qualifyingTimes(p,h.round,h.times);
    return row;
   }).sort((a,b)=>(russian?compareRU:compareRows)(a,b,a.phase==='qual'));
-  const places=new Map(ranked.map((r,j)=>[r.id,j+1]));
+  const places=new Map(ranked.map((r,j)=>[r.id,r.dsq?'ДСК':j+1]));
   const sorted=ranked.slice().sort((a,b)=>russian?b.group-a.group:a.group-b.group);
   const counters=new Map();
   for(const p of sorted){
@@ -308,11 +320,12 @@ export function protocol(series){
    counters.set(p.group,position);
    const last=series.pilots[p.id].history.length===i+1;
    const overall=russian&&last&&(p.phase==='final'&&series.done||series.eliminated?.includes(p.id));
+   const record=inspected&&readings.get(p.id);
    const name=safeName(p.name);
    const m=p.mechanics,spec=series.config.opponents?.[p.id];
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
    const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
-   rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,position,
+   rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,p.dsq?'ДСК':position,
     name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.stintTimes.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
     ...['dry','support','gear','bearing','carbon','collector'].map(key=>
@@ -321,6 +334,10 @@ export function protocol(series){
     p.phase==='qual'?p.call??'':'',russian?places.get(p.id):'',
     p.credit==null?'':fmt(p.credit/1000),p.raced==null?'':fmt(p.raced/1000),
     (p.stops??[]).map(e=>fmt(e.time)+' '+e.reason+' ('+e.lanes.join(', ')+')').join(' / '),
+    ...(report?[
+     inspected&&childEntry(series.config,p.id)?juniors.get(p.id)??'ДСК':'',
+     !record?'':record.dsq?'ДСК · '+record.checks.filter(c=>c.issue).map(c=>c.issue).join(' '):'Пройден',
+     record?fmt(record.clearance):'',record?fmt(record.diameter):'']:[]),
     ...(russian?[entryNumber(series.config,p.id)]:[]),overall?places.get(p.id):'']);
   }
  }

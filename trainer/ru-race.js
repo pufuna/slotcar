@@ -66,6 +66,7 @@ export function compareQualifying(a,b){
 }
 export function compareRU(a,b,qual){
  if(qual)return compareQualifying(a,b);
+ if(!!a.dsq!==!!b.dsq)return a.dsq?1:-1;
  const draw=(a.call??a.id)-(b.call??b.id);
  return distance(b)-distance(a)||(b.raced??0)-(a.raced??0)||a.seed-b.seed||draw;
 }

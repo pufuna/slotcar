@@ -7886,3 +7886,133 @@ test('Custody rechecks each axle independently at a new series, never between qu
  assert.equal(next().player.tyres.seconds,1200);
  assert.equal(series.handover.at(-1).newPair,undefined);
 });
+
+import {finalRows} from './competition.js';
+import {childEntry} from './post-race.js';
+
+function finishInspection(field,tamper=()=>{}){
+ const {series,next,finish}=field;
+ while(!series.done){
+  assert.equal(series.inspection,undefined);
+  const heat=next();
+  if(series.phase==='final'&&series.round===7){
+   for(const s of heat.sessions){
+    s.tyres.advance(500);
+    s.started=true;
+    s.s=s.track.length*(1-(s.pilotId+1)/42);
+   }
+   tamper(heat);
+  }
+  finish(heat);
+  if(series.done)return heat;
+ }
+}
+
+test('Post-race §2.3.13 merges the two Production-32 lists by entry after every group finishes',()=>{
+ const field=issueFixture('prod32',24,{juniors:[24,2,7,10,12,14,16,18,20,22,1]});
+ const {series}=field;
+ const heat=finishInspection(field);
+ const {records,children}=series.inspection;
+ assert.deepEqual(records.map(r=>r.entry),[24,2,3,4,5,6,7,8,10,12,14,16,18]);
+ assert.equal(children,11);
+ assert.equal(records[0].child,1);assert.equal(records.at(-1).child,8);
+ assert.equal(records.at(-1).overall,18);
+ assert.equal(records[2].child,null);
+ assert.equal(series.groups.length,3);
+ for(const r of records){
+  assert.ok(r.clearance<.8&&r.diameter<heat.sessions[r.id].car.wheels.radius*2);
+  assert.ok(!r.dsq);
+  assert.ok(r.checks.every(c=>!c.issue&&!/Клиренс|шины|по крылу/.test(c.label)));
+  assert.deepEqual(new Set(r.checks.map(c=>c.section)),new Set(['4.3.2','4.3.4','4.3.5','4.3.6','4.3.7','4.3.8','4.3.9']));
+ }
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ assert.ok(saveCup(series,[],store));const copy=loadCup(store).series;
+ assert.deepEqual(copy.inspection,series.inspection);
+ const csv=protocol(series);
+ assert.equal(protocol(copy),csv);
+ assert.equal(csv.match(/"Пройден"/g).length,13);
+ assert.ok(csv.includes('"Место в детском зачёте"'));
+ heat.complete();assert.equal(series.inspection.records,records);
+ delete copy.inspection;
+ assert.doesNotMatch(protocol(copy),/Итоговый Техком/);
+});
+
+test('Post-race review reads the fitted components, excludes only the offender, and preserves earlier laps',()=>{
+ const field=issueFixture('prod32',17,{juniors:[17,2,12]});
+ const {series}=field;
+ const heat=finishInspection(field,h=>{
+  // Change the running car, leaving its pre-start admission sheet untouched.
+  h.player.car={...h.player.car,setup:{...h.player.car.setup,module:.35}};
+  h.sessions[1].car={...h.sessions[1].car,wheels:{...h.sessions[1].car.wheels,solid:false}};
+  h.sessions[11].car={...h.sessions[11].car,setup:{...h.sessions[11].car.setup,frame:'invalid'}};
+ });
+ const failed=series.inspection.records.filter(r=>r.dsq);
+ assert.deepEqual(failed.map(r=>r.id),[0,1,11]);
+ assert.deepEqual(failed.map(r=>r.checks.find(c=>c.issue).section),['4.3.9','4.3.8','4.3.4']);
+ assert.equal(heat.rows().at(-1).dsq,true);
+ assert.equal(ruTable(heat.results)[0].id,2);
+ assert.equal(finalRows(series).length,14);
+ assert.equal(cupPodium(series).drivers[0].entry,3);
+ assert.equal(career.classification(series)[0],2);
+ const [header,...rows]=protocol(series).slice(1).split('\r\n').map(s=>s.slice(1,-1).split('";"'));
+ assert.ok(rows.every(row=>row.length===header.length));
+ const pilot=rows.filter(r=>r.at(-2)==='17');
+ assert.deepEqual(pilot.map(r=>r[2]),[...Array(8).fill('1'),'ДСК']);
+ assert.deepEqual(pilot.map(r=>r[26]),[...Array(8).fill('1'),'ДСК']);
+ assert.equal(pilot.at(-1).at(-1),'ДСК');
+ assert.ok(pilot.at(-1)[13]);assert.equal(pilot.at(-1)[6],'8,976');
+ assert.equal(rows.find(r=>r.at(-2)==='3'&&r.at(-1)).at(-1),'1');
+ assert.equal(rows.find(r=>r.at(-2)==='12'&&r.at(-1))[30],'ДСК');
+});
+
+test('Post-race scope covers 2–40 entrants and does not impose Russian Production-32 checks on other cups',()=>{
+ for(const [n,expected] of [[2,2],[8,8],[40,16]]){
+  const field=issueFixture('prod32',n,{juniors:Array.from({length:8},(_,i)=>i+13)});
+  finishInspection(field);
+  assert.equal(field.series.inspection.records.length,expected);
+ }
+ const club=issueFixture('prod32',8,{russian:false,duration:30,qual:30});
+ const other=issueFixture('prod24');
+ for(const field of [club,other]){
+  finishInspection(field);assert.equal(field.series.inspection,undefined);
+ }
+ const noPodium=issueFixture('prod32',2);
+ finishInspection(noPodium,h=>{for(const s of h.sessions)s.car=tunedProfile('prod32','black',{drive:'bldc'})});
+ assert.deepEqual(finalRows(noPodium.series),[]);
+ assert.equal(cupPodium(noPodium.series),undefined);
+});
+
+test('Post-race decisions persist in youth seasons, with no prize, place or team credit for an excluded driver',()=>{
+ for(const category of ['u14','u18']){
+  const state=career.newCareer(category);
+  const entry='prod32',omit=career.defaultOmission(state,entry);
+  while(career.nextEvent(state).model!=='prod32'){
+   const {series}=career.startCareer(state,entry,omit);
+   state.results.push({index:state.results.length,order:series.pilots.map(p=>p.id)});
+  }
+  const {series}=career.startCareer(state,entry,omit);
+  const {model,course}=series.config,profile=career.careerCar(state,model);
+  const {xp,balance}=state;
+  while(!series.done){
+   const h=new TimedHeat(series,circuit(course),profile,series.groups.map(freshLanes),cleanRun);
+   for(const s of h.sessions)s.laps=[{time:5+s.pilotId/20}];
+   if(h.round===7)h.player.car=tunedProfile('prod32','black',{motor:'hot',module:.35});
+   h.complete();
+  }
+  assert.ok(series.pilots.every(p=>childEntry(series.config,p.id)));
+  assert.equal(series.inspection.records.length,8);
+  const r=career.checkpointCareer(state,series,[]);
+  assert.equal(r.place,0);assert.equal(r.prize,0);assert.equal(r.xp,0);
+  assert.equal(state.xp,xp);assert.equal(state.balance,balance);
+  assert.ok(!r.order.includes(0));
+  assert.equal(r.order.length,series.pilots.length-1);
+  const cell=career.teamTable(state,category).flatMap(t=>t.cells).find(c=>c.id===0&&c.model===model);
+  assert.equal(cell.pts,0);
+  assert.equal(career.checkpointCareer(state,series,[]),undefined);
+  const storage={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+  career.saveCareer(state,storage);
+  const copy=career.loadCareer(storage,category);
+  assert.deepEqual(copy.results.at(-1).inspection,series.inspection);
+  assert.equal(career.careerProtocol(copy).match(/"ДСК"/g).length,1);
+ }
+});

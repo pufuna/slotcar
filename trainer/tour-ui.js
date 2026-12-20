@@ -1,3 +1,4 @@
+import {childEntry} from './post-race.js';
 import {custodyPanel} from './call-ui.js';
 import {callPlan} from './custody.js';
 import {postMap} from './post-map.js';
@@ -92,6 +93,10 @@ export function cupMenu(heat,options){
  $('tourExit').onclick=heat?leave:back;
  $('tourCSV').hidden=true;
  const previous=heat?null:loadCup();
+ const report=(series??previous?.series)?.inspection;
+ $('tourReport').hidden=!report;
+ set('tourReport',heat?'Итоговый Техком':'Прошлый Техком');
+ $('tourReport').onclick=report?()=>options.verifyFinish(report):null;
  const podium=cupPodium(series??previous?.series);
  $('tourPodium').hidden=!podium;
  $('tourPodium').textContent=heat?'Подиум':'Последний подиум';
@@ -121,6 +126,33 @@ export function cupMenu(heat,options){
    size.replaceChildren(...values.map(k=>new Option(k+' '+word[ending.select(k)],k)));
    size.dataset.width=n;size.value=String(keep);
   };
+  const children=new Set();
+  const toggle=$('childToggle'),roster=$('childRoster');
+  function expand(open){
+   roster.hidden=!open;
+   toggle.setAttribute('aria-expanded',String(open));
+   toggle.textContent='Детский зачёт · '+(children.size?'заявлено '+children.size:'без заявок')+(open?'　−':'　+');
+  }
+  toggle.onclick=()=>expand(roster.hidden);
+  expand(false);
+  function drawChildren(){
+   const count=+size.value;
+   for(const i of children)if(i>count)children.delete(i);
+   expand(!roster.hidden);
+   $('childNumbers').replaceChildren(...Array.from({length:count},(_,i)=>{
+    const entry=i+1,b=document.createElement('button');
+    b.type='button';b.textContent='№ '+entry;
+    if(entry===+number.value){b.className='own';b.textContent='Вы · '+entry;b.title='Ваш номер';b.setAttribute('aria-label','Ваш номер '+entry)}
+    b.setAttribute('aria-pressed',children.has(entry));
+    b.onclick=()=>{
+     if(!children.delete(entry))children.add(entry);
+     b.setAttribute('aria-pressed',children.has(entry));
+     expand(true);
+    };
+    return b;
+   }));
+  }
+  number.onchange=drawChildren;
   const rules=()=>{
    const count=+size.value,large=count===2*n;
    const ru=$('tourFormat').value==='ru';
@@ -130,6 +162,8 @@ export function cupMenu(heat,options){
     number.replaceChildren(...Array.from({length:count},(_,i)=>new Option('№ '+(i+1),i+1)));
     number.value=String(selected&&selected<=count?selected:1);
    }
+   $('childField').hidden=!ru||model!=='prod32';
+   if(!$('childField').hidden)drawChildren();
    $('tourJudge').hidden=!ru;
    $('tourBracket').hidden=!ru||prod||count<=2*n;
    if(count<=2*n)cut.value='full';
@@ -170,13 +204,14 @@ export function cupMenu(heat,options){
     confirmed=true;set('tourStatus','Новый кубок заменит сохранённый. Можно сначала выгрузить протокол.');
     set('tourGo','Заменить и начать');return;
    }
-   start(null);
+   start(null,$('childField').hidden?undefined:[...children]);
   };
  }else{
   const {groups,done}=series;
   const ru=!!series.config.russian;
   const combined=ru&&heat.grids.length>1;
   const globalRows=combined?ruTable(heat.grids.map((g,i)=>heat.rows(i))):heat.rows();
+  const children=globalRows.filter(r=>childEntry(series.config,r.id));
   const eliminated=series.eliminated?.includes(0);
   const overallPlace=eliminated?series.pilots.length-series.eliminated.length+1+series.eliminated.indexOf(0):globalRows.findIndex(r=>!r.id)+1;
   const repeat=result&&heat.qual&&heat.round+1<heat.attempts;
@@ -189,19 +224,22 @@ export function cupMenu(heat,options){
   const render=group=>{
    $('tourRows').replaceChildren();
    postMap(heat,group<0?heat.active:group);
-   const all=group===-2;
-   set('tourTitle',all?'Итоги соревнований':group<0?stageName(heat.phase,0,1)+' · Общий зачёт':
+   const all=group===-2,youth=group===-3;
+   set('tourTitle',youth?'Детский зачёт':all?'Итоги соревнований':group<0?stageName(heat.phase,0,1)+' · Общий зачёт':
     heat.grids.length>1?stageName(heat.phase,group,heat.grids.length)+' · '+(heat.round+1)+' / '+n:title);
    set('tourPrimary',heat.qual?'Лучший, с':'Круги');
    set('tourSecondary',heat.qual?'Круги':'Лучший, с');
    $('tourGap').hidden=!heat.qual;
-   const summary=all?'Места по этапам. Для каждого пилота показан его последний этап.':
+   const childPlace=children.findIndex(r=>!r.id)+1;
+   const summary=youth?(series.pilots[0].dsq&&childPlace?'Дисквалификация. См. итоговый Техком.':
+    childPlace?'Ваше место в детском зачёте — '+childPlace+' из '+children.length+'.':'В детском зачёте участвуют только заявленные номера.'):
+    series.inspection?'Итоговый Техком · Проверено моделей — '+report.records.length+(report.records.some(r=>r.dsq)?'. ДСК — дисквалификация.':'.'):all?'Места по этапам. Для каждого пилота показан его последний этап.':
     distance?'Сохранённый финал. Ранее начислено '+fmt(series.pilots[0].credit/1000)+' кр.':
     cutoff&&group===-1?'Дальше проходят первые '+cutoff+' по сумме кругов на всех дорожках.':
     heat.attempts>1?(heat.round?'Лучший круг и число полных кругов за обе попытки. При равенстве сравниваются следующие лучшие времена.':'Предварительные места по лучшему кругу первой попытки.'):
     heat.qual?'Места по лучшему кругу. При равенстве сравниваются следующие лучшие времена.':'';
    set('tourSummary',summary);$('tourSummary').hidden=!summary;
-   const rows=group<0?globalRows.slice():heat.rows(group);
+   const rows=youth?children:group<0?globalRows.slice():heat.rows(group);
    if(all)for(const id of series.eliminated){
     const p=series.pilots[id],last=p.history.at(-1);
     rows.push({id,name:p.name,lane:last.lane,...last.score});
@@ -213,7 +251,8 @@ export function cupMenu(heat,options){
     const best=r.best!=null?fmt(r.best):'—';
     const gap=heat.qual&&i&&r.best!=null?'+'+fmt((Math.round(r.best*1000)-Math.round(rows[0].best*1000))/1000):'—';
     const data=heat.qual?[best,r.laps,gap]:[fmt(r.laps+r.part),best];
-    [i+1,r.name,r.lane,...data].forEach((t,k)=>{
+    if(r.dsq)row.classList.add('disqualified');
+    [r.dsq?'ДСК':i+1,r.name,r.lane,...data].forEach((t,k)=>{
      const cell=row.insertCell();cell.textContent=t;
      if(k===3)cell.className='score';
      if(k===1){
@@ -249,13 +288,15 @@ export function cupMenu(heat,options){
    b.onclick=()=>render(index);$('tourGroups').append(b);
   };
   if(allPlaces)tab(-2,'Все места');
-  if(combined)tab(-1,'Общий зачёт');
+  const separate=done&&children.length>0&&children.length<globalRows.length;
+  if(combined||separate)tab(-1,'Общий зачёт');
+  if(separate)tab(-3,'Детский зачёт');
   if(heat.grids.length>1){
    const order=heat.grids.map((g,i)=>i);
    if(ru)order.reverse();
    for(const j of order)tab(j,(order.length>4?'':'Группа ')+groupName(j)+(j===heat.active&&!heat.spectator?' · вы':''));
   }else if(allPlaces)tab(0,'Финал');
-  render(allPlaces?-2:combined&&result?-1:heat.active);
+  render(allPlaces?-2:(combined||separate)&&result?-1:heat.active);
   const next=assignedLane(series,0);
   const nextGroup=groups.findIndex(g=>g.includes(0));
   const place=heat.rows().findIndex(r=>!r.id)+1;
@@ -266,7 +307,8 @@ export function cupMenu(heat,options){
    'До конца заезда '+heat.remaining+' с. Пауза останавливает всех пилотов.');
   if(repeat)set('tourNext','Вторая попытка · Дорожка '+next+' · 1 минута. Старт с исходной позиции. Лучший круг сохранится.');
   if(heat.trial&&!heat.practice&&result)set('tourNext','Пробная минута завершена. Круги не учитываются. Старт на дорожке '+next+'.');
-  if(ru&&done)set('tourNext','Ваше место — '+overallPlace+' из '+series.pilots.length+'. Победитель — '+globalRows[0].name+'.');
+  if(ru&&done)set('tourNext',(series.pilots[0].dsq?'Ваша модель дисквалифицирована.':'Общий зачёт — '+overallPlace+' из '+series.pilots.length+'.')+
+   (globalRows[0].dsq?' Нет зачётных результатов.':' Победитель Кубка — '+globalRows[0].name+'.'));
   else if(eliminated)set('tourNext','Ваше место — '+overallPlace+'. Дальше можно наблюдать за пилотом '+series.pilots[groups[0][0]].name+'.');
   if(series.config.career&&eliminated&&!done&&result)
    set('tourNext','Ваше место — '+overallPlace+'. Можно смотреть финал или выбрать «В карьеру» и рассчитать оставшиеся заезды.');

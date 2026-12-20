@@ -470,6 +470,13 @@
   </div>
   <label class="tourMode">Машины соперников<select id="tourCars"></select></label>
   <label class="tourMode" id="tourBracket" hidden>Отбор<select id="tourCut"><option value="full">Полная схема</option><option value="short">Без четвертьфинала</option><option value="direct">Сразу в финал из отбора</option></select></label>
+  <div id="childField" hidden>
+   <button id="childToggle" type="button" aria-expanded="false" aria-controls="childRoster">Детский зачёт</button>
+   <div id="childRoster" hidden>
+    <p>Отметьте номера участников детского зачёта. Их результаты также войдут в общий зачёт.</p>
+    <div id="childNumbers"></div>
+   </div>
+  </div>
   <label class="tourMode" id="tourJudge" hidden>Судейский стоп<select id="tourMarshal"><option value="no">Выкл.</option><option value="yes">Завал и отмеченные зоны</option></select></label>
   <p id="tourRules"></p>
  </div>
@@ -493,7 +500,7 @@
  </div>
  <div id="tourRoute"></div>
  <p id="tourStatus"></p>
- <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="practiceEnd" hidden>Завершить тренировку</button><button id="tourPodium" hidden>Подиум</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
+ <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="practiceEnd" hidden>Завершить тренировку</button><button id="tourReport" hidden>Итоговый Техком</button><button id="tourPodium" hidden>Подиум</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
 </section>
 <section id="botPanel" hidden>
  <h2 id="botTitle">Гонка с ботами</h2>
@@ -715,6 +722,7 @@
  </div>
  <div class="tcDriver"><select id="tcPick" aria-label="Участник"></select><b id="tcState"></b></div>
  <p id="tcSpec"></p>
+ <div id="tcAudit" hidden><b id="tcPlaces"></b><span id="tcWear"></span></div>
  <div class="tcFrames">
   <div><span>Кузов</span><canvas id="tcBody" aria-label="Кузов сверху"></canvas></div>
   <div><span>Номер</span><canvas id="tcBodyMark" aria-label="Номер участника на кузове"></canvas></div>
@@ -722,7 +730,7 @@
   <div><span>Техком</span><canvas id="tcFrameMark" aria-label="Номер и отметка контролёра"></canvas></div>
  </div>
  <div id="tcSheet" hidden>
-  <table aria-label="Параметры модели при допуске">
+  <table aria-label="Параметры модели">
    <thead><tr><th>Параметр</th><th>Модель</th><th>Норма</th><th>Пункт</th></tr></thead>
    <tbody id="tcRows"></tbody>
   </table>

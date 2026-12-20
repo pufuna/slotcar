@@ -91,7 +91,8 @@ export function careerMenu(ui){
   const item=nextEvent(state),last=state.results.at(-1),active=state.active?.series;
   if(last){
    const prev=schedule[last.index];
-   root.append(tag('p',label(prev.model)+' · '+circuit(prev.course).city+'　 /　'+last.place+' место　 +'+last.xp+' XP　 +'+last.prize+' кр.','earned'));
+   root.append(tag('p',label(prev.model)+' · '+circuit(prev.course).city+'　 /　'+(last.place?last.place+' место　 +'+last.xp+' XP　 +'+last.prize+' кр.':'Дисквалификация'),last.place?'earned':'blocked'));
+   if(last.inspection)root.append(action('lastCheck','Итоговый Техком',()=>ui.verifyFinish(last.inspection)));
    if(last.podium)root.append(action('lastPodium','Подиум этапа',()=>ui.podium(last.podium)));
   }
   if(!item){
@@ -210,12 +211,14 @@ export function careerMenu(ui){
   const t=table(['Дата','Трасса','Класс','Место','Лучший, с','Круги']);
   scheduleFor(state).forEach(({date,course,model},i)=>{
    const r=state.results[i];
-   row(t,[date,circuit(course).name,label(model),r?r.place:i===state.results.length?'Старт':'—',
+   row(t,[date,circuit(course).name,label(model),r?r.place||'ДСК':i===state.results.length?'Старт':'—',
     r?r.best.toFixed(3).replace('.',','):'—',r?.laps??'—'],i===state.results.length);
   });
-  for(const [i,r] of state.results.entries())if(r.podium){
+  for(const [i,r] of state.results.entries()){
+   if(r.inspection)t.rows[i+1].cells[2].append(action('seasonCheck'+i,'Техком',()=>ui.verifyFinish(r.inspection)));
+   if(!r.podium)continue;
    const cell=t.rows[i+1].cells[3];
-   const button=action('seasonPodium'+i,r.place+' · Подиум',()=>ui.podium(r.podium));
+   const button=action('seasonPodium'+i,(r.place||'ДСК')+' · Подиум',()=>ui.podium(r.podium));
    cell.replaceChildren(button);
   }
   root.append(t,tag('p',junior(state)?'Санкт-Петербург · 2–5 апреля 2026 года. По 8 дорожек в каждом классе.':'Петербург · расписание 2026 года. Четыре клубных этапа добавлены для игры.'));

@@ -1,7 +1,8 @@
 import {entryNumber} from './ru-race.js';
 import {standings} from './heat.js';
 import {laneNumber} from './track.js';
-import {finishId,liveries,liveryFor} from './paint.js';
+import {racePaint} from './paint.js';
+export {racePaint};
 import {finalRows} from './competition.js';
 
 // Keep a compact, independent photograph of the result. A later workshop
@@ -16,18 +17,6 @@ export function sprintPodium(cars,name,paint,online=false){
  }));
  return {course:course.id,model:car.id,mode:online?'С друзьями':'Гонка с ботами',
   snapshot:!online&&cars.some(s=>s.finish==null),drivers};
-}
-
-// Same group-relative paint selection in the hall and on the podium,
-// including another group's cars which weren't visible on this client.
-export function racePaint(series,id){
- const {model,paint,shell,opponents}=series.config;
- const own=liveryFor(model,paint);
- if(!id)return finishId(own,shell);
- const group=series.groups.find(g=>g.includes(id));
- const slot=group.filter(i=>i!==0).indexOf(id);
- const colours=liveries.filter(s=>s.id!==(own.colour??own.id));
- return finishId(colours[slot%colours.length],opponents?.[id]?.shell);
 }
 
 export function cupPodium(series){

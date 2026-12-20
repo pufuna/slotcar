@@ -81,7 +81,7 @@ export function wheelKit(id,setup){
  const R=outerRadius(id,setup?.clearance),ref=factoryRadius(id);
  const stock=pair(family[0],ref),fresh=pair(rim,R);
  const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
- return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:id==='junior32'?{solid:true,bushings:true}:{}),axle:id.startsWith('es')?2:2.36,
+ return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:id==='junior32'||id==='prod32'?{solid:true,bushings:true}:{}),axle:id.startsWith('es')?2:2.36,
   edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
   grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,
   ratio:ref/R,grip:1+.018*compression+.17*(rim.width/family[0].width-1)};

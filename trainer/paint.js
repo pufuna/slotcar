@@ -37,3 +37,15 @@ export function finishId(scheme,shape){
  if(typeof shape==='string')return shape+':'+(scheme.colour??scheme.id);
  return shape===1||shape===2?'s'+shape+':'+(scheme.colour??scheme.id):scheme.colour??scheme.id;
 }
+
+// Same group-relative paint selection in the hall and on the podium,
+// including another group's cars which weren't visible on this client.
+export function racePaint(series,id){
+ const {model,paint,shell,opponents}=series.config;
+ const own=liveryFor(model,paint);
+ if(!id)return finishId(own,shell);
+ const group=series.groups.find(g=>g.includes(id));
+ const slot=group.filter(i=>i!==0).indexOf(id);
+ const colours=liveries.filter(s=>s.id!==(own.colour??own.id));
+ return finishId(colours[slot%colours.length],opponents?.[id]?.shell);
+}
