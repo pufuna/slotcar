@@ -195,6 +195,8 @@ export function friends(ui){
    close('Нет данных от пилота «'+label(queue.waiting.lane)+'» более 25 секунд. Создайте новый заезд.',true);
    return 0;
   }
+  // Background exchanges can cross several gates before the next draw.
+  ui.progress(heat.find(s=>s.index===local),heat,config.laps>0);
   return Math.max(0,elapsed-queue.tick*dt);
  }
  function broadcast(){

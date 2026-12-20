@@ -45,6 +45,7 @@
   <button id="bots"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 2h2v20H3zM6 3h4v4H6zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zM6 11h4v4H6zm8 0h4v4h-4z"/></svg>Гонка с ботами</button>
   <button id="cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></svg>Соревнования</button>
   <button id="career"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21V4h7l4 4h7v10h-8l-4-4H3m0-4h7l4 4h7"/></svg>Карьера</button>
+  <button id="statistics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 16v-6m5 6V5m5 11v-4"/></svg>Статистика</button>
   <div class="railFoot"><button id="homePad">Пульт</button><button id="homeSetup">Настройки</button></div>
  </div>
  <div id="deskPills">
@@ -587,6 +588,38 @@
  </div>
  <div class="buttons"><button id="tuneStock">Сбросить</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
  </div>
+</section>
+<section id="statsPanel" aria-labelledby="statsTitle" hidden>
+ <h2 id="statsTitle">Статистика пилота</h2>
+ <div id="statFilters">
+  <label>Трасса<select id="statsVenue"></select></label>
+  <label>Класс<select id="statsModel"></select></label>
+  <label>Режим<select id="statsMode"></select></label>
+ </div>
+ <div id="statTotals" aria-live="polite">
+  <span>Полных кругов<b id="statsLaps"></b></span>
+  <span>Лучший круг, с<b id="statsPB"></b></span>
+  <span>Гонок<b id="statsRaces"></b></span>
+  <span>Подиумов<b id="statsPodiums"></b></span>
+  <span>Побед<b id="statsWins"></b></span>
+ </div>
+ <div class="statTabs" role="group" aria-label="Вид статистики">
+  <button id="statsByLane" aria-pressed="true">Дорожки</button>
+  <button id="statsByPlace" aria-pressed="false">Результаты гонок</button>
+  <button id="statExport">Сохранить CSV</button>
+ </div>
+ <div id="statList">
+  <div id="statLanes">
+   <div class="statGrid statHead"><span>Дорожка</span><span>Круги</span><span>Лучший, с</span><span>Средний, с</span><span>Шасси · Мотор · Передача</span><span id="statLegacy" title="Личный рекорд одиночной тренировки с текущей настройкой модели на стапеле">На модели, с</span></div>
+   <div id="statRows"></div>
+  </div>
+  <div id="statRaces" hidden>
+   <div class="statGrid statHead"><span>Дата</span><span>Режим</span><span>Круги</span><span>Участники</span><span>Место</span></div>
+   <div id="statHistory"></div>
+  </div>
+ </div>
+ <div id="statDetail"><strong id="statHeading"></strong><p id="statInfo"></p></div>
+ <div id="statError" role="alert" hidden>Не удалось сохранить статистику. Новые данные доступны до закрытия игры.</div>
 </section>
 <section id="careerPanel" hidden>
  <div id="careerHeader">

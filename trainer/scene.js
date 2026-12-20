@@ -5,6 +5,8 @@ import {checkView} from './check-view.js';
 import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
 import {workplace} from './desk-home.js';
+import {pilotStats} from './pilot-stats.js';
+import {statisticsPanel} from './stats-ui.js';
 import {serviceMenu} from './service-ui.js';
 import {maintenanceDue,operations} from './mechanics.js';
 import {localDesk} from './pit-parts.js';
@@ -554,7 +556,13 @@ $('room').addEventListener('close',()=>{
 const awards=awardsView(renderer,pits);
 const {admission:technical,verifyFinish}=checkView(renderer,pits),dispatch=callBoard(renderer,pits);
 const raceLivery=s=>(s===game?car:opponents.find(o=>o.rival===s).body).userData.livery;
+const stats=pilotStats(localStorage);
+$('statistics').onclick=statisticsPanel(stats,()=>({course,model}),()=>panel('statsPanel'));
 const multiplayer=friends({pits,
+ progress(s,cars,racing){
+  if(racing)stats.sprint(s,cars,true);
+  else stats.drive(s,'practice');
+ },
  podium:(heat,name)=>awards.show(sprintPodium(heat,name,raceLivery,true)),
  options(){
   const opts={course:course.id,model:model.id,tyres:model.tyres,lane:game.index};
@@ -597,6 +605,7 @@ let botRace;
 initRivals();
 let cup,roads,saved=true,trainingLane,preSeason;
 const career=careerMenu({
+ conclude:stats.conclude,
  paint:id=>schemeFor(id).id,technical,
  verifyFinish,
  podium:awards.show,
@@ -621,6 +630,7 @@ function storeCup(){
  return cup.config.career?career.checkpoint(cup,roads):saveCup(cup,roads);
 }
 function checkpoint(){
+ stats.checkpoint(botRace);
  if(botRace.results&&(botRace.qual||botRace.round===course.lanes-1)&&!cup.done)
   roads=cup.groups.map(freshLanes);
  saved=storeCup();
@@ -980,6 +990,7 @@ function panel(which){
  $('settings').hidden=!['graphics','controls','devicesPage'].includes(which);
  if(!$('settings').hidden)settingsPage(which);
  $('careerPanel').hidden=which!=='careerPanel';
+ $('statsPanel').hidden=which!=='statsPanel';
  $('tunePanel').hidden=which!=='tunePanel';
  $('tourPanel').hidden=which!=='tourPanel';
  $('botPanel').hidden=which!=='botPanel';
@@ -1511,6 +1522,10 @@ function frame(now){
     gas=Math.max(trigger,staged.sample(waiting?0:target,dt));
     if(botRace)botRace.step(gas,stop,step);else practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
     acc-=dt;
+   }
+   if(!cup){
+    if(botRace&&!botRace.groupPractice)stats.sprint(game,botRace.cars);
+    else stats.drive(game,botRace?'group':'solo');
    }
    if(game.justReturned){game.justReturned=false;snap=true}
    if(botRace&&game.finish!=null){

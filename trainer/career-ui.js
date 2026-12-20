@@ -213,6 +213,7 @@ export function careerMenu(ui){
     });
     if(!final||!stop.isConnected)return;
     const result=checkpointCareer(state,final,[]);
+    if(result)ui.conclude(final);
     message=result?'Финал завершён.':'Зачётных кругов нет. Повтори этап.';
     save();draw();
    }));
@@ -294,6 +295,7 @@ export function careerMenu(ui){
   },
   checkpoint(series,banks){
    const result=checkpointCareer(state,series,banks);
+   if(result)ui.conclude(series);
    if(series.done)message=result?'':'Проедь хотя бы один полный круг после квалификации. Этап можно повторить.';
    return save();
   }

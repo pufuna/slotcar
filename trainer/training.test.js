@@ -10542,3 +10542,108 @@ test('Shared practice keeps unlimited laps and fresh contacts, without changing 
  assert.ok(h.player.finish>0);
  assert.equal(h.player.laps.length,1);
 });
+
+import {pilotStats,statReport,statsKey,statCSV} from './pilot-stats.js';
+function statsStorage(){
+ return {setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+}
+test('Pilot books keep the measured motor and count every lap once after repeated visits, reloads and a setup change',()=>{
+ const storage=statsStorage(),tracker=pilotStats(storage,()=>1000);
+ const c=circuit('orsk'),bank=freshLanes(),car=tunedProfile('es24','black',{segments:4,timing:20});
+ const first=laneIndex(1,c);
+ let s=new Session(first,car,c,bank[first]);
+ s.laps.push({time:4.9996},{time:8.03,offs:2},{time:3.1,mixed:true});
+ tracker.drive(s,'solo');tracker.drive(s,'solo');
+ s=changePracticeLane(s,laneIndex(6,c),bank);
+ s.laps.push({time:5.4});tracker.drive(s,'solo');
+ s=changePracticeLane(s,first,bank);
+ s.car=tunedProfile('es24');s.laps.push({time:6});tracker.drive(s,'solo');
+ const group=new Session(first,s.car,c);
+ group.laps.push({time:4.8});tracker.drive(group,'group');
+ const loaded=pilotStats(storage),book=loaded.book('orsk','es24');
+ const report=statReport(book,8,'solo'),red=report.rows[0];
+ assert.equal(report.laps,5);assert.equal(report.timed,4);
+ assert.equal(red.laps,4);assert.equal(red.best.ms,5000);assert.equal(red.avg,6343);
+ assert.equal(red.best.spec,equipmentLine(car));assert.equal(red.best.date,1000);
+ assert.equal(report.rows[5].best.ms,5400);assert.equal(statReport(book,8).fastest.best.mode,'group');
+ assert.equal(statReport(loaded.book('orsk','es32'),8).laps,0);
+ assert.equal(statReport(loaded.book('ufa','es24'),8).laps,0);
+ const csv=statCSV(report,'=track','ES-24','solo',false);
+ assert.equal(csv.split('\r\n').length,9);assert.ok(csv.includes('"5,000"')&&csv.includes("'=track"));
+});
+test('Stock network laps and places survive burst delivery, pending opponents and repeated finish callbacks',()=>{
+ const stats=pilotStats(statsStorage()),c=circuit('umelets');
+ const s=new Session(3,raceProfile('prod32','colour'),c),other=new Session(4,s.car,c);
+ const book=stats.book(c.id,s.car.id),heat=[s,other];
+ s.laps.push({time:6.25},{time:6.058});s.finish=12.4;
+ stats.sprint(s,heat,true);
+ assert.equal(statReport(book,8).races,0);
+ other.finish=12.3;
+ stats.sprint(s,heat,true);stats.sprint(s,heat,true);
+ const report=statReport(book,8,'online');
+ assert.equal(report.laps,2);assert.equal(report.wins,0);assert.equal(report.podiums,1);
+ assert.equal(report.log.length,1);assert.equal(report.log[0].place,2);
+ assert.match(report.fastest.best.spec,/Цветная резина/);
+ assert.equal(statReport(book,8,'sprint').races,0);
+ assert.equal(statReport(book,8,'practice').laps,0);
+ assert.ok(statCSV(report,'Уфа','Production-32','online',true).includes('"2";"2";"2"'));
+});
+test('A complete cup stores only the local driver, no duplicate stints, carried first lap or qualification podium',()=>{
+ const storage=statsStorage(),stats=pilotStats(storage),c=circuit(),car=tunedProfile('es24');
+ const series=createSeries({count:8,course:c.id,model:car.id,lane:1,qual:60,duration:60,level:1});
+ const bank=[freshLanes()],book=stats.book(c.id,car.id);
+ for(let round=0;round<=8;round++){
+  const h=new TimedHeat(series,c,car,bank,cleanRun);
+  for(const [i,s] of h.sessions.entries()){
+   s.started=true;s.s=(.8-i*.05)*s.track.length;s.clock=12;s.lapStart=10;
+   s.laps.push({time:round>1?2:4+i*.1,offs:0},{time:5+i*.1,offs:0});
+  }
+  stats.checkpoint(h);assert.equal(statReport(book,8).laps,round*2);
+  h.complete();stats.checkpoint(h);stats.checkpoint(h);
+  assert.equal(statReport(book,8).races,round===8?1:0);
+ }
+ const qual=statReport(book,8,'qual'),race=statReport(book,8,'cup');
+ assert.equal(qual.laps,2);assert.equal(qual.races,0);assert.equal(qual.fastest.best.ms,4000);
+ assert.equal(race.laps,16);assert.equal(race.timed,9);assert.equal(race.fastest.best.ms,4000);
+ assert.equal(race.wins,1);assert.equal(race.log[0].laps,16);
+ const careerBook=pilotStats(storage);
+ const spectator=structuredClone(series);spectator.config.career={};
+ spectator.groups[0].shift();spectator.eliminated=[0];
+ careerBook.checkpoint({series:spectator,results:[],spectator:true,sessions:[{laps:[{time:1}]}]});
+ careerBook.conclude(spectator);careerBook.conclude(spectator);
+ const final=statReport(careerBook.book(c.id,car.id),8,'career');
+ assert.equal(final.laps,0);assert.equal(final.races,1);assert.equal(final.log[0].place,8);
+});
+test('Pilot totals outlive the bounded finish list and a storage quota failure cannot interrupt driving',()=>{
+ const storage=statsStorage(),c=circuit('anaconda'),car=tunedProfile('f132');
+ const key=statsKey(c.id,car.id);storage[key]='invalid';
+ const stats=pilotStats(storage);stats.book(c.id,car.id);assert.ok(stats.unsaved);
+ for(let i=0;i<34;i++){
+  const s=new Session(0,car,c);s.laps.push({time:6.5});s.finish=6.6;
+  stats.sprint(s,[s,{finish:null}]);
+ }
+ assert.ok(!stats.unsaved);
+ const r=statReport(pilotStats(storage).book(c.id,car.id),8);
+ assert.equal(r.races,34);assert.equal(r.wins,34);assert.equal(r.log.length,30);
+ storage.setItem=()=>{throw Error('quota')};
+ const s=new Session(0,car,c);s.laps.push({time:6});
+ stats.drive(s,'solo');assert.ok(stats.unsaved);assert.equal(statReport(stats.book(c.id,car.id),8).laps,35);
+});
+
+test('Four-lane drafts use public lane numbers in both directions and export earlier setup records separately',()=>{
+ for(const reverse of [true,false]){
+  const storage=layoutStorage(),v=saveTrack({...template(1,4,112),reverse},storage);
+  try{
+   const c=circuit(v.id),car=tunedProfile('junior32'),s=new Session(laneIndex(1,c),car,c);
+   const stats=pilotStats(storage);s.laps.push({time:4.7});stats.drive(s,'solo');
+   const r=statReport(pilotStats(storage).book(v.id,car.id),4);
+   assert.equal(r.laps,1);assert.equal(r.fastest.number,1);
+   const plain=statCSV(r,v.name,car.name,'solo',false),csv=statCSV(r,v.name,car.name,'solo',false,[4654,5100]);
+   assert.equal(csv.split('\r\n').length,5);
+   assert.ok(csv.includes('стапеля')&&!plain.includes('стапеля'));
+   assert.ok(csv.split('\r\n')[1].endsWith('"4,654"'));
+   assert.ok(csv.split('\r\n')[2].endsWith('"5,100"'));
+   assert.equal(r.rows[1].best,null);
+  }finally{removeTrack(v.id,storage)}
+ }
+});
