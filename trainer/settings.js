@@ -1,6 +1,6 @@
 const defaults={
  frameCap:0,showFrameTime:false,renderScale:100,shadowSize:-1,filterLevel:0,lens:true,mirrors:true,
- motorGain:100,brushWhine:65,rivalGain:70,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
+ startGain:80,motorGain:100,brushWhine:65,rivalGain:70,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
  roadFov:64,chaseGap:29,chaseHeight:84,pilotScale:100,eyeHeight:102,followRate:100,anticipate:100,orbitRate:100,invertY:false,
  miniMap:true,marker:true,showMeters:true,showCaution:true,showOrder:false,showCondition:false,showNames:false,helpKeys:true,dashStyle:'full',dashTransparency:0,
  gasResume:true,deadZone:2.5,triggerCurve:'linear'

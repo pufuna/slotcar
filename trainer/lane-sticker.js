@@ -4,7 +4,7 @@ import * as T from 'three';
 // §4.2.15. Put the spot under the existing lacquer lighting. Project it
 // directly onto the mould, so even folds, damage and LOD changes cannot
 // separate it from the shell or cause two coplanar surfaces to flicker.
-export function fitLaneSticker(car,id,lane){
+export function fitLaneSticker(car,id,lane,onTrack=false){
  const surface=car.getObjectByName(id+'-lexan').material;
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=256;
@@ -42,7 +42,12 @@ export function fitLaneSticker(car,id,lane){
   ctx.fillStyle=color;ctx.fill();
   ctx.fillStyle=ink;
   ctx.font='900 198px Arial, sans-serif';ctx.textAlign='center';
+  // Face the race number towards the front of the car. Only rotate
+  // this digit, keeping the livery, entry number and desk views intact.
+  ctx.save();
+  if(onTrack)ctx.setTransform(-1,0,0,-1,256,256);
   ctx.fillText(String(number),128,198,168);
+  ctx.restore();
   texture.needsUpdate=true;
  };
  car.setLane(lane.number,lane.color);

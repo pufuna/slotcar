@@ -180,7 +180,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
  const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));
  if(formula)contact.scale.set(.84,.80,1);
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
- if(lane)fitLaneSticker(car,id,lane);
+ if(lane)fitLaneSticker(car,id,lane,true);
  fitMounts(car,id,setup);fitWear(car);
  if(lane?.entry)markModel(car,id,setup?.frame,lane.entry);
  return car;

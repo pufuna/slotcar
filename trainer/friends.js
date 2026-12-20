@@ -125,11 +125,13 @@ export function friends(ui){
   if(staging.checking)return 'Сверяем время старта · '+staging.synced+' / '+members.length;
   return 'Готовы '+staging.ready.size+' / '+members.length+' · Ждём пилота «'+label(staging.waiting)+'»';
  }
+ // Sample once per frame for both the race bar and the start tones.
+ let remain=null;
  function display(){
   if(!heat)return;
   const order=standings(heat),me=heat.find(s=>s.index===local);
   const position=order.indexOf(me)+1;
-  const remain=started?Math.ceil((started-performance.now())/1000):0;
+  remain=ended?null:staging.secondsLeft(performance.now());
   const waiting=queue.waiting;
   $('raceBar').classList.toggle('lagging',!!waiting);
   $('raceBar').textContent=!started?beforeStart():remain>0?'Старт через '+remain:
@@ -449,6 +451,7 @@ export function friends(ui){
  }};
  return {
   get active(){return !!heat},
+  get countdown(){return remain},
   pilotName(index){return names.get(index)},
   get open(){return room.open},
   get driving(){return started>0&&performance.now()>=started&&!ended},

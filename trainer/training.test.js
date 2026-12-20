@@ -3830,8 +3830,8 @@ test('The inspection sheet and the Russian race gate agree, including the Produc
  }finally{delete globalThis.document}
 });
 test('Lane spots follow all 40 slots without repainting the mould or persisting in the desk model',()=>{
- let numeral;
- const ctx=new Proxy({fillText:value=>{numeral=value}},{get:(target,key)=>target[key]??(()=>ctx)});
+ let numeral,transform;
+ const ctx=new Proxy({setTransform:(...v)=>{transform=v},fillText:value=>{numeral=value}},{get:(target,key)=>target[key]??(()=>ctx)});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
   for(const {id} of classes){
@@ -3846,6 +3846,7 @@ test('Lane spots follow all 40 slots without repainting the mould or persisting 
     const n=laneNumber(i,v.id);
     car.setLane(n,laneColor(i,v.id));
     assert.equal(numeral,String(n));assert.equal(car.userData.laneColor,colors[n-1]);
+    assert.deepEqual(transform,[-1,0,0,-1,256,256]);
     const old=stamp.version;car.setLane(n,colors[n-1]);assert.equal(stamp.version,old);
    }
    assert.equal(surface.map.version,paint);
@@ -11318,4 +11319,65 @@ test('The high-speed brush tone follows shaft RPM, stays quiet at low speed and 
   const worn=soundState(id,11,1,0,pose,3,2,0,11*1.07,p.setup);
   assert.ok(Math.abs(worn.shaftHz-1.07*a.shaftHz)<1e-8);
  }
+});
+
+import {startSignals} from './motor.js';
+
+function signalProbe(){
+ const notes=[],master={};
+ const c={
+  createGain(){
+   return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}},
+    connect(node){assert.equal(node,master)}};
+  },
+  createOscillator(){
+   return {frequency:{},connect:amp=>amp,start(t){this.begin=t},stop(t){
+    notes.push([this.begin,this.frequency.value,Math.round((t-this.begin)*1000)]);
+   }};
+  }
+ };
+ return {notes,play:startSignals(c,master)};
+}
+
+test('Start signals follow local heat ticks once per second through pauses, practice rotation and qualifying',()=>{
+ const course=circuit('orsk'),group=practiceGroup(course,10,2);
+ const series=createSeries({count:8,lane:1,qual:15,duration:8,level:1});
+ const qual=new TimedHeat(series,course,classes[0],[freshLanes()],cleanRun);
+ const bots=new BotHeat(new Session(),[],5,1);
+ const {notes,play}=signalProbe();
+ for(const heat of [bots,qual,group,group]){
+  if(heat===group&&heat.countdown===0)assert.ok(group.rotate(group.next));
+  const begin=notes.length;
+  for(let i=0;i<800;i++){
+   play(heat,true,.8,i*dt);
+   if(i===264){
+    play(heat,false,.8,i*dt);
+    play(heat,true,.8,i*dt);
+   }
+   heat.step(0,.55,0);
+  }
+  assert.deepEqual(notes.slice(begin),[[0,660,120],[1,660,120],[2,660,120],[3,1320,360]]);
+ }
+});
+
+test('Start signals wait for network green, skip missed or muted ticks and never play in solo practice',()=>{
+ const {notes,play}=signalProbe();
+ const line=new RaceStart(true,1,[1,2]);
+ let now=500;
+ const heat={get countdown(){return line.secondsLeft(now)}};
+ play(null,true,1,0);
+ play(heat,true,1,0);
+ line.loaded(now);
+ assert.equal(heat.countdown,null);
+ line.receive(2,{t:'ready'},now);
+ assert.equal(heat.countdown,3);
+ play(heat,true,1,0);
+ now+=1100;play(heat,true,0,1.1);play(heat,true,1,1.1);
+ now+=900;play(heat,true,1,2);
+ now+=1000;play(heat,true,1,3);play(heat,true,1,3.01);
+ play(null,true,1,4);play(heat,true,1,4.1);
+ const skipped={countdown:3};play(skipped,true,1,5);
+ skipped.countdown=0;play(skipped,true,1,8);
+ play({countdown:2},false,1,9);
+ assert.deepEqual(notes,[[0,660,120],[2,660,120],[3,1320,360],[5,660,120],[8,1320,360]]);
 });

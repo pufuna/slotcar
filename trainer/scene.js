@@ -454,9 +454,9 @@ function loadRecords(){
  boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
  record=boardRecords[game.index];
 }
-let networkLaps=0;
+let networkLaps=0,gridDrawn=false;
 function reset(index=game.index,session){
- networkLaps=0;
+ networkLaps=0;gridDrawn=false;
  director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
@@ -1547,7 +1547,11 @@ function frame(now){
  const target=blocked?0:key||mouse?1:staged.gas;
  const trigger=blocked?0:analogue;
  let gas=Math.max(trigger,staged.sample(target,0));
- if(running){
+ // Loading the first on-track shaders can stall a slow GPU. Show the
+ // grid before starting the local clock or playing the first signal.
+ // Network heats already wait for all peers to render their grids.
+ const preparing=botRace?.tick<0&&!gridDrawn;
+ if(running&&!preparing){
   const n=multiplayer.active?networkLaps:game.laps.length;
   if(multiplayer.active){
    // Transmit the actual sampled trigger so peers don't need our settings.
@@ -1590,7 +1594,9 @@ function frame(now){
    }
   }
  }
- engine(game,running&&!botRace?.stoppage,game.clock+1e-8<game.pitTime?0:gas,muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents);
+ engine(game,running&&!preparing&&!botRace?.stoppage,game.clock+1e-8<game.pitTime?0:gas,
+  muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents,
+  multiplayer.active?multiplayer:preparing?null:botRace);
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){
@@ -1623,6 +1629,7 @@ function frame(now){
  if(running||changed||snap)rubber.sync(running&&!snap?now:0);
  if(!pits.active&&(snap||running||changed||preview)){
   render(Math.min(.25,(now-lastDraw)/1000),now);lastDraw=now;
+  if(preparing&&running){gridDrawn=true;when=performance.now()}
  }
  changed=running;requestAnimationFrame(frame);
 }

@@ -60,6 +60,34 @@ export function spectrum(a,rate=44100,whine=65){
   mesh:.245*load*rolloff(g,6800)*Math.sqrt(a.module/.4)
  };
 }
+// Read the actual starting clock once per frame. A pause freezes the
+// count. A slow frame or a late network join must never replay old tones.
+export function startSignals(c,master){
+ let previous,last=null,voice;
+ return (heat,running,level,t)=>{
+  const left=heat?.countdown??null;
+  const changed=heat!==previous||last!==left;
+  const green=left===0&&previous===heat&&last>0;
+  if(voice&&(changed||!running||!level)){
+   voice.gain.cancelScheduledValues(t);
+   voice.gain.setTargetAtTime(0,t,.003);
+   voice=null;
+  }
+  previous=heat;last=left;
+  if(!changed||!running||!level||(!green&&!(left>=1&&left<=3)))return;
+  const tone=c.createOscillator(),amp=c.createGain(),end=t+(green?.36:.12);
+  tone.frequency.value=green?1320:660;
+  const peak=.16*level;
+  amp.gain.setValueAtTime(0,t);
+  amp.gain.linearRampToValueAtTime(peak,t+.006);
+  amp.gain.setValueAtTime(peak,end-.03);
+  amp.gain.linearRampToValueAtTime(0,end);
+  tone.connect(amp).connect(master);
+  voice=amp;
+  tone.onended=()=>{amp.disconnect();if(voice===amp)voice=null};
+  tone.start(t);tone.stop(end);
+ };
+}
 export function audioGraph(c){
  const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
  bus.gain.value=master.gain.value=0;
@@ -124,6 +152,7 @@ export function audioGraph(c){
  }
  // Each competitor gets a motor, a noisy gear mesh and tyre contact at
  // its own stereo position. The room and limiter are shared by all cars.
+ const signal=startSignals(c,master);
  const field=[];
  function rivalChannel(index){
   const bus=c.createGain(),stereo=c.createStereoPanner(),filter=c.createBiquadFilter();
@@ -154,11 +183,12 @@ export function audioGraph(c){
    previous=car;hit=car.impacts;off=car.offs;wall=hits;
   };
  }
- return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[]){
+ return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
   wet.gain.setTargetAtTime(.29*(mix.reverb??100)/100,t,.022);
   mixEffects=mix.impacts;
   master.gain.setTargetAtTime(volume,t,.015);
+  signal(heat,running,volume?(mix.startGain??80)/100:0,t);
   const count=opponents.length;
   for(let i=0;i<Math.max(count,field.length);i++){
    const play=field[i]??=rivalChannel(i);
@@ -205,9 +235,9 @@ export function motor(){
   if(context.state==='suspended')context.resume().catch(()=>{});
  }
  for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
- return (game,running,gas,volume,mix,opponents)=>{
+ return (game,running,gas,volume,mix,opponents,heat)=>{
   if(running&&!active)unlock();
-  if(update&&(running||active))update(game,running,gas,volume,undefined,mix,opponents);
+  if(update&&(running||active))update(game,running,gas,volume,undefined,mix,opponents,heat);
   active=running;
  };
 }

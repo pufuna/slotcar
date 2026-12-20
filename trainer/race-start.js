@@ -20,6 +20,10 @@ export class RaceStart{
   this.green=0;
   this.late=0;
  }
+ // Until the handshake completes there is no clock to announce.
+ secondsLeft(now){
+  return this.green?Math.max(0,Math.ceil((this.green-now)/1000)):null;
+ }
  get checking(){return this.host?this.ready.size===this.lanes.length:this.received.length>0}
  get waiting(){return this.lanes.find(lane=>!this.ready.has(lane))}
  get synced(){
