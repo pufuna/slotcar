@@ -7,7 +7,7 @@ import {tunedProfile,choices} from './setup.js';
 const ctx=new Proxy({},{get:()=>()=>ctx});
 globalThis.document={createElement:()=>({getContext:()=>ctx})};
 const mm=n=>n.toFixed(4);
-console.log('class,rotor,parts,field,can,gap_mm,vertex_gap_mm,surface_gap_mm,nominal_length_mm,mesh_length_mm,nominal_height_mm,mesh_height_mm,strap_height_mm,strap_outer_width_mm');
+console.log('class,rotor,diameter_mm,parts,field,can,gap_mm,vertex_gap_mm,surface_gap_mm,nominal_length_mm,mesh_length_mm,nominal_height_mm,mesh_height_mm,strap_height_mm,strap_outer_width_mm');
 for(const id of process.argv.includes('--g7')?['g7']:['es24','es32'])for(const rotor of choices(id).rotor[1]){
  const options=choices(id,{rotor});
  for(const segments of options.segments[1])for(const airGap of options.airGap[1]){
@@ -50,7 +50,7 @@ for(const id of process.argv.includes('--g7')?['g7']:['es24','es32'])for(const r
   assert.ok(Math.abs(gap-airGap)<.001&&Math.abs(surface-airGap)<.001);
   assert.ok(Math.abs(pole.length-f.length)<.001&&Math.abs(pole.height-f.height)<.001);
   assert.ok(strap.height>=pole.height-.001);
-  console.log([id,arm.name,segments,f.code,f.can,...[airGap,gap,surface,f.length,pole.length,
+  console.log([id,arm.name,mm(arm.diameter),segments,f.code,f.can,...[airGap,gap,surface,f.length,pole.length,
    f.height,pole.height,strap.height,strap.width].map(mm)].join(','));
   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});
  }

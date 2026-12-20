@@ -2498,7 +2498,7 @@ test('Qualifying permits repairs without tyre replacement, then a short cool-dow
  assert.equal(new TimedHeat(series,circuit(),s.car,[freshLanes()],cleanRun).player.motorTemp,p.motorTemp);
 });
 
-import {checkedGrid,readCar,packCar,sameGrid,inspection,allowedRoom} from './grid.js';
+import {checkedGrid,readCar,packCar,sameGrid,inspection,allowedRoom,details as roomDetails} from './grid.js';
 import {choices as catalogue} from './setup.js';
 const twoPilots={course:'ufa',model:'es24',lanes:[4,3],format:'club',limit:'any',laps:10};
 test('Custom paint and every catalogue entry survive a personal race packet',()=>{
@@ -3343,7 +3343,8 @@ test('Koford reference blanks use actual stack lengths, diameters and a positive
  try{
   for(const [id,rotor,d,l] of [
    ['f132','h235',465,235],['f132','s235',459,235],['f132','h240',480,240],['es24','k300',480,300],['es24','s300',459,300],
-   ['es32','h240',480,240],['es32','h300',480,300]]){
+   ['es32','h240',480,240],['es32','h300',480,300],['es24','s456',456,300],
+   ['f132','h470',470,235],['f132','s455',455,235],['f132','s456',456,235],['f132','s465',465,235]]){
    for(const airGap of [.1,.3]){
     const p=tunedProfile(id,null,{rotor,segments:16,airGap});
     assert.equal(p.setup.rotor,rotor);
@@ -3367,7 +3368,7 @@ test('Koford reference blanks use actual stack lengths, diameters and a positive
     if(id!=='f132'){
      const field=sample('field-segments');
      assert.ok(Math.abs(field.min-pole.radius-airGap)<.025,id+' gap '+(field.min-pole.radius));
-     assert.equal(model.getObjectByName('field-segments').userData.count,8);
+     assert.equal(model.getObjectByName('field-segments').userData.count,rotor==='s456'?1:8);
     }
    }
   }
@@ -4821,6 +4822,57 @@ test('Catalogue winding, shaft and timing follow each armature through custom gr
  for(const p of [tunedProfile('f132',null,{frame:'mack'}),tunedProfile('es24',null,{drive:'bldc'}),tunedProfile('prod24')]){
   assert.equal(p.kit.coil,null);assert.ok(!('shaft' in p.setup));
  }
+});
+
+test('Koford grind choices match pole stock, identification and the SC54 extension, leaving old winds in place',()=>{
+ const opts=id=>({model:id,format:'ru',limit:'dc'});
+ for(const [id,rotor,diameter,code] of [
+  ['f132','h470',470,9],['f132','s455',455,10],['f132','s456',456,11],['f132','s465',465,12],
+  ['es24','s456',456,2]
+ ]){
+  const options=catalogue(id,{rotor});
+  const fields=id==='es24'?[2,4]:[2];
+  assert.deepEqual(options.segments?.[1]??[2],fields);
+  for(const segments of fields)for(const timing of options.timing[1]){
+   const p=tunedProfile(id,null,{rotor,segments,timing});
+   const packet=packCar(p,'mint');
+   assert.equal(packet[5],code);
+   assert.deepEqual(readCar(opts(id),packet).profile,p);
+   assert.ok(p.setupKey.includes(rotor));
+   const other=opponent(p,3,'motor',true);
+   assert.deepEqual(other.kit.armature,p.kit.armature);
+   assert.deepEqual(other.kit.field,p.kit.field);
+   const mm=(diameter*.0254).toFixed(2).replace('.',',');
+   for(const line of [roomDetails(p),motorLabel(p),equipmentLine(p)])assert.ok(line.includes(mm),line);
+   if(rotor==='s456'){
+    const f=p.kit.field;
+    assert.equal(f.code,id==='f132'?'M277ES-250':segments===4?'M277EQ-300':'M277ES-300');
+    assert.equal(f.can,id==='f132'?'M652':'M728');
+    assert.equal(f.shares.length,segments/2);
+   }else assert.equal(p.kit.field,null);
+  }
+  assert.ok(!tunedProfile(id,null,{rotor,drive:'bldc'}).kit.armature);
+ }
+ const small=tunedProfile('f132',null,{rotor:'s455'}),large=tunedProfile('f132',null,{rotor:'s465'});
+ assert.ok(large.kit.inertiaRatio>small.kit.inertiaRatio&&large.kit.noLoad<small.kit.noLoad);
+ assert.ok(large.weight>small.weight);
+ const a=small.kit.coil,b=large.kit.coil;
+ assert.ok(Math.abs((a.resistance/b.resistance)-(a.ohms20/b.ohms20))<1e-10);
+ const trial=motorTrials(small,true).find(t=>t.code==='rotor=s465');
+ assert.ok(trial.name.includes('11,81')&&trial.original.includes('11,56'));
+ const list=catalogue('es32',{rotor:'h300'}).motor[1];
+ assert.deepEqual(list,['stock','t23g25','t26g26','torque','rpm','t18g24','t19g24_5']);
+ for(const motor of list){
+  const p=tunedProfile('es32',null,{rotor:'h300',motor});
+  assert.equal(p.setup.motor,motor);
+  assert.deepEqual(readCar(opts('es32'),packCar(p,'mint')).profile,p);
+  if(['t18g24','t19g24_5'].includes(motor)){
+   assert.equal(p.kit.coil.turns,motor==='t18g24'?18:19);
+   assert.equal(p.kit.coil.gauge,motor==='t18g24'?24:24.5);
+   assert.equal(tunedProfile('es32',null,{rotor:'h240',motor}).setup.motor,'stock');
+  }
+ }
+ assert.deepEqual(catalogue('f132',{rotor:'h240'}).timing[1],[28,24,26,20,22,21,23,25,27]);
 });
 
 test('Bare copper area, pole resistance, inertia, braking and heating change together',()=>{
@@ -8511,7 +8563,7 @@ test('Open armature stand reads the copper slots at both timing limits on every 
     n++;
    }
   }
-  assert.equal(n,20);
+  assert.equal(n,30);
  }finally{delete globalThis.document}
 });
 
@@ -9399,7 +9451,7 @@ test('Formula packs keep the original SC54 codes, record keys and stock calibrat
  }
  assert.equal(records.size,9);
  const bad=packCar(tunedProfile('f132'),'mint');
- for(const n of [-1,9,24]){
+ for(const n of [-1,13,24]){
   bad[5]=n;
   assert.throws(()=>readCar(opts,bad),/part/);
  }
@@ -10112,7 +10164,7 @@ test('Assembled open motors retain both races, the brushes, collector and pinion
  }finally{delete globalThis.document}
 });
 
-test('The same winding heats equally at equal current across all 46 ES, G-7 and Formula configurations',()=>{
+test('The same winding heats equally at equal current across all 52 ES, G-7 and Formula configurations',()=>{
  let measured=0;
  for(const id of ['es24','es32','g7','f132']){
   for(const rotor of catalogue(id).rotor[1]){
@@ -10141,7 +10193,7 @@ test('The same winding heats equally at equal current across all 46 ES, G-7 and 
    }
   }
  }
- assert.equal(measured,46);
+ assert.equal(measured,52);
 });
 
 import {hallWindows,wallPlane} from './hall-plan.js';

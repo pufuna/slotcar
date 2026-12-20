@@ -8,7 +8,7 @@ import {circuit} from './track.js';
 import {packCar,readCar} from './grid.js';
 
 const course=circuit('ufa');
-console.log('class,blank,kit,segments,length_mm,timing_deg,gap_mm,idle_rpm,cold_3m_s,cold_ms,cold_stop_m,warm_C,warm_3m_s,warm_ms,warm_stop_m');
+console.log('class,blank,diameter_mm,kit,segments,length_mm,timing_deg,gap_mm,idle_rpm,cold_3m_s,cold_ms,cold_stop_m,warm_C,warm_3m_s,warm_ms,warm_stop_m');
 for(const id of process.argv.includes('--formula')?['f132']:['es24','es32']){
  for(const rotor of choices(id).rotor[1]){
   const opts=choices(id,{rotor});
@@ -25,7 +25,7 @@ for(const id of process.argv.includes('--formula')?['f132']:['es24','es32']){
     assert.ok(run.sprint>0&&run.braking>0&&run.peak>0);
    }
    assert.ok(hot.temperature>cold.temperature);
-   const row=[id,armature.name,field?(field.code??'club'):'solid',segments,field?.length??'',timing,airGap,noLoad,
+   const row=[id,armature.name,armature.diameter,field?(field.code??'club'):'solid',segments,field?.length??'',timing,airGap,noLoad,
     cold.sprint,cold.peak,cold.braking,hot.temperature,hot.sprint,hot.peak,hot.braking];
    console.log(row.map(v=>typeof v==='number'?+v.toFixed(5):v).join(','));
   }

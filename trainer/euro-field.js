@@ -1,9 +1,11 @@
 // Koford 2026, pp. 8–9. The dimensions below are nominal, before
 // grinding. .250 magnets cover the .240 short stack. The catalogue
 // does not specify the final height of every individual ground piece.
+const is456=arm=>Math.abs(arm.diameter-.456*25.4)<1e-6;
 function blank(arm,count){
  const small=arm.name==='M275M-E',short=arm.name==='M255F-E';
  if(small){
+  if(is456(arm))return [count===4?'M277EQ-300':'M277ES-300','M728',.430];
   if(count===4)return ['M277FQ-300','M496',.400];
   if(count===6)return ['M277FQ-300 + A300','M496',.450,[4,1,4]];
   return [null,null,.450];
@@ -57,16 +59,19 @@ export function euroField(arm,count){
  return {code,can,shares,count,height:height*25.4,length:(arm.name==='M255F-E'?.250:.300)*25.4,gain,loss};
 }
 
-// Koford 2026 pp. 2, 8–9. Only the two selected diameters explicitly
-// listed for these .250 sets. No retrofit assumed for the .465 M255EH.
+// The manufacturer lists the FQ/A sets for .459 and .480 and the
+// ES-250 singles for .456. Keep the other custom cuts on a plain pair.
 export function formulaCounts(arm){
  switch(arm?.name){
-  case 'M275EH':return [2,4,6];
+  case 'M275EH':return is456(arm)?[2]:Math.abs(arm.diameter-.459*25.4)<1e-6?[2,4,6]:[];
   case 'M255F-E':return [2,4,6,10,24];
   default:return [];
  }
 }
 export function formulaField(arm,count){
+ if(arm.name==='M275EH'&&is456(arm)&&count===2){
+  return {code:'M277ES-250',can:'M652',count,shares:[1],height:.430*25.4,length:.250*25.4,gain:1,loss:1,ironLoss:1};
+ }
  // Keep the original single magnet per pole, including its calibration.
  if(count===2||!formulaCounts(arm).includes(count))return null;
  // Same two poles. Model a small change per doubling of the number

@@ -14,7 +14,7 @@ import {braceLabel} from './production-kit.js';
 import {barLabel,barResponse} from './torsion.js';
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
-import {frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
+import {armatureLabel,frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
 import {repairView} from './repair-ui.js';
 import {parts,worst,straighten} from './damage.js';
 import {lathe} from './wheel-ui.js';
@@ -333,7 +333,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(examining()){
    $('kitDescription').hidden=true;
    $('fitLabel').textContent=({rotorHousing:'Мотор в сборе',rotorSide:'Якорь',rotorEnd:'Опережение коллектора',rotorSplit:'Магнитная система',rotorField:'Радиальный зазор'})[partView]+'   /   '+profile.name;
-   const armName=field?.can==='M735'?'M199SAW · Ø '+fmt(armature.diameter,2)+' мм':armature.name;
+   const armName=field?.can==='M735'?'M199SAW · Ø '+fmt(armature.diameter,2)+' мм':armatureLabel(armature);
    $('fitName').textContent=armName+' · '+(partView==='rotorField'?fmt(s.airGap,2)+' мм':
     partView==='rotorSplit'?'2 × '+kit.segments/2:partView==='rotorSide'&&coil?coil.turns+' вит.':s.timing+'°');
    $('armSpeed').textContent='≈ '+Math.round(kit.noLoad).toLocaleString('ru');
@@ -347,7 +347,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     partView==='rotorSide'?'Пакет Ø '+fmt(armature.diameter,2)+' × '+fmt(armature.stack,2)+' мм. '+
      (coil?'Провод Ø '+fmt(coil.wire,3)+' мм без эмали. ':'Для примера показана базовая обмотка. ')+
      (armature.name.endsWith('EH')?'Выводы коллектора наклонены.':''):
-    partView==='rotorSplit'&&armature.name==='M255EH'?'Два цельных магнита. Для наборных выбери якорь M255F-E или M275EH.':
+    partView==='rotorSplit'&&id==='f132'&&!field&&armature.name!=='M255F-E'?'Два цельных магнита. Для наборных выбери M255F-E или M275EH Ø 11,66 мм.':
     partView==='rotorSplit'?(field?(field.code??'Клубная сборка')+(field.can?' · '+field.can:'')+'. На каждом из двух полюсов по '+field.count/2+' сегм.':'Два цельных магнита.')+' Для осмотра детали раздвинуты.':
     'Магниты на месте. Между железом и каждым магнитом '+fmt(s.airGap,2)+' мм. Меньше зазор — сильнее поле и ниже обороты.';
    if(field&&(id.startsWith('es')||id==='g7')&&partView==='rotorSplit'){
@@ -625,7 +625,7 @@ function compare(stock,profile,course,warm,pinned,trial){
  $('simulatedWear').hidden=!contact;
  const wear=contact?+$('benchWear').value:0;
  const caption=({kit,setup:s})=>[
-  kit.armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit,contact),axialLabel(kit,!!(stock.kit.axial?.modified||profile.kit.axial?.modified)),barLabel(kit),braceLabel(kit),ballastLabel(kit),
+  armatureLabel(kit.armature)??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit,contact),axialLabel(kit,!!(stock.kit.axial?.modified||profile.kit.axial?.modified)),barLabel(kit),braceLabel(kit),ballastLabel(kit),
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',

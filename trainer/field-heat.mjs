@@ -14,7 +14,7 @@ function rate(p,rpm,load){
  s.thermal(load);
  return (s.motorTemp-start)/dt;
 }
-console.log('class,rotor,parts,ohms20,stationary_half,stationary_full,rotation_no_current,rotation_half,half_minus_rotation,braking_half,bench_temp_c,hot_3m_ms,hot_braking_m');
+console.log('class,rotor,diameter_mm,parts,ohms20,stationary_half,stationary_full,rotation_no_current,rotation_half,half_minus_rotation,braking_half,bench_temp_c,hot_3m_ms,hot_braking_m');
 for(const id of ['es24','es32','g7','f132']){
  for(const rotor of choices(id).rotor[1]){
   const list=choices(id,{rotor}).segments?.[1]??[2];
@@ -36,7 +36,7 @@ for(const id of ['es24','es32','g7','f132']){
    const hot=bench(p,course,true);
    const cells=[p.kit.coil.ohms20,half,full,free,load,load-free,brake,hot.temperature,hot.sprint*1000,hot.braking];
    assert.ok(cells.every(Number.isFinite));
-   console.log([id,p.kit.armature.name,segments,...cells.map(n=>n.toFixed(7))].join(','));
+   console.log([id,p.kit.armature.name,p.kit.armature.diameter.toFixed(5),segments,...cells.map(n=>n.toFixed(7))].join(','));
   }
  }
 }

@@ -106,10 +106,16 @@ const blanks={
  // M199SAW is custom. .490 fits the two M283-350 set-ups. Stack
  // lengths are winding choices, not Koford part numbers.
  g7:[['g350','M199SAW · 350',.490,.350],['g330','M199SAW · 330',.490,.330],['g485','M199SAW · Ø .485',.485,.350]],
- es24:[['k300','M619M-E',.480,.300],['s300','M275M-E',.459,.300]],
+ es24:[['k300','M619M-E',.480,.300],['s300','M275M-E',.459,.300],['s456','M275M-E',.456,.300]],
  es32:[['h240','M255F-E',.480,.240],['h300','M255M-E',.480,.300]],
- f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240],['s235','M275EH',.459,.235]]
+ f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240],['s235','M275EH',.459,.235],
+  ['h470','M255EH',.470,.235],['s455','M275EH',.455,.235],['s456','M275EH',.456,.235],['s465','M275EH',.465,.235]]
 };
+// Include the diameter when the same part number denotes multiple cuts.
+export function armatureLabel(arm){
+ if(!arm||!['M255EH','M275EH','M275M-E'].includes(arm.name))return arm?.name;
+ return arm.name+' Ø '+arm.diameter.toFixed(2).replace('.',',')+' мм';
+}
 export function rotorSpec(id,key){
  const list=blanks[id];
  if(!list)return;
@@ -191,7 +197,8 @@ export function hardwareChoices(id,values={}){
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
   if(id==='g7'||id.startsWith('es')){
-   const counts=id==='g7'?(values.rotor==='g485'?[28]:[20,24]):[6,4,8,10,24,12,16,2];
+   const counts=id==='g7'?(values.rotor==='g485'?[28]:[20,24]):
+    values.rotor==='s456'?[2,4]:[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n===28?'28 · M735':n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
   }else if(id==='f132'){
    const counts=formulaCounts(arm);
@@ -205,7 +212,7 @@ export function hardwareChoices(id,values={}){
   const leads=out.arm12?select12(values?.arm12)[2]:id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
    id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
   if(leads&&(id!=='prod24'||values?.can!=='ps16')){
-   const steps=id.startsWith('es')?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
+   const steps=id.startsWith('es')||arm?.name==='M255F-E'?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
    out.timing=['Опережение коллектора',steps,steps.map(v=>(out.arm12&&values?.arm12==='ps'?'≈ ':'')+v+'°')];
   }
   if(hawkClass(id)){

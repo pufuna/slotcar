@@ -7,7 +7,7 @@ import {braceLabel} from './production-kit.js';
 import {barLabel} from './torsion.js';
 import {gearChoices,gearLabel} from './gearing.js';
 import {rims} from './wheel-kit.js';
-import {arm12Label,frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
+import {armatureLabel,arm12Label,frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
 import {choices,tunedProfile} from './setup.js';
 import {Session,dt} from './simulation.js';
 import {driver} from './racing.js';
@@ -139,7 +139,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    if(id==='f132')spec.rotor=['h235','h240','s235'][build%3];
    const {shaft,motor,segments}=choices(id,spec);
    if(id==='f132'){
-    if(segments)spec.segments=segments[1][1+(build-1)%(segments[1].length-1)];
+    if(segments)spec.segments=segments[1].length===1?segments[1][0]:segments[1][1+(build-1)%(segments[1].length-1)];
     else delete spec.segments;
    }
    // Normal 1/32 and Formula entries use different winds even on the
@@ -174,10 +174,10 @@ export function equipmentLine(car,compact=false){
  if(compact){
   const frame=({one:'СТ · 2 детали',split:'СТ · 3 детали',kolhoza:'KOLHOZA',c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c26t:'JK C26T',c95:'JK C95',champion:'Turbo Flex',flexi2:'Parma 595',parma:'Parma 575',genesis:'Genesis',
    mack:'Mack',h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
-  const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?(k.can.code==='d16'?'16D':'S16D'):s.arm12==='ps'?'PS-3006':s.arm12==='hand'?'H12 '+s.timing+'°':'X-12 '+s.can.toUpperCase()):k.armature?.name??(k.hawk?.replacement?'PS-4016':'M3A');
+  const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?(k.can.code==='d16'?'16D':'S16D'):s.arm12==='ps'?'PS-3006':s.arm12==='hand'?'H12 '+s.timing+'°':'X-12 '+s.can.toUpperCase()):armatureLabel(k.armature)??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
- return [k.frame,escLabel(k),k.brushless?k.name:k.armature?.name??k.name,arm12Label(k.can),k.hawk?.bell,brushLabel(k),axialLabel(k),barLabel(k),braceLabel(k),
+ return [k.frame,escLabel(k),k.brushless?k.name:armatureLabel(k.armature)??k.name,arm12Label(k.can),k.hawk?.bell,brushLabel(k),axialLabel(k),barLabel(k),braceLabel(k),
   s.segments&&s.segments+' сегм.',s.timing!=null&&!k.can&&s.timing+'°',
   s.airGap&&'зазор '+s.airGap.toFixed(2).replace('.',',')+' мм',
   k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');

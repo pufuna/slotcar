@@ -1,3 +1,4 @@
+import {armatureLabel} from './equipment.js';
 import {motorTrials,motorTrial} from './motor-trials.js';
 import {abilities,trialLap,opponent,pilotNames,equipmentLine,equipmentModes} from './opponents.js';
 import {sequence} from './lanes.js';
@@ -29,7 +30,7 @@ export function initRivals(){
 }
 const seconds=ms=>Number.isFinite(ms)?(ms/1000).toFixed(3).replace('.',',')+' с':'Нет времени';
 function referenceMotor({kit,setup:s}){
- const parts=[kit.armature?.name??kit.name];
+ const parts=[armatureLabel(kit.armature)??kit.name];
  if(s.segments)parts.push('сегменты '+s.segments);
  if(s.timing!=null)parts.push((s.arm12==='ps'?'≈ ':'')+s.timing+'°');
  if(kit.coil)parts.push(kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','));

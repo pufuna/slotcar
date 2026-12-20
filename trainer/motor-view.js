@@ -5,7 +5,7 @@ import {armDetails,armStand,timingStand,fieldStand,openArmDetails} from './armat
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {formatModule} from './gearing.js';
-import {bellLabel,windingLabel} from './equipment.js';
+import {armatureLabel,bellLabel,windingLabel} from './equipment.js';
 
 // Pack the straight conductors in one half-slot. Leave space for the
 // spindle, the adjacent pole's wires and the overhanging lamination shoe.
@@ -73,7 +73,7 @@ function termination(arm,wire,angled){
 export function motorLabel({kit,setup:s}){
  if(!kit)return 'Мотор';
  const {coil,shaft,armature}=kit;
- return [armature?.name??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit),axialLabel(kit),
+ return [armatureLabel(armature)??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit),axialLabel(kit),
   coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',

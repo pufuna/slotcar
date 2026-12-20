@@ -1,3 +1,4 @@
+import {armatureLabel} from './equipment.js';
 import {choices,tunedProfile} from './setup.js';
 
 // An experiment changes one catalogue choice. Related fields may appear or
@@ -8,13 +9,13 @@ const linked={
  can:['arm12','motor','timing'],rotor:['segments']
 };
 const text=v=>String(v).replace('.',',');
-function label(key,value,option){
+function label(key,value,option,car){
  const name=option[2]?.[option[1].indexOf(value)]??text(value);
  switch(key){
   case 'segments':return 'Сегменты · '+value;
   case 'timing':return 'Опережение · '+name;
   case 'airGap':return 'Зазор · '+name;
-  case 'rotor':return 'Якорь · '+name.slice(0,name.lastIndexOf(' · '));
+  case 'rotor':return 'Якорь · '+armatureLabel(car.kit.armature);
   case 'spring':return 'Пружина · '+name.split(' · ')[0];
   case 'wire9':return '9T · '+name;
   case 'motor':return name.replace(' · база','');
@@ -39,8 +40,8 @@ function candidates(player,russian){
    const keys=new Set([...Object.keys(setup),...Object.keys(car.setup)]);
    if([...keys].some(k=>k!==field&&car.setup[k]!==setup[k]&&!linked[field]?.includes(k)))continue;
    seen.add(car.setupKey);
-   const name=field==='unit'?car.kit.name:label(field,value,option);
-   list.push({code:field+'='+value,field,car,name,original:field==='unit'?player.kit.name:label(field,setup[field],option)});
+   const name=field==='unit'?car.kit.name:label(field,value,option,car);
+   list.push({code:field+'='+value,field,car,name,original:field==='unit'?player.kit.name:label(field,setup[field],option,player)});
   }
   if(list.length)groups.push(list);
  }
