@@ -1,8 +1,10 @@
 import {paletteIndex,pilotStation} from './lanes.js';
-import {apron,hallScale,roomYaw,hallDoors,jambHalf,trimHalf,doorHead} from './hall-plan.js';
+import {apron,hallScale,roomYaw,hallDoors,hallWindows,wallPlane,jambHalf,trimHalf,doorHead} from './hall-plan.js';
 import {postSigns} from './post-signs.js';
 import {stopPaint} from './stop-paint.js';
 import {groovedDeck} from './groove.js';
+import {footShadows,ceilingLights} from './hall-lighting.js';
+import {installWindows} from './daylight.js';
 import {fitHall} from './hall-fit.js';
 import {clubhouse} from './clubhouse.js';
 import {grainFinish} from './materials.js';
@@ -146,6 +148,8 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  ribbon(scene,road,[[edgeWidth,-deckThickness],[-edgeWidth,-deckThickness]],rail);
  // Underpass shadows are included in the road illumination texture.
  const support=id==='orsk'?mat(0xb5b6be):wood;
+ const feet=tableOnly?null:footShadows(canvasMap);
+ if(support!==wood&&!tableOnly)grainFinish(support,'plywood',detailLevel);
  const stands=Math.floor(course.length);
  for(let i=0;i<stands;i++){
   const p=road[Math.floor(i*count/stands)];
@@ -156,6 +160,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
   if(id==='umelets'||id==='anaconda'){
    for(const side of [-1,1]){
     const x=p.x+p.nx*.4*side,z=p.z+p.nz*.4*side;
+    feet?.metal(x,z);
     box(x,(p.y-.89)*.5,z,.037,p.y+.63,.037,black,rot);
     box(x,-.745,z,.074,.024,.074,black,rot);
    }
@@ -164,6 +169,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
   }
   // Plywood hourglass trestles under each span, visible from the drivers’ straight.
   const half=(p.y+.6)/2,foot=Math.min(.39,edgeWidth-.04);
+  feet?.trestle(p.x,p.z,rot,foot);
   for(const sign of [-1,1]){
    const shape=new T.Shape();
    shape.moveTo(-foot,0);shape.lineTo(foot,0);shape.lineTo(.085,half);
@@ -299,87 +305,55 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  const plaster=mat(({orsk:0xfff4e3,umelets:0xcb9879,kuznetsk:0xffeed4,anaconda:0xf4ddce})[id]??0xedece3);
  // Split the actual plaster and skirting at each opening. Widths here
  // are converted back to plan units because box() scales the interior.
- const doors=hallDoors(id);
+ const doors=hallDoors(id),windows=hallWindows(id);
  function partition(name,base){
-  const back=name==='back',side=name==='left'?-1:1;
-  const finish=baked(plaster.clone(),name),scale=back?sx:sz;
-  const end=back?8:5.5+apron;
-  let start=back?-8:-5.5;
-  function panel(l,r,bottom=-1.2){
-   const u=(l+r)/2,y=(bottom+3.8)/2,h=3.8-bottom;
-   if(back)box(u,y,-4.75,r-l,h,.16,finish);
-   else box(side*7.8,y,u,.15,h,r-l,finish);
+  const front=name==='front',across=name==='back'||front;
+  wallFixtures=front;
+  const outer=wallPlane[name]-(front?apron:0),sign=Math.sign(outer);
+  const finish=front?plaster:baked(plaster.clone(),name),scale=across?sx:sz;
+  const end=across?8:5.5+apron;
+  let start=across?-8:-5.5;
+  function panel(l,r,bottom=-1.2,top=3.8){
+   const u=(l+r)/2,y=(bottom+top)/2,h=top-bottom;
+   if(across)box(u,y,outer+sign*.09/sz,r-l,h,.18/sz,finish);
+   else box(outer+sign*.09/sx,y,u,.18/sx,h,r-l,finish);
   }
   function baseboard(l,r){
    const u=(l+r)/2;
-   if(back)box(u,-.707,-4.67+.009/sz,r-l,.104,.018/sz,base);
-   else box(side*(7.725-.009/sx),-.707,u,.018/sx,.104,r-l,base);
+   if(across)box(u,-.707,outer-sign*.009/sz,r-l,.104,.018/sz,base);
+   else box(outer-sign*.009/sx,-.707,u,.018/sx,.104,r-l,base);
   }
-  let skirting=start;
+  // At Anaconda one clerestory sits directly above the exit. Slice by
+  // both horizontal edges first, then fill only the solid vertical gaps.
+  const holes=[...doors,...windows].filter(d=>d.wall===name).map(d=>{
+   const half=d.width?d.width/2:jambHalf/scale;
+   return {l:d.at-half,r:d.at+half,low:d.low??-1.2,high:d.high??doorHead-.76};
+  }).sort((a,b)=>a.low-b.low);
+  const cuts=[...new Set([start,end,...holes.flatMap(h=>[h.l,h.r])])].sort((a,b)=>a-b);
+  for(let i=1;i<cuts.length;i++){
+   const l=cuts[i-1],r=cuts[i];
+   let y=-1.2;
+   for(const h of holes){
+    if(h.l>=r||h.r<=l)continue;
+    if(h.low>y)panel(l,r,y,h.low);
+    y=Math.max(y,h.high);
+   }
+   panel(l,r,y);
+  }
   for(const {at} of doors.filter(d=>d.wall===name).sort((a,b)=>a.at-b.at)){
-   panel(start,at-jambHalf/scale);
-   panel(at-jambHalf/scale,at+jambHalf/scale,doorHead-.76);
-   baseboard(skirting,at-trimHalf/scale);
-   start=at+jambHalf/scale;skirting=at+trimHalf/scale;
+   baseboard(start,at-trimHalf/scale);
+   start=at+trimHalf/scale;
   }
-  panel(start,end);baseboard(skirting,end);
+  baseboard(start,end);
+  wallFixtures=false;
  }
  partition('back',original?metal:blue);
- const lamp=new T.MeshBasicMaterial({color:0xffffff});
+ partition('left',metal);partition('right',id==='anaconda'?blue:metal);
+ partition('front',metal);
+ installWindows({windows,sx,sz,box,mat,canvasMap,front:on=>{wallFixtures=on}});
  if(original){
  for(const x of [-7.3,-4.95,4.95,7.3])box(x,1,-4.42,.51,3.8,.56,blue);
- }
- const exterior=canvasMap(1024,512,(c,w,h)=>{
-  const grad=c.createLinearGradient(0,0,0,h);
-  grad.addColorStop(0,'#e1efff');grad.addColorStop(.4,'#fffffd');grad.addColorStop(1,'#b3c5b7');
-  c.fillStyle=grad;c.fillRect(0,0,w,h);
-  c.fillStyle='#d5cec2';c.fillRect(0,174,w,338);
-  for(let j=0;j<2;j++)for(let k=0;k<8;k++){
-   c.fillStyle='#a1afc5';c.fillRect(25+131*k,215+j*151,82,112);
-   c.fillStyle='#e7e7ed';c.fillRect(64+131*k,215+j*151,6,112);
-  }
-  let seed=73;
-  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  for(let n=0;n<26;n++){
-   const x=rand()*w,y=420-rand()*260;
-   c.strokeStyle='#756349a0';c.lineWidth=7;c.beginPath();c.moveTo(x,512);c.lineTo(x-20,y);c.stroke();
-   for(let j=0;j<420;j++){
-    c.fillStyle=['#7b964190','#3a593ab0','#728c4db0','#b6c66a80'][j%4];
-    c.beginPath();c.arc(x+(rand()+rand()-1)*88,y+(rand()+rand()-1)*141,rand()*13,0,2*pi);c.fill();
-   }
-  }
-  c.filter='blur(4px)';c.drawImage(c.canvas,0,0);
-  c.fillStyle='#f2faff9c';c.fillRect(0,0,w,h);
- });
- const windowMat=new T.MeshBasicMaterial({map:exterior});
- if(id==='orsk')windowMat.color.setRGB(1.82,1.8,1.68);
- for(const sign of [-1,1]){
-  partition(sign===1?'right':'left',id==='anaconda'&&sign===1?blue:metal);
-  if(!original)continue;
-  for(let j=-1;j<=1;j++){
-   const z=j*3.1;
-   box(sign*7.64,.77,z,.17,1.48,1.96,metal);
-   box(sign*7.54,.77,z,.06,1.38,1.89,windowMat);
-   box(sign*7.48,.77,z,.08,1.42,.058,ivory);
-   box(sign*7.51,.03,z,.41,.06,2.1,ivory);
-   for(let k=-8;k<=8;k++)box(sign*7.56,-.34,z+k*.105,.16,.51,.092,ivory);
-  }
-  box(sign*7.36,1,-1.58,.65,3.8,.47,blue);
- }
- if(original){
- for(const sign of [-1,1]){
-  if(!original)continue;
-  for(let j=-1;j<=1;j++){
-   const z=j*3.1;
-   for(const a of [-.95,.95])box(sign*7.485,.765,z+a,.12,1.42,.046,ivory);
-   for(const y of [.082,1.47])box(sign*7.485,y,z,.12,.038,1.92,ivory);
-   box(sign*7.49,1.11,z,.067,.042,1.92,ivory);
-   box(sign*7.5,-.35,z,.12,.44,1.81,metal);
-   box(sign*7.43,-.09,z,.2,.05,1.84,ivory);
-   box(sign*7.61,-.3,z+1,.048,.53,.048,ivory);
-   box(sign*7.423,-.5,z,.06,.04,2.4,ivory);
-  }
- }
+ for(const sign of [-1,1])box(sign*7.36,1,-1.58,.65,3.8,.47,blue);
  const gold=mat(0xf7b737,{metalness:.24,roughness:.31});
  // Club trophy shelf
  for(const y of [.46,1.01,1.56])box(-3.31,y,-4.30,2.24,.037,.33,wood);
@@ -401,27 +375,29 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
   // In Orsk and Kuznetsk the windows run along the driver side.
   // They are visible in the end view and cast light across the table.
   wallFixtures=true;
-  box(0,1.3,4.76,16,5,.16,plaster);
-  if(id==='orsk'||id==='kuznetsk'){
-   const drape=mat(0x729789,{roughness:.88});
+  if(id==='orsk'){
+   const drape=mat(0x82aa98,{roughness:.92,vertexColors:true,emissive:0x172320});
    const linen=mat(0xe4ebe2);
    for(let j=-3;j<=3;j++){
     const x=j*2.12;
-    box(x,1.21,4.62,1.67,2.44,.05,windowMat);
-    for(const dx of [-.85,0,.85])box(x+dx,1.22,4.56,.055,2.47,.08,ivory);
-    box(x,.02,4.54,1.87,.08,.23,ivory);
-    for(let i=-7;i<=7;i++)box(x+i*.097,-.34,4.55,.064,.53,.18,ivory);
-    if(id==='orsk')for(const dir of [-1,1]){
-     // The side curtains gather above the sill, backed by sheer panels.
+    box(x,2.52,4.434,1.9,.034,.045,ivory);
+    for(const dir of [-1,1]){
+     // Vary the tie and fold of each curtain, keeping the hem in front of the sill.
      const cloth=new T.PlaneGeometry(1,1,44,15);
      const pos=cloth.attributes.position;
+     const shade=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+     const phase=2*j+.84*dir;
      for(let k=0;k<pos.count;k++){
       const u=pos.getX(k)+.5,t=pos.getY(k)+.5;
-      const fold=Math.cos(u*pi*10+.4*Math.sin(6*t));
-      const width=.22+.34*t+.12*Math.cos(4.7*t);
-      pos.setXYZ(k,(x+dir*(.84-width*u))*sx,2.56*t-.06,(4.36+.055*fold+.055*t)*sz);
+      const wave=u*pi*10+.65*Math.sin(6*t+phase)+.35*Math.cos(17*u+phase);
+      const fold=Math.cos(wave);
+      const width=.21+.33*t+.12*Math.cos(4.7*t)+.06*Math.sin(phase);
+      const hem=(.023*fold+.016*Math.sin(phase))*(1-t);
+      pos.setXYZ(k,(x+dir*(.84-width*u))*sx,2.56*t-.06+hem,(4.36+.055*fold+.055*t)*sz);
+      const light=.85-.31*fold+.10*Math.sin(wave*2)+.18*u;
+      shade.setXYZ(k,light,light,light);
      }
-     cloth.computeVertexNormals();
+     cloth.setAttribute('color',shade);cloth.computeVertexNormals();
      if(!endWall.has(drape))endWall.set(drape,[]);
      endWall.get(drape).push(cloth);
      if(dir===1){
@@ -439,7 +415,6 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
     for(let i=0;i<13;i++)box(x,i*.18-.57,-4.40,1.18,.042,.054,wood);
     box(x,-.45,-4.15,1.85,.56,.27,blue);
    }
-   for(let j=-6;j<=6;j++)box(j*1.14,2.09,-4.48,.28,.97,.08,lamp);
   }else if(id==='umelets'){
    // The open gallery has one continuous deck, slim steel balusters
    // and opaque infill below its handrail. Keep a full-height passage.
@@ -461,6 +436,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
    // Service stools near the ends of the straight, clear of the driving stations.
    for(const x of [-5.55,3.94]){
     const z=course.station+.11;
+    feet.stool(x,z);
     for(const [radius,y,h,m] of [[.165,-.275,.047,rail],[.025,-.53,.45,metal],[.17,-.734,.04,metal]]){
      if(!groups.has(m))groups.set(m,[]);
      groups.get(m).push(new T.CylinderGeometry(radius,radius,h,40).translate(x,y,z));
@@ -472,14 +448,11 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
     box(i*2.78,1.01,-3.04,.39,3.55,.4,ivory);
     box(i*2.78,-.644,-3.04,.413,.225,.423,metal);
    }
+   // Vertical blinds just inside the reveals, tied to the transom.
    for(let i=-3;i<=3;i++){
-    box(i*2,.94,-4.44,1.67,1.94,.11,windowMat);
-    box(i*2,.94,-4.36,.055,2,.08,ivory);
-    for(let n=-8;n<=8;n++){
-     box(i*2+n*.095,.94,-4.341,.069,1.95,.013,cream,.32);
-     box(i*2+n*.095,-.37,-4.37,.071,.51,.14,ivory);
-    }
-    box(i*2,-.051,-4.37,1.78,.07,.29,ivory);
+    box(i*2,1.96,-4.58,1.78,.054,.059,ivory);
+    for(let n=-8;n<=8;n++)
+     box(i*2+n*.095,.96,-4.567,.086,1.95,.004,cream,.74+.33*Math.sin(i*2));
    }
   }
  }
@@ -488,15 +461,8 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  wallFixtures=false;
  scene.userData.updateTiming=interior.userData.updateTiming;
  fitHall({id,sx,sz,scene:interior,canvasMap});
- const ceiling=ivory.clone(),grid=mat(0xb7b6b0);
- box(0,2.81,apron/2,17,.06,12+apron,ceiling);
- for(let j=-13;j<=13;j++)box(j*.6,2.77,apron/2,.009,.01,9.33+apron,grid);
- for(let k=-8;k<=14;k++)box(0,2.77,k*.6,15.44,.01,.009,grid);
- for(let j=-3;j<=3;j++)for(let k=-2;k<=4;k++){
-  box(j*2.4+.3,2.752,k*1.8+.3,.617,.056,.617,grid);
-  box(j*2.4+.3,2.72,k*1.8+.3,.566,.02,.566,lamp);
-  for(let i=-2;i<=2;i++)box(j*2.4+.3+i*.1,2.706,k*1.8+.3,.012,.012,.58,grid);
- }
+ feet.attach(scene);
+ const ceiling=ceilingLights(box);
  for(const [material,geos] of endWall){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
   obj.position.z=apron*sz;obj.layers.set(3);obj.receiveShadow=true;interior.add(obj);
@@ -504,7 +470,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  finishTable();
  for(const [material,geos] of fixtures){
   const obj=new T.Mesh(mergeGeometries(geos.map(g=>g.index?g.toNonIndexed():g)),material);
-  if([ceiling,grid,lamp].includes(material))obj.layers.set(1);
+  if(ceiling.has(material))obj.layers.set(1);
   else {obj.castShadow=material!==ivory;obj.receiveShadow=true}
   interior.add(obj);
  }

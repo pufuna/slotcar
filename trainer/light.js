@@ -1,5 +1,5 @@
 import {count} from './track.js';
-import {apron,roomSide} from './hall-plan.js';
+import {apron,roomSide,windowBanks,wallPlane} from './hall-plan.js';
 import {contactUniforms,contactShader} from './contact.js';
 import {reflection} from './reflection.js';
 import {grainMap} from './materials.js';
@@ -10,14 +10,15 @@ uniform sampler2D grainMap;
 uniform float detailLevel;
 uniform float focusDistance;
 uniform vec2 hallScale;
-uniform float glazing;
+uniform vec4 panes[2]; // centre height, clear half-height, pitch, half-width
+uniform vec4 banks[2]; // signed plane, lateral axis flag, lateral extent, shade
 uniform float roomFacing;
 vec3 hallReflection(vec3 origin,vec3 r,float gloss){
  if(detailLevel<.5)return vec3(.12,.14,.16)*smoothstep(-.35,.8,r.y);
  // Intersect in room coordinates so highlights stay fixed as the camera moves.
  origin.xz*=roomFacing/hallScale;
  r.xz*=roomFacing/hallScale;
- vec2 ceiling=origin.xz+r.xz*((2.74-origin.y)/max(r.y,.001));
+ vec2 ceiling=origin.xz+r.xz*((2.739-origin.y)/max(r.y,.001));
  vec2 cell=abs(mod(ceiling-vec2(.3)+vec2(1.2,.9),vec2(2.4,1.8))-vec2(1.2,.9));
  float d=max(cell.x,cell.y);
  float light=1.-smoothstep(.20,.33+gloss,d);
@@ -25,24 +26,30 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
  float ceilingMask=smoothstep(0.,.1,r.y)*(1.-smoothstep(7.65,7.85,abs(ceiling.x)))
                     *(1.-smoothstep(4.48+${apron/2},4.66+${apron/2},abs(ceiling.y-${apron/2})));
  light=(1.68*light+.21*spill)*ceilingMask;
- vec3 wall=origin+r*((sign(r.x)*7.55-origin.x)/max(abs(r.x),.001)*sign(r.x));
- vec2 w=abs(vec2(mod(wall.z+1.55,3.1)-1.55,wall.y-.77));
- float windowGlow=(1.-smoothstep(.54,1.03+gloss,max(w.x,w.y*1.35)))*(1.-smoothstep(4.3,4.5,abs(wall.z)))*smoothstep(.01,.08,abs(r.x));
- // The windows are behind the drivers in Orsk and Kuznetsk.
- if(glazing>0.){
-  vec3 bank=origin+r*((4.6+${apron}-origin.z)/max(r.z,.001));
-  vec2 pane=abs(vec2(mod(bank.x+1.06,2.12)-1.06,bank.y-1.21));
-  windowGlow=(1.-smoothstep(.62,.85+gloss,max(pane.x,pane.y*.7)))*(1.-smoothstep(7.24,7.44,abs(bank.x)))*smoothstep(.01,.08,r.z);
-  windowGlow*=.6+.4*smoothstep(.01,.08+gloss,pane.x);
+ // The same apertures illuminate clearcoat, braids and polished flooring.
+ float windowGlow=0.;
+ for(int i=0;i<2;++i){
+  vec4 bank=banks[i],pane=panes[i];
+  if(bank.w==0.)continue;
+  vec3 o=bank.y>0.?origin.zyx:origin;
+  vec3 dir=bank.y>0.?r.zyx:r;
+  float towards=dir.z*sign(bank.x);
+  float depth=(abs(bank.x)-sign(bank.x)*o.z)/max(towards,.001);
+  vec2 hit=o.xy+dir.xy*depth;
+  vec2 q=vec2(abs(mod(hit.x+.5*pane.z,pane.z)-.5*pane.z),abs(hit.y-pane.x));
+  float width=min(pane.w,.115+gloss);
+  float glow=(1.-smoothstep(pane.w-width,pane.w+width,q.x))
+            *(1.-smoothstep(pane.y-.10-gloss,pane.y+.10+gloss,q.y));
+  glow*=1.-smoothstep(bank.z-.06,bank.z+.06,abs(hit.x));
+  if(pane.w>.3){
+   glow*=.48+.52*smoothstep(.008,.04+gloss*.43,q.x);
+   glow*=.53+.47*smoothstep(.01,.04+gloss*.32,abs(hit.y-pane.x-.49*pane.y));
+  }
+  windowGlow+=glow*smoothstep(.01,.08,towards)*bank.w;
  }
  if(detailLevel>1.5 && gloss<.3){
-  float pane=abs(mod(w.x+.25,.5)-.25);
-  if(glazing<.5)windowGlow*=.38+.62*smoothstep(.018,.04+gloss*.35,pane);
-  float strip=abs(mod(cell.x+.05,.1)-.05);
+  float strip=abs(mod(cell.x+.046,.092)-.046);
   light*=.66+.59*smoothstep(.012,.025+gloss*.3,strip);
-  // Wall transoms and thin diffuse spill beyond the glass.
-  float row=glazing>0.?wall.y:wall.y-.77;
-  if(glazing<.5)windowGlow*=.32+.68*smoothstep(.025,.055+gloss*.18,abs(row-.3));
   if(gloss<.12){
    vec2 rim=vec2(1.-smoothstep(.007,.032,abs(cell.x-.286)),
                  1.-smoothstep(.007,.032,abs(cell.y-.286)));
@@ -56,9 +63,10 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
 // Shared by varnish, glazing, track and floor in the current room.
 export const modelExposure={value:1};
 export const detailLevel={value:2},focusDistance={value:0};
-const hallScale={value:new T.Vector2(1,1)},glazing={value:0},roomFacing={value:1};
+const hallScale={value:new T.Vector2(1,1)},roomFacing={value:1};
+const panes={value:[new T.Vector4(),new T.Vector4()]},banks={value:[new T.Vector4(),new T.Vector4()]};
 export function roomUniforms(shader){
- Object.assign(shader.uniforms,contactUniforms,{grainMap:{value:grainMap()},hallScale,glazing,roomFacing,detailLevel,focusDistance});
+ Object.assign(shader.uniforms,contactUniforms,{grainMap:{value:grainMap()},hallScale,panes,banks,roomFacing,detailLevel,focusDistance});
 }
 const coords={
  road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
@@ -88,7 +96,13 @@ function tableShadow(course,name,sx,sz){
 }
 export function setHallLight(course,sx,sz){
  hallScale.value.set(sx,sz);roomFacing.value=roomSide(course);
- glazing.value=Number(['orsk','kuznetsk'].includes(course.id));
+ for(const v of banks.value)v.set(0,0,0,0);
+ windowBanks(course.id).forEach(({wall,count,pitch,width,low,high},i)=>{
+  const side=wall==='left'||wall==='right';
+  const dim=wall==='back'&&course.id==='kuznetsk' ? .48 : 1;
+  panes.value[i].set((low+high)*.5,(high-low)*.5-.06,pitch,width*.5-.06);
+  banks.value[i].set(wallPlane[wall],Number(side),((count-1)*pitch+width)*.5,dim);
+ });
 }
 // §5.1.3. Physical hundredths on each lane, including the bridge ramps.
 // One texel per road vertex. Linear interpolation along the actual mesh
@@ -185,7 +199,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     `:''}
     ${procedural?'if(P.y<.01)incoming*=texture2D(lightingMap,P.xz/hallScale/vec2(18.,14.)+.5).r;':''}
     if(mapReady){
-     incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,1.7)'}.rgb*2.5;
+     incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,2.62)'}.rgb*2.5;
     }
     ${floor||name==='left'||name==='right'?`
     // The light maps end at the old windows. Continue the fixtures over
@@ -323,6 +337,10 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
      if(detailLevel>1.5){
       vec3 grain=texture2D(grainMap,P.xz*.08,.6).rgb;
       outgoingLight*=.91+.17*grain.r;
+      vec2 edgeDistance=vec2(7.725,4.68+${apron/2})-abs(roomFacing*P.xz/hallScale-vec2(0.,${apron/2}));
+      float recess=smoothstep(.02,.48,min(edgeDistance.x,edgeDistance.y));
+      outgoingLight*=.55+.45*recess;
+      bounce*=.44+.56*recess;
      // Vary the finish per tile, keeping mortar below the specular layer.
      ${!['orsk','kuznetsk'].includes(course.id)?`
       vec2 square=abs(fract(vMapUv)-.5);

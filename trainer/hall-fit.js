@@ -9,7 +9,8 @@ export function fitHall({id,sx,sz,scene,canvasMap}){
  const batches=new Map(),floor=-.76;
  const enamel=new T.MeshStandardMaterial({vertexColors:true,roughness:.58});
  const nickel=new T.MeshStandardMaterial({vertexColors:true,metalness:.57,roughness:.33});
- const shade=new T.MeshBasicMaterial({transparent:true,opacity:.46,depthWrite:false,
+ const shade=new T.MeshBasicMaterial({transparent:true,opacity:.68,depthWrite:false,
+  polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-1,
   map:canvasMap(128,128,c=>{
    const g=c.createRadialGradient(64,64,4,64,64,64);
    g.addColorStop(0,'#1b1009bb');g.addColorStop(.52,'#1b100962');g.addColorStop(1,'#1b100900');

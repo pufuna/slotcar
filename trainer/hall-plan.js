@@ -66,3 +66,22 @@ export function doorPose({wall,at},sx,sz){
  const side=wall==='left'?-1:1;
  return [side*7.725*sx,at*sz,-side*Math.PI/2];
 }
+
+// In plan metres along each wall. Heights are relative to the table.
+// Both the cut-outs and the reflection shader use these same window banks.
+export function windowBanks(id){
+ const front={wall:'front',count:7,pitch:2.12,width:1.75,low:.05,high:2.43};
+ const side={count:3,pitch:3.1,width:1.96,low:.06,high:1.50};
+ switch(id){
+  case 'ufa':return [{...side,wall:'left'},{...side,wall:'right'}];
+  case 'orsk':return [front];
+  case 'kuznetsk':return [front,{wall:'back',count:7,pitch:2,width:1.69,low:-.025,high:1.91}];
+  case 'anaconda':return [{wall:'back',count:13,pitch:1.14,width:.32,low:1.61,high:2.58}];
+  default:return [];
+ }
+}
+export const wallPlane={back:-4.67,front:nearWall,left:-7.725,right:7.725};
+export function hallWindows(id){
+ return windowBanks(id).flatMap(bank=>Array.from({length:bank.count},(_,i)=>
+  ({...bank,at:(i-(bank.count-1)/2)*bank.pitch})));
+}

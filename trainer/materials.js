@@ -70,7 +70,10 @@ export function grainFinish(material,kind,detailLevel,wear={value:0}){
     float line=texture2D(grainMap,vec2(q.x+q.z,q.y*17.)*.35).r;
     float wash=texture2D(grainMap,vec2(q.x+q.z,q.y*9.)*.024).g;
     outgoingLight*=vec3(1.,.965,.92)*(.73+.24*line+.33*wash);
-    outgoingLight*=.52+.48*smoothstep(-.76,-.55,q.y);
+    // Less sky reaches either end of a support. Keep the middle
+    // bright enough to read the edge of the crossing board.
+    outgoingLight*=.39+.61*smoothstep(-.76,-.51,q.y);
+    outgoingLight*=1.-.44*smoothstep(-.43,-.11,q.y);
    `,
    rail:`
     vec2 q=vec2(localPos.x+localPos.z*.8,localPos.y*7.);

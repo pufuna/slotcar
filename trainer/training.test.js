@@ -10056,3 +10056,46 @@ test('The same winding heats equally at equal current across all 46 ES, G-7 and 
  }
  assert.equal(measured,46);
 });
+
+import {hallWindows,wallPlane} from './hall-plan.js';
+import {setHallLight,roomUniforms} from './light.js';
+test('All 40 courtyard panes are inside real openings and reflections follow the active hall',()=>{
+ const shader={uniforms:{}};
+ roomUniforms(shader);
+ const {banks,panes}=shader.uniforms;
+ let total=0;
+ for(const id of ['orsk','ufa','anaconda','kuznetsk','umelets']){
+  const course=circuit(id),{sx,sz}=hallScale(course),root=new Group();
+  hall(root,()=>{},course);root.updateMatrixWorld(true);
+  setHallLight(course,sx,sz);
+  const club=root.getObjectByName('club-interior');
+  const batch=root.getObjectByName('trestle-shade');
+  assert.ok(batch&&batch.geometry.attributes.position.count>100);
+  assert.equal(batch.material.depthWrite,false);
+  const windows=hallWindows(id);
+  assert.equal(banks.value.filter(v=>v.w>0).length,new Set(windows.map(w=>w.wall)).size);
+  for(const {wall,at,low,high,width,pitch} of windows){
+   const lateral=wall==='left'||wall==='right',plane=wallPlane[wall];
+   const i=banks.value.findIndex(v=>v.x===plane&&v.w>0);
+   assert.ok(i>=0);
+   assert.equal(banks.value[i].y,Number(lateral));
+   assert.equal(panes.value[i].z,pitch);
+   assert.equal(panes.value[i].x,(low+high)*.5);
+   const v=Math.sign(plane),h=(low+high)*.5;
+   for(const a of [-.21,.21]){
+    const p=lateral?new Vector3(plane*sx-v*.018,h,(at+a*width)*sz):
+     new Vector3((at+a*width)*sx,h,plane*sz-v*.018);
+    const dir=lateral?new Vector3(v,0,0):new Vector3(0,0,v);
+    const ray=new Raycaster(club.localToWorld(p),dir.transformDirection(club.matrixWorld),0,.22);
+    if(wall==='front')ray.layers.enable(3);
+    const hit=ray.intersectObject(club,true)[0];
+    assert.equal(hit?.object.material.name,'courtyard',[id,wall,at,a]);
+    assert.ok(Math.abs(hit.distance-.175)<.00001);
+   }
+   total++;
+  }
+ }
+ assert.equal(total,40);
+ setHallLight({id:'custom'},1,1);
+ assert.ok(banks.value.every(v=>v.w===0));
+});

@@ -101,7 +101,6 @@ export function clubhouse({id,sx,sz,scene,box,mat,canvasMap,wood,metal,ivory,blu
    }
   });
   sign('club-ufa',notice,2.55,.91,-4.546,2.885,1.49,0);
-  box(0,1.12,4.76,16,3.9,.16,ivory);
  }
  if(id==='anaconda'){
   box(7.56,2,0,.26,.23,9.3,pale);
