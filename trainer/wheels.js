@@ -164,6 +164,7 @@ export function fitWear(car){
   const key=left*10000+right;
   if(car.userData.wear===key)return;
   car.userData.wear=key;
+  car.userData.leftLoss=left/1000;car.userData.rightLoss=right/1000;
   const roll=Math.asin((right-left)/(1000*gauge));
   // With unequal rear tyres and a rigid front crossmember the car can
   // rest on only three wheels. Raise the low shoulder to road level and

@@ -169,6 +169,7 @@ export function friends(ui){
  function deliver(outbox){
   started=staging.green;
   if(started){
+   for(const s of heat)s.archDrag=staging.archDrag;
    clearTimeout(timeout);
    const active=queue;
    backup=setInterval(()=>{

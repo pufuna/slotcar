@@ -1,3 +1,5 @@
+import {closedArch,shellShift,shellUnit} from './shell-fit.js';
+import {archView} from './arch-view.js';
 import {bodyPin,euroMounts} from './euro-mounts.js';
 import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
@@ -142,8 +144,11 @@ export function fitMounts(car,id,setup){
  assembly(car,id,setup);
  const offsets=body.map(m=>m.position.z);
  const brush=car.getObjectByName('brush-left'),height=brush.position.y;
+ const flex=closedArch(id)&&archView(id,body,car);
  car.setDamage=d=>{
-  for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+d.body*1.6;
+  const offset=shellShift(id,d)/shellUnit(id);
+  for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+offset;
+  if(flex)flex(d);
   brush.position.y=height+d.brush*.6;
  };
  const heights=body.map(m=>m.position.y);

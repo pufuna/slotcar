@@ -445,6 +445,35 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #tunePanel select:disabled{opacity:.55}
 @media(max-height:720px){#tunePanel #tuneStats{margin-block:8px;padding:8px 0}#tuneFields select{height:32px}#tuneFields{row-gap:7px}#tunePanel .tuneNote{margin:6px 0}}
 #damageAlert{position:absolute;right:2.8vw;bottom:2.6vh;pointer-events:none;color:#955111;background:#fffaf4f5;border:1px solid #47372b30;font-size:13px;border-radius:8px;padding:8px 11px}
+#tunePanel:has(#repairPanel:not([hidden])) :is(#tuneStats,#tuneDelta,#kitRule,#tuneStock){display:none}
+#repairPanel{margin:14px 0}
+#repairViews{margin-bottom:8px}
+.shellRow,#impactControls label{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.shellRow{padding:10px 0;border-bottom:var(--line)}
+.shellRow span{color:var(--muted)}
+.shellRow b,#impactValue{font-variant-numeric:tabular-nums}
+#repairPanel p{font-size:13px;line-height:1.55;color:var(--muted)}
+#repairPanel #shellNote{color:var(--good);font-weight:700}
+#repairPanel .warn,#repairPanel #shellNote.warn{color:#b43317}
+#impactControls{background:var(--paper);padding:12px 14px;border-radius:9px}
+#impactControls input{width:100%;margin:12px 0 0}
+#impactControls p{margin:5px 0 0}
+#coastCompare{margin:12px 0;font-size:13px;font-variant-numeric:tabular-nums}
+#coastCompare>div{display:grid;grid-template-columns:104px auto 68px;align-items:center;margin-top:8px;color:var(--muted)}
+#coastCompare i{width:100%;height:6px;border-radius:4px;background:var(--tile);overflow:hidden}
+#coastCompare i:before{content:'';display:block;width:var(--length);height:100%;border-radius:4px;background:#d9923d}
+#coastCompare>div:last-child i:before{background:var(--good)}
+#coastCompare b{text-align:right;color:var(--primary)}
+#exampleHit{width:100%;height:34px;background:var(--tile);font-size:14px;margin:6px 0}
+#exampleHit:hover{background:var(--hover)}
+@media(max-height:780px){
+ #repairPanel{margin:8px 0}
+ #repairPanel p,#coastCompare{margin:7px 0}
+ .shellRow{padding:7px 0}
+ #impactControls{padding:7px 12px}
+ #coastCompare>div{margin-top:5px}
+}
+#exampleHit[aria-pressed=true]{color:var(--red)}
 #tuneService{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-top:var(--line);padding-top:10px}
 #tuneService small{grid-column:span 3;font-size:11px;color:#205277;font-weight:600;letter-spacing:.07em}
 #tuneService button,#tourService button{height:32px;font-size:13px;background:var(--wash);color:#955111}
@@ -1219,10 +1248,10 @@ body:not(.driving) #lapDelta{display:none}
 #mountView{margin-top:12px;width:100%;height:39px;background:var(--tile);border:var(--line);color:var(--red);font-size:14px}
 #mountView:hover{background:var(--wash);border-color:var(--red)}
 #barBench{margin:16px 0 10px}
-:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
-:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
-:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button:hover{background:var(--hover)}
-:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button[aria-pressed=true]{background:var(--red);color:white}
+:is(#barAngles,#repairViews,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
+:is(#barAngles,#repairViews,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
+:is(#barAngles,#repairViews,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button:hover{background:var(--hover)}
+:is(#barAngles,#repairViews,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button[aria-pressed=true]{background:var(--red);color:white}
 :is(#barTiming,#braceStats){display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:12px 1px;border-bottom:var(--line)}
 :is(#barTiming,#braceStats) small{display:block;font:600 12px Manrope;letter-spacing:0;text-transform:none;color:var(--muted);margin-top:3px}
 :is(#barTiming,#braceStats) b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--good)}

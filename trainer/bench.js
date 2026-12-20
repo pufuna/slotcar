@@ -1,3 +1,4 @@
+import {straighten} from './damage.js';
 import {Session,dt} from './simulation.js';
 
 // Replay the race integrator against a clean, flat virtual straight.
@@ -18,6 +19,25 @@ function startTemperature(profile,course,warm,wear){
   return cycle.motorTemp;
  }
  return 22;
+}
+
+// Two independent free rolls from 5 m/s, on identical tyres. Only
+// straighten the shell. A bent axle must still slow the second run.
+export function shellCoast(profile,game,damage,tyres){
+ function roll(repaired){
+  const s=straight(profile,game.course);
+  Object.assign(s.tyres,tyres);
+  if(tyres===game.tyres){
+   Object.assign(s.mechanics,game.mechanics);
+   s.motorTemp=game.motorTemp;
+  }
+  s.damage={...damage};
+  if(repaired)straighten(s.damage);
+  s.v=s.wheelSpeed=5;
+  for(let i=0;i<12/dt&&s.v>=.01;i++)s.tick(0,0);
+  return s.s;
+ }
+ return {before:roll(false),after:roll(true)};
 }
 
 // A virtual flat deck lets the loose car roll to rest without a barrier

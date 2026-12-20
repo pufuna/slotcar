@@ -84,7 +84,7 @@ export function pitMenu(world){
  function fit(profile,task,variants,damage,force=false,wear=0){
   const next=members.find(p=>p.lane===own)??world.entry();
   const entry={...next,profile,desk:true,task,variants,tray:!!variants,damage,
-   bare:task!=='aero',wear,paint:world.paint(profile.id)};
+   bare:!['aero','repair','archLeft','archRight'].includes(task),wear,paint:world.paint(profile.id)};
   $('fitView').append(view);
   const reset=force||trial!==task;
   trial=task;

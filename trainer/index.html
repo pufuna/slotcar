@@ -522,6 +522,29 @@
  </div>
  <p id="kitRule"></p>
  <p id="tuneDelta"></p>
+ <section id="repairPanel" hidden aria-label="Осмотр после удара">
+  <div id="repairViews" role="group" aria-label="Осмотр кузова и шасси">
+   <button data-view="repair">Модель</button><button data-view="archLeft">Слева</button>
+   <button data-view="archRight">Справа</button><button data-view="repairFrame">Шасси</button>
+  </div>
+  <div class="shellRow"><span>Смещение кузова</span><b id="shellOffset"></b></div>
+  <div id="foldReadings">
+   <div class="shellRow"><span>Вмятина слева</span><b id="leftFold"></b></div>
+   <div class="shellRow"><span>Вмятина справа</span><b id="rightFold"></b></div>
+  </div>
+  <p id="shellNote" role="status"></p>
+  <div id="impactControls" hidden>
+   <label for="impactSpeed">Боковая скорость удара <b id="impactValue"></b></label>
+   <input id="impactSpeed" type="range" min="1" max="10" step=".5">
+   <p>Расчёт на целом кузове с текущими шинами. Повреждения примера не сохраняются.</p>
+  </div>
+  <div id="coastCompare" hidden>
+   <strong>Выбег с 5 м/с · тормоз 0%</strong>
+   <div><span>До правки</span><i></i><b id="rollBefore"></b></div>
+   <div><span>После правки</span><i></i><b id="rollAfter"></b></div>
+  </div>
+  <button id="exampleHit" type="button">Пример удара</button>
+ </section>
  <div id="tuneService"></div>
  <p class="tuneNote">Применение настроек начнёт тренировку заново. Изменения сохранятся для этого класса.</p>
  </div>

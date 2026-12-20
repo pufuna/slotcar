@@ -1,3 +1,4 @@
+import {archRadius,cutLip,rearStation} from './shell-fit.js';
 import {skirtEdge,shapedHeight} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
@@ -86,14 +87,14 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=fals
  const xs=[];
  for(let i=0;i<=Math.round(169/step);i++)xs.push(-85+i*step);
  // Exact lower corners keep the wheel opening from leaning with tessellation.
- const well=radius+1.5,span=well*stretch;
- for(const side of [-1,1])xs.push(-51+side*span,-51+side*(span+.01));
+ const well=archRadius(radius),span=well*stretch;
+ for(const side of [-1,1])xs.push(rearStation+side*span,rearStation+side*(span+.01));
  xs.sort((a,b)=>a-b);
  const sides=[[],[]];
  let row=0;
  for(const x of xs){
   const shape=profile(x,stations);
-  const a=Math.abs(x+51)/stretch;
+  const a=Math.abs(x-rearStation)/stretch;
   const foot=a<=well+1e-6?radius+Math.sqrt(Math.max(0,well**2-a*a)):1.18+.035*Math.sin(x*1.7);
   const edge=skirtEdge(x);
   const cross=[];
@@ -121,7 +122,7 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=fals
   const p=[],idx=[];
   for(const [x,y,z] of path){
    const i=p.length/3;
-   p.push(x,y,z,x,y-.125,z-Math.sign(z)*.125);
+   p.push(x,y,z,x,y-cutLip,z-Math.sign(z)*cutLip);
    if(i)idx.push(i-2,i-1,i,i-1,i+1,i);
   }
   add(trim,mesh(p,new Float32Array(p.length/3*2),idx));

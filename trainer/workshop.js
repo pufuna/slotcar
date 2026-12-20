@@ -14,7 +14,8 @@ import {barLabel,barResponse} from './torsion.js';
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
 import {frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
-import {parts,worst} from './damage.js';
+import {repairView} from './repair-ui.js';
+import {parts,worst,straighten} from './damage.js';
 import {lathe} from './wheel-ui.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
@@ -37,7 +38,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('kitRepair').hidden=temporary;
  let partView='ride';
  const stripped=()=>active===0&&!!profile.kit.bell&&bellViews.includes(partView);
- const task=()=>stripped()||active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','rotorField','rotorSplit','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
+ const repair=repairView(game,()=>draw());
+ const task=()=>active===REPAIR?repair.view:stripped()||active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','rotorField','rotorSplit','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
  const inspecting=()=>active===0&&partView.startsWith('brush')&&!!profile.kit.brushes;
  const measuring=()=>active===0&&partView.startsWith('axial')&&!!profile.kit.axial;
  $('bellRemove').onclick=()=>{partView='bellPair';populate()};
@@ -55,7 +57,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const boardViews=$('escAngles').querySelectorAll('button');
  for(const b of boardViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
- $('fitReset').onclick=()=>pits.fit(profile,task(),variants,damage,true);
+ let shown=damage,wear=0;
+ $('fitReset').onclick=()=>pits.fit(profile,task(),variants,shown,true,wear);
  const service=$('tuneService');
  function repairs(){
   service.replaceChildren();
@@ -66,7 +69,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const b=document.createElement('button');
    b.textContent=name+' '+Math.round(damage[key]*100)+'%';
    b.disabled=!damage[key]||!!game.out;
-   b.onclick=()=>{damage[key]=0;repairs();draw()};
+   b.onclick=()=>{if(key==='body')straighten(damage);else damage[key]=0;repairs();draw()};
    service.append(b);
   }
  }
@@ -125,7 +128,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const repaired=Object.keys(damage).some(k=>damage[k]!==game.damage[k]);
   $('tuneApply').textContent=changed||swap?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
   $('tuneApply').onclick=()=>{
-   if(repaired)Object.assign(game.damage,damage);
+   if(repaired){
+    if(!damage.body)straighten(game.damage);
+    Object.assign(game.damage,damage);
+   }
    close(changed||swap?s:null,true);
   };
   const hint=$('fitHint');
@@ -382,7 +388,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('mountView').hidden=active!==0||s.frame!=='c95'||openBell;
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
   if(task()==='mount')$('fitName').textContent='Стойка BSR · JK 1/24';
-  pits.fit(profile,task(),variants,damage);
+  $('repairPanel').hidden=active!==REPAIR||temporary;
+  wear=active===REPAIR&&!changed?game.tyres:0;
+  shown=!$('repairPanel').hidden?repair.draw(profile,damage,wear||new TyreSet(id,s)):damage;
+  pits.fit(profile,task(),variants,shown,false,wear);
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===WHEELS)lathe(profile);
   if(active===AERO)windTunnel(profile,defaults);

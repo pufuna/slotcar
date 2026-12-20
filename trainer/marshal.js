@@ -1,3 +1,4 @@
+import {adjust} from './damage.js';
 import {dt} from './simulation.js';
 import {coast} from './motion.js';
 import {laneNumber} from './track.js';
@@ -26,7 +27,7 @@ function incident(grid,contacts){
 const duration=Math.round(3/dt);
 function putBack(s){
  s.out=0;s.loose=null;
- s.damage.brush=0;s.damage.body=0;
+ adjust(s.damage);
 }
 export function checkMarshal(heat){
  for(const [index,grid] of heat.grids.entries()){

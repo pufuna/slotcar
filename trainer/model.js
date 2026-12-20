@@ -165,6 +165,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
   wingBody({add,black,liner,macro,rival,scheme,setup,lacquer,red});
  }else {
  const liner=new T.MeshStandardMaterial({color:0x352f35,side:T.DoubleSide,roughness:.48});
+ liner.name='shell-liner';
  const stretch=car.scale.y/car.scale.x;
  if(euro){
   const skin=lacquer({map:euroPaint(scheme,macro),roughness:.19,metalness:.065},true);

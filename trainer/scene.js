@@ -1204,8 +1204,8 @@ function render(delta,now){
   if(loose||preview&&stationaryView())mesh.aimPickup(0);
   else mesh.aimPickup(body.heading,body.grade);
   mesh.tyreUse.value=tyreUse(race.wheelTravel);
-  mesh.setDamage(race.damage);
   mesh.setWear(race.tyres);
+  mesh.setDamage(race.damage);
   mesh.setWheelTravel(preview?previewTravel*race.tyres.ratio:view.driveTravel,preview?previewTravel:view.rollTravel);
   return {body,view,distance,yaw:pose.yaw};
  }

@@ -12,7 +12,7 @@ import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
 import {RubberLane} from './rubber.js';
 import {driver} from './racing.js';
-import {intact,worst} from './damage.js';
+import {intact,worst,adjust} from './damage.js';
 import {checkMarshal,holdGrid} from './marshal.js';
 import {Contacts} from './collisions.js';
 
@@ -255,7 +255,7 @@ export class TimedHeat{
    if(series.config.russian){
     // Permitted free work at lane changes (§2.5.11). Never replace the
     // rear axle or tyres in this break. Preserve pre-service results.
-    if(!p.pendingRepair&&!this.qual&&this.round<widthOf(series)-1){p.damage.brush=0;p.damage.body=0}
+    if(!p.pendingRepair&&!this.qual&&this.round<widthOf(series)-1)adjust(p.damage);
    }else if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===widthOf(series)-1))service(p);
    s.finish=s.clock;
   }

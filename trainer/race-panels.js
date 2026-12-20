@@ -1,3 +1,4 @@
+import {archFit} from './shell-fit.js';
 import {standings} from './heat.js';
 import {laneNumber} from './track.js';
 import {paletteIndex,stripeColor} from './lanes.js';
@@ -51,6 +52,10 @@ export function conditionData(s){
  const diameter=loss=>fixed(2*(t.freshRadius-loss),2);
  dims.push(['Ø Л / П',diameter(t.leftLoss)+' / '+diameter(t.rightLoss)+' мм'],
   ['Мотор','≈ '+Math.round(s.motorTemp)+' °C'],['Остаток смазки',Math.round(100*(1-m.dry))+'%',m.dry>=.8]);
+ if(d.body&&s.archDrag!==false&&(d.foldL||d.foldR)){
+  const l=archFit(s.car.id,d,t,-1).compression,r=archFit(s.car.id,d,t,1).compression;
+  if(l||r)dims.push(['Трёт шину',l&&r?'Обе арки':l?'Левая арка':'Правая арка',true]);
+ }
  return {dims,wear,damage:[['Кузов',d.body],['Ось',d.axle],['Токосъёмник',d.brush]]};
 }
 

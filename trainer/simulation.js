@@ -4,6 +4,7 @@ import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
 import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
+import {shellDrag} from './shell-fit.js';
 import {intact} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
@@ -198,7 +199,7 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??this.car.drag??.027)*this.v*this.v-.6-drag-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
+  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??this.car.drag??.027)*this.v*this.v-.6-drag-shellDrag(this,rollingSpeed)-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   // Use only the change in surface speed during this step, never a
   // stale pre-impact or pre-marshalling wheel speed. The new loads act

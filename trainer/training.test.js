@@ -9551,3 +9551,179 @@ test('Euro pin inspection isolates one pulled pin and restores shell damage, wea
   }
  }finally{delete globalThis.document}
 });
+
+import {archFit,closedArch,shellShift,shellDrag} from './shell-fit.js';
+import {shellCoast} from './bench.js';
+import {adjust,straighten} from './damage.js';
+import {coast} from './motion.js';
+
+test('Shell shift follows both rail normals and both sides of a collision on every venue and class',()=>{
+ for(const {id:venue} of venues)for(const {id} of classes){
+  const course=circuit(venue),car=tunedProfile(id);
+  const i=course.road.findIndex((a,j,road)=>j+1<road.length&&Math.abs(a.nx-road[j+1].nx)+Math.abs(a.nz-road[j+1].nz)<1e-6);
+  assert.ok(i>=0,venue);
+  const p=course.road[i],q=course.road[i+1],heading=Math.atan2(-p.nx,p.nz);
+  const [l,w,centre=0]=bodyBox(car);
+  for(const side of [-1,1]){
+   const lane=new Session(3,car,course);lane.deslot();
+   const angle=-side*.46;
+   const reach=w*Math.cos(angle)+l*Math.abs(Math.sin(angle));
+   const offset=side*(course.rail-reach-.001)-centre*Math.sin(angle);
+   Object.assign(lane.loose,{x:(p.x+q.x)/2+p.nx*offset,z:(p.z+q.z)/2+p.nz*offset,
+    section:i,vx:side*p.nx*13,vz:side*p.nz*13,omega:0,yaw:heading+angle});
+   coast(lane,dt);
+   const label=[venue,id,side].join(' ');
+   assert.equal(lane.loose.hits,1,label);
+   assert.ok(side*lane.damage.shift<0,label);
+   assert.equal(!!lane.damage[side<0?'foldL':'foldR'],closedArch(id),label);
+   assert.ok(!lane.damage[side<0?'foldR':'foldL']);
+   const a=new Session(3,car,course),b=new Session(4,car,course);
+   for(const s of [a,b])s.deslot();
+   const set=(s,x,z,v)=>Object.assign(s.loose,{x:p.x+p.nz*x+p.nx*z,z:p.z-p.nx*x+p.nz*z,
+    y:p.y,yaw:heading,vx:p.nx*v,vz:p.nz*v,omega:0,section:i});
+   set(a,0,0,side*10);set(b,-1.2*l,side*(2*w-.00005),-side*10);
+   new Contacts().resolve([a,b]);
+   assert.ok(a.damage.shift*side<0&&b.damage.shift*side>0,label);
+   assert.equal(!!a.damage[side<0?'foldL':'foldR'],closedArch(id),label);
+   assert.ok(!b.damage.foldR&&!b.damage.foldL,label+' front');
+  }
+ }
+});
+
+test('Rear arch contact requires overlap and depth, respects the selected tyre and stops on repair',()=>{
+ for(const {id} of classes){
+  const car=tunedProfile(id),s=new Session(3,car);
+  impact(s,1.6,-.6,1);
+  assert.deepEqual(s.damage,intact());
+  impact(s,12,-1,0);
+  assert.equal(shellShift(id,s.damage),0);
+  assert.equal(shellDrag(s,8),0);
+  s.damage=intact();
+  impact(s,9,-.65,1);
+  const d=s.damage;
+  assert.ok(shellShift(id,d)>0);
+  assert.equal(shellDrag(s,0),0);
+  if(!closedArch(id)){
+   assert.equal(shellDrag(s,8),0);
+   continue;
+  }
+  assert.ok(shellDrag(s,8)>0,id);
+  const left=archFit(id,d,s.tyres,-1),right=archFit(id,d,s.tyres,1);
+  assert.ok(left.compression>0&&!right.compression,id);
+  assert.deepEqual(conditionData(s).dims.at(-1),['Трёт шину','Левая арка',true]);
+  const first=d.foldL;
+  impact(s,9,-.65,-1);
+  assert.ok(d.foldL===first&&d.foldR===first,id);
+  assert.ok(archFit(id,d,s.tyres,1).compression>0);
+  assert.ok(Math.abs(d.shift)<1e-7,id+' opposite strikes');
+  const axle=d.axle;
+  adjust(d);
+  assert.deepEqual(d,{...intact(),axle});
+  assert.equal(shellDrag(s,8),0);
+  for(const rim of rims[id])for(const clearance of cuts){
+   const t=new TyreSet(id,{rim:rim.code,clearance});
+   for(const side of [-1,1]){
+    const fit=archFit(id,{...intact(),body:1,shift:side*.4},t,side);
+    assert.equal(fit.compression,0);
+   }
+  }
+ }
+ const s=new Session(2,tunedProfile('es24'));
+ impact(s,8,-.7,1);
+ assert.ok(shellDrag(s,5)>0);
+ const drag=shellDrag(s,5);
+ s.tyres.advance(2800,2800,.9);
+ assert.equal(shellDrag(s,5),0);
+ s.tyres.replace();assert.equal(shellDrag(s,5),drag);
+ s.archDrag=false;assert.equal(shellDrag(s,5),0);
+ assert.ok(!conditionData(s).dims.some(r=>r[0]==='Трёт шину'));
+});
+
+test('Shell repair coast uses independent copies, preserving axle damage, heat and uneven tyres',()=>{
+ const s=new Session(4,tunedProfile('es32'));
+ s.tyres.advance(37,44,.34);s.motorTemp=56;s.mechanics.dry=.32;
+ const snapshot=()=>JSON.stringify([s.damage,s.tyres,s.mechanics,s.motorTemp,s.s,s.clock]);
+ for(const speed of [4,9]){
+  s.damage=intact();impact(s,speed,-.65,-1);
+  const was=snapshot(),r=shellCoast(s.car,s,s.damage,s.tyres);
+  assert.equal(snapshot(),was);
+  if(speed===4)assert.equal(r.before,r.after);
+  else assert.ok(r.after>r.before);
+  const axle=s.damage.axle;
+  straighten(s.damage);
+  assert.equal(s.damage.axle,axle);
+  assert.equal(shellCoast(s.car,s,s.damage,s.tyres).before,r.after);
+ }
+});
+
+test('SC54 rolling resistance is agreed before green, including older guests and an older host',()=>{
+ for(const older of [false,true]){
+  const lanes=[3,2,7],host=new RaceStart(true,3,lanes),guests=lanes.slice(1).map(lane=>new RaceStart(false,lane,lanes));
+  host.loaded(0);
+  let probes;
+  for(const guest of guests){
+   const ready=guest.loaded(0)[0][1];
+   if(older&&guest.local===7)delete ready.arch;
+   probes=host.receive(guest.local,ready,10);
+  }
+  let delivery;
+  for(const [lane,start] of probes){
+   const g=guests.find(x=>x.local===lane);
+   let packet=start;
+   for(let j=0;j<3;j++){
+    const echo=g.receive(3,packet,20+20*j)[0][1];
+    delivery=host.receive(lane,echo,30+20*j);
+    packet=delivery[0]?.[1];
+   }
+  }
+  assert.equal(host.archDrag,!older);
+  for(const [lane,packet] of delivery){
+   const g=guests.find(x=>x.local===lane);
+   g.receive(3,packet,125);
+   assert.equal(g.archDrag,!older);
+  }
+ }
+ const old=new RaceStart(false,4,[2,4]);
+ old.loaded(0);old.receive(2,{t:'start'},5);
+ assert.equal(old.archDrag,false);
+});
+
+test('Rear arch geometry folds only the struck lip and returns exactly after repeated repairs, even at low detail',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes.filter(c=>closedArch(c.id)))for(const rival of [false,true]){
+   const s=new Session(3,tunedProfile(id));
+   const car=buildModel(id,'mint',!rival,null,rival,s.car.setup);
+   const get=k=>car.getObjectByName(k);
+   const skin=get(id+'-lexan'),liner=get('shell-liner'),wheel=get('tyres');
+   const meshes=[skin,liner,wheel];
+   const coords=o=>o.geometry.attributes.position.array;
+   const before=meshes.map(o=>coords(o).slice());
+   const label=id+' '+rival;
+   for(const side of [-1,1]){
+    impact(s,10,-.6,side);
+    car.setWear(s.tyres);car.setDamage(s.damage);
+    const offset=shellShift(id,s.damage);
+    assert.ok(offset*side>0&&Math.abs(skin.position.z*car.scale.z*1000-offset)<1e-7);
+    for(const [k,o] of [skin,liner].entries()){
+     let count=0;
+     const a=coords(o),b=before[k];
+     for(let j=2;j<a.length;j+=3){
+      if(a[j]===b[j])continue;
+      assert.ok(b[j]*side<0&&(a[j]-b[j])*side>0,label);
+      assert.ok(a[j-1]<=b[j-1]&&Math.abs(a[j-2]+51)<10,label);
+      count++;
+     }
+     assert.ok(count>0,label+' '+o.name);
+    }
+    assert.deepEqual(coords(wheel),before[2]);
+    const folded=coords(skin).slice();
+    car.setDamage(s.damage);assert.deepEqual(coords(skin),folded);
+    straighten(s.damage);car.setDamage(s.damage);
+    assert.equal(skin.position.z,0);
+    for(const [i,o] of meshes.entries())assert.deepEqual(coords(o),before[i],label);
+   }
+  }
+ }finally{delete globalThis.document}
+});

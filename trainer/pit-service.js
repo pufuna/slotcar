@@ -1,6 +1,6 @@
 import {productionFrameClass} from './frame-family.js';
 import {dt} from './simulation.js';
-import {worst,intact} from './damage.js';
+import {worst,intact,adjust} from './damage.js';
 import {applicable,operations,maintenanceDue,overhaul} from './mechanics.js';
 import {remember} from './playback.js';
 import {sensorRadius} from './stop-zones.js';
@@ -89,7 +89,7 @@ function putBack(heat,s){
   if(!heat.qual)s.replaceTyres();
   s.damage=intact();
  }else if(job==='tyres')s.replaceTyres();
- else if(job==='adjust')s.damage.body=s.damage.brush=0;
+ else if(job==='adjust')adjust(s.damage);
  else overhaul(s.mechanics,s.car,job);
  s.jobs.push(job);s.servicing=false;
  const visit=s.pitLog?.at(-1);

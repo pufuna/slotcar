@@ -83,7 +83,7 @@ function strike(a,nx,nz,j,rx,rz,block){
  const load=Math.min(1,Math.abs(s.slide));
  const severity=j*(.61+.56*Math.abs(side))+.6*load;
  s.impacts++;
- impact(s,j,(rx*c+rz*d)/a.l);
+ impact(s,j,(rx*c+rz*d)/a.l,side);
  if(!s.loose&&(block||severity>2.65*Math.sqrt(s.car.grip/80)))s.deslot();
  if(s.loose){
   const b=s.loose;
