@@ -65,7 +65,7 @@ export function withBareFrame(car,draw,focus='frame'){
   if(!o.userData.frameCount){hide(o);continue}
   const g=o.geometry;
   ranges.push([g,g.drawRange.start,g.drawRange.count]);
-  g.setDrawRange(0,o.userData.frameCount);
+  g.setDrawRange(0,o.userData.frameCount+(focus==='bridge'?(o.userData.spindleCount??0):0));
  }
  try{return draw()}
  finally{

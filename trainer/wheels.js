@@ -88,7 +88,7 @@ function axle(car,x,stock,width,edge,front,kit){
    cylinder(alloy,.65,.31,.16);
   }else{
    // Open barrel and continuous conical web, viewed from the outside.
-   // Terminate the axle bore inside the moving hub on the inboard side.
+   // Production keeps the bore open all the way to the actual steel end.
    const depth=width*(kit.rim.offset?.48:.28),hub=shaft+.98/scale;
    lathe(dark,[[bore+.03,width],[bore+.03,.28],[bore-.06,.1],[bore-.28,.1],
     [bore-.42,.28],[bore-.5,1.5],[bore-.7,depth-.85],[bore-.79,depth-.57],
@@ -98,12 +98,14 @@ function axle(car,x,stock,width,edge,front,kit){
     [shaft+.01,depth-.5],[shaft+.01,width-.05],[hub,width-.05]]);
    ring(alloy,bore-.29,.069,.17);
    ring(dark,shaft+.32,.063,depth-.68);
-   cylinder(dark,shaft,.21,depth-.15);
+   if(!kit.spindle)cylinder(dark,shaft,.21,depth-.15);
    // Turned lip. A recessed screw and socket mark the clamping hub.
    ring(alloy,bore-.38,.044,.16);
-   cylinder(alloy,shaft*.94,.25,depth-.29);
-   const recess=sign*(edge-depth+.46);
-   dark.push(new T.CylinderGeometry(.28,.28,.13,6).rotateX(Math.PI/2).translate(0,0,recess));
+   if(!kit.spindle){
+    cylinder(alloy,shaft*.94,.25,depth-.29);
+    const recess=sign*(edge-depth+.46);
+    dark.push(new T.CylinderGeometry(.28,.28,.13,6).rotateX(Math.PI/2).translate(0,0,recess));
+   }
   }
   // A short paint witness mark makes rotation visible at inspection speed.
   marks.push(new T.TorusGeometry(r-1.6*band,.19*band,6,9,.29).scale(1,1,.085).translate(0,0,face-sign*.01*band));

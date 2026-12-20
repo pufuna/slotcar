@@ -2,6 +2,7 @@ import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
 import {laminate,group16} from './fr4.js';
 import {axialKit} from './axial.js';
+import {rearSpindle} from './axle-view.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
 import {fitBrushes} from './brush-view.js';
@@ -190,8 +191,8 @@ function assembly(car,id,setup){
  const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const axleRadius=rearSet.axle/(2000*car.scale.y);
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
- const axle=rod(axleRadius,2*axleEnd/(1000*car.scale.z));
- axle.scale(car.scale.y/car.scale.x,1,1);
+ const axle=rearSet.spindle?rearSpindle(rearSet).scale(.001/car.scale.x,.001/car.scale.y,.001/car.scale.z):
+  rod(axleRadius,2*axleEnd/(1000*car.scale.z)).scale(car.scale.y/car.scale.x,1,1);
  add(steel,axle,rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
  const {pinion:count,spur}=setup??drives[id],ratio=spur/count;
@@ -580,7 +581,23 @@ function assembly(car,id,setup){
  }
  for(const [material,geos] of batches){
   const mesh=part(frame,'hardware',combine(geos),material);
+  if(material===brass&&rearSet.spindle){
+   // Keep the bronze distinct on the brass Parma pan with one draw call.
+   const rgb=new Float32Array(mesh.geometry.attributes.position.count*3).fill(1);
+   let offset=0;
+   for(const g of geos){
+    if(g.userData.bronze)rgb.set(g.userData.bronze,offset);
+    offset+=g.attributes.position.count*3;
+   }
+   mesh.geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
+   // The motor brushes and pinion still use plain brass without RGB data.
+   mesh.material=metal(brass.color);
+   mesh.material.vertexColors=true;
+  }
   mesh.userData.frameCount=ranges.get(material)??0;
+  // On Production the spindle immediately follows the frame in the steel
+  // batch. Include it only when the bench is showing the assembled bridge.
+  if(material===steel&&rearSet.spindle)mesh.userData.spindleCount=axle.index.count;
  }
  // Separate soft contact patches follow the exposed metalwork.
  for(const s of [-1,1]){

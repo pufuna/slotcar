@@ -8169,3 +8169,94 @@ test('Pit bots prioritise field fixes and tyre changes, reserving a bench for a 
   assert.equal(s.tyres.seconds,0);
  }
 });
+
+import {axleBush,bushDisplay} from './axle-view.js';
+
+test('Production rear supports stay plain independently of motor bearings in all three rule sets',()=>{
+ for(const [id,section] of [['prod24','4.4.7'],['prod32','4.3.8'],['junior32','4.8.8']]){
+  for(const [frame] of frameList(id)){
+   const p=tunedProfile(id,null,{frame,coverSeat:'grw',driveSeat:'d606'});
+   const row=patch=>technicalChecks(id,p.setup,p.kit,{...p.wheels,...patch},p.wind)
+    .find(r=>r.label==='Задняя ось и опоры');
+   assert.equal(row({}).section,section);
+   assert.equal(row({}).issue,null);
+   for(const [key,word] of [['solid','Трубчатая'],['bushings','шариковые']]){
+    const bad=row({[key]:false});
+    assert.ok(bad.value.includes(word)&&bad.issue.includes(section));
+   }
+  }
+ }
+ const p=tunedProfile('junior24');
+ assert.ok(!p.wheels.bushings&&!p.wheels.spindle);
+ assert.ok(!p.kit.checks.some(r=>r.label==='Задняя ось и опоры'));
+});
+
+test('VITULA B1300 has a through bore, radial groove and two flipped views resting on the block',()=>{
+ const {wheels}=tunedProfile('prod32'),spec=wheels.spindle.bush;
+ const g=axleBush(spec),p=g.attributes.position;
+ const b=new Box3().setFromBufferAttribute(p);
+ assert.ok(Math.abs(b.max.z-b.min.z-2.4)<.00001);
+ let min=10,groove=10,seat=0;
+ for(let i=0;i<p.count;i++){
+  const r=Math.hypot(p.getX(i),p.getY(i));
+  min=Math.min(min,r);
+  // Exclude the flange plane, including the rotation error around z=0.
+  if(r>1.6&&p.getZ(i)<-.0001){seat=Math.max(seat,r);groove=Math.min(groove,r)}
+ }
+ assert.ok(min>1.18&&min<1.20&&groove<seat-.25);
+ assert.ok(Math.abs(2*seat-4.76)<.00001);
+ const display=bushDisplay(wheels);
+ const parts=display.group.children.filter(m=>m.material.isMeshStandardMaterial);
+ assert.equal(parts.length,2);
+ assert.equal(parts[0].rotation.x,-parts[1].rotation.x);
+ for(const m of parts){
+  const box=new Box3().setFromObject(m,true);
+  assert.ok(Math.abs(box.min.y)<.00001&&Math.abs(box.max.y-2.4)<.00001);
+ }
+ display.dispose();g.dispose();
+});
+
+test('JK A1 and A9 go through both B1300 bushes with all rim options and remain visible only in the bridge view of the bare frame',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['prod24','prod32','junior32'])for(const [frame] of frameList(id)){
+   const length=id==='prod24'?55:50;
+   for(const rim of rims[id]){
+    const profile=tunedProfile(id,null,{frame,rim:rim.code,brace:1.6});
+    const {wheels,setup}=profile;
+    assert.equal(wheels.spindle.length,length);
+    assert.ok(wheels.edge>length/2&&length/2>wheels.edge-rim.width);
+    const car=buildModel(id,'mint',true,null,false,setup);
+    const ch=car.getObjectByName('chassis'),hub=car.getObjectByName('rear-axle');
+    const shaft=ch.children.find(m=>m.userData.spindleCount);
+    const {frameCount,spindleCount}=shaft.userData;
+    const g=shaft.geometry,mm=car.scale.z*1000;
+    const end=new Box3();
+    for(let i=frameCount;i<frameCount+spindleCount;i++){
+     const point=new Vector3().fromBufferAttribute(g.attributes.position,g.index.getX(i));
+     end.expandByPoint(point.sub(hub.position).multiplyScalar(mm));
+    }
+    for(const v of [end.max,end.min]){
+     assert.ok(Math.abs(Math.abs(v.z)-length/2)<.00001);
+     assert.ok(Math.abs(Math.abs(v.y)-1.18)<.00001&&Math.abs(Math.abs(v.x)-1.18)<.00001);
+    }
+    car.showChassis(true);car.updateMatrixWorld(true);
+    for(const s of [-1,1]){
+     const start=ch.localToWorld(hub.position.clone().add(new Vector3(.21,.15,s*50/mm)));
+     const ray=new Raycaster(start,new Vector3(0,0,s),0,.05);
+     assert.equal(ray.intersectObject(hub).length,0);
+     for(const mode of ['posts','bridge']){
+      withBareFrame(car,()=>{
+       const hits=ray.intersectObjects(ch.children.filter(m=>m.visible));
+       if(mode==='posts')assert.equal(hits.length,0,frame);
+       else assert.ok(Math.abs(hits[0].distance*1000-(50-length/2))<.001,frame);
+      },mode);
+      assert.equal(g.drawRange.count,Infinity);
+     }
+    }
+    car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
+   }
+  }
+ }finally{delete globalThis.document}
+});

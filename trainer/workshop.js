@@ -130,11 +130,30 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const showBars=active===1;
   $('barBench').hidden=!showBars;
   if(showBars){
+   const bridge=profile.wheels.spindle&&['bridge','posts','bushes'].includes(partView);
+   $('bridgePanel').hidden=!bridge;
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
-    b.hidden=part!=='ride'&&s[part]==null;
-    b.setAttribute('aria-pressed',partView===part);
+    b.hidden=part==='bridge'?!profile.wheels.spindle:part!=='ride'&&s[part]==null;
+    b.setAttribute('aria-pressed',part==='bridge'?!!bridge:partView===part);
     b.onclick=()=>{partView=part;draw()};
+   }
+   if(bridge){
+    const {spindle,axle,edge,rim}=profile.wheels;
+    const {name,bush,length}=spindle,loose=partView==='bushes';
+    const spec=(key,label,n)=>{
+     const value=document.createElement('b');
+     value.textContent=fmt(n,2)+' мм';
+     $(key).replaceChildren(label,value);
+    };
+    $('fitName').textContent=loose?bush.name:kit.frame+' · '+name;
+    $('spindleOD').textContent=fmt(axle,2)+' мм';
+    spec('bridgeLength',loose?'Посадка':'Длина оси',loose?bush.od:length);
+    spec('bridgeDepth',loose?'Длина буксы':'В ступице',loose?bush.length:length/2-(edge-rim.width));
+    for(const b of $('bridgeViews').children){
+     b.setAttribute('aria-pressed',partView===b.dataset.view);
+     b.onclick=()=>{partView=b.dataset.view;draw()};
+    }
    }
    const weighing=partView==='ballast';
    $('balance').hidden=!weighing;
@@ -154,8 +173,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     $('leadSpec').textContent=added?added.product+'  ·  '+fmt(added.thickness)+' мм  ·  На задней оси '+fmt(left+right,2)+' г':
      'Выберите массу от 1 до 6 г и место установки.';
    }
-   $('barTiming').hidden=weighing||!kit.jBars&&!kit.bar;
-   $('braceStats').hidden=weighing||!kit.brace;
+   $('barTiming').hidden=bridge||weighing||!kit.jBars&&!kit.bar;
+   $('braceStats').hidden=bridge||weighing||!kit.brace;
    if(kit.brace){
     const support=kit.brace;
     $('braceMass').textContent='+'+fmt(support.grams,2)+' г';
@@ -165,7 +184,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('barResponse').textContent=fmt(time,1)+' мс';
    if(partView==='brace'){
     $('fitName').textContent=braceLabel(kit)||'Стойки без усилителя';
-   }else if(partView!=='ride'&&!weighing){
+   }else if(partView!=='ride'&&!weighing&&!bridge){
     const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
@@ -314,6 +333,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'До задней оси '+fmt(b.fromAxle)+' мм. Токосъёмник получил ещё '+fmt(b.grams*b.share,2)+' г. Стороны указаны по ходу движения.':
     'На весах показана статическая нагрузка. В движении она меняется при разгоне и торможении.';
   }
+  if(active===1&&partView==='bridge')$('kitDescription').textContent='Сплошная ось проходит через обе буксы. Глубина посадки в каждой ступице указана для дисков '+profile.wheels.rim.name+'.';
+  if(active===1&&partView==='posts')$('kitDescription').textContent='Ось снята. Поверните раму и посмотрите через обе буксы вдоль оси. Буртики обращены к колёсам.';
+  if(active===1&&partView==='bushes')$('kitDescription').textContent='Бронзовые буксы показаны с двух сторон. Наружная канавка служит для регулировки положения оси. Буксы требуют смазки.';
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved,trial);
  };

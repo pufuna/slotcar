@@ -1,3 +1,4 @@
+import {productionFrameClass,hawkClass} from './frame-family.js';
 import {drives} from './drive.js';
 
 // Slot Racing Shop. Width and seat diameter in mm, mass per PAIR in g.
@@ -76,12 +77,22 @@ export function pairInertia(r,R){
 function pair(r,R){
  return {mass:r.grams+foamMass(r,R),equivalent:pairInertia(r,R)/(R*R)};
 }
+// Nominal metric catalogue sizes. The same bushes and spindle diameter
+// are used on both scales. Rim offset cannot shorten a solid axle.
+const b1300=Object.freeze({name:'VITULA B1300',bore:2.36,od:4.76,length:2.4});
+const spindle=(name,length)=>Object.freeze({name,length,bush:b1300});
+const a9=spindle('JK A9',50),a1=spindle('JK A1',55);
+export function productionAxle(id){
+ return productionFrameClass(id)?hawkClass(id)?a9:a1:null;
+}
 export function wheelKit(id,setup){
  const family=rims[id],rim=family.find(r=>r.code===setup?.rim)??family[0];
  const R=outerRadius(id,setup?.clearance),ref=factoryRadius(id);
  const stock=pair(family[0],ref),fresh=pair(rim,R);
  const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
- return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:id==='junior32'||id==='prod32'?{solid:true,bushings:true}:{}),axle:id.startsWith('es')?2:2.36,
+ const spindle=productionAxle(id);
+ return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:spindle?{solid:true,bushings:true,spindle}:{}),
+  axle:id.startsWith('es')?2:2.36,
   edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
   grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,
   ratio:ref/R,grip:1+.018*compression+.17*(rim.width/family[0].width-1)};

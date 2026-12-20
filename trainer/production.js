@@ -1,5 +1,7 @@
 import {hawkClass} from './frame-family.js';
 import * as T from 'three';
+import {productionAxle} from './wheel-kit.js';
+import {axleBush,flangeSeat} from './axle-view.js';
 import {standBrace} from './production-kit.js';
 import {barStock,jFrames,panThickness} from './torsion.js';
 import {pivotMM,production32Scale} from './drive.js';
@@ -238,24 +240,24 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
    add(spring,new T.TubeGeometry(new T.CatmullRomCurve3(turns),60,.29,8),0,0,0);
   }
  }
+ const {bush}=productionAxle(id),unit=small?production32Scale:1;
  for(const s of [-1,1]){
-  // A real clear bore, rolled bearing lip and sleeve. No disc on the
-  // outside of the bush. Keep the flange inside the inner spur face.
-  const h=rear.y,z=s*15,axle=1.18/(small?production32Scale:1);
+  const h=rear.y,z=s*15;
   const relief=bl&&s>0;
   const cheek=relief?
    [[-4,1.12],[19,1.12],[19,4.55],[17.6,6.1],[15.1,6.4],[13.2,5.24],
     [11.4,4.88],[9.3,6.25],[6.4,6.1],[4.4,4.95],[3.3,h+1.2]]:
    [[-4,1.24],[parma?16:champion?12:9,1.24],[8,3.27],[5.3,4.72],[3.31,h+1.2]];
-  const holes=[circle(0,h,2.86)];
+  // Leave a narrow wall at the crown of the smaller Cheetah stands.
+  const holes=[circle(0,h,bush.od/(2*unit)+.065,48)];
   if(relief)holes.push(circle(8.35,3.67,1.41),circle(16.1,3.76,1.46));
-  cheek.push([2.57,h+2.67],[1.3,h+3.46],[-1.42,h+3.46],[-3.2,h+2.45],[-4,h+.54]);
+  if(small)cheek[cheek.length-1]=[3.56,h+1.38];
+  const rise=small?.4:0;
+  cheek.push([2.57,h+2.67+rise],[1.3,h+3.46+rise],[-1.42,h+3.46+rise],[-3.2,h+2.45+rise],[-4,h+.54]);
   upright(stock,rear.x,z,cheek,holes,.92);
-  for(const [a,d,r] of [[-.35,2.56,2.68],[1.22,.47,3.12],[-1.63,.32,2.93]]){
-   const ring=stamping(circle(0,0,r),[circle(0,0,axle+.16)],d,.035);
-   add(brass,ring.rotateX(-Math.PI/2),rear.x,h,z+s*a+d/2);
-  }
-  add(steel,new T.TorusGeometry(2.48,.13,8,32),rear.x,h,z+s*1.52);
+  const bronze=axleBush(bush).scale(1/unit,1/unit,1/unit);
+  if(s<0)bronze.rotateY(Math.PI);
+  add(brass,bronze,rear.x,h,z+s*flangeSeat);
   // Pin locations are shared with the pins in the body skirt. Mount the
   // sleeve on the fold rather than soldering through an empty side window.
   for(const x of xs){

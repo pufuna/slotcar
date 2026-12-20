@@ -96,19 +96,16 @@ export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
   }
   min('Диаметр задней оси',wheels.axle,2.36);
   min('От верха оси до низа рамы',wheels.radius-s.clearance+wheels.axle/2,8.6);
+  check('Задняя ось и опоры',(wheels.solid?'Сплошная':'Трубчатая')+' · '+(wheels.bushings?'втулки':'шариковые'),
+   'Сплошная · втулки',junior?'4.8.8':id==='prod24'?'4.4.7':'4.3.8',wheels.solid&&wheels.bushings);
  }
  if(id==='prod32'){
   check('Шасси',kit.frame,'JK C1 / C5 / Parma 575','4.3.4',['c1','c5','parma'].includes(s.frame));
-  check('Задняя ось и опоры',(wheels.solid?'Сплошная':'Трубчатая')+' · '+(wheels.bushings?'втулки':'шариковые'),
-   'Сплошная · втулки','4.3.8',wheels.solid&&wheels.bushings);
   check('Модуль редуктора',mm(s.module),'0,40 мм · 64 Pitch','4.3.9',s.module===.4,'Для Production-32 нужен модуль 0,40 мм');
   check('Трибка',s.pinion+' зуб.','≥ 8 зуб.','4.3.9',s.pinion>=8,'Production-32 допускает трибку с 8 зубьями и более');
  }
  if(junior){
-  const u='4.8.8';
   check('Шасси',kit.frame,'C1 / C5 / 575 и др.','4.8.3',['c1','c5','parma'].includes(s.frame));
-  check('Задняя ось и опоры','Сплошная · втулки','Без трубки и шариков',u,
-   wheels.solid&&wheels.bushings);
   max('Ширина модели',Math.max(wings[id].width,wheels.edge*2),64);
   max('Длина кузова',wind.shellLength,142);
   min('Длина кокпита по кромке',wind.cockpit,30);
