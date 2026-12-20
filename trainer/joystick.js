@@ -22,7 +22,7 @@ export function joystick(disconnected,menus=()=>{},zone=()=>.025){
  function bind(pad){
   active=pad;
   el('padMapping').hidden=!pad;
-  if(!pad)return;
+  if(!pad){el('picoStatus').hidden=true;return}
   const pico=readPico(pad)||pad.id.includes('Slotcar Pico');
   const preference=localStorage.getItem('menus:'+key());
   el('padMenus').checked=preference===null?!!pico||pad.mapping==='standard':preference==='true';
@@ -70,7 +70,7 @@ export function joystick(disconnected,menus=()=>{},zone=()=>.025){
    if(pad)devices.value=String(pad.index);
    if(!current)bind(pad);
   }
-  if(!active){menus(null,null,now,delta,null);return 0}
+  if(!active){menus(null,null,now,delta,null,false);return 0}
   active=pads.find(p=>p.index===active.index);
   const pico=readPico(active);
   const value=raw(),gas=normalize(value,calibration.zero,calibration.peak,zone());
@@ -82,7 +82,7 @@ export function joystick(disconnected,menus=()=>{},zone=()=>.025){
    el('padRaw').textContent=(value??0).toFixed(2);
    el('padGas').value=gas;el('padPct').textContent=Math.round(100*gas)+'%';
   }
-  menus(el('padMenus').checked?active:null,channels.value,now,delta,pico);
+  menus(el('padMenus').checked?active:null,channels.value,now,delta,pico,calibration.peak!=null);
   return gas;
  };
 }

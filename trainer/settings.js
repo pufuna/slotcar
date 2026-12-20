@@ -3,7 +3,7 @@ const defaults={
  motorGain:100,rivalGain:70,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
  roadFov:64,chaseGap:29,chaseHeight:84,pilotScale:100,eyeHeight:102,followRate:100,anticipate:100,orbitRate:100,invertY:false,
  miniMap:true,marker:true,showMeters:true,showCaution:true,helpKeys:true,dashStyle:'full',dashTransparency:0,
- gasResume:true,deadZone:2.5
+ gasResume:true,deadZone:2.5,triggerCurve:'linear'
 };
 export const prefs={...defaults};
 const $=id=>document.getElementById(id);
@@ -74,6 +74,7 @@ export function settings(ui){
    $('windowMode').value='window';$('windowMode').dispatchEvent(new Event('input'));
   }
   if(current==='cameraPage')ui.camera('pilot');
+  if(current==='controls')ui.resetCurve();
   for(const [id,v] of Object.entries({keyGas0:30,keyGas1:55,keyGas2:80,keyRise:0,sensitivity:50,brake:55,choke:0,volume:65})){
    if($(current).contains($(id)))restoreInput($(id),v);
   }

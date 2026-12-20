@@ -1311,3 +1311,27 @@ body:not(.driving) :is(#caution,#telemetry){display:none}
 @media(max-width:1000px){
  .driving #dash:has(#telemetry:not([hidden]))>div:nth-child(2){display:none}
 }
+
+/* Calibrated trigger travel (horizontal) and requested gas (vertical). */
+#gasPlot{max-width:530px;background:#fffcf8;border:var(--line);border-radius:11px;margin:14px auto 0;padding:11px 12px 6px}
+#curveReadout{display:flex;align-items:baseline;gap:9px;font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+#curveSource{display:flex;gap:7px;align-items:center;margin-right:auto;font-size:12px}
+#curveSource:before{content:'';width:7px;height:7px;background:#ac9983;border-radius:50%}
+#curveSource.live:before{background:var(--good)}
+#curveReadout b{color:var(--primary);font:600 21px Barlow;margin-left:3px}
+#curveReadout #commandPct{color:var(--red)}
+#curveArea{position:relative;margin-top:5px;aspect-ratio:360/134}
+#curveArea svg{width:100%;height:100%;display:block;fill:var(--muted);font:600 10px Barlow}
+#curveArea path{fill:none;stroke:#e6ded5;stroke-width:1}
+#curveArea .curveRef{stroke:#a6988d;stroke-dasharray:4 4}
+#curveArea #curveFill{fill:#f0543717;stroke:none}
+#curveArea #curvePath{stroke:var(--red);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+#curveArea #curveKnots{fill:white;stroke:var(--red);stroke-width:1.7}
+#curveArea #probeRule{stroke:#493c33;stroke-dasharray:2 2}
+#probeDot{fill:var(--red);stroke:white;stroke-width:2}
+#settingsPage #curveProbe{position:absolute;left:calc(8.611% - 8px);top:0;width:calc(87.778% + 16px);height:100%;padding:0;margin:0;opacity:0;cursor:crosshair;touch-action:pan-y}
+#curveArea:has(input:focus-visible,input.padFocus){outline:2px solid var(--good);outline-offset:2px}
+#settingsPage #curvePico{color:var(--good)}
+#settingsPage #ownCurve label{min-height:39px}
+#settingsPage #ownCurve input{width:49%}
+@media(max-width:600px){#curveReadout{gap:5px;font-size:12px}#curveReadout b{font-size:17px}}

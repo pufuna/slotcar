@@ -581,11 +581,52 @@
 <p class="note">Когда панель скрыта, нажмите Esc, Menu или щёлкните по кнопке паузы при наведении на нижний край окна.</p>
 </section>
 <section id="controls"><h2>Управление</h2>
-<p>Удерживайте пробел или левую кнопку мыши на трассе для разгона. Отпустите для торможения. На геймпаде используйте правый курок.</p>
-<label>Скорость <input id="sensitivity" type="range" min="0" max="100" value="50"><output id="sl">50%</output></label>
-<p class="note">Отклик курка. 0% — мягче, 50% — без коррекции, 100% — резче. На полном газу разницы нет.</p>
-<label>Ступень чока <input id="choke" type="range" min="0" max="6" value="0"><output id="cl">0</output></label>
-<label>Тормоз <input id="brake" type="range" min="0" max="100" value="55"><output id="bl">55%</output></label>
+<label id="shapeRow">Кривая газа<select id="triggerCurve">
+ <option value="linear">Линейная</option>
+ <option value="square">Плавная · квадрат</option>
+ <option value="root">Резкая · корень</option>
+ <option value="custom">Своя · 3 точки</option>
+</select></label>
+<div id="gasPlot">
+ <div id="curveReadout">
+  <span id="curveSource">Проверка</span>
+  <span>Ход <b id="travelPct">50%</b></span><span aria-hidden="true">→</span>
+  <span>Газ <b id="commandPct">50%</b></span>
+ </div>
+ <div id="curveArea">
+  <svg viewBox="0 0 360 134" aria-hidden="true" preserveAspectRatio="none">
+   <path class="curveGrid" d="M31 10H347M31 35H347M31 60H347M31 85H347M31 110H347M31 10V110M110 10V110M189 10V110M268 10V110M347 10V110"/>
+   <g text-anchor="end"><text x="23" y="14">100</text><text x="23" y="64">50</text><text x="23" y="114">0</text></g>
+   <g text-anchor="middle"><text x="31" y="127">0</text><text x="110" y="127">25</text><text x="189" y="127">50</text><text x="268" y="127">75</text><text x="347" y="127">100</text></g>
+   <path id="curveFill"/>
+   <path class="curveRef" d="M31 110L347 10"/>
+   <path id="curvePath"/>
+   <g id="curveKnots"><circle cx="110" r="3.6"/><circle cx="189" r="3.6"/><circle cx="268" r="3.6"/></g>
+   <path id="probeRule"/>
+   <circle id="probeDot" r="5.3"/>
+  </svg>
+  <input id="curveProbe" type="range" min="0" max="100" value="50" aria-label="Проверить ход курка без разгона модели">
+ </div>
+</div>
+<p class="note" id="probeHint">Нажмите курок или выберите точку на графике. По горизонтали — ход курка, по вертикали — газ до ступенчатого чока.</p>
+<div id="curveSettings">
+ <div id="speedDial">
+  <label>Скорость <input id="sensitivity" type="range" min="0" max="100" value="50"><output id="sl">50%</output></label>
+  <p class="note">До 50% отклик мягче, выше 50% — резче. При 50% работает выбранная кривая без поправки.</p>
+ </div>
+ <div id="ownCurve" hidden>
+  <label>Ход 25%<input id="knot25" type="range" min="0" max="100" aria-label="Газ при ходе 25 процентов"><output for="knot25"></output></label>
+  <label>Ход 50%<input id="knot50" type="range" min="0" max="100" aria-label="Газ при ходе 50 процентов"><output for="knot50"></output></label>
+  <label>Ход 75%<input id="knot75" type="range" min="0" max="100" aria-label="Газ при ходе 75 процентов"><output for="knot75"></output></label>
+  <p class="note">Задайте газ в трёх положениях курка. Точки заменяют регулятор «Скорость». Газ не может убывать при нажатии.</p>
+ </div>
+ <label>Ступень чока <input id="choke" type="range" min="0" max="6" value="0"><output id="cl">0</output></label>
+ <label>Тормоз <input id="brake" type="range" min="0" max="100" value="55"><output id="bl">55%</output></label>
+</div>
+<p id="curvePico" class="note" hidden></p>
+<label><input id="gasResume" type="checkbox">Начинать и продолжать заезд курком</label>
+<label>Мёртвая зона геймпада<input type="range" id="deadZone" min="0" max="15" step="0.5"><output></output></label>
+<p class="note">Правый курок RT / R2 по умолчанию. Калибровка и выбор оси находятся в разделе «Устройства».</p>
 <h3 id="stageTitle">Ступени газа</h3>
 <p class="note">Зажмите Z, X или V в любой раскладке. Из нажатых клавиш действует самая сильная. Пробел и левая кнопка мыши задают полный газ. Настройки сохраняются для этой трассы и дорожки.</p>
 <label>Z · Я <input id="keyGas0" type="range" min="1" max="100"><output></output></label>
@@ -593,9 +634,6 @@
 <label>V · М <input id="keyGas2" type="range" min="1" max="100"><output></output></label>
 <label>Набор газа до 100%<input id="keyRise" type="range" min="0" max="1000" step="25"><output></output></label>
 <p class="note" id="keyRiseNote"></p>
-<label><input id="gasResume" type="checkbox">Начинать и продолжать заезд курком</label>
-<label>Мёртвая зона газа<input type="range" id="deadZone" min="0" max="15" step="0.5"><output></output></label>
-<p class="note">Калибровка газа и выбор оси находятся в разделе «Устройства».</p>
 </section>
 <section id="devicesPage" hidden><h2>Устройства</h2>
 <h3>Джойстик и геймпад</h3>

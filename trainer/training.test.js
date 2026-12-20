@@ -7531,3 +7531,73 @@ test('Post assignments use the finishing grid even after a semifinal reshuffle a
   assert.ok(stages>=(model==='es24'?2:1));
  }
 });
+
+import {readKnots,setKnot,triggerGas} from './trigger.js';
+test('Trigger curves keep the entire existing dial scale, endpoints and calibrated midpoint',()=>{
+ assert.equal(prefs.triggerCurve,'linear');
+ const p=readKnots(null);
+ for(let i=0;i<=100;i++){
+  const dial=i/100;
+  for(const shape of ['linear','root','square','custom']){
+   assert.equal(triggerGas(0,shape,dial,p),0);
+   assert.equal(triggerGas(1,shape,dial,p),1);
+   let last=-1;
+   for(let j=0;j<=1000;j++){
+    const x=j/1000,y=triggerGas(x,shape,dial,p);
+    assert.ok(y>last&&y<=1);
+    if(shape==='linear')assert.equal(y,response(x,dial));
+    last=y;
+   }
+  }
+ }
+ assert.equal(triggerGas(.5,'square',.5,p),.25);
+ assert.equal(triggerGas(.5,'root',.5,p),Math.SQRT1_2);
+ assert.equal(triggerGas(.5,'stale',.5,p),.5);
+ assert.equal(triggerGas(NaN,'root',.5,p),0);
+ assert.equal(triggerGas(-.1,'root',.5,p),0);
+ assert.equal(triggerGas(1.1,'square',.5,p),1);
+});
+test('Custom trigger control points are ordered, recover from malformed data and do not stack a second speed dial',()=>{
+ const p=readKnots('[12,37,81]');
+ for(const dial of [0,.5,1]){
+  const at=x=>triggerGas(x,'custom',dial,p);
+  assert.deepEqual([0,.125,.25,.375,.5,.625,.75,.875,1].map(at),[0,.06,.12,.245,.37,.59,.81,.905,1]);
+ }
+ setKnot(p,0,90);setKnot(p,2,0);assert.deepEqual(p,[37,37,37]);
+ setKnot(p,1,98);assert.deepEqual(p,[37,37,37]);
+ setKnot(p,0,-2);setKnot(p,2,102);setKnot(p,1,42.7);
+ assert.deepEqual(readKnots(JSON.stringify(p)),[0,43,100]);
+ for(const bad of [null,'','{}','[10,30]','[99,10,99]','[-1,0,0]','[1,2,101]','[0,0,null]','[0,20.1,50]']){
+  assert.deepEqual(readKnots(bad),[25,50,75]);
+ }
+});
+test('Trigger profiles apply after pad calibration and inverted VSC, with hardware control exclusive to Pico',()=>{
+ const p=readKnots('[12,37,81]');
+ const gas=normalize(.5075,0,1),usb=throttleSource(.1,90,170,10,30);
+ assert.ok(Math.abs(gas-.5)<1e-12);assert.equal(usb.gas,.5);
+ for(const mode of ['linear','square','root','custom']){
+  const out=x=>triggerGas(x,mode,.5,p);
+  assert.ok(Math.abs(out(gas)-out(usb.gas))<1e-12);
+  assert.equal(out(throttleSource(.3,90,170,10,450).gas),0);
+  for(const cartridge of [25,100])for(const turbo of [true,false])for(const speed of [0,.5,1]){
+   const pico={cartridge,speed,turbo,trim:1};
+   for(const x of [0,.18,.5,.94,.99,1])assert.equal(triggerGas(x,mode,1,p,pico),picoGas(x,pico));
+  }
+ }
+});
+test('Trigger command reaches the simulation before choke and zero always initiates braking',()=>{
+ for(const v of venues.filter(v=>!v.plan))for(const model of classes){
+  for(const shape of ['linear','square','root','custom']){
+   const c=circuit(v.id),car=tunedProfile(model.id),session=new Session(0,car,c);
+   const at=x=>triggerGas(x,shape,.5,[12,37,81]);
+   session.tick(at(.5),.55,0);
+   assert.ok(Math.abs(session.volts-12*at(.5))<1e-12);
+   const choked=new Session(0,car,c);
+   choked.tick(at(.5),.55,6);
+   assert.ok(choked.volts<=session.volts);
+   session.tick(at(1),.55,0);assert.equal(session.volts,12);
+   session.tick(at(0),.55,0);
+   assert.equal(session.volts,0);assert.equal(session.throttle,0);
+  }
+ }
+});

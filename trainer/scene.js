@@ -21,7 +21,8 @@ import {BotHeat} from './racing.js';
 import {standings,nextLane,nickname} from './heat.js';
 import {playback} from './playback.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
-import {picoGas,picoPad} from './pico.js';
+import {picoPad} from './pico.js';
+import {triggerPanel} from './trigger-ui.js';
 import {padUI} from './pad-ui.js';
 import {tyreUse} from './wheels.js';
 import {makeContact} from './contact.js';
@@ -41,7 +42,7 @@ import {finishId} from './paint.js';
 import {buildModel,liveryFor,liveries} from './model.js';
 import {hall} from './room.js';
 import {hallScale} from './hall-plan.js';
-import {guided,unseated,response} from './motion.js';
+import {guided,unseated} from './motion.js';
 import {lanesText,paletteIndex,pilotStation} from './lanes.js';
 import {renderRail} from './rail.js';
 import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
@@ -267,7 +268,7 @@ const mobile=()=>viewMode==='hood'||viewMode==='chase';
 function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
 let desk,returnToDesk=false;
 let running=false,paused=false,record=0,key=false,mouse=false;
-let brake=.55,choke=0,sensitivity=.5,controllerInput=0;
+let brake=.55,choke=0,sensitivity=.5;
 const startOnGas=triggerStart();
 const staged=new StagedThrottle(localStorage);
 function loadStages(number){
@@ -371,7 +372,9 @@ $('display').onclick=()=>panel('graphics');
 $('graphicsDone').onclick=()=>$('modal').close();
 $('fpsToggle').checked=localStorage.showFPS==='true';
 $('fpsToggle').onchange=()=>{localStorage.showFPS=$('fpsToggle').checked};
+const triggerView=triggerPanel($);
 const settingsPage=settings({
+ resetCurve:triggerView.reset,
  station:edit=>desk.station(edit),graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),
  redraw:()=>{snap=true;instruments()},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
@@ -1067,9 +1070,9 @@ const navigatePad=padUI({
   localStorage.zoom=zoom;snap=true;
  }
 });
-let physical=null;
-const getThrottle=joystick(()=>{if(running&&high===null)change()},(pad,channel,now,delta,pico)=>{
- physical=pico;
+let physical=null,calibratedPad=false;
+const getThrottle=joystick(()=>{if(running&&high===null)change()},(pad,channel,now,delta,pico,ready)=>{
+ physical=pico;calibratedPad=ready;
  if(pad&&pico)navigatePad(picoPad(pad,inspect),'',now,delta);
  else navigatePad(pad,channel,now,delta);
 },()=>prefs.deadZone/100);
@@ -1084,10 +1087,11 @@ function input(now,delta){
   low=high=null;
   text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
  }
- controllerInput=gas;
+ const device=source==='vsc'?'USB · VSC':source==='lost'||!calibratedPad?'':physical?'Пульт Pico':'Геймпад';
+ const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device);
  if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return null;
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
- return physical?picoGas(gas,physical):response(controllerInput,sensitivity);
+ return command;
 }
 function updateTiming(now){
  room.userData.updateTiming(game,opponents,boardRecords,cup?botRace.title:botRace?'bots':multiplayer.active,running,now);
