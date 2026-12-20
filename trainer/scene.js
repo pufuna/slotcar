@@ -12,6 +12,8 @@ import {pitMenu} from './pit-menu.js';
 import {trackBuilder} from './builder.js';
 import {loadTracks} from './library.js';
 import {careerMenu} from './career-ui.js';
+import {brakePanel} from './brake-ui.js';
+import {BrakeKeys} from './lane-brake.js';
 import {StagedThrottle,stageCodes} from './stages.js';
 import {createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
@@ -274,7 +276,8 @@ const mobile=()=>viewMode==='hood'||viewMode==='chase';
 function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
 let desk,returnToDesk=false;
 let running=false,paused=false,record=0,key=false,mouse=false;
-let brake=.55,choke=0,sensitivity=.5;
+const brakes=brakePanel($,localStorage),brakeKeys=new BrakeKeys();
+let choke=0,sensitivity=.5;
 const startOnGas=triggerStart();
 const staged=new StagedThrottle(localStorage);
 function loadStages(number){
@@ -307,7 +310,6 @@ function control(id,out,initial,update){
  };
  el.oninput();
 }
-control('brake','bl',55,v=>brake=v/100);
 control('choke','cl',0,v=>choke=v);
 control('sensitivity','sl',50,v=>sensitivity=v/100);
 function resize(){
@@ -461,7 +463,7 @@ function reset(index=game.index,session){
  car.setLane(number,color);
  $('badge').style.setProperty('--lane',color);
  $('badge').style.color=[1,3,5].includes(paletteIndex(number,course.lanes))?'#151922':'#fff';
- loadStages(number);
+ loadStages(number);brakeKeys.clear();brakes.select(course,number,color);
  text('badge',number);text('modelName',model.name);
  laneControl(number);
  $('lapDelta').hidden=true;
@@ -781,6 +783,7 @@ function exitRace(toMenu=false){
  myBench();if(returning&&!toMenu)career.open();
 }
 function change(){
+ brakeKeys.clear();
  if(desk.active)return;
  if(running)overlay.close();
  if(botRace&&game.finish!=null){botSetup();return}
@@ -1018,6 +1021,10 @@ function viewAction(action){
   }
   return;
  }
+ if(action==='brakeUp'||action==='brakeDown'){
+  if(running&&!botRace?.spectator)overlay.flash(brakes.adjust(action==='brakeUp'?5:-5,physical));
+  return;
+ }
  if(action==='help'){overlay.toggleHelp();return}
  if(action==='shot'){
   if(!window.raceSnapshot)return;
@@ -1046,6 +1053,12 @@ function viewAction(action){
 window.onkeydown=e=>{
  // Consume held F-keys before Chromium can interpret an auto-repeat
  // as a page reload. Never steal input from an open dialog.
+ const changeBrake=brakeKeys.press(e,running&&!botRace?.spectator&&!inspect&&!desk.active&&!document.querySelector('dialog[open]'));
+ if(changeBrake!==undefined){
+  e.preventDefault();
+  if(!e.repeat)overlay.flash(brakes.adjust(changeBrake,physical));
+  return;
+ }
  const action=raceKey(e);
  if(action&&!desk.active&&!inspect&&!document.querySelector('dialog[open]')){
   e.preventDefault();
@@ -1081,7 +1094,7 @@ window.onkeydown=e=>{
   key=true;if(!running)change();
  }
 };
-window.onkeyup=e=>{staged.release(e.code);if(e.code==='Space')key=false};
+window.onkeyup=e=>{brakeKeys.release(e.code);staged.release(e.code);if(e.code==='Space')key=false};
 screen.onpointerdown=e=>{
  if(e.button)return;
  screen.setPointerCapture(e.pointerId);
@@ -1096,7 +1109,7 @@ screen.onpointermove=e=>{
 screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
  mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
 };
-window.onblur=()=>{if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
+window.onblur=()=>{brakeKeys.clear();if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
 let port,reader,level=null,stamp=0,low=null,high=null;
 function serialStatus(){
  const connected=Boolean(port);
@@ -1169,6 +1182,7 @@ function input(now,delta){
   text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
  }
  const device=source==='vsc'?'USB · VSC':source==='lost'||!calibratedPad?'':physical?'Пульт Pico':'Геймпад';
+ if($('modal').open&&!$('settings').hidden&&!$('controls').hidden&&!physical)brakes.preview(game.car);
  const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device);
  if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return null;
  if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
@@ -1404,7 +1418,7 @@ function frame(now){
  const delta=Math.min(.25,Math.max(0,(now-when)/1000));when=now;
  if(graphicsLost){requestAnimationFrame(frame);return}
  const analogue=input(now,delta);
- const stop=physical?.brake??brake,step=physical?.step??choke;
+ const stop=brakes.fraction(physical),step=physical?.step??choke;
  const blocked=analogue==null||cup&&(!botRace||botRace.spectator)||multiplayer.active&&(!multiplayer.driving||game.finish!=null);
  const target=blocked?0:key||mouse?1:staged.gas;
  const trigger=blocked?0:analogue;

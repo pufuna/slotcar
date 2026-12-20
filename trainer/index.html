@@ -708,7 +708,19 @@
   <p class="note">Задайте газ в трёх положениях курка. Точки заменяют регулятор «Скорость». Газ не может убывать при нажатии.</p>
  </div>
  <label>Ступень чока <input id="choke" type="range" min="0" max="6" value="0"><output id="cl">0</output></label>
- <label>Тормоз <input id="brake" type="range" min="0" max="100" value="55"><output id="bl">55%</output></label>
+ <div id="brakeTune">
+  <div class="brakeHead"><i id="brakeMark"></i><span id="brakeTrack"></span><b id="brakeScope"></b></div>
+  <label>Тормоз <input id="brake" type="range" min="0" max="100" value="55" aria-describedby="brakeTrack"><output id="bl" for="brake">55%</output></label>
+  <div id="brakeGraph">
+   <div class="brakeHead"><strong id="brakeCar"></strong><span>До остановки <b id="brakeDuration"></b></span></div>
+   <div class="brakeLine"><span id="brakeHereLabel"></span><div><div id="brakeHereBar"></div></div><b id="brakeHereLength"></b></div>
+   <div class="brakeLine"><span id="brakeBaseLabel"></span><div><div id="brakeBaseBar"></div></div><b id="brakeBaseLength"></b></div>
+  </div>
+  <p class="note">Расчёт на ровной прямой со свежими шинами и мотором при 22 °C.</p>
+  <div class="brakeActions"><button type="button" id="brakeInherit">Вернуть общий</button><button type="button" id="brakeCommon">Сделать общим</button></div>
+  <p class="note">Ползунок меняет тормоз на этой дорожке. Общий действует везде, где нет своей настройки.</p>
+  <p class="note">В заезде удерживайте B и нажимайте ↑ или ↓. На геймпаде удерживайте LT и нажимайте крестовину вверх или вниз. Шаг 5%.</p>
+ </div>
 </div>
 <p id="curvePico" class="note" hidden></p>
 <label><input id="gasResume" type="checkbox">Начинать и продолжать заезд курком</label>

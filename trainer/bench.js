@@ -41,6 +41,12 @@ function stopTrial(profile,course,temperature,speed,brake,loose=false,wear=0){
  }
  throw Error('braking trial failed to settle');
 }
+// Same in-slot trial as the workbench. Only compute the requested
+// setting, without simulating a separate deslot or a warm-up cycle.
+export function laneBrakeTrial(profile,course,percent){
+ const {time,distance}=stopTrial(profile,course,22,8,percent/100);
+ return {time,distance};
+}
 export function stopBench(profile,course,warm=false,speed=8,brake=1,wear=0){
  const temperature=startTemperature(profile,course,warm,wear);
  const on=stopTrial(profile,course,temperature,speed,brake,false,wear);

@@ -55,6 +55,7 @@ export function raceOverlay(){
   }
   row('F6',muted?'Включить звук':'Убрать звук');
   if(running){
+   if(!spectator)row('B ↑ ↓','Тормоз ±5% · LT + ↑ ↓');
    row('T ←',quick||cup||network?'Позиции':'Мои круги');
    row('I →','Состояние модели');
    row('N ↑','Имена пилотов');

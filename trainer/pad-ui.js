@@ -29,7 +29,8 @@ export function padReader(){
   // Only physical button edges. Do not toggle on stick travel, D-pad
   // auto-repeat, a reconnect or a button already assigned to throttle.
   const panel=device===id&&pad?.mapping==='standard'&&!button
-   ?edge(14)?'showOrder':edge(15)?'showCondition':edge(12)?'showNames':undefined
+   ?pressed(6)&&(edge(12)||edge(13))?(edge(12)?'brakeUp':'brakeDown')
+    :edge(14)?'showOrder':edge(15)?'showCondition':edge(12)?'showNames':undefined
    :undefined;
   previous=buttons;device=id;
   return {action,panel,x:stick(axes[2]),y:stick(axes[3]),zoom:stick((buttons[7]||0)-(buttons[6]||0))};

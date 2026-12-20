@@ -127,6 +127,10 @@ async function test(){
   assert.equal(await client.js("document.querySelector('#liveOrder .mine .laneChip').textContent"),own);
   assert.equal(await client.js("document.querySelector('#liveState .laneChip').textContent"),own);
   assert.ok(await client.js("!el('carTags').hidden"));
+  const up=client===a;
+  await client.js("for(const code of ['KeyB','"+(up?'ArrowUp':'ArrowDown')+"'])dispatchEvent(new KeyboardEvent('keydown',{code}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB'}));0");
+  assert.equal(await client.js("el('bl').textContent"),up?'60%':'50%');
+  assert.ok(await client.js("el('viewFeedback').textContent.includes('Дорожка "+own+"')"));
   assert.equal(await client.js("el('badge').textContent"),own);
   await client.js("dispatchEvent(new KeyboardEvent('keydown',{code:'Home'}));0");
   await client.until("el('watchLane').textContent===el('badge').textContent");

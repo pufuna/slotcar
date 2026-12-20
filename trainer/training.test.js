@@ -9160,3 +9160,119 @@ test('Live panel controls preserve throttle and lane keys and ignore repeats, re
   p.mapping='';assert.ok(!read(p,'b7',1800).panel);
  }
 });
+
+import {LaneBrake,BrakeKeys} from './lane-brake.js';
+import {laneBrakeTrial} from './bench.js';
+import {brakePanel} from './brake-ui.js';
+
+function brakeStorage(){
+ const rows=new Map();
+ return {getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,String(v)),removeItem:k=>rows.delete(k)};
+}
+test('Lane brake inherits the previous controller and preserves separate settings for all 40 public lane numbers',()=>{
+ const storage=brakeStorage();storage.setItem('control-brake',73);
+ const control=new LaneBrake(storage);
+ for(const [t,{id}] of venues.entries()){
+  const c=circuit(id);
+  for(let i=0;i<8;i++){
+   const number=laneNumber(i,c);control.select(id,number);
+   assert.equal(control.fraction(),.73);assert.ok(!control.local);
+   control.set(t*8+number-1);
+  }
+ }
+ assert.equal(storage.getItem('control-brake'),'73');
+ const after=new LaneBrake(storage);
+ for(const [t,{id}] of venues.entries())for(let number=1;number<=8;number++){
+  after.select(id,number);assert.equal(after.percent,t*8+number-1);
+ }
+ after.select(venues[0].id,1);after.promote();
+ assert.equal(storage.getItem('control-brake'),'0');
+ after.select('new',1);assert.equal(after.percent,0);
+ after.set(105);assert.equal(after.percent,100);after.set(-1);assert.equal(after.percent,0);
+ assert.ok(!after.local);
+ after.select(venues[0].id,2);assert.equal(after.percent,1);assert.ok(after.local);
+ after.set(0);assert.ok(!after.local);
+ after.select('new',2);after.set(88);after.promote();after.select(venues[0].id,2);
+ assert.equal(after.percent,88);
+});
+test('Lane brake rejects invalid saves and treats a zero physical knob as an explicit command',()=>{
+ const storage=brakeStorage();
+ for(const invalid of ['',' ',null,undefined,'90%','101','-1','NaN','3.4','55A']){
+  storage.setItem('control-brake',invalid);storage.setItem('lane-brake-orsk-1',invalid);
+  const brake=new LaneBrake(storage);
+  brake.select('orsk',1);assert.equal(brake.percent,55);assert.ok(!brake.local);
+  brake.set(85);brake.set(NaN);assert.equal(brake.fraction({brake:0}),0);
+  assert.equal(brake.fraction({brake:.265}),.265);assert.equal(brake.fraction(null),.85);
+ }
+});
+test('Lane brake keys require B and a new arrow press during the active drive, including after a focus change',()=>{
+ const keys=new BrakeKeys(),press=(code,opts={},live=true)=>keys.press({code,...opts},live);
+ assert.equal(press('ArrowUp'),undefined);assert.equal(press('KeyB'),0);
+ assert.equal(press('ArrowUp'),5);assert.equal(press('ArrowDown'),-5);
+ assert.equal(press('ArrowUp',{repeat:true}),0);assert.equal(press('ArrowDown',{ctrlKey:true}),undefined);
+ keys.release('ArrowUp');assert.equal(press('ArrowDown'),-5);
+ keys.release('KeyB');assert.equal(press('ArrowDown'),undefined);
+ press('KeyB');keys.clear();assert.equal(press('KeyB',{repeat:true}),undefined);
+ assert.equal(press('ArrowUp'),undefined);
+ press('KeyB');press('ArrowUp',{},false);assert.equal(press('ArrowUp'),undefined);
+ for(const code of ['Digit1','KeyZ','KeyN','Space','ArrowLeft'])assert.equal(press(code),undefined);
+});
+test('Lane brake pad chord does not toggle names, accept stick movement or consume a trigger assigned to gas',()=>{
+ for(const [index,command] of [[12,'brakeUp'],[13,'brakeDown']]){
+  const pad=mock518(),read=padReader();pad.mapping='standard';
+  const act=(t,c='b7')=>read(pad,c,t).panel;
+  act(0);pad.buttons[6].value=1;pad.axes[1]=-1;
+  assert.ok(!act(20));pad.buttons[index].value=1;
+  assert.equal(act(40),command);assert.ok(!act(940));
+  read(null,null,1000);assert.ok(!act(1100));
+  pad.buttons[index].value=0;act(1200);
+  pad.buttons[index].value=1;assert.ok(!act(1250,'b'+index));
+  assert.notEqual(act(1300,'b6'),command);
+  pad.buttons[index].value=0;act(1350);pad.buttons[index].value=1;pad.mapping='';
+  assert.ok(!act(1400));
+ }
+});
+test('Lane brake preview reproduces the in-slot workbench at 8 m/s for all classes and does not modify the car',()=>{
+ const course=circuit('orsk');
+ for(const {id} of classes){
+  const car=tunedProfile(id),state=JSON.stringify(car);
+  let previous=Infinity;
+  for(const pct of [0,25,55,75,100]){
+   const trial=laneBrakeTrial(car,course,pct);
+   assert.ok(trial.distance>0&&trial.distance<previous&&trial.time>0,id);
+   const reference=stopBench(car,course,false,8,pct/100);
+   assert.equal(trial.distance,reference.braking);assert.equal(trial.time,reference.brakeTime);
+   previous=trial.distance;
+  }
+  assert.equal(JSON.stringify(car),state);
+ }
+});
+test('Lane brake panel updates only the assigned slot, retains overrides on promotion and protects Pico',()=>{
+ const elements={},$=id=>elements[id]??={style:{}};
+ const store=brakeStorage(),panel=brakePanel($,store),course=circuit('orsk');
+ panel.select(course,2,'white');panel.adjust(5);panel.adjust(5);
+ assert.equal(panel.fraction(),.65);assert.equal($('bl').textContent,'65%');
+ panel.adjust(-5,{brake:0});assert.equal(panel.fraction(),.65);
+ panel.preview(tunedProfile('prod24'));
+ assert.notEqual($('brakeHereLength').textContent,$('brakeBaseLength').textContent);
+ panel.select(course,5,'blue');assert.equal(panel.fraction(),.55);
+ $('brake').valueAsNumber=80;$('brake').oninput();$('brakeCommon').onclick();
+ panel.select(course,1,'red');assert.equal(panel.fraction(),.8);
+ panel.select(course,2,'white');assert.equal(panel.fraction(),.65);
+ $('brakeInherit').onclick();assert.equal(panel.fraction(),.8);
+});
+test('Lane brake changes travel with the SC54 command and both peers agree when the drivers use different values',()=>{
+ const make=()=>new HeatQueue([new Session(3),new Session(4)],0);
+ const a=make(),b=make(),brake=new LaneBrake(brakeStorage());
+ brake.select('ufa',4);
+ for(const t of [.1,.2,.3,.4,.5]){
+  brake.set(t<.3?70:95);
+  a.submit(3,t,t<=.1?.4:0,brake.fraction(),0,data=>{
+   assert.equal(data[2],brake.fraction());assert.ok(b.enqueue(3,data,t));
+  });
+  b.submit(4,t,t<=.1?.4:0,.05,0,data=>assert.ok(a.enqueue(4,data,t)));
+  a.drain();b.drain();
+ }
+ assert.ok(a.cars[0].v<a.cars[1].v);
+ for(const k of ['v','clock','s','motorTemp'])assert.deepEqual(a.cars.map(s=>s[k]),b.cars.map(s=>s[k]));
+});

@@ -1563,3 +1563,24 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 @media(max-height:660px){
  #cameraHelp{top:53%}
 }
+
+/* The brake trial compares two runs with the same car on a fresh deck. */
+#brakeTune{margin:17px 0 14px;padding:14px 15px 6px;background:#fffcf8;border:var(--line);border-radius:11px;font-variant-numeric:tabular-nums}
+#settingsPage #brakeTune label{border:0}
+#brakeTune .brakeHead,#brakeTune .brakeActions{display:flex;align-items:center;justify-content:space-between;gap:9px;font-size:12px}
+#brakeTune .brakeHead>span{color:var(--muted)}
+#brakeTune #brakeMark{flex:none;box-shadow:inset 0 0 0 1px #0002}
+#brakeTrack{flex:1}
+#brakeScope{color:var(--good);white-space:nowrap}
+#brakeGraph{border-block:var(--line);padding:11px 0}
+#brakeGraph .brakeHead{margin-bottom:8px;flex-wrap:wrap}
+#brakeDuration{color:var(--primary);margin-left:4px}
+#brakeTune .brakeLine{display:grid;grid-template-columns:95px 1fr 65px;gap:6px;align-items:center;font-size:12px;min-height:24px}
+#brakeTune .brakeLine b{text-align:right}
+#brakeTune .brakeLine>div{border-radius:4px;background:#eee7df;overflow:hidden}
+#brakeHereBar,#brakeBaseBar{background:var(--red);height:7px;border-radius:4px}
+#brakeBaseBar{background:#817568}
+#brakeTune .brakeActions{flex-wrap:wrap;gap:7px}
+#brakeTune button{font:750 12px Manrope;flex:1 1 max-content;padding:6px 10px;background:var(--tile);height:34px}
+#brakeTune button:enabled:hover{background:var(--hover)}
+#brakeTune button:disabled{opacity:.58;cursor:default}

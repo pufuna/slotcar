@@ -71,14 +71,14 @@ async function test(){
    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};
   navigator.getGamepads=()=>{
    const down=padKeys.shift();
-   testPad.buttons.forEach((b,i)=>b.value=+(i===down));
+   testPad.buttons.forEach((b,i)=>b.value=+(Array.isArray(down)?down.includes(i):i===down));
    return [testPad];
   };
   click('bots');click('botGo')`);
  await until("document.hasFocus()&&visible('botBar')&&el('noPad').hidden&&el('padMenus').checked");
  const press=async key=>{
   // Wait for actual input polls even on a software renderer.
-  await js('padKeys.push('+key+',-1)');
+  await js('padKeys.push('+JSON.stringify(key)+',-1)');
   await until('!padKeys.length');
  };
  const own=await js("el('badge').textContent");
@@ -97,6 +97,9 @@ async function test(){
   await press(key);await until("!visible('"+box+"')");
  }
  console.log('D-pad ← → ↑ OK');
+ await press([6,12]);await until("el('bl').textContent==='60%'&&el('carTags').hidden");
+ await press([6,13]);await until("el('bl').textContent==='55%'&&el('carTags').hidden");
+ console.log('LT + D-pad ↑ ↓ OK');
  await press(9); // Menu
  await until("el('modal').open&&visible('raceHome')");
  await press(8); // View must select, never quit.
