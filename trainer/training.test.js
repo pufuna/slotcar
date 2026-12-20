@@ -373,10 +373,49 @@ test('All classes accept nine finishes and fall back to their own default',()=>{
 });
 test('Only reprofiled tracks start a separate list of best laps',()=>{
  for(const {id} of venues){
-  const revision={orsk:11,kuznetsk:7,umelets:11,ufa:5,anaconda:6}[id];
+  const revision={orsk:11,kuznetsk:7,umelets:12,ufa:6,anaconda:6}[id];
   assert.equal(recordKey('es24',4,id),'best-'+id+'-v'+revision+'-es24-4');
  }
 });
+test('SYuT bridge exit descends continuously along both rails and all eight grooves',()=>{
+ const c=circuit('ufa'),start=Math.floor(33.7*count/c.length);
+ for(const offset of [-c.halfDeck,c.halfDeck,...colors.map((_,i)=>(i-c.mid)*c.pitch)]){
+  let grade=0;
+  for(let n=start;n<count;n++){
+   const [x,y,z]=edge(n,offset,0,c.road),[a,b,d]=edge(n+1,offset,0,c.road);
+   const next=(y-b)/Math.hypot(a-x,d-z);
+   assert.ok(next>=0&&next<.15,'grade at '+offset+' / '+n);
+   assert.ok(Math.abs(next-grade)<.005,'step at '+offset+' / '+n);
+   grade=next;
+  }
+  assert.equal(grade,0);
+ }
+ assert.equal(c.road[start].y,.21);
+ assert.equal(c.road[0].y,0);
+});
+
+test('Umelets climbs through one continuous round turn past the underpass on all eight lanes',()=>{
+ const c=circuit('umelets');
+ // The trace runs backwards. Convert centreline stations to actual
+ // groove distances, which differ by over five metres across this turn.
+ for(let i=0;i<c.lanes;i++){
+  const path=lane(i,c),at=m=>path.length-c.distances[i][count-Math.round(m*count/c.length)];
+  const start=at(3.9),end=at(11.05);
+  let angle=0;
+  for(let s=start;s<end;s+=.01){
+   const {k}=path.pose(s);
+   assert.ok(k<-.4,'straight or reversal on lane '+i+' at '+s);
+   angle-=k*.01;
+  }
+  assert.ok(angle>5.6&&angle<2*Math.PI,'full turn on lane '+i);
+  for(let s=at(2);s<at(9);s+=.01){
+   const {slope}=path.pose(s);
+   assert.ok(slope>=-1e-8&&slope<.105,'ramp on lane '+i+' at '+s);
+  }
+  assert.ok(path.at(at(9))[1]-path.at(at(2))[1]>.2);
+ }
+});
+
 test('Kuznetsk has one uninterrupted lower straight through the bridge',()=>{
  const c=circuit('kuznetsk');
  const lower=c.road.filter(p=>p.y===-.21&&p.x>=-5.7&&p.x<=-.8&&p.z<0&&p.z>-1.2);

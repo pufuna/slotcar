@@ -46,8 +46,13 @@ segment([418,267],[406,174],[474,174]);
 line(617,174);
 segment([644,174],[663,192],[663,218]);
 line(663,328);
-segment([663,378],[609,407],[558,379]);
-segment([550,375],[542,371],[531,371]);
+// Keep the passport's shallow reverse bend. Spread it along the descent
+// so the inner rail never has to take a full drop in just a few cm.
+// Equal X steps on the two exit cubics give matching first and second
+// derivatives at their join and zero curvature at the timing straight.
+segment([663,365],[635,390],[604,390]);
+segment([585,390],[566,380.5],[547,375.75]);
+segment([528,371],[509,371],[490,371]);
 line(424,371);
 function lengths(points){
  let d=[0];
@@ -86,8 +91,7 @@ export function buildCircuit(venue){
   const axis=plane.map(p=>p[k]);return (Math.max(...axis)+Math.min(...axis))/2;
  }):[520,310];
  const total=venue.length;
- // Orsk and Umelets cross on the first span in trace order.
- // The SYuT profile is tied to the passport plan.
+ // Only estimate the crossing when the trace has no explicit height profile.
  let bridge;
  if(venue.points&&!venue.underpass&&!venue.spans){
   let nearest=Infinity;
@@ -121,7 +125,7 @@ export function buildCircuit(venue){
   // Keep the SYuT lip above the pilot-side rail until the two decks
   // separate. The timing gate at the seam remains horizontal.
   const offset=Math.abs(s-bridge);
-  const ramp=venue.points?(4.35-Math.min(offset,total-offset))/3.1:Math.min((s-25.6)/3.2,(36.44-s)/2.8);
+  const ramp=venue.points?(4.35-Math.min(offset,total-offset))/3.1:Math.min((s-25.6)/3.2,(36.44-s)/2.5);
   const u=Math.max(0,Math.min(1,ramp));
   return (venue.points ? .235:.21)*u*u*(3-2*u);
  }

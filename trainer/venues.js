@@ -68,6 +68,14 @@ function umeletsHairpin(){
   ...arc(cx,top+r,r,angle,turn-Math.PI).slice(1),
   ...arc(sx,sz,bend,turn,heading+Math.PI/2).slice(1),lead];
 }
+// One continuous turn after the underpass. Both semicircles share
+// their upper tangent and the same X coordinate at the join.
+function umeletsSpiral(){
+ const x=-1.525,top=-2.46,outer=(.63-top)/2,inner=(-.69-top)/2;
+ const q=Math.PI/2;
+ return [...arc(x,top+outer,outer,q,3*q),
+  ...arc(x,top+inner,inner,3*q,5*q).slice(1)];
+}
 function umeletsLoop(){
  // Straight timing section tangent to the wide return before the underpass.
  const mid=-6.32,dx=-2.95-mid,dz=-.69-.42,q=Math.PI/2;
@@ -129,12 +137,11 @@ export const venues=[
    [-5.76,.59,.81],[-5.76,2.21,.81]]},
  {id:'umelets',reverse:true,city:'Уфа',name:'Умелец',length:42.49,address:'Тухвата Янаби, 53',
   railColor:0xb8a684,surface:'#ede3c1',wall:0xa37e60,floor:'#854d32',sign:'ЦДТ «УМЕЛЕЦ»',
-  // The lower return continues under the central loop to a broad
-  // semicircle. The gallery end folds back into a short S.
+  // Trace metres from the pilot straight, before the clock is moved.
+  // Driving in reverse, climb from the far side of the underpass.
+  spans:[[17.45,22,23.98,29.3,.207]],
   stationX:-.9,timingPoint:[-5.20,-.96],points:[[-2.15,2.32],...umeletsHairpin(),
-   [1.71,-2.25,.88],[.46,.63,.94],[-3.07,.63,1.435],
-   [-3.07,-2.24,1.435],[-.51,-2.24,.775],[-.51,-.69,.775],
-   ...umeletsLoop()]}
+   [1.71,-2.25,.88],[.46,.63,.94],...umeletsSpiral(),...umeletsLoop()]}
 ];
 
 // Circular fillets have a common tangent with the connecting straights.
