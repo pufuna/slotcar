@@ -52,7 +52,7 @@ export class GroupPractice extends BotHeat{
   this.cars=this.cars.map(s=>{
    const target=this.order[(this.order.indexOf(s.index)+shift+n)%n];
    const next=changePracticeLane(s,target,this.surfaces);
-   for(const k of ['level','testMotor','servicing','serviced','pitTime','jobs'])next[k]=s[k];
+   for(const k of ['level','testMotor','partSummary','servicing','serviced','pitTime','jobs'])next[k]=s[k];
    next.restart=true;
    return next;
   });

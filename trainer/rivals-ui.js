@@ -1,3 +1,5 @@
+import {partsMode,partsPicker} from './parts-controls.js';
+import {partsRival} from './rival-parts.js';
 import {armatureLabel} from './equipment.js';
 import {motorTrials,motorTrial} from './motor-trials.js';
 import {abilities,trialLap,opponent,pilotNames,equipmentLine,equipmentModes} from './opponents.js';
@@ -50,6 +52,7 @@ export function quickGrid(player,lane,course){
   if(!laps.has(profile))laps.set(profile,Math.round(trialLap(profile,course,lane,2)*1000));
   return laps.get(profile);
  };
+ const picker=partsPicker('botParts',player,build);
  let edits=read().edits;
  if(!Array.isArray(edits))edits=[];
  function save(){
@@ -58,6 +61,8 @@ export function quickGrid(player,lane,course){
  }
  function summary(){
   $('botGridReset').disabled=!edits.some(x=>x?.level||x?.mode||x?.trial);
+  const custom=!!rows.querySelector('.partsTest')||cars.value==='parts';
+  picker(custom);
   const testing=rows.querySelector('.motorTest');
   $('botReference').hidden=!testing;
   if(testing){
@@ -71,7 +76,8 @@ export function quickGrid(player,lane,course){
     'Для этого двигателя нет сменных вариантов. Соперники поедут на копиях твоей машины.';
    save();return;
   }
-  $('botChoice').textContent=edits.slice(0,+$('botCount').value).some(e=>(e?.mode||cars.value)==='gears')?
+  $('botChoice').textContent=custom?'Без отметок боты повторят твою сборку. Личный выбор для каждого бота важнее общего.':
+   edits.slice(0,+$('botCount').value).some(e=>(e?.mode||cars.value)==='gears')?
    'При подборе передачи бот пробует до семи пар на своей дорожке и сравнивает вторые круги без схода. Остальные детали как у тебя.':
    'Для каждого пилота можно выбрать уровень и машину. «Мой мотор» оставляет твой двигатель, а шасси и передачи могут отличаться.';
   save();
@@ -99,7 +105,9 @@ export function quickGrid(player,lane,course){
    skill.options[0].text='Как у всех';
    kit.options[0].text='Как у всех';
    const refresh=()=>{
-    const test=(kit.value||cars.value)==='trials';
+    const mode=kit.value||cars.value,test=mode==='trials';
+    row.classList.toggle('partsTest',mode==='parts');
+    if(mode==='parts')picker(true);
     row.classList.toggle('motorTest',test);
     if(test&&!trial.options.length){
      const variants=motorTrials(player);
@@ -107,11 +115,12 @@ export function quickGrid(player,lane,course){
      const auto=motorTrial(player,i,false);
      select(trial,[['',auto?auto.name:'Как у меня'],...variants.filter(t=>t!==auto).map(t=>[t.code,t.name])],code);
     }
-    const {profile,testMotor}=gridPilot(player,i,course,index);
+    const {profile,testMotor,partSummary}=gridPilot(player,i,course,index);
     trial.hidden=!test||!testMotor;result.hidden=!test;
     info.hidden=!trial.hidden;
     edits[i]={level:skill.value,mode:kit.value,...(test&&trial.value?{base,trial:trial.value}:{})};
-    info.title=info.textContent=equipmentLine(profile);
+    info.title=equipmentLine(profile);
+    info.textContent=partSummary||info.title;
     if(test){
      const current=measure(profile),delta=current-measure(player);
      const diff=!Number.isFinite(delta)?'':delta===0?'равно':(delta>0?'+':'−')+seconds(Math.abs(delta));
@@ -155,6 +164,10 @@ export function quickGrid(player,lane,course){
 export function gridPilot(player,i,course,lane){
  const level=Number($('rivalLevel'+i).value||$('botLevel').value);
  const mode=$('rivalCar'+i).value||$('botCars').value;
+ if(mode==='parts'){
+  const {profile,changes}=partsRival(player,i,partsMode(mode,'botParts').parts);
+  return {profile,level,partSummary:changes.join(' · ')||'Как у меня'};
+ }
  if(mode==='trials'){
   const option=motorTrial(player,i,false,$('rivalTrial'+i).value);
   return {profile:option?.car??player,testMotor:option?.name,level};

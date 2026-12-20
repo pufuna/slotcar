@@ -10580,6 +10580,76 @@ test('Motor comparisons respect Hawk markings, the sealed ZHB, 9T wires, pole co
  assert.match(zh12.name,/≈/);
 });
 
+import {rivalParts,partsRival} from './rival-parts.js';
+
+test('Custom parts keep the module, chassis, car and rubber when only one gear is unlocked',()=>{
+ for(const {id} of classes){
+  const p=tunedProfile(id,'colour',{ballast:2,position:'front'}),backup=structuredClone(p.setup);
+  assert.equal(partsRival(p,0,[]).profile,p);
+  for(const key of ['pinion','spur']){
+   const groups=rivalParts(p,true);
+   const count=groups.find(g=>g.code===key).variants.length;
+   for(let i=0;i<7;i++){
+    const {profile:q,changes}=partsRival(p,i,[key],true);
+    assert.deepEqual(q.setup,{...p.setup,[key]:q.setup[key]});
+    assert.equal(q.tyres,p.tyres);assert.equal(q.shell,p.shell);
+    assert.equal(changes.length,count?1:0);
+    if(count)assert.notEqual(q.setup[key],p.setup[key]);
+    assert.deepEqual(q.kit.issues,[]);
+    if(id==='prod32')assert.ok(q.setup.pinion>=8);
+   }
+  }
+  assert.deepEqual(p.setup,backup);
+ }
+ const p=tunedProfile('prod32');
+ assert.ok(rivalParts(p).find(g=>g.code==='pinion').variants.some(v=>v.patch.pinion===7));
+ assert.equal(partsRival(p,0,['rubber'],true).profile.tyres,'colour');
+ const grid=new Set(Array.from({length:7},(_,i)=>partsRival(tunedProfile('prod24'),i,['pinion','spur']).profile.setupKey));
+ assert.equal(grid.size,7);
+});
+
+test('Custom parts respect motor, controller and chassis compatibility and never discard a preceding change',()=>{
+ const p=tunedProfile('es24',null,{frame:'dubick'});
+ const paired=partsRival(p,0,['motor','esc']);
+ assert.equal(paired.profile.setup.unit,'d12');
+ assert.equal(paired.changes.length,2);
+ assert.equal(paired.profile.setup.frame,p.setup.frame);
+ assert.equal(paired.profile.setup.drive,p.setup.drive);
+ const sealed=tunedProfile('f132',null,{frame:'mack'});
+ for(const key of ['frame','motor','contacts'])assert.equal(partsRival(sealed,1,[key]).profile,sealed);
+ const car=tunedProfile('prod24',null,{frame:'c26',drive:'bldc',measuredKv:9750,wire9:31});
+ for(let i=0;i<7;i++){
+  const q=partsRival(car,i,['frame'],true).profile;
+  assert.ok(['c95','c26t'].includes(q.setup.frame));
+  assert.deepEqual(q.kit.bell,car.kit.bell);
+  assert.deepEqual(q.kit.issues,[]);
+ }
+});
+
+test('Custom parts in a Russian cup survive saving, qualification and eight lane changes',()=>{
+ const car=tunedProfile('es24'),n=8;
+ const mode={mode:'parts',parts:['motor','frame','lead','spur','rubber']};
+ const opponents=fieldEntries(car,n,1,mode,true);
+ for(let i=1;i<n;i++){
+  const q=partsRival(car,i-1,mode.parts,true).profile;
+  assert.deepEqual(q.setup,opponents[i].setup);assert.equal(q.setup.pinion,car.setup.pinion);
+ }
+ let series=createSeries({russian:true,course:'orsk',count:n,qual:60,duration:60,model:car.id,lane:1,
+  level:1,setup:car.setup,opponents},cleanRun);
+ const bank=[freshLanes()],storage={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ const moves=new Set();
+ for(let i=0;i<9;i++){
+  const h=new TimedHeat(series,circuit('orsk'),car,bank,cleanRun);
+  if(!h.qual)moves.add(h.sessions[1].index);
+  for(const [j,s] of h.sessions.entries()){
+   assert.deepEqual(s.car.setup,j?opponents[j].setup:car.setup);
+   s.laps=[{time:5+j/10}];
+  }
+  h.complete();assert.ok(saveCup(series,bank,storage));series=loadCup(storage).series;
+ }
+ assert.equal(moves.size,n);
+});
+
 test('Motor comparison keeps the chosen angles, air gaps and segmentation from qualifying to lane rotation and CSV',()=>{
  const car=tunedProfile('es24'),n=8;
  const opponents=fieldEntries(car,n,1,'trials',true);
@@ -10670,7 +10740,7 @@ test('Shared practice counts only timed driving, freezes at the break and finish
 test('Shared practice preserves service, labels, damage and personal timing through an occupied lane change',()=>{
  const h=practiceGroup(circuit('orsk'),0,4);h.tick=0;
  const [s,r]=h.cars;
- r.testMotor='Опережение · 26°';
+ r.testMotor='Опережение · 26°';r.partSummary='Шестерня 37';
  for(const [i,car] of h.cars.entries()){
   car.started=true;car.s=car.track.length-.0001;car.v=2;car.clock=6;car.lapStart=1-i/10;
  }
@@ -10683,7 +10753,7 @@ test('Shared practice preserves service, labels, damage and personal timing thro
  const temp=s.motorTemp,due=s.pitTime-s.clock;
  assert.ok(h.rotate(r.index));
  assert.equal(h.player.index,r.index);assert.equal(h.player.servicing,'repair');assert.equal(h.player.damage.axle,.2);
- assert.equal(h.player.motorTemp,temp);assert.equal(h.cars[1].testMotor,r.testMotor);
+ assert.equal(h.player.motorTemp,temp);assert.equal(h.cars[1].testMotor,r.testMotor);assert.equal(h.cars[1].partSummary,r.partSummary);
  assert.equal(lapsDriven(h.player),1);assert.equal(h.player.laps.length,0);
  assert.equal(h.player.pitTime-h.player.clock,due);
  for(let n=0;n<5/dt;n++)h.step(0,.55,0);

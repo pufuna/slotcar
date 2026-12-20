@@ -24,6 +24,7 @@ import {openJournal,pilotTimes} from './lap-journal-ui.js';
 import {sprintProtocol,saveCSV} from './results.js';
 import {canPit,requestPit} from './ru-race.js';
 import {pilotNames as botNames,fieldEntries,abilityName,equipmentLine} from './opponents.js';
+import {partsMode} from './parts-controls.js';
 import {initRivals,quickGrid,gridPilot,practiceSelected} from './rivals-ui.js';
 import {BotHeat} from './racing.js';
 import {GroupPractice,practiceTime,lapsDriven} from './group-practice.js';
@@ -652,7 +653,7 @@ function cupSetup(){
    }else{
     cup=createSeries({juniors,paint:car.userData.livery,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
-     opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,$('tourCars').value,$('tourFormat').value==='ru',course,game.index),
+     opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,partsMode($('tourCars').value,'tourParts'),$('tourFormat').value==='ru',course,game.index),
      marshal:$('tourMarshal').value==='yes',cut:$('tourCut').value,
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
     if(cup.config.russian&&!sealBodies(cup,model,second)){
@@ -742,8 +743,9 @@ function botSetup(){
    cell.append(dot);
    pilotTimes(row,cell,sprintName(r),()=>group?practiceJournal(r,sprintName(r),true):sprintJournal(r,sprintName(r)));
    const kit=document.createElement('span');
+   if(r.partSummary)kit.className='partSummary';
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
-   kit.textContent=(me?'':abilityName(r.level)+' · ')+(r.testMotor||equipmentLine(r.car,true));
+   kit.textContent=(me?'':abilityName(r.level)+' · ')+(r.partSummary||r.testMotor||equipmentLine(r.car,true));
    cell.append(kit);
    row.insertCell().textContent=lapsDriven(r);
    row.insertCell().textContent=group?r.laps.length:r.finish!=null?fmt(r.finish):'—';
@@ -780,9 +782,10 @@ function startBots(){
  const lanes=[game.index],levels=[];
  for(let j=0;j<Math.min(course.lanes-1,+$('botCount').value);j++){
   const i=nextLane(lanes,course.lanes);lanes.push(i);
-  const {profile,level,testMotor}=gridPilot(model,j,course,i);levels.push(level);
+  const {profile,level,testMotor,partSummary}=gridPilot(model,j,course,i);levels.push(level);
   const rival=new Session(i,profile,course,rubber.lanes[i]);
   if(testMotor)rival.testMotor=testMotor;
+  if(partSummary)rival.partSummary=partSummary;
   const body=buildModel(profile.id,finishId(paints[j],profile.shell),false,profile.tyres,true,profile.setup,laneMark(i));
   scene.add(body);configureScene(body,quality,renderer);
   opponents.push({rival,body});

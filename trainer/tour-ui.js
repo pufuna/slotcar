@@ -6,6 +6,8 @@ import {callPlan} from './custody.js';
 import {postMap} from './post-map.js';
 import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
+import {partsMode,partsPicker} from './parts-controls.js';
+import {partsRival} from './rival-parts.js';
 import {motorTrials} from './motor-trials.js';
 import {tourJournal} from './lap-journal.js';
 import {pilotTimes} from './lap-journal-ui.js';
@@ -172,6 +174,7 @@ export function cupMenu(heat,options){
    }));
   }
   number.onchange=()=>{nomination();drawChildren()};
+  const picker=partsPicker('tourParts',options.profile,()=>rules());
   const rules=()=>{
    const count=+size.value,large=count===2*n;
    const ru=$('tourFormat').value==='ru';
@@ -198,6 +201,19 @@ export function cupMenu(heat,options){
    const stages=stagesRU({model,count,laneCount:n,cut:cut.value});
    const time=attempts*+$('tourQual').value+(ru?stages.length:large?2:1)*n*+timer.value;
    set('tourLabel',ru?'РОССИЙСКИЕ ПРАВИЛА · АДАПТАЦИЯ':'КЛУБНЫЙ КУБОК');
+   const custom=$('tourCars').value==='parts';
+   picker(custom,ru);
+   const preview=$('tourPartsGrid');
+   preview.hidden=!custom;
+   if(custom){
+    const {parts}=partsMode('parts','tourParts');
+    preview.replaceChildren(...Array.from({length:count-1},(_,i)=>{
+     const {changes}=partsRival(options.profile,i,parts,ru);
+     const line=document.createElement('div');
+     line.textContent='Соперник '+(i+1)+' · '+(changes.join(' · ')||'Как у меня');
+     return line;
+    }));
+   }
    const plan=$('tourMotorPlan');
    plan.hidden=$('tourCars').value!=='trials';
    if(!plan.hidden){

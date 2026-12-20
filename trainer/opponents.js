@@ -1,3 +1,4 @@
+import {partsRival} from './rival-parts.js';
 import {motorTrial} from './motor-trials.js';
 import {hawkClass,productionFrameClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
@@ -16,7 +17,7 @@ import {drives} from './drive.js';
 // Levels interpolate the same trigger model used by the championship.
 // No opponent receives a grip multiplier, an extra volt or a time handicap.
 export const abilities=['Начинающий','Любитель','Клубный','Спортсмен','Эксперт'];
-export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',trials:'Сравнить моторы',stock:'Заводская'};
+export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',trials:'Сравнить моторы',stock:'Заводская',parts:'По деталям'};
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
  'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
  'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
@@ -59,6 +60,7 @@ export function selectGears(player,course,lane,level,russian){
 export function opponent(player,index,mode='match',russian=false,course,lane,level=1){
  const {id,setup,tyres}=player;
  if(mode==='match')return player;
+ if(mode==='parts'||mode?.mode==='parts')return partsRival(player,index,mode.parts,russian).profile;
  if(mode==='gears')return selectGears(player,course,lane,level,russian);
  if(mode==='trials')return motorTrial(player,index,russian)?.car??player;
  if(mode==='stock')return tunedProfile(id,'black');
