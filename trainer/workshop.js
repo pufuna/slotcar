@@ -1,3 +1,4 @@
+import {euroHousing} from './euro-field.js';
 import {euroMounts,pinViews} from './euro-mounts.js';
 import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,axleStops} from './fr4.js';
@@ -344,7 +345,14 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     partView==='rotorSplit'&&armature.name==='M255EH'?'Два цельных магнита. Для наборных выбери якорь M255F-E или M275EH.':
     partView==='rotorSplit'?(field?(field.code??'Клубная сборка')+(field.can?' · '+field.can:'')+'. На каждом из двух полюсов по '+field.count/2+' сегм.':'Два цельных магнита.')+' Для осмотра детали раздвинуты.':
     'Магниты на месте. Между железом и каждым магнитом '+fmt(s.airGap,2)+' мм. Меньше зазор — сильнее поле и ниже обороты.';
-   $('armNote').textContent=note+(coil?' Обороты и сопротивление расчётные.':' Обороты расчётные.');
+   if(field&&id.startsWith('es')&&partView==='rotorSplit'){
+    const housing=euroHousing(field);
+    const diameter=field.can==='M652'?'наружный Ø '+fmt(2*housing.outside,2):
+     'внутренний Ø '+(housing.known||field.can==='M521'?'':'≈ ')+fmt(2*housing.inside,2);
+    $('armNote').textContent=(field.code??'Клубная сборка')+' · '+field.count/2+' сегм. на полюс. '+
+     'Высота '+fmt(field.height,2)+' мм, длина '+fmt(field.length,2)+' мм. '+
+     (field.can??'Корпус')+' · '+diameter+' мм, стенка '+(housing.known?'':'≈ ')+fmt(housing.wall,2)+' мм.';
+   }else $('armNote').textContent=note+(coil?' Обороты и сопротивление расчётные.':' Обороты расчётные.');
   }
   const openBell=stripped();
   $('bellTabs').hidden=active!==0||!kit.bell;

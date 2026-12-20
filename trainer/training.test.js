@@ -698,7 +698,11 @@ test('Open motor ports expose a rotating armature and each chassis has the expec
    // the moving pack or stationary housing directly through the vent.
    const hit=offCentre[0].object;
    const enclosed=id==='prod32'||id==='junior32';
-   assert.ok(hit.parent===(enclosed?motor:armature),id+' vent width');
+   if(id.startsWith('es')){
+    // The .480 Big Six pack exposes a narrow strip through the centre.
+    assert.equal(hit.name,'field-segments',id);
+    assert.equal(above(motor,1,0).intersectObject(motor,true)[0].object.parent,armature,id);
+   }else assert.ok(hit.parent===(enclosed?motor:armature),id+' vent width');
    if(enclosed)assert.equal(hit.name,'motor');
    car.setWheelTravel(.013);
    assert.equal(armature.rotation.z,car.getObjectByName('drive-pinion').rotation.z);
@@ -3199,9 +3203,10 @@ test('Open motor straps, end plates and brush springs are fixed while all three 
    assert.equal(parts('brush-spring')[0].userData.turns,id==='es24'?5:3);
    const strap=new Box3();
    for(const m of parts('field-strap'))strap.union(new Box3().setFromObject(m,true));
-   if(id==='es24'){
-    const size=strap.getSize(new Vector3());
-    assert.ok(Math.abs(size.x-15.75)<.1&&Math.abs(size.y-10.9)<.1);
+   if(id.startsWith('es')){
+    const size=strap.getSize(new Vector3()).multiplyScalar(car.scale.y*1000);
+    assert.equal(parts('field-strap')[0].userData.can,'M521');
+    assert.ok(Math.abs(size.x-.654*25.4)<.005&&Math.abs(size.y-.480*25.4)<.005);
    }
    for(const n of ['drive-plate','brush-plate','brush-spring']){
     const p=parts(n)[0],before=p.getWorldPosition(new Vector3());
@@ -9863,4 +9868,67 @@ test('Body · bots retain inspection paint and choose a healthy spare after a ha
  const next=f.next(),bot=next.sessions[1];
  next.tick=0;impact(bot,10,0,-1);next.step(0,.55,0);
  assert.equal(bot.servicing,'patch');
+});
+
+test('ES field housings match the selected can, including the .620 M652 and the shorter .430 M729',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,rotor,parts,can,width,height,magnet] of [
+   ['es24','k300',6,'M521',.654,.480,.480],
+   ['es24','k300',2,'M728',.602,.450,.430],
+   ['es24','s300',4,'M496',.639,.450,.400],
+   ['es32','h240',2,'M652',.620,.430,.430],
+   ['es32','h240',24,'M729',.602,.430,.430],
+   ['es32','h300',24,'M728',.602,.450,.450]
+  ]){
+   const profile=tunedProfile(id,null,{rotor,segments:parts});
+   const car=buildModel(id,undefined,false,null,false,profile.setup);
+   const mm=car.scale.y*1000,motor=car.getObjectByName('motor-assembly');
+   for(const name of ['field-strap','field-segments']){
+    const box=new Box3(),strap=name==='field-strap';
+    for(const obj of motor.children.filter(m=>m.name===name)){
+     box.union(new Box3().setFromBufferAttribute(obj.geometry.attributes.position));
+     if(strap)assert.equal(obj.userData.can,can);
+    }
+    const size=box.getSize(new Vector3()).multiplyScalar(mm);
+    assert.ok(Math.abs(size.y-25.4*(strap?height:magnet))<.001,can);
+    if(strap)assert.ok(Math.abs(size.x-25.4*width)<.001,can);
+   }
+   if(parts===2){
+    car.updateMatrixWorld(true);
+    const ray=new Raycaster(motor.localToWorld(new Vector3(3/mm,25,0)),new Vector3(0,-1,0));
+    assert.equal(ray.intersectObject(motor,true)[0].object.parent,motor.getObjectByName('armature'));
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('The axle relief follows the drive end of the M521 and leaves the magnetic material intact',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,frame,module,pinion,spur,cut] of [
+   ['es24','horky',.35,7,36,true],['es24','h16',.3,6,44,true],
+   ['es24','h16',.4,9,37,false],['es32','horky',.35,7,38,false]
+  ]){
+   const p=tunedProfile(id,null,{frame,module,pinion,spur});
+   const car=buildModel(id,undefined,false,null,false,p.setup);
+   car.updateMatrixWorld(true);
+   const axle=car.getObjectByName('rear-axle').getWorldPosition(new Vector3());
+   for(const part of car.getObjectByName('motor-assembly').children.filter(o=>o.name==='field-strap')){
+    const {side,relief}=part.userData;
+    assert.equal(relief>0,cut&&side===-1,id+' '+module);
+    const a=part.geometry.attributes.position;
+    let end=Infinity;
+    for(let i=0;i<a.count;i++){
+     const v=new Vector3().fromBufferAttribute(a,i);
+     if(v.z>0)end=Math.min(end,v.z*car.scale.y*1000);
+     v.applyMatrix4(part.matrixWorld).sub(axle);
+     assert.ok(Math.hypot(v.x,v.y)*1000>p.wheels.axle/2+.15);
+    }
+    assert.ok(end>p.kit.field.length/2);
+   }
+  }
+ }finally{delete globalThis.document}
 });

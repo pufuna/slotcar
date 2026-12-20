@@ -67,8 +67,21 @@ export function formulaField(arm,count){
   shares:quad?[.5,.5]:[4/9,1/9,4/9],height:(quad?.400:.450)*25.4,length:.250*25.4,...factors};
 }
 
-export function fieldLabel({kit,setup}){
+export function fieldLabel({kit,setup,id}){
  const f=kit.field;
  const mm=value=>value.toFixed(2).replace('.',',')+' мм';
- return [f.code??'Клубная сборка',f.can,'2 × '+f.count/2,'длина '+mm(f.length),'зазор '+mm(setup.airGap)].filter(Boolean).join(' · ');
+ return [f.code??'Клубная сборка',f.can,'2 × '+f.count/2,id?.startsWith('es')?'высота '+mm(f.height):null,'длина '+mm(f.length),'зазор '+mm(setup.airGap)].filter(Boolean).join(' · ');
+}
+
+// Koford 2026 pp. 5, 8–9. The ground M728 and M729 use a .012" wall.
+// The M521 wall, old M496 seat and M652 bore are estimates. Keep an
+// unlisted build distinct even if it shares a nominal diameter.
+export function euroHousing(pack){
+ const type=pack.can;
+ const known=type==='M728'||type==='M729';
+ const bore=type==='M521'?.630:type==='M496'?.615:.578;
+ const height=type==='M728'||type==='M496'?.450*25.4:pack.height;
+ // Slot Racing Shop lists the M652 outside diameter as .620".
+ const inside=bore*25.4/2,wall=type==='M652'?.620*25.4/2-inside:.012*25.4;
+ return {inside,wall,height,outside:inside+wall,known};
 }

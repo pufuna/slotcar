@@ -11,6 +11,7 @@ import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
 import {fitBrushes} from './brush-view.js';
 import {formulaParts,panEdge} from './formula-spec.js';
+import {fitEuroField} from './euro-casing.js';
 import {euroField,formulaField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
@@ -302,7 +303,9 @@ function assembly(car,id,setup){
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
  const strap=boxed?steel:metal(0x605952,.58,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
- for(const s of [-1,1]){
+ if(open||compact){
+  fitEuroField({pack,shaft,mm:scaleMM,half,pinionZ,bore:fieldRadius*scaleMM,pair,axle:rearSet.axle,part,combine,field,strap,mbox});
+ }else for(const s of [-1,1]){
   // Arched field magnets, wrapped in a rolled steel cheek.
   const profile=[],magnet=[];
   for(let i=0;i<=16;i++){

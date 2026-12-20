@@ -47,7 +47,9 @@ for(const id of ['es24','es32'])for(const rotor of choices(id).rotor[1]){
   const gap=pole.r-arm.diameter/2;
   const surface=pole.edge-arm.diameter/2;
   assert.ok(surface>0&&surface<=gap+1e-8);
-  assert.ok(Math.abs(gap-airGap)<.01&&Math.abs(pole.length-f.length)<.001);
+  assert.ok(Math.abs(gap-airGap)<.001&&Math.abs(surface-airGap)<.001);
+  assert.ok(Math.abs(pole.length-f.length)<.001&&Math.abs(pole.height-f.height)<.001);
+  assert.ok(strap.height>=pole.height-.001);
   console.log([id,arm.name,segments,f.code,f.can,...[airGap,gap,surface,f.length,pole.length,
    f.height,pole.height,strap.height,strap.width].map(mm)].join(','));
   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});

@@ -111,8 +111,13 @@ export function fieldStand(group,shaft,mm,split){
   // removed part. Locate the support on the centreline of the cheek.
   const box=new T.Box3().setFromObject(copy,true);
   const height=9.4/mm-box.max.z;
-  const x=copy.userData.side*(Math.max(Math.abs(box.min.x),Math.abs(box.max.x))-(strap?.26:.34)/mm);
-  const post=new T.BoxGeometry((strap?.32:.42)/mm,1.4/mm,height).translate(x,0,box.max.z+height/2-.025);
+  // A notched drive end needs a support outside the axle relief.
+  const meta=part.userData,wall=strap&&meta.radius;
+  const y=meta.relief?2.63:0;
+  const radius=wall?Math.sqrt(((meta.radius+meta.inside)/2)**2-y*y):null;
+  const x=wall?copy.position.x+meta.side*radius/mm:
+   meta.side*(Math.max(Math.abs(box.min.x),Math.abs(box.max.x))-(strap?.26:.34)/mm);
+  const post=new T.BoxGeometry((wall?.24:strap?.32:.42)/mm,(y?.67:1.4)/mm,height).translate(x,y/mm,box.max.z+height/2-.025);
   const holder=new T.Mesh(post,dark);
   holder.name='pole-support';group.add(holder);parts.push(post);
  }
