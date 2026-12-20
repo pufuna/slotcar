@@ -1,3 +1,4 @@
+import {inspectPin} from './euro-mounts.js';
 import {frontViews} from './formula-spec.js';
 import {playViews} from './fr4.js';
 import {hawkClass} from './frame-family.js';
@@ -51,6 +52,7 @@ export function withBareFrame(car,draw,focus='frame'){
  const spindle=playViews.includes(focus)&&chassis.getObjectByName('rear-spindle');
  const stops=spindle?.userData?.stops;
  const moved=[];
+ const pin=inspectPin(car,focus);
  const front=frontViews.includes(focus)&&car.getObjectByName('front-axle');
  if(front&&focus==='frontSplit'){
   // Move only the removable pieces, keeping the axle seated. The right
@@ -71,7 +73,7 @@ export function withBareFrame(car,draw,focus='frame'){
  }
  pivot.rotation.z=pivot.rotation.x=pivot.position.y=0;
  for(let child=chassis;child!==car;child=child.parent){
-  for(const o of child.parent.children)if(o!==child&&o!==front&&!(stops&&o.name==='rear-axle'))hide(o);
+  for(const o of child.parent.children)if(o!==child&&o!==pin?.mesh&&o!==front&&!(stops&&o.name==='rear-axle'))hide(o);
  }
  const pcb=(focus==='escTop'||focus==='escBack')&&chassis.getObjectByName('esc');
  const tilt=pcb&&pcb.rotation.x;
@@ -93,8 +95,20 @@ export function withBareFrame(car,draw,focus='frame'){
   ranges.push([g,g.drawRange.start,g.drawRange.count]);
   g.setDrawRange(0,o.userData.frameCount+(focus==='bridge'?(o.userData.spindleCount??0):0));
  }
+ const pins=pin?.mesh,visible=pins?.visible,offset=pins?.position.clone();
+ if(pins){
+  // Show the nominal fit even with a lifted or displaced shell.
+  pins.visible=true;
+  pins.position.set(0,0,pin.shift);
+  if(pin.open){
+   const g=pins.geometry;
+   ranges.push([g,g.drawRange.start,g.drawRange.count]);
+   g.setDrawRange(pin.group.start,pin.group.count);
+  }
+ }
  try{return draw()}
  finally{
+  if(pins){pins.visible=visible;pins.position.copy(offset)}
   if(pcb)pcb.rotation.x=tilt;
   pivot.rotation.z=rake;pivot.rotation.x=roll;pivot.position.y=lift;
   for(const [o,z] of moved)o.position.z=z;

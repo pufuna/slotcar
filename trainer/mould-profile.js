@@ -72,4 +72,6 @@ export function shapedHeight(id,shape,stock){
   return y+Math.min(delta,Math.max(0,ceiling-y));
  };
 }
+// Half-width at the skirt, shared by the shell and the ES pin heads.
+export const skirtEdge=x=>41-.6*ramp(x,67,84)-.14*Math.exp(-(((x-2)/23)**2));
 export const trimmedX=x=>x-.165*Math.min(0,x+69)-.111*Math.max(0,x-69);

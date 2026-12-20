@@ -407,7 +407,20 @@
  <button id="mountView" hidden></button>
  <section id="barBench" hidden aria-label="Узлы шасси и развесовка">
   <div id="barAngles" role="group" aria-label="Крупный план">
-   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button><button data-part="frontMount" hidden>Передняя ось</button><button data-part="bridge">Мост</button><button data-part="ballast">Балласт</button>
+   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button><button data-part="pinAll" hidden>Булавки</button><button data-part="frontMount" hidden>Передняя ось</button><button data-part="bridge">Мост</button><button data-part="ballast">Балласт</button>
+  </div>
+  <div id="pinPanel" hidden>
+   <div id="pinViews" role="group" aria-label="Крепление кузова">
+    <button data-view="pinAll">Все</button>
+    <button data-view="pinFront">Передняя</button>
+    <button data-view="pinRear">Задняя</button>
+    <button id="pullPin" hidden>Вынуть</button>
+   </div>
+   <div class="frontStats">
+    <span>Между парами<b id="pinSpan"></b></span>
+    <span id="pinTube"></span>
+    <span id="pinSeat"></span>
+   </div>
   </div>
   <div id="frontPanel" hidden>
    <div id="frontViews" role="group" aria-label="Передняя ось Формулы">

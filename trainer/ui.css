@@ -1219,10 +1219,10 @@ body:not(.driving) #lapDelta{display:none}
 #mountView{margin-top:12px;width:100%;height:39px;background:var(--tile);border:var(--line);color:var(--red);font-size:14px}
 #mountView:hover{background:var(--wash);border-color:var(--red)}
 #barBench{margin:16px 0 10px}
-:is(#barAngles,#frontViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
-:is(#barAngles,#frontViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
-:is(#barAngles,#frontViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button:hover{background:var(--hover)}
-:is(#barAngles,#frontViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button[aria-pressed=true]{background:var(--red);color:white}
+:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews){display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--tile);border-radius:9px}
+:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button{flex:1;background:transparent;color:var(--muted);height:34px;padding:0 5px;font-size:13px;border:0}
+:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button:hover{background:var(--hover)}
+:is(#barAngles,#frontViews,#pinViews,#bridgeViews,#rearPlay,#bellTabs,#bellViews,#escAngles,#rotorAngles,#contactTabs,#brushViews,#axialViews) button[aria-pressed=true]{background:var(--red);color:white}
 :is(#barTiming,#braceStats){display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:12px 1px;border-bottom:var(--line)}
 :is(#barTiming,#braceStats) small{display:block;font:600 12px Manrope;letter-spacing:0;text-transform:none;color:var(--muted);margin-top:3px}
 :is(#barTiming,#braceStats) b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--good)}
@@ -1238,7 +1238,7 @@ body:not(.driving) #lapDelta{display:none}
 #balance.alert strong{color:var(--red)}
 #balance.alert i{background:var(--red)}
 #balance small{display:block;letter-spacing:0;text-transform:none;font:600 12px/1.5 Manrope;color:var(--muted)}
-#contactTabs,#brushViews,#axialViews,#frontViews,#bridgeViews,#bellTabs,#bellViews{margin:12px 0}
+#contactTabs,#brushViews,#axialViews,#frontViews,#pinViews,#bridgeViews,#bellTabs,#bellViews{margin:12px 0}
 #rearPlay{margin:0 0 12px}
 #bridgeViews{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
 #bridgeViews button{grid-column:span 2}

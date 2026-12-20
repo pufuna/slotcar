@@ -158,7 +158,9 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
    }
   }
   if(mack){
-   box(spring,5,2.06,s*38,61,.64,.78);
+   // Leave a slot for the front tube across the outer spring.
+   box(spring,-4,2.06,s*38,43,.64,.78);
+   box(spring,27.5,2.06,s*38,16,.64,.78);
    box(steel,45,2.16,s*26.5,2.9,.74,23);
    for(const x of [-32,32])pin(x,s*36,.69,.83);
   }else if(small){

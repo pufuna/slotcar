@@ -1,4 +1,4 @@
-import {shapedHeight} from './mould-profile.js';
+import {skirtEdge,shapedHeight} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
 import {printFrontWheels} from './wheels.js';
@@ -95,7 +95,7 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=fals
   const shape=profile(x,stations);
   const a=Math.abs(x+51)/stretch;
   const foot=a<=well+1e-6?radius+Math.sqrt(Math.max(0,well**2-a*a)):1.18+.035*Math.sin(x*1.7);
-  const edge=41-.6*smooth(x,67,84)-.14*gaussian((x-2)/23);
+  const edge=skirtEdge(x);
   const cross=[];
   const h=upper(shape,39);
   const v=Math.min(1,(h-foot)*.35);

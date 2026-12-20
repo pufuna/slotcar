@@ -9469,3 +9469,85 @@ test('Formula tyre contact and inspection of the front posts follow the cut and 
   }
  }finally{delete globalThis.document}
 });
+
+import {euroMounts,pinViews,inspectPin} from './euro-mounts.js';
+
+test('Euro pin tubes have a clear bore, supported solder feet and a coaxial pin on each sill',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32']){
+   const layouts=new Set();
+   for(const [frame] of frameList(id)){
+    const k=euroMounts(id,frame),label=id+' '+frame;
+    layouts.add(k.stations.map(p=>p.x).join(','));
+    const profile=tunedProfile(id,null,{frame});
+    const car=buildModel(id,'mint',true,null,false,profile.setup);
+    const pins=car.getObjectByName('sill-pins'),chassis=car.getObjectByName('chassis');
+    const hardware=chassis.children.filter(o=>o.name==='hardware');
+    const point=(x,y,z)=>pins.parent.localToWorld(new Vector3(x,y,z));
+    withBareFrame(car,()=>{
+     car.updateMatrixWorld(true);
+     const head=new Box3().setFromObject(pins,true),max=id==='es32'?.032:.0415;
+     assert.ok(head.max.z<max&&head.min.z>-max,label);
+     assert.equal(pins.geometry.groups.length,4);
+     for(const {x,length,joints,edge,shaft} of k.stations)for(const s of [-1,1]){
+      const ray=(dx,dy)=>new Raycaster(point(x+dx/k.sx,k.y+dy/k.sy,s*(edge+.5)),
+       new Vector3(0,0,-s),0,(length+2.1)*.001);
+      for(let a=0;a<8;a++){
+       const dx=.31*Math.cos(a*Math.PI/4),dy=.31*Math.sin(a*Math.PI/4);
+       assert.equal(ray(dx,dy).intersectObjects(hardware).length,0,label+' bore '+x);
+       assert.ok(ray(dx*1.6,dy*1.6).intersectObjects(hardware).length,label+' rim '+x);
+      }
+      const wall=ray(0,0).intersectObject(car.getObjectByName(id+'-lexan'))[0];
+      assert.ok(wall&&Math.abs(wall.distance/car.scale.z-.5)<.025,label+' skirt '+x);
+      // Look from the inner end towards the point and measure its depth.
+      const inside=new Raycaster(point(x+.01,k.y,s*(k.end-length/k.sz)),new Vector3(0,0,s),0,.001);
+      const tip=inside.intersectObject(pins)[0];
+      assert.ok(tip&&Math.abs(tip.distance*1000-.35)<.06,label+' point '+x);
+      assert.ok(shaft>length);
+      for(const z of joints){
+       const up=new Raycaster(point(x,0,s*z),new Vector3(0,1,0),0,1.2*car.scale.y);
+       assert.ok(up.intersectObjects(hardware).length,label+' pan '+x+' '+z);
+      }
+     }
+    },'pinAll');
+   }
+   assert.equal(layouts.size,3);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Euro pin inspection isolates one pulled pin and restores shell damage, wear and visibility on error',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32']){
+   const car=buildModel(id,'mint',true,null,false,tunedProfile(id,null,{frame:'dubick'}).setup);
+   const pins=car.getObjectByName('sill-pins'),pivot=car.getObjectByName('rear-ride-height');
+   const snapshot=()=>[pins.position.toArray(),pins.visible,{...pins.geometry.drawRange},pivot.rotation.toArray()];
+   for(const bare of [true,false]){
+    car.setWear({leftLoss:.2,rightLoss:.55});car.showChassis(bare);
+    car.setDamage({...intact(),body:.6});car.liftCover(13);
+    const before=snapshot();
+    for(const mode of pinViews){
+     const view=inspectPin(car,mode);
+     assert.throws(()=>withBareFrame(car,()=>{
+      assert.ok(pins.visible&&pins.position.y===0);
+      if(view.open){
+       const i=mode==='pinFrontOpen'?3:1;
+       const {start,count}=pins.geometry.groups[i];
+       assert.deepEqual(pins.geometry.drawRange,{start,count});
+       const attrs=pins.geometry.attributes.position;
+       let min=Infinity;
+       for(let j=start;j<start+count;j++)min=Math.min(min,attrs.getZ(pins.geometry.index.getX(j)));
+       assert.ok(Math.abs((min+pins.position.z-view.p.edge)*car.scale.z-.0025)<1e-7);
+      }else assert.ok(pins.geometry.drawRange.count===Infinity&&pins.position.z===0);
+      throw Error('end draw');
+     },mode),/end draw/);
+     assert.deepEqual(snapshot(),before);
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});

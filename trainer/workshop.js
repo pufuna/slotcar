@@ -1,3 +1,4 @@
+import {euroMounts,pinViews} from './euro-mounts.js';
 import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,axleStops} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
@@ -142,6 +143,31 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(id!=='junior24'&&playViews.includes(partView))partView='ride';
    const bridge=profile.wheels.spindle&&[...playViews,'bridge','posts','spindle','spindleEnd','bushes','bearingParts'].includes(partView);
    $('bridgePanel').hidden=!bridge;
+   const k=euroMounts(id,s.frame);
+   if(!k&&pinViews.includes(partView))partView='ride';
+   const pins=pinViews.includes(partView);
+   $('pinPanel').hidden=!pins;
+   if(pins){
+    $('fitLabel').textContent='Крепление кузова   /   '+profile.name;
+    const side=partView.replace('Open',''),open=partView.endsWith('Open');
+    for(const b of $('pinViews').querySelectorAll('[data-view]')){
+     b.setAttribute('aria-pressed',side===b.dataset.view);
+     b.onclick=()=>{partView=b.dataset.view;draw()};
+    }
+    const pull=$('pullPin'),all=side==='pinAll';
+    pull.hidden=all;
+    pull.textContent=open?'Вставить':'Вынуть';
+    pull.onclick=()=>{partView=side+(open?'':'Open');draw()};
+    const [rear,nose]=k.stations,p=side==='pinRear'?rear:nose;
+    const size=(id,label,n)=>{
+     const value=document.createElement('b');
+     value.textContent='≈ '+fmt(n,2)+' мм';
+     $(id).replaceChildren(label,value);
+    };
+    $('pinSpan').textContent='≈ '+fmt((nose.x-rear.x)*k.sx,1)+' мм';
+    size('pinTube',all?'Трубка спереди':'Длина трубки',p.length);
+    size('pinSeat',all?'Трубка сзади':'Глубина посадки',all?rear.length:p.depth);
+   }
    const front=id==='f132'&&frontViews.includes(partView);
    $('frontPanel').hidden=!front;
    if(front){
@@ -157,8 +183,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
-    b.hidden=part==='frontMount'?id!=='f132':part==='bridge'?!profile.wheels.spindle:part!=='ride'&&s[part]==null;
-    b.setAttribute('aria-pressed',part==='frontMount'?front:part==='bridge'?!!bridge:partView===part);
+    b.hidden=part==='pinAll'?!k:part==='frontMount'?id!=='f132':part==='bridge'?!profile.wheels.spindle:part!=='ride'&&s[part]==null;
+    b.setAttribute('aria-pressed',part==='pinAll'?pins:part==='frontMount'?front:part==='bridge'?!!bridge:partView===part);
     b.onclick=()=>{partView=part;draw()};
    }
    if(bridge){
@@ -216,8 +242,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     $('leadSpec').textContent=added?added.product+'  ·  '+fmt(added.thickness)+' мм  ·  На задней оси '+fmt(left+right,2)+' г':
      'Выберите массу от 1 до 6 г и место установки.';
    }
-   $('barTiming').hidden=bridge||weighing||!kit.jBars&&!kit.bar;
-   $('braceStats').hidden=bridge||weighing||!kit.brace;
+   $('barTiming').hidden=pins||bridge||weighing||!kit.jBars&&!kit.bar;
+   $('braceStats').hidden=pins||bridge||weighing||!kit.brace;
    if(kit.brace){
     const support=kit.brace;
     $('braceMass').textContent='+'+fmt(support.grams,2)+' г';
@@ -227,7 +253,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('barResponse').textContent=fmt(time,1)+' мс';
    if(partView==='brace'){
     $('fitName').textContent=braceLabel(kit)||'Стойки без усилителя';
-   }else if(partView!=='ride'&&!weighing&&!bridge&&!front){
+   }else if(partView!=='ride'&&!weighing&&!bridge&&!front&&!pins){
     const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
@@ -440,6 +466,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     (bearing.shield?' По краям лежат две защитные шайбы.':'')+
     (bearing.knownBalls?' В каждом подшипнике '+bearing.balls+' шариков.':bearing.estimated||!bearing.shield?' Число шариков оценочное.':'');
    if(partView==='bushes'&&bearing?.estimated)desc.textContent+=bearing.shield?' Ширина оценочная.':' Ширина и посадочный диаметр оценочные.';
+  }
+  if(active===1&&pinViews.includes(partView)){
+   $('kitDescription').textContent=partView==='pinAll'?
+    'Кузов держится на четырёх булавках у нижнего края бортов. Выберите переднюю или заднюю пару для осмотра. Размеры оценены по фото.':
+    partView.endsWith('Open')?'Булавка вынута для осмотра. На торце латунной трубки видно сквозное отверстие.':
+    'Булавка проходит через борт кузова и входит в трубку. Остриё остаётся внутри. Кузов скрыт для осмотра.';
   }
   if(active===1&&frontViews.includes(partView)){
    $('kitDescription').textContent=partView==='frontSplit'?

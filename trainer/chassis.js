@@ -1,3 +1,4 @@
+import {bodyPin,euroMounts} from './euro-mounts.js';
 import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
 import {laminate,group16,axleStops} from './fr4.js';
@@ -30,7 +31,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
-const mounts=(id,setup)=>id==='g7'?wingMounts(setup?.frame):id==='junior24'?{xs:laminate(setup?.frame).mounts,edge:40.4,y:1.84+laminate(setup?.frame).gauge}:canDriveClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:{xs:[-30,31],edge:40.4,y:2.7};
+const mounts=(id,setup)=>id==='g7'?wingMounts(setup?.frame):id==='junior24'?{xs:laminate(setup?.frame).mounts,edge:40.4,y:1.84+laminate(setup?.frame).gauge}:canDriveClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:euroMounts(id,setup?.frame);
 function metal(color,metalness=.38,roughness=.32){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  material.onBeforeCompile=shader=>{
@@ -124,14 +125,18 @@ function part(parent,name,geometry,material){
 }
 
 export function fitMounts(car,id,setup){
- const {xs,edge,y}=mounts(id,setup);
+ const k=mounts(id,setup);
+ const {xs,edge,y,stations}=k;
  const pins=[];
- for(const x of xs)for(const s of [-1,1]){
+ if(stations){
+  for(const p of stations)for(const s of [-1,1])pins.push(bodyPin(k,p,s));
+ }else for(const x of xs)for(const s of [-1,1]){
   // Horizontal pin seated in the tube at the very bottom of the side skirt.
   pins.push(rod(.33,10).translate(x,y,s*(edge-5)));
   pins.push(new T.SphereGeometry(.92,16,10).scale(1,1,.54).translate(x,y,s*edge));
  }
- part(car,'sill-pins',mergeGeometries(pins),metal(0xece7df));
+ const mesh=part(car,'sill-pins',mergeGeometries(pins,!!stations),metal(0xece7df));
+ if(stations)mesh.userData.mounts=k;
  // The drivetrain is also visible through the open tail during a lap.
  const body=car.children.filter(m=>!['rear-axle','front-axle','shadow'].includes(m.name));
  assembly(car,id,setup);
