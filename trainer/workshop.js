@@ -2,6 +2,7 @@ import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
 import {brushlessInClubOnly} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
+import {bellViews,bellReadings} from './bell-view.js';
 import {brushLabel,contactKeys} from './contacts.js';
 import {escLabel} from './esc.js';
 import {ballastLabel} from './ballast.js';
@@ -32,9 +33,13 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const damage={...game.damage};
  $('kitRepair').hidden=temporary;
  let partView='ride';
- const task=()=>active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
+ const stripped=()=>active===0&&!!profile.kit.bell&&bellViews.includes(partView);
+ const task=()=>stripped()||active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
  const inspecting=()=>active===0&&partView.startsWith('brush')&&!!profile.kit.brushes;
  const measuring=()=>active===0&&partView.startsWith('axial')&&!!profile.kit.axial;
+ $('bellRemove').onclick=()=>{partView='bellPair';populate()};
+ $('bellMounted').onclick=()=>{partView='ride';populate()};
+ for(const id of bellViews)$(id).onclick=()=>{partView=id;draw()};
  $('motorAxial').onclick=()=>{partView='axialParts';populate()};
  const positions=$('axialViews').querySelectorAll('button');
  for(const b of positions)b.onclick=()=>{partView=b.id;draw()};
@@ -249,8 +254,32 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(partView.startsWith('rotor'))$('fitName').textContent=arm12Label(kit.can);
    if(partView==='rotorEnd')hint.textContent='Длинная риска — ось полюса. Медная дуга показывает опережение.';
   }
+  const openBell=stripped();
+  $('bellTabs').hidden=active!==0||!kit.bell;
+  $('bellPanel').hidden=!openBell;
+  $('bellMounted').setAttribute('aria-pressed',!openBell);
+  $('bellRemove').setAttribute('aria-pressed',openBell);
+  if(openBell){
+   $('kitDescription').hidden=true;
+   const {spec,poles}=kit.bell;
+   const {pairs,rpm,hz,estimate}=bellReadings(kit);
+   for(const id of bellViews)$(id).setAttribute('aria-pressed',partView===id);
+   $('fitName').textContent=spec.custom?'ZHUK & BSR · 1105':kit.name.split(' · ')[0];
+   $('fitLabel').textContent=({bellPair:'Колокол и статор',bellInside:'Магниты',bellEnd:'Торец колокола',bellCore:'Статор'})[partView]+'   /   '+profile.name;
+   $('bellCount').textContent=poles+(spec.parma||['adapter','club'].includes(s.unit)?' · оценка':' шт.');
+   $('bellDiameter').textContent='Ø '+fmt(spec.bell)+' мм';
+   $('coreSize').textContent=fmt(spec.stator)+' × '+spec.depth;
+   $('idleSpeed').textContent=(estimate?'≈ ':'')+rpm.toLocaleString('ru')+' об/мин';
+   $('electricalSpeed').textContent='Частота поля '+hz.toLocaleString('ru')+' Гц · '+pairs+' '+(pairs===3?'пары':'пар')+' полюсов';
+   const note=partView==='bellPair'?'Слева колокол с валом, справа статор с обмоткой. ':
+    partView==='bellInside'?'Каждая пара магнитов даёт один электрический цикл за оборот. ':
+    partView==='bellEnd'?'Вместе с колоколом вращается '+bellLabel(spec)+'. ':
+    'На статоре модели '+spec.teeth+' зубцов. ';
+   $('bellNote').textContent=note+(spec.custom||spec.nine?windingLabel(spec)+'. ':'')+
+    (estimate?(spec.nine||spec.custom?'Kv по умолчанию оценочный. Если есть замер, введите его выше.':'Для клубного мотора Kv и число магнитов оценочные.'):'');
+  }
   const board=kit.board;
-  $('escPanel').hidden=active!==0||!board;
+  $('escPanel').hidden=active!==0||!board||openBell;
   if(!board&&partView.startsWith('esc'))partView='ride';
   if(active===0&&board){
    for(const b of boardViews)b.setAttribute('aria-pressed',b.dataset.focus===partView);
@@ -264,7 +293,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
     kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
   }
-  $('mountView').hidden=active!==0||s.frame!=='c95';
+  $('mountView').hidden=active!==0||s.frame!=='c95'||openBell;
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
   if(task()==='mount')$('fitName').textContent='Стойка BSR · JK 1/24';
   pits.fit(profile,task(),variants,damage);
@@ -348,10 +377,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   drawTray();
   service.hidden=temporary||active!==REPAIR;
   fields.replaceChildren();
+  if(bellViews.includes(partView)&&!profile.kit.bell)partView='ride';
   const options=choices(id,profile.setup);
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
   if(active===1||active===AERO)options.clearance=['Клиренс, мм',options.clearance[1]];
   for(const [key,[title,list,labels]] of Object.entries(options)){
+   if(stripped()&&!['unit','measuredKv','wire9','drive'].includes(key))continue;
    const visible=active===AERO?key==='wing'||key==='spoiler'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
     active===0&&key!=='frame'&&(key!=='drive'||id==='g7'||brushlessInClubOnly(id))&&key!=='wing'&&key!=='spoiler'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
@@ -394,7 +425,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    label.append(title,select);fields.append(label);
   }
-  if(active===0&&!inspecting()&&!measuring()&&!brushlessInClubOnly(id)){
+  if(active===0&&!inspecting()&&!measuring()&&!stripped()&&!brushlessInClubOnly(id)){
    const note=document.createElement('button');note.className='motorFrame';
    note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);

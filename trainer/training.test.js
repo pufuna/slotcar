@@ -8260,3 +8260,101 @@ test('JK A1 and A9 go through both B1300 bushes with all rim options and remain 
   }
  }finally{delete globalThis.document}
 });
+
+import {bellDisplay,bellReadings,bellViews} from './bell-view.js';
+
+test('Bench electrical frequency follows measured Kv, selected pole pairs and motor audio across all eight classes',()=>{
+ for(const [id,motors] of Object.entries(bldc))for(const [unit,,kv,poles] of motors){
+  const p=tunedProfile(id,null,{drive:'bldc',unit});
+  const data=bellReadings(p.kit);
+  assert.equal(data.rpm,p.kit.noLoad);
+  assert.equal(data.hz,kv*12/60*(poles/2));
+  assert.equal(data.pairs,soundState(id,0,0,0,{p:[0,0,0],yaw:0},3,2,0,0,p.setup).events);
+  if(p.kit.bell.spec.custom||p.kit.bell.spec.nine){
+   assert.ok(data.estimate);
+   const measured=bellReadings(tunedProfile(id,null,{drive:'bldc',unit,measuredKv:kv+250}).kit);
+   assert.equal(measured.rpm,data.rpm+3000);
+   assert.equal(measured.hz-data.hz,50*data.pairs);
+   assert.equal(measured.estimate,false);
+  }
+ }
+});
+
+test('Three slotted webs and individual magnets are real openings in both ZHUK rotors',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const unit of ['zh6','zh12']){
+   const p=tunedProfile('es32',null,{drive:'bldc',unit});
+   const car=buildModel(p.id,'mint',true,null,false,p.setup);
+   const spec=p.kit.bell.spec;
+   const trim=car.getObjectByName('bell-trim').clone();
+   const magnets=car.getObjectByName('bell-magnets').clone();
+   const mm=car.scale.y*1000;
+   const trace=(obj,r,angle)=>new Raycaster(new Vector3(r*Math.cos(angle)/mm,
+    r*Math.sin(angle)/mm,-12/mm),new Vector3(0,0,1)).intersectObject(obj).length>0;
+   for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3;
+    assert.ok(trace(trim,3.13,a));
+    assert.ok(!trace(trim,4.9,a));
+    assert.ok(trace(trim,4.9,a+.16));
+    assert.ok(!trace(trim,4.9,a+Math.PI/3));
+   }
+   const count=unit==='zh6'?6:12;
+   // Find the real gaps around the circumference without assuming
+   // an absolute orientation of the bell in its fixture.
+   const scan=Array.from({length:360},(_,i)=>trace(magnets,6.1,i*Math.PI/180));
+   const gaps=scan.flatMap((hit,i)=>!hit&&scan[(i+359)%360]?[i]:[]);
+   assert.equal(gaps.length,count);
+   for(let i=0;i<count;i++){
+    assert.equal((gaps[(i+1)%count]-gaps[i]+360)%360,360/count);
+   }
+   const wind=car.getObjectByName('stator-windings').geometry.attributes.position;
+   const runs=spec.turns*spec.strands;
+   assert.equal(wind.count,9*runs*29*9);
+   for(let i=0;i<wind.count;i++){
+    const tooth=Math.floor(i/(runs*29*9)),a=tooth*2*Math.PI/9;
+    const x=wind.getX(i)*mm,y=wind.getY(i)*mm,r=Math.hypot(x,y);
+    assert.ok(r>2.15&&r<5.5);
+    assert.ok(Math.cos(Math.atan2(y,x)-a)>Math.cos(Math.PI/9));
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Motor holders display the actual bell, spindle and stationary stack without adjusting the race assembly',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,list] of Object.entries(bldc))for(const [unit] of list){
+   const p=tunedProfile(id,null,{drive:'bldc',unit});
+   const car=buildModel(id,'mint',true,null,false,p.setup);
+   const original=car.getObjectByName('armature'),material=car.getObjectByName('stator').material;
+   original.rotation.z=.97;
+   const parent=original.parent;
+   for(const mode of bellViews){
+    const view=bellDisplay(car,mode);
+    const get=name=>view.group.getObjectByName(name);
+    view.group.updateMatrixWorld(true);
+    assert.ok(view.focus>0);
+    assert.equal(!!get('motor-spindle'),mode!=='bellCore');
+    assert.equal(!!get('stator'),mode==='bellPair'||mode==='bellCore');
+    for(const key of ['loose-bell','loose-stator'])if(get(key)){
+     assert.ok(new Box3().setFromObject(get(key),true).min.y>=.99);
+    }
+    if(get('rotor-bell')){
+     const box=new Box3().setFromObject(get('rotor-bell'),true);
+     assert.ok(Math.abs(box.max.x-box.min.x-p.kit.bell.spec.bell)<.025);
+    }
+    if(get('stator')){
+     assert.equal(get('stator').geometry,car.getObjectByName('stator').geometry);
+     assert.notEqual(get('stator').material,material);
+    }
+    view.dispose();
+    assert.equal(original.parent,parent);assert.equal(original.rotation.z,.97);
+    assert.equal(car.getObjectByName('stator').material,material);
+   }
+   car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
+  }
+ }finally{delete globalThis.document}
+});

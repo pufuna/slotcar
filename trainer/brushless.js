@@ -11,13 +11,16 @@ const box=(x,y,z)=>new T.BoxGeometry(x,y,z);
 // Nine electrical turns around one 0.8 × 5 mm tooth. The thicker
 // wire returns on a second layer. With AWG 31 each turn has a parallel
 // neighbour radially above it on the tooth, not another series turn.
-function nineLoops(spec,mm){
+function specifiedLoops(spec,mm){
  const {wire,turns,strands}=spec;
  const loops=[],r=wire/2,n=6,sides=8,segments=4*(n+1);
  for(let i=0;i<turns;i++)for(let strand=0;strand<strands;strand++){
-  const wrap=spec.gauge===28&&i>=7;
-  const layer=wrap?1:strand;
-  const at=(strands===2?2.67:2.36)+(wrap?13-i:i)*(wire+.016);
+  const wrap=spec.nine&&spec.gauge===28&&i>=7;
+  // 4T × 2 on the ZHUK uses adjacent strands in each of four turns.
+  // The wider 9T production coils use two layers instead.
+  const layer=spec.custom?0:wrap?1:strand;
+  const at=spec.custom?2.43+(i*strands+strand)*(wire+.016):
+   (strands===2?2.67:2.36)+(wrap?13-i:i)*(wire+.016);
   const g=new T.TorusGeometry(1,1,sides,segments);
   const {position,normal}=g.attributes;
   for(let k=0;k<position.count;k++){
@@ -32,6 +35,28 @@ function nineLoops(spec,mm){
   loops.push(g);
  }
  return loops;
+}
+
+// ZHUK & BSR 1105. Three radiused arms on the dark end of a ground
+// steel bell. The contour and recesses are estimates from the shop views.
+function endWeb(mm,r){
+ const path=new T.Shape(),tip=r/mm-.28;
+ path.moveTo(1.58,-1.38);
+ path.quadraticCurveTo(2.57,-.76,3.41,-.92);
+ path.lineTo(tip-.43,-1.14);
+ path.quadraticCurveTo(tip,-1.18,tip,-.78);
+ path.lineTo(tip,.78);
+ path.quadraticCurveTo(tip,1.18,tip-.43,1.14);
+ path.lineTo(3.41,.92);
+ path.quadraticCurveTo(2.57,.76,1.58,1.38);
+ path.closePath();
+ const slot=new T.Path();
+ slot.absarc(3.89,0,.36,Math.PI/2,Math.PI*1.5);
+ slot.absarc(tip-.64,0,.36,-Math.PI/2,Math.PI/2);
+ slot.closePath();
+ path.holes.push(slot);
+ return new T.ExtrudeGeometry(path,{depth:.62,bevelThickness:.048,bevelSize:.047,bevelSegments:2,curveSegments:6})
+  .translate(0,0,-.31).scale(mm,mm,mm);
 }
 
 // Shaft-local Z points to the pinion. Only the bell and its magnets spin.
@@ -57,8 +82,12 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  const lathe=(points,n=48,a=0,arc=tau)=>new T.LatheGeometry(
   points.map(([radius,z])=>new T.Vector2(radius,z)),n,a,arc).rotateX(Math.PI/2);
  const bore=spec.bore*mm/2,seatR=spec.shaft*mm/2;
- const spindle=stepped?lathe([[0,start],[bore,start],[bore,shoulder-.025*mm],
-  [seatR,shoulder],[seatR,tip],[0,tip]]):rod(seatR,tip-start).translate(0,0,(tip+start)/2);
+ const e=.048*mm;
+ // Additional edge loops preserve a flat ground face at either end.
+ const spindle=lathe([[0,start],[bore-e,start],[bore,start+e],[bore,start+2*e],
+  ...(stepped?[[bore,shoulder-2*e],[bore,shoulder-e],[bore-e,shoulder],
+   [seatR,shoulder],[seatR,shoulder+e]]:[]),
+  [seatR,tip-2*e],[seatR,tip-e],[seatR-e,tip],[0,tip]]);
  part(shaft,'motor-spindle',spindle,steel).userData={bore:spec.bore,seat:spec.shaft,shoulder};
  if(stepped){
   // Standard 2 x 3 mm spacers and a thin shim. Leave running clearance
@@ -91,20 +120,39 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  const sleeve=(radius,z,length,n=64,start=0,arc=tau)=>new T.CylinderGeometry(radius,radius,length,n,1,true,start,arc)
    .rotateX(Math.PI/2).translate(0,0,z);
  part(armature,'rotor-bell',sleeve(r,(front+rear)/2,front-rear),barrel);
- rotor.push(ring(r-.18,front,.18),ring(r-.2,rear,.2),collar(2.4,bore+.01,1.04).translate(0,0,rear));
- const webs=spec.parma?4:5;
- for(let j=0;j<webs;j++)rotor.push(spin(box(r-2,1.27,.53),r/2+.9,rear,tau*j/webs));
- mesh(armature,'bell-trim',finish,rotor);
+ // The inside of the cup seats the backs of the magnets. Keep the
+ // printed outer wall separate so the lettering never appears inside.
+ const inside=r-.52*mm;
+ rotor.push(lathe([[r,front],[inside,front],[inside,rear],[r,rear]],64),
+  ring(r-.16*mm,front,.16*mm),ring(r-.18*mm,rear,.18*mm),
+  collar(2.4*mm,bore+.01*mm,1.04*mm).translate(0,0,rear));
+ const webs=spec.custom?3:spec.parma?4:5;
+ const web=spec.custom?endWeb(mm,r):box(r-2*mm,1.27*mm,.53*mm).translate(r/2+.9*mm,0,0);
+ for(let j=0;j<webs;j++)rotor.push(spin(web.clone(),0,rear,tau*j/webs));
+ mesh(armature,'bell-trim',finish,rotor).userData.webs=webs;
  for(let j=0;j<poles;j++){
   const a=tau*j/poles;
-  const ro=r-.52*mm,ri=Math.max(r-.98*mm,spec.stator*mm/2+.065*mm),h=spec.magnetLength*mm/2;
-  magnets.push(lathe([[ri,-h],[ro,-h],[ro,h],[ri,h],[ri,-h]],16,a,tau/poles-.04));
+  const ro=r-.52*mm,ri=Math.max(r-1.12*mm,spec.stator*mm/2+.17*mm),h=spec.magnetLength*mm/2;
+  const lip=.028*mm,edge=a+tau/poles-.04;
+  const segment=new T.Shape();
+  segment.absarc(0,0,ro-lip,a,edge,false);
+  segment.absarc(0,0,ri+lip,edge,a,true);
+  segment.closePath();
+  magnets.push(new T.ExtrudeGeometry(segment,{depth:2*(h-lip),curveSegments:10,
+   bevelSize:lip,bevelThickness:lip,bevelSegments:1}).translate(0,0,lip-h));
  }
  mesh(armature,'bell-magnets',titanium,magnets).userData.poles=poles;
  const factor=spec.stator/11*mm,core=2.15*factor;
  stator.push(collar(core,bore+.05,depth));
+ // Curved pole shoe with solid ends, not a single floating outer skin.
+ const outline=new T.Shape();
+ outline.moveTo(2.06,-.4);outline.lineTo(4.91,-.4);outline.lineTo(5.13,-1.12);
+ outline.absarc(0,0,5.5,-.224,.224,false);
+ outline.lineTo(5.13,1.12);outline.lineTo(4.91,.4);outline.lineTo(2.06,.4);outline.closePath();
+ const tooth=new T.ExtrudeGeometry(outline,{depth,bevelEnabled:false,curveSegments:6})
+  .scale(factor,factor,1).translate(0,0,-depth/2);
  // Parallel strands follow the same tooth. They do not add electrical turns.
- const layers=spec.nine?nineLoops(spec,mm):null;
+ const layers=spec.nine||spec.custom?specifiedLoops(spec,mm):null;
  const turns=spec.turns,runs=turns*spec.strands,pitch=(4.78-2.36)*factor/(runs-1);
  const radius=spec.wire?spec.wire/2*mm:pitch*.42;
  const loop=new T.TorusGeometry(1,radius,6,16).rotateY(Math.PI/2);
@@ -117,9 +165,7 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  loop.computeVertexNormals();
  for(let j=0;j<spec.teeth;j++){
   const a=tau*j/spec.teeth;
-  stator.push(spin(box(3*factor,.8*factor,depth),3.55*factor,0,a),
-   spin(sleeve(5.5*factor,0,depth,6,Math.PI/2-.224,.448),0,0,a),
-   spin(box(.35*factor,2*factor,depth),5.18*factor,0,a));
+  stator.push(tooth.clone().rotateZ(a));
   if(layers)for(const turn of layers)wind.push(turn.clone().rotateZ(a));
   else for(let n=0;n<runs;n++)wind.push(spin(loop.clone(),2.36*factor+n*pitch,0,a));
  }

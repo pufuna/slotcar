@@ -332,7 +332,26 @@
  <div id="contactTabs" role="group" aria-label="Осмотр двигателя" hidden>
   <button id="motorMain">Мотор</button><button id="motorBrushes">Щётки и пружины</button><button id="motorAxial">Опоры вала</button>
  </div>
+ <div id="bellTabs" role="group" aria-label="Осмотр бесколлекторного мотора" hidden>
+  <button id="bellMounted">На шасси</button><button id="bellRemove">Разобрать мотор</button>
+ </div>
  <div id="tuneFields" class="pairFields"></div>
+ <section id="bellPanel" hidden aria-label="Колокол и статор">
+  <div id="bellViews" role="group" aria-label="Детали мотора">
+   <button id="bellPair">Оба узла</button><button id="bellInside">Магниты</button><button id="bellEnd">Торец</button><button id="bellCore">Статор</button>
+  </div>
+  <div id="bellStats" aria-live="polite">
+   <span>Магниты<b id="bellCount"></b></span>
+   <span>Колокол<b id="bellDiameter"></b></span>
+   <span>Статор, мм<b id="coreSize"></b></span>
+  </div>
+  <p id="bellNote"></p>
+  <div id="bellSpeed">
+   <small>Расчёт без нагрузки · 12 В</small>
+   <strong id="idleSpeed"></strong>
+   <span id="electricalSpeed"></span>
+  </div>
+ </section>
  <section id="axialPanel" hidden aria-label="Осевой люфт">
   <div id="axialViews" role="group" aria-label="Положение ротора">
    <button id="axialParts">Разложить</button><button id="axialCover">К крышке</button>
