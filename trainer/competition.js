@@ -1,10 +1,11 @@
+import {countedPart,interruptPit,resumePit,jobName} from './pit-service.js';
 import {postRace,childEntry} from './post-race.js';
 import {callPlan,handover,readmit} from './custody.js';
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate';
 import {safeName,csvRows} from './results.js';
 import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
-import {newMechanics,operations} from './mechanics.js';
+import {newMechanics} from './mechanics.js';
 import {canPrepare,preparationLimit,entryNumber,qualifyingRuns,compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
 import {sequence,centreOut,slots} from './lanes.js';
 import {laneIndex,laneNumber,venues} from './track.js';
@@ -82,7 +83,7 @@ function result(p,s){
  const old=p.score;
  let best=old.best;
  for(const lap of s.laps)best=best==null?lap.time:Math.min(best,lap.time);
- return {laps:old.laps+s.laps.length,part:s.started?s.s/s.track.length:0,
+ return {laps:old.laps+s.laps.length,part:countedPart(s),...(s.gateOffset?{gateOffset:s.gateOffset}:{}),
   seconds:s.lapTime,lapOffs:s.lapOffs,best,offs:old.offs+s.offs,impacts:old.impacts+s.impacts};
 }
 // The scoring order uses all completed qualifying laps, while the
@@ -180,9 +181,12 @@ export class TimedHeat{
    Object.assign(s.damage,p.damage);
    s.pitTime=p.pit?serviceSeconds:0;s.serviced=s.pitTime;
    if(!this.qual&&(p.score.seconds>0||p.score.part>0||p.score.laps)){
-    s.s=p.score.part*s.track.length;s.started=true;
+    const distance=p.score.part*s.track.length;
+    s.gateOffset=Math.min(p.score.gateOffset??0,Math.max(0,s.track.length-distance-1e-7));
+    s.s=distance+s.gateOffset;s.started=true;
     s.lapStart=-p.score.seconds;s.lapOffs=p.score.lapOffs;
    }
+   resumePit(this,s,p);
    return s;
   });
   this.player=this.sessions[this.focus];
@@ -220,6 +224,11 @@ export class TimedHeat{
  complete(){
   if(this.results)return;
   const {series}=this;
+  if(!this.trial&&series.config.russian)for(const s of this.sessions)if(s){
+   const p=series.pilots[s.pilotId];
+   delete p.pendingRepair;
+   interruptPit(this,s,p);
+  }
   handover(this);
   this.results=series.groups.map((g,i)=>this.rows(i));
   if(this.trial){
@@ -238,7 +247,7 @@ export class TimedHeat{
    const p=series.pilots[i],score=result(p,s),group=series.groups.findIndex(g=>g.includes(i));
    p.history.push({phase:series.phase,round:this.round,group,stops:this.stops[group],
     lane:laneNumber(s.index,s.course.id),score,stint:score.laps+score.part-p.score.laps-p.score.part,
-    jobs:s.jobs.slice(),mechanics:{...s.mechanics},brushless:!!s.car.kit?.brushless,
+    jobs:s.jobs.slice(),...(s.pitLog?{pitLog:s.pitLog}:{}),mechanics:{...s.mechanics},brushless:!!s.car.kit?.brushless,
     pit:s.serviced,motorTemp:s.motorTemp,damage:{...s.damage},times:s.laps.map(l=>l.time)});
    p.mechanics={...s.mechanics};
    p.motorTemp=cooled(s.motorTemp,series.config.russian?60:0);
@@ -246,7 +255,7 @@ export class TimedHeat{
    if(series.config.russian){
     // Permitted free work at lane changes (§2.5.11). Never replace the
     // rear axle or tyres in this break. Preserve pre-service results.
-    if(!this.qual&&this.round<widthOf(series)-1){p.damage.brush=0;p.damage.body=0}
+    if(!p.pendingRepair&&!this.qual&&this.round<widthOf(series)-1){p.damage.brush=0;p.damage.body=0}
    }else if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===widthOf(series)-1))service(p);
    s.finish=s.clock;
   }
@@ -324,7 +333,13 @@ export function protocol(series){
    const name=safeName(p.name);
    const m=p.mechanics,spec=series.config.opponents?.[p.id];
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
-   const jobs=(p.jobs??[]).map(job=>job==='repair'?'Ремонт'+(series.config.russian&&p.phase==='qual'?'':' и шины'):operations[job].action);
+   const jobs=p.pitLog?p.pitLog.map(v=>{
+    const at=fmt(v.at)+' с · '+jobName(v.job,p.phase==='qual',series.config.model);
+    const origin=v.continued?'продолжение':(v.bench?'стол':'на месте')+' с '+fmt(v.from)+' м';
+    const end=v.left?'снята до конца заезда, остаток '+fmt(v.left*dt)+' с':
+     (v.bench||v.continued?'за датчиками':'на месте')+' '+fmt(v.to)+' м';
+    return at+' · '+origin+' → '+end;
+   }):(p.jobs??[]).map(job=>jobName(job,russian&&p.phase==='qual'));
    rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,p.dsq?'ДСК':position,
     name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.stintTimes.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',

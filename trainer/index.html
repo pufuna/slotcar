@@ -285,7 +285,20 @@
  <small class="eyebrow">ДИАГНОСТИКА</small><h2>Двигатель и передача</h2>
  <p id="driveModel"></p>
  <div id="driveStats"></div>
+ <div id="pitChoices" hidden>
+  <div id="pitKind" role="group" aria-label="Место ремонта">
+   <button id="pitLocal">У трассы</button><button id="pitBench">На столе</button>
+  </div>
+  <p id="pitRule"></p>
+ </div>
  <div id="driveJobs"></div>
+ <div id="pitOrder" hidden>
+  <small class="eyebrow" id="pitKindLabel"></small>
+  <h3 id="pitOperation"></h3>
+  <div id="pitRoute"><div>Снятие<b id="pitFrom"></b></div><span>→</span><div>Возврат<b id="pitTo"></b></div></div>
+  <p id="pitPlan"></p><p id="pitEffect"></p>
+  <div class="buttons"><button id="pitCancel">К выбору работ</button><button id="pitAccept" class="hot">Начать ремонт</button></div>
+ </div>
  <p id="driveLoss"></p><p id="driveNotes" role="status"></p>
  <div class="buttons"><span id="driveHelp"></span><button id="driveGears">Настроить передачу</button><button id="driveBack">Назад</button></div>
 </section>

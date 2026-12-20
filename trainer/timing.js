@@ -24,7 +24,7 @@ export function boardRows(id,local,rivals,records,network){
   return {
    number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local?.index,
    lap:car?String((car.carried?.laps??0)+car.laps.length+(finished?0:1)):previous?.length?String(previous.length):'—',
-   clock:!car?'—':car.clock+1e-8<car.pitTime?'СЕРВИС':finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
+   clock:!car?'—':car.clock+1e-8<car.pitTime?(finished?'СНЯТА':'СЕРВИС'):finished?'ФИНИШ':(car.started?car.lapTime:0).toFixed(1).replace('.',','),
    last:last?seconds(last.time):'—',
    best:Number.isFinite(best)?seconds(best):'—'
   };

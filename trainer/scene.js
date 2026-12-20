@@ -1229,7 +1229,7 @@ function render(delta,now){
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
  $('target').style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
- $('target').hidden=inspect||mobile()||pilot&&running&&(game.v>0||game.out>0);
+ $('target').hidden=!car.visible||inspect||mobile()||pilot&&running&&(game.v>0||game.out>0);
  if(viewMode==='all'||inspect||running)return;
  const {road}=course;
  const scale=Math.min(190/course.halfWidth,89/course.halfDepth);
@@ -1237,6 +1237,7 @@ function render(delta,now){
  map.beginPath();for(let i=0;i<road.length;i+=6)map.lineTo(205+road[i].x*scale,101+road[i].z*scale);
  map.closePath();map.strokeStyle='#696e78';map.lineWidth=19;map.stroke();
  map.strokeStyle='#dee1e6';map.lineWidth=3;map.stroke();
+ if(!car.visible)return;
  map.beginPath();map.arc(205+body.x*scale,101+body.z*scale,11,0,Math.PI*2);map.fillStyle='#ff3928';map.fill();map.strokeStyle='white';map.stroke();
 }
 function fmt(t){return t.toFixed(3).replace('.',',')}
@@ -1330,6 +1331,7 @@ function frame(now){
     if(botRace)botRace.step(gas,stop,step);else game.tick(gas,stop,step);
     acc-=dt;
    }
+   if(game.justReturned){game.justReturned=false;snap=true}
    if(botRace&&game.finish!=null){
     running=false;paused=true;mouse=key=false;staged.clear();
     if(cup)checkpoint();

@@ -236,7 +236,7 @@ export class Session{
    this.started=true;this.lapStart=this.clock-this.s/this.v;this.lapOffs=0;
   }
   if(this.s>=this.track.length){
-   this.s-=this.track.length;
+   this.s-=this.track.length;this.gateOffset=0;
    const t=this.clock-this.s/this.v;
    this.laps.push({time:t-this.lapStart,offs:this.lapOffs});
    this.lapStart=t;this.lapOffs=0;

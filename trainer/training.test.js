@@ -8016,3 +8016,156 @@ test('Post-race decisions persist in youth seasons, with no prize, place or team
   assert.equal(career.careerProtocol(copy).match(/"ДСК"/g).length,1);
  }
 });
+
+import {afterGate,countedPart,pitPlan,pitSeconds} from './pit-service.js';
+
+function serviceFixture(seconds=5){
+ const field=issueFixture('prod32',2);
+ field.finish();
+ const h=field.next(),s=h.player;
+ h.tick=h.limit-Math.round(seconds/dt);
+ s.clock=h.tick*dt;
+ s.tyres.advance(600);s.damage={brush:.33,body:.24,axle:.28};
+ s.started=true;s.s=s.track.length*.625;s.lapStart=s.clock-4;
+ s.laps=[{time:5.21},{time:5.9}];
+ s.mechanics.dry=.4;s.mechanics.support=.5;
+ return {...field,h,s};
+}
+
+test('Pit §2.5.15 on-site work preserves the unfinished lap and changes only the selected parts',()=>{
+ for(const job of ['adjust','tyres','oil']){
+  const {h,s,series}=serviceFixture();
+  const from=s.s,seconds=pitSeconds(h,job);
+  const plan=pitPlan(h,s,job);
+  assert.equal(plan.bench,false);assert.equal(plan.carry,0);
+  assert.ok(requestPit(h,s,job));
+  for(let i=0;i<Math.round(seconds/dt);i++)h.step(1,.55,0);
+  assert.equal(s.v,0);assert.equal(s.s,from);
+  assert.equal(s.tyres.seconds,job==='tyres'?0:600);
+  assert.equal(s.damage.axle,.28);
+  assert.equal(s.damage.brush,job==='adjust'?0:.33);
+  assert.equal(s.damage.body,job==='adjust'?0:.24);
+  assert.equal(s.mechanics.dry,job==='oil'?0:.4);
+  assert.equal(s.pitLog[0].to,from);
+  assert.ok(Math.abs(s.lapTime-4-seconds)<1e-8);
+  assert.ok(Math.abs(countedPart(s)-.625)<1e-9);
+  h.complete();
+  assert.equal(series.pilots[0].history.at(-1).pit,seconds);
+  assert.match(protocol(series),/на месте/);
+ }
+});
+
+test('Pit bench return beyond the sensors gives no free distance, ghost sweep, short lap or tyre rotation',()=>{
+ const {series,h,s}=serviceFixture(30);
+ const previous=s.s;
+ s.v=6;s.drift=.3;s.slide=.28;s.previous.s=s.s;
+ const before=[s.driveTravel,s.rollTravel];
+ assert.ok(requestPit(h,s));
+ for(let i=0;i<720;i++)h.step(1,.55,0);
+ assert.equal(s.s,afterGate);assert.notEqual(stopZone(s),'Датчики');
+ assert.equal(s.laps.length,2);assert.equal(s.previous.s,s.s);
+ for(const f of [0,.25,.99,1])assert.equal(playback(s,f).s,s.s);
+ assert.equal(countedPart(s),0);
+ assert.equal(h.rows().find(r=>!r.id).part,0);
+ assert.deepEqual([s.driveTravel,s.rollTravel],before);
+ assert.deepEqual(s.damage,intact());assert.equal(s.tyres.seconds,0);
+ assert.equal(s.pitLog[0].from,previous);
+ assert.ok(Math.abs(s.lapTime-7)<1e-8);
+ s.s+=.72;h.complete();
+ const p=series.pilots[0];
+ assert.equal(p.score.laps,2);
+ assert.ok(Math.abs(p.score.part-.72/s.track.length)<1e-10);
+ assert.match(protocol(series),/за датчиками 0,110 м/);
+ const reloaded=JSON.parse(JSON.stringify(series));
+ const heat=new TimedHeat(reloaded,circuit('orsk'),s.car,reloaded.groups.map(freshLanes),cleanRun);
+ const car=heat.player;
+ assert.ok(Math.abs(countedPart(car)-p.score.part)<1e-10);
+ assert.equal(car.gateOffset,afterGate);
+ car.s=car.track.length-.001;car.v=1;car.tick(0);
+ assert.equal(car.laps.length,1);
+ assert.ok(car.laps[0].time>7&&car.laps[0].time<7.01);
+ assert.equal(car.gateOffset,0);
+ assert.equal(countedPart(car),car.s/car.track.length);
+});
+
+test('Pit carry-over bills exactly the active time, survives lane changes and returns only on the last tick',()=>{
+ for(const job of ['supports','tyres']){
+  const left=job==='tyres'?1:4;
+  const {h,series,s}=serviceFixture(left);
+  const span=pitSeconds(h,job)-left;
+  assert.equal(canPit(h,s,job),false);
+  assert.equal(pitPlan(h,s,job).carry,span);
+  assert.ok(requestPit(h,s,job,true));
+  while(!h.results)h.step(1,.55,0);
+  const p=series.pilots[0],r=p.history.at(-1);
+  assert.equal(p.score.part,0);assert.equal(p.score.laps,2);
+  assert.equal(h.rows().find(row=>row.id===0).part,0);
+  assert.equal(r.pit,left);assert.deepEqual(r.jobs,[]);
+  assert.equal(p.wear,600);assert.equal(p.mechanics.support,.5);
+  assert.equal(p.pendingRepair.ticks,Math.round(span/dt));
+  assert.match(protocol(series),/снята до конца заезда/);
+  const storage={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+  assert.ok(saveCup(series,series.groups.map(freshLanes),storage));
+  const saved=loadCup(storage);
+  const more=new TimedHeat(saved.series,circuit('orsk'),s.car,saved.banks,cleanRun);
+  const car=more.player;
+  assert.notEqual(s.index,car.index);assert.equal(car.servicing,job);
+  while(more.tick<0)more.step(1,.55,0);
+  assert.equal(car.clock,0);
+  for(let j=1;j<p.pendingRepair.ticks;j++)more.step(1,.55,0);
+  assert.equal(car.mechanics.support,.5);assert.equal(car.tyres.seconds,600);
+  assert.equal(car.servicing,job);
+  more.step(1,.55,0);
+  assert.equal(car.servicing,false);
+  assert.equal(car.mechanics.support,job==='supports'?0:.5);
+  assert.equal(car.tyres.seconds,job==='tyres'?0:600);
+  assert.equal(car.s,afterGate);
+  assert.equal(car.serviced,span);assert.equal(countedPart(car),0);
+  more.complete();
+  assert.equal(saved.series.pilots[0].pendingRepair,undefined);
+  assert.match(protocol(saved.series),/продолжение → за датчиками/);
+ }
+});
+
+test('Pit finish on the exact tick counts a fraction. One tick short requires consent and freezes between lanes',()=>{
+ for(const missing of [0,1]){
+  const {h,s,series}=serviceFixture(2);
+  h.tick+=missing;
+  assert.equal(canPit(h,s,'oil'),!missing);
+  assert.equal(pitPlan(h,s,'oil').carry,missing*dt);
+  assert.ok(requestPit(h,s,'oil',true));
+  while(!h.results)h.step(0,.55,0);
+  const p=series.pilots[0];
+  assert.equal(p.pendingRepair?.ticks??0,missing);
+  assert.equal(p.mechanics.dry,missing?.4:0);
+  assert.equal(p.damage.body,missing?.24:0);
+  assert.equal(p.score.part,missing?0:.625);
+  assert.equal(h.results[0].find(r=>!r.id).part,p.score.part);
+ }
+ const {h,s}=serviceFixture(1);
+ h.round=7;
+ assert.ok(!canPit(h,s,'tyres',true));
+ assert.ok(!canPit(h,s,'repair',true));
+ h.round=0;h.qual=true;
+ assert.ok(!canPit(h,s,'oil',true));
+ h.tick=0;
+ assert.ok(!canPit(h,s,'tyres',true));
+ assert.ok(canPit(h,s,'repair'));
+});
+
+test('Pit bots prioritise field fixes and tyre changes, reserving a bench for a damaged axle',()=>{
+ for(const job of ['adjust','tyres','repair']){
+  const {h}=serviceFixture(17),s=h.sessions[1];
+  s.started=true;s.s=.36*s.track.length;
+  if(job==='adjust')s.damage.brush=.44;
+  if(job==='tyres')s.tyres.advance(3550);
+  if(job==='repair')s.damage.axle=.49;
+  h.step(0,.55,0);
+  assert.equal(s.servicing,job);
+  for(let i=1;i<Math.round(pitSeconds(h,job)/dt);i++)h.step(0,.55,0);
+  assert.equal(s.servicing,false);
+  assert.equal(s.s,job==='repair'?afterGate:.36*s.track.length);
+  assert.equal(s.damage.brush,0);assert.equal(s.damage.axle,0);
+  assert.equal(s.tyres.seconds,0);
+ }
+});

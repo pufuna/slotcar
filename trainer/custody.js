@@ -53,7 +53,9 @@ export function custodyNote(heat){
  if(!series.config.russian)return '';
  if(series.done)return 'Судья принял модели. Итоги объявлены, модели можно забрать.';
  if(spectator||series.eliminated?.includes(0))return 'Ваша модель у судьи до объявления итогов. Доступно наблюдение.';
+ if(!trial&&results&&series.pilots[0].pendingRepair)return 'Модель снята. На время смены дорожек ремонт приостановлен.';
  if(!results){
+  if(heat.player?.servicing)return 'Модель у механика. Во время паузы ремонт приостановлен.';
   if(practice)return 'Модель выдана для тренировки. Дорожка закреплена. Круги вне зачёта, износ сохраняется.';
   if(trial)return 'Модель выдана на пробную минуту. Круги вне зачёта, износ сохраняется.';
   return qual?'Судья выдал модель на квалификацию. После попытки судья заберёт её в закрытую зону.':'Модель на трассе до окончания серии заездов группы.';

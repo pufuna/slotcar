@@ -37,6 +37,8 @@ const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
  if(root===$('dispatch'))return $('callStart');
+ if(root===$('modal')&&available($('pitCancel')))return $('pitCancel');
+ if(root===$('modal')&&available($('pitLocal')))return $('pitKind').querySelector('[aria-pressed=true]');
  if(root===$('scrutineering'))return $('tcClose');
  if(root===$('layoutView'))return $('layoutReturn');
  if(root===$('podium'))return $('podiumBack');
@@ -193,6 +195,8 @@ export function padUI(ui){
     mark(initial(menu));return;
    }
    if(action==='back'){
+    if(available($('pitCancel'))){activate($('pitCancel'));return}
+    if(available($('pitLocal'))){activate($('driveBack'));return}
     if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark(typing);return}
     if(menu===$('modal')||menu===$('studio')||menu===$('mould'))menu.close();
     else if(available($('backRace')))$('backRace').click();

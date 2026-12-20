@@ -669,6 +669,20 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #tourService #raceService,#tyreService{background:var(--hover);color:var(--good)}
 #tourService #raceService:hover,#tyreService:hover{background:var(--hover)}
 #modal:not(.serviceDesk):has(#drivePanel:not([hidden])){width:min(696px,96vw)}
+#pitKind,#pitRoute{display:flex;align-items:center;gap:10px}
+#pitKind button{flex:1;height:34px;font-size:14px}
+#pitKind button[aria-pressed=true]{color:white;background:var(--red)}
+#pitRule{color:var(--muted)}
+#pitOrder{padding:12px 0 0}
+#pitOrder h3{margin:6px 0 12px;font-size:22px}
+#pitRoute{padding:15px 18px;background:var(--tile);border:var(--line);border-radius:10px;margin-bottom:14px;color:var(--muted);font-size:13px}
+#pitRoute div{flex:1}
+#pitRoute b{display:block;font-size:16px;color:var(--primary);font-variant-numeric:tabular-nums}
+#pitRoute span{font-size:22px;color:var(--red);margin-right:10px}
+#drivePanel #pitEffect{font-weight:700;color:var(--good)}
+#drivePanel #pitEffect.warning{color:#955111}
+#drivePanel #pitOrder .buttons{margin-top:18px}
+#pitAccept{background:var(--red);color:white}
 #drivePanel h2{margin:5px 0;font-size:24px}
 #drivePanel p,#driveHelp{font-size:13px;margin:6px 0;line-height:1.55}
 #driveStats{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0;padding:14px;border:var(--line);border-radius:11px;background:var(--paper);color:var(--muted);font-size:12px}
@@ -679,6 +693,7 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #driveJobs .due b,#drivePanel #driveNotes{color:#955111}
 #driveJobs .due progress{accent-color:var(--red)}
 #driveJobs button,#driveBack{height:34px;padding:0 10px;font-size:13px}
+#driveJobs .carry{color:#955111}
 #driveJobs button:disabled{opacity:.55;cursor:default}
 #drivePanel .buttons{margin-top:8px;justify-content:space-between}
 #driveBack{min-width:112px;background:var(--red);color:white}
@@ -688,6 +703,9 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
  #modal:not(.serviceDesk):has(#drivePanel:not([hidden])){padding:16px 21px}
  #driveJobs>div{padding:5px 0}
  #driveStats{margin:6px 0;padding:9px 12px}
+ #drivePanel:has(#pitChoices:not([hidden])) #driveJobs>div{padding:4px 0}
+ #drivePanel:has(#pitChoices:not([hidden])) #driveJobs button{height:31px}
+ #drivePanel #driveLoss{margin-top:7px}
 }
 
 /* The first screen is the pilot's seat in the real track scene. */

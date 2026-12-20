@@ -1,7 +1,5 @@
 import {youthEvent} from './youth.js';
-import {dt} from './simulation.js';
-import {worst,intact} from './damage.js';
-import {applicable,operations,maintenanceDue,overhaul} from './mechanics.js';
+export {pitSeconds,canPit,requestPit,servicing} from './pit-service.js';
 // Adapted from rules.slotracing.ru §§ 2.4, 2.5. Time is compared at the
 // resolution of the scoring system. Group order never awards a podium.
 export const maxField=40;
@@ -101,46 +99,4 @@ export function splitRU(series,order){
 }
 export function ruTable(rows){
  return rows.flat().sort((a,b)=>compareRU(a,b,false));
-}
-// The menu books work. The clock only advances after the restart.
-// Legacy club crash repairs are booked separately at a lane change.
-export function pitSeconds(heat,job){
- return job==='repair'?heat.pitDuration:operations[job]?.seconds;
-}
-export function canPit(heat,s,job='repair'){
- if(heat.stoppage||s.finish!=null||heat.player?.finish!=null||heat.results||heat.trial||heat.tick<0||s.out||s.servicing||s.clock+1e-8<s.pitTime)return false;
- if(job==='repair'){
-  if(!heat.lapRace&&!heat.series.config.russian)return false;
- }else if(!applicable(s.car,job)||!s.mechanics[operations[job].keys[0]])return false;
- return heat.lapRace||heat.limit-heat.tick>=Math.round(pitSeconds(heat,job)*heat.pitTicks/heat.pitDuration);
-}
-export function requestPit(heat,s,job='repair'){
- if(!canPit(heat,s,job))return false;
- s.servicing=job;s.pitTime=s.clock+pitSeconds(heat,job);
- s.volts=s.v=s.wheelSpeed=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
- return true;
-}
-
-// A stopped car is removed from the deck. Both the race clock and
-// unfinished lap run while the motor cools and the other pilots race.
-export function servicing(heat,s,bot){
- if(bot&&heat.tick%24===0&&!heat.trial&&!s.out&&!s.servicing){
-  const repair=(heat.lapRace||heat.series.config.russian)&&
-   (worst(s.damage)>.38||!heat.qual&&(s.tyres.clearance<.2||s.tyres.rub>0));
-  const job=repair?'repair':maintenanceDue(s.mechanics,s.car);
-  // Don't park for a routine job within sight of the finish line.
-  const finalSector=heat.lapRace&&s.laps.length===heat.laps-1&&s.s>.55*s.track.length;
-  if(job&&!finalSector)requestPit(heat,s,job);
- }
- if(!(s.clock+1e-8<s.pitTime))return false;
- s.clock+=dt;s.contact.lane.advanceTime(dt);s.thermal();
- if(s.servicing&&s.clock+1e-8>=s.pitTime){
-  const job=s.servicing;
-  if(job==='repair'){
-   if(!heat.qual)s.replaceTyres();
-   s.damage=intact();
-  }else overhaul(s.mechanics,s.car,job);
-  s.jobs.push(job);s.servicing=false;s.serviced+=pitSeconds(heat,job);
- }
- return true;
 }

@@ -5,6 +5,7 @@ import {pilotStation} from './lanes.js';
 // the shell. Height alone cannot distinguish a ramp from a crossover.
 // Bin the original centreline samples so drawing the boundaries doesn't
 // need a full road search at every point of all eight lanes.
+export const sensorRadius=.10;
 const plans=new WeakMap();
 function plan(course){
  if(plans.has(course))return plans.get(course);
@@ -21,7 +22,7 @@ function plan(course){
  const left=pilotStation(course,0).x-.255,right=pilotStation(course,course.lanes-1).x+.255;
  const straight=course.pilotStraight;
  const locate=(track,s)=>{
-  if(Math.abs(s)<.10||Math.abs(track.length-s)<.10)return 'Датчики';
+  if(Math.abs(s)<sensorRadius||Math.abs(track.length-s)<sensorRadius)return 'Датчики';
   const [x,y,z]=track.at(s);
   for(const p of bins.get(key(x,z))??[]){
    if(Math.abs(y-p.y)<.085)continue;
