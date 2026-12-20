@@ -1,0 +1,30 @@
+name: Slotcar lighting comparison
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 75321836280cf250fb47e8356346a31a339d567d
+          persist-credentials: false
+          sparse-checkout: docs/daylight-0910
+      - name: Reproduce the offline gallery from the tested release
+        run: |
+          node docs/daylight-0910/compare.mjs
+          echo "ffcbc711b9d8431dc0d6cde1358ae01083ad8babfe9f6e421d4731be7c98d878  Slotcar-lighting-0.91.0.html" | sha256sum --check
+      - name: Attach the gallery without replacing existing downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh release view v0.91.0 --json assets --jq '.assets[].name')
+          if ! grep -Fxq 'Slotcar-lighting-0.91.0.html' <<< "$assets"; then
+            gh release upload v0.91.0 Slotcar-lighting-0.91.0.html
+          fi
