@@ -1,4 +1,6 @@
 import {laneNumber} from './track.js';
+import {stopZone} from './stop-zones.js';
+import {nearestPost} from './marshal-posts.js';
 
 // Russian rules §§5.1.4–6. Meter at the power rails, upstream of the
 // guide contacts and ESC. The series choke has the same normalised
@@ -18,9 +20,21 @@ export function meters(s,cut){
 
 // Only the visible group can obstruct the driver. Return a bit per lane.
 // This is a transient warning, independent of automatic race control.
+const bit=s=>s.out&&!parked(s)?1<<(laneNumber(s.index,s.course)-1):0;
 export function cautionLanes(player,opponents){
- const bit=s=>s.out&&!parked(s)?1<<(laneNumber(s.index,s.course)-1):0;
  let mask=bit(player);
  for(const {rival} of opponents)mask|=bit(rival);
  return mask;
+}
+
+// One location can describe one obstruction unambiguously. For a pile-up
+// retain all lane chips and let the judge announce a cut independently.
+export function cautionLocation(player,opponents,mask){
+ if(!mask||(mask&(mask-1)))return '';
+ const s=bit(player)===mask?player:opponents.find(({rival})=>bit(rival)===mask)?.rival;
+ if(!s)return '';
+ const zone=stopZone(s);
+ if(zone)return zone;
+ const post=nearestPost(s.course,s.track.roadUV(s.s));
+ return post?'Пост '+post.number:'';
 }

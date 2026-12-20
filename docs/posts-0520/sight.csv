@@ -1,0 +1,14 @@
+track,lanes,samples,hits,blocked
+ufa,8,57600,317,0
+orsk,8,57600,83,0
+anaconda,8,57600,119,0
+kuznetsk,8,57600,163,0
+umelets,8,57600,401,0
+template-1,4,28800,0,0
+template-1,8,57600,1,0
+template-2,4,28800,0,0
+template-2,8,57600,44,0
+template-3,4,28800,0,0
+template-3,8,57600,0,0
+template-4,4,28800,33,0
+template-4,8,57600,25,0

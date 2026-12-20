@@ -1,4 +1,4 @@
-import {meters,cautionLanes} from './instruments.js';
+import {meters,cautionLanes,cautionLocation} from './instruments.js';
 import {sprintPodium,racePaint} from './podium.js';
 import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
@@ -372,7 +372,8 @@ $('graphicsDone').onclick=()=>$('modal').close();
 $('fpsToggle').checked=localStorage.showFPS==='true';
 $('fpsToggle').onchange=()=>{localStorage.showFPS=$('fpsToggle').checked};
 const settingsPage=settings({
- station:edit=>desk.station(edit),graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),redraw:()=>{snap=true},
+ station:edit=>desk.station(edit),graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),
+ redraw:()=>{snap=true;instruments()},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
 text('buildID','v'+version);
@@ -497,6 +498,7 @@ const pits=pitMenu({
    renderer.shadowMap.needsUpdate=true;
   }
   room.visible=!hostHall;
+  room.userData.sightline?.();
   if(!hostHall)updateTiming(performance.now());
   const visible=car.visible;car.visible=false;
   focusDistance.value=0;contact.release();reflection.release();probe.release();
@@ -1195,6 +1197,7 @@ function render(delta,now){
  }else{
   focusDistance.value=0;contact.release();reflection.release();probe.release();
  }
+ room.userData.sightline?.(camera.position,pilot||mobile()||inspect?car.position:null);
  optics.draw(scene,camera,quality.level,focusDistance.value);
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
@@ -1231,6 +1234,7 @@ function instruments(){
  if(shownCaution===mask&&cautionCourse===course)return;
  shownCaution=mask;cautionCourse=course;
  $('caution').hidden=!mask;
+ text('incidentPost',cautionLocation(game,opponents,mask));
  const list=$('incidentLanes');
  list.replaceChildren();
  for(let i=1;i<=course.lanes;i++)if(mask&(1<<(i-1))){

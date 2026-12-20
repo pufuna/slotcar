@@ -7310,7 +7310,7 @@ test('Adult, U14 and U18 active rounds have independent saves, entries, budgets 
 
 import {stopLines} from './stop-zones.js';
 import {stopPaint,unpainted,stopWidth} from './stop-paint.js';
-import {cautionLanes,meters,trackVolts} from './instruments.js';
+import {cautionLanes,cautionLocation,meters,trackVolts} from './instruments.js';
 
 function verifyStopLines(course){
  const lines=stopLines(course);
@@ -7433,5 +7433,101 @@ test('Caution shows the occupied pilot lane numbers only while cars are out, ind
   grid[2].pitTime=2;assert.equal(mask(),1);
   while(grid[0].out)grid[0].tick(0);
   assert.equal(mask(),0);
+ }
+});
+
+import {marshalPosts,nearestPost,postRadius,travel} from './marshal-posts.js';
+import {marshalDuty} from './post-map.js';
+import {postSigns} from './post-signs.js';
+test('Marshal posts are numbered in travel order and clear both decks and driver stations',()=>{
+ function check(c){
+  const posts=marshalPosts(c);
+  assert.equal(posts.length,c.lanes);
+  assert.equal(marshalPosts(c),posts);
+  const scale=Math.min(240/c.halfWidth,93/c.halfDepth);
+  for(const [i,p] of posts.entries()){
+   assert.equal(p.number,i+1);
+   if(i)assert.ok(travel(c,p.u)>travel(c,posts[i-1].u));
+   assert.equal(nearestPost(c,p.u),p);
+   for(const q of posts.slice(i+1)){
+    const distance=Math.hypot(p.x-q.x,p.z-q.z);
+    assert.ok(distance>=.8&&distance*scale>=31,c.id);
+   }
+   for(const q of c.road)assert.ok((p.x-q.x)**2+(p.z-q.z)**2>=(c.halfDeck+postRadius)**2);
+   for(let j=0;j<c.lanes;j++){
+    const seat=pilotStation(c,j);
+    assert.ok(Math.abs(p.x-seat.x)>.27+postRadius||p.z<=seat.z-.13-postRadius||p.z>=seat.z+.86+postRadius);
+   }
+  }
+ }
+ for(const v of venues.filter(v=>!v.plan))check(circuit(v.id));
+ for(const i of templates.keys())for(let n=4;n<=8;n++)for(const pitch of [104,130]){
+  for(const reverse of [true,false])check(buildCircuit(design({...template(i,n,pitch),reverse})));
+ }
+});
+test('Marshal posts fade with their brackets on the sightline and reappear in overview',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const c=circuit(v.id),mesh=postSigns(c,()=>null),posts=marshalPosts(c);
+  const color=mesh.geometry.attributes.color,size=color.count/posts.length;
+  assert.equal(mesh.material.vertexColors,true);
+  assert.equal(mesh.material.transparent,true);
+  for(const [i,p] of posts.entries()){
+   const {x,eyeZ}=pilotStation(c,i);
+   const eye=new Vector3(x,1.02,eyeZ),target=new Vector3(p.x,p.y+.056,p.z);
+   const ray=new Raycaster(eye,target.clone().sub(eye).normalize());
+   const hits=ray.intersectObject(mesh,false).filter(h=>Math.floor(h.face.a/size)===i);
+   assert.ok(hits.length);
+   mesh.userData.sightline(eye,target);
+   for(let j=i*size;j<(i+1)*size;j++)assert.equal(color.getW(j),0);
+   mesh.userData.sightline();
+   for(let j=0;j<color.count;j++)assert.equal(color.getW(j),1);
+  }
+ }
+});
+test('Caution locates a single deslot at its original slot, defers to stop zones and omits ambiguous locations',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const course=circuit(v.id),car=tunedProfile('prod24');
+  const player=new Session(0,car,course),rival=new Session(1,car,course),others=[{rival}];
+  const location=()=>cautionLocation(player,others,cautionLanes(player,others));
+  assert.equal(location(),'');
+  rival.s=0;rival.deslot();assert.equal(location(),'Датчики');
+  for(let i=1;i<count&&stopZone(rival);i++)rival.s=i*rival.track.length/count;
+  const post=nearestPost(course,rival.track.roadUV(rival.s));
+  assert.equal(location(),'Пост '+post.number);
+  rival.loose.x=100;rival.loose.z=-40;assert.equal(location(),'Пост '+post.number);
+  player.s=0;player.deslot();assert.equal(location(),'');
+  rival.finish=0;assert.equal(location(),'Датчики');
+  player.servicing='repair';assert.equal(location(),'');
+ }
+});
+test('Post assignments use the finishing grid even after a semifinal reshuffle and never fill vacant posts',()=>{
+ for(const [model,size] of [['prod24',17],['prod24',8],['es24',17]]){
+  const car=tunedProfile(model),course=circuit('orsk'),rng=()=>.9999;
+  const series=createSeries({course:'orsk',model,lane:2,setup:car.setup,count:size,russian:true,level:1,duration:60,name:'Вираж'},rng);
+  let stages=0;
+  for(let step=0;step<28&&!series.done;step++){
+   const h=new TimedHeat(series,course,car,series.groups.map(freshLanes),rng);
+   assert.equal(marshalDuty(h,h.active),null);
+   for(const [j,s] of h.sessions.entries())if(s)s.laps=[{time:5.76+.04*j}];
+   h.complete();
+   if(h.qual||h.round<7){assert.equal(marshalDuty(h,h.active),null);continue}
+   stages++;
+   for(const [i,grid] of h.grids.entries()){
+    const d=marshalDuty(h,i);
+    assert.equal(d.pilots.length,8);
+    assert.equal(d.pilots.filter(Boolean).length,grid.length);
+    assert.equal(d.next,h.grids.length===1?null:(i+h.grids.length-1)%h.grids.length);
+    for(const s of grid){
+     const n=laneNumber(s.index,course);
+     assert.equal(d.pilots[n-1],series.pilots[s.pilotId]);
+     if(s.pilotId===0)assert.equal(d.own,n);
+    }
+    if(i!==h.active)assert.equal(d.own,0);
+   }
+   assert.equal(marshalDuty({...h,trial:true},0),null);
+   assert.equal(marshalDuty({...h,series:{config:{russian:false}}},0),null);
+  }
+  assert.equal(series.done,true);
+  assert.ok(stages>=(model==='es24'?2:1));
  }
 });

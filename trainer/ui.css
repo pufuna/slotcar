@@ -406,6 +406,18 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #tourStatus:empty,#tourRoute:empty{display:none}
 #tourPanel #tourGroups{gap:5px;margin-bottom:8px}
 #tourPanel #tourGroups button{font-size:13px;height:30px;padding:0 10px}
+#tourPanel #postToggle{width:100%;height:36px;justify-content:space-between;background:var(--tile);font-size:13px;margin:0 0 10px}
+#postToggle:after{content:'';width:7px;height:7px;transform:rotate(45deg);border-right:2px solid;border-bottom:2px solid;margin-top:-4px}
+#postToggle[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
+#postPanel{margin-bottom:12px;padding:6px 8px 10px;background:#27303a;color:white;border-radius:9px}
+#postDiagram{position:relative;container-type:inline-size}
+#postDiagram svg{width:100%;display:block}
+#tourPanel #postDiagram button{position:absolute;transform:translate(-50%,-50%);padding:0;width:clamp(16px,4.8cqw,25px);height:clamp(16px,4.8cqw,25px);border:1.5px solid #fff;border-radius:50%;font:600 clamp(11px,3.3cqw,17px) Barlow;box-shadow:0 1px 4px #10151cc9}
+#postDiagram button[aria-pressed=true]{outline:2px solid #ffc858;outline-offset:3px;z-index:1}
+#postDiagram button:hover,#postDiagram button:focus-visible{outline:2px solid white;outline-offset:2px;z-index:2}
+#postInfo{font-weight:800;font-size:14px;padding:3px 6px}
+#postHint{font-size:12px;line-height:1.5;color:#dce0e6;padding:0 6px}
+#postPanel:not([hidden])~:is(.tableScroll,#tourSummary){display:none}
 #tourSummary{margin-bottom:10px;font-size:13px;line-height:1.55;color:var(--good);font-variant-numeric:tabular-nums}
 #tourStandings .through td{border-bottom:2px solid var(--good)}
 #tourStandings td small{display:block;color:var(--muted);font-size:11px}
@@ -1287,6 +1299,8 @@ body:not(.driving) #lapDelta{display:none}
 #telemetry b{font:600 clamp(21px,1.9vw,38px)/1 Barlow;display:block;font-variant-numeric:tabular-nums}
 #caution{position:absolute;z-index:2;pointer-events:none;bottom:2.5vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 11px 8px 15px;border-radius:10px;background:#282322f5;color:#fff4da;box-shadow:0 3px 12px #291b1533;font-weight:800;font-size:clamp(13px,1vw,18px);opacity:var(--hudAlpha,1)}
 #caution:before{content:'';width:12px;height:12px;border-radius:50%;background:#ffcf29;box-shadow:0 0 0 3px #ffd13632,0 0 12px #ffae1b8c}
+#incidentPost:empty{display:none}
+#incidentPost{border-left:1px solid #ffffff55;padding-left:10px;font-weight:600}
 #incidentLanes{display:flex;align-items:center;gap:5px}
 #incidentLanes b{display:grid;place-items:center;min-width:1.55em;aspect-ratio:1;border-radius:5px;box-shadow:inset 0 0 0 1px #fff3;font:600 1.17em Barlow}
 .driving[data-dash=compact] #caution{bottom:calc(3vh + clamp(73px,5.8vw,130px))}

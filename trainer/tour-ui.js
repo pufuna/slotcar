@@ -1,3 +1,4 @@
+import {postMap} from './post-map.js';
 import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
 import {saveCSV} from './results.js';
@@ -71,6 +72,7 @@ export function cupMenu(heat,options){
  const series=heat?.series;
  const n=series?widthOf(series):options.lanes;
  const result=!!heat?.results;
+ $('postToggle').setAttribute('aria-expanded','false');
  $('tourTrial').hidden=true;
  $('lanePick').hidden=true;$('tourGo').disabled=false;
  $('tourConfig').hidden=!!heat;$('tourStandings').hidden=!heat;
@@ -171,6 +173,7 @@ export function cupMenu(heat,options){
   set('tourLabel',done?'КУБОК ЗАВЕРШЁН':result?'ИТОГИ ЗАЕЗДА':'ПАУЗА');
   const render=group=>{
    $('tourRows').replaceChildren();
+   postMap(heat,group<0?heat.active:group);
    const all=group===-2;
    set('tourTitle',all?'Итоги соревнований':group<0?stageName(heat.phase,0,1)+' · Общий зачёт':
     heat.grids.length>1?stageName(heat.phase,group,heat.grids.length)+' · '+(heat.round+1)+' / '+n:title);

@@ -1,5 +1,6 @@
 import {paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw,hallDoors,jambHalf,trimHalf,doorHead} from './hall-plan.js';
+import {postSigns} from './post-signs.js';
 import {stopPaint} from './stop-paint.js';
 import {groovedDeck} from './groove.js';
 import {fitHall} from './hall-fit.js';
@@ -135,7 +136,9 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
  if(!tableOnly){grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel)}
  const track=baked(mat(0xffffff,{map:surface(course.surface,course),roughness:.48,metalness:.08}),'road');
- scene.add(groovedDeck(road,track,course),stopPaint(course));
+ const signs=postSigns(course,canvasMap);
+ scene.userData.sightline=signs.userData.sightline;
+ scene.add(groovedDeck(road,track,course),stopPaint(course),signs);
  for(const sign of [-1,1]){
   ribbon(scene,road,[[sign*edgeWidth,-deckThickness],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
   ribbon(scene,road,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
