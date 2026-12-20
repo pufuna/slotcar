@@ -54,10 +54,15 @@ export function raceOverlay(){
    row('Home',spectator?'Первый пилот':'Своя модель');
   }
   row('F6',muted?'Включить звук':'Убрать звук');
-  if(running)row('H','Скрыть или вернуть панель');
+  if(running){
+   row('T ←',quick||cup||network?'Позиции':'Мои круги');
+   row('I →','Состояние модели');
+   row('N ↑','Имена пилотов');
+   row('H','Скрыть или вернуть панели');
+  }
   if(window.raceSnapshot)row('F9','Снимок экрана в PNG');
   row('Esc',network?'Комната':running?'Пауза':'Назад или продолжить');
-  text('viewNote',(running?'Заезд продолжается. ':'')+
+  text('viewNote',(running?'Заезд продолжается. Стрелки — крестовина. ':'')+
    (more?'LB / RB — выбор пилота, R3 — возврат. ':'')+(running?'F1 или X на геймпаде — закрыть':'F1 — закрыть'));
  }
  return {flash,close,toggleHelp,closeHelp:()=>help.hidden=true,

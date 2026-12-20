@@ -16,7 +16,8 @@ export function padReader(){
    (horizontal>0?'right':'left'):(vertical>0?'down':'up');
   const edge=i=>pressed(i)&&!(previous[i]>.55);
   const keys=['accept','back','inspect','camera','prev','next','','','view','start','chassis','rear'];
-  let action=keys.find((key,i)=>key&&edge(i));
+  const button=keys.find((key,i)=>key&&edge(i));
+  let action=button;
   if(device!==id){
    // Require a release after focus, reconnect or switching devices.
    action='';held=direction;repeat=Infinity;
@@ -25,8 +26,13 @@ export function padReader(){
    repeat=now+(direction===held?115:380);
    held=direction;
   }
+  // Only physical button edges. Do not toggle on stick travel, D-pad
+  // auto-repeat, a reconnect or a button already assigned to throttle.
+  const panel=device===id&&pad?.mapping==='standard'&&!button
+   ?edge(14)?'showOrder':edge(15)?'showCondition':edge(12)?'showNames':undefined
+   :undefined;
   previous=buttons;device=id;
-  return {action,x:stick(axes[2]),y:stick(axes[3]),zoom:stick((buttons[7]||0)-(buttons[6]||0))};
+  return {action,panel,x:stick(axes[2]),y:stick(axes[3]),zoom:stick((buttons[7]||0)-(buttons[6]||0))};
  };
 }
 
@@ -153,7 +159,7 @@ export function padUI(ui){
   const ready=!!pad&&document.hasFocus();
   if(present&&!ready)hints(false);
   present=ready;
-  const {action,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
+  const {action,panel,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
   if(!ready)return;
   const menu=dialog(),inspecting=ui.inspect();
   if(menu===$('layoutView')&&(x||y||zoom))ui.layoutViewer.move(x,y,zoom,Math.min(delta,.06));
@@ -163,6 +169,7 @@ export function padUI(ui){
    else if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
    else if(!inspecting&&y)ui.zoom(-y,delta);
   }
+  if(panel&&!menu&&!inspecting&&!ui.desk.active&&ui.running()){ui.viewAction(panel);return}
   if(!action)return;
   hints(true);
   if(menu){

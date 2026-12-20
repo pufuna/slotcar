@@ -50,6 +50,9 @@ export function raceKey(e){
   case 'F5':return e.shiftKey?'prev':'next';
   case 'Home':return 'home';
   case 'F6':return 'mute';
+  case 'KeyT':return 'showOrder';
+  case 'KeyI':return 'showCondition';
+  case 'KeyN':return 'showNames';
   case 'KeyH':return 'hud';
   case 'F9':return 'shot';
  }

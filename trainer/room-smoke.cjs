@@ -10,12 +10,13 @@ async function player(name){
  }});
  await window.loadFile(join(__dirname,'index.html'));
  const js=script=>window.webContents.executeJavaScript(script);
- const until=async condition=>{
-  for(let i=0;i<240;i++){
+ const until=async (condition,tries=240)=>{
+  for(let i=0;i<tries;i++){
    if(await js(condition))return;
    await new Promise(resolve=>setTimeout(resolve,250));
   }
-  throw Error(name+' timed out on '+condition);
+  const state=await js("[el('roomNotice').textContent,el('raceBar').textContent]");
+  throw Error(name+' timed out on '+condition+' '+state.join(' / '));
  };
  await js(`window.el=id=>document.getElementById(id);
   window.click=id=>el(id).click();
@@ -113,12 +114,19 @@ async function test(){
   console.log('Guest accelerates after recovery OK');
  }
  for(const client of [a,b]){
-  await client.until("!el('raceBar').hidden&&el('raceBar').innerText.includes('из')");
+  // Preparation alone allows 90 s when two renderers share a software GPU.
+  await client.until("!el('raceBar').hidden&&el('raceBar').innerText.includes('из')",440);
   const own=await client.js("el('badge').textContent");
   const rival=client===a?'Искра':'Вираж';
-  await client.js("dispatchEvent(new KeyboardEvent('keydown',{code:'F5'}));0");
+  assert.ok(await client.js("el('liveOrder').hidden&&el('liveState').hidden&&el('carTags').hidden"));
+  await client.js("for(const code of ['KeyT','KeyI','KeyN','F5'])dispatchEvent(new KeyboardEvent('keydown',{code}));0");
   await client.until("!el('viewStrip').hidden&&el('watchLane').textContent!==el('badge').textContent");
   assert.ok(await client.js("el('watchPilot').textContent.includes('"+rival+"')"));
+  await client.until("document.querySelector('#liveOrder .following')?.textContent.includes('"+rival+"')");
+  assert.equal(await client.js("el('liveOrder').querySelectorAll('tbody tr').length"),2);
+  assert.equal(await client.js("document.querySelector('#liveOrder .mine .laneChip').textContent"),own);
+  assert.equal(await client.js("document.querySelector('#liveState .laneChip').textContent"),own);
+  assert.ok(await client.js("!el('carTags').hidden"));
   assert.equal(await client.js("el('badge').textContent"),own);
   await client.js("dispatchEvent(new KeyboardEvent('keydown',{code:'Home'}));0");
   await client.until("el('watchLane').textContent===el('badge').textContent");

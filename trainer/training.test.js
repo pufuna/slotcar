@@ -9058,3 +9058,105 @@ test('SC54 receiving a burst is bounded by two pending windows and the race cloc
  assert.equal(q.enqueue(7,[1,0,.55,0],100),false);
  assert.equal(q.tick,0);assert.equal(q.sent(7),3960);
 });
+
+import {timingRows,conditionData,covered,layoutTags,laneInk} from './race-panels.js';
+
+test('Live panel retains laps with incidents and compares to this practice at displayed millisecond precision',()=>{
+ const own=new Session(),course=own.course,board=()=>timingRows({own,course});
+ assert.deepEqual(board().rows,[]);
+ own.laps.push({time:4.0104},{time:5.123,offs:3},{time:4.0101});
+ const rows=board().rows;
+ assert.equal(rows[1].place,2);assert.equal(rows[1].first,'5,123');assert.equal(rows[1].second,'+1,113');
+ assert.ok(rows[0].best&&rows[2].best);
+ for(let i=0;i<10;i++)own.laps.push({time:5});
+ assert.equal(board().rows.length,7);assert.equal(board().rows[0].place,13);
+ assert.equal(board().rows[0].second,'+0,990');
+});
+test('Live panel follows quick and network standings, lane colours, finish order and camera independently on every track',()=>{
+ for(const {id} of venues){
+  const course=circuit(id),grid=Array.from({length:course.lanes},(_,i)=>new Session(i,classes[0],course));
+  for(const [i,s] of grid.entries()){
+   s.s=s.track.length*i/10;
+   assert.equal(laneInk(laneNumber(i,course),course.lanes).background,laneColor(i,course));
+  }
+  const [own,watch,other]=grid,opponents=grid.slice(1).map(rival=>({rival}));
+  own.laps=[{time:4.321,offs:1}];watch.laps=[{time:5.123}];other.finish=8;
+  for(const network of [false,true]){
+   const board=timingRows({own,watch,course,network,opponents,name:s=>'<'+s.index+'>'});
+   assert.equal(board.rows[0].name,'<2>');assert.equal(board.rows[1].watch,true);
+   assert.equal(board.rows[2].focus,true);assert.equal(board.rows[2].second,'4,321');
+   assert.equal(board.rows[2].first,1);assert.equal(board.rows[2].lane,laneNumber(0,course));
+  }
+ }
+});
+test('Live panel uses the judges’ qualifying tie break, always includes the driver and keeps real positions after an omission',()=>{
+ const course=circuit(),series=createSeries({course:'ufa',russian:true,count:16,model:'es24',lane:1,level:2,qual:30,duration:15});
+ const heat=new TimedHeat(series,course,tunedProfile('es24'),[freshLanes(),freshLanes()],cleanRun);
+ const own=heat.player,board=()=>timingRows({own,course,heat});
+ for(const [i,s] of heat.sessions.entries())s.laps=[{time:i?5+i/10:8}];
+ own.laps.push({time:12,offs:2},{time:12});
+ const rows=board().rows;
+ assert.deepEqual(rows.map(r=>r.place),[1,10,11,12,13,14,15,16]);
+ assert.equal(rows[0].first,'5,100');assert.equal(rows[7].second,3);assert.ok(rows[7].focus);
+ heat.sessions[1].laps=[{time:5.1002},{time:6.321}];
+ heat.sessions[2].laps=[{time:5.1003},{time:6.320}];
+ assert.equal(board().rows[0].name,series.pilots[2].name);
+ assert.equal(board().rows[0].name,heat.rows()[0].name);
+});
+test('Live panel shows the credited competition distance and follows the selected pilot when spectating',()=>{
+ const {series,next}=ruFixture('prod24');
+ series.pilots[0].credit=2125;series.config.byDistance=true;
+ const heat=next(),own=heat.player,course=own.course;
+ own.laps=[{time:5}];
+ const row=timingRows({own,course,heat}).rows.find(r=>r.focus);
+ assert.equal(row.first,'3,125');assert.equal(row.second,'5,000');
+ heat.spectator=true;
+ const watch=heat.cars.find(s=>s!==own);
+ const spectating=timingRows({own,watch,course,heat});
+ assert.equal(spectating.rows.find(r=>r.focus).name,series.pilots[watch.pilotId].name);
+});
+test('Live panel reads independent tyre sizes, pickup damage and DC-only items without altering the drivetrain',()=>{
+ for(const drive of ['dc','bldc']){
+  const s=new Session(3,tunedProfile('es24',null,{drive}));
+  const t=s.tyres;t.advance(1600,1800,.65);
+  s.damage.brush=.3;s.mechanics.dry=.91;s.mechanics.gear=.4;s.motorTemp=53.49;
+  const before=JSON.stringify([t,s.damage,s.mechanics]);
+  const {dims,wear,damage}=conditionData(s);
+  assert.equal(dims.find(([k])=>k==='Мотор')[1],'≈ 53 °C');
+  assert.deepEqual(dims.at(-1),['Остаток смазки','9%',true]);
+  const [l,r]=dims.find(([k])=>k==='Ø Л / П')[1].split(' / ');
+  assert.notEqual(l,r.split(' ')[0]);
+  assert.equal(wear.find(([k])=>k==='Трибка и ведомая')[1],.4);
+  assert.equal(wear.filter(([k])=>['Коллектор','Щётки мотора'].includes(k)).length,drive==='dc'?2:0);
+  assert.equal(damage.at(-1)[1],.3);
+  assert.equal(JSON.stringify([t,s.damage,s.mechanics]),before);
+ }
+});
+test('Live panel tags avoid the bridge, HUD, edges and other labels, keeping the followed car first',()=>{
+ const course={halfDeck:.54,road:[{x:0,y:.2,z:0}]},eye={x:0,y:3,z:0};
+ assert.ok(covered({x:0,y:.05,z:0},eye,course));
+ assert.ok(!covered({x:0,y:.24,z:0},eye,course));
+ assert.ok(!covered({x:1,y:.05,z:0},eye,course));
+ const items=Array.from({length:8},(_,i)=>({x:340+i*2,y:200,width:76,i}));
+ const tags=layoutTags(items,600,400,[{left:0,top:50,right:300,bottom:220}]);
+ assert.ok(tags.length>=3);assert.equal(tags[0].i,0);
+ for(const a of tags){
+  assert.ok(a.left>300&&a.top>0&&a.left+a.width<600);
+  for(const b of tags)if(a!==b)assert.ok(Math.abs(a.left-b.left)>=76||Math.abs(a.top-b.top)>=22);
+ }
+ assert.deepEqual(layoutTags([{x:0,y:15,width:50},{x:-1,y:120,width:50}],800,600),[]);
+});
+test('Live panel controls preserve throttle and lane keys and ignore repeats, reconnect and analogue stick',()=>{
+ for(const [code,index,key] of [['KeyT',14,'showOrder'],['KeyI',15,'showCondition'],['KeyN',12,'showNames']]){
+  assert.equal(raceKey({code}),key);assert.equal(raceKey({code,ctrlKey:true}),undefined);
+  const read=padReader(),p=mock518();p.mapping='standard';
+  p.buttons[index].value=1;assert.ok(!read(p,'b7',0).panel);
+  p.buttons[index].value=0;read(p,'b7',1);
+  p.buttons[index].value=1;assert.equal(read(p,'b7',10).panel,key);
+  assert.ok(!read(p,'b7',900).panel);
+  read(null,null,920);assert.ok(!read(p,'b7',1010).panel);
+  p.buttons[index].value=0;p.axes[0]=1;assert.ok(!read(p,'b7',1200).panel);
+  p.buttons[index].value=1;assert.ok(!read(p,'b'+index,1500).panel);
+  p.mapping='';assert.ok(!read(p,'b7',1800).panel);
+ }
+});

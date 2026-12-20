@@ -1488,3 +1488,78 @@ body.driving.clearRoad #botBar.judge{visibility:visible!important}
  #cameraHelp{width:min(610px,68vw)}
  #keyRows{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 9px}
 }
+
+/* Optional in-race instruments, clear of the mode strip and pedals. */
+body:not(.driving) :is(.racePanel,#carTags){display:none!important}
+.racePanel,#carTags{position:absolute;pointer-events:none;user-select:none;font-variant-numeric:tabular-nums}
+.racePanel{top:calc(50% + 24px);transform:translateY(-50%);background:#fffaf4f5;border:var(--line);box-shadow:0 6px 24px #28190624;border-radius:12px;color:var(--primary);z-index:2;overflow:hidden;padding:0 13px 10px;font:700 clamp(12px,1.43vh,15px)/1.25 Manrope}
+.panelTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:var(--line);height:clamp(36px,5.1vh,52px);margin-bottom:4px}
+.panelTitle strong{font-weight:850;font-size:1.18em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.panelTitle>span{display:flex;align-items:center;gap:6px;min-width:0;font-weight:800;font-size:.95em;color:var(--red);white-space:nowrap}
+.panelTitle>span>span,.panelDriver span,.pilotTag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.laneChip{display:grid;place-items:center;flex:none;min-width:1.58em;height:1.58em;border-radius:4px;box-shadow:inset 0 0 0 1px #20161121;font:800 .93em/1 Manrope}
+#liveOrder{left:2.8vw;width:clamp(268px,23vw,376px)}
+#liveOrder:has(.lapList){width:clamp(227px,19vw,314px)}
+#liveOrder table{width:100%;border-spacing:0;table-layout:fixed;text-align:right;font:inherit}
+#liveOrder :is(th,td){height:clamp(26px,3.6vh,40px);padding:0 3px;white-space:nowrap}
+#liveOrder th,.panelLabel{font-size:.86em;color:var(--muted);font-weight:800}
+#liveOrder th{height:clamp(21px,2.9vh,32px)}
+#liveOrder :is(th,td):first-child{color:var(--muted);text-align:center;width:10%}
+#liveOrder table:not(.lapList) :is(th,td):nth-child(2){width:38%;text-align:left}
+#liveOrder .lapList :is(th,td):first-child{width:22%;text-align:left}
+#liveOrder tr+tr td{border-top:1px solid #33251b14}
+#liveOrder .jump td{border-top:1px dashed #33251b70}
+#liveOrder .mine{background:#ffddcf;color:#911b10;font-weight:850}
+#liveOrder .following{background:#d7f0e8}
+#liveOrder .leading{color:var(--good)}
+#liveOrder p{font-size:.95em;color:var(--muted);margin:.6em 0 .3em}
+.panelDriver{display:flex;gap:6px;align-items:center}
+#liveState{right:2.8vw;width:clamp(235px,19.5vw,308px)}
+#liveState .reading{display:flex;align-items:center;justify-content:space-between;gap:7px;height:clamp(18px,2.48vh,28px);white-space:nowrap}
+#liveState .reading>span{font-size:.94em;color:var(--muted)}
+#liveState .reading b{font-weight:800}
+.panelLabel{text-transform:uppercase;letter-spacing:.08em;margin:6px 0 3px;border-top:var(--line);padding-top:6px}
+.wearGauge{flex:1;height:4px;background:#3826131a;border-radius:5px;overflow:hidden}
+.wearGauge div{height:100%;background:#bd741a}
+.wearGauge+b{min-width:3em;text-align:right}
+.critical b{color:var(--red)}
+.critical .wearGauge div{background:var(--red)}
+.panelDamage{display:flex;justify-content:space-between}
+#liveState .panelDamage .reading{display:grid;height:auto;gap:3px}
+#carTags{inset:0;overflow:hidden;z-index:1}
+.pilotTag,.nameLine{position:absolute;top:0;left:0}
+.nameLine{width:1px;height:1.5px;transform-origin:0 0;background:#fff9ea;box-shadow:0 1px 1px #20161199}
+.pilotTag{height:22px;background:#201b19eb;box-shadow:0 1px 5px #24150745;border-radius:6px;color:#fffaf4;display:flex;gap:5px;align-items:center;padding:0 6px 0 3px;font:800 12px/1.2 Manrope;z-index:1}
+.pilotTag.following{outline:1px solid white}
+@media(max-height:780px){
+ #cameraHelp{width:min(640px,74vw)}
+ #keyRows{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 10px}
+ #liveOrder{top:calc(50% + 40px)}
+}
+@media(max-height:640px){
+ .racePanel{padding:0 10px 8px}
+ #liveOrder td{height:24px}
+ .panelTitle{height:32px}
+ #liveState .reading{height:17px}
+ .panelLabel{margin:4px 0 3px;padding-top:4px}
+}
+
+/* In the overhead view either end of the straight may be the start.
+   Give timing and service their own space outside the rendered deck. */
+.driving main:has(#screen.fullCircuit):has(.racePanel:not([hidden])){
+ --side-gap:clamp(9px,1.2vw,22px);
+ --order-width:clamp(268px,21vw,358px);
+ --state-width:clamp(235px,18vw,296px);
+ --left:0px;--right:0px;
+ --stage:calc(100vw - var(--left) - var(--right));
+ background:radial-gradient(ellipse at 50% 50%,#534c45,#282422);
+ #liveOrder{left:var(--side-gap);width:var(--order-width)}
+ #liveState{right:var(--side-gap);width:var(--state-width)}
+ &:has(#liveOrder:not([hidden])){--left:calc(var(--order-width) + 2 * var(--side-gap))}
+ &:has(.lapList){--order-width:clamp(222px,18vw,296px)}
+ &:has(#liveState:not([hidden])){--right:calc(var(--state-width) + 2 * var(--side-gap))}
+ #screen{left:var(--left);width:var(--stage);height:min(100%,var(--stage) * .75);margin-block:auto;border-radius:12px;box-shadow:0 3px 14px #0004}
+}
+@media(max-height:660px){
+ #cameraHelp{top:53%}
+}

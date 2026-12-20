@@ -37,6 +37,7 @@ import {profiles,qualityFor,pixelScale,configureScene,releaseContext} from './gr
 import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
 import {follow,mobileView} from './sight.js';
 import {RaceView,raceViews as views,raceKey,lensFor,onTrack} from './race-view.js';
+import {racePanels} from './race-panel-ui.js';
 import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
@@ -266,7 +267,7 @@ let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
 mount(model);
 const screen=$('screen'),map=$('plan').getContext('2d');
 const aim=new T.Vector3(),target=new T.Vector3();
-const director=new RaceView(),overlay=raceOverlay();
+const director=new RaceView(),overlay=raceOverlay(),panels=racePanels();
 let muted=false;
 let viewMode=views.includes(localStorage.view)?localStorage.view:'pilot';
 const mobile=()=>viewMode==='hood'||viewMode==='chase';
@@ -381,7 +382,7 @@ const triggerView=triggerPanel($);
 const settingsPage=settings({
  resetCurve:triggerView.reset,
  station:edit=>desk.station(edit),graphics:applyQuality,view:()=>viewMode,camera:value=>mode(value),
- redraw:()=>{snap=true;instruments()},
+ redraw:()=>{snap=true},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
 text('buildID','v'+version);
@@ -421,6 +422,7 @@ function mode(next,showModel=false){
  screen.style.cursor=inspect?'grab':'auto';
  if(next!=='all'||inspect)camera.layers.enable(1);else camera.layers.disable(1);
  viewMode=next;localStorage.view=next;snap=true;
+ screen.classList.toggle('fullCircuit',next==='all'&&!inspect);
  $('pilot').setAttribute('aria-pressed',next==='pilot'&&!inspect);
  $('overview').setAttribute('aria-pressed',next==='all'&&!inspect);
  $('mobileView').setAttribute('aria-pressed',mobile()&&!inspect);
@@ -1006,6 +1008,16 @@ function viewName(s){
  return botRace?sprintName(s):nickname(localStorage.pilotName)||'Вы';
 }
 function viewAction(action){
+ if(['showNames','showOrder','showCondition'].includes(action)){
+  if(running){
+   overlay.closeHelp();
+   const input=$(action);
+   input.checked=document.body.classList.contains('clearRoad')||!input.checked;
+   document.body.classList.remove('clearRoad');
+   input.dispatchEvent(new Event('input'));snap=true;
+  }
+  return;
+ }
  if(action==='help'){overlay.toggleHelp();return}
  if(action==='shot'){
   if(!window.raceSnapshot)return;
@@ -1281,9 +1293,19 @@ function render(delta,now){
  }
  room.userData.sightline?.(camera.position,pilot||mobile()||inspect?lensMesh.position:null);
  optics.draw(scene,camera,quality.level,focusDistance.value);
+ panels(now,running&&!inspect&&!desk.active,prefs,{
+  own:game,watch,course,opponents,heat:cup?botRace:null,network:multiplayer.active,
+  name:viewName,car,camera,screen,mode:viewMode
+ });
  target.project(camera);
- $('target').style.left=((1+target.x)*50)+'%';
- $('target').style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
+ const marker=$('target');
+ if(viewMode==='all'&&running){
+  marker.style.left=(screen.offsetLeft+(1+target.x)*screen.clientWidth/2)+'px';
+  marker.style.top=(screen.offsetTop+(1-target.y)*screen.clientHeight/2-6)+'px';
+ }else{
+  marker.style.left=((1+target.x)*50)+'%';
+  marker.style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
+ }
  $('target').hidden=!lensMesh.visible||inspect||mobile()||pilot&&running&&(watch.v>0||watch.out>0);
  if(viewMode==='all'||inspect||running)return;
  const {road}=course;

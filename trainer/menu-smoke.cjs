@@ -92,6 +92,11 @@ async function test(){
  assert.ok(await js("document.body.classList.contains('driving')"));
  await press(2);await until("!visible('cameraHelp')");
  console.log('RB → LB → RB → R3 → X OK');
+ for(const [key,box] of [[14,'liveOrder'],[15,'liveState'],[12,'carTags']]){
+  await press(key);await until("visible('"+box+"')");
+  await press(key);await until("!visible('"+box+"')");
+ }
+ console.log('D-pad ← → ↑ OK');
  await press(9); // Menu
  await until("el('modal').open&&visible('raceHome')");
  await press(8); // View must select, never quit.
