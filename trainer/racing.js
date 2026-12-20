@@ -12,6 +12,8 @@ function advance(car,gas,brake,choke,laps){
 
 // Keep one ordered stream per lane. Resolve a tick only once all its inputs
 // are present, irrespective of how WebRTC split them into messages.
+const leadLimit=8/dt;
+const receiveLimit=2*(leadLimit+60);
 export class HeatQueue{
  constructor(cars,laps){
   this.cars=cars;this.laps=laps;this.contacts=new Contacts();
@@ -23,7 +25,11 @@ export class HeatQueue{
   const stream=this.streams.get(lane);
   if(!stream||!validInput(data))return false;
   if(stream.car.finish!=null)return true;
-  if((stream.sent+data[0])*dt>elapsed+4||stream.sent-this.tick>2400)return false;
+  // A one-way stall can burst two windows together. The sender may
+  // have consumed our entire pending window, then queued its own.
+  // Each window can overrun by at most one 60-tick packet.
+  const end=stream.sent+data[0];
+  if(end*dt>elapsed+4||end-this.tick>receiveLimit)return false;
   stream.received=Math.max(stream.received,elapsed);
   stream.sent+=data[0];stream.packets.push([...data]);return true;
  }
@@ -31,23 +37,43 @@ export class HeatQueue{
  // time out a missing, unfinished lane, starting after the first frame.
  missing(local,elapsed){
   this.firstFrame??=elapsed;
+  this.waiting=null;
   for(const [lane,s] of this.streams){
    if(lane===local||s.car.finish!=null||s.packets.length)continue;
-   if(elapsed-Math.max(this.firstFrame,s.received)>9)return true;
+   const seconds=elapsed-Math.max(this.firstFrame,s.received);
+   if(seconds>1&&seconds>(this.waiting?.seconds??0))this.waiting={lane,seconds};
   }
-  return false;
+  return (this.waiting?.seconds??0)>9;
  }
- submit(local,elapsed,gas,brake,choke,send){
+ // A GPU stall can stop animation callbacks while the data channel is
+ // still open. Only service old ticks here. Leave 250 ms of recent
+ // input for the next frame and never re-use a held trigger in a timer.
+ exchange(local,elapsed,gas,brake,choke,send,late=0,background=false){
+  if(background){
+   if(elapsed-(this.lastFrame??0)<1)return true;
+   gas=0;
+  }else this.lastFrame=elapsed;
+  if(this.missing(local,elapsed)&&this.waiting.seconds>25)return false;
+  this.submit(local,background?elapsed-.25:elapsed,gas,brake,choke,send,late);
+  this.drain();
+  return true;
+ }
+ submit(local,elapsed,gas,brake,choke,send,late=0){
   const s=this.streams.get(local);
   if(s.car.finish!=null)return;
   // Bound catch-up to four seconds. Keep room in every receiver's queue
   // until the slowest pilot catches up. Older samples never repeat gas.
   let due=Math.floor(elapsed/dt)-s.sent;
-  for(let j=0;j<16&&due>0&&s.sent-this.tick<8/dt;j++){
+  for(let j=0;j<16&&due>0&&s.sent-this.tick<leadLimit;j++){
    // During a keyboard ramp take at most four ticks per sample (60 Hz
    // or faster). Stale frames still send zero and consume no trigger travel.
-   const ramp=typeof gas==='function'&&due<=60,n=Math.min(ramp?4:60,due);
-   const data=[n,due>60?0:ramp?gas(n):gas,brake,choke];
+   // Do not apply a newly pressed trigger to time before the local
+   // client received the green signal, even at a packet boundary.
+   const missed=Math.floor(late/dt)-s.sent;
+   const silent=missed>0||due>60;
+   const ramp=!silent&&typeof gas==='function';
+   const n=Math.min(missed>0?missed:Infinity,ramp?4:60,due);
+   const data=[n,silent?0:ramp?gas(n):gas,brake,choke];
    if(!this.enqueue(local,data,elapsed))break;
    if(send(data)===false)break;
    due-=n;

@@ -8862,3 +8862,199 @@ test('Race keys and alternate camera presets leave saved lens, trigger keys and 
   assert.ok(!read(pad,'b7',4).action);
  }
 });
+
+import {RaceStart} from './race-start.js';
+
+test('SC54 waits for the host and all guests to render and uses the quickest clock sample across 2 to 8 lanes',()=>{
+ for(let n=2;n<=8;n++)for(const hostLast of [false,true]){
+  const lanes=[3,4,2,5,1,6,0,7].slice(0,n);
+  const host=new RaceStart(true,3,lanes);
+  const guests=lanes.slice(1).map(lane=>new RaceStart(false,lane,lanes));
+  // Different performance time origins, with no shared system clock.
+  const skew=lane=>10_000_000+lane*123.45;
+  let now=997;
+  let probes=[];
+  if(!hostLast)assert.deepEqual(host.loaded(now),[]);
+  for(const client of guests){
+   const [[recipient,ready]]=client.loaded(now+skew(client.local));
+   assert.equal(recipient,3);
+   assert.equal(host.waiting,hostLast?3:client.local);
+   now+=785;
+   probes=host.receive(client.local,ready,now);
+   if(hostLast||client!==guests.at(-1))assert.deepEqual(probes,[]);
+   assert.deepEqual(host.receive(client.local,ready,now),[]);
+   assert.equal(host.green,0);
+  }
+  if(hostLast)probes=host.loaded(now+=5200);
+  assert.equal(probes.length,n-1);
+  assert.equal(host.synced,1);
+  let deliveries;
+  for(const [lane,probe] of probes.reverse()){
+   const client=guests.find(c=>c.local===lane);
+   let packet=probe;
+   for(const [out,back] of [[5600,10],[7,7],[200,70]]){
+    assert.equal(packet.t,'clock');
+    const [[,echo]]=client.receive(3,packet,(now+=out)+skew(lane));
+    deliveries=host.receive(lane,echo,now+=back);
+    if(deliveries.length)packet=deliveries[0][1];
+   }
+   if(host.synced<n){assert.deepEqual(deliveries,[]);assert.equal(host.green,0)}
+  }
+  assert.equal(deliveries.length,n-1);
+  assert.equal(host.green,now+3000);
+  for(const [lane,packet] of deliveries){
+   assert.equal(packet.seq,2);
+   const client=guests.find(c=>c.local===lane);
+   const latency=lane%2?5600:28;
+   client.receive(3,packet,now+skew(lane)+latency);
+   assert.ok(Math.abs(client.green-skew(lane)-host.green)<.001);
+   assert.ok(Math.abs(client.late-Math.max(0,latency-3000)/1000)<.0001);
+  }
+ }
+});
+
+test('SC54 uses plain start packets for earlier guests and accepts a plain start from an earlier host',()=>{
+ const lanes=[7,3,5];
+ const host=new RaceStart(true,7,lanes),guest=new RaceStart(false,5,lanes);
+ host.loaded(102);
+ host.receive(3,{t:'ready'},120);
+ let batch=host.receive(5,guest.loaded(110)[0][1],150);
+ for(let i=0;i<3;i++){
+  assert.deepEqual(batch,[[5,{t:'clock',seq:i+1}]]);
+  const [[,echo]]=guest.receive(7,batch[0][1],160+i*20);
+  batch=host.receive(5,echo,170+i*20);
+ }
+ assert.deepEqual(batch[0],[3,{t:'start'}]);
+ guest.receive(7,batch[1][1],220);
+ assert.equal(host.green,guest.green);
+ const oldHost=new RaceStart(false,5,lanes);
+ oldHost.loaded(400);
+ oldHost.receive(null,{t:'start'},940);
+ assert.equal(oldHost.green,3940);
+ const onlyOld=new RaceStart(true,7,[7,5]);
+ onlyOld.receive(5,{t:'ready'},350);
+ assert.deepEqual(onlyOld.loaded(860),[[5,{t:'start'}]]);
+ assert.equal(onlyOld.green,3860);
+});
+
+test('SC54 rejects duplicate or invalid clock samples, bounds retries and cannot start twice',()=>{
+ const host=new RaceStart(true,2,[2,7]),guest=new RaceStart(false,7,[2,7]);
+ assert.throws(()=>guest.receive(null,{t:'start'},9));
+ guest.loaded(15);
+ assert.throws(()=>host.receive(1,{t:'ready'},20));
+ assert.throws(()=>host.receive(7,{t:'echo',seq:1},25));
+ host.loaded(10);
+ host.receive(7,{t:'ready',sync:1},30);
+ assert.throws(()=>host.receive(7,{t:'echo',seq:0},31));
+ guest.receive(null,{t:'clock',seq:1},32);
+ assert.throws(()=>guest.receive(null,{t:'clock',seq:1},33));
+ for(const invalid of [{},{delay:3001,seq:2},{seq:1,delay:0},{seq:1,delay:1e9},{seq:1,delay:NaN}]){
+  assert.throws(()=>guest.receive(null,{t:'start',...invalid},100));
+  assert.equal(guest.green,0);
+ }
+ guest.receive(null,{t:'start',seq:1,delay:3001},101);
+ assert.throws(()=>guest.receive(null,{t:'start'},102));
+ for(let i=1;i<=4;i++){
+  assert.equal(host.receive(7,{t:'echo',seq:i},30+4000*i)[0][1].seq,i+1);
+ }
+ assert.throws(()=>host.receive(7,{t:'echo',seq:5},20030),/clock timeout/);
+ assert.equal(host.green,0);
+});
+
+test('SC54 late green catches up in neutral and preserves exact scoring on both clients',()=>{
+ const make=()=>new HeatQueue([new Session(3),new Session(4)],0);
+ const a=make(),b=make(),old=make();
+ const late=2.625;
+ // A start delayed by 5625 ms would put 4.25 seconds of host samples
+ // ahead of a client still counting down from the time of delivery.
+ let oldDrops=0,gasTicks=0;
+ for(let j=1;j<=360;j++){
+  const t=j/60+1e-9;
+  a.submit(3,t,.18,.55,0,packet=>{
+   if(!old.enqueue(3,packet,Math.max(0,t-late-3)))oldDrops++;
+   assert.ok(b.enqueue(3,packet,Math.max(t,late)));
+  });
+  if(t>=late){
+   b.submit(4,t,n=>{gasTicks+=n;return .21},.55,0,packet=>{
+    if(a.sent(4)<late/dt)assert.equal(packet[1],0);
+    assert.ok(a.enqueue(4,packet,t));
+   },late);
+  }
+  a.drain();b.drain();
+  if(j===158)assert.equal(gasTicks,2);
+ }
+ assert.ok(oldDrops>0);
+ assert.equal(gasTicks,(6-late)/dt);
+ assert.equal(a.tick,6/dt);assert.equal(a.tick,b.tick);
+ for(const key of ['s','clock','v','driveTravel','offs','motorTemp','laps']){
+  assert.deepEqual(a.cars.map(c=>c[key]),b.cars.map(c=>c[key]));
+ }
+});
+test('SC54 waiting warning names the slow lane, clears on recovery and ignores a finished pilot',()=>{
+ const q=new HeatQueue([new Session(0),new Session(1),new Session(2)],0);
+ assert.equal(q.missing(1,3),false);
+ assert.equal(q.missing(1,4),false);assert.equal(q.waiting,null);
+ assert.ok(q.enqueue(2,[4,0,.5,0],4.2));
+ assert.equal(q.missing(1,5),false);assert.deepEqual(q.waiting,{lane:0,seconds:2});
+ assert.ok(q.enqueue(0,[4,0,.5,0],5));
+ assert.equal(q.missing(1,5.2),false);assert.equal(q.waiting,null);
+ q.submit(1,4*dt,0,.5,0,()=>{});q.drain();
+ q.cars[2].finish=5;
+ assert.ok(!q.missing(1,14));assert.ok(q.missing(1,14.01));assert.equal(q.waiting.lane,0);
+});
+
+test('SC54 background exchange covers a 14 second render pause without replaying gas or changing the result',()=>{
+ const make=()=>new HeatQueue([new Session(3),new Session(4)],0);
+ const a=make(),b=make();
+ let backups=0;
+ for(let j=0;j<=72;j++){
+  const t=j/4,noFrame=j>4&&j<=60;
+  assert.ok(a.exchange(3,t,.16,.55,0,p=>{
+   if(noFrame){
+    assert.ok(t>=2);assert.equal(p[1],0);
+    backups++;
+   }
+   assert.ok(b.enqueue(3,p,t));
+  },0,noFrame));
+  assert.ok(b.exchange(4,t,.17,.55,0,p=>assert.ok(a.enqueue(4,p,t))));
+  if(noFrame)assert.ok(t-a.sent(3)*dt<1);
+  if(!noFrame)assert.ok(a.exchange(3,t,1,.55,0,()=>assert.fail('timer at frame rate'),0,true));
+  assert.equal(b.waiting,null);
+ }
+ assert.ok(backups>40);
+ a.drain();b.drain();
+ assert.equal(a.tick,18/dt);assert.equal(b.tick,a.tick);
+ for(const key of ['s','clock','v','driveTravel','offs','laps','motorTemp']){
+  assert.deepEqual(a.cars.map(c=>c[key]),b.cars.map(c=>c[key]));
+ }
+});
+test('SC54 can resume after 12 seconds of silence and stops waiting at 25 seconds on a live but silent channel',()=>{
+ const make=()=>new HeatQueue([new Session(3),new Session(4)],0);
+ const a=make(),b=make(),gone=make(),delayed=[];
+ for(let i=0;i<=112;i++){
+  const t=i/4;
+  assert.equal(gone.exchange(3,t,.2,.55,0,()=>{}),t<=25);
+  if(i===48)for(const data of delayed)assert.ok(a.enqueue(4,data,t));
+  assert.ok(a.exchange(3,t,.2,.55,0,d=>assert.ok(b.enqueue(3,d,t))));
+  assert.ok(b.exchange(4,t,.1,.55,0,d=>i<48?delayed.push(d):assert.ok(a.enqueue(4,d,t))));
+  if(i===46)assert.ok(a.waiting.seconds>9&&a.waiting.lane===4);
+ }
+ assert.equal(gone.sent(3),8/dt);
+ assert.equal(gone.tick,0);assert.equal(a.waiting,null);
+ a.drain();b.drain();
+ assert.equal(a.tick,28/dt);
+ assert.equal(a.tick,b.tick);
+ for(const k of ['s','clock','laps','driveTravel','tyres']){
+  assert.deepEqual(a.cars.map(c=>c[k]),b.cars.map(c=>c[k]));
+ }
+});
+
+test('SC54 receiving a burst is bounded by two pending windows and the race clock',()=>{
+ const q=new HeatQueue([new Session(0),new Session(7)],0);
+ assert.equal(q.enqueue(7,[60,0,.55,0],-4),false);
+ for(let j=0;j<16;j++)assert.ok(q.enqueue(7,[60,0,.55,0],0));
+ assert.equal(q.enqueue(7,[1,0,.55,0],0),false);
+ for(let j=16;j<66;j++)assert.ok(q.enqueue(7,[60,0,.55,0],20));
+ assert.equal(q.enqueue(7,[1,0,.55,0],100),false);
+ assert.equal(q.tick,0);assert.equal(q.sent(7),3960);
+});

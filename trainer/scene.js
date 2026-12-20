@@ -442,7 +442,9 @@ function loadRecords(){
  boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
  record=boardRecords[game.index];
 }
+let networkLaps=0;
 function reset(index=game.index,session){
+ networkLaps=0;
  director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
@@ -1386,11 +1388,12 @@ function frame(now){
  const trigger=blocked?0:analogue;
  let gas=Math.max(trigger,staged.sample(target,0));
  if(running){
-  const n=game.laps.length;
+  const n=multiplayer.active?networkLaps:game.laps.length;
   if(multiplayer.active){
    // Transmit the actual sampled trigger so peers don't need our settings.
    const command=staged.level<target?ticks=>gas=Math.max(trigger,staged.sample(target,ticks*dt)):gas;
    acc=multiplayer.step(game,command,stop,step,now);
+   networkLaps=game.laps.length;
    multiplayer.display();
   }else{
    acc+=delta;

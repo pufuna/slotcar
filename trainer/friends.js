@@ -7,6 +7,7 @@ import {forgetLayout} from './track.js';
 import {roomGarage} from './room-garage.js';
 import {formats,limits,readCar,checkedGrid,sameGrid,details} from './grid.js';
 import {HeatQueue} from './racing.js';
+import {RaceStart} from './race-start.js';
 import {dt} from './simulation.js';
 import {online} from './online.js';
 import {connection} from './link.js';
@@ -17,8 +18,9 @@ const show=(id,on=true)=>$(id).hidden=!on;
 const say=msg=>$('roomNotice').textContent=msg;
 const room=$('room');
 export function friends(ui){
- let guestTrack,queue,host=false,links=[],pending,config,heat,local,ready,started=0,ended=false,net=false;
- let desks=new Map(),members=[],serial=0,timeout;
+ let guestTrack,queue,host=false,links=[],pending,config,heat,local,staging,started=0,ended=false,net=false;
+ let desks=new Map(),members=[],serial=0,timeout,backup;
+ let lastBrake=.55,lastChoke=0;
  const names=new Map(),entries=new Map();
  const garage=roomGarage(ui,data=>{
   if(host){entries.set(local,data);broadcast();buttons()}
@@ -80,6 +82,10 @@ export function friends(ui){
    label.title=label.textContent;
    el.append(chip,label,b);
    b.textContent=heat?car.laps.length+' кр.'+(car.finish!=null?'　·　'+car.finish.toFixed(3).replace('.',',')+' с':''):'В комнате';
+   if(heat&&!started){
+    b.textContent=staging.ready.has(car.index)||staging.checking?'Готов':
+     host||car.index===local?'Загрузка трассы':'В комнате';
+   }
    if(!heat&&config.format&&config.format!=='stock'){
     const packed=entries.get(car.index);
     b.textContent=packed?'Готов':'У стола';
@@ -97,12 +103,12 @@ export function friends(ui){
  };
  function close(msg='',notify=false){
   if(heat&&$('podium').open)$('podium').close();
-  clearTimeout(timeout);serial++;$('linkUp').disabled=false;
+  clearTimeout(timeout);clearInterval(backup);serial++;$('linkUp').disabled=false;
   if(cloud)cloud.close(notify);
   else for(const p of links)p.pipe.close(notify&&p.online);
   cloud=null;$('requests').replaceChildren();
   ui.pits.hide();desks.clear();garage.reset();entries.clear();names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
-  if(heat){queue=null;heat=null;ui.exit()}
+  if(heat){queue=null;staging=null;heat=null;ui.exit()}
   if(guestTrack){forgetLayout(guestTrack);guestTrack=null}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
   config=ui.options();local=config.lane;
@@ -110,16 +116,28 @@ export function friends(ui){
   intro();say(msg);buttons();list();
   if(msg){if(!room.open)room.showModal()}else room.close();
  }
+ function label(lane){
+  return names.get(lane)||'Дорожка '+laneNumber(lane,config.course);
+ }
+ function beforeStart(){
+  if(!staging.ready.has(local))return 'Подготовка трассы…';
+  if(!host)return staging.checking?'Сверяем время старта…':'Ждём остальных пилотов…';
+  if(staging.checking)return 'Сверяем время старта · '+staging.synced+' / '+members.length;
+  return 'Готовы '+staging.ready.size+' / '+members.length+' · Ждём пилота «'+label(staging.waiting)+'»';
+ }
  function display(){
   if(!heat)return;
   const order=standings(heat),me=heat.find(s=>s.index===local);
   const position=order.indexOf(me)+1;
   const remain=started?Math.ceil((started-performance.now())/1000):0;
-  $('raceBar').textContent=!started?'Подготовка…':remain>0?'Старт через '+remain:
+  const waiting=queue.waiting;
+  $('raceBar').classList.toggle('lagging',!!waiting);
+  $('raceBar').textContent=!started?beforeStart():remain>0?'Старт через '+remain:
+   waiting?(waiting.seconds>9?'Ждём восстановления · ':'Нет сигнала · ')+label(waiting.lane)+' · '+Math.floor(waiting.seconds)+' с':
    (me.finish!=null?'Финиш':config.laps?Math.min(config.laps,me.laps.length+1)+' / '+config.laps+' кр.':'Тренировка')+'　·　'+position+' из '+order.length+'　·　Esc';
   if(room.open)list();
   if(!ended&&order.every(car=>car.finish!=null)){
-   ended=true;
+   clearInterval(backup);ended=true;
    $('roomTitle').textContent='Финиш';say('Круги и время от старта до финиша.');
    buttons();list();if(!room.open)room.showModal();
   }
@@ -131,16 +149,49 @@ export function friends(ui){
   if(opts.format!=='stock'&&!garage.matches(opts.cars[opts.lanes.indexOf(lane)]))throw Error('entry');
   ui.pits.hide(true);garage.reset();config=opts;local=lane;members=opts.lanes;
   heat=ui.setup(opts,lane,cars);queue=new HeatQueue(heat,opts.laps);
+  const line=staging=new RaceStart(host,local,members);
+  lastBrake=.55;lastChoke=0;
+  clearTimeout(timeout);
+  timeout=setTimeout(()=>{
+   if(staging===line&&!started)close('Подготовка заезда заняла больше 90 секунд. Проверьте связь и повторите старт.',true);
+  },90000);
+  // Wait for both the host and the guests to draw the new scene. A
+  // callback from a room already left must not signal a subsequent heat.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(line===staging)deliver(line.loaded(performance.now()));
+  }));
   for(const el of [...$('requests').children])el.reject();
   $('roomTitle').textContent=opts.laps?'Гонка · '+opts.laps+' кругов':'Общая тренировка';
   $('roomConfig').textContent=formatText(opts);
   say('При открытом меню твой газ сброшен. Заезд продолжается у всех пилотов.');
   buttons();room.close();show('raceBar');display();
  }
- function start(){
-  if(started||!heat)throw Error('start');
-  started=performance.now()+3000;
-  if(host)send({t:'start'});
+ function deliver(outbox){
+  started=staging.green;
+  if(started){
+   clearTimeout(timeout);
+   const active=queue;
+   backup=setInterval(()=>{
+    if(active===queue&&!ended)exchange(performance.now(),0,lastBrake,lastChoke,true);
+   },250);
+  }
+  for(const [lane,packet] of outbox){
+   if(!heat)return;
+   const peer=host?links.find(p=>p.index===lane):links[0];
+   peer.pipe.send(packet);
+  }
+ }
+ function exchange(now,gas,brake,choke,background=false){
+  const elapsed=Math.max(0,(now-started)/1000);
+  const ok=queue.exchange(local,elapsed,gas,brake,choke,data=>{
+   send({t:'input',lane:local,data});return !!heat;
+  },staging.late,background);
+  if(!heat)return 0;
+  if(!ok){
+   close('Нет данных от пилота «'+label(queue.waiting.lane)+'» более 25 секунд. Создайте новый заезд.',true);
+   return 0;
+  }
+  return Math.max(0,elapsed-queue.tick*dt);
  }
  function broadcast(){
   members=[local,...connected().map(p=>p.index)];
@@ -181,8 +232,13 @@ export function friends(ui){
    readCar(config,packet.data);
    entries.set(p.index,packet.data);broadcast();buttons();return;
   }
-  if(host&&t==='ready'&&heat&&!started){
-   ready.add(p);if(ready.size===links.length)start();return;
+  if(heat&&!started&&(host?t==='ready'||t==='echo':t==='clock'||t==='start')){
+   try{deliver(staging.receive(p.index,packet,performance.now()))}
+   catch(err){
+    if(err.message!=='clock timeout')throw err;
+    close('Не удалось согласовать время старта. Проверьте связь и повторите заезд.',true);
+   }
+   return;
   }
   if(!host&&t==='lobby'&&!heat){
    clearTimeout(timeout);
@@ -214,13 +270,8 @@ export function friends(ui){
   }
   if(!host&&t==='heat'&&!heat&&local===packet.lane){
    prepare(packet,local);
-   // Warm the new venue and model shaders before starting the countdown.
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(heat&&links.includes(p))p.pipe.send({t:'ready'});
-   }));
    return;
   }
-  if(!host&&t==='start'&&heat&&!started)return start();
   if(t!=='input'||!started||!heat)throw Error('state');
   const lane=host?p.index:packet.lane;
   if(lane===local)throw Error('lane');
@@ -379,7 +430,7 @@ export function friends(ui){
  $('launch').onclick=()=>{
   if(!host||pending||!connected().length||!complete()||heat)return;
   const opts=grid();
-  ready=new Set();prepare(opts,local);
+  prepare(opts,local);
   for(const p of links)p.pipe.send({...opts,t:'heat',lane:p.index});
  };
  $('roomHome').onclick=$('leave').onclick=()=>close('',true);
@@ -401,16 +452,8 @@ export function friends(ui){
    // Count the race from green, independent of frame rate. A stalled
    // renderer catches up with the trigger released, never on full power.
    // Keep the local view on the same animation timestamp as the camera.
-   const elapsed=Math.max(0,(now-started)/1000);
-   if(queue.missing(local,elapsed)){
-    close('Нет данных от пилота более 9 секунд. Создайте новый заезд.');return 0;
-   }
-   queue.submit(local,elapsed,gas,brake,choke,data=>{
-    send({t:'input',lane:local,data});return !!heat;
-   });
-   if(!heat)return 0;
-   queue.drain();
-   return elapsed-queue.tick*dt;
+   lastBrake=brake;lastChoke=choke;
+   return exchange(now,gas,brake,choke);
   }
  };
 }

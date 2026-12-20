@@ -201,7 +201,9 @@ footer{height:84px}
 #friends svg{width:20px;color:var(--good)}
 #friends:hover,#raceBar:hover{background:var(--tile)}
 .driving #friends,main:has(#garage:not([hidden])) #friends{display:none}
-#raceBar{height:36px;font-variant-numeric:tabular-nums;font-size:14px}
+#raceBar{height:36px;font-variant-numeric:tabular-nums;font-size:14px;max-width:85vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#raceBar.lagging{color:#8e261b;background:#fff0dd;border-color:#de7753}
+body.driving.clearRoad #raceBar.lagging{visibility:visible!important}
 #room{width:min(538px,94vw);font-size:15px}
 #room h2{margin-bottom:8px}
 #room .buttons{margin-top:19px;flex-wrap:wrap}

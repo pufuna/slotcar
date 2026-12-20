@@ -51,7 +51,67 @@ async function test(){
   assert.ok(await client.js("el('standings').children.length===2&&el('standings').innerText.includes('Искра')"));
  }
  console.log('Recovered greeting, two seats OK');
+ // Delay the first clock probe or the final green including all data
+ // behind it. Keep the reliable channel's original delivery order.
+ const delayed=process.argv.includes('--delay-green')?'start':process.argv.includes('--delay-check')?'clock':'';
+ if(delayed)await a.js(`{
+  const original=RTCDataChannel.prototype.send;
+  const backlog=[];
+  window.delivered=false;
+  RTCDataChannel.prototype.send=function(data){
+   if(delivered||!backlog.length&&JSON.parse(data).t!==${JSON.stringify(delayed)})return original.call(this,data);
+   if(!backlog.length)setTimeout(()=>{
+    window.delivered=true;
+    for(const item of backlog)original.call(this,item);
+   },5600);
+   backlog.push(data);
+  };
+ }0`);
+ const freeze=process.argv.includes('--freeze');
+ if(freeze)await b.js(`{
+  const send=RTCDataChannel.prototype.send;
+  const raf=window.requestAnimationFrame.bind(window);
+  window.resumeAt=0;window.quietTicks=0;
+  window.requestAnimationFrame=cb=>raf(function frame(t){
+   if(t<resumeAt)return raf(frame);
+   cb(t);
+  });
+  RTCDataChannel.prototype.send=function(data){
+   const packet=JSON.parse(data);
+   if(packet.t==='ready')return setTimeout(()=>send.call(this,data),6600);
+   if(packet.t==='input'){
+    // Exclude the initial burst from the count. Only measure samples
+    // sent during the pause, well after the first animation callback.
+    if(!resumeAt)window.resumeAt=performance.now()+14000;
+    const remaining=resumeAt-performance.now();
+    if(remaining>0&&remaining<12000&&packet.data[1]===0)window.quietTicks+=packet.data[0];
+   }
+   return send.call(this,data);
+  };
+ }0`);
  await a.js("click('launch')");
+ if(freeze){
+  await a.until("el('raceBar').innerText.includes('Готовы')");
+  await b.until("window.resumeAt&&performance.now()>resumeAt+1200");
+  assert.ok(await b.js('quietTicks>1600'));
+  console.log('Neutral ticks during freeze',await b.js('quietTicks'));
+ }
+ if(delayed){
+  await a.until("window.delivered");
+  await b.until("!el('raceBar').hidden&&el('raceBar').innerText.includes('из')");
+  await a.until("!el('raceBar').classList.contains('lagging')&&!el('room').open");
+  // The previous release could briefly show the grid, then disconnect.
+  await new Promise(r=>setTimeout(r,4000));
+  for(const client of [a,b])assert.ok(await client.js("!el('room').open&&!el('raceBar').hidden&&el('roadSpeed').textContent==='0'"));
+  console.log('Delayed',delayed,'OK');
+ }
+ if(freeze){
+  await b.until("document.hasFocus()&&!el('room').open&&el('roadSpeed').textContent==='0'");
+  await b.js("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ'}));0");
+  await b.until("Number(el('roadSpeed').textContent.replace(',','.'))>0");
+  await b.js("dispatchEvent(new KeyboardEvent('keyup',{code:'KeyZ'}));0");
+  console.log('Guest accelerates after recovery OK');
+ }
  for(const client of [a,b]){
   await client.until("!el('raceBar').hidden&&el('raceBar').innerText.includes('из')");
   const own=await client.js("el('badge').textContent");
