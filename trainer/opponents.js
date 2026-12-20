@@ -9,6 +9,7 @@ import {braceLabel} from './production-kit.js';
 import {barLabel} from './torsion.js';
 import {gearChoices,gearLabel} from './gearing.js';
 import {rims} from './wheel-kit.js';
+import {salon12} from './frame-family.js';
 import {armatureLabel,arm12Label,frameList,frameDrive,bldc,usesFalcon} from './equipment.js';
 import {choices,tunedProfile} from './setup.js';
 import {Session,dt} from './simulation.js';
@@ -67,7 +68,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  if(mode==='stock')return tunedProfile(id,'black');
  const same=mode==='motor',d=drives[id];
  const frames=frameList(id).filter(([frame])=>!same||
-  usesFalcon(id,frame)===usesFalcon(id,setup.frame)&&(!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive));
+  salon12(id,frame)===salon12(id,setup.frame)&&usesFalcon(id,frame)===usesFalcon(id,setup.frame)&&(!frameDrive(id,frame)||frameDrive(id,frame)===setup.drive));
  const frame=frames[index%frames.length][0];
  const drive=frameDrive(id,frame)??((id==='g7'||!russian)&&index%4===3?'bldc':'dc');
  const spec={frame,drive,rim:rims[id][index%rims[id].length].code,
@@ -109,12 +110,16 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  }else{
   spec.airGap=[.15,.2,.25][index%3];spec.segments=[8,6,10,16][index%4];
   spec.motor=['stock','rpm','torque'][index%3];
-  if(id==='prod24'){
+  if(salon12(id,frame)){
+   const n=Math.floor(index/frames.length);
+   spec.can=['o','u','ul'][n%3];
+   spec.arm12=['box','hand','ps'][n%3];
+  }else if(id==='prod24'){
    spec.can=['o','ul','u','ps16'][index%4];
    spec.arm12=['box','ps','hand'][index%3];
   }
   if(id==='junior24')spec.can=Math.floor(index/frames.length)%2?'d16':'ps16';
-  spec.timing=id==='prod24'?[38,42,45][index%3]:[24,26][index%2];
+  spec.timing=id==='prod24'||salon12(id,frame)?[38,42,45][index%3]:[24,26][index%2];
   if(index%2){
    spec.arm='ps';
    spec.rotor=id==='es24'?'s300':id==='es32'?'h300':'h240';
@@ -135,7 +140,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    spec.arm=['m3','ps','hk'][index%3];spec.endbell=index%2?'ps4011':'m3e';
    spec.shunts=index%3?'braid':'stock';
   }
-  if(id!=='junior24'&&!productionFrameClass(id)&&!usesFalcon(id,frame)){
+  if(id!=='junior24'&&!productionFrameClass(id)&&!usesFalcon(id,frame)&&!salon12(id,frame)){
    // Every third entrant has an open Formula motor. Vary the rotor
    // within that frame rather than selecting it by the frame index.
    const build=Math.floor(index/frames.length);
@@ -175,7 +180,7 @@ export function fieldEntries(player,count,level,mode,russian,course,lane){
 export function equipmentLine(car,compact=false){
  const {setup:s,kit:k}=car;
  if(compact){
-  const frame=({one:'СТ · 2 детали',split:'СТ · 3 детали',kolhoza:'KOLHOZA',c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c26t:'JK C26T',c95:'JK C95',champion:'Turbo Flex',flexi2:'Parma 595',parma:'Parma 575',genesis:'Genesis',
+  const frame=({one:'СТ · 2 детали',split:'СТ · 3 детали',kolhoza:'KOLHOZA',c1:'JK C1',c5:'JK C5',c25:'JK C25',c26:'JK C26',c26t:'JK C26T',c95:'JK C95',champion:'Turbo Flex',flexi2:'Parma 595',parma:'Parma 575',genesis:'Genesis',salon:'Salon-12',
    mack:'Mack',h16:'Horky 16',horky:car.id==='es24'?'Horky 20':'Horky',dubick:'Dubick'})[s.frame]??k.frame;
   const motor=usesFalcon(car.id,s.frame)?'ZHB':k.brushless?(s.unit==='ru9'?'9T':k.kv+' Kv'):k.can?(k.can.group===16?(k.can.code==='d16'?'16D':'S16D'):s.arm12==='ps'?'PS-3006':s.arm12==='hand'?'H12 '+s.timing+'°':'X-12 '+s.can.toUpperCase()):armatureLabel(k.armature)??(k.hawk?.replacement?'PS-4016':'M3A');
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;

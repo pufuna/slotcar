@@ -1,7 +1,7 @@
 import {zhbArms,zhbArm,zhbAngles} from './zhb.js';
 import {omoDelta} from './wing-plate.js';
 import {laminates,group16,sixteen,plateDelta} from './fr4.js';
-import {hawkClass,productionFrameClass,brushlessInClubOnly,aeolosConversion} from './frame-family.js';
+import {hawkClass,productionFrameClass,brushlessInClubOnly,aeolosConversion,salon12} from './frame-family.js';
 import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
@@ -15,7 +15,7 @@ import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
 const frames={
  g7:[['wide','Koford · Wide Rail Xtra',0,1],['narrow','Koford · M736F',-1.6,.988],['m531r','Koford · M531R',omoDelta.grams,1]],
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99],['h16','Horky 2016',1,1.005]],
- es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
+ es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01],['salon','Mack Salon-12',2,1]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02],['mack','Mack F1/32 · Falcon',5,1.012]],
  prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006],['champion','Champion Turbo Flex · 420',3,1.014],
   ['c26t','JK Aeolos · C26T',thickPanMass,1],['flexi2','Parma Flexi‑2 · 595',3+flexiDelta.grams,1.014]],
@@ -137,6 +137,7 @@ const arms12=[
  ['hand','Koford M468-H12',[45,48]],
  ['ps','ProSlot PS-3006',[30]]
 ];
+const x12Cans=cans.filter(([code])=>code!=='ps16');
 const select12=code=>arms12.find(r=>r[0]===code)??arms12[0];
 export function productionMotor(can,s={}){
  const [code,name,mass,cooling]=cans.find(x=>x[0]===can)??cans[0];
@@ -186,20 +187,21 @@ export function hardwareChoices(id,values={}){
   const code=out.board[1].includes(values.board)?values.board:'club';
   Object.assign(out,controllerOptions(code,poles,kv));
  }else{
-  if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>{
+  const salon=salon12(id,values?.frame);
+  if(!salon&&blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>{
    const [diameter,length]=[d,l].map(n=>(n*25.4).toFixed(2).replace('.',','));
    const caption=key==='g485'?'M735 · 28 · '+diameter+'×'+length:name+' · '+diameter+' × '+length;
    return [key,zhbArm(id,key)?'ZHB 12M · '+name:caption+' мм'];
   }));
-  const arm=rotorSpec(id,values?.rotor);
+  const arm=!salon&&rotorSpec(id,values?.rotor);
   if(arm){
    out.motor=arm.zhb?['Обмотка якоря',['stock'],[arm.zhb.turns+' вит. · '+(arm.zhb.slotted?'≈ ':'')+'AWG '+arm.zhb.gauge]]:windingOptions(id,arm.name);
    const shafts=arm.zhb?[1.5]:arm.name==='M255F-E'||id==='g7'&&values.rotor==='g485'?[1.5,2]:[1.5,1.25,2];
    out.shaft=['Вал якоря',shafts,shafts.map(n=>String(n).replace('.',',')+' мм')];
   }
-  if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
+  if(arm)out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
-  if(id==='g7'||id.startsWith('es')){
+  if(arm&&(id==='g7'||id.startsWith('es'))){
    const counts=arm.zhb?[12]:id==='g7'?(values.rotor==='g485'?[28]:[20,24]):
     values.rotor==='s456'?[2,4]:[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n===28?'28 · M735':n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
@@ -208,14 +210,14 @@ export function hardwareChoices(id,values={}){
    if(counts.length)out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(formulaField(arm,n)?.code??'Цельная пара'))];
   }
   if(id==='junior24')out.can=select('Мотор группы 16',sixteen);
-  if(id==='prod24'){
-   out.can=select('Мотор',cans);
-   if(values?.can!=='ps16')out.arm12=select('Якорь X-12',arms12);
+  if(id==='prod24'||salon){
+   out.can=select('Мотор',salon?x12Cans:cans);
+   if(salon||values?.can!=='ps16')out.arm12=select('Якорь X-12',arms12);
   }
   const leads=out.arm12?select12(values?.arm12)[2]:id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
    id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
   if(leads&&(id!=='prod24'||values?.can!=='ps16')){
-   const steps=arm?.zhb?zhbAngles(arm.zhb):id.startsWith('es')||arm?.name==='M255F-E'?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
+   const steps=out.arm12?leads:arm?.zhb?zhbAngles(arm.zhb):id.startsWith('es')||arm?.name==='M255F-E'?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
    out.timing=['Опережение коллектора',steps,steps.map(v=>(out.arm12&&values?.arm12==='ps'?'≈ ':'')+v+'°')];
   }
   if(hawkClass(id)){
@@ -236,8 +238,12 @@ export function equipment(id,s,base){
  const board=brushless?escBoard(id,s):null;
  const {name,kv,poles}=bell??{};
  const segments=s.segments??2;
- const lead=s.timing==null?0:s.timing-angles[id][0];
- const can=brushless?null:id==='junior24'?group16(s.can):id==='prod24'?productionMotor(s.can,s):null;
+ const salon=salon12(id,s.frame);
+ const lead=s.timing==null?0:s.timing-angles[salon?'prod24':id][0];
+ const can=brushless?null:id==='junior24'?group16(s.can):id==='prod24'||salon?productionMotor(s.can,s):null;
+ // Extra iron, ferrites and endbell over the ES-32 reference motor.
+ // Approximate until a pair of complete motors can be weighed together.
+ if(salon)can.grams+=8;
  const hawk=hawkClass(id)&&!brushless?hawkSpec(s):null;
  const bar=s.torsion?cheetahBar(s.torsion):null;
  const jBars=jPair(s),brace=standBrace(id,s.frame,s.brace);
@@ -245,7 +251,7 @@ export function equipment(id,s,base){
  // Relative flux. The same field couples torque and back EMF. A
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
- const armature=brushless||fixed?null:rotorSpec(id,s.rotor);
+ const armature=brushless||fixed||can?null:rotorSpec(id,s.rotor);
  const field=!armature||!s.segments?null:
   id==='f132'?formulaField(armature,segments):euroField(armature,segments);
  const coil=armatureWinding(id,armature,s);

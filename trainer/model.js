@@ -1,3 +1,4 @@
+import {salon12} from './frame-family.js';
 import {wingBody,paintWing} from './wing-shell.js';
 import {localWing,tailHeight} from './aero.js';
 import {trimmedX} from './mould-profile.js';
@@ -57,6 +58,23 @@ function trimRear(geo,id,wing){
  }
  geo.computeVertexNormals();
 }
+// The deeper X-12 needs a raised rear deck over the two channels.
+ // Work after the mould offsets. Keep the cockpit, rear opening, wheel
+ // arches and four pin lands at the positions of the original shell.
+function salonDeck(geo){
+ const pos=geo.attributes.position,step=T.MathUtils.smoothstep;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=Math.abs(pos.getZ(i)),y=pos.getY(i);
+  const blend=step(x,-54,-43)*(1-step(x,-12,-4))*(1-step(z,23,36));
+  if(!blend)continue;
+  const deck=18.94-.0017*z*z+.3*Math.exp(-((x+28)**2)/132);
+  // Smooth maximum avoids a hard crease along the untouched shoulders.
+  const lift=.5*(deck-y+Math.hypot(deck-y,.56));
+  pos.setY(i,y+blend*lift);
+ }
+ geo.computeVertexNormals();
+}
+
 export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,entry=lane?.entry){
  const formula=id==='f132',small=id.endsWith('32');
  const original=liveryFor(id,choice);
@@ -117,6 +135,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
  for(const [material,list] of batches){
   const geo=mergeGeometries(list);
   if(id!=='g7')mould(geo,id,scheme.shape);
+  if(salon12(id,setup?.frame)&&material.name==='es32-lexan')salonDeck(geo);
   if(!formula&&id!=='g7')trimRear(geo,id,setup?.wing);
   // Trim the ES-24 overhangs to the 165 mm gauge (§4.7.2). Preserve
   // wheel arches, motor cutout, guide location and lamp registration.

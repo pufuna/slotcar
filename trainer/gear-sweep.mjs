@@ -33,15 +33,19 @@ for(const id of ['prod24','prod32','es24','es32'])for(const [frame] of frameList
     const distance=p=>gearDimensions(id,p.setup).center;
     options.sort((a,b)=>distance(a)-distance(b));
     let wheel=Infinity,axle=Infinity,gap=Infinity;
-    const sampled=new Set([options[0],options.at(-1)]);
+    const sampled=new Set(frame==='salon'?options:[options[0],options.at(-1)]);
     for(const p of sampled){
      const car=buildModel(id,undefined,false,null,false,p.setup);
      const get=n=>car.getObjectByName(n);
      const gear=get('driven-gear'),pinion=get('drive-pinion');
      const state=new TyreSet(id,p.setup);
      const inner=p.wheels.edge-p.wheels.rim.width;
-     const center=gear.getWorldPosition(new Vector3()).distanceTo(pinion.getWorldPosition(new Vector3()));
-     assert.ok(Math.abs(center*1000-distance(p))<.0001);
+     // Pitch distance is measured in the plane normal to the axle.
+     // Check axial engagement independently, including the narrow Salon.
+     const delta=pinion.getWorldPosition(new Vector3()).sub(gear.getWorldPosition(new Vector3())).multiplyScalar(1000);
+     assert.ok(Math.abs(Math.hypot(delta.x,delta.y)-distance(p))<.0001);
+     assert.ok(Math.abs(delta.z-(frame==='salon'?.30:0))<.0001);
+     assert.ok(Math.abs(delta.z)<gearDimensions(id,p.setup).width/2);
      let lowest=Infinity;
      for(let i=0;i<8;i++){
       car.setWheelTravel(Math.PI*state.diameter*.001*i/8/p.setup.spur);
@@ -54,11 +58,27 @@ for(const id of ['prod24','prod32','es24','es32'])for(const [frame] of frameList
      }
      assert.ok(Math.abs(lowest-state.gearGap)<.05,id+' '+p.setupKey+' '+lowest+' '+state.gearGap);
      gap=Math.min(gap,lowest);
-     const rear=gear.getWorldPosition(new Vector3()).x*1000;
+     const rear=gear.getWorldPosition(new Vector3()).multiplyScalar(1000);
      for(const m of get('motor-assembly').children){
       if(!['can-cheek','field-strap','armature'].includes(m.name))continue;
-      const edge=new Box3().setFromObject(m,true).min.x*1000;
-      axle=Math.min(axle,edge-rear-p.wheels.axle/2);
+      // A box spans the empty corners of the curved cutout in a
+      // Euro strap. Measure the actual clearance to the cylindrical
+      // axle there. Keep the conservative box bound elsewhere.
+      const edge=new Box3().setFromObject(m,true).min.x*1000-rear.x;
+      let dist=edge;
+      if(m.name==='field-strap'){
+       assert.ok(edge>0);
+       dist=Infinity;
+       const pos=m.geometry.attributes.position,idx=m.geometry.index;
+       const point=(v,i)=>v.fromBufferAttribute(pos,idx?idx.getX(i):i).applyMatrix4(m.matrixWorld).multiplyScalar(1000).sub(rear);
+       const a=new Vector3(),v=new Vector3();
+       for(let i=0;i<(idx?.count??pos.count);i++){
+        point(a,i);point(v,i%3===2?i-2:i+1).sub(a);
+        const t=Math.max(0,Math.min(1,-(a.x*v.x+a.y*v.y)/(v.x*v.x+v.y*v.y||1)));
+        dist=Math.min(dist,Math.hypot(a.x+t*v.x,a.y+t*v.y));
+       }
+      }
+      axle=Math.min(axle,dist-p.wheels.axle/2);
      }
     }
     assert.ok(wheel>.05&&axle>.05&&gap>0,[id,frame,drive,module,cut,wheel,axle,gap].join(' '));

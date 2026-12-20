@@ -66,7 +66,7 @@ export function fitBearings({k,shaft,armature,half,mm,steel,brass,ink,metal,slee
 export function axialDisplay(car,profile,mode){
  const kit=profile.kit.axial,shaft=car.getObjectByName('motor-assembly');
  const stand=motorDisplay(car,profile);
- const g=stand.group,mm=car.scale.y<.01?car.scale.y*1000:car.scale.y;
+ const g=stand.group,mm=shaft.userData.mm??(car.scale.y<.01?car.scale.y*1000:car.scale.y);
  g.position.set(0,0,0);g.scale.setScalar(mm);
  g.getObjectByName('hawk-endbell')?.removeFromParent();
  const arm=g.getObjectByName('armature'),pin=g.getObjectByName('drive-pinion');

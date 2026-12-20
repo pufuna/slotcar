@@ -1,5 +1,5 @@
 import {zhbArm} from './zhb.js';
-import {hawkClass} from './frame-family.js';
+import {hawkClass,salon12} from './frame-family.js';
 // Changes at the brush end, relative to a fresh stock assembly.
 // Only Cahoza 255 vs 254 has a published force ratio. Never infer
 // tension from the colour of the spring, or from the number of coils.
@@ -16,7 +16,7 @@ const wires={stock:'Без шунтов',braid:'Медная плетёнка',s
 function parts(id,s){
  if(s.drive==='bldc'||id==='f132'&&s.frame==='mack')return null;
  if(hawkClass(id))return [['jk','fx'],['std','slot']];
- if(id==='prod24'||id==='junior24')return id==='junior24'||s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
+ if(id==='prod24'||id==='junior24'||salon12(id,s.frame))return id==='junior24'||id==='prod24'&&s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
   [['c254','c255'],['c351','k476']];
  if(zhbArm(id,s.rotor))return [['c161','c160','cam','d600'],['mixed','std','slot']];
  const coils=id==='es24'||id==='g7'?['c161','c160','cam','d600']:['d600','cam','c161','c160'];
@@ -27,7 +27,7 @@ export function brushOptions(id,s){
  const set=parts(id,s);
  if(!set)return {};
  const [coils,grades]=set;
- const leads=zhbArm(id,s.rotor)?['braid','stock','silver']:Object.keys(wires);
+ const leads=!salon12(id,s.frame)&&zhbArm(id,s.rotor)?['braid','stock','silver']:Object.keys(wires);
  return {
   spring:['Пара пружин',coils,coils.map(k=>springs[k][0]+' · '+springs[k][1]+' вит.')],
   carbon:['Щётки двигателя',grades,grades.map(k=>brushes[k])],

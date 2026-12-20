@@ -8,3 +8,5 @@ export const aeolosConversion=(id,frame)=>id==='prod24'&&(frame==='c26'||frame==
 export const productionFrameClass=id=>id==='prod24'||hawkClass(id);
 // Includes the laminate frame only for shared can, shaft and spur fittings.
 export const canDriveClass=id=>productionFrameClass(id)||id==='junior24';
+// The 1/32 Salon uses a full-size X-12 C-can in a Euro chassis.
+export const salon12=(id,frame)=>id==='es32'&&frame==='salon';

@@ -348,7 +348,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const arm=kit.can?.arm;
   const {armature,coil,field}=kit;
   $('rotorAngles').hidden=active!==0||!(arm||armature)||brush||axial;
-  if(!armature&&(!arm||partView==='rotorHousing')&&partView.startsWith('rotor'))partView='ride';
+  if(!armature&&(!arm||!['rotorSide','rotorEnd'].includes(partView))&&partView.startsWith('rotor'))partView='ride';
   if(active===0&&(arm||armature)){
    for(const b of rotorViews){
     b.hidden=!armature&&['rotorField','rotorSplit','rotorHousing'].includes(b.dataset.focus);
@@ -477,6 +477,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    'Стеклотекстолит '+fmt(kit.laminate.gauge,1)+' мм · '+(kit.laminate.foil?'фольга, цельные боковины с передней перемычкой':'раздельные боковины с двумя накладными перемычками')+'. Грузы на ленте сверху.':
    id==='g7'?'Алюминий '+fmt(wingFrame(s.frame).thickness,2)+' мм. От оси до флага '+fmt(wingFrame(s.frame).lead,2)+' мм. '+
     (s.frame==='m531r'?'M531R · Стальные стойки и ступенчатая распорка. Масса и развесовка расчётные.':'Грузы на боковых лонжеронах.'):
+   s.frame==='salon'?'Mack Salon-12 · Рама 1/32 под коллекторный X-12. Вал 2 мм, разрезные боковины и поперечная перемычка. Размеры по фото, масса расчётная.':
    s.frame==='flexi2'?'Parma № 595 · Две продольные лапки удерживают поперечную перемычку. Размеры по фото, масса расчётная.':
    pairBars?
    'C26J · Относительная жёсткость спереди '+fmt(pairBars.front.stiffness,2)+'×, сзади '+fmt(pairBars.rear.stiffness,2)+'×. '+

@@ -85,8 +85,8 @@ export function motorLabel({kit,setup:s}){
 // Share the actual axle, rotor, copper, steel and pinion materials with
 // the race model. Build just one inspection-only mesh for detailed turns.
 export function motorDisplay(car,profile,field=false,stand=false){
- const mm=stand||car.scale.y>.01?car.scale.y:car.scale.y*1000;
  const shaft=car.getObjectByName('motor-assembly'),kit=profile.kit;
+ const mm=shaft.userData.mm??(stand||car.scale.y>.01?car.scale.y:car.scale.y*1000);
  const group=new T.Group();
  const stator=['stator','stator-hex','stator-windings','stator-hub','motor-bearing','bearing-shield','stator-screw','shaft-spacer'];
  for(const obj of shaft.children){
@@ -188,7 +188,7 @@ export function motorDisplay(car,profile,field=false,stand=false){
   }
   group.rotation.x=-.26;
  }else if(!['rotorField','rotorSplit'].includes(stand))group.rotation.y=Math.PI/2;
- group.scale.setScalar(car.scale.y);
+ group.scale.setScalar(car.scale.y*shaft.parent.scale.y);
  const bounds=new T.Box3().setFromObject(group,true);
  group.position.x=-(bounds.max.x+bounds.min.x)/2;
  return {group,car,length:bounds.max.x-bounds.min.x,floor:bounds.min.y,dispose(){for(const g of created)g.dispose()}};

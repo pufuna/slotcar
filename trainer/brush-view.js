@@ -153,6 +153,6 @@ export function brushDisplay(car,uncovered=false){
  const axle=assembly.getObjectByName('motor-spindle').geometry;
  axle.computeBoundingBox();
  add('shaft',rod(axle.boundingBox.max.x,6.14),steel);
- group.rotation.x=Math.PI/2;group.scale.setScalar(car.scale.y);
- return {group,floor:-4.65*car.scale.y,dispose(){for(const g of owned)g.dispose();support.dispose()}};
+ group.rotation.x=Math.PI/2;group.scale.setScalar(car.scale.y*assembly.parent.scale.y);
+ return {group,floor:-4.65*group.scale.y,dispose(){for(const g of owned)g.dispose();support.dispose()}};
 }

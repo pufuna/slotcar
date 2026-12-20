@@ -33,6 +33,31 @@ export function euroCuts(id,design){
  plate(both([[42,3.7],[47,3.7],[54,2],[60,1.94],[60,.85]]),
   [slot(45,0,57,0,1.04)],'steel',2.08,.61);
  if(!mack)pair([[55,1.7],[61.3,1.7],[61.3,3.4],[56.5,6.6],[58,3.6]],[],'steel',2.12,.59);
+ if(small&&design==='salon'){
+  // Mack Salon-12. Register both views at the guide and the axle.
+  // Leave the outside of each floating pan intact around the pin tube.
+  plate(both([[-12.4,8.52],[12,8.8],[45,7.7],[51,0.86]]),
+   [rect(-11.45,-1.26,1.9,1.26),rect(35,-.65,38,.65)]);
+  pair([[44.8,8.5],[49.1,3.8],[50.8,3.4],[48.7,14],[48.7,35.9],[50,37.25],
+   [56.8,37.25],[59.7,33.2],[60.8,33.9],[57.5,39.6],[44.8,39.6]]);
+  pair([[-39,18.3],[-13.3,17.1],[21,16.4],[28.6,17.9],[30,20.2],[38.3,25.9],
+   [44,25.9],[44,39.6],[-37.5,39.6]],[
+    [[5,32.4],[29.5,29.4],[35,34.3],[34.6,34.73],[29.35,30.18],[5,33.05]],
+    slot(-31.5,35.2,3,31.8,.47),slot(-29.5,34,2,30.91,.45),
+    rect(-24.6,38.04,18.2,38.59),rect(39.35,27.7,43.7,28.22)
+   ]);
+  pair([[-16.3,13.4],[-14.2,10.05],[43.9,8.53],[43.9,15.2],[36,15.2],
+    [35.3,16.9],[25,15.38],[-16.3,16.44]],
+   [slot(-13,11.4,42,10.5,.51),slot(-13,13.13,42,12.23,.42)]);
+  pair([[29.6,18.54],[35.8,19.65],[36.55,17.76],[44,17.76],[44,25.28],[38.5,25.28]],
+    [rect(38.85,20.05,42.6,21.07)]);
+  // Motor-side skew, bridge and narrow feet run around the C-can.
+  plate([[-22.4,15.9],[-17.3,15.9],[-16.8,9.5],[-11.8,8.4],[-11.8,-8.4],
+   [-13.4,-9.6],[-13.4,-16.2],[-16.9,-16.2],[-18.15,-7],[-21.45,8.7]]);
+  pair([[-53.8,13.83],[-39,13.83],[-35,15.52],[-15.3,15.1],[-15.3,16.65],
+   [-35.2,17.12],[-39.5,15.92],[-53.8,15.92]],[],'steel',.97,.78);
+  return plans;
+ }
  if(small){
   if(mack){
    // Mack Genesis. Solid tapered centre, paired tapered cuts, square
@@ -126,7 +151,14 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
   add(steel,new T.CylinderGeometry(r,r+.21,h,14),x,1.72+h/2,z);
   box(spring,x,1.76+h,z,2.65,.32,.6);
  };
- if(small&&!mack){
+ const salon=small&&design==='salon';
+ if(salon){
+  box(spring,-6,1.89,0,20,.62,.81);
+  for(const x of [-11.9,-.85])add(steel,rod(.54,7.6),x,2.38,0);
+  box(steel,-16,2.21,0,1.62,.65,36);
+  box(spring,-18.48,2.04,0,1.06,.64,28);
+  add(brass,rod(.87,7.17),31,2.55,0);
+ }else if(small&&!mack){
   box(spring,-13.7,1.61,0,dubick?20:14,.7,.75);
   for(const x of [-21,dubick?.2:-6.9]){
    add(steel,rod(.54,5.6),x,2.14,0);
@@ -147,7 +179,7 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
  for(const s of [-1,1]){
   const outer=small?(mack?37:36):38.5;
   const inner=small?(mack?16:12):design==='h16'?18:20.8;
-  const catches=mack?[[39,18,37],[-32,15.7,22]]:
+  const catches=salon?[[40.42,19.6,29.4],[-18.44,15.4,37.7]]:mack?[[39,18,37],[-32,15.7,22]]:
    small?[[dubick?44:42,inner,18],[-23,8.4,outer]]:[[49,14,outer],[-23,inner,outer]];
   for(const [x,a,b] of catches){
    add(steel,rod(.68,b-a+2),x,2.47,s*(a+b)/2);
@@ -157,7 +189,13 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
     box(spring,x,3.15,s*z,1.04,.42,3.28);
    }
   }
-  if(mack){
+  if(salon){
+   box(spring,13,2.02,s*11.87,55,.52,.62);
+   for(const x of [-10.65,34.7])box(steel,x,2.38,s*10.83,1.2,.51,7.92);
+   for(const z of [8.6,22.7])pin(-16,s*z,.53,.9);
+   box(steel,40.5,2.17,s*22.2,6.6,.65,1.3);
+   box(steel,40.5,2.17,s*36,9.7,.76,1.3);
+  }else if(mack){
    // Leave a slot for the front tube across the outer spring.
    box(spring,-4,2.06,s*38,43,.64,.78);
    box(spring,27.5,2.06,s*38,16,.64,.78);
@@ -195,8 +233,8 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
  }
  // The lower rear tie runs across the foot of each eye. Mack has a
  // straight back edge, Dubick 1/32 adds a raised transverse stay.
- const rearTie=mack?-.95:-3.5;
- box(steel,rear.x+rearTie,1.37,0,mack?1.05:1.3,.79,30.35);
+ const rearTie=mack||salon?-.95:-3.5;
+ box(steel,rear.x+rearTie,1.37,0,mack||salon?1.05:1.3,.79,30.35);
  if(dubick&&small)add(steel,rod(.49,29.8),rear.x-3.02,rear.y-.12,0);
  if(!small&&!dubick){
   box(steel,rear.x-2.33,1.43,0,2.43,.75,1.28);
@@ -206,7 +244,7 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
 // Photo outlines use the rear axle as origin. Shape coordinates are
 // physical millimetres, independent of the plan scale used in euroCuts.
 export function euroPost(id,design,y){
- const small=id==='es32',d=design==='dubick',m=design==='genesis';
+ const small=id==='es32',d=design==='dubick',m=design==='genesis'||design==='salon';
  const base=d?small?6.15:4.6:m?5.65:design==='h16'?4.5:5.1;
  const floor=-(y-1.22)*(small?.89:1);
  const radius=m?3.27:d?3.16:3.07;

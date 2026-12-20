@@ -1,6 +1,6 @@
 import {drives} from './drive.js';
 import {gearDimensions} from './gearing.js';
-import {hawkClass} from './frame-family.js';
+import {hawkClass,salon12} from './frame-family.js';
 import {pairInertia} from './wheel-kit.js';
 
 // Club reference masses (g), independent of class regulations.
@@ -13,6 +13,7 @@ export const reflected={brushed:.18,brushless:.12};
 export const pinionDirection=id=>id==='f132'?-1:1;
 export function shaftAngle(id,setup,pair=gearDimensions(id,setup)){
  if(id==='f132')return Math.PI/2;
+ if(salon12(id,setup?.frame))return .50;
  const can=(id==='prod24'||id==='junior24')&&setup?.drive!=='bldc';
  const centre=pair.center/(1000*drives[id].scale);
  const stock=can?.50:id==='es24'?Math.max(.16,.16+.105*(7.58-centre)):id==='es32'?.32:.33;

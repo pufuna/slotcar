@@ -748,7 +748,7 @@ test('ES stamps tessellate the complete sheet minus through holes and leave room
  }
 });
 
-test('All six ES underside views have the correct slots, guide axis and motor window',()=>{
+test('All seven ES underside views have the correct slots, guide axis and motor window',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
@@ -2365,7 +2365,7 @@ test('Garage equipment changes the physical curve and electrical sound without c
  assert.equal(tunedProfile('prod24',null,{frame:'c95'}).kit.issues.length,0);
  assert.equal(tunedProfile('prod24',null,{drive:'bldc',unit:'d6',clearance:.7}).kit.issues.length,2);
 });
-test('All frame variants have finite geometry, segmented brushed fields or a fixed ESC and rotating bell',()=>{
+test('All frame variants have finite geometry with their correct magnet or ESC assembly',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
@@ -2398,7 +2398,9 @@ test('All frame variants have finite geometry, segmented brushed fields or a fix
      assert.equal(get('stator').parent.rotation.z,0);
     }else{
      assert.ok(!get('esc')&&get('segments'));
-     if(id.startsWith('es'))assert.equal(get('field-segments').userData.count,12);
+     if(frame==='salon'){
+      assert.ok(get('ferrite')&&get('can-window')&&!get('field-segments'));
+     }else if(id.startsWith('es'))assert.equal(get('field-segments').userData.count,12);
     }
    }
   }
@@ -5063,7 +5065,7 @@ test('Drawer previews preserve each compatible setup without touching the model 
  }
  assert.deepEqual(frameList('junior24').map(f=>f[0]),['one','split','kolhoza']);
  assert.deepEqual(frameList('g7').map(f=>f[0]),['wide','narrow','m531r']);
- assert.equal(total,27);
+ assert.equal(total,28);
 });
 test('Opening bench drawers preserves pointer bounds and moving individual parts resets cleanly',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -7351,7 +7353,9 @@ test('3D contact on the driven gear and pinion moves in the same direction on ev
    // motor sign or a fixed orientation of the car on the track.
    const radial=(a,b)=>{
     const v=a.worldToLocal(b.getWorldPosition(new Vector3()));
-    v.z=v.y=0;return v.normalize();
+    // Compare the travel of points at the same physical radius. A
+    // full-size X-12 on ES-32 has a different grid from its rear gear.
+    v.z=v.y=0;return v.normalize().multiplyScalar(.001/Math.abs(a.getWorldScale(new Vector3()).x));
    };
    const g=radial(gear,pinion),t=radial(pinion,gear);
    const y=(m,v)=>m.localToWorld(v.clone()).y;
@@ -7879,7 +7883,7 @@ test('Technical control preserves both marks in the Russian cup through all rota
  assert.equal(win.lane,series.pilots[0].history.at(-1).lane);
 });
 
-test('Technical control on all 27 chassis coexists with changing lane ink and releases its two maps',()=>{
+test('Technical control on all 28 chassis coexists with changing lane ink and releases its two maps',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  let total=0;
@@ -7911,7 +7915,7 @@ test('Technical control on all 27 chassis coexists with changing lane ink and re
    assert.equal(disposed,2);
    total++;
   }
-  assert.equal(total,27);
+  assert.equal(total,28);
  }finally{delete globalThis.document}
 });
 
@@ -8768,7 +8772,7 @@ test('GRW rings, shields and retainer fit the stationary seat and the two bench 
  }
 });
 
-test('M639 stays concentric and 55 mm long across the six ES chassis and all 27 frame and rim combinations',()=>{
+test('M639 stays concentric and 55 mm long across the seven ES chassis and all 32 frame and rim combinations',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  let total=0;
@@ -8824,7 +8828,7 @@ test('M639 stays concentric and 55 mm long across the six ES chassis and all 27 
     car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});total++;
    }
   }
-  assert.equal(total,27);
+  assert.equal(total,32);
  }finally{delete globalThis.document}
 });
 
@@ -9761,7 +9765,7 @@ test('Euro pin tubes have a clear bore, supported solder feet and a coaxial pin 
      }
     },'pinAll');
    }
-   assert.equal(layouts.size,3);
+   assert.equal(layouts.size,id==='es32'?4:3);
   }
  }finally{delete globalThis.document}
 });
@@ -11561,4 +11565,83 @@ test('Only Ultra with HDR uses a current-frame diffusion pyramid and releases it
  draw(2);assert.equal(released,1);assert.equal(target.texture.generateMipmaps,false);
  hdr=false;draw(3);assert.equal(target.texture.generateMipmaps,false);
  optics.dispose();
+});
+
+test('Salon-12 accepts only C-can X-12 assemblies, including in the drawer, same-motor grid and SC54',()=>{
+ const id='es32',frame='salon',opts={model:id,limit:'dc',format:'ru'};
+ const base=tunedProfile(id,null,{frame,rotor:'z25',airGap:.15,segments:12,shaft:1.5,can:'ps16',timing:24});
+ assert.equal(base.setup.can,'o');
+ assert.equal(base.setup.timing,42);
+ assert.equal(base.kit.axial.bore,2);
+ assert.equal(base.kit.brushes.spring,'c254');
+ for(const key of ['rotor','shaft','airGap','segments','motor','unit'])assert.ok(!(key in base.setup),key);
+ assert.equal(base.kit.armature,null);
+ assert.equal(base.kit.field,null);
+ assert.deepEqual(catalogue(id,base.setup).can[1],['o','u','ul']);
+ assert.equal(frameDrive(id,frame),'dc');
+ assert.notEqual(tunedProfile(id,null,{frame,drive:'bldc'}).setup.frame,frame);
+ const entries=frameOptions(tunedProfile(id,null,{rotor:'z19',shunts:'braid'}));
+ assert.equal(entries.at(-1).setup.frame,frame);
+ assert.equal(entries.at(-1).setup.arm12,'box');
+ const keys=new Set();
+ for(const can of ['o','u','ul'])for(const arm12 of ['box','hand','ps']){
+  const ref=catalogue('prod24',{can,arm12}).timing[1];
+  assert.deepEqual(catalogue(id,{frame,can,arm12}).timing[1],ref);
+  for(const timing of ref){
+   const profile=tunedProfile(id,null,{frame,can,arm12,timing});
+   const other=tunedProfile('prod24',null,{can,arm12,timing});
+   assert.deepEqual(inspection(opts,profile),[]);
+   assert.equal(profile.kit.can.timing,timing);
+   assert.ok(Math.abs(profile.kit.noLoad-other.kit.noLoad)<1e-8);
+   assert.ok(Math.abs(driveMoments(profile).rotor-driveMoments(other).rotor)<1e-8);
+   const packet=packCar(profile,'mint');
+   keys.add(profile.setupKey);
+   assert.deepEqual(readCar(opts,packet).profile,profile);
+   assert.throws(()=>readCar(opts,[...packet.slice(0,3),0,...packet.slice(4)]));
+  }
+ }
+ assert.equal(keys.size,33);
+ for(let i=0;i<8;i++){
+  const p=opponent(base,i,'motor',true);
+  assert.deepEqual(p.kit.can,base.kit.can);
+  assert.equal(p.setup.frame,frame);
+  assert.equal(opponent(tunedProfile(id),i,'motor',true).setup.frame,'horky');
+ }
+ const advanced=tunedProfile(id,null,{frame,timing:48});
+ assert.ok(advanced.kit.noLoad>base.kit.noLoad&&advanced.power<base.power);
+ assert.ok(base.weight>tunedProfile(id).weight&&base.guideShare<tunedProfile(id).guideShare);
+});
+
+test('Salon-12 keeps the C-can at physical scale with two ferrites and a clear 2 mm spindle on each gear series',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [module,pinion,spur,can,arm12] of [[.35,7,34,'o','box'],[.3,8,45,'u','hand'],[.4,9,37,'ul','ps']]){
+   const p=tunedProfile('es32',null,{frame:'salon',module,pinion,spur,can,arm12,coverShim:300});
+   const car=buildModel(p.id,'mint',true,null,false,p.setup);
+   const get=k=>car.getObjectByName(k);
+   car.showChassis(true);car.updateMatrixWorld(true);
+   const shaft=get('motor-assembly'),size=shaft.getWorldScale(new Vector3());
+   for(const axis of size.toArray())assert.ok(Math.abs(Math.abs(axis)-.001)<1e-10);
+   assert.equal(get('motor-spindle').geometry.parameters.radiusTop,1);
+   for(const name of ['ferrite','can-window','can-cheek'])assert.equal(shaft.children.filter(m=>m.name===name).length,2);
+   assert.equal(get('armature').userData.rotor,p.kit.can.label);
+   assert.equal(get('field-segments'),undefined);
+   const lower=get('motor-assembly').children.filter(m=>m.name==='can-window')
+    .map(m=>new Box3().setFromObject(m,true).min.y);
+   assert.ok(Math.min(...lower)*1000>=p.setup.clearance);
+   const tyre=p.wheels.edge-p.wheels.rim.width;
+   for(let j=0;j<24;j++){
+    car.setWheelTravel(j*.00043);car.updateMatrixWorld(true);
+    const edge=new Box3().setFromObject(get('drive-pinion'),true).min.z;
+    assert.ok(tyre+edge*1000>.1);
+   }
+   for(const view of ['rotorSide','rotorEnd']){
+    const stand=motorDisplay(car,p,false,view);
+    assert.ok(Math.abs(stand.group.scale.x-.001)<1e-10);
+    assert.equal(stand.group.getObjectByName('winding').userData.turns,50);
+    stand.dispose();
+   }
+  }
+ }finally{delete globalThis.document}
 });

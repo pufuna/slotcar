@@ -1,4 +1,4 @@
-import {hawkClass,canDriveClass} from './frame-family.js';
+import {hawkClass,canDriveClass,salon12} from './frame-family.js';
 import {drives} from './drive.js';
 import {bellSpec} from './equipment.js';
 
@@ -26,7 +26,7 @@ function seriesFor(id,s){
 }
 function bore(id,s){
  if(s?.drive==='bldc')return bellSpec(s.unit??(id==='prod24'||id==='junior24'?'ru9':hawkClass(id)?'adapter':'d6')).shaft;
- return canDriveClass(id)?2:Number(s?.shaft)===2?2:1.5;
+ return canDriveClass(id)||salon12(id,s?.frame)?2:Number(s?.shaft)===2?2:1.5;
 }
 export function gearChoices(id,s){
  const {pinion:p,spur:g}=drives[id];

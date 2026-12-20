@@ -47,7 +47,7 @@ for(const id of ['prod24','prod32','es24','es32','f132']){
  const room={model:id,format:'ru',limit:'dc'};
  for(const [frame] of frameList(id)){
   if(frameDrive(id,frame)==='bldc'||usesFalcon(id,frame))continue;
-  const cases=id==='prod24'?[{can:'o'},{can:'ps16'}]:id==='prod32'?[{arm:'m3'},{arm:'hk',endbell:'ps4011'}]:
+  const cases=frame==='salon'?['o','u','ul'].map(can=>({can})):id==='prod24'?[{can:'o'},{can:'ps16'}]:id==='prod32'?[{arm:'m3'},{arm:'hk',endbell:'ps4011'}]:
    [1.25,1.5,2].map(shaft=>({shaft,...(id==='es32'&&shaft===1.25?{rotor:'h300'}:{})}));
   for(const config of cases){
    const base={frame,drive:'dc',...config},cat=choices(id,base);

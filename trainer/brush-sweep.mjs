@@ -34,7 +34,7 @@ for(const id of ['prod24','prod32','es24','es32','f132']){
  const room={model:id,format:'ru',limit:'dc'};
  for(const [frame] of frameList(id)){
   if(frameDrive(id,frame)==='bldc'||usesFalcon(id,frame))continue;
-  for(const can of choices(id).can?.[1]??[undefined]){
+  for(const can of choices(id,{frame}).can?.[1]??[undefined]){
    const base={frame,can,drive:'dc'};
    const cat=choices(id,base);
    for(const spring of cat.spring[1])for(const carbon of cat.carbon[1]){

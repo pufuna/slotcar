@@ -2,7 +2,7 @@ import {closedArch,shellShift,shellUnit} from './shell-fit.js';
 import {archView} from './arch-view.js';
 import {bodyPin,euroMounts} from './euro-mounts.js';
 import {shaftAngle,pinionDirection} from './reaction.js';
-import {hawkClass,canDriveClass} from './frame-family.js';
+import {hawkClass,canDriveClass,salon12} from './frame-family.js';
 import {laminate,group16,axleStops} from './fr4.js';
 import {axialKit} from './axial.js';
 import {fitRearBearings} from './euro-bearing.js';
@@ -121,6 +121,7 @@ export function fitMounts(car,id,setup){
  car.showChassis(false);
 }
 function assembly(car,id,setup){
+ const salon=salon12(id,setup?.frame);
  const f=id==='f132',prod=canDriveClass(id),open=id==='es24',g7=id==='g7';
  const {xs,edge,y,stations}=mounts(id,setup);
  const rear=car.getObjectByName('rear-axle').position;
@@ -188,11 +189,11 @@ function assembly(car,id,setup){
  const gear=new T.Group();gear.name='driven-gear';bearing.add(gear);
  // Scale the pitch circles and shift the complete motor with the mesh.
  // Production-32 geometry is in shell units before the 3/4 transform.
- const scaleMM=1000*car.scale.y;
- const pitch=pair?pair.gear/scaleMM:6.25;
- const depth=pair?pair.pitch/scaleMM-.026:.4;
+ const gearMM=1000*car.scale.y;
+ const pitch=pair?pair.gear/gearMM:6.25;
+ const depth=pair?pair.pitch/gearMM-.026:.4;
  const rim=f?6.55:pitch-depth*.93;
- const face=pair?pair.width/scaleMM:1.75;
+ const face=pair?pair.width/gearMM:1.75;
  // Turn a recessed web and boss, leaving the axle ends and bearings exposed.
  const teeth=[taper(sleeve(rim,2.77,.57),pair?.slope),sleeve(3.2,2.48,1.42)];
  for(const side of [-1,1]){
@@ -217,19 +218,25 @@ function assembly(car,id,setup){
  // from the gear mesh so the pinion sits on the shaft even on shorter cars.
  const seat=new T.Group();frame.add(seat);
  const shaft=new T.Group();shaft.name='motor-assembly';seat.add(shaft);
- const stretch=car.scale.y/car.scale.x;
- seat.scale.set(stretch,1,car.scale.y/car.scale.z);
+ // Keep the full-size C-can, endbell, brushes and armature in physical
+ // millimetres. The rear gear remains in the stretched shell's units.
+ const scaleMM=salon?1:gearMM,stretch=car.scale.y/car.scale.x;
+ seat.scale.set(stretch,1,car.scale.y/car.scale.z).multiplyScalar(scaleMM/gearMM);
+ shaft.userData.mm=scaleMM;
  const pitchRadius=f?5.88/ratio:pair.pinion/scaleMM;
- const centre=pitch+pitchRadius;
+ const centre=(salon?pitch*gearMM:pitch)+pitchRadius;
  // The wider Group 12/16 can needs more rake to clear the rear axle.
- const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'?productionMotor(setup?.can,setup):null;
+ const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'||salon?productionMotor(setup?.can,setup):null;
  const tilt=-shaftAngle(id,setup,pair);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
- const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
+ const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:salon?18.7:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
+ // The narrower Salon pinion runs 0.30 mm inboard of the spur
+ // mid-plane. Keep the two pitch circles tangent at the new station.
+ const inset=salon?.30:0;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
-  rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
+  rear.y,f?0:bearing.position.z-(inset+pinionZ*Math.cos(tilt))*seat.scale.z);
  shaft.rotation.y=tilt;
- const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||falcon,x12=can?.group===12;
+ const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||salon||falcon,x12=can?.group===12;
  const hawk=hawkClass(id)&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
  const rotorBlank=can??(setup?.drive!=='bldc'&&rotorSpec(id,setup?.rotor));
  const enamel=metal(rotorBlank?.zhb?.slotted?0x934519:can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
@@ -246,13 +253,13 @@ function assembly(car,id,setup){
  const mbox=(m,x,y,z,l,h,w)=>motor(m,new T.BoxGeometry(l,h,w),x,y,z);
  const cap=(r,z,w,m)=>motor(m,rod(r,w),0,0,z);
  const armature=new T.Group();armature.name='armature';shaft.add(armature);
- const faceWidth=f?2.83:sealed?1.65:can?1.54:id==='es32'?1.72:id==='prod24'?2.22:2.50;
+ const faceWidth=f?2.83:sealed?1.65:salon?1.16:can?1.54:id==='es32'?1.72:id==='prod24'?2.22:2.50;
  const terminalZ=-half-2.32;
  const bl=setup?.drive==='bldc';
  const axial=axialKit(id,setup??{});
- const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
+ const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod||salon?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
  // Silhouettes for distant race views use this exact motor seat and gear mesh.
- frame.userData.outline={edge:edge??Math.min(...stations.map(p=>p.edge)),f,scaleMM,half,width,height,shaftR,bl,unit:setup?.unit,
+ frame.userData.outline={edge:edge??Math.min(...stations.map(p=>p.edge)),f,scaleMM:gearMM,half,width,height,shaftR,bl,unit:setup?.unit,
   pinionZ,faceWidth,pitchRadius,pitch,face};
  let powerPad,brushPad;
  if(bl){
@@ -263,14 +270,14 @@ function assembly(car,id,setup){
  const rotorRadius=sealed?4.5:rotorBlank.diameter*.5/scaleMM;
  const stack=sealed?half*1.05:rotorBlank.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
- const pack=g7?euroField(rotorBlank,setup?.segments??20):id.startsWith('es')?euroField(rotorBlank,setup?.segments??6):
+ const pack=can?null:g7?euroField(rotorBlank,setup?.segments??20):id.startsWith('es')?euroField(rotorBlank,setup?.segments??6):
   f&&!sealed?formulaField(rotorBlank,setup?.segments):null;
  const fieldLength=sealed?half*1.72:can?(can.magnet?.length??12.7):stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
  const strap=boxed?steel:metal(0x605952,.58,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
- if(open||compact||g7){
+ if(open||compact&&!salon||g7){
   fitEuroField({pack,shaft,mm:scaleMM,half,pinionZ,bore:fieldRadius*scaleMM,pair,axle:rearSet.axle,part,combine,field,strap,mbox});
  }else for(const s of [-1,1]){
   // Arched field magnets, wrapped in a rolled steel cheek.
@@ -328,7 +335,7 @@ function assembly(car,id,setup){
    // Continuous crimped shell on the ZHB. The brush end faces the flag.
    mbox(steel,0,s*(height-.24),0,2*width-5.8,.48,2*half);
    for(const a of [-1,1])mbox(titanium,a*3.13,s*height,-half+1,1.38,.14,1.48);
-  }else if(prod){
+  }else if(prod||salon){
    // Production: the width of the window and weight relief at the
    // ends of the bridge vary between Cahoza O, U, UL and SpeedFX.
    const radius=sealed?2.69:x12?5.7:3.85;
@@ -348,7 +355,9 @@ function assembly(car,id,setup){
     }
    }
    const plate=stamping(rect(width-2.95,half),holes,.46,.045);
-   if(can)part(shaft,'can-window',plate,steel).position.y=s*height-.23;
+   // The stamped window extends from y=0 to +0.46 before bevels.
+   // Keep the full-size Salon can flush on the two magnet cheeks.
+   if(can)part(shaft,'can-window',plate,steel).position.y=salon?(s>0?height-.46:-height):s*height-.23;
    else motor(steel,plate,0,s*height-.23,0);
   }
   if(!boxed||hawk&&s<0)continue;
@@ -485,8 +494,8 @@ function assembly(car,id,setup){
  // bearing and shaft exposed in the cut-out above the lower flange.
  // The .76 mm lower flange sits on the FR4 top face, independently
  // of wheel diameter. Leave the actual shaft at the gear mesh height.
- const baseY=(g7?wingSeat(setup?.frame)+.74:
-  id==='junior24'?.8+laminate(setup?.frame).gauge+.74:1.96)-rear.y;
+ const baseY=((g7?wingSeat(setup?.frame)+.74:
+  id==='junior24'?.8+laminate(setup?.frame).gauge+.74:1.96)-rear.y)*gearMM/scaleMM;
  for(const s of [-1,1]){
   const z=s*(half+.76);
   mbox(titanium,0,baseY,z,12.8,.64,g7?1.44:4.48);
@@ -515,10 +524,11 @@ function assembly(car,id,setup){
  }
  }
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ+armature.position.z;shaft.add(pinion);
- const root=Math.max(shaftR+.06,pitchRadius-(f?.33:depth));
+ const toothDepth=f?.33:salon?depth*gearMM:depth;
+ const root=Math.max(shaftR+.06,pitchRadius-toothDepth);
  const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
  {
-  const blank=tooth(pitchRadius,f?.286:pitchRadius*1.59/count,f?.33:depth,faceWidth,root);
+  const blank=tooth(pitchRadius,f?.286:pitchRadius*1.59/count,toothDepth,faceWidth,root);
   for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count+(f?0:Math.PI+Math.PI/count)));
  }
  part(pinion,'pinion',mergeGeometries(cogs),brass);
@@ -580,7 +590,12 @@ function assembly(car,id,setup){
    point(48,4.1,3.71);point(51,4.54,12.5);point(57,4.55,17.5);
    point(64,4.28,12.68);point(69,4.71,5);
   }else{
-   if(prod){
+   if(salon){
+    // Both terminals face the same pan. Bring both leads inboard of
+    // the front pin and run them either side of the centre spring.
+    point(-12,7.88,-9*s+2.7);point(-5,5.8,2.4);point(12,4.4,1.8);
+    point(28,4.95,2.1);point(39,4.31,2.4);
+   }else if(prod){
     // Twin leads run together along the centre rail before the guide loop.
     point(-22,6.48,1.08-6*s);point(-9,4.51,1.06-3*s);
     point(12,3.96,1.06);point(38,3.86,1.07);

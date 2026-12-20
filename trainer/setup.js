@@ -3,7 +3,7 @@ import {omoDelta} from './wing-plate.js';
 import {lips,wingFrame} from './wing-spec.js';
 import {flexiDelta} from './production-kit.js';
 import {plateDelta,plateMoment} from './fr4.js';
-import {productionFrameClass} from './frame-family.js';
+import {productionFrameClass,salon12} from './frame-family.js';
 import {airflow,wingChoice,resolveShell} from './aero.js';
 import {technicalChecks} from './technical.js';
 import {raceProfile} from './classes.js';
@@ -25,8 +25,19 @@ export function choices(id,values={}){
   bias:splitOptions(values?.ballast)
  };
 }
+// Transfer the X-12 shaft torque and back-EMF curves, not the larger
+// car's road speed. hzPerMetre is revolutions per metre at the stock
+// gearing. The two profiles use different tyre diameters and weights.
+function salonBase(base){
+ const motor=raceProfile('prod24'),q=drives.es32.hzPerMetre/drives.prod24.hzPerMetre;
+ const pull=q*mass.prod24/mass.es32;
+ const curve=({power,emf})=>({power:power*pull,emf:emf*pull*q});
+ return {...base,...curve(motor),braking:motor.braking*pull*q,
+  topEnd:{...motor.topEnd,...curve(motor.topEnd)}};
+}
+
 export function tunedProfile(id,tyres,values={},shape=0){
- const base=raceProfile(id,tyres);
+ let base=raceProfile(id,tyres);
  if(!base)return;
  const setup={},suffix=[];
  const family=hardwareChoices(id).frame[1];
@@ -48,7 +59,11 @@ export function tunedProfile(id,tyres,values={},shape=0){
  const {pinion,spur,motor,compound,flex,clearance,ballast}=setup;
  const wheels=wheelKit(id,setup);
  const d=drives[id],ratio=spur/pinion,q=ratio/d.ratio*wheels.ratio;
+ const salon=salon12(id,frame);
+ if(salon)base=salonBase(base);
  const kit=equipment(id,setup,{...base,hzPerMetre:d.hzPerMetre});
+ // A given X-12 armature has the same physical inertia in both cars.
+ if(salon)kit.inertiaRatio*=mass.prod24/mass.es32*(d.hzPerMetre/drives.prod24.hzPerMetre)**2;
  kit.lead=ballastPlan(id,setup);
  const weight=mass[id]+ballast+kit.grams+wheels.grams,light=mass[id]/weight;
  const shell=resolveShell(id,shape);
@@ -82,7 +97,7 @@ export function tunedProfile(id,tyres,values={},shape=0){
  // The reference acceleration already includes the stock armature.
  // Reflect the change in rotary inertia through the square of the gearing.
  const {brushed:dc,brushless:bl}=reflected;
- const inertia=kit.armature?(1+dc)/(1+dc*kit.inertiaRatio*q*q):
+ const inertia=kit.armature||salon?(1+dc)/(1+dc*kit.inertiaRatio*q*q):
   kit.can?.inertiaRatio?(1+dc*q*q)/(1+dc*kit.inertiaRatio*q*q):
   kit.bell?(1+bl)/(1+bl*kit.bell.inertiaRatio*q*q):1;
  // The ESC changes the braking circuit, independently of the gas ramp.

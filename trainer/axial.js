@@ -1,4 +1,4 @@
-import {hawkClass,canDriveClass} from './frame-family.js';
+import {hawkClass,canDriveClass,salon12} from './frame-family.js';
 // Bearing envelope in mm. Free space and shim sizes in integer microns.
 // Stations are measured from the magnetic centre, not from either cap.
 const bearings={
@@ -21,7 +21,7 @@ const number=n=>String(n).replace('.',',');
 export const axialKeys=['coverSeat','driveSeat','coverShim','driveShim'];
 function catalogue(id,s){
  if(s.drive==='bldc'||id==='f132'&&s.frame==='mack')return null;
- const prod=canDriveClass(id),hawk=hawkClass(id);
+ const prod=canDriveClass(id)||salon12(id,s.frame),hawk=hawkClass(id);
  const bore=prod?2:Number(s.shaft)||1.5;
  // The M735 build uses 5 mm carriers. The M764 is a documented
  // 1.5 mm shaft alternative, not a relabelled M637. Keep old M283
