@@ -1,0 +1,75 @@
+// Run from the trainer directory with Electron and render-check.cjs.
+// Fixed camera positions measure submitted geometry, independent of FPS.
+import * as T from 'three';
+import {hall} from './room.js';
+import {hallScale,roomYaw} from './hall-plan.js';
+import {circuit,lane,laneNumber,laneColor} from './track.js';
+import {pilotStation} from './lanes.js';
+import {makeOptics} from './optics.js';
+import {configureScene,profiles} from './graphics.js';
+import {detailLevel} from './light.js';
+import {raceDetail} from './race-detail.js';
+import {buildModel,liveries} from './model.js';
+import {guided} from './motion.js';
+import {tunedProfile} from './setup.js';
+
+const samples={
+ orsk:['es24',[.78,.79,3.54],[-1.9,.19,-3.66],54],
+ ufa:['prod24',[-5.83,1.84,4.67],[1.7,.16,-1.7],67],
+ kuznetsk:['g7',[5.72,1.76,4.88],[-1.5,.18,-1.12],65],
+ umelets:['es32',[-5.94,1.98,4.84],[1.6,.19,-.98],65],
+ anaconda:['f132',[-4.48,2.16,4.98],[2.5,.25,-.9],69]
+};
+const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),optics=makeOptics(renderer);
+scene.background=new T.Color(0xdbe4ef);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;
+renderer.info.autoReset=false;
+
+window.checkViews=async id=>{
+ const [model,from,to,fov]=samples[id],course=circuit(id),p=tunedProfile(model);
+ const cars=Array.from({length:8},(_,i)=>{
+  const mark={number:laneNumber(i,course),color:laneColor(i,id)};
+  const car=buildModel(model,liveries[i].id,false,p.tyres,i!==3,p.setup,mark);
+  const road=lane(i,course),body=guided(road.pose(0),0,p,0,road,0);
+  car.position.set(body.x,body.y+.0001,body.z);
+  car.rotation.set(0,-body.yaw,body.pitch,'YXZ');
+  car.aimPickup(body.heading,body.grade);
+  scene.add(car);return car;
+ });
+ await new Promise((resolve,reject)=>{
+  T.DefaultLoadingManager.onLoad=resolve;
+  T.DefaultLoadingManager.onError=url=>reject(new Error(url));
+  hall(scene,()=>{},course,new T.DataTexture(new Uint8Array(8),8,1,T.RedFormat));
+ });
+ const {sx,sz}=hallScale(course),station=pilotStation(course,3);
+ const v=([x,h,z])=>new T.Vector3(x*sx,h,z*sz).applyAxisAngle(new T.Vector3(0,1,0),roomYaw(course));
+ const centre=cars[3].position.clone();centre.y+=.012;
+ const rows=[];
+ function view(key,eye,aim,angle,level=2){
+  const c=new T.PerspectiveCamera(angle,16/9,.025,50);
+  c.layers.enable(1);c.layers.enable(3);c.position.copy(eye);
+  c.lookAt(aim);c.updateProjectionMatrix();c.updateMatrixWorld();
+  const width=level===2?1280:832,height=width*9/16;
+  configureScene(scene,profiles[level],renderer);detailLevel.value=level;
+  renderer.setDrawingBufferSize(width,height,1);
+  const active=cars.map(car=>raceDetail(car,c,height,level)).filter(Boolean);
+  try{
+   renderer.shadowMap.needsUpdate=true;
+   optics.draw(scene,c,level,0);
+   renderer.info.reset();
+   optics.draw(scene,c,level,0);
+   // Finish this view before disposing the target or navigating away.
+   // Software WebGL can otherwise queue multiple whole venues at once.
+   const gl=renderer.getContext();
+   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw new Error(id+' '+key+' WebGL failure');
+   const {calls,triangles}=renderer.info.render;
+   rows.push([id,model,key,level,width,height,calls,triangles]);
+  }finally{for(const entry of active)entry.restore()}
+ }
+ for(const level of [0,1,3,2])view('pilot',new T.Vector3(station.x,.79,station.eyeZ),centre,29,level);
+ view('close',centre.clone().add(new T.Vector3(.37,.153,.305)),centre,26);
+ view('wide',v(from),v(to),fov);
+ return rows;
+};

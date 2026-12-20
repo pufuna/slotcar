@@ -158,6 +158,13 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
   fade.addColorStop(0,'#0000');fade.addColorStop(1,'#000b');
   ctx.fillStyle=fade;ctx.fillRect(15,15,51,98);
  }
+ // A short soft lobe beneath the open tail keeps the axle grounded
+ // even on the start stripe, where the deck is bright white.
+ ctx.shadowColor='transparent';
+ const axleShade=ctx.createLinearGradient(0,39,0,89);
+ axleShade.addColorStop(0,'#120d0800');axleShade.addColorStop(.28,'#120d084e');
+ axleShade.addColorStop(.72,'#120d084e');axleShade.addColorStop(1,'#120d0800');
+ ctx.fillStyle=axleShade;ctx.fillRect(49,39,33,50);
  // Local contact shadows beneath the real tyres, including exposed F1 fronts.
  for(const side of [-1,1]){
   const patch=(x,y,w,h)=>{
@@ -167,7 +174,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
    ctx.fillStyle=blur;ctx.shadowColor='transparent';ctx.fillRect(-1,-1,2,2);
    ctx.restore();
   };
-  patch(formula?64:66,formula?39:37,14,20);
+  patch(formula?64:66,formula?39:37,17,21);
   if(formula)patch(191,46,13,9);
  }
  const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));

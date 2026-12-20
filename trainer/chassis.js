@@ -122,7 +122,7 @@ export function fitMounts(car,id,setup){
 }
 function assembly(car,id,setup){
  const f=id==='f132',prod=canDriveClass(id),open=id==='es24',g7=id==='g7';
- const {xs,edge,y}=mounts(id,setup);
+ const {xs,edge,y,stations}=mounts(id,setup);
  const rear=car.getObjectByName('rear-axle').position;
  const frame=new T.Group();frame.name='chassis';car.add(frame);
  // Reflect the assembled anglewinder across the centreline. This keeps
@@ -250,6 +250,9 @@ function assembly(car,id,setup){
  const bl=setup?.drive==='bldc';
  const axial=axialKit(id,setup??{});
  const shaftR=bl?bellSpec(setup.unit).shaft*.5/scaleMM:falcon?1:prod?1/scaleMM:(setup?.shaft??1.5)*.5/scaleMM;
+ // Silhouettes for distant race views use this exact motor seat and gear mesh.
+ frame.userData.outline={edge:edge??Math.min(...stations.map(p=>p.edge)),f,scaleMM,half,width,height,shaftR,bl,unit:setup?.unit,
+  pinionZ,faceWidth,pitchRadius,pitch,face};
  let powerPad,brushPad;
  if(bl){
   powerPad=outrunner({id,setup,rearX:rear.x,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar:sleeve});

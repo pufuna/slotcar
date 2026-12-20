@@ -41,6 +41,7 @@ import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
+import {raceDetail} from './race-detail.js';
 import {profiles,qualityFor,pixelScale,configureScene,releaseContext} from './graphics.js';
 import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
 import {follow,mobileView} from './sight.js';
@@ -495,6 +496,7 @@ function reset(index=game.index,session){
  desk?.refresh();
 }
 let opponents=[],previousSetup;
+const distantCars=[];
 function describeRace({course:id,model:mid,tyres,laps,format}){
  const v=venues.find(v=>v.id===id);
  return [v.city+' · '+v.name+(v.plan?' · '+v.length.toFixed(2).replace('.',',')+' м '+(v.reverse?'←':'→'):''),classes.find(c=>c.id===mid).name,
@@ -1384,7 +1386,24 @@ function render(delta,now){
  }else{
   focusDistance.value=0;contact.release();reflection.release();probe.release();
  }
- optics.draw(scene,camera,quality.level,focusDistance.value);
+ // Draw the small powertrain only in the race camera. Restore the actual
+ // assembly before the workbench, pickup, timing and inspection passes.
+ try{
+  if(!inspect){
+   camera.updateMatrixWorld();
+   const h=renderer.domElement.height;
+   const ownDetail=raceDetail(car,camera,h,quality.level);
+   if(ownDetail)distantCars.push(ownDetail);
+   for(const {body} of opponents){
+    const detail=raceDetail(body,camera,h,quality.level);
+    if(detail)distantCars.push(detail);
+   }
+  }
+  optics.draw(scene,camera,quality.level,focusDistance.value);
+ }finally{
+  for(const detail of distantCars)detail.restore();
+  distantCars.length=0;
+ }
  panels(now,running&&!inspect&&!desk.active,prefs,{
   own:game,watch,course,opponents,heat:cup?botRace:null,group:botRace?.groupPractice?botRace:null,network:multiplayer.active,
   name:viewName,car,camera,screen,mode:viewMode

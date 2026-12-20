@@ -262,7 +262,9 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
       // Painted plaster, with daylight fading towards the skirting.
       vec2 grain=texture2D(grainMap,m*.52,.85).rg;
       outgoingLight*=.92+.135*grain.x+.08*(grain.y-.5);
-      outgoingLight*=.73+.27*smoothstep(-.76,.18,P.y);
+      outgoingLight*=.68+.32*smoothstep(-.76,.2,P.y);
+      // The baseboard occludes the first few centimetres of plaster.
+      outgoingLight*=.79+.21*smoothstep(-.685,-.60,P.y);
       // Soft falloff into the corners and the ceiling reveal.
       vec2 roomEdge=vec2(7.7,4.7+${apron/2})-abs(roomFacing*P.xz/hallScale-vec2(0.,${apron/2}));
       float corner=max(roomEdge.x,roomEdge.y);
@@ -288,9 +290,11 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     float braid=smoothstep(1.5,2.4,offset)*(1.-smoothstep(8.5,9.5,offset));
     float rubber=1.-smoothstep(6.,19.,abs(offset-35.));
     if(detailLevel>1.5){
-     float weave=.5+.5*cos(uv2map.y*1608.+offset*4.);
-     float strand=.5+.5*cos(uv2map.y*1608.-offset*4.);
-     float pattern=(weave+strand-1.)*braid*.32-rubber*.025;
+     // Fade each thread as its pitch falls below two pixels. The two
+     // diagonals resolve at different angles when the camera banks.
+     vec2 phase=uv2map.y*1608.+vec2(4.,-4.)*offset;
+     vec2 coverage=1.-smoothstep(vec2(1.35),vec2(3.14),fwidth(phase));
+     float pattern=dot(cos(phase),coverage)*braid*.16-rubber*.025;
      outgoingLight*=1.+pattern*detail*(1.-focus);
     }
     if(detailLevel>1.5){
@@ -309,8 +313,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
      outgoingLight*=mix(vec3(1.),vec3(.93,.88,.84),.68*close);
      // Scratches break up the ceiling highlights. Use a softer lobe at distance.
      vec3 n=normalize(N+vec3(fine.r-.5,0.,fine.g-.5)*.028*close);
-     vec3 gloss=hallReflection(P,reflect(ray,n),.15);
-     bounce=mix(bounce,gloss,close*.82);
+     if(close>0.)bounce=mix(bounce,hallReflection(P,reflect(ray,n),.15),close*.82);
      float shine=(1.-.39*dirt)*(1.-.78*coating);
      // Suppress broad glare on rubber, retain a narrow polished edge and
      // a cool highlight running down the strands of the conductive strips.
@@ -359,14 +362,30 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
       outgoingLight+=bounce*(.035+.19*fresnel)*(.6+.65*grain.b);
       ${['orsk','kuznetsk'].includes(course.id)?`
        // Broken daylight on the worn varnish, from the pilot-side windows.
+       // Vary the stain and direction of the varnish for each board.
+       // Sample the continuous derivatives before snapping to a block.
+       vec2 block=vMapUv*4.,cell=floor(block);
+       bool vertical=mod(cell.x+cell.y,2.)>.5;
+       vec2 st=vertical?block.yx:block;
+       vec2 board=floor(st*vec2(1.,4.));
+       vec2 widthPx=fwidth(block);
+       float boardFade=1.-smoothstep(.035,.18,max(widthPx.x,widthPx.y));
+       vec2 stain=textureLod(grainMap,(board+vec2(.5,.5))/512.,0.).rg;
+       outgoingLight*=1.+boardFade*(stain.x-.5)*vec3(.31,.36,.41);
        vec2 woodUV=P.xz*vec2(.045,.5);
        vec2 parquet=texture2D(grainMap,woodUV,.72).rg;
        vec2 footprintPx=fwidth(woodUV)*512.;
        float visibleGrain=1.-smoothstep(.45,2.,max(footprintPx.x,footprintPx.y));
+       vec2 grainNormal=vertical?vec2(1.,.28):vec2(.28,1.);
+       bounce*=1.+boardFade*(stain.y-.5)*.57;
        // Unresolved normal variation widens the reflection, without flashing
        // a new sharp highlight as a camera pixel moves to the next wood grain.
-       vec3 ripple=normalize(N+vec3(parquet.r-.5,0.,parquet.g-.5)*.021*visibleGrain);
-       vec3 daylight=hallReflection(P,reflect(ray,ripple),.34);
+       vec3 daylight=bounce;
+       if(visibleGrain>0.){
+        vec2 rough=(parquet-.5)*grainNormal;
+        vec3 ripple=normalize(N+vec3(rough.x,0.,rough.y)*.021*visibleGrain);
+        daylight=hallReflection(P,reflect(ray,ripple),.34);
+       }
        outgoingLight+=daylight*(.026+.24*fresnel)*(.65+.66*parquet.g);
       `:''}
      }

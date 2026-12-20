@@ -1,0 +1,128 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {bellSpec} from './equipment.js';
+import {bellFit} from './bell-fit.js';
+
+// At 100 px per car the commutator, ball races and tooth gaps are each
+// narrower than one pixel. Batch their exterior outline in chassis space.
+// Leave the real body, lane number, artwork and contact shadow intact.
+function batch(name){
+ const parts=[];
+ return {
+  add(g,color){
+   const rgb=new T.Color(color),colors=new Float32Array(3*g.attributes.position.count);
+   for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i);
+   g.setAttribute('color',new T.BufferAttribute(colors,3));parts.push(g);
+  },
+  mesh(){
+   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18});
+   const mesh=new T.Mesh(mergeGeometries(parts),material);
+   mesh.name=name;mesh.visible=false;
+   return mesh;
+  }
+ };
+}
+const cylinder=(r,h)=>new T.CylinderGeometry(r,r,h,16).rotateX(Math.PI/2);
+function runningGear(frame,wheel){
+ const {edge,f,scaleMM,half,width,height,shaftR,bl,unit,pinionZ,faceWidth,pitchRadius,pitch,face}=frame.userData.outline;
+ const {add,mesh}=batch('race-drive');
+ const {x,y,z}=frame.getObjectByName('gear-bearing').position;
+ const metal=0x9ca1a6;
+ const spindle=wheel.userData.kit;
+ // The axle and gear live under the reflected frame, the motor on a
+ // separate angled seat which cancels the scale of the ES-32 mould.
+ const stretch=wheel.parent.scale.x;
+ add(new T.BoxGeometry(111,.85,2*(f?14:edge-2.5)).translate(3,1.52,0),0x55585e);
+ add(cylinder(spindle.axle/(2*scaleMM),2*(spindle.edge-spindle.rim.width*.28)/scaleMM)
+  .scale(stretch,1,1).translate(x,y,0),metal);
+ add(cylinder(f?6.55:pitch,face).scale(stretch,1,1).translate(x,y,z),frame.getObjectByName('teeth').material.color);
+ const shaft=frame.getObjectByName('motor-assembly'),seat=shaft.parent;
+ seat.updateMatrix();shaft.updateMatrix();
+ const pose=new T.Matrix4().multiplyMatrices(seat.matrix,shaft.matrix);
+ const mount=(g,color)=>add(g.applyMatrix4(pose),color);
+ if(bl){
+  const spec=bellSpec(unit),fit=bellFit(spec);
+  mount(cylinder(spec.bell/(2*scaleMM),(fit.lip-fit.rear)/scaleMM)
+   .translate(0,0,(fit.rear+fit.lip)/(2*scaleMM)),spec.parma?0xb63016:0x303641);
+  mount(cylinder(2.4/scaleMM,(fit.end-fit.lip)/scaleMM)
+   .translate(0,0,(fit.end+fit.lip)/(2*scaleMM)),metal);
+ }else{
+  mount(cylinder(height,2*half).scale(width/height,1,1),0x67696b);
+  mount(cylinder(height*.72,2.4).translate(0,0,-half-1.2),0x35312d);
+  mount(cylinder(height*.73,.6).translate(0,0,half),0xb8764a);
+ }
+ mount(cylinder(shaftR,Math.abs(pinionZ)).translate(0,0,pinionZ/2),metal);
+ mount(cylinder(pitchRadius,faceWidth).translate(0,0,pinionZ),0xb77c3f);
+ const drive=mesh();
+ drive.scale.copy(frame.scale);frame.parent.add(drive);
+ return drive;
+}
+function rollingPair(car,wheel){
+ const {add,mesh}=batch('race-wheels');
+ const {kit}=wheel.userData,mm=1000*car.scale.y;
+ const r=kit.radius/mm,bore=kit.rim.diameter/(2*mm),width=kit.rim.width/(1000*car.scale.z);
+ const edge=kit.edge/(1000*car.scale.z),sponge=wheel.getObjectByName('tyres').material.color;
+ const alloy=wheel.getObjectByName('rims').material.color;
+ for(const s of [-1,1]){
+  const face=edge*s;
+  const turn=(path,color)=>add(new T.LatheGeometry(path.map(([a,z])=>new T.Vector2(a,-z)),20)
+   .rotateX(s*Math.PI/2).translate(0,0,face),color);
+  turn([[bore,width],[r,width],[r,.35],[r-.25,0],[bore,0],[bore,width]],sponge);
+  turn([[bore,width],[bore,0],[bore-.4,0],[1.2,width*(kit.rim.offset?.48:.28)],[1.2,width],[bore,width]],alloy);
+  add(new T.BoxGeometry(.8,1,.2).translate(0,r-.7,face),0xf6c868);
+ }
+ const pair=mesh();wheel.add(pair);
+ const p=pair.geometry.attributes.position,fresh=p.array.slice();
+ let wear=-1;
+ function sync(){
+  if(wear===car.userData.wear)return;
+  wear=car.userData.wear;
+  for(let i=0;i<p.count;i++){
+   const x=fresh[i*3],y=fresh[i*3+1],rad=Math.hypot(x,y);
+   if(rad<=bore)continue;
+   const loss=(p.getZ(i)<0?car.userData.leftLoss:car.userData.rightLoss)??0;
+   const scale=1-loss*Math.min(1,(rad-bore)/(r-bore))/(mm*rad);
+   p.setXY(i,x*scale,y*scale);
+  }
+  p.needsUpdate=true;
+ }
+ return {pair,sync};
+}
+
+const cache=new WeakMap();
+function prepare(car){
+ const frame=car.getObjectByName('chassis'),wheel=car.getObjectByName('rear-wheels');
+ const full=[frame,car.getObjectByName('sill-pins'),car.getObjectByName('guide-pickup'),...wheel.children];
+ const drive=runningGear(frame,wheel),{pair,sync}=rollingPair(car,wheel);
+ const hidden=[];
+ const state={far:false,show(){
+  for(const node of full)if(node.visible){hidden.push(node);node.visible=false}
+  sync();drive.visible=pair.visible=true;
+ },restore(){
+  drive.visible=pair.visible=false;
+  for(const node of hidden)node.visible=true;
+  hidden.length=0;
+ }};
+ cache.set(car,state);
+ return state;
+}
+
+// Pixel coverage, not distance alone, so telephoto shots also resolve the
+// powertrain. Hysteresis prevents popping when the camera tracks a bend.
+export function raceDetail(car,camera,height,quality){
+ if(!car.visible)return;
+ const e=camera.matrixWorldInverse.elements,p=car.position;
+ const depth=-(e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14]);
+ if(depth<=.2)return;
+ const px=170*car.scale.x*camera.projectionMatrix.elements[5]*height/(2*depth);
+ let state=cache.get(car);
+ const threshold=[154,126,104,82][quality];
+ if(px>threshold*(state?.far?1.18:1)){
+  if(state)state.far=false;
+  return;
+ }
+ state??=prepare(car);
+ state.far=true;
+ state.show();
+ return state;
+}

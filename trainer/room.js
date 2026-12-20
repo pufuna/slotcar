@@ -277,8 +277,21 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
     c.save();c.translate(i*128+64,j*128+64);c.rotate((i+j)%2*pi/2);
     for(let k=0;k<4;k++){
-     c.fillStyle=['#22080013','#f6bb651a','#3e11051c','#ffbe7020'][(k+i)%4];
-     c.fillRect(-64,k*32-64,128,32);c.strokeStyle='#32180133';c.strokeRect(-64,k*32-64,128,32);
+     const y=k*32-64;
+     c.fillStyle=['#25150624','#f1b6681f','#482e1d15','#fcb87326','#4c1d0c20','#f9d99b18'][Math.floor(random()*6)];
+     c.fillRect(-64,y,128,32);
+     // A narrow bevel catches light on one edge. Follow the fibres of
+     // each strip, with a different cut through the growth rings.
+     const phase=random()*7,drift=random()*3-1.5;
+     for(let q=0;q<48;q++){
+      const v=2+random()*28,start=-64+random()*42;
+      c.strokeStyle=q%3?'#3b1a0a13':'#f9d7a01a';c.lineWidth=.25+random()*.72;
+      c.beginPath();c.moveTo(start,y+v);
+      c.bezierCurveTo(-22,y+v+drift,13,y+v+Math.sin(phase+v*.38)*2,64-random()*45,y+v-drift);
+      c.stroke();
+     }
+     c.fillStyle='#ffda9426';c.fillRect(-63,y+.5,126,1);
+     c.strokeStyle='#26180752';c.lineWidth=.85;c.strokeRect(-64,y,128,32);
     }
     c.restore();
    }
@@ -288,7 +301,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
   if(id==='orsk'||id==='kuznetsk'){
    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
     c.save();c.translate(i*128+64,j*128+64);if((i+j)%2)c.rotate(pi/2);
-    for(let n=0;n<250;n++){
+    for(let n=0;n<90;n++){
      c.fillStyle=n%2?'#3919031a':'#ffeeb014';
      c.fillRect(random()*88-64,random()*128-64,random()*40,.8);
     }
@@ -434,10 +447,21 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
    for(const x of [-5.55,3.94]){
     const z=course.station+.11;
     feet.stool(x,z);
-    for(const [radius,y,h,m] of [[.165,-.275,.047,rail],[.025,-.53,.45,metal],[.17,-.734,.04,metal]]){
+    // A rolled vinyl edge, under-seat cup, telescopic column and
+    // weighted foot. Reuse the rail and hardware batches for both seats.
+    function turned(m,profile){
      if(!groups.has(m))groups.set(m,[]);
-     groups.get(m).push(new T.CylinderGeometry(radius,radius,h,40).translate(x,y,z));
+     groups.get(m).push(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),40).translate(x,0,z));
     }
+    turned(rail,[[0,-.303],[.145,-.303],[.161,-.299],[.166,-.292],[.166,-.275],
+     [.164,-.266],[.158,-.258],[.147,-.254],[.097,-.251],[0,-.253]]);
+    turned(black,[[.144,-.304],[.163,-.301],[.1665,-.295],[.1665,-.292],[.162,-.291]]);
+    turned(metal,[[.023,-.366],[.022,-.343],[.029,-.332],[.094,-.315],[.112,-.311],[.115,-.302]]);
+    turned(black,[[.03,-.713],[.03,-.501],[.032,-.498],[.032,-.489],[.022,-.488]]);
+    turned(metal,[[.021,-.492],[.021,-.34],[.026,-.337]]);
+    turned(black,[[.17,-.759],[.171,-.751],[.17,-.746],[.164,-.742]]);
+    turned(metal,[[.169,-.746],[.168,-.74],[.16,-.735],[.09,-.726],[.046,-.714],
+     [.037,-.704],[.034,-.689],[.029,-.689]]);
    }
   }else if(!course.plan){
    box(0,2.38,-3.06,15.4,.47,.42,ivory);

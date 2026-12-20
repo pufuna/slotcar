@@ -10890,3 +10890,78 @@ test('Four-lane drafts use public lane numbers in both directions and export ear
   }finally{removeTrack(v.id,storage)}
  }
 });
+
+import {raceDetail} from './race-detail.js';
+
+test('Distant race cars keep their real shells, axle wear and moving wheels on every frame and drive',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const cam=new PerspectiveCamera(35,1,.025,50);
+ cam.position.z=6;cam.updateMatrixWorld();
+ try{
+  for(const {id} of classes)for(const [frame] of frameList(id)){
+   const fixed=frameDrive(id,frame);
+   for(const drive of fixed?[fixed]:['dc','bldc']){
+    const p=tunedProfile(id,'colour',{frame,drive});
+    const car=buildModel(id,undefined,false,p.tyres,true,p.setup,{number:1,color:'#ee2311'});
+    const item=k=>car.getObjectByName(k);
+    const visible=()=>{
+     const nodes=[];car.traverseVisible(o=>{if(o.isMesh)nodes.push(o)});return nodes;
+    };
+    const full=visible(),state=raceDetail(car,cam,800,2),far=visible();
+    assert.ok(state&&far.length<full.length*.55,id+' '+frame);
+    assert.ok(far.includes(item('number-plate'))&&far.includes(item('shadow')));
+    for(const node of full)if(node.name.endsWith('lexan'))assert.ok(far.includes(node));
+    const wheel=item('race-wheels'),axle=item('rear-wheels');
+    assert.equal(wheel.parent,axle);
+    car.setWheelTravel(.023);
+    assert.notEqual(wheel.parent.rotation.z,0);
+    car.updateMatrixWorld(true);
+    for(const part of [wheel,item('race-drive')]){
+     assert.ok(far.includes(part));
+     const box=new Box3().setFromObject(part,true);
+     assert.ok([...box.min,...box.max].every(a=>Number.isFinite(a)&&Math.abs(a)<.09),id+' '+frame);
+    }
+    const pos=wheel.geometry.attributes.position,fresh=pos.array.slice();
+    state.restore();assert.deepEqual(visible(),full);
+    car.setWear({leftLoss:.24,rightLoss:0});
+    assert.equal(raceDetail(car,cam,800,2),state);
+    let change=0;
+    for(let i=0;i<pos.count;i++){
+     const delta=Math.hypot(fresh[i*3],fresh[i*3+1])-Math.hypot(pos.getX(i),pos.getY(i));
+     if(pos.getZ(i)>0)assert.equal(delta,0);
+     else change=Math.max(change,delta);
+    }
+    assert.ok(Math.abs(change*car.scale.y*1000-.24)<.001);
+    state.restore();car.setWear(0);
+    raceDetail(car,cam,800,2).restore();
+    assert.deepEqual(pos.array,fresh);assert.deepEqual(visible(),full);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Race camera detail tracks zoom and resolution with hysteresis and restores the original inspection state',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const car=buildModel('es24'),cam=new PerspectiveCamera(40,1,.025,50);
+  const aim=px=>{
+   cam.position.z=170*car.scale.x*cam.projectionMatrix.elements[5]*360/px;
+   cam.updateMatrixWorld();
+  };
+  const pins=car.getObjectByName('sill-pins');pins.visible=false;
+  aim(110);assert.equal(raceDetail(car,cam,720,2),undefined);
+  aim(92);const state=raceDetail(car,cam,720,2);
+  assert.ok(state);state.restore();
+  aim(110);assert.equal(raceDetail(car,cam,720,2),state);state.restore();
+  assert.equal(raceDetail(car,cam,1440,2),undefined);
+  assert.equal(raceDetail(car,cam,720,2),undefined);
+  assert.equal(raceDetail(car,cam,720,0),state);state.restore();
+  assert.equal(raceDetail(car,cam,720,3),undefined);
+  cam.zoom=2;cam.updateProjectionMatrix();assert.equal(raceDetail(car,cam,720,0),undefined);
+  assert.equal(pins.visible,false);
+  assert.equal(car.getObjectByName('chassis').visible,true);
+  car.visible=false;aim(30);assert.equal(raceDetail(car,cam,720,2),undefined);
+ }finally{delete globalThis.document}
+});
