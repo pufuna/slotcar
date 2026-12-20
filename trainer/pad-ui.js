@@ -39,10 +39,11 @@ export function padReader(){
 
 const $=id=>document.getElementById(id);
 const available=el=>el&&!el.disabled&&el.getClientRects().length;
-const dialog=()=>$('dispatch').open?$('dispatch'):$('scrutineering').open?$('scrutineering'):$('layoutView').open?$('layoutView'):$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
+const dialog=()=>$('lapBook').open?$('lapBook'):$('dispatch').open?$('dispatch'):$('scrutineering').open?$('scrutineering'):$('layoutView').open?$('layoutView'):$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
+ if(root===$('lapBook'))return $('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
  if(root===$('dispatch'))return $('callStart');
  if(root===$('modal')&&available($('pitCancel')))return $('pitCancel');
  if(root===$('modal')&&available($('pitLocal')))return $('pitKind').querySelector('[aria-pressed=true]');
@@ -174,6 +175,18 @@ export function padUI(ui){
   if(!action)return;
   hints(true);
   if(menu){
+   if(menu===$('lapBook')){
+    if(action==='back'||action==='start'){
+     menu.close();
+     const active=document.activeElement;
+     mark(active!==document.body&&available(active)?active:initial(dialog()||document));return;
+    }
+    if(action==='prev'||action==='next'){
+     const list=Array.from($('bookLanes').children);
+     const i=list.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+     activate(list[(i+(action==='next'?1:-1)+list.length)%list.length]);return;
+    }
+   }
    if(menu===$('layoutView')){
     if(action==='back'||action==='start'){menu.close();mark($('layoutInspect'));return}
     if(action==='prev'||action==='next'){ui.layoutViewer.cycle(action==='next'?1:-1);return}
@@ -227,6 +240,7 @@ export function padUI(ui){
     ui.pause();mark(ui.running()?null:$('run'));return;
    }
    if(action==='camera'){ui.camera();mark(null);return}
+   if(action==='chassis'&&!inspecting&&available($('lapJournal'))){activate($('lapJournal'));return}
    if(action==='view'&&!inspecting&&available($('badge'))){activate($('badge'));return}
    if(ui.running()){
     if(action==='prev'||action==='next')ui.viewAction(action);

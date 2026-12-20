@@ -17,6 +17,8 @@ import {BrakeKeys} from './lane-brake.js';
 import {StagedThrottle,stageCodes} from './stages.js';
 import {sealBodies,createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
+import {practiceJournal,sprintJournal} from './lap-journal.js';
+import {openJournal,pilotTimes} from './lap-journal-ui.js';
 import {sprintProtocol,saveCSV} from './results.js';
 import {canPit,requestPit} from './ru-race.js';
 import {pilotNames as botNames,fieldEntries,abilityName,equipmentLine} from './opponents.js';
@@ -56,7 +58,7 @@ import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
-import {changePracticeLane} from './practice.js';
+import {changePracticeLane,practiceTick} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -713,7 +715,8 @@ function botSetup(){
    const cell=row.insertCell(),dot=document.createElement('i');
    dot.style.background=laneColor(r.index,course.id);
    dot.title='Дорожка '+laneNumber(r.index,course.id);
-   cell.append(dot,sprintName(r));
+   cell.append(dot);
+   pilotTimes(row,cell,sprintName(r),()=>sprintJournal(r,sprintName(r)));
    const kit=document.createElement('span');
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
    kit.textContent=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car,true);
@@ -1010,6 +1013,11 @@ $('badge').onclick=$('laneButton').onclick=()=>{
 };
 $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
+$('lapJournal').onclick=()=>{
+ if(desk.active||!canSwitchLane())return;
+ if(running)change();
+ openJournal(practiceJournal(game,nickname(localStorage.pilotName)||'Вы'));
+};
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 function viewName(s){
  if(cup&&botRace)return cup.pilots[s.pilotId].name;
@@ -1057,6 +1065,10 @@ function viewAction(action){
  overlay.show();snap=true;
 }
 window.onkeydown=e=>{
+ if($('lapBook').open){
+  if(e.code==='KeyJ'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey)$('lapBook').close();
+  return;
+ }
  // Consume held F-keys before Chromium can interpret an auto-repeat
  // as a page reload. Never steal input from an open dialog.
  const changeBrake=brakeKeys.press(e,running&&!botRace?.spectator&&!inspect&&!desk.active&&!document.querySelector('dialog[open]'));
@@ -1084,6 +1096,7 @@ window.onkeydown=e=>{
   if(e.code==='KeyC')desk.camera();
   return;
  }
+ if(e.code==='KeyJ'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&canSwitchLane()){$('lapJournal').click();return}
  if(e.code==='KeyL'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&canSwitchLane()){$('badge').click();return}
  if(e.code==='KeyC'){if(inspect)cycleView();else viewAction('cycle')}
  if(e.code==='KeyR'&&!multiplayer.active)$('reset').click();
@@ -1191,7 +1204,7 @@ function input(now,delta){
  if($('modal').open&&!$('settings').hidden&&!$('controls').hidden&&!physical)brakes.preview(game.car);
  const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device);
  if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return null;
- if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&document.hasFocus()))change();
+ if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&!$('lapBook').open&&document.hasFocus()))change();
  return command;
 }
 function updateTiming(now){
@@ -1341,6 +1354,8 @@ function text(id,str){const el=$(id);if(el.textContent!==String(str))el.textCont
 function laneControl(number){
  const locked=!canSwitchLane();
  $('badge').disabled=locked;$('laneHelp').hidden=locked;
+ $('lapJournal').disabled=locked;
+ $('lapJournal').title=locked?'Текущий круг':'Время кругов · J';
  $('badge').setAttribute('aria-label','Дорожка '+number+(locked?'':' · Сменить дорожку'));
  $('badge').title=locked?'':'Сменить дорожку · L или цифра 1–'+course.lanes;
 }
@@ -1441,7 +1456,7 @@ function frame(now){
    while(acc>=dt){
     const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
     gas=Math.max(trigger,staged.sample(waiting?0:target,dt));
-    if(botRace)botRace.step(gas,stop,step);else game.tick(gas,stop,step);
+    if(botRace)botRace.step(gas,stop,step);else practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
     acc-=dt;
    }
    if(game.justReturned){game.justReturned=false;snap=true}

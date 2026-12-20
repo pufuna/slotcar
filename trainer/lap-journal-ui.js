@@ -1,0 +1,105 @@
+import {stripeColor} from './lanes.js';
+import {saveCSV} from './results.js';
+import {lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
+
+const $=id=>document.getElementById(id);
+const set=(id,t)=>$(id).textContent=t;
+const make=(tag,label)=>{const el=document.createElement(tag);el.textContent=label;return el};
+
+// Use a real focusable control in each result row. The same row can be
+// opened from a touchscreen or a controller while the race stays paused.
+export function pilotTimes(row,cell,name,read){
+ const button=make('button',name);
+ button.className='pilotTimes';button.title='Время кругов';
+ button.setAttribute('aria-haspopup','dialog');
+ button.setAttribute('aria-label','Время кругов · '+name);
+ cell.append(button);
+ row.onclick=()=>openJournal(read());
+}
+
+export function openJournal(book){
+ const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
+ const {name,model,mode,course,practice,entries,qual}=book;
+ let selected=book.selected,fastest=!!qual,page=0,rows,best;
+ const perPage=8,session=lapStats(entries.flatMap(e=>e.rows));
+ const multi=!practice&&entries.length>1;
+ const buttons=new Map();
+ set('bookMode',mode+'  /  '+model);
+ set('bookTitle','Круги · '+name);
+ set('bookVenue',course.city+' · '+course.name);
+ set('bookBy',practice?'Дорожка':qual?'Попытка':'Заезд');
+ set('bookRun',qual?'Попытка':'Заезд');
+ dialog.classList.toggle('practiceBook',!!practice);
+ dialog.classList.toggle('multiBook',multi);
+ lanes.replaceChildren();
+ function add(index,title,lane,stats){
+  const button=make('button','');
+  const label=make('span',title);
+  if(lane){
+   const chip=make('i','');
+   chip.style.background=stripeColor(lane,course.lanes);
+   label.prepend(chip);
+  }
+  button.append(label,make('span',stats.count),make('strong',journalTime(stats.best)));
+  button.setAttribute('aria-label',title+' · кругов '+stats.count+' · лучший '+journalTime(stats.best));
+  button.onclick=()=>{selected=index;draw()};
+  lanes.append(button);buttons.set(index,button);
+ }
+ if(multi)add(-1,qual?'Обе попытки':'Все заезды',null,session);
+ for(const [i,e] of entries.entries()){
+  const title=e.round?e.title+' · дор. '+e.lane:e.title;
+  add(i,title,e.lane,lapStats(e.rows));
+ }
+ function renderPage(){
+  const start=page*perPage;
+  body.replaceChildren();
+  for(const lap of rows.slice(start,start+perPage)){
+   const tr=body.insertRow(),delta=lap.time-best;
+   if(!delta)tr.className='quickest';
+   tr.insertCell().textContent=lap.round==null?'':qual?lap.round:lap.round+' · дор. '+lap.lane;
+   tr.insertCell().textContent=lap.index+(lap.mixed?' *':'');
+   tr.insertCell().textContent=journalTime(lap.time);
+   tr.insertCell().textContent=delta?'+'+journalTime(delta):'Лучший';
+   if(practice){
+    for(const [metric,n] of [[lap.temperature,1],[lap.clearance,2]]){
+     tr.insertCell().textContent=Number.isFinite(metric)?metric.toFixed(n).replace('.',','):'—';
+    }
+   }
+  }
+  $('bookPages').hidden=rows.length<=perPage;
+  $('bookPrev').disabled=!page;$('bookNext').disabled=start+perPage>=rows.length;
+  set('bookPage',(start+1)+'–'+Math.min(start+perPage,rows.length)+' из '+rows.length);
+  $('bookTimes').scrollTop=0;
+ }
+ function draw(){
+  for(const [i,b] of buttons)b.setAttribute('aria-pressed',selected===i);
+  rows=journalRows(book,selected,fastest);
+  const stats=lapStats(rows);best=stats.best;
+  set('bookCount',stats.count);set('bookBest',journalTime(best));set('bookMean',journalTime(stats.average));
+  set('bookTotal',stats.count?journalDuration(stats.total):'—');
+  set('bookSort',fastest?'Сначала лучшие':'Сначала новые');
+  $('bookSort').disabled=rows.length<2;
+  $('bookEmpty').hidden=!!rows.length;
+  set('bookEmpty',practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
+  const mixed=rows.some(l=>l.mixed);
+  const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка менялась на круге.':'　CSV по всем дорожкам.'):
+   qual?'При равном времени сравниваются следующие лучшие круги.':
+    multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
+  set('bookNote',note);
+  page=0;renderPage();
+ }
+ $('bookPrev').onclick=()=>{if(page>0){page--;renderPage()}};
+ $('bookNext').onclick=()=>{if((page+1)*perPage<rows.length){page++;renderPage()}};
+ $('bookSort').onclick=()=>{fastest=!fastest;draw()};
+ $('bookCSV').disabled=!session.count;
+ $('bookCSV').onclick=()=>saveCSV(journalCSV(book),'Slotcar-laps-'+course.id+'.csv');
+ $('bookClose').onclick=$('bookBack').onclick=()=>dialog.close();
+ dialog.onclose=()=>{
+  if(dialog.open)return;
+  // Drop the detached snapshot and handlers, including long practices.
+  lanes.replaceChildren();body.replaceChildren();
+  for(const id of ['bookPrev','bookNext','bookCSV','bookSort'])$(id).onclick=null;
+ };
+ draw();dialog.showModal();
+ buttons.get(selected)?.scrollIntoView({block:'nearest'});
+}

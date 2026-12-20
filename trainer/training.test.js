@@ -10257,3 +10257,101 @@ test('The stationary races clear the BLDC windings, rotating cap and shaft steps
   }
  }finally{delete globalThis.document}
 });
+
+import {practiceJournal,sprintJournal,tourJournal,journalRows,journalCSV,lapStats,journalDuration} from './lap-journal.js';
+import {practiceTick} from './practice.js';
+
+test('Practice log follows physical lane numbers, revisits, deslots and mixed laps without exporting partial time',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const c=circuit(v.id),bank=freshLanes(),car=tunedProfile('es24');
+  let s=new Session(laneIndex(1,c),car,c,bank[laneIndex(1,c)]);
+  assert.deepEqual(lapStats(journalRows(practiceJournal(s,'Гость'),0)),{count:0,best:null,total:0,average:null});
+  const cross=(time,mixed=false)=>{
+   s.started=true;s.clock=30;s.s=s.track.length-.0001;s.v=2;s.lapStart=s.clock-time;
+   s.lapOffs=2;
+   practiceTick(s,.2,.55,0,mixed);
+   const lap=s.laps.at(-1);
+   assert.equal(lap.temperature,s.motorTemp);
+   assert.equal(lap.clearance,s.tyres.clearance);
+   assert.equal(lap.offs,2);
+  };
+  cross(6.404);
+  const first=s.laps[0],temp=first.temperature;
+  for(let n=c.lanes;n>=2;n--){
+   s=changePracticeLane(s,laneIndex(n,c),bank);cross(6+n/100);
+  }
+  s=changePracticeLane(s,laneIndex(1,c),bank);cross(7.5,true);
+  s.clock+=3;s.motorTemp=56;
+  const book=practiceJournal(s,'=Пилот;"1"');
+  assert.equal(book.selected,0);assert.equal(book.entries.length,c.lanes);
+  assert.deepEqual(book.entries.map(e=>e.lane),Array.from({length:c.lanes},(_,i)=>i+1));
+  assert.deepEqual(journalRows(book,0).map(l=>l.time),[7500,6404]);
+  assert.equal(journalRows(book,0,true)[0].temperature,temp);
+  assert.equal(s.laps[0],first);assert.equal(s.laps[1].mixed,true);
+  const lines=journalCSV(book).split('\r\n');
+  assert.equal(lines.length,c.lanes+2);
+  assert.ok(lines[1].includes("'=Пилот;"+'""1""')&&lines[1].includes('"6,404"'));
+  assert.ok(lines[2].endsWith('"Да"')&&lines[2].includes('"1,096"'));
+  assert.ok(!lines.join('').includes('Сход'));
+  assert.equal(lines.at(-1).split('";"')[5],String(c.lanes));
+ }
+});
+
+test('Sprint timing includes every completed lap and ties at the displayed millisecond',()=>{
+ const s=new Session(0,tunedProfile('prod24'),circuit('orsk'));
+ s.laps=[{time:5.9973,offs:2},{time:5.9971},{time:7.222}];
+ const b=sprintJournal(s,'Вираж');
+ assert.equal(b.entries[0].lane,laneNumber(0,s.course));
+ assert.deepEqual(journalRows(b,0,true).map(l=>l.index),[1,2,3]);
+ assert.deepEqual(journalRows(b,0).map(l=>l.index),[3,2,1]);
+ assert.deepEqual(lapStats(b.entries[0].rows),{count:3,best:5997,total:19216,average:6405});
+ assert.equal(s.laps[0].time,5.9973);
+ assert.equal(journalDuration(60001),'1:00,001');
+ assert.equal(journalDuration(3600000),'60:00,000');
+});
+
+test('G-7 journals show both qualifying attempts once and start a clean final after classification',()=>{
+ const c=circuit('orsk'),profile=tunedProfile('g7');
+ const series=createSeries({model:'g7',course:'orsk',lane:2,count:8,russian:true,level:2,duration:60},cleanRun);
+ const next=()=>new TimedHeat(series,c,profile,[freshLanes()],cleanRun);
+ const a=next();
+ for(const [i,s] of a.sessions.entries())s.laps=[{time:4.0002},{time:5+i/10}];
+ a.complete();assert.equal(series.round,1);
+ assert.equal(tourJournal(a,0).entries.length,1);
+ const b=next();
+ for(const [i,s] of b.sessions.entries())s.laps=[{time:i===1?4.401:4.9}];
+ for(const done of [false,true]){
+  if(done)b.complete();
+  const book=tourJournal(b,1);
+  assert.ok(book.qual);assert.equal(book.selected,-1);
+  assert.deepEqual(book.entries.map(e=>[e.round,e.lane]),[[1,2],[2,2]]);
+  assert.deepEqual(journalRows(book,-1,true).map(e=>e.time),[4000,4401,5100]);
+  assert.equal(b.rows()[0].id,1);
+  const csv=journalCSV(book).split('\r\n');
+  assert.equal(csv.length,4);
+  assert.ok(csv[3].endsWith('"0,000";"0,401"'));
+ }
+ assert.equal(series.phase,'final');
+ const f=next();
+ f.player.laps=[{time:5}];f.complete();
+ const g=next();
+ g.player.laps=[{time:6}];
+ const show=()=>journalRows(tourJournal(g,0),-1).map(l=>[l.round,l.time]);
+ assert.deepEqual(show(),[[2,6000],[1,5000]]);
+ g.complete();assert.deepEqual(show(),[[2,6000],[1,5000]]);
+});
+
+test('Trial, eliminated and cut-off drivers have only their own timed runs in the selected stage',()=>{
+ const {series}=ruFixture('es24'),car=tunedProfile('es24');
+ const trial=new TimedHeat(series,circuit(),car,[freshLanes(),freshLanes()],cleanRun,true);
+ trial.player.laps=[{time:8.75}];trial.complete();
+ assert.deepEqual(journalRows(tourJournal(trial,0),0).map(x=>x.time),[8750]);
+ const before=series.pilots[0].history.length;
+ const round=new TimedHeat(series,circuit(),car,[freshLanes(),freshLanes()],cleanRun);
+ assert.equal(journalRows(tourJournal(round,0),0).length,0);
+ assert.equal(series.pilots[0].history.length,before);
+ const out=series.pilots[1],saved=out.history.at(-1);
+ round.sessions[1]=null;
+ assert.equal(tourJournal(round,1).mode,'Квалификация');
+ assert.equal(journalRows(tourJournal(round,1),0).length,saved.times.length);
+});

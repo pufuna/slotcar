@@ -6,6 +6,8 @@ import {callPlan} from './custody.js';
 import {postMap} from './post-map.js';
 import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
+import {tourJournal} from './lap-journal.js';
+import {pilotTimes} from './lap-journal-ui.js';
 import {saveCSV} from './results.js';
 import {equipmentLine} from './opponents.js';
 import {tear,mountLabel} from './body-entry.js';
@@ -273,6 +275,8 @@ export function cupMenu(heat,options){
      const cell=row.insertCell();cell.textContent=t;
      if(k===3)cell.className='score';
      if(k===1){
+      cell.replaceChildren();
+      pilotTimes(row,cell,r.name,()=>tourJournal(heat,r.id));
       if(ru){
        const tag=document.createElement('span');
        tag.className='entryTag';tag.textContent='№ '+entryNumber(series.config,r.id);

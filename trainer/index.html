@@ -118,7 +118,7 @@
 <div id="dash">
 <button id="badge" aria-haspopup="dialog" aria-keyshortcuts="L">5</button>
 <div><small id="raceCity">Модель</small><span id="modelName">ES-24</span></div>
-<div class="stat"><small>Круг</small><b id="lap">1</b></div>
+<button class="stat" id="lapJournal" title="Время кругов · J" aria-keyshortcuts="J" aria-haspopup="dialog"><small>Круг</small><b id="lap">1</b></button>
 <div><small>Прошлый</small><b id="last">—</b></div>
 <div id="liveTime"><small>Сейчас</small><b id="lapClock">0,000</b></div>
 <div><small>Лучший</small><b id="best">—</b></div>
@@ -255,6 +255,42 @@
    <label>Поворот<output id="coatAngleText"></output><input type="range" min="-180" max="180" id="coatAngle"></label>
    <label>Непрозрачность<output id="coatAlphaText"></output><input type="range" min="0" max="100" id="coatAlpha"></label>
   </div>
+ </div>
+</dialog>
+<dialog id="lapBook" aria-labelledby="bookTitle">
+ <div class="bookTop">
+  <div><small id="bookMode"></small><h2 id="bookTitle">Время кругов</h2></div>
+  <div id="bookVenue"></div>
+  <button id="bookClose" aria-label="Закрыть" autofocus>×</button>
+ </div>
+ <div class="bookBody">
+  <section class="bookList">
+   <div class="bookHead"><small id="bookBy"></small><small>Круги</small><small>Лучший</small></div>
+   <div id="bookLanes" role="group" aria-label="Выбор заезда"></div>
+  </section>
+  <section class="bookDetail">
+   <div id="bookStats" aria-live="polite">
+    <div><small>Круги</small><b id="bookCount"></b></div>
+    <div><small>Лучший</small><b id="bookBest"></b></div>
+    <div><small>Средний</small><b id="bookMean"></b></div>
+    <div title="Сумма времени полных кругов"><small>Сумма</small><b id="bookTotal"></b></div>
+    <button id="bookSort" title="Изменить порядок кругов"></button>
+   </div>
+   <div id="bookTimes">
+    <table><thead><tr><th id="bookRun">Заезд</th><th>Круг</th><th>Время, с</th><th>К лучшему</th><th class="bookData">Мотор, °C</th><th class="bookData">Клиренс, мм</th></tr></thead>
+    <tbody id="bookRows"></tbody></table>
+    <p id="bookEmpty">Заверши первый круг, чтобы увидеть его время.</p>
+   </div>
+   <div id="bookPages">
+    <button id="bookPrev" aria-label="Предыдущая страница">‹</button>
+    <span id="bookPage"></span>
+    <button id="bookNext" aria-label="Следующая страница">›</button>
+   </div>
+  </section>
+ </div>
+ <div class="bookBottom">
+  <p id="bookNote"></p>
+  <button id="bookCSV">Сохранить CSV</button><button id="bookBack" class="hot">Назад</button>
  </div>
 </dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>

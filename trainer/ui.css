@@ -1647,3 +1647,71 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
  #scrutineering .tcDriver{margin-top:5px}
  #scrutineering #tcNote{font-size:13px}
 }
+
+/* Session timing. Keep the existing counter footprint even in compact HUD. */
+#dash #lapJournal{display:block;color:var(--primary);height:auto;padding-right:0;border-radius:0;text-align:left;opacity:1;cursor:default}
+#dash #lapJournal b{font:600 clamp(21px,1.9vw,38px)/1 Barlow;display:block;font-variant-numeric:tabular-nums}
+#dash #lapJournal:enabled{cursor:pointer}
+#dash #lapJournal:enabled small:after{content:'›';margin-left:4px;color:var(--red)}
+#dash #lapJournal:enabled:hover{color:var(--red);background:none}
+#botRows tr,#tourRows tr{cursor:pointer}
+#botRows tr:hover,#tourRows tr:hover{background:var(--tile)}
+#modal button.pilotTimes{display:inline;padding:0;vertical-align:baseline;background:none;border:0;height:auto;color:inherit;text-align:left;font:inherit}
+#modal button.pilotTimes:after{content:'›';color:var(--red);padding-left:6px}
+#modal tr:hover .pilotTimes{text-decoration:underline;text-underline-offset:3px}
+#lapBook{width:min(980px,96vw);padding:0;font-variant-numeric:tabular-nums;overflow:hidden}
+#lapBook[open]{display:flex;flex-direction:column}
+.bookTop,.bookBottom,#bookPages,#bookStats{display:flex;align-items:center;gap:14px}
+.bookTop{padding:18px 22px 15px;border-bottom:var(--line)}
+#bookTitle{margin:4px 0 0;font-size:23px}
+#bookMode{color:var(--good);letter-spacing:.085em}
+#bookVenue{margin-left:auto;color:var(--muted);max-width:38%;text-align:right}
+#bookClose{padding:0;width:36px;font-size:22px;border-radius:50%}
+.bookBody{display:grid;grid-template-columns:31% 1fr;min-height:0;height:clamp(330px,58vh,486px)}
+.bookList{background:var(--tile);border-right:var(--line);display:flex;flex-direction:column;min-height:0;padding:10px}
+.bookHead,#bookLanes button{display:grid;grid-template-columns:1fr 44px 59px;gap:5px;text-align:right;align-items:center;padding:0 10px}
+.bookHead{height:36px;flex-shrink:0}
+.bookHead small{font-size:10px;letter-spacing:.05em;margin:0}
+#bookLanes{overflow:auto;min-height:0}
+#bookLanes button{width:100%;height:43px;font-size:13px;border:1px solid transparent;color:var(--primary)}
+.bookHead small:first-child,#bookLanes span:first-child{text-align:left;display:flex;align-items:center;gap:8px}
+#bookLanes button[aria-pressed=true]{background:var(--paper);border:var(--line);box-shadow:inset 3px 0 var(--red)}
+#bookLanes i{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002;flex-shrink:0}
+#bookLanes strong{font:600 19px Barlow}
+.bookDetail{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 22px}
+#bookStats{gap:clamp(14px,2vw,32px);padding:18px 0 14px}
+#bookStats small{display:block;margin-bottom:3px;font-size:10px}
+#bookStats b{font:600 30px/1 Barlow}
+#bookStats #bookBest{color:var(--good)}
+#bookSort{margin-left:auto;padding:0 12px;font-size:13px}
+#bookSort:before{content:'↓';color:var(--red)}
+#bookTimes{flex:1;overflow:auto;min-height:0}
+#bookTimes table{width:100%;text-align:right;border-collapse:separate;border-spacing:0;font-size:14px}
+#bookTimes th,#bookTimes td{line-height:19px;padding:6px 11px;border-bottom:var(--line);white-space:nowrap}
+#bookTimes th{position:sticky;top:0;background:var(--paper);font-size:12px;color:var(--muted)}
+#bookTimes td:nth-child(3){font-weight:800}
+#bookTimes td:nth-child(4){color:var(--muted);font-size:13px}
+#bookTimes .quickest{background:#08735f10}
+#bookTimes .quickest td:is(:nth-child(3),:nth-child(4)){color:var(--good);font-weight:800}
+#lapBook:not(.multiBook) #bookTimes tr>:first-child,#lapBook:not(.practiceBook) .bookData{display:none}
+#bookEmpty{margin:26px 8px}
+#bookPages{justify-content:center;height:47px;font-size:12px}
+#bookPages button{height:30px;font-size:18px}
+#lapBook button:disabled{opacity:.55;cursor:default}
+.bookBottom{padding:13px 22px;border-top:var(--line)}
+.bookBottom p{font-size:12px;margin:0 auto 0 0}
+#bookBack{background:var(--red);color:white;min-width:102px}
+#bookBack:hover{background:#b12f20}
+@media(max-height:740px),(max-width:980px){
+ .bookTop{padding:10px 16px}
+ .bookBottom{padding:10px 16px;gap:9px}
+ .bookDetail{padding:0 14px}
+ #bookStats{padding:9px 0}
+ #bookStats b{font-size:24px}
+ #bookLanes button{height:36px;font-size:12px;padding:0 7px}
+ #bookTimes th,#bookTimes td{line-height:18px;padding:5px 7px}
+ #bookPages{height:39px}
+}
+@media(max-height:655px){
+ #bookTimes th,#bookTimes td{padding-block:3px}
+}

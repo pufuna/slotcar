@@ -45,6 +45,7 @@ export function raceOverlay(){
    row('Z X V',stages.map(x=>x+'%').join('  /  '));
   }
   if(!quick&&!cup&&!network)row('1–'+lanes+' L','Смена дорожки');
+  if(!quick&&!cup&&!network)row('J','Время кругов по дорожкам');
   row('F2 C','Сменить камеру');
   row('F3','Кто в кадре');
   row('F4',alt?'Обычный ракурс':alternate[mode]);

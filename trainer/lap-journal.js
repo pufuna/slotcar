@@ -1,0 +1,92 @@
+import {laneNumber} from './track.js';
+import {csvRows,safeName} from './results.js';
+import {stageName} from './competition.js';
+
+const ms=t=>Math.round(t*1000);
+export const journalTime=t=>t==null?'—':(t/1000).toFixed(3).replace('.',',');
+
+export const journalDuration=t=>Math.floor(t/60000)+':'+journalTime(t%60000).padStart(6,'0');
+
+// Snapshots only. Sorting a qualification attempt must never reorder the
+// underlying history, which is also used for seeding and CSV protocols.
+function stint(lane,title,laps,round=null){
+ return {lane,title,round,rows:laps.map((lap,i)=>({
+  lane,round,index:i+1,time:ms(lap.time??lap),
+  mixed:!!lap.mixed,temperature:lap.temperature,clearance:lap.clearance
+ }))};
+}
+
+export function practiceJournal(s,name){
+ const {course}=s,lanes=new Map(s.otherLanes);
+ lanes.set(s.index,s.laps);
+ const entries=Array.from(lanes,([i,laps])=>{
+  const n=laneNumber(i,course);
+  return stint(n,'Дорожка '+n,laps);
+ }).sort((a,b)=>a.lane-b.lane);
+ return {course,name,model:s.car.name,mode:'Тренировка',practice:true,
+  selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};
+}
+
+export function sprintJournal(s,name){
+ const lane=laneNumber(s.index,s.course);
+ return {course:s.course,name,model:s.car.name,mode:'Гонка с ботами',selected:0,
+  entries:[stint(lane,'Дорожка '+lane,s.laps)]};
+}
+
+export function tourJournal(heat,id){
+ const pilot=heat.series.pilots[id],s=heat.sessions[id],{course,car}=heat.player;
+ // Advancement may already have reset series.round or moved the field
+ // on to the next phase. An eliminated pilot retains their last phase.
+ const phase=s?heat.phase:pilot.history.at(-1)?.phase;
+ const qual=phase==='qual'&&!heat.trial;
+ const entry=(lane,round,times)=>stint(lane,
+  heat.trial?'Дорожка '+lane:(qual?'Попытка ':'Заезд ')+(round+1),times,heat.trial?null:round+1);
+ const entries=heat.trial?[]:pilot.history.filter(h=>h.phase===phase)
+  .map(h=>entry(h.lane,h.round,h.times));
+ // Trials are never recorded. A completed scoring stint is already
+ // present in history, including when phase or group has just changed.
+ if(s&&(heat.trial||!heat.results))entries.push(entry(laneNumber(s.index,course),heat.round,s.laps));
+ return {course,name:pilot.name,model:car.name,mode:heat.trial?heat.title:stageName(phase,0,1),
+  qual,selected:entries.length===1?0:-1,entries};
+}
+
+export function lapStats(rows){
+ let best=null,total=0;
+ for(const {time} of rows){
+  if(best===null||time<best)best=time;
+  total+=time;
+ }
+ return {count:rows.length,best,average:rows.length?Math.round(total/rows.length):null,total};
+}
+
+export function journalRows(book,index,fastest=false){
+ const rows=index<0?book.entries.flatMap(e=>e.rows):book.entries[index].rows.slice();
+ // Practice changes may alternate between lanes. Show only a single
+ // lane in practice, where numbering starts at one on each lane.
+ if(fastest)rows.sort((a,b)=>a.time-b.time);
+ else rows.reverse();
+ return rows;
+}
+
+// The CSV always covers the entire session, including previously visited
+// lanes. It is independent of page, sort order and selection in the UI.
+export function journalCSV(book){
+ const {course,model,name,mode}=book;
+ const header=['Трасса','Класс','Пилот','Режим','Заезд','Дорожка','Круг','Время круга, с','К лучшему в заезде, с'];
+ const combined=!book.practice&&book.entries.length>1;
+ const stageBest=combined?lapStats(book.entries.flatMap(e=>e.rows)).best:null;
+ if(combined)header.push('К лучшему на этапе, с');
+ if(book.practice)header.push('Мотор, °C','Клиренс, мм','Смена настройки на круге');
+ const data=[header],info=[safeName(course.city+' · '+course.name),model,safeName(name),mode];
+ const number=(x,n)=>Number.isFinite(x)?x.toFixed(n).replace('.',','):'';
+ for(const entry of book.entries){
+  const {best}=lapStats(entry.rows);
+  for(const lap of entry.rows){
+   const row=[...info,lap.round??'',lap.lane,lap.index,journalTime(lap.time),journalTime(lap.time-best)];
+   if(combined)row.push(journalTime(lap.time-stageBest));
+   if(book.practice)row.push(number(lap.temperature,1),number(lap.clearance,2),lap.mixed?'Да':'');
+   data.push(row);
+  }
+ }
+ return csvRows(data);
+}
