@@ -1,6 +1,6 @@
 import {frontAxle} from './formula-spec.js';
 import {wheelKit, freshClearance} from './wheel-kit.js';
-import {drives} from './drive.js';
+import {drives,hubInset} from './drive.js';
 import {grainFinish} from './materials.js';
 import {detailLevel} from './light.js';
 import * as T from 'three';
@@ -95,7 +95,7 @@ function axle(car,x,stock,width,edge,front,kit){
     [hub+.08,depth+.44],[hub,width-.27],[hub+.14,width-.08],[bore,width]]);
    lathe(alloy,[[bore-.67,depth-.81],[bore-.84,depth-.72],[hub+.22,depth+.18],
     [hub,depth+.12],[hub-.1,depth-.6],[hub-.28,depth-.68],[shaft+.13,depth-.68],
-    [shaft+.01,depth-.5],[shaft+.01,width-.05],[hub,width-.05]]);
+    [shaft+.01,depth-.5],[shaft+.01,width-hubInset],[hub,width-hubInset]]);
    ring(alloy,bore-.29,.069,.17);
    ring(dark,shaft+.32,.063,depth-.68);
    if(!kit.spindle)cylinder(dark,shaft,.21,depth-.15);

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {laminate,boardPlans,circle} from './fr4.js';
+import {laminate,boardPlans,circle,juniorPost,juniorSpindle} from './fr4.js';
 export {boardPlans} from './fr4.js';
 
 // Small weave only under magnification. Fade it out beyond pixel
@@ -31,8 +31,9 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   const skin=foil?.035:0;
   // sheet() adds .075 bevel on both faces. Keep the end faces at
   // exactly the specified clearance and total laminate thickness.
-  sheet(stock,p.outline,p.holes.concat(p.bores??[]),p.base+.075,gauge-.15-skin);
-  if(foil)add(copper,stamping(p.outline,p.holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
+  const holes=p.holes.concat(p.bores??[]);
+  sheet(stock,p.outline,holes,p.base+.075,gauge-.15-skin);
+  if(foil)add(copper,stamping(p.outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
  }
  function rivet(x,z,h,metal=brass){
   // Head exposed on top. A flush countersink stops at the reference
@@ -52,19 +53,47 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   add(steel,new T.CylinderGeometry(1.18,1.79,.15,18),x,.875,z);
   box(ink,x,.81,z,2,.02,.28);
  }
+ // Folded cheeks carry flanged U70s. The same outer face locates
+ // the external lip in fitRearBearings. The mill clears the cylindrical
+ // body even at the flats of the polygon after the edge bevel.
+ const {seat,stock:thick,bevel}=juniorPost;
+ const bore=juniorSpindle.bearing.od/2/Math.cos(Math.PI/40)+bevel+.006;
+ const linked=key==='split',t=linked?.68:.8;
+ const r=riveted?3.12:linked?3.20:3.55;
+ const bend=top+t;
+ if(linked){
+  // Transverse web and asymmetric feet around the D-can opening.
+  const web=[[-55.25,8.31],[-55.25,-8.31],[-51.7,-8.31],[-52.25,-4.1],[-52.25,4.1],[-51.7,8.31]];
+  add(steel,stamping(web,[],t-.06,.03),0,top+.03,0);
+ }
  for(const s of [-1,1]){
-  // Angle bracket, bearing shell, visible races and a dark dust shield.
-  const z=s*14.79;
-  const outline=[[-4.7,top],[-4.7,4.55],[-3.97,rear.y]];
-  for(let i=1;i<=24;i++)outline.push([-3.97*Math.cos(i*Math.PI/24),rear.y+3.97*Math.sin(i*Math.PI/24)]);
-  outline.push([4.7,4.55],[4.7,top]);
-  const lug=stamping(outline,[circle(0,rear.y,3.02)],.94,.035).rotateX(-Math.PI/2);
-  add(titanium,lug,rear.x,0,z+.47);
-  box(titanium,rear.x,top+.4,z-s*2.85,9.4,.8,6.65);
-  screw(rear.x-2.6,s*10.4,top+.8);
-  for(const [a,b,d,m] of [[2.98,2.54,2.06,steel],[2.53,1.62,1.94,ink],[1.61,1.2,2.18,steel]]){
-   const ring=stamping(circle(0,0,a),[circle(0,0,b)],d,.016).rotateX(-Math.PI/2);
-   add(m,ring,rear.x,rear.y,z+d/2);
+  // The kit has two broad feet. The folded versions narrow to a tab
+  // below the eye. Keep the foot flat against the laminate at all gauges.
+  const left=riveted?4.36:linked?4.85:4.6,right=riveted?1.35:linked?1.55:1.7;
+  const sweep=parts===2?.18:riveted?.71:.87;
+  const outline=[[-left,bend+.035],[-left+.35,bend+.8]];
+  for(let i=0;i<=36;i++){
+   const a=-sweep+i*(Math.PI+2*sweep)/36;
+   outline.push([-r*Math.cos(a),rear.y+r*Math.sin(a)]);
+  }
+  outline.push([right,bend+.68],[right,bend+.035]);
+  const lug=stamping(outline,[circle(0,rear.y,bore)],thick,bevel).rotateX(-Math.PI/2);
+  add(linked?steel:titanium,lug,rear.x,0,s*(seat-bevel-thick/2)+thick/2);
+  const toe=linked?(s>0?2.9:4.2):right;
+  const foot=[[-left,seat-.03],[toe,seat-.03],...(linked?[[toe,14.18],[right,13.60]]:[]),
+   [right,9.1],[right-.78,8.34],[-left+.55,8.34],[-left,9.06]];
+  const plate=stamping(foot,[circle(-2.6,10.4,1.48)],t-.06,.03);
+  if(s<0)plate.rotateX(Math.PI).translate(0,t-.06,0);
+  add(linked?steel:titanium,plate,rear.x,top+.03,0);
+  // Foot screws and clinched rivets pass through the board and the
+  // bracket. Their recessed heads share the board's underside datum.
+  if(!riveted){
+   add(steel,new T.CylinderGeometry(1.26,1.26,bend-.88,24),rear.x-2.6,(bend+.88)/2,s*10.4);
+  }
+  screw(rear.x-2.6,s*10.4,bend);
+  if(linked||riveted){
+   const fillet=new T.SphereGeometry(1,22,10).scale(2.43,.42,.59);
+   add(steel,fillet,rear.x-1.15,bend+.05,s*(seat-thick-.22));
   }
   if(parts===3)for(const {x} of bridges){
    if(riveted){

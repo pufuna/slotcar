@@ -1,4 +1,5 @@
 import {productionFrameClass,hawkClass} from './frame-family.js';
+import {juniorSpindle} from './fr4.js';
 import {drives} from './drive.js';
 
 // Slot Racing Shop. Width and seat diameter in mm, mass per PAIR in g.
@@ -105,6 +106,7 @@ const wingShaft=(code,length)=>Object.freeze({name:'Koford '+code,length,channel
  bearing:open,flats:[[-22.6,2.8],[16.93,2.05],[22.6,2.8]],depth:.13});
 const long=wingShaft('M697F',53),short=wingShaft('M697N',53-25.4/8);
 function raceAxle(id,frame){
+ if(id==='junior24')return juniorSpindle;
  if(id==='f132')return mid;
  if(id==='g7')return frame==='narrow'?short:long;
  return null;
@@ -115,7 +117,7 @@ export function wheelKit(id,setup){
  const stock=pair(family[0],ref),fresh=pair(rim,R);
  const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
  const spindle=productionAxle(id)??euroAxle(id)??raceAxle(id,setup?.frame);
- return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:spindle?{solid:!spindle.channel,bushings:!!spindle.bush,spindle}:{}),
+ return {rim,wall,radius:R,...(spindle?{solid:!spindle.channel,bushings:!!spindle.bush,spindle}:{}),
   axle:id.startsWith('es')?2:2.36,
   edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
   grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,

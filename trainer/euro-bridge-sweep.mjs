@@ -12,7 +12,8 @@ const ctx=new Proxy({},{get:()=>()=>ctx});
 globalThis.document={createElement:()=>({getContext:()=>ctx})};
 // --machined measures the anglewinder G-7 and the inline F1-32.
 // The F1 crown sits *between* the posts. Test both axial faces.
-const machined=process.argv.includes('--machined');
+const classes=process.argv.includes('--machined')?['g7','f132']:
+ process.argv.includes('--junior')?['junior24']:['es32','es24'];
 // An axial bounding box around the entire crown includes the empty
 // corner between its boss and the chassis. Use one cylindrical envelope
 // per moving mesh. Compare against the closest possible radius of each
@@ -101,18 +102,22 @@ function inspect(p){
   }
  },'posts');
  const gap=inline?crownGap:(origin.z-gearBox.max.z)*1000-outside;
+ // The gear and both wheels shift together, so their relative gap
+ // stays constant. Inward movement brings the gear closer to the post.
+ const stops=chassis.getObjectByName('rear-spindle')?.userData.stops;
+ if(stops)assert.ok(gap>stops.drive);
  assert.ok(Number.isFinite(gap)&&gap>0&&inner>0,JSON.stringify({id:p.id,setup:p.setup,gap,inner}));
  car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
- return [gap,inner];
+ return stops?[gap,inner,gap-stops.drive]:[gap,inner];
 }
-console.log('class,frame,module,angle,spur_teeth,hardware_mm,rim_mm');
-for(const id of machined?['g7','f132']:['es32','es24'])for(const [frame] of frameList(id)){
+console.log('class,frame,module,angle,spur_teeth,hardware_mm,rim_mm'+(classes.includes('junior24')?',inward_mm':''));
+for(const id of classes)for(const [frame] of frameList(id)){
  const base=tunedProfile(id,null,{frame}).setup;
  for(const module of choices(id,base).module?.[1]??[undefined]){
   const spec={...base,module};
   for(const cut of choices(id,spec).cut?.[1]??[0]){
    const opts=choices(id,{...spec,cut}),spurs=opts.spur[1];
-   for(const spur of new Set([Math.min(...spurs),Math.max(...spurs)])){
+   for(const spur of id==='junior24'?spurs:new Set([Math.min(...spurs),Math.max(...spurs)])){
     const p=tunedProfile(id,null,{...spec,cut,spur});
     assert.deepEqual([p.setup.frame,p.setup.module,p.setup.cut??0,p.setup.spur],[frame,module,cut,spur]);
     const other=readCar({model:id,format:'club',limit:'any'},packCar(p,'mint')).profile;

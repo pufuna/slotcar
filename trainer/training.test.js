@@ -6517,6 +6517,7 @@ test('ES-24U checks Russian admission and keeps motor and frame through SC54',()
  reject('4.9.5',{can:{...kit.can,magnet:{material:'neo',segments:4}}});
  reject('4.9.6',{axial:{...kit.axial,drive:{od:6.1}}});
  reject('4.9.7',{},{solid:false});
+ reject('4.9.7',{},{spindle:{...wheels.spindle,channel:1.52}});
  reject('4.9.2',{},{axle:2.35});
  for(const bad of [{sideWindow:39.9},{roof:25.9},{shellLength:165.1},{archHigh:18.1},{archLow:14.9}])reject('4.9.3',{},{},bad);
  const b=tunedProfile(model,null,{drive:'bldc',unit:'p9'}),packet=packCar(b,'lime');
@@ -8187,7 +8188,7 @@ test('Production rear supports stay plain independently of motor bearings in all
   }
  }
  const p=tunedProfile('junior24');
- assert.ok(!p.wheels.bushings&&!p.wheels.spindle);
+ assert.ok(!p.wheels.bushings&&!p.wheels.spindle.bush&&p.wheels.spindle.bearing);
  assert.ok(!p.kit.checks.some(r=>r.label==='Задняя ось и опоры'));
 });
 
@@ -8649,7 +8650,7 @@ test('The axle bench aligns zero with the end, keeps both Vs clear of the flats 
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
-  for(const id of ['f132','g7','es24','es32','prod32','prod24','junior32']){
+  for(const id of ['f132','g7','es24','es32','prod32','prod24','junior32','junior24']){
    const kit=tunedProfile(id).wheels;
    for(const end of [true,false]){
     const display=spindleDisplay(kit,end),group=display.group;
@@ -8676,5 +8677,93 @@ test('The axle bench aligns zero with the end, keeps both Vs clear of the flats 
     assert.equal(count,resources.size);
    }
   }
+ }finally{delete globalThis.document}
+});
+
+test('ES-24U uses five balls per U70, shields on both sides and a solid 55 mm JK A1',()=>{
+ const {wheels}=tunedProfile('junior24');
+ const {spindle:s}=wheels,b=s.bearing;
+ assert.deepEqual([s.name,s.length,wheels.solid,b.name,b.od,b.bore],['JK A1',55,true,'JK U70',4.76,2.36]);
+ assert.ok(!s.channel&&!s.bush&&b.shield&&b.knownBalls);
+ const parts=bearingParts(b,true);
+ assert.deepEqual(parts.map(p=>p.name),['outer','inner','rear-shield','front-shield','balls','cage']);
+ const geo=parts.find(p=>p.name==='balls').g;
+ // Each sphere is built from its own contiguous group of indexed vertices.
+ const seen=new Set(),groups=new Map();
+ const index=geo.index;
+ for(let i=0;i<index.count;i+=3){
+  const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];
+  for(const k of ids){
+   if(!groups.has(k))groups.set(k,new Set());
+   for(const j of ids)groups.get(k).add(j);
+  }
+ }
+ let count=0;
+ for(const i of groups.keys())if(!seen.has(i)){
+  const todo=[i];count++;
+  while(todo.length){
+   const k=todo.pop();
+   if(seen.has(k))continue;
+   seen.add(k);todo.push(...groups.get(k));
+  }
+ }
+ assert.equal(count,5);
+ for(const {g} of parts)g.dispose();
+});
+
+test('ES-24U end stops close opposite gaps and restore the fitted axle after all twelve rim and frame inspections',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const near=(x,y)=>assert.ok(Math.abs(x-y)<.00001,x+' vs '+y);
+ let n=0;
+ try{
+  for(const [frame] of frameList('junior24'))for(const rim of rims.junior24){
+   const p=tunedProfile('junior24',null,{frame,rim:rim.code});
+   const car=buildModel('junior24','mint',false,null,false,p.setup);
+   car.showChassis(true);car.setWear(.31);car.setWheelTravel(.36);
+   const get=k=>car.getObjectByName(k),shaft=get('rear-spindle'),ch=get('chassis');
+   const bearing=get('gear-bearing'),hub=get('rear-axle');
+   const {stops}=shaft.userData;
+   near(stops.total,.16);
+   assert.deepEqual(stops.washers.map(w=>w.width),[.56,.56,4.06,.254]);
+   car.updateMatrixWorld(true);
+   const ends=new Box3().setFromObject(shaft,true);
+   near(1000*(ends.max.z-ends.min.z),55);
+   const gearZ=bearing.position.z;
+   const rake=get('rear-ride-height').rotation.z;
+   for(const view of ['posts','bridge','playGear','playWheel']){
+    const play=view.startsWith('play');
+    assert.throws(()=>withBareFrame(car,()=>{
+     car.updateMatrixWorld(true);
+     assert.equal(shaft.visible,view!=='posts');
+     assert.equal(bearing.visible,play);
+     assert.equal(hub.visible,play);
+     near(shaft.position.z,bearing.position.z-gearZ);near(shaft.position.z,-hub.position.z);
+     if(play){
+      // Read the installed shoulders straight from the metal mesh.
+      const a=shaft.geometry.attributes.position;
+      const z=[];
+      for(let i=0;i<a.count;i++)if(Math.hypot(a.getX(i),a.getY(i))>1.32)z.push(a.getZ(i)+shaft.position.z);
+      const positive=z.filter(v=>v>0),negative=z.filter(v=>v<0);
+      const gap=view==='playGear'?.16:0;
+      near(Math.min(...positive)-15.598,gap);
+      near(-Math.max(...negative)-15.598,.16-gap);
+      const collar=new Box3().setFromBufferAttribute(get('collar').geometry.attributes.position);
+      near(Math.max(...positive),bearing.position.z+collar.min.z);
+      near(-Math.min(...negative),19.95+hub.position.z);
+     }else{
+      const from=ch.localToWorld(hub.position.clone().add(new Vector3(.21,.15,49)));
+      const ray=new Raycaster(from,new Vector3(0,0,1),0,.098);
+      assert.equal(ray.intersectObjects(ch.children.filter(m=>m.visible)).length>0,view==='bridge');
+     }
+     throw new Error('end inspection');
+    },view),/end inspection/);
+    assert.equal(shaft.position.z,0);assert.equal(hub.position.z,0);
+    assert.equal(bearing.position.z,gearZ);assert.equal(get('rear-ride-height').rotation.z,rake);
+    assert.ok(bearing.visible&&hub.visible&&shaft.visible);
+   }
+   car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});n++;
+  }
+  assert.equal(n,12);
  }finally{delete globalThis.document}
 });

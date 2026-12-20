@@ -1,3 +1,4 @@
+import {juniorPost} from './fr4.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -14,7 +15,7 @@ const turn=(points,n)=>new T.LatheGeometry(points.concat([points[0]]).map(([r,z]
 export function bearingParts(spec,detail=false){
  const {length:w,lip,od,bore,balls,shield}=spec;
  const {k,pitch,ball,at}=section(spec);
- const n=detail?96:32,r=od/2,b=bore/2+.012,h=w/2,t=lip-h;
+ const n=detail?96:spec.knownBalls?64:32,r=od/2,b=bore/2+.012,h=w/2,t=lip-h;
  const pieces=[];
  const add=(name,g,finish,z=0)=>pieces.push({name,g,finish,z:z+t});
  const race=side=>Array.from({length:13},(_,i)=>{
@@ -61,7 +62,7 @@ export function fitRearBearings({frame,car,rear,spec,add,steel,titanium,metal,id
  const scale=car.scale.clone().multiplyScalar(1000);
  const {pitch,ball}=section(spec);
  // Centre of the post plus half its stock and the outer bevel.
- const seat=id==='f132'?14.12+.44+.045:id==='g7'?14+1.19/2+.022:14.7*scale.z+.42;
+ const seat=id==='junior24'?juniorPost.seat:id==='f132'?14.12+.44+.045:id==='g7'?14+1.19/2+.022:14.7*scale.z+.42;
  const rotors=[];
  for(const s of [-1,1]){
   for(const {name,g,z,finish} of bearingParts(spec)){

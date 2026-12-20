@@ -1,3 +1,4 @@
+import {playViews,axleStops} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
 import {brushlessInClubOnly} from './frame-family.js';
@@ -137,7 +138,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('barBench').hidden=!showBars;
   if(showBars){
    if(partView==='bearingParts'&&!profile.wheels.spindle?.bearing)partView='ride';
-   const bridge=profile.wheels.spindle&&['bridge','posts','spindle','spindleEnd','bushes','bearingParts'].includes(partView);
+   if(id!=='junior24'&&playViews.includes(partView))partView='ride';
+   const bridge=profile.wheels.spindle&&[...playViews,'bridge','posts','spindle','spindleEnd','bushes','bearingParts'].includes(partView);
    $('bridgePanel').hidden=!bridge;
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
@@ -167,7 +169,15 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
      if(spindle.channel)spec('bridgeDepth','Канал',spindle.channel);
      else if(spindle.flats)spec('bridgeDepth','Ширина лыски',spindle.flats[0][1],true);
     }
-    for(const b of $('bridgeViews').children){
+    $('rearPlay').hidden=id!=='junior24';
+    if(playViews.includes(partView)){
+     const {total}=axleStops(profile.wheels);
+     $('fitLabel').textContent='Осевой люфт   /   '+profile.name;
+     $('fitName').textContent='Зазор у шестерни   ·   '+fmt(partView==='playGear'?total:0,2)+' мм';
+     spec('bridgeLength','Общий ход',total);
+     spec('bridgeDepth','У колеса',partView==='playGear'?0:total);
+    }
+    for(const b of [...$('bridgeViews').children,...$('rearPlay').children]){
      if(b.dataset.view==='bushes')b.textContent=bearing?'Подшипники':'Буксы';
      if(b.dataset.view==='bearingParts')b.hidden=!bearing;
      b.setAttribute('aria-pressed',partView===b.dataset.view);
@@ -406,13 +416,14 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'Сплошная ось на двух призмах. Одно деление линейки равно 1 мм. При смене дисков длина оси сохраняется.';
    if(partView==='bridge')desc.textContent=(bearing?(channel?'Полая':'Сплошная')+' ось на двух '+bearing.name+'. ':'Сплошная ось проходит через обе буксы. ')+
     'Глубина посадки в каждой ступице указана для дисков '+profile.wheels.rim.name+'.';
+   if(playViews.includes(partView))desc.textContent='Две шайбы JK U54 у шестерни. С другой стороны стоят проставка Koford M734 и шайба JK U72. Сдвиг до упора показан только на стапеле. Величина люфта расчётная.';
    if(partView==='posts')desc.textContent='Ось снята. Поверните раму и посмотрите через '+(bearing?'внутренние кольца. Фланцы':'обе буксы. Буртики')+' обращены к колёсам.';
    if(partView==='bushes')desc.textContent=bearing?
     (bearing.shield?'Закрытые подшипники. Шарики и сепаратор скрыты под стальными шайбами.':'Открытые подшипники. Видны шарики, сепаратор и оба кольца.')+' Слева фланец снизу, справа сверху.':
     'Бронзовые буксы показаны с двух сторон. Наружная канавка служит для регулировки положения оси. Буксы требуют смазки.';
    if(partView==='bearingParts')desc.textContent='Наружное кольцо с фланцем, сепаратор с шариками и внутреннее кольцо.'+
     (bearing.shield?' По краям лежат две защитные шайбы.':'')+
-    (bearing.estimated||!bearing.shield?' Число шариков оценочное.':'');
+    (bearing.knownBalls?' В каждом подшипнике '+bearing.balls+' шариков.':bearing.estimated||!bearing.shield?' Число шариков оценочное.':'');
    if(partView==='bushes'&&bearing?.estimated)desc.textContent+=bearing.shield?' Ширина оценочная.':' Ширина и посадочный диаметр оценочные.';
   }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';

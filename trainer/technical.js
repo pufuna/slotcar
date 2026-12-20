@@ -37,7 +37,9 @@ export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
   const frame='4.9.4',engine='4.9.5',body='4.9.3';
   max('Ширина модели',Math.max(wings[id].width,wheels.edge*2),83);
   min('Диаметр задней оси',wheels.axle,2.36);
-  check('Ось',wheels.solid?'Сплошная':'Трубчатая','Сплошная','4.9.7',wheels.solid);
+  const solid=wheels.solid&&!wheels.spindle?.channel;
+  check('Ось',solid?'Сплошная':'Трубчатая','Сплошная','4.9.7',solid);
+  if(wheels.spindle?.bearing)check('Задний мост','Шариковые опоры','Разрешены',frame,true);
   max('Длина прототипа',wind.shellLength,165,body);
   min('Высота кабины',wind.roof,26,body);
   min('Боковое окно',wind.sideWindow,40,body);

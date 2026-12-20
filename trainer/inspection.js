@@ -1,3 +1,4 @@
+import {playViews} from './fr4.js';
 import {hawkClass} from './frame-family.js';
 import {gearLabel} from './gearing.js';
 import {motorDisplay} from './motor-view.js';
@@ -45,9 +46,20 @@ export function withBareFrame(car,draw,focus='frame'){
  // The ride-height pivot wraps the assembly and the rear wheels.
  // Keep the entire ancestor chain visible. Level the unloaded stamping.
  const pivot=car.getObjectByName('rear-ride-height'),rake=pivot.rotation.z;
+ const spindle=playViews.includes(focus)&&chassis.getObjectByName('rear-spindle');
+ const stops=spindle?.userData?.stops;
+ const moved=[];
+ if(stops){
+  const delta=focus==='playGear'?stops.wheel:-stops.drive;
+  const shift=(o,d)=>{moved.push([o,o.position.z]);o.position.z+=d};
+  shift(spindle,delta);
+  shift(chassis.getObjectByName('gear-bearing'),delta);
+  // Chassis Z is mirrored relative to the rear wheel pivot.
+  shift(car.getObjectByName('rear-axle'),-delta);
+ }
  pivot.rotation.z=0;
  for(let child=chassis;child!==car;child=child.parent){
-  for(const o of child.parent.children)if(o!==child)hide(o);
+  for(const o of child.parent.children)if(o!==child&&!(stops&&o.name==='rear-axle'))hide(o);
  }
  const pcb=(focus==='escTop'||focus==='escBack')&&chassis.getObjectByName('esc');
  const tilt=pcb&&pcb.rotation.x;
@@ -62,6 +74,7 @@ export function withBareFrame(car,draw,focus='frame'){
    continue;
   }
   if(focus==='ballast'&&o.name==='ballast')continue;
+  if(stops&&(o===spindle||o.name==='gear-bearing'))continue;
   if(focus==='bridge'&&o.name==='rear-spindle')continue;
   if(!o.userData.frameCount){hide(o);continue}
   const g=o.geometry;
@@ -72,6 +85,7 @@ export function withBareFrame(car,draw,focus='frame'){
  finally{
   if(pcb)pcb.rotation.x=tilt;
   pivot.rotation.z=rake;
+  for(const [o,z] of moved)o.position.z=z;
   for(const [g,start,count] of ranges)g.setDrawRange(start,count);
   for(const o of hidden)o.visible=true;
  }

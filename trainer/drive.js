@@ -10,6 +10,10 @@ function setup(radius,scale,pinion,spur){
 // the chassis floor plus 0.8 mm static clearance (§4.3.2).
 export const production32Scale=24/32;
 const prod32Unit=.001*production32Scale;
+// Gear plane and D-can boss in chassis coordinates. Rim land is
+// measured inward from the inboard edge of the wheel.
+export const sideGear=Object.freeze({plane:17.95,offset:.37,width:2.96});
+export const hubInset=.05;
 export const drives={
  g7:setup(9.652,.001,8,35),es24:setup(8.65,.001,7,36),es32:setup(9.4,.00089,7,38),
  junior24:setup(8.65,.001,8,35),prod24:setup(8.65,.001,9,35),prod32:setup(.00825/prod32Unit,prod32Unit,8,32),

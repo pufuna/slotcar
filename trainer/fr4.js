@@ -1,5 +1,36 @@
+import {sideGear,hubInset} from './drive.js';
+
 // ES-24U §4.9.4. Workshop-built laminates. Dimensions in mm. The three
 // plates in the split version are linked by two additional straps.
+// ES-24U workshop assembly. Only length, ID, OD, shields, flange
+// and the number of balls are specified by the catalogue. All other
+// assembly dimensions, including the section of the JK U70, are estimates.
+export const juniorSpindle=Object.freeze({name:'JK A1',length:55,
+ bearing:Object.freeze({name:'JK U70',od:4.76,bore:2.36,length:1.98,
+  lip:.30,shield:true,balls:5,knownBalls:true,estimated:true})});
+export const juniorPost=Object.freeze({seat:15.298,stock:.94,bevel:.035});
+export const playViews=['playGear','playWheel'];
+
+// Axial distances in chassis coordinates. Positive z faces the gear.
+// Shoulder on the rim is 0.05 mm inside its tyre. Starting at each
+// clamping face and walking inwards keeps the gaps independent of tyre OD.
+export function axleStops({spindle,edge,rim}){
+ const race=juniorPost.seat+spindle.bearing.lip;
+ const gear=sideGear.plane+sideGear.offset-sideGear.width/2;
+ const hub=edge-rim.width+hubInset;
+ const washers=[];
+ function stack(face,side,widths){
+  for(const width of widths){
+   washers.push({width,z:side*(face-width/2)});
+   face-=width;
+  }
+  return face-race;
+ }
+ const drive=stack(gear,1,[.56,.56]); // JK U54 x2
+ const wheel=stack(hub,-1,[4.06,.254]); // Koford M734 + JK U72
+ return {washers,drive,wheel,total:drive+wheel};
+}
+
 export const laminates={
  one:{name:'Стеклотекстолит · 2 детали',parts:2,gauge:1.6,foil:true,bridges:[{x:73.3,width:5.6}],mounts:[-31,32]},
  kolhoza:{name:'KOLHOZA · 1,5 мм',parts:3,gauge:1.5,foil:false,bridges:[{x:26,width:5.6},{x:-9,width:5.6}],mounts:[-31,31]},
@@ -65,6 +96,7 @@ export function boardPlans(key){
   [36,split?13.5:15],[52,split?11.8:13],[61,7.2],[67,6],[69.5,3.8]]);
  const window=both([[-49,11],[-47,13.3],[-41,13.3],[-39.5,16.5],[-19.8,16.5],[-18,14.4]]);
  panel('centre',centre,[circle(64,0,2.38),window]);
+ out[0].bores=[-1,1].map(s=>circle(-53.6,s*10.4,1.52));
  const pan=[[-39.2,20.2],[-38.8,37.4],[-36.5,39.6],[48,39.6]];
  if(split){
   const half=[...pan,[54,36],[54,14],[36,14.8],[-14,19.8]];

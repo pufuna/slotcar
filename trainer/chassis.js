@@ -1,6 +1,6 @@
 import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
-import {laminate,group16} from './fr4.js';
+import {laminate,group16,axleStops} from './fr4.js';
 import {axialKit} from './axial.js';
 import {fitRearBearings} from './euro-bearing.js';
 import {rearSpindle} from './axle-view.js';
@@ -22,7 +22,7 @@ import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
-import {drives} from './drive.js';
+import {drives,sideGear} from './drive.js';
 import {gearDimensions} from './gearing.js';
 import * as T from 'three';
 import {roomUniforms,specular,modelExposure} from './light.js';
@@ -196,18 +196,23 @@ function assembly(car,id,setup){
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
  const axle=rearSet.spindle?rearSpindle(rearSet).scale(.001/car.scale.x,.001/car.scale.y,.001/car.scale.z):
   rod(axleRadius,2*axleEnd/(1000*car.scale.z)).scale(car.scale.y/car.scale.x,1,1);
- // The two machined shafts have visible flats that turn with the
- // gear and its set screw. Plain cylindrical axles share a static batch.
- const machined=rearSet.spindle?.flats&&part(frame,'rear-spindle',axle,steel);
- if(machined)machined.position.copy(rear);
- else add(steel,axle,rear.x,rear.y,0);
+ // A shaft with machined flats or a measurable shim stack must
+ // move independently of the bearing frame during inspection.
+ const stops=id==='junior24'?axleStops(rearSet):null;
+ const spindle=stops?combine([axle,...stops.washers.map(({width,z})=>
+  sleeve(width>1?1.91:1.86,axleRadius+.025,width).translate(0,0,z))]):axle;
+ const movingShaft=(stops||rearSet.spindle?.flats)&&part(frame,'rear-spindle',spindle,steel);
+ if(movingShaft){
+  movingShaft.position.copy(rear);
+  if(stops)movingShaft.userData.stops=stops;
+ }else add(steel,axle,rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
  const {pinion:count,spur}=setup??drives[id],ratio=spur/count;
  if(setup?.ballast)frame.add(leadPair(ballastPlan(id,setup),metal));
  // Cancel shell stretch in the fixed bearing frame. The gear itself
  // must rotate in a circular XY plane at every tooth angle.
  const bearing=new T.Group();bearing.name='gear-bearing';frame.add(bearing);
- bearing.position.set(rear.x,rear.y,f?2.45:17.95);
+ bearing.position.set(rear.x,rear.y,f?2.45:sideGear.plane);
  bearing.scale.x=car.scale.y/car.scale.x;
  const gear=new T.Group();gear.name='driven-gear';bearing.add(gear);
  // Scale the pitch circles and shift the complete motor with the mesh.
@@ -230,9 +235,9 @@ function assembly(car,id,setup){
   .translate(5.88,0,-.95).rotateZ(tau*i/spur));
  part(gear,'teeth',mergeGeometries(teeth),drive);
  // On Production the grub screw faces the wheel, clear of the bearing flange.
- part(gear,'collar',sleeve(2.54,axleRadius+.016,prod?2.96:3.3,.12).translate(0,0,prod?.37:0),steel);
+ part(gear,'collar',sleeve(2.54,axleRadius+.016,prod?sideGear.width:3.3,.12).translate(0,0,prod?sideGear.offset:0),steel);
  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,prod?1.06:-1.02),ink);
- if(machined){
+ if(rearSet.spindle?.flats){
   const face=axleRadius-rearSet.spindle.depth;
   part(gear,'set-screw',new T.CylinderGeometry(.44,.4,2.13-face,16)
    .translate(0,(2.13+face)/2,-1.02),titanium);
@@ -605,7 +610,7 @@ function assembly(car,id,setup){
   mesh.userData.frameCount=ranges.get(material)??0;
   // On Production and ES the spindle immediately follows the frame in the steel
   // batch. Include it only when the bench is showing the assembled bridge.
-  if(material===steel&&rearSet.spindle&&!machined)mesh.userData.spindleCount=axle.index.count;
+  if(material===steel&&rearSet.spindle&&!movingShaft)mesh.userData.spindleCount=axle.index.count;
  }
  // Separate soft contact patches follow the exposed metalwork.
  for(const s of [-1,1]){
@@ -630,7 +635,7 @@ function assembly(car,id,setup){
  car.setWheelTravel=(distance,roll)=>{
   move(distance,roll);
   gear.rotation.z=rotor.rotation.z;
-  if(machined)machined.rotation.z=rotor.rotation.z;
+  if(movingShaft)movingShaft.rotation.z=rotor.rotation.z;
   if(cages)cages.rotation.z=-(distance/rotor.userData.radius*cages.userData.orbit)%tau;
   const rotation=distance/rotor.userData.radius*ratio*pinionDirection(id);
   armature.rotation.z=pinion.rotation.z=rotation%tau;

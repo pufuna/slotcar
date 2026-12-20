@@ -1,3 +1,4 @@
+import {playViews,juniorPost} from './fr4.js';
 import {markModel} from './technical-mark.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {bellDisplay,bellViews} from './bell-view.js';
@@ -132,8 +133,9 @@ export function pitScene(canvas,world){
   const brush=task?.startsWith('brush');
   const rotor=task?.startsWith('rotor');
   const axle=task?.startsWith('axial');
+  const play=playViews.includes(task);
   const spindle=task==='spindle'||task==='spindleEnd';
-  const bushes=spindle||['bushes','bearingParts'].includes(task),bridge=task==='bridge'||task==='posts';
+  const bushes=spindle||['bushes','bearingParts'].includes(task),bridge=play||task==='bridge'||task==='posts';
   const bell=bellViews.includes(task);
   const display=(bell||bushes||axle||brush||rotor)&&seats.values().next().value.displayPart;
   let distance;
@@ -147,7 +149,7 @@ export function pitScene(canvas,world){
    const model=bar&&seats.values().next().value.main;
    const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
    const rearAxle=bridge&&model.getObjectByName('rear-axle').position;
-   const k=task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
+   const k=play?Math.max(.017,.019/camera.aspect):task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
     (task==='posts'?Math.max(.047,.066/camera.aspect):Math.max(.071,.098/camera.aspect)):
     display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:task==='rotorSplit'?Math.max(.058,.067/camera.aspect):rotor?Math.max(.037,.068/camera.aspect):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.585,.952/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
@@ -167,7 +169,7 @@ export function pitScene(canvas,world){
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
    const center=bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
-   target.set(x+center,height,drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
+   target.set(x+center,height,play?(model.position.z-juniorPost.seat)*.001:drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
   camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
   camera.near=detail ? .002 : .014;
@@ -228,7 +230,7 @@ export function pitScene(canvas,world){
    const desk=display&&entries[0].desk?entries[0]:null;
    points.set(null);
    task=desk?.task;
-   bar=['bridge','posts','frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
+   bar=[...playViews,'bridge','posts','frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
    tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
    const frames=desk?.variants;
    const items=desk?.tray?(frames??models.map(world.profile)):null;
@@ -319,6 +321,7 @@ export function pitScene(canvas,world){
      else if(task==='spindleEnd'){yaw=.98;angle=.33}
      else if(task==='bushes'){yaw=-.14;angle=.87}
      else if(task==='bearingParts'){yaw=-.12;angle=1.06}
+     else if(playViews.includes(task)){yaw=-Math.PI/2;angle=.39}
      else if(task==='bridge'){yaw=-1.26;angle=.49}
      else if(task==='posts'){yaw=-.52;angle=.29}
      else if(task==='ballast'){yaw=.08;angle=1.10}
