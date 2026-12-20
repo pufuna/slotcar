@@ -1,12 +1,11 @@
 // node post-sweep.mjs > incidents.csv
 // node post-sweep.mjs --view > sight.csv
 import assert from 'node:assert/strict';
-import {Vector3,Raycaster,DoubleSide} from 'three';
-import {circuit,venues,buildCircuit,count,laneNumber,lane} from './track.js';
+import {Group} from 'three';
+import {circuit,venues,buildCircuit,laneNumber} from './track.js';
 import {template,design,templates} from './layout.js';
-import {pilotStation} from './lanes.js';
+import {hall} from './room.js';
 import {marshalPosts,nearestPost} from './marshal-posts.js';
-import {postSigns} from './post-signs.js';
 import {Session,dt} from './simulation.js';
 import {driver} from './racing.js';
 import {stopZone} from './stop-zones.js';
@@ -14,30 +13,16 @@ import {classes} from './classes.js';
 import {tunedProfile} from './setup.js';
 
 function sight(course,id=course.id){
- const mesh=postSigns(course,()=>null),ray=new Raycaster(),car=new Vector3();
- mesh.material.side=DoubleSide;
- let obscured=0,total=0,intersections=0;
- for(let i=0;i<course.lanes;i++){
-  const tr=lane(i,course),{x,eyeZ}=pilotStation(course,i);
-  for(const h of [.78,1.02,1.32]){
-   ray.ray.origin.set(x,h,eyeZ);
-   for(let j=0;j<count;j++){
-    car.set(...tr.at(tr.length*j/count));
-    mesh.userData.sightline(ray.ray.origin,car);
-    total++;
-    ray.ray.direction.copy(car);
-    ray.ray.direction.y+=.012;
-    ray.ray.direction.sub(ray.ray.origin);
-    ray.far=ray.ray.direction.length();
-    ray.ray.direction.normalize();
-    const hits=ray.intersectObject(mesh,false);
-    if(hits.length)intersections++;
-    if(hits.some(h=>mesh.geometry.attributes.color.getW(h.face.a)>0))obscured++;
-   }
-  }
- }
- console.log([id,course.lanes,total,intersections,obscured].join(','));
- assert.equal(obscured,0,id);
+ const scene=new Group();
+ hall(scene,null,course,null,true);
+ const stations=scene.children.filter(m=>m.name.startsWith('driver-station-')).length;
+ const posts=marshalPosts(course).length;
+ const signs=scene.getObjectsByProperty('name','marshal-posts').length;
+ console.log([id,course.lanes,posts,signs,stations].join(','));
+ assert.equal(signs,0,id);
+ assert.equal(posts,course.lanes,id);
+ assert.equal(stations,course.lanes,id);
+ scene.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()});
 }
 
 function drive(course,v,initial){
@@ -65,7 +50,7 @@ function drive(course,v,initial){
 
 const clubs=venues.filter(v=>!v.plan);
 if(process.argv.includes('--view')){
- console.log('track,lanes,samples,hits,blocked');
+ console.log('track,lanes,mapPosts,trackSigns,pilotStations');
  for(const v of clubs)sight(circuit(v.id));
  for(const i of templates.keys())for(const n of [4,8])sight(buildCircuit(design(template(i,n))),'template-'+(i+1));
 }else{

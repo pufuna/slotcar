@@ -45,7 +45,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const measuring=()=>active===0&&partView.startsWith('axial')&&!!profile.kit.axial;
  $('bellRemove').onclick=()=>{partView='bellPair';populate()};
  $('bellMounted').onclick=()=>{partView='ride';populate()};
- for(const id of bellViews)$(id).onclick=()=>{partView=id;draw()};
+ for(const id of bellViews)$(id).onclick=()=>{partView=id;id==='bellBuilt'?populate():draw()};
  $('motorAxial').onclick=()=>{partView='axialParts';populate()};
  const positions=$('axialViews').querySelectorAll('button');
  for(const b of positions)b.onclick=()=>{partView=b.id;draw()};
@@ -363,20 +363,26 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('bellTabs').hidden=active!==0||!kit.bell;
   $('bellPanel').hidden=!openBell;
   $('bellMounted').setAttribute('aria-pressed',!openBell);
-  $('bellRemove').setAttribute('aria-pressed',openBell);
+  const built=openBell&&partView==='bellBuilt';
+  $('bellBuilt').setAttribute('aria-pressed',built);
+  $('bellRemove').setAttribute('aria-pressed',openBell&&!built);
+  $('bellViews').hidden=built;
   if(openBell){
    $('kitDescription').hidden=true;
    const {spec,poles}=kit.bell;
-   const {pairs,rpm,hz,estimate}=bellReadings(kit);
+   const {pairs,rpm,hz,estimate,gap}=bellReadings(kit);
    for(const id of bellViews)$(id).setAttribute('aria-pressed',partView===id);
    $('fitName').textContent=spec.custom?'ZHUK & BSR · 1105':kit.name.split(' · ')[0];
-   $('fitLabel').textContent=({bellPair:'Колокол и статор',bellInside:'Магниты',bellEnd:'Торец колокола',bellCore:'Статор'})[partView]+'   /   '+profile.name;
+   $('fitLabel').textContent=({bellBuilt:'Мотор в сборе',bellGap:'Радиальный зазор',bellPair:'Колокол и статор',bellInside:'Магниты',bellEnd:'Торец колокола',bellCore:'Статор'})[partView]+'   /   '+profile.name;
    $('bellCount').textContent=poles+(spec.parma||['adapter','club'].includes(s.unit)?' · оценка':' шт.');
    $('bellDiameter').textContent='Ø '+fmt(spec.bell)+' мм';
    $('coreSize').textContent=fmt(spec.stator)+' × '+spec.depth;
    $('idleSpeed').textContent=(estimate?'≈ ':'')+rpm.toLocaleString('ru')+' об/мин';
    $('electricalSpeed').textContent='Частота поля '+hz.toLocaleString('ru')+' Гц · '+pairs+' '+(pairs===3?'пары':'пар')+' полюсов';
-   const note=partView==='bellPair'?'Слева колокол с валом, справа статор с обмоткой. ':
+   const note=built?(spec.doslot?'Корпус ≈ '+spec.length+' мм · с проводами ≈ '+fmt(spec.grams)+' г. ':'')+
+     'Подшипники остаются на статоре. Колокол вращается вместе с валом. ':
+    partView==='bellGap'?'Радиальный зазор ≈ '+fmt(gap,2)+' мм. Вид со стороны трибки без фланца и подшипников. Толщина магнитов оценочная. ':
+    partView==='bellPair'?'Слева колокол с валом, справа статор с обмоткой. ':
     partView==='bellInside'?'Каждая пара магнитов даёт один электрический цикл за оборот. ':
     partView==='bellEnd'?'Вместе с колоколом вращается '+bellLabel(spec)+'. ':
     'На статоре модели '+spec.teeth+' зубцов. ';

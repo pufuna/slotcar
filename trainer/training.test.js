@@ -7445,7 +7445,6 @@ test('Caution shows the occupied pilot lane numbers only while cars are out, ind
 
 import {marshalPosts,nearestPost,postRadius,travel} from './marshal-posts.js';
 import {marshalDuty} from './post-map.js';
-import {postSigns} from './post-signs.js';
 test('Marshal posts are numbered in travel order and clear both decks and driver stations',()=>{
  function check(c){
   const posts=marshalPosts(c);
@@ -7472,23 +7471,16 @@ test('Marshal posts are numbered in travel order and clear both decks and driver
   for(const reverse of [true,false])check(buildCircuit(design({...template(i,n,pitch),reverse})));
  }
 });
-test('Marshal posts fade with their brackets on the sightline and reappear in overview',()=>{
+test('Marshal numbers stay on the duty map, keeping bends clear and retaining pilot stations and stop lines',()=>{
  for(const v of venues.filter(v=>!v.plan)){
-  const c=circuit(v.id),mesh=postSigns(c,()=>null),posts=marshalPosts(c);
-  const color=mesh.geometry.attributes.color,size=color.count/posts.length;
-  assert.equal(mesh.material.vertexColors,true);
-  assert.equal(mesh.material.transparent,true);
-  for(const [i,p] of posts.entries()){
-   const {x,eyeZ}=pilotStation(c,i);
-   const eye=new Vector3(x,1.02,eyeZ),target=new Vector3(p.x,p.y+.056,p.z);
-   const ray=new Raycaster(eye,target.clone().sub(eye).normalize());
-   const hits=ray.intersectObject(mesh,false).filter(h=>Math.floor(h.face.a/size)===i);
-   assert.ok(hits.length);
-   mesh.userData.sightline(eye,target);
-   for(let j=i*size;j<(i+1)*size;j++)assert.equal(color.getW(j),0);
-   mesh.userData.sightline();
-   for(let j=0;j<color.count;j++)assert.equal(color.getW(j),1);
-  }
+  const c=circuit(v.id),scene=new Group();
+  hall(scene,()=>{},c);
+  assert.equal(scene.getObjectByName('marshal-posts'),undefined);
+  assert.equal(scene.userData.sightline,undefined);
+  assert.ok(scene.getObjectByName('marshal-stop-lines'));
+  assert.equal(marshalPosts(c).length,c.lanes);
+  for(let n=1;n<=c.lanes;n++)assert.ok(scene.getObjectByName('driver-station-'+n));
+  scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});
  }
 });
 test('Caution locates a single deslot at its original slot, defers to stop zones and omits ambiguous locations',()=>{
@@ -8345,7 +8337,34 @@ test('Motor holders display the actual bell, spindle and stationary stack withou
     view.group.updateMatrixWorld(true);
     assert.ok(view.focus>0);
     assert.equal(!!get('motor-spindle'),mode!=='bellCore');
-    assert.equal(!!get('stator'),mode==='bellPair'||mode==='bellCore');
+    assert.equal(!!get('stator'),['bellPair','bellCore','bellGap','bellBuilt'].includes(mode));
+    if(mode==='bellBuilt'){
+     assert.ok(get('lead-boot')&&get('bearing-shield')&&get('stator-hub'));
+     assert.ok(new Box3().setFromObject(get('motor-on-stand'),true).min.y>.99);
+     assert.equal(get('motor-spindle').position.z,0);
+    }
+    if(mode==='bellGap'){
+     assert.ok(!get('stator-hub')&&!get('motor-bearing')&&!get('bearing-shield'));
+     const diameter=name=>{
+      const b=new Box3().setFromObject(get(name),true);
+      return b.max.x-b.min.x;
+     };
+     const magnets=get('bell-magnets'),core=get('stator');
+     const centre=magnets.getWorldPosition(new Vector3());
+     assert.ok(centre.distanceTo(core.getWorldPosition(new Vector3()))<1e-6);
+     const radial=(node,op)=>{
+      const point=new Vector3(),v=node.geometry.attributes.position;
+      let r=op===Math.min?Infinity:0;
+      for(let i=0;i<v.count;i++){
+       point.fromBufferAttribute(v,i).applyMatrix4(node.matrixWorld).sub(centre);
+       r=op(r,Math.hypot(point.x,point.z));
+      }
+      return r;
+     };
+     const gap=radial(magnets,Math.min)-radial(core,Math.max);
+     assert.ok(gap>.16&&Math.abs(gap-bellReadings(p.kit).gap)<.003,unit+' gap '+gap);
+     assert.ok(diameter('bell-magnets')>diameter('stator'));
+    }
     for(const key of ['loose-bell','loose-stator'])if(get(key)){
      assert.ok(new Box3().setFromObject(get(key),true).min.y>=.99);
     }
@@ -10194,6 +10213,47 @@ test('The brushed stock range ends before the spindle and the motor even in one 
     blanks+=limit;
    });
    assert.ok(blanks>0,id);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('The stationary races clear the BLDC windings, rotating cap and shaft steps on all eight classes',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,list] of Object.entries(bldc))for(const [unit] of list)for(const wire9 of unit==='ru9'?[28,29,31]:[29]){
+   const p=tunedProfile(id,null,{drive:'bldc',unit,wire9});
+   const car=buildModel(id,'mint',false,null,false,p.setup);
+   const get=k=>car.getObjectByName(k),shaft=get('motor-assembly'),spec=p.kit.bell.spec;
+   const mm=car.scale.y*1000;
+   const range=o=>{
+    o.geometry.computeBoundingBox();
+    const box=o.geometry.boundingBox;
+    return [(box.min.z+o.position.z)*mm,(box.max.z+o.position.z)*mm];
+   };
+   const races=shaft.children.filter(m=>m.name==='motor-bearing').map(range);
+   const [start,tip]=range(get('motor-spindle'));
+   const wind=range(get('stator-windings')),trim=range(get('bell-trim')),hub=range(get('stator-hub'));
+   const label=id+' '+unit+' '+wire9;
+   assert.equal(races.length,2);
+   assert.ok(start<trim[0]&&trim[1]<races[0][0],label);
+   assert.ok(wind[1]<races[0][0]&&races[0][1]<races[1][0],label);
+   assert.ok(Math.abs(hub[1]-races[1][1])<.001&&hub[1]<tip,label);
+   assert.ok(get('lead-boot').parent===shaft&&range(get('lead-boot'))[0]>trim[1],label);
+   if(spec.doslot){
+    assert.ok(Math.abs(hub[1]-trim[0]-spec.length)<.002,label);
+    const spacer=range(get('shaft-spacer'));
+    assert.ok(spacer[0]>hub[1]-.001&&spacer[1]<get('motor-spindle').userData.shoulder*mm,label);
+    if(id==='f132'){
+     const screws=shaft.children.filter(m=>m.name==='stator-screw');
+     assert.equal(screws.length,2);
+     for(const m of screws){
+      m.geometry.computeBoundingBox();
+      assert.ok(Math.abs(Math.abs(m.geometry.boundingBox.getCenter(new Vector3()).x)*mm-4.05)<.001,label);
+     }
+    }
+   }
+   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
   }
  }finally{delete globalThis.document}
 });

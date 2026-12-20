@@ -1,8 +1,9 @@
 import {marshalPosts,travel,nearestPost} from './marshal-posts.js';
-import {darkInk} from './post-signs.js';
-import {stripeColor} from './lanes.js';
+import {paletteIndex,stripeColor} from './lanes.js';
 import {laneNumber} from './track.js';
 import {groupName} from './competition.js';
+
+const darkInk=(number,lanes)=>[1,3,5].includes(paletteIndex(number,lanes));
 
 // §§2.6.5–6. In a Russian series group A races last. TimedHeat still
 // owns the finishing grid even after the series has seeded a new round.

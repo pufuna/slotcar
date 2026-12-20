@@ -515,7 +515,6 @@ const pits=pitMenu({
    renderer.shadowMap.needsUpdate=true;
   }
   room.visible=!hostHall;
-  room.userData.sightline?.();
   if(!hostHall)updateTiming(performance.now());
   const visible=car.visible;car.visible=false;
   modelExposure.value=1;focusDistance.value=0;
@@ -1312,7 +1311,6 @@ function render(delta,now){
  }else{
   focusDistance.value=0;contact.release();reflection.release();probe.release();
  }
- room.userData.sightline?.(camera.position,pilot||mobile()||inspect?lensMesh.position:null);
  optics.draw(scene,camera,quality.level,focusDistance.value);
  panels(now,running&&!inspect&&!desk.active,prefs,{
   own:game,watch,course,opponents,heat:cup?botRace:null,network:multiplayer.active,

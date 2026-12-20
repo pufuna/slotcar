@@ -129,7 +129,7 @@ export function pitScene(canvas,world){
   if(!w||!h||!count)return;
   // Avoid parallax between the ground bore, stack, slots and scale.
   // The gauge keeps the same mm/pixel at every depth, even after zoom.
-  camera=task==='rotorField'||task==='rotorEnd'||task==='spindle'?gauge:perspective;
+  camera=task==='bellGap'||task==='rotorField'||task==='rotorEnd'||task==='spindle'?gauge:perspective;
   camera.layers.enable(4);
   camera.aspect=w/h;
   const width=count*.98;
@@ -160,7 +160,7 @@ export function pitScene(canvas,world){
    const k=arch?Math.max(.052,.073/camera.aspect)*model.scale.y:
     task==='repair'||task==='repairFrame'?Math.max(.23,.32/camera.aspect):pin?.p?(pin.open?Math.max(.025,.039/camera.aspect):Math.max(.019,.024/camera.aspect)):
     task==='pinAll'?Math.max(.163,.236/camera.aspect)*model.scale.x:front?(task==='frontMount'?Math.max(.078,.119/camera.aspect):
-    task==='frontRim'?Math.max(.034,.043/camera.aspect):Math.max(.048,.073/camera.aspect)):play?Math.max(.017,.019/camera.aspect):task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
+    task==='frontRim'?Math.max(.034,.043/camera.aspect):Math.max(.048,.073/camera.aspect)):play?Math.max(.017,.019/camera.aspect):task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellBuilt'?Math.max(.052,.054/camera.aspect):task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
     (task==='posts'?Math.max(.047,.066/camera.aspect):Math.max(.071,.098/camera.aspect)):
     display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:task==='rotorSplit'?Math.max(.058,.067/camera.aspect):task==='rotorHousing'?Math.max(.049,.071/camera.aspect):rotor?Math.max(.037,.068/camera.aspect):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.585,.952/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
@@ -170,7 +170,7 @@ export function pitScene(canvas,world){
    if(camera===gauge){
     // Align the raised axle exactly with the ruler at yaw zero.
     const extent=zoom*(task==='spindle'?Math.max(.015,.035/camera.aspect):
-     (task==='rotorField'?.0124:.0166)/Math.min(1,camera.aspect));
+     (task==='bellGap'?.0102:task==='rotorField'?.0124:.0166)/Math.min(1,camera.aspect));
     camera.top=extent;camera.bottom=-extent;
     camera.right=extent*camera.aspect;camera.left=-camera.right;
     distance=.052;
@@ -233,7 +233,7 @@ export function pitScene(canvas,world){
   points.clear();drag.moved=true;
   const limit=bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
-  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'?Math.PI/2-.0001:1.54);invalidate();
+  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
  };
  canvas.onwheel=e=>{
   points.clear();e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.53,1.48);invalidate();
@@ -301,7 +301,7 @@ export function pitScene(canvas,world){
   orbit(x,y,scale,step){
    points.clear();const edge=bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
-   angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'?Math.PI/2-.0001:1.54);
+   angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
   },
   park(entries,course){
@@ -328,8 +328,8 @@ export function pitScene(canvas,world){
      else if(task==='mount'){yaw=.58;angle=.43}
      else if(task==='escTop'||task==='escBack'){yaw=0;angle=1.19}
      else if(bellViews.includes(task)){
-      yaw=task==='bellPair'?-.06:.15;
-      angle=task==='bellInside'?1.49:task==='bellCore'?.89:task==='bellEnd'?.84:1.14;
+      yaw=task==='bellGap'?0:task==='bellPair'?-.06:.15;
+      angle=task==='bellGap'?Math.PI/2-.0001:task==='bellBuilt'?.135:task==='bellInside'?1.49:task==='bellCore'?.89:task==='bellEnd'?.84:1.14;
      }
      else if(task==='spindle'){yaw=0;angle=.82}
      else if(task==='spindleEnd'){yaw=.98;angle=.33}
