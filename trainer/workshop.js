@@ -136,7 +136,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const showBars=active===1;
   $('barBench').hidden=!showBars;
   if(showBars){
-   const bridge=profile.wheels.spindle&&['bridge','posts','bushes'].includes(partView);
+   if(partView==='bearingParts'&&!profile.wheels.spindle?.bearing)partView='ride';
+   const bridge=profile.wheels.spindle&&['bridge','posts','bushes','bearingParts'].includes(partView);
    $('bridgePanel').hidden=!bridge;
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
@@ -146,17 +147,21 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    if(bridge){
     const {spindle,axle,edge,rim}=profile.wheels;
-    const {name,bush,length}=spindle,loose=partView==='bushes';
+    const {name,bush,bearing,length}=spindle,loose=partView==='bushes'||partView==='bearingParts';
+    const support=bearing??bush;
     const spec=(key,label,n)=>{
      const value=document.createElement('b');
      value.textContent=fmt(n,2)+' мм';
      $(key).replaceChildren(label,value);
     };
-    $('fitName').textContent=loose?bush.name:kit.frame+' · '+name;
+    $('fitName').textContent=loose?support.name:kit.frame+' · '+name;
+    if(loose&&bearing)$('fitLabel').textContent=(partView==='bearingParts'?'Разборка':'Подшипники')+'   /   '+profile.name;
     $('spindleOD').textContent=fmt(axle,2)+' мм';
-    spec('bridgeLength',loose?'Посадка':'Длина оси',loose?bush.od:length);
-    spec('bridgeDepth',loose?'Длина буксы':'В ступице',loose?bush.length:length/2-(edge-rim.width));
+    spec('bridgeLength',loose?'Посадка':'Длина оси',loose?support.od:length);
+    spec('bridgeDepth',loose?(bearing?'Ширина':'Длина буксы'):'В ступице',loose?support.length:length/2-(edge-rim.width));
     for(const b of $('bridgeViews').children){
+     if(b.dataset.view==='bushes')b.textContent=bearing?'Подшипники':'Буксы';
+     if(b.dataset.view==='bearingParts')b.hidden=!bearing;
      b.setAttribute('aria-pressed',partView===b.dataset.view);
      b.onclick=()=>{partView=b.dataset.view;draw()};
     }
@@ -384,9 +389,18 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'До задней оси '+fmt(b.fromAxle)+' мм. Токосъёмник получил ещё '+fmt(b.grams*b.share,2)+' г. Стороны указаны по ходу движения.':
     'На весах показана статическая нагрузка. В движении она меняется при разгоне и торможении.';
   }
-  if(active===1&&partView==='bridge')$('kitDescription').textContent='Сплошная ось проходит через обе буксы. Глубина посадки в каждой ступице указана для дисков '+profile.wheels.rim.name+'.';
-  if(active===1&&partView==='posts')$('kitDescription').textContent='Ось снята. Поверните раму и посмотрите через обе буксы вдоль оси. Буртики обращены к колёсам.';
-  if(active===1&&partView==='bushes')$('kitDescription').textContent='Бронзовые буксы показаны с двух сторон. Наружная канавка служит для регулировки положения оси. Буксы требуют смазки.';
+  if(active===1&&profile.wheels.spindle){
+   const {bearing}=profile.wheels.spindle;
+   const desc=$('kitDescription');
+   if(partView==='bridge')desc.textContent=(bearing?'Сплошная ось на двух '+bearing.name+'. ':'Сплошная ось проходит через обе буксы. ')+
+    'Глубина посадки в каждой ступице указана для дисков '+profile.wheels.rim.name+'.';
+   if(partView==='posts')desc.textContent='Ось снята. Поверните раму и посмотрите через '+(bearing?'внутренние кольца. Фланцы':'обе буксы. Буртики')+' обращены к колёсам.';
+   if(partView==='bushes')desc.textContent=bearing?
+    (bearing.shield?'Закрытые подшипники. Шарики и сепаратор скрыты под стальными шайбами.':'Открытые подшипники. Видны шарики, сепаратор и оба кольца.')+' Слева фланец снизу, справа сверху.':
+    'Бронзовые буксы показаны с двух сторон. Наружная канавка служит для регулировки положения оси. Буксы требуют смазки.';
+   if(partView==='bearingParts')desc.textContent='Наружное кольцо с фланцем, сепаратор с шариками и внутреннее кольцо.'+
+    (bearing.shield?' По краям лежат две защитные шайбы.':' Для открытого варианта число шариков оценочное.');
+  }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved,trial);
  };

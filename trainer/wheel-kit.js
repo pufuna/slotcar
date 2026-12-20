@@ -85,13 +85,21 @@ const a9=spindle('JK A9',50),a1=spindle('JK A1',55);
 export function productionAxle(id){
  return productionFrameClass(id)?hawkClass(id)?a9:a1:null;
 }
+// Slot Racing Shop lists M639 as 55 mm in its current product title.
+// Bare chassis are sold without bearings. These are the game's builds,
+// not a requirement of the frame maker or of the ES rules.
+const grw=shield=>Object.freeze({name:shield?'GRW SSF682-ZZ':'GRW SSF682',
+ bore:2,od:5,length:shield?2.3:1.5,shield,balls:7,lip:.34});
+const euro=shield=>Object.freeze({name:'Koford M639',length:55,bearing:grw(shield)});
+const es32=euro(false),es24=euro(true);
+export const euroAxle=id=>id==='es32'?es32:id==='es24'?es24:null;
 export function wheelKit(id,setup){
  const family=rims[id],rim=family.find(r=>r.code===setup?.rim)??family[0];
  const R=outerRadius(id,setup?.clearance),ref=factoryRadius(id);
  const stock=pair(family[0],ref),fresh=pair(rim,R);
  const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
- const spindle=productionAxle(id);
- return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:spindle?{solid:true,bushings:true,spindle}:{}),
+ const spindle=productionAxle(id)??euroAxle(id);
+ return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:spindle?{solid:true,bushings:!!spindle.bush,spindle}:{}),
   axle:id.startsWith('es')?2:2.36,
   edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
   grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,

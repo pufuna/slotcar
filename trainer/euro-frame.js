@@ -105,10 +105,10 @@ export function euroCuts(id,design){
  const half=small?9.5:4.7;
  const end=mack?-24.5:small?-30.4:dubick?-38:-35;
  pair([[-55,13.7],[-46,13.7],[end,small?11.25:9.1],[root,half-2.8],[root+2,half-2.8],
-  [root+2,half],[-30,15.9],[-46,16.3],[-55,16.3]],[],'steel',.97,.78);
+  [root+2,half],[-30,15.9],[-46,15.94],[-55,15.94]],[],'steel',.97,.78);
  if(!small){
   pair([[root+1,2.4],[-28,14.5],[-29,19.5],[-31,18.3],[-30,13.6],[root-1,2.4]],[],'steel',1.85,.49);
-  if(dubick)plate(both([[-52,.4],[-27,1.3],[-22,1.27]]),[],'steel',.96,.68);
+  if(dubick)plate(both([[-54.6,.4],[-27,1.3],[-22,1.27]]),[],'steel',.96,.68);
  }
  return plans;
 }
@@ -175,20 +175,45 @@ export function euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,tita
    box(spring,-26,2.31,s*inner,7.88,.5,.75);
   }
 
-  // Folded cheek with an axle-height through bore. The flanged bush
-  // has an open inner race and shares the centre of the moving shaft.
-  const h=rear.y,foot=dubick?9:mack?6.6:8;
-  const cheek=stamping([[-4,.99],[foot,.99],[foot,2.4],[3.3,h-.7],[3.3,h+1.6],
-   [1.8,h+3.36],[-1.8,h+3.36],[-3.4,h+1.95],[-3.4,h-1.6],[-4,3.8]],
-   [circle(0,h,2.76)],.82,.05);
-  add(steel,cheek.rotateX(-Math.PI/2),rear.x,0,15*s+.41);
-  const bearing=stamping(circle(0,0,2.67),[circle(0,0,1.46)],3.78,.045);
-  add(brass,bearing.rotateX(-Math.PI/2),rear.x,h,15*s+1.89);
-  const flange=stamping(circle(0,0,3.04),[circle(0,0,1.54)],.47,.05);
-  add(ink,flange.rotateX(-Math.PI/2),rear.x,h,16.48*s+.235);
+  const {outline,bore,base}=euroPost(id,design,rear.y);
+  const cheek=stamping(outline,[bore],.76,.04).rotateX(-Math.PI/2);
+  // The bore and flange run on the same physical circle even on the
+  // compressed ES-32 shell. Put the outer face 0.42 mm from the centre.
+  if(small)cheek.scale(1/.81,1/.89,1/.77);
+  add(steel,cheek,rear.x,rear.y,14.7*s+.38/(small?.77:1));
+  box(steel,rear.x+.6*base,1.7,s*14.7,base*1.36,.47,1.52);
+  if(dubick&&!small){
+   // Keyhole reliefs in the triangular tab ahead of the left eye.
+   if(s<0){
+    const lug=stamping([[0,0],[7,0],[7,2.8],[5.6,4.3],[4.7,4.3],[1.6,3.1],[0,2.1]],
+     [circle(2,1.58,.9),circle(4.95,2.1,1.24)],.54,.04);
+    add(steel,lug.rotateX(-Math.PI/2),rear.x+3.51,1.38,s*14.7+.27);
+   }
+  }
  }
- // The twin rear ties on the Dubick and the single narrow rib on the
- // Horky leave the end of the chassis open behind the motor.
- if(dubick)for(const h of [1.69,rear.y-.42])add(steel,rod(.54,30.6),rear.x-3.68,h,0);
- else if(!mack)box(steel,rear.x-3.5,1.61,0,1.14,1.22,30.7);
+ // The lower rear tie runs across the foot of each eye. Mack has a
+ // straight back edge, Dubick 1/32 adds a raised transverse stay.
+ const rearTie=mack?-.95:-3.5;
+ box(steel,rear.x+rearTie,1.37,0,mack?1.05:1.3,.79,30.35);
+ if(dubick&&small)add(steel,rod(.49,29.8),rear.x-3.02,rear.y-.12,0);
+ if(!small&&!dubick){
+  box(steel,rear.x-2.33,1.43,0,2.43,.75,1.28);
+ }
+}
+
+// Photo outlines use the rear axle as origin. Shape coordinates are
+// physical millimetres, independent of the plan scale used in euroCuts.
+export function euroPost(id,design,y){
+ const small=id==='es32',d=design==='dubick',m=design==='genesis';
+ const base=d?small?6.15:4.6:m?5.65:design==='h16'?4.5:5.1;
+ const floor=-(y-1.22)*(small?.89:1);
+ const radius=m?3.27:d?3.16:3.07;
+ const outline=[[-2.75,floor],[base,floor],[base,floor+.9],
+  [d?3.17:2.26,-3.31]];
+ for(let i=0;i<=40;i++){
+  const a=(-54+288*i/40)*Math.PI/180;
+  outline.push([radius*Math.cos(a),radius*Math.sin(a)]);
+ }
+ outline.push([m?-2.63:-1.59,-3.45],[-2.75,floor+.71]);
+ return {outline,bore:circle(0,0,2.56,48),base};
 }

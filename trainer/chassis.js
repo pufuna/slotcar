@@ -2,6 +2,7 @@ import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
 import {laminate,group16} from './fr4.js';
 import {axialKit} from './axial.js';
+import {fitEuroBearings} from './euro-bearing.js';
 import {rearSpindle} from './axle-view.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
@@ -180,6 +181,9 @@ function assembly(car,id,setup){
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
  buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
+ const rearSet=car.getObjectByName('rear-wheels').userData.kit;
+ const spec=rearSet.spindle?.bearing;
+ const cages=spec&&fitEuroBearings({frame,car,rear,spec,add,steel,titanium,metal});
  // Frame-only inspection uses the first range of each existing material
  // batch. There is no second mesh or additional race-time draw call.
  const ranges=new Map();
@@ -188,7 +192,6 @@ function assembly(car,id,setup){
   add(steel,rod(.94,17),frontAxle.x,frontAxle.radius,21*s);
   for(const z of [20.4,26.24])add(steel,rod(1.49,1.41),frontAxle.x,frontAxle.radius,s*z);
  }
- const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const axleRadius=rearSet.axle/(2000*car.scale.y);
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
  const axle=rearSet.spindle?rearSpindle(rearSet).scale(.001/car.scale.x,.001/car.scale.y,.001/car.scale.z):
@@ -225,7 +228,7 @@ function assembly(car,id,setup){
  // On Production the grub screw faces the wheel, clear of the bearing flange.
  part(gear,'collar',sleeve(2.54,axleRadius+.016,prod?2.96:3.3,.12).translate(0,0,prod?.37:0),steel);
  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,prod?1.06:-1.02),ink);
- if(!prod)for(const side of [-1,1]){
+ if(!prod&&!spec)for(const side of [-1,1]){
   const z=side*(f?13:15);
   for(const radius of [1.73,2.65])add(steel,new T.TorusGeometry(radius,.16,8,28),rear.x,rear.y,z+side*2);
   // Solder fillet, formed axle bracket and two removable spacers.
@@ -585,7 +588,7 @@ function assembly(car,id,setup){
  }
  for(const [material,geos] of batches){
   const mesh=part(frame,'hardware',combine(geos),material);
-  if(material===brass&&rearSet.spindle){
+  if(material===brass&&rearSet.spindle?.bush){
    // Keep the bronze distinct on the brass Parma pan with one draw call.
    const rgb=new Float32Array(mesh.geometry.attributes.position.count*3).fill(1);
    let offset=0;
@@ -599,7 +602,7 @@ function assembly(car,id,setup){
    mesh.material.vertexColors=true;
   }
   mesh.userData.frameCount=ranges.get(material)??0;
-  // On Production the spindle immediately follows the frame in the steel
+  // On Production and ES the spindle immediately follows the frame in the steel
   // batch. Include it only when the bench is showing the assembled bridge.
   if(material===steel&&rearSet.spindle)mesh.userData.spindleCount=axle.index.count;
  }
@@ -626,6 +629,7 @@ function assembly(car,id,setup){
  car.setWheelTravel=(distance,roll)=>{
   move(distance,roll);
   gear.rotation.z=rotor.rotation.z;
+  if(cages)cages.rotation.z=-(distance/rotor.userData.radius*cages.userData.orbit)%tau;
   const rotation=distance/rotor.userData.radius*ratio*pinionDirection(id);
   armature.rotation.z=pinion.rotation.z=rotation%tau;
   for(const [item,fraction] of moving)item.rotation.z=rotation*fraction%tau;

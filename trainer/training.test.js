@@ -8468,3 +8468,113 @@ test('Bore check preserves the radial gap and both stationary pole stacks after 
   }
  }finally{delete globalThis.document}
 });
+
+import {bearingParts,bearingDisplay} from './euro-bearing.js';
+import {euroPost} from './euro-frame.js';
+
+test('GRW rings, shields and retainer fit the stationary seat and the two bench layouts',()=>{
+ for(const id of ['es24','es32']){
+  const spec=tunedProfile(id).wheels.spindle.bearing,shield=id==='es24';
+  assert.equal(spec.name,shield?'GRW SSF682-ZZ':'GRW SSF682');
+  assert.deepEqual([spec.bore,spec.od,spec.length],[2,5,shield?2.3:1.5]);
+  const shapes=bearingParts(spec,true);
+  for(const {name,g,z} of shapes){
+   const p=g.attributes.position;
+   let inner=Infinity,outer=0,first=Infinity,last=-Infinity;
+   for(let i=0;i<p.count;i++){
+    const h=z+p.getZ(i),r=Math.hypot(p.getX(i),p.getY(i));
+    inner=Math.min(inner,r);outer=Math.max(outer,r);
+    first=Math.min(first,h);last=Math.max(last,h);
+    if(name==='outer'&&h<-.00001)assert.ok(r<=2.50001);
+   }
+   assert.ok(inner>1&&first>=spec.lip-spec.length-.00001&&last<=spec.lip+.00001);
+   if(name==='outer')assert.ok(outer>2.75&&Math.abs(last-first-spec.length)<.00001);
+   if(name==='inner')assert.ok(inner<1.02&&outer<1.42);
+   if(name==='cage')assert.ok(inner>1.42&&outer<2.07);
+   g.dispose();
+  }
+  for(const apart of [true,false]){
+   const d=bearingDisplay(spec,apart);
+   const parts=d.group.children.filter(m=>m.material.isMeshStandardMaterial);
+   assert.equal(parts.length,(shield?6:4)*(apart?1:2));
+   assert.equal(parts.filter(m=>m.name==='front-shield').length,shield?(apart?1:2):0);
+   const rows=new Map();
+   for(const m of parts){
+    const box=new Box3().setFromObject(m,true);
+    const x=m.position.x;
+    if(!rows.has(x))rows.set(x,new Box3());
+    rows.get(x).union(box);
+   }
+   const boxes=[...rows.values()].sort((a,b)=>a.min.x-b.min.x);
+   assert.equal(boxes.length,apart?(shield?5:3):2);
+   boxes.forEach((b,i)=>{
+    assert.ok(Math.abs(b.min.y)<1e-5&&b.max.y<spec.length+.00001);
+    if(i)assert.ok(b.min.x>boxes[i-1].max.x);
+   });
+   const geometries=new Set(d.group.children.map(m=>m.geometry));
+   let freed=0;
+   for(const g of geometries)g.addEventListener('dispose',()=>freed++);
+   d.dispose();assert.equal(freed,geometries.size);
+  }
+ }
+});
+
+test('M639 stays concentric and 55 mm long across the six ES chassis and all 27 frame and rim combinations',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ let total=0;
+ try{
+  for(const id of ['es24','es32'])for(const [frame] of frameList(id)){
+   const {outline,bore}=euroPost(id,frame,id==='es32'?9.4:8.65);
+   const area=points=>Math.abs(points.reduce((sum,[x,y],i)=>{
+    const [nx,ny]=points[(i+1)%points.length];return sum+x*ny-nx*y;
+   },0)/2);
+   const g=stamping(outline,[bore],.76,0),p=g.attributes.position;
+   let surface=0;
+   for(let i=0;i<p.count;i+=3){
+    if([0,1,2].every(k=>p.getY(i+k)>.759))surface+=area([0,1,2].map(k=>[p.getX(i+k),p.getZ(i+k)]));
+   }
+   assert.ok(Math.abs(surface-area(outline)+area(bore))<.0001);
+   g.dispose();
+   for(const rim of rims[id]){
+    const profile=tunedProfile(id,null,{frame,rim:rim.code}),{setup,wheels}=profile;
+    const {spindle,edge}=wheels;
+    assert.equal(spindle.name,'Koford M639');assert.equal(spindle.length,55);
+    assert.ok(wheels.solid&&!wheels.bushings&&wheels.axle===2);
+    assert.ok(edge>27.5&&edge-rim.width<27.5);
+    const car=buildModel(id,'mint',true,null,false,setup);
+    car.showChassis(true);car.setWear(.39);
+    const ch=car.getObjectByName('chassis'),hub=car.getObjectByName('rear-axle');
+    const shaft=ch.children.find(m=>m.userData.spindleCount);
+    const {frameCount,spindleCount}=shaft.userData;
+    const {index,attributes:{position}}=shaft.geometry,box=new Box3();
+    for(let i=frameCount;i<frameCount+spindleCount;i++){
+     const v=new Vector3().fromBufferAttribute(position,index.getX(i));
+     box.expandByPoint(v.sub(hub.position).multiply(car.scale).multiplyScalar(1000));
+    }
+    for(const v of [box.min,box.max]){
+     assert.ok(Math.abs(Math.abs(v.z)-27.5)<.00001);
+     assert.ok(Math.abs(Math.abs(v.x)-1)<.00001&&Math.abs(Math.abs(v.y)-1)<.00001);
+    }
+    const cage=ch.children.find(m=>m.userData.rearCages);
+    assert.equal(!!cage,id==='es32');
+    for(const sign of [-1,1]){
+     car.setWheelTravel(sign*.005);
+     if(cage){
+      const rotation=car.getObjectByName('rear-wheels').rotation.z;
+      assert.ok(cage.rotation.z*rotation>0&&Math.abs(cage.rotation.z)<Math.abs(rotation)*.5);
+     }
+     withBareFrame(car,()=>{
+      car.updateMatrixWorld(true);
+      const from=ch.localToWorld(hub.position.clone().add(new Vector3(.21,.15,sign*.05/car.scale.z)));
+      const ray=new Raycaster(from,new Vector3(0,0,sign),0,.05);
+      assert.equal(ray.intersectObjects(ch.children.filter(m=>m.visible)).length,0);
+     },'posts');
+     assert.equal(shaft.geometry.drawRange.count,Infinity);
+    }
+    car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});total++;
+   }
+  }
+  assert.equal(total,27);
+ }finally{delete globalThis.document}
+});
