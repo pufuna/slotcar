@@ -8358,3 +8358,113 @@ test('Motor holders display the actual bell, spindle and stationary stack withou
   }
  }finally{delete globalThis.document}
 });
+
+test('Open armature stand reads the copper slots at both timing limits on every blank',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const direction=box=>{
+  const a=box.geometry.attributes.position;
+  let x=0,y=0;
+  for(let i=0;i<24;i++){x+=a.getX(i);y+=a.getY(i)}
+  return Math.atan2(y,x);
+ };
+ let n=0;
+ try{
+  for(const id of ['es32','es24','g7','f132'])for(const rotor of catalogue(id).rotor[1]){
+   const options=catalogue(id,{rotor});
+   for(const edge of [Math.min,Math.max]){
+    const timing=edge(...options.timing[1]),shaft=edge(...options.shaft[1]);
+    const p=tunedProfile(id,null,{rotor,timing,shaft});
+    const car=buildModel(id,'mint',false,null,false,p.setup);
+    car.scale.multiplyScalar(1000);car.setWheelTravel(.028);
+    const original=car.getObjectByName('armature'),spin=original.rotation.z;
+    const copper=original.getObjectByName('commutator').geometry;
+    for(const view of ['rotorSide','rotorEnd']){
+     const d=motorDisplay(car,p,false,view),get=name=>d.group.getObjectByName(name);
+     assert.equal(get('winding').userData.turns,p.kit.coil.turns);
+     assert.ok(get('comm-core')&&get('terminals')&&!get('drive-pinion'));
+     assert.ok(Number.isFinite(d.floor)&&d.floor<0&&d.length>20);
+     const comm=get('commutator').geometry;
+     assert.notEqual(comm,copper);
+     if(view==='rotorEnd'){
+      const lead=timing*Math.PI/180;
+      const slot=direction(get('segments'))+get('armature').rotation.z+get('segments').rotation.z;
+      assert.ok(Math.abs(slot-lead)<1e-6);
+      assert.ok(Math.abs(direction(get('timing-marks'))-slot)<1e-6);
+      // Copper must leave the central insulation channel clear at all
+      // three pointer angles, including the small-diameter Formula arm.
+      const points=comm.attributes.position;
+      let closest=1;
+      for(let i=0;i<points.count;i++){
+       const angle=Math.atan2(points.getY(i),points.getX(i))+get('armature').rotation.z;
+       closest=Math.min(closest,Math.abs(Math.sin(1.5*(angle-lead))));
+      }
+      assert.ok(closest>.024&&closest<.06);
+      assert.ok(Math.abs(d.floor+20.25)<.01);
+     }else{
+      const pin=get('motor-spindle'),v=get('v-block');
+      const back=pin.position.z-pin.geometry.parameters.height/2;
+      assert.ok(v.position.z>back&&v.position.z+.8<get('commutator').position.z-1.5);
+      const pts=v.geometry.attributes.position;
+      let cut=-10;
+      for(let i=0;i<pts.count;i++)if(Math.abs(pts.getX(i))<.06)cut=Math.max(cut,pts.getY(i));
+      assert.ok(Math.abs(cut*car.scale.y+shaft/Math.SQRT2)<.08);
+     }
+     let freed=0;comm.addEventListener('dispose',()=>freed++);
+     d.dispose();assert.equal(freed,1);
+     assert.equal(original.getObjectByName('commutator').geometry,copper);
+     assert.equal(original.rotation.z,spin);
+    }
+    n++;
+   }
+  }
+  assert.equal(n,18);
+ }finally{delete globalThis.document}
+});
+
+test('Bore check preserves the radial gap and both stationary pole stacks after separating them',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32','f132','g7'])for(const airGap of [.1,.3]){
+   const p=tunedProfile(id,null,{airGap,segments:24,motor:airGap===.1?'rpm':'stock'});
+   const car=buildModel(id,'mint',false,null,false,p.setup);
+   car.scale.multiplyScalar(1000);
+   const parts=car.getObjectByName('motor-assembly').children.filter(o=>o.name==='field-segments');
+   assert.equal(parts.length,2);
+   for(const mode of ['rotorSplit','rotorField']){
+    const d=motorDisplay(car,p,false,mode);
+    const copy=d.group.children.filter(o=>o.name==='field-segments');
+    assert.equal(copy.length,2);
+    assert.equal(copy.reduce((n,m)=>n+m.userData.count,0),id==='f132'?2:24);
+    const winding=d.group.getObjectByName('winding');
+    if(p.kit.coil)assert.equal(winding.userData.turns,p.kit.coil.turns);
+    else{
+     assert.ok(winding.userData.illustrative);
+     assert.equal(winding.userData.turns,undefined);
+     assert.notEqual(winding.geometry,car.getObjectByName('winding').geometry);
+    }
+    const supports=d.group.children.filter(o=>o.name==='pole-support');
+    assert.equal(supports.length,4);
+    for(const m of supports){
+     // When looking down the bore no jaw may hide the measured gap.
+     const v=m.geometry.attributes.position;
+     for(let i=0;i<v.count;i++)assert.ok(Math.abs(v.getX(i))*car.scale.y>p.kit.armature.diameter/2+airGap);
+    }
+    assert.ok(d.group.getObjectByName('field-holder')&&!d.group.getObjectByName('drive-pinion'));
+    assert.ok(new Vector3(0,0,-1).applyQuaternion(d.group.quaternion).y>.999);
+    for(const [i,m] of copy.entries()){
+     assert.equal(m.geometry,parts[i].geometry);
+     assert.equal(parts[i].position.x,0);
+     const a=m.geometry.attributes.position;
+     let r=Infinity;
+     for(let j=0;j<a.count;j++)r=Math.min(r,Math.hypot(a.getX(j)+m.position.x,a.getY(j))*car.scale.y);
+     const gap=r-p.kit.armature.diameter/2;
+     if(mode==='rotorField')assert.ok(Math.abs(gap-airGap)<.025,id+' bore '+gap);
+     else assert.ok(gap>2);
+    }
+    d.dispose();
+   }
+  }
+ }finally{delete globalThis.document}
+});

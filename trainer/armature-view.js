@@ -37,13 +37,16 @@ export function armDetails(arm,can,steel){
 
 // A pair of slotted supports places the shaft on the plate and leaves
 // room under the stack. The brackets don't rotate with the armature.
-export function armStand(group){
+export function armStand(group,spec){
  const dark=group.getObjectByName('segments').material;
  const steel=group.getObjectByName('motor-spindle').material;
  const owned=[];
- const shape=new T.Shape([[-4.8,-9],[-4.8,-4],[-3.4,.8],[-2.2,.8],[0,-Math.SQRT2],
-  [2.2,.8],[3.4,.8],[4.8,-4],[4.8,-9]].map(([x,y])=>new T.Vector2(x,y)));
- for(const z of [-13.72,14.3]){
+ // Locate the near V just behind the commutator. Centre each shaft
+ // in a 90° groove, including 1.25 and 1.5 mm shafts on short motors.
+ const radius=spec?.radius??1,cut=radius*Math.SQRT2,lip=cut+.8;
+ const shape=new T.Shape([[-4.8,-9],[-4.8,-4],[-3.4,.8],[-lip,.8],[0,-cut],
+  [lip,.8],[3.4,.8],[4.8,-4],[4.8,-9]].map(([x,y])=>new T.Vector2(x,y)));
+ for(const z of spec?[spec.back+.75,10.8]:[-13.72,14.3]){
   const block=new T.ExtrudeGeometry(shape,{depth:.74,bevelSegments:2,bevelSize:.045,bevelThickness:.045});
   const foot=new T.BoxGeometry(11,.7,3.8);
   for(const [g,m,y,offset] of [[block,steel,0,-.37],[foot,dark,-9.33,0]]){
@@ -57,7 +60,7 @@ export function armStand(group){
 
 // Clamp the free end of the shaft vertically. The three lamella gaps
 // move with the commutator; the scale stays indexed to the iron.
-export function timingStand(group,can){
+export function timingStand(group,can,mm=1){
  const dark=group.getObjectByName('segments').material;
  const steel=group.getObjectByName('motor-spindle').material;
  const copper=group.getObjectByName('commutator').material;
@@ -85,7 +88,69 @@ export function timingStand(group,can){
  group.rotation.z=-Math.PI/2;
  return [[scale,dark],[parts,steel],[accent,copper]].map(([geos,material])=>{
   const piece=new T.Mesh(mergeGeometries(geos),material);
+  piece.scale.setScalar(1/mm);
   piece.name=geos===accent?'timing-marks':'timing-dial';piece.receiveShadow=true;group.add(piece);
   return piece.geometry;
  });
+}
+
+// The two magnetic poles remain stationary. For the gap check the
+// ground faces retain their installed coordinates. In the exploded
+// view only the X offsets change. The backplate holds the spindle.
+export function fieldStand(group,shaft,mm,split){
+ const steel=group.getObjectByName('motor-spindle').material;
+ const dark=group.getObjectByName('segments').material;
+ const parts=[];
+ for(const part of shaft.children){
+  const strap=part.name==='field-strap';
+  if(!strap&&part.name!=='field-segments')continue;
+  const copy=part.clone();
+  if(split)copy.position.x+=copy.userData.side*(strap?7.6:4.1)/mm;
+  group.add(copy);
+  // Steel pedestals run from the plate to the back face of each
+  // removed part. Locate the support on the centreline of the cheek.
+  const box=new T.Box3().setFromObject(copy,true);
+  const height=9.4/mm-box.max.z;
+  const x=copy.userData.side*(Math.max(Math.abs(box.min.x),Math.abs(box.max.x))-(strap?.26:.34)/mm);
+  const post=new T.BoxGeometry((strap?.32:.42)/mm,1.4/mm,height).translate(x,0,box.max.z+height/2-.025);
+  const holder=new T.Mesh(post,dark);
+  holder.name='pole-support';group.add(holder);parts.push(post);
+ }
+ const plate=split?17.4:10.6;
+ for(const [r,z,h,m] of [[plate,14.85,10.3,dark],[plate-.3,9.48,.5,steel],[2.3,8.6,1.4,dark]]){
+  const g=new T.CylinderGeometry(r/mm,r/mm,h/mm,72).rotateX(Math.PI/2).translate(0,0,z/mm);
+  const piece=new T.Mesh(g,m);
+  piece.name='field-holder';piece.receiveShadow=true;group.add(piece);parts.push(g);
+ }
+ // Present a pole shoe square to the right-hand magnet.
+ group.getObjectByName('armature').rotation.z=-5*Math.PI/6;
+ group.rotation.x=Math.PI/2;
+ return parts;
+}
+
+// The three copper sectors are separate solids in the viewer. Align the
+// insulating channels to the slots of the in-car commutator by construction.
+export function openArmDetails(arm){
+ const comm=arm.getObjectByName('commutator');
+ const phase=arm.getObjectByName('segments').rotation.z;
+ const sectors=[];
+ for(let i=0;i<3;i++){
+  const start=5*Math.PI/6+phase+i*2*Math.PI/3;
+  const points=[];
+  for(const radius of [2.39,1.48]){
+   for(let j=0;j<=32;j++){
+    const edge=.075/radius;
+    const a=start+edge+(2*Math.PI/3-2*edge)*(radius>2?j:32-j)/32;
+    points.push(new T.Vector2(radius*Math.cos(a),radius*Math.sin(a)));
+   }
+  }
+  sectors.push(new T.ExtrudeGeometry(new T.Shape(points),{
+   depth:2.94,bevelSize:.026,bevelThickness:.03,bevelSegments:2
+  }).translate(0,0,-1.47));
+ }
+ comm.geometry=mergeGeometries(sectors);
+ const hub=new T.CylinderGeometry(1.49,1.49,3.02,48).rotateX(Math.PI/2);
+ const core=new T.Mesh(hub,arm.getObjectByName('segments').material);
+ core.name='comm-core';core.position.z=comm.position.z;arm.add(core);
+ return [comm.geometry,hub];
 }

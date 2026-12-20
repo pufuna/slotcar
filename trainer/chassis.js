@@ -300,7 +300,11 @@ function assembly(car,id,setup){
    magnet.push([s*fieldRadius*Math.cos(a),fieldRadius*Math.sin(a)]);
   }
   if(can)part(shaft,'ferrite',stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),field).position.z=fieldLength*.5;
-  else if(!pack)motor(field,stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),0,0,fieldLength*.5);
+  else if(!pack&&boxed)motor(field,stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),0,0,fieldLength*.5);
+  else if(!pack){
+   const pole=part(shaft,'field-segments',stamping(magnet,[],fieldLength,.017).rotateX(-Math.PI/2),field);
+   pole.position.z=fieldLength*.5;pole.userData={side:s,count:1};
+  }
   else{
    // Trim the ends to the existing strap, preserve the proportions
    // of the pole cards and grind a concentric cylindrical bore.
@@ -437,15 +441,15 @@ function assembly(car,id,setup){
  part(armature,'poles',mergeGeometries(laminations),varnish??(hawk&&!hawk.replacement?metal(0x456148,.41):titanium));
  {
   // Laminations along each exposed pole and the commutator segment gaps.
-  const plates=[],slots=[];
+  const plates=[],slots=[],slit=x12||!boxed;
   const surface=rotorRadius+(x12?.016:-.007);
   for(let j=0;j<3;j++){
    const a=tau*(j+.5)/3;
    const layers=Math.floor((stack/2-.05)/.317);
    for(let i=-layers;i<=layers;i++)plates.push(new T.CylinderGeometry(surface,surface,x12?.065:.047,x12?32:16,1,true,Math.PI-poleHalf+.02,2*poleHalf-.04)
     .rotateX(Math.PI/2).translate(0,0,i*.317).rotateZ(a));
-   slots.push(new T.BoxGeometry(.14,.16,x12?3.03:2.69).translate(0,2.325,-half-1.6).rotateZ(a));
-   if(x12)slots.push(new T.BoxGeometry(.14,.92,.07).translate(0,1.94,-half-3.1).rotateZ(a));
+   slots.push(new T.BoxGeometry(.14,.16,slit?3.03:2.69).translate(0,2.325,-half-1.6).rotateZ(a));
+   if(slit)slots.push(new T.BoxGeometry(.14,.92,.07).translate(0,1.94,-half-3.1).rotateZ(a));
   }
   part(armature,'laminations',combine(plates),ink);
   part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(can?.timing??setup?.timing??0)*Math.PI/180;

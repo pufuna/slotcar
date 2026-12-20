@@ -34,7 +34,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('kitRepair').hidden=temporary;
  let partView='ride';
  const stripped=()=>active===0&&!!profile.kit.bell&&bellViews.includes(partView);
- const task=()=>stripped()||active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
+ const task=()=>stripped()||active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','rotorField','rotorSplit','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
  const inspecting=()=>active===0&&partView.startsWith('brush')&&!!profile.kit.brushes;
  const measuring=()=>active===0&&partView.startsWith('axial')&&!!profile.kit.axial;
  $('bellRemove').onclick=()=>{partView='bellPair';populate()};
@@ -46,8 +46,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('motorMain').onclick=()=>{partView='ride';populate()};
  $('motorBrushes').onclick=()=>{partView='brushFace';populate()};
  for(const id of ['brushFace','brushOpen'])$(id).onclick=()=>{partView=id;draw()};
+ const examining=()=>active===0&&profile.kit.armature&&partView.startsWith('rotor');
  const rotorViews=$('rotorAngles').querySelectorAll('button');
- for(const b of rotorViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
+ for(const b of rotorViews)b.onclick=()=>{partView=b.dataset.focus;populate()};
  const boardViews=$('escAngles').querySelectorAll('button');
  for(const b of boardViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
@@ -247,12 +248,33 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     (b.wire?'Шунт подводит ток прямо к щётке. Сравните торможение при износе 70% на стенде.':'Сильнее прижим — меньше потери в контакте, но больше трение.');
   }
   const arm=kit.can?.arm;
-  $('rotorAngles').hidden=active!==0||!arm||brush||axial;
-  if(!arm&&partView.startsWith('rotor'))partView='ride';
-  if(active===0&&arm){
-   for(const b of rotorViews)b.setAttribute('aria-pressed',b.dataset.focus===partView);
-   if(partView.startsWith('rotor'))$('fitName').textContent=arm12Label(kit.can);
+  const {armature,coil,field}=kit;
+  $('rotorAngles').hidden=active!==0||!(arm||armature)||brush||axial;
+  if(!arm&&!armature&&partView.startsWith('rotor'))partView='ride';
+  if(active===0&&(arm||armature)){
+   for(const b of rotorViews){
+    b.hidden=!armature&&['rotorField','rotorSplit'].includes(b.dataset.focus);
+    b.setAttribute('aria-pressed',b.dataset.focus===partView);
+   }
+   if(arm&&partView.startsWith('rotor'))$('fitName').textContent=arm12Label(kit.can);
    if(partView==='rotorEnd')hint.textContent='Длинная риска — ось полюса. Медная дуга показывает опережение.';
+  }
+  $('armPanel').hidden=!examining();
+  if(examining()){
+   $('kitDescription').hidden=true;
+   $('fitLabel').textContent=({rotorSide:'Якорь',rotorEnd:'Опережение коллектора',rotorSplit:'Магнитная система',rotorField:'Радиальный зазор'})[partView]+'   /   '+profile.name;
+   $('fitName').textContent=armature.name+' · '+(partView==='rotorField'?fmt(s.airGap,2)+' мм':
+    partView==='rotorSplit'?'2 × '+kit.segments/2:partView==='rotorSide'&&coil?coil.turns+' вит.':s.timing+'°');
+   $('armSpeed').textContent='≈ '+Math.round(kit.noLoad).toLocaleString('ru');
+   $('armBore').textContent='Ø '+fmt(armature.diameter+2*s.airGap,2)+' мм';
+   $('armOhms').textContent=coil?'≈ '+fmt(coil.ohms20*1000,1)+' мОм':'Нет данных';
+   const note=partView==='rotorEnd'?'Одно деление равно 1°. Больше опережение — выше обороты и слабее тяга на старте.':
+    partView==='rotorSide'?'Пакет Ø '+fmt(armature.diameter,2)+' × '+fmt(armature.stack,2)+' мм. '+
+     (coil?'Провод Ø '+fmt(coil.wire,3)+' мм без эмали. ':'Для примера показана базовая обмотка. ')+
+     (armature.name.endsWith('EH')?'Выводы коллектора наклонены.':''):
+    partView==='rotorSplit'?(field?(field.code??'Клубная сборка')+(field.can?' · '+field.can:'')+'. На каждом из двух полюсов по '+field.count/2+' сегм.':'Два цельных магнита.')+' Для осмотра детали раздвинуты.':
+    'Магниты на месте. Между железом и каждым магнитом '+fmt(s.airGap,2)+' мм. Меньше зазор — сильнее поле и ниже обороты.';
+   $('armNote').textContent=note+(coil?' Обороты и сопротивление расчётные.':' Обороты расчётные.');
   }
   const openBell=stripped();
   $('bellTabs').hidden=active!==0||!kit.bell;
@@ -425,7 +447,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    label.append(title,select);fields.append(label);
   }
-  if(active===0&&!inspecting()&&!measuring()&&!stripped()&&!brushlessInClubOnly(id)){
+  if(active===0&&!inspecting()&&!measuring()&&!stripped()&&!examining()&&!brushlessInClubOnly(id)){
    const note=document.createElement('button');note.className='motorFrame';
    note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);
@@ -483,7 +505,7 @@ function compare(stock,profile,course,warm,pinned,trial){
   kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
-  s.segments?s.segments+' сегм.':'',s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
+  s.segments?s.segments+' сегм.':'',s.airGap?'зазор '+fmt(s.airGap,2)+' мм':'',s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
   kit.board?escLabel(kit):kit.brushless?'тормоз '+s.escBrake+'%':'',s.module?'М'+formatModule(s.module)+(s.cut?' / '+s.cut+'°':''):'',s.pinion+'/'+s.spur
  ].filter(Boolean).join(' · ');
  $('kitA').textContent='А　'+caption(stock);

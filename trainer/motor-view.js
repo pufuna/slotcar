@@ -1,6 +1,7 @@
+import {armatureWinding} from './winding.js';
 import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
-import {armDetails,armStand,timingStand} from './armature-view.js';
+import {armDetails,armStand,timingStand,fieldStand,openArmDetails} from './armature-view.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {formatModule} from './gearing.js';
@@ -41,7 +42,7 @@ function paths(arm,coil,mm){
 
 // The commutator rotates with the arm. Two leads from neighbouring
 // coils meet at each lug; the three lugs follow the selected advance.
-function termination(arm,wire){
+function termination(arm,wire,angled){
  const comm=arm.getObjectByName('commutator');
  const phase=arm.getObjectByName('segments').rotation.z;
  const z=comm.position.z+1.5;
@@ -51,10 +52,13 @@ function termination(arm,wire){
  }
  for(let i=0;i<3;i++){
   const angle=i*2*Math.PI/3,lead=angle+phase;
-  tabs.push(new T.CylinderGeometry(.46,.51,.73,16).translate(0,2.24,z+.1).rotateZ(lead));
+  // Koford short M255EH and M275EH have angled tabs. Bend and
+  // length are illustrative, independently of the electrical advance.
+  const tip=angled?new T.BoxGeometry(.86,1.14,.42).rotateX(.61):new T.CylinderGeometry(.46,.51,.73,16);
+  tabs.push(tip.translate(0,2.24,z+.1).rotateZ(lead));
   for(const sign of [-1,1]){
    const at=(a,r,h)=>new T.Vector3(-Math.sin(a)*r,Math.cos(a)*r,h);
-   const path=[at(lead+sign*.08,2.42,z+.1),at(lead+sign*.15,2.51,z+.51),
+   const path=[at(lead+sign*.08,2.42,z+(angled?.28:.1)),at(lead+sign*.15,2.51,z+.51),
     at(lead*.58+(angle+sign*.9)*.42,2.58,z*.8),at(angle+sign*.94,2.7,z*.61)];
    bundle.push(new T.TubeGeometry(new T.CatmullRomCurve3(path),16,wire*.43,8));
   }
@@ -100,9 +104,14 @@ export function motorDisplay(car,profile,field=false,stand=false){
  arm.rotation.z=group.getObjectByName('drive-pinion').rotation.z=0;
  const created=[];
  const x12=kit?.can?.arm?kit.can:null;
- const windingSpec=kit?.coil??x12;
+ const open=kit?.armature;
+ // The two generic performance profiles have no specified copper.
+ // Use this blank's stock winding for the visual only. Never show an
+ // inferred turn count, resistance or wire gauge as measured data.
+ const sample=open&&!kit.coil?armatureWinding(profile.id,open,{motor:'stock'}):null;
+ const windingSpec=kit?.coil??x12??sample;
  if(!kit?.brushless&&arm.getObjectByName('commutator')){
-  created.push(...termination(arm,(windingSpec?.wire??.32)/mm));
+  created.push(...termination(arm,(windingSpec?.wire??.32)/mm,open?.name.endsWith('EH')));
  }
  if(windingSpec){
   const loops=paths(kit.armature??x12,windingSpec,mm);
@@ -110,7 +119,8 @@ export function motorDisplay(car,profile,field=false,stand=false){
   const detailed=mergeGeometries([1,3,5].map(i=>pole.clone().rotateZ(i*Math.PI/3)));
   const winding=arm.getObjectByName('winding');
   winding.geometry=detailed;created.push(detailed);
-  winding.userData.turns=loops.length;
+  if(sample)winding.userData.illustrative=true;
+  else winding.userData.turns=loops.length;
   if(x12){
    created.push(...armDetails(arm,x12,group.getObjectByName('motor-spindle').material));
    if(stand){
@@ -121,6 +131,24 @@ export function motorDisplay(car,profile,field=false,stand=false){
      created.push(...armStand(group));
     }
    }
+  }
+ }
+ if(open){
+  // The race mesh recesses thin lamination seams to avoid shimmer
+  // at a distance. Bring them to the surface for macro inspection.
+  const layers=arm.getObjectByName('laminations');
+  const r=open.diameter/(2*mm),k=(r+.006)/(r-.007);
+  layers.scale.set(k,k,1);
+  created.push(...openArmDetails(arm));
+  if(stand){
+   group.getObjectByName('drive-pinion').removeFromParent();
+   if(stand==='rotorEnd')created.push(...timingStand(group,profile.setup,mm));
+   else if(stand==='rotorSide'){
+    const pin=group.getObjectByName('motor-spindle');
+    const back=pin.position.z-pin.geometry.parameters.height/2;
+    arm.rotation.z=.47;
+    created.push(...armStand(group,{back,radius:kit.shaft/(2*mm)}));
+   }else created.push(...fieldStand(group,shaft,mm,stand==='rotorSplit'));
   }
  }else if(kit?.brushless){
   // Separate the bell from the stator to reveal the teeth and magnets.
@@ -142,7 +170,7 @@ export function motorDisplay(car,profile,field=false,stand=false){
    group.add(copy);
   }
   group.rotation.x=-.26;
- }else group.rotation.y=Math.PI/2;
+ }else if(!['rotorField','rotorSplit'].includes(stand))group.rotation.y=Math.PI/2;
  group.scale.setScalar(car.scale.y);
  const bounds=new T.Box3().setFromObject(group,true);
  group.position.x=-(bounds.max.x+bounds.min.x)/2;

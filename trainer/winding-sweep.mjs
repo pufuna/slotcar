@@ -7,7 +7,9 @@ import {bench} from './bench.js';
 
 const course=circuit('ufa');
 console.log('class,blank,turns,awg,shaft_mm,timing,ohm_pole_20c,weight_g,idle_rpm,cold_3m_s,cold_ms,cold_stop_m,warm_C,warm_3m_s,warm_ms,warm_stop_m');
-for(const id of ['es24','es32','f132']){
+const classes=['es24','es32','f132'];
+if(process.argv.includes('--g7'))classes.push('g7');
+for(const id of classes){
  for(const rotor of choices(id).rotor[1]){
   const opts=choices(id,{rotor});
   for(const motor of opts.motor[1].slice(0,-2)){

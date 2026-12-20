@@ -335,7 +335,19 @@
  <div id="bellTabs" role="group" aria-label="Осмотр бесколлекторного мотора" hidden>
   <button id="bellMounted">На шасси</button><button id="bellRemove">Разобрать мотор</button>
  </div>
+ <div id="rotorAngles" role="group" aria-label="Осмотр якоря" hidden>
+  <button data-focus="ride">Шасси</button><button data-focus="rotorSide">Якорь</button><button data-focus="rotorEnd">Коллектор</button>
+  <button data-focus="rotorSplit">Магниты</button><button data-focus="rotorField">Зазор</button>
+ </div>
  <div id="tuneFields" class="pairFields"></div>
+ <section id="armPanel" hidden aria-label="Характеристики якоря">
+  <div id="armStats" aria-live="polite">
+   <span>12 В · об/мин без нагрузки<b id="armSpeed"></b></span>
+   <span>Расточка<b id="armBore"></b></span>
+   <span>Секция при 20 °C<b id="armOhms"></b></span>
+  </div>
+  <p id="armNote"></p>
+ </section>
  <section id="bellPanel" hidden aria-label="Колокол и статор">
   <div id="bellViews" role="group" aria-label="Детали мотора">
    <button id="bellPair">Оба узла</button><button id="bellInside">Магниты</button><button id="bellEnd">Торец</button><button id="bellCore">Статор</button>
@@ -371,9 +383,6 @@
   <div id="brushStats"></div>
   <p id="brushNote"></p>
  </section>
- <div id="rotorAngles" role="group" aria-label="Осмотр якоря X-12" hidden>
-  <button data-focus="ride">На шасси</button><button data-focus="rotorSide">Якорь</button><button data-focus="rotorEnd">Коллектор</button>
- </div>
  <section id="escPanel" hidden aria-label="Регулятор бесколлекторного мотора">
   <div id="escAngles" role="group" aria-label="Осмотр платы">
    <button data-focus="ride">На шасси</button><button data-focus="escTop">Плата ESC</button><button data-focus="escBack">Оборот</button>
