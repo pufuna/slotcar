@@ -474,6 +474,10 @@
   <p id="tourRules"></p>
  </div>
  <div id="tourStandings" hidden>
+  <div id="holding" hidden>
+   <div><span id="holdState"></span><button id="holdToggle" aria-expanded="false" aria-controls="holdBook">Журнал</button></div>
+   <div id="holdBook" hidden><table aria-label="Журнал судьи по вашей модели"><thead><tr><th>Этап</th><th>Дор.</th><th>Время</th><th>Действие</th></tr></thead><tbody id="holdRows"></tbody></table></div>
+  </div>
   <div class="buttons" id="tourGroups"></div>
   <button type="button" id="postToggle" aria-expanded="false" aria-controls="postPanel" hidden>Посты маршалов</button>
   <div id="postPanel" hidden>
@@ -489,7 +493,7 @@
  </div>
  <div id="tourRoute"></div>
  <p id="tourStatus"></p>
- <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="tourTrial" hidden>Пробная минута</button><button id="tourPodium" hidden>Подиум</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
+ <div class="buttons"><button class="hot" id="tourGo">На старт</button><button id="practiceEnd" hidden>Завершить тренировку</button><button id="tourPodium" hidden>Подиум</button><button id="tourCSV">Протокол CSV</button><button id="tourExit">В меню</button></div>
 </section>
 <section id="botPanel" hidden>
  <h2 id="botTitle">Гонка с ботами</h2>
@@ -676,6 +680,32 @@
   <div id="layoutGrooves" role="group" aria-label="Дорожки"></div>
   <b id="layoutDistance"></b><span id="layoutHeight"></span>
   <small>ЛКМ · поворот　ПКМ · сдвиг　Колесо · масштаб</small>
+ </div>
+</dialog>
+<dialog id="dispatch" aria-labelledby="callTitle">
+ <div class="callHead">
+  <div><small>СУДЬЯ НА ТРАССЕ · ЗАКРЫТАЯ ЗОНА</small><h2 id="callTitle"></h2></div>
+  <button id="callBack">Назад</button>
+ </div>
+ <div id="callHall"></div>
+ <div class="issueGrid">
+  <div class="modelBin">
+   <div><strong id="callEntry"></strong><b id="callDriver"></b></div>
+   <canvas id="callCar" aria-label="Заявленная модель в ячейке"></canvas>
+   <div><span id="callClass"></span><span id="callKit"></span></div>
+  </div>
+  <div class="callOrder">
+   <b id="callLead"></b>
+   <div id="callRoster"></div>
+   <div class="callSlot"><i id="callStripe"></i><span id="callSlot"></span>
+    <select id="callLane" aria-label="Выбрать первую дорожку финала"></select>
+   </div>
+  </div>
+ </div>
+ <p id="callNote"></p>
+ <div class="buttons">
+  <button id="callPractice">Тренировка</button><button id="callTrial">Пробная минута</button>
+  <button id="callStart" class="hot" autofocus>Получить модель и стартовать</button>
  </div>
 </dialog>
 <dialog id="scrutineering" aria-labelledby="tcTitle">

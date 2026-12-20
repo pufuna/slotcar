@@ -7706,3 +7706,183 @@ test('Technical control changes race numerals only on the registered copy, leavi
  assert.deepEqual(digits,['12','12']);
  assert.equal(raceNumber(scheme,'24'),'77');assert.equal(encodeArt(scheme),art);
 });
+
+import {callPlan,custodyNote} from './custody.js';
+import {canPrepare,preparationLimit} from './ru-race.js';
+function issueFixture(model,count=8,settings={}){
+ const car=tunedProfile(model),course=circuit('orsk');
+ const series=createSeries({course:course.id,count,russian:true,lane:2,level:1,
+  model,entry:count,setup:car.setup,paint:'mint',...settings},()=>.4);
+ const next=(mode=false)=>new TimedHeat(series,course,car,series.groups.map(freshLanes),cleanRun,mode);
+ const finish=(heat=next(),lose=false)=>{
+  for(const s of heat.sessions)if(s){
+   s.laps=[{time:5+(!s.pilotId&&lose?6:s.pilotId/20)}];
+   if(!s.pilotId&&lose)s.laps=[];
+   s.clock=heat.limit*dt;
+  }
+  heat.tick=heat.limit;heat.complete();return heat;
+ };
+ return {series,car,course,next,finish};
+}
+
+test('Custody calls follow the qualifying draw and a second return for G-7, not the entry number',()=>{
+ const {series,next,finish}=issueFixture('g7',17);
+ const first=callPlan(series);
+ assert.equal(first.number,17);assert.equal(first.attempts,2);
+ assert.deepEqual(first.ids.map(i=>series.pilots[i].call),Array.from({length:17},(_,i)=>i+1));
+ assert.equal(first.ids[first.call-1],0);
+ assert.ok(!first.warmup&&!first.practice);
+ assert.throws(()=>next(true),/Пробная/);
+ const one=finish();one.complete();
+ assert.match(custodyNote(one),/повторному/);
+ assert.deepEqual(callPlan(series),first);
+ const two=finish();
+ assert.equal(series.phase,'quarter');
+ assert.match(custodyNote(two),/закрытую/);
+ assert.deepEqual(series.handover.map(r=>[r.action,r.round,r.slots[0]]),[['qual',0,2],['qual',1,2]]);
+ assert.equal(callPlan(series).warmup,true);assert.equal(callPlan(series).practice,false);
+ assert.throws(()=>next('practice'),/Тренировка/);
+});
+
+test('Custody grants a preparation window only to ES-24, ES-32 and F1-32 before semis and finals',()=>{
+ for(const id of Object.keys(drives)){
+  const {series,finish,next}=issueFixture(id,16);
+  assert.ok(!canPrepare(series));
+  finish();if(id==='g7')finish();
+  const plan=callPlan(series);
+  assert.equal(plan.practice,['es24','es32','f132'].includes(id),id);
+  assert.ok(plan.warmup&&!plan.qual);
+  if(!plan.practice)assert.throws(()=>next('practice'),/Тренировка/);
+  if(id.startsWith('prod')){
+   assert.equal(series.phase,'final');assert.match(custodyNote(next()),/на трассе/);
+  }
+ }
+ const {series,finish}=issueFixture('es24',24);
+ finish();assert.equal(series.phase,'quarter');assert.ok(!canPrepare(series));
+ for(let i=0;i<8;i++)finish();
+ assert.equal(series.phase,'semi');assert.ok(canPrepare(series));
+});
+
+test('Custody practice locks the selected lane, keeps wear, heat, damage and grip but awards no laps or service',()=>{
+ const {series,course,car,finish}=issueFixture('es32');
+ finish();assert.ok(pickLane(series,7));
+ const banks=[freshLanes()],next=type=>new TimedHeat(series,course,car,banks,cleanRun,type);
+ const p=next('practice');
+ assert.equal(p.remaining,1800);assert.equal(p.remaining,preparationLimit);
+ assert.equal(laneNumber(p.player.index,course),7);
+ p.tick=0;
+ for(let j=0;j<4/dt;j++)p.step(.26,.55,0);
+ assert.ok(p.player.tyres.seconds>0);
+ p.player.damage.axle=.12;p.player.mechanics.dry=.8;
+ assert.equal(requestPit(p,p.player,'oil'),false);
+ assert.equal(requestPit(p,p.player),false);
+ p.player.laps.push({time:3.1});
+ const prior=protocol(series),road=p.player.contact.lane;
+ p.complete();p.complete();
+ assert.equal(protocol(series),prior);
+ assert.equal(series.handover.length,2);
+ assert.deepEqual(series.prepared,{phase:'final',lane:7,seconds:4});
+ assert.equal(series.tried,false);
+ assert.equal(series.pilots[0].history.length,1);
+ assert.equal(series.pilots[0].score.laps,0);
+ assert.ok(!pickLane(series,3));assert.deepEqual(freeLanes(series),[]);
+ assert.throws(()=>next('practice'),/Тренировка/);
+ const trial=next(true);
+ assert.equal(trial.remaining,60);
+ assert.equal(trial.player.index,p.player.index);
+ assert.equal(trial.player.contact.lane,road);
+ assert.equal(trial.player.tyres.seconds,p.player.tyres.seconds);
+ assert.equal(trial.player.damage.axle,.12);
+ assert.equal(trial.player.motorTemp,p.player.motorTemp);
+ assert.equal(trial.player.mechanics.dry,.8);
+ finish(trial);
+ assert.throws(()=>next(true),/Пробная/);
+ assert.ok(!callPlan(series));
+ const race=next(false);
+ assert.equal(race.player.index,p.player.index);
+ assert.equal(race.player.laps.length,0);assert.equal(race.round,0);
+ assert.match(custodyNote(finish(race)),/Смена дорожки/);
+ assert.ok(!callPlan(series));
+});
+
+test('Custody log and sealed setup survive resuming after practice, warm-up, lane transfer and stage cut',()=>{
+ const {series,finish,next,car,course}=issueFixture('f132',16);
+ finish();finish(next('practice'));
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ assert.ok(saveCup(series,series.groups.map(freshLanes),store));
+ const {series:s,banks}=loadCup(store);
+ const play=mode=>new TimedHeat(s,course,car,banks,cleanRun,mode);
+ assert.deepEqual(s.handover,series.handover);
+ assert.equal(s.config.paint,'mint');assert.deepEqual(s.config.setup,car.setup);
+ assert.ok(!callPlan(s).practice&&callPlan(s).warmup);
+ finish(play(true));
+ for(let j=0;j<8;j++){
+  assert.equal(callPlan(s),undefined);
+  finish(play(),true);
+ }
+ assert.equal(s.phase,'final');assert.ok(s.eliminated.includes(0));
+ assert.equal(s.prepared,undefined);
+ assert.ok(!canPrepare(s)&&!callPlan(s));
+ assert.throws(()=>play('practice'),/Тренировка/);
+ const last=finish(play());
+ assert.match(custodyNote(last),/наблюдение/);
+ assert.equal(s.handover.at(-1).slots[0],0);
+ assert.equal(s.handover.filter(r=>r.slots[0]).length,11);
+ assert.deepEqual(s.handover.slice(0,4).map(r=>r.action),['qual','practice','warmup','start']);
+ assert.equal(s.handover.at(-2).action,'return');
+});
+
+test('Custody starts afresh at the next stage but skips reissue during rotation, for legacy and club events too',()=>{
+ const {series,finish,next}=issueFixture('es24',16);
+ finish();delete series.handover;
+ const training=next('practice');training.tick=training.limit-1;training.step(0,.55,0);
+ assert.equal(series.handover[0].seconds,1800);
+ for(let j=0;j<8;j++){
+  if(j)assert.equal(callPlan(series),undefined);
+  finish();
+ }
+ assert.equal(series.phase,'final');assert.ok(callPlan(series).practice);
+ assert.equal(series.handover.at(-1).action,'return');
+ for(let j=0;j<8;j++){
+  const heat=finish();
+  if(j===7)assert.match(custodyNote(heat),/можно забрать/);
+ }
+ assert.equal(series.done,true);assert.equal(callPlan(series),undefined);
+ const club=issueFixture('es24',8,{russian:false,qual:60,duration:60});
+ assert.equal(callPlan(club.series),undefined);
+ assert.equal(custodyNote(club.finish()),'');
+ assert.equal(club.series.handover,undefined);
+});
+
+test('Custody rechecks each axle independently at a new series, never between qualifying and the first series',()=>{
+ const car=tunedProfile('es24','black',{clearance:1});
+ const {series,course,finish}=issueFixture('es24',16,{setup:car.setup});
+ const next=mode=>new TimedHeat(series,course,car,series.groups.map(freshLanes),cleanRun,mode);
+ const q=next();
+ q.player.tyres.advance(1250);
+ assert.ok(q.player.tyres.clearance<.8);
+ finish(q);
+ assert.equal(series.pilots[0].wear,1250);
+ finish(next('practice'));
+ finish(next(true));
+ assert.equal(series.pilots[0].wear,1250);
+ for(let j=0;j<8;j++){
+  const race=next();
+  assert.equal(race.player.tyres.seconds,1250);
+  if(!j)race.sessions[1].tyres.advance(60);
+  finish(race);
+ }
+ assert.equal(series.phase,'final');
+ assert.equal(series.pilots[0].wear,0);
+ assert.equal(series.pilots[1].wear,60);
+ assert.deepEqual(Object.keys(series.handover.at(-1).newPair),['0']);
+ const practice=next('practice');
+ assert.equal(practice.player.tyres.clearance,1);
+ practice.sessions[1].tyres.advance(1500);finish(practice);
+ assert.equal(series.pilots[1].wear,0);
+ assert.deepEqual(Object.keys(series.handover.at(-1).newPair),['1']);
+ const trial=next(true);
+ trial.player.tyres.advance(1200);finish(trial);
+ assert.equal(next().player.tyres.seconds,1200);
+ assert.equal(series.handover.at(-1).newPair,undefined);
+});

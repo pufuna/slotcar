@@ -1,3 +1,5 @@
+import {custodyPanel} from './call-ui.js';
+import {callPlan} from './custody.js';
 import {postMap} from './post-map.js';
 import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
@@ -78,7 +80,9 @@ export function cupMenu(heat,options){
  set('checkEntry',heat?'Техком · № '+heat.player.entry:'Техком');
  $('checkEntry').onclick=()=>options.technical(heat,options.profile,options.paint,+number.value);
  $('postToggle').setAttribute('aria-expanded','false');
- $('tourTrial').hidden=true;
+ custodyPanel(heat);
+ $('practiceEnd').hidden=!heat?.practice||!!heat.results;
+ $('practiceEnd').onclick=options.finishPractice??null;
  $('lanePick').hidden=true;$('tourGo').disabled=false;
  $('tourConfig').hidden=!!heat;$('tourStandings').hidden=!heat;
  $('tourGo').hidden=!!series?.done;
@@ -260,12 +264,8 @@ export function cupMenu(heat,options){
    'Далее — '+stageName(series.phase,nextGroup,groups.length)+' · Заезд '+(series.round+1)+' · Дорожка '+next+
    (finalRound||heat.qual?'. Счёт начинается с нуля.':'. Незавершённый круг продолжится.') :
    'До конца заезда '+heat.remaining+' с. Пауза останавливает всех пилотов.');
-  if(ru&&!distance&&result&&!series.tried&&series.round===0&&!done&&!eliminated){
-   $('tourTrial').hidden=false;
-   $('tourTrial').onclick=options.warmup;
-  }
   if(repeat)set('tourNext','Вторая попытка · Дорожка '+next+' · 1 минута. Старт с исходной позиции. Лучший круг сохранится.');
-  if(heat.trial&&result)set('tourNext','Пробная минута завершена. Круги не учитываются. Старт на дорожке '+next+'.');
+  if(heat.trial&&!heat.practice&&result)set('tourNext','Пробная минута завершена. Круги не учитываются. Старт на дорожке '+next+'.');
   if(ru&&done)set('tourNext','Ваше место — '+overallPlace+' из '+series.pilots.length+'. Победитель — '+globalRows[0].name+'.');
   else if(eliminated)set('tourNext','Ваше место — '+overallPlace+'. Дальше можно наблюдать за пилотом '+series.pilots[groups[0][0]].name+'.');
   if(series.config.career&&eliminated&&!done&&result)
@@ -280,6 +280,9 @@ export function cupMenu(heat,options){
   const p=series.pilots[0],car=heat.player;
   set('tourCondition',result&&p.pit?'Ремонт и замена шин · Выезд через 3 с после старта':
    assessment(result&&!heat.spectator?p.damage:car.damage)+' · '+fmt(car.tyres.clearance)+' мм · ≈ '+Math.round(car.motorTemp)+' °C');
+  const gap=series.handover?.at(-1)?.newPair?.[0];
+  if(ru&&result&&gap!=null&&!heat.spectator)set('tourCondition',
+   'Повторный Техком · '+fmt(gap)+' мм. Новый комплект перед серией · '+fmt(car.tyres.initial)+' мм.');
   const due=maintenanceDue(car.mechanics,car.car);
   $('raceService').textContent=due?'Привод !':'Привод';
   $('raceService').title=due?'Требует внимания · '+operations[due].title:'Осмотр и обслуживание привода';
@@ -305,8 +308,19 @@ export function cupMenu(heat,options){
    $('tourRepair').hidden=true;
   }
   if(repeat)set('tourGo','Вторая попытка');
-  if(heat.trial&&result)set('tourGo','На старт');
+  if(heat.trial&&!heat.practice&&result)set('tourGo','На старт');
   if(eliminated&&result)set('tourGo',series.phase==='final'?'Смотреть финал':'Смотреть дальше');
+  if(heat.trial){
+   set('tourTitle',heat.title);
+   set('tourSummary','Вне зачёта · Время и круги не войдут в результат серии.');
+   $('tourSummary').hidden=false;
+   if(!result&&saved)set('tourStatus','При выходе выезд завершится и сохранится.');
+  }
+  if(heat.practice){
+   set('tourNext',result?'Далее вызов группы на дорожку '+next+'. Пробная минута остаётся доступной.':
+    'Можно завершить тренировку досрочно. До конца подготовки '+Math.floor(heat.remaining/60)+' мин '+heat.remaining%60+' с.');
+  }
+  if(result&&callPlan(series))set('tourGo',repeat?'К повторному вызову':'К вызову группы');
   $('tourGo').onclick=proceed;
   $('tourCSV').hidden=!series.pilots[0].history.length;
   $('tourCSV').onclick=()=>exportCSV(series);

@@ -1,5 +1,6 @@
 import {meters,cautionLanes,cautionLocation} from './instruments.js';
 import {sprintPodium,racePaint} from './podium.js';
+import {callBoard} from './call-ui.js';
 import {checkView} from './check-view.js';
 import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
@@ -536,7 +537,7 @@ $('room').addEventListener('close',()=>{
  if(!$('room').open&&!multiplayer.active&&!botRace)myBench();
 });
 const awards=awardsView(renderer,pits);
-const technical=checkView(renderer,pits);
+const technical=checkView(renderer,pits),dispatch=callBoard(renderer,pits);
 const raceLivery=s=>(s===game?car:opponents.find(o=>o.rival===s).body).userData.livery;
 const multiplayer=friends({pits,
  podium:(heat,name)=>awards.show(sprintPodium(heat,name,raceLivery,true)),
@@ -595,7 +596,7 @@ const career=careerMenu({
   mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
   // A crash mid-event should still reopen the user's training preferences.
   localStorage.course=preSeason.course;localStorage.model=preSeason.model.id;
-  saved=true;startStint();
+  saved=true;nextCall();
  }
 });
 $('career').onclick=()=>career.open();
@@ -629,19 +630,32 @@ function cupSetup(){
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
     roads=[freshLanes()];
    }
-   saved=storeCup();startStint();
+   nextCall();
   },
-  warmup:()=>startStint(true),
+  finishPractice:()=>{
+   if(!botRace?.practice||botRace.results)return;
+   botRace.complete();checkpoint();cupSetup();
+  },
   proceed:()=>{
-   if(botRace.results)return startStint();
+   if(botRace.results)return nextCall();
    $('modal').close();change();
   }
  });
 }
+function nextCall(){
+ // Commit the chosen body before showing the sealed car, so a return
+ // to the workbench cannot restyle it when resuming a saved event.
+ cup.config.paint??=car.userData.livery;
+ const initial=!botRace;
+ const save=()=>{saved=storeCup()};
+ if(initial)save();
+ dispatch(cup,course,model,{save,enter:startStint,initial,back:()=>{
+  if(initial)exitRace();else cupSetup();
+ }});
+}
 function startStint(trial=false){
  $('modal').close();mode(viewMode);clearRivals();botMode(true);
  botRace=new TimedHeat(cup,course,model,roads,Math.random,trial);
- cup.config.paint??=car.userData.livery;
  for(const s of botRace.sessions)if(s)s.raceColour=racePaint(cup,s.pilotId);
  const paint=botRace.player.raceColour;
  if(botRace.spectator||car.userData.livery!==paint||car.userData.entry!==botRace.player.entry)
@@ -743,7 +757,8 @@ $('botExit').onclick=()=>exitRace();
 $('raceHome').onclick=()=>exitRace(true);
 function exitRace(toMenu=false){
  $('modal').close();
- if(!botRace)return;
+ if(!botRace&&!cup)return;
+ if(botRace?.trial&&!botRace.results){botRace.complete();checkpoint()}
  botRace=null;botMode(false);clearRivals();rubber.courses.delete('bots');
  const index=cup?trainingLane:game.index;
  const returning=cup?.config.career;
@@ -903,7 +918,7 @@ function panel(which){
  $('builder').hidden=which!=='builder';
  $('releases').hidden=which!=='releases';
  $('raceNav').hidden=!botRace||!['tourPanel','botPanel','drivePanel'].includes(which);
- if(!$('raceNav').hidden)text('raceImpact',game.finish!=null?'':cup&&saved?'При возврате заезд начнётся заново.':'Текущий заезд завершится.');
+ if(!$('raceNav').hidden)text('raceImpact',game.finish!=null?'':botRace.trial?'Выезд завершится, износ сохранится.':cup&&saved?'При возврате заезд начнётся заново.':'Текущий заезд завершится.');
  $('lanes').hidden=which!=='lanes';$('modal').showModal();
  if(!$('raceNav').hidden)$('modal').scrollTop=0;
 }
@@ -976,7 +991,7 @@ $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 window.onkeydown=e=>{
- if($('scrutineering').open||$('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
+ if($('dispatch').open||$('scrutineering').open||$('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
  const number=Number(/^(?:Digit|Numpad)([1-8])$/.exec(e.code)?.[1]);
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&number<=course.lanes&&canSwitchLane()&&
    ($('modal').open?!$('lanes').hidden:!desk.active)){
@@ -1099,7 +1114,7 @@ function input(now,delta){
  return command;
 }
 function updateTiming(now){
- room.userData.updateTiming(game,opponents,boardRecords,cup?botRace.title:botRace?'bots':multiplayer.active,running,now);
+ room.userData.updateTiming(game,opponents,boardRecords,cup&&botRace?botRace.title:botRace?'bots':multiplayer.active,running,now);
 }
 function render(delta,now){
  updateTiming(now);
@@ -1123,7 +1138,9 @@ function render(delta,now){
   body.visible=rival.finish==null&&!(rival.clock+1e-8<rival.pitTime);
   if(body.visible)place(body,rival);
  }
- car.visible=!(game.clock+1e-8<game.pitTime);
+ const returned=cup?.config.russian&&botRace?.results&&
+  (botRace.practice||botRace.qual||!botRace.trial&&botRace.round===course.lanes-1);
+ car.visible=!returned&&!(game.clock+1e-8<game.pitTime);
  const {body,view,distance,yaw}=place(car,game,inspect);
  target.copy(car.position);target.y+=.04;
  if(onMat()){
@@ -1260,7 +1277,7 @@ function hud(throttle){
  if($('badge').disabled===canSwitchLane())laneControl($('badge').textContent);
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
  $('botBar').classList.toggle('judge',!!botRace?.stoppage);
- if(cup)text('botBar',raceLabel(botRace));
+ if(cup&&botRace)text('botBar',raceLabel(botRace));
  else if(botRace){
   const place=standings(botRace.cars).indexOf(game)+1;
   text('botBar',game.servicing?'Сервис · До выезда '+Math.ceil(game.pitTime-game.clock)+' с':botRace.countdown?'Старт через '+botRace.countdown:
@@ -1293,7 +1310,7 @@ function frame(now){
  if(graphicsLost){requestAnimationFrame(frame);return}
  const analogue=input(now,delta);
  const stop=physical?.brake??brake,step=physical?.step??choke;
- const blocked=analogue==null||cup&&botRace.spectator||multiplayer.active&&(!multiplayer.driving||game.finish!=null);
+ const blocked=analogue==null||cup&&(!botRace||botRace.spectator)||multiplayer.active&&(!multiplayer.driving||game.finish!=null);
  const target=blocked?0:key||mouse?1:staged.gas;
  const trigger=blocked?0:analogue;
  let gas=Math.max(trigger,staged.sample(target,0));

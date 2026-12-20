@@ -21,6 +21,15 @@ export const validField=(n,ru,count)=>ru?Number.isInteger(count)&&count>=2&&coun
 // Keep the club timer independent, including its single 120 s option.
 export const qualifyingRuns=({russian,model})=>russian&&model==='g7'?2:1;
 export const isProduction=model=>model==='prod24'||model==='prod32';
+// §§ 2.2.8, 2.3.11. The preparation window precedes the ordinary
+// one-minute warm-up. Its lane is fixed once a car goes out on track.
+export const preparationLimit=30*60;
+export function canPrepare(series){
+ const {config,phase,round,done,tried,prepared}=series;
+ return !!config.russian&&!config.byDistance&&!done&&!tried&&!prepared&&!round&&
+  (phase==='semi'||phase==='final')&&['es24','es32','f132'].includes(config.model)&&
+  series.groups.some(group=>group.includes(0));
+}
 export function stagesRU({model,count,laneCount:n=8,cut,career}){
  if(youthEvent(career?.category)||isProduction(model)||count<=n)return ['final'];
  const stages=['final'];
@@ -81,7 +90,6 @@ export function splitRU(series,order){
   const ranked=ruTable(order).map(r=>r.id),limit=placesRU(series,series.phase);
   series.eliminated=ranked.slice(limit).concat(series.eliminated??[]);
   ids=ranked.slice(0,limit);
-  for(const id of ids)Object.assign(series.pilots[id],{wear:0,exposure:0,split:0});
  }
  const stages=stagesRU(series.config);
  series.phase=stages[stages.indexOf(series.phase)+1];

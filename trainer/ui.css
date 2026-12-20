@@ -486,8 +486,8 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #tourPanel #tourGo:disabled{opacity:.45}
 #tuneFromView{left:2.8vw;transform:none;font-size:13px;height:34px;padding:0 12px}
 @media(max-width:1110px){main:has(#garage:not([hidden])) :is(#rotate,#padRotate){display:none!important}}
-#tourPanel .buttons:has(#tourTrial:not([hidden])) button{padding-inline:10px;font-size:13px}
-#tourPanel .buttons:has(#tourTrial:not([hidden])) #tourGo{min-width:123px}
+#tourPanel .buttons:has(#practiceEnd:not([hidden])) button{padding-inline:10px;font-size:13px}
+#tourPanel .buttons:has(#practiceEnd:not([hidden])) #tourGo{min-width:123px}
 #roomGarage{background:var(--paper);border:var(--line);border-radius:11px;padding:14px 16px;margin:12px 0}
 #roomGarage p{margin:5px 0;font-size:14px;line-height:1.35}
 #roomGarage small,#standings small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:4px;overflow-wrap:anywhere;white-space:normal}
@@ -1364,3 +1364,53 @@ body:not(.driving) :is(#caution,#telemetry){display:none}
 #tcSheet th:first-child{width:34%}
 #tcSheet th:last-child{width:14%}
 #tcSheet th{position:sticky;top:-2vh;background:var(--paper)}
+
+/* Race director's dispatch desk */
+#dispatch{width:min(850px,94vw);padding:clamp(15px,2.4vh,26px);max-height:95vh;overflow:auto}
+.callHead,.issueGrid,.modelBin>div,.callSlot,#holding>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.callHead small{color:var(--red);letter-spacing:.09em;font-size:12px}
+#callTitle{margin:3px 0;font-size:clamp(21px,3vh,30px)}
+#callHall{font-size:14px;color:var(--muted)}
+.issueGrid{margin-top:16px;align-items:stretch;display:grid;grid-template-columns:1.16fr 1fr}
+.modelBin{background:linear-gradient(155deg,#48505a,#232830);padding:14px;border:1px solid #111820;border-radius:14px;color:white;display:flex;flex-direction:column;justify-content:space-between;min-width:0;box-shadow:inset 0 2px 3px #ffffff38,0 4px 6px #32200f22}
+.modelBin>div{justify-content:flex-start;min-width:0}
+#callEntry{background:#fff8ed;letter-spacing:.015em;font-size:19px;line-height:1.5;padding:0 9px;white-space:nowrap;border-radius:4px;color:#232830}
+#callDriver,#callKit,#callRoster span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#callCar{display:block;width:100%;padding:6px;margin:10px 0;border-radius:6px;background:repeating-linear-gradient(130deg,#22272f 0 1px,#1c2127 1px 4px);box-shadow:inset 0 5px 9px #090e1680,0 1px 1px #c8d0e744}
+.modelBin>div:last-child{justify-content:space-between;font-size:13px}
+#callClass{white-space:nowrap;color:#fffaf2}
+#callKit{color:#d6e1ed}
+.callOrder{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:13px;border-radius:14px;background:var(--tile);border:var(--line);min-width:0}
+#callRoster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#callRoster.qual{grid-template-columns:repeat(8,minmax(0,1fr))}
+#callRoster>div{display:flex;align-items:center;gap:4px;min-width:0;padding:0 6px;height:34px;background:var(--paper);border:var(--line);border-radius:5px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#callRoster.qual>div{justify-content:center;padding:0;height:30px}
+#callRoster b{padding:0 5px;border-left:4px solid}
+#callRoster>div.own{background:#b82f20;color:white;font-weight:800;border-color:#982f21}
+.callSlot{justify-content:flex-start}
+#callStripe{border:1px solid #42291b45;width:21px;height:21px}
+#callLane{width:auto;flex:1;margin:0;height:35px}
+#callNote{font-size:14px;margin:15px 0}
+#dispatch .buttons{gap:8px;flex-wrap:wrap}
+#dispatch .buttons button{padding:0 18px}
+#dispatch #callStart{flex:1;background:var(--red);color:white}
+#dispatch #callStart:hover{background:#b02e1e}
+#holding{margin:8px 0;font-size:13px;line-height:1.45;color:var(--muted)}
+#holdToggle{height:32px;font-size:13px}
+#holdBook{max-height:22vh;overflow:auto;border:var(--line);border-radius:8px;margin:8px 0}
+#holdBook thead{position:sticky;top:0;background:var(--tile)}
+#holdBook :is(td,th){text-align:left;padding:6px;font-size:12px}
+@media(max-width:720px){.issueGrid{grid-template-columns:1fr}.modelBin{max-width:100%}#callCar{height:22vh;object-fit:contain}}
+@media(max-height:690px){#callRoster>div{height:29px}#callNote{margin:8px 0}.issueGrid{margin-top:9px}#callCar{height:26vh;object-fit:contain}}
+#tourPanel:has(#tourStandings:not([hidden]))>.buttons{position:sticky;z-index:1;bottom:-1px;padding-block:9px 2px;background:var(--paper);box-shadow:0 -1px #35282423,0 10px var(--paper)}
+#modal:has(#tourStandings:not([hidden])){scroll-padding-bottom:65px}
+#tourStandings:has(#holdBook:not([hidden]))>:is(.tableScroll,#tourSummary,#tourGroups,#postToggle,#postPanel){display:none}
+#tourStandings #holdBook{max-height:31vh}
+#tourStandings #holdBook :is(td,th){text-align:left}
+#tourStandings #holdBook td:nth-child(2){font-weight:800}
+@media(max-height:800px){
+ #tourPanel :is(#tourStatus,#tourNext,#tourInfo){margin-block:6px}
+ #tourStandings .tableScroll{max-height:22vh}
+ #tourPanel:has(#tourStandings:not([hidden]))>.buttons{padding-block:6px 0}
+ #tourPanel #tourStandings :is(td,th){padding:4px}
+}

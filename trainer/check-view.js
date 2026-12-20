@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 
 // Read both the full view and its enlargement from the same rendered
 // surface. This keeps holes, mirrored frames and obstructions visible.
-function take(renderer,world,model,bottom){
+function take(renderer,world,model,bottom,card){
  model.showChassis(bottom);
  for(const name of ['shadow','frame-contact'])model.getObjectByName(name).visible=false;
  const bounds=visibleBounds(model),size=bounds.getSize(new T.Vector3());
@@ -18,6 +18,10 @@ function take(renderer,world,model,bottom){
  camera.position.set(centre.x,bottom?-300:300,centre.z);
  camera.up.set(0,0,bottom?1:-1);camera.lookAt(centre);
  const photo=photograph(renderer,{world,camera},1920,960);
+ if(card){
+  card.width=photo.width;card.height=photo.height;
+  card.getContext('2d').drawImage(photo,0,0);return;
+ }
  const id=bottom?'tcFrame':'tcBody',full=$(id),detail=$(id+'Mark');
  full.width=photo.width;full.height=photo.height;
  full.getContext('2d').drawImage(photo,0,0);
@@ -64,17 +68,22 @@ export function checkView(renderer,pits){
     'Номер участника остаётся на кузове и шасси. Цветная наклейка меняется вместе с дорожкой.':
     'Образец маркировки. На шасси рядом с номером ставится отметка контролёра. Цветную наклейку дорожки добавят перед стартом.';
    const mark=ok?{entry,number:lane,color:heat?laneColor(s.index,s.course):null}:null;
-   const world=new T.Scene();
-   world.environment=pits.environment;world.environmentIntensity=.52;
-   const key=new T.DirectionalLight(0xfff4e3,2.1),rim=new T.DirectionalLight(0xe4f1ff,2.4);
-   key.position.set(-2,5,3);rim.position.set(3,-4,-1);
-   world.add(key,rim,new T.HemisphereLight(0xfff9f2,0xd5dfe8,1.45));
-   try{
-    const model=displayCar(car,s.raceColour??paint,false,mark);
-    world.add(model);
-    take(renderer,world,model,false);take(renderer,world,model,true);
-   }finally{releaseDisplay(world)}
+   modelPhoto(renderer,pits,car,s.raceColour??paint,mark);
   };
   readings(false);pick.onchange=draw;draw();dialog.showModal();
  };
+}
+
+export function modelPhoto(renderer,pits,car,paint,mark,card){
+ const world=new T.Scene();
+ world.environment=pits.environment;world.environmentIntensity=.52;
+ const key=new T.DirectionalLight(0xfff4e3,2.1),rim=new T.DirectionalLight(0xe4f1ff,2.4);
+ key.position.set(-2,5,3);rim.position.set(3,-4,-1);
+ world.add(key,rim,new T.HemisphereLight(0xfff9f2,0xd5dfe8,1.45));
+ try{
+  const model=displayCar(car,paint,false,mark);
+  world.add(model);
+  take(renderer,world,model,false,card);
+  if(!card)take(renderer,world,model,true);
+ }finally{releaseDisplay(world)}
 }

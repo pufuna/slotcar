@@ -1,9 +1,10 @@
+import {callPlan,handover,readmit} from './custody.js';
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate';
 import {safeName,csvRows} from './results.js';
 import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
 import {newMechanics,operations} from './mechanics.js';
-import {entryNumber,qualifyingRuns,compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
+import {canPrepare,preparationLimit,entryNumber,qualifyingRuns,compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
 import {sequence,centreOut,slots} from './lanes.js';
 import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
@@ -54,7 +55,7 @@ export function assignedLane(series,id){
  return order[(order.indexOf(first)+series.round)%order.length];
 }
 export function freeLanes(series){
- if(!series.config.russian||series.tried||series.phase!=='final'||series.round!==0||series.done)return [];
+ if(!series.config.russian||series.tried||series.prepared||series.phase!=='final'||series.round!==0||series.done)return [];
  const group=series.groups.find(g=>g.includes(0));
  return group?cycles.get(widthOf(series)).grid.slice(group.indexOf(0)):[];
 }
@@ -135,7 +136,7 @@ function advanceSeries(series,order){
   if(n%2)a.push(b.shift());
   series.groups=[a.sort(rank),b].map(group=>group.map(r=>r.id));
  }
- series.round=0;series.tried=false;
+ series.round=0;series.tried=false;delete series.prepared;
  for(const group of series.groups)for(const id of group)series.pilots[id].score=empty();
 }
 export const freshLanes=()=>Array.from({length:8},()=>new RubberLane());
@@ -145,16 +146,19 @@ export class TimedHeat{
   const {config,phase,groups}=series;
   if(trial&&config.byDistance)throw RangeError('При зачёте дистанции нет пробной минуты.');
   this.phase=phase;
-  this.trial=trial;this.qual=phase==='qual';this.round=series.round;
+  this.practice=trial==='practice';
+  if(this.practice&&!canPrepare(series))throw RangeError('Тренировка перед этой серией недоступна.');
+  if(trial&&!this.practice&&!callPlan(series)?.warmup)throw RangeError('Пробная минута сейчас недоступна.');
+  this.trial=!!trial;this.qual=phase==='qual';this.round=series.round;
   this.pitDuration=serviceSeconds;this.pitTicks=Math.round(serviceSeconds/dt);
   this.spectator=!!series.eliminated?.includes(0);
   this.focus=this.spectator?groups[0][0]:0;
   this.active=groups.findIndex(g=>g.includes(this.focus));
-  this.title=trial?'Пробная минута':stageName(phase,this.active,groups.length);
+  this.title=this.practice?'Тренировка перед серией':trial?'Пробная минута':stageName(phase,this.active,groups.length);
   this.attempts=this.qual?qualifyingRuns(config):1;
   if(this.attempts>1)this.title+=' · '+(this.round+1)+'/'+this.attempts;
   this.tick=-Math.round(3/dt);
-  this.limit=Math.round((trial?60:this.qual?config.qual:config.duration)/dt);
+  this.limit=Math.round((this.practice?preparationLimit:trial?60:this.qual?config.qual:config.duration)/dt);
   this.sessions=series.pilots.map(p=>{
    const number=assignedLane(series,p.id);
    if(!number)return null;
@@ -214,13 +218,17 @@ export class TimedHeat{
  complete(){
   if(this.results)return;
   const {series}=this;
+  handover(this);
   this.results=series.groups.map((g,i)=>this.rows(i));
   if(this.trial){
    for(const s of this.sessions)if(s){
     const p=series.pilots[s.pilotId];
     p.mechanics={...s.mechanics};p.motorTemp=s.motorTemp;p.wear=s.tyres.seconds;p.exposure=s.tyres.exposure;p.split=s.tyres.split;p.damage={...s.damage};s.finish=s.clock;
    }
-   series.tried=true;
+   if(this.practice){
+    series.prepared={phase:this.phase,lane:assignedLane(series,0),seconds:Math.max(0,this.tick)*dt};
+    readmit(this);
+   }else series.tried=true;
    return;
   }
   for(const [i,s] of this.sessions.entries()){
@@ -241,6 +249,7 @@ export class TimedHeat{
    s.finish=s.clock;
   }
   advanceSeries(series,this.results);
+  readmit(this);
  }
 }
 

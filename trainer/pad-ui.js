@@ -32,10 +32,11 @@ export function padReader(){
 
 const $=id=>document.getElementById(id);
 const available=el=>el&&!el.disabled&&el.getClientRects().length;
-const dialog=()=>$('scrutineering').open?$('scrutineering'):$('layoutView').open?$('layoutView'):$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
+const dialog=()=>$('dispatch').open?$('dispatch'):$('scrutineering').open?$('scrutineering'):$('layoutView').open?$('layoutView'):$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
+ if(root===$('dispatch'))return $('callStart');
  if(root===$('scrutineering'))return $('tcClose');
  if(root===$('layoutView'))return $('layoutReturn');
  if(root===$('podium'))return $('podiumBack');
@@ -166,6 +167,11 @@ export function padUI(ui){
    if(menu===$('layoutView')){
     if(action==='back'||action==='start'){menu.close();mark($('layoutInspect'));return}
     if(action==='prev'||action==='next'){ui.layoutViewer.cycle(action==='next'?1:-1);return}
+   }
+   if(menu===$('dispatch')){
+    if(action==='back'){activate($('callBack'));return}
+    if(action==='start'){activate($('callStart'));return}
+    if((action==='prev'||action==='next')&&available($('callLane'))){adjust($('callLane'),action==='next'?1:-1);return}
    }
    if(menu===$('scrutineering')){
     if(action==='view'){$('tcToggle').click();return}
