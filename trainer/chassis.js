@@ -23,60 +23,17 @@ import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
 import {wingMounts,wingSeat,wingFoot} from './wing-spec.js';
 import {pivotMM} from './drive.js';
-import {clubImage} from './reflection.js';
+import {metal} from './model-finish.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
 import {drives,sideGear} from './drive.js';
 import {gearDimensions} from './gearing.js';
 import * as T from 'three';
-import {roomUniforms,specular,modelExposure} from './light.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
 const mounts=(id,setup)=>id==='g7'?wingMounts(setup?.frame):id==='junior24'?{xs:laminate(setup?.frame).mounts,edge:40.4,y:1.84+laminate(setup?.frame).gauge}:canDriveClass(id)?productionMounts(id,setup?.frame):id==='f132'?{xs:formulaParts(setup?.frame).pins,edge:panEdge,y:3.1}:euroMounts(id,setup?.frame);
-function metal(color,metalness=.38,roughness=.32){
- const material=new T.MeshStandardMaterial({color,metalness,roughness});
- material.onBeforeCompile=shader=>{
-  roomUniforms(shader);Object.assign(shader.uniforms,{modelExposure,clubImage});
-  shader.vertexShader='varying vec3 stock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
-   stock=position;`);
-  shader.fragmentShader='varying vec3 stock;uniform float modelExposure;uniform samplerCube clubImage;'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   if(detailLevel>1.5){
-    vec3 n=inverseTransformDirection(normal,viewMatrix);
-    vec3 v=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-    vec2 uv=vec2(stock.x+.32*stock.y,stock.z+.84*stock.y);
-    vec3 tool=texture2D(grainMap,uv*vec2(.00067,.013)).rgb-.5;
-    float stain=texture2D(grainMap,uv*.00036).b;
-    vec3 scratches=texture2D(grainMap,uv*.018).rgb;
-    float gloss=metalness*(1.-roughness);
-    vec3 micro=normalize(n+tool*.086*gloss+(scratches-.5)*.021);
-    vec3 ray=reflect(-v,micro);
-    vec3 shine=hallReflection(cameraPosition-v*length(vViewPosition),ray,roughness*.58);
-    float fresnel=pow(1.-clamp(dot(n,v),0.,1.),4.);
-    float band=pow(abs(sin(5.2*ray.y+ray.x+.35)),11.);
-    float edge=pow(max(0.,dot(ray,normalize(vec3(.25,.62,-.51)))),18.);
-    float contact=mix(.68,1.,smoothstep(.2,3.8,stock.y));
-    if(detailLevel>2.5&&focusDistance>0.){
-     vec3 env=textureLod(clubImage,ray,2.+roughness*3.).rgb;
-     shine+=env*.53;
-    }
-    vec3 tint=mix(vec3(1.),diffuseColor.rgb,clamp(metalness*2.,0.,1.));
-    outgoingLight*=.79+.24*tool.r+.29*stain;
-    outgoingLight+=tint*(shine*.84+band*.77+edge*1.14)*gloss;
-    outgoingLight+=vec3(.11,.12,.14)*fresnel;
-    outgoingLight*=contact;
-    // Small spots of rubber on the rear pan next to the tyre, in local mm.
-    float pan=smoothstep(29.,38.,-stock.x)*smoothstep(24.,31.,abs(stock.z));
-    outgoingLight*=1.-pan*(.74*smoothstep(.71,.89,scratches.r)+.12);
-   }
-   outgoingLight*=modelExposure;
-   if(contactStrength>0.)outgoingLight*=localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));
-   #include <opaque_fragment>`);
- };
- return material;
-}
 const rod=(r,length)=>new T.CylinderGeometry(r,r,length,24).rotateX(Math.PI/2);
 // Extrusions contain separate vertices at hard edges. Keep the much larger
 // smooth tubes and turned surfaces indexed when batching with those parts.
@@ -173,8 +130,8 @@ function assembly(car,id,setup){
  // The inline Formula retains its original crown gear orientation.
  if(!f)frame.scale.z=-1;
  const pair=gearDimensions(id,setup);
- const steel=metal(0xa2a5aa),brass=metal(0xd3a258),ink=metal(0x23252b,.18),
-  copper=metal(0xdd7545),titanium=metal(0x71757a),drive=metal(pair?.colour??0xd22362,.15);
+ const steel=metal(0xa2a5aa,.61,.38),brass=metal(0xd3a258,.56,.27),ink=metal(0x23252b,.18),
+  copper=metal(0xdd7545,.63,.24),titanium=metal(0x71757a,.54,.42),drive=metal(pair?.colour??0xd22362,.055,.4);
  const batches=new Map();
  function add(m,g,x,y,z){
   if(!batches.has(m))batches.set(m,[]);
@@ -192,6 +149,13 @@ function assembly(car,id,setup){
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
  buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
+ // Indexed batches keep frame blanks first. Stop the brushed finish
+ // before adding the axle, motor and other turned parts in the same mesh.
+ const blanks=new Map();
+ for(const m of [steel,titanium]){
+  const stock=batches.get(m);
+  if(stock)blanks.set(m,stock.reduce((n,g)=>n+g.attributes.position.count,0));
+ }
  const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const spec=rearSet.spindle?.bearing;
  const cages=spec&&fitRearBearings({id,frame,car,rear,spec,add,steel,titanium,metal});
@@ -613,7 +577,8 @@ function assembly(car,id,setup){
   add(steel,new T.SphereGeometry(1.22,10,7),guide,4.59,s*5);
  }
  for(const [material,geos] of batches){
-  const mesh=part(frame,'hardware',combine(geos),material);
+  const finish=blanks.has(material)?metal(material.color,material.metalness,material.roughness,blanks.get(material)):material;
+  const mesh=part(frame,'hardware',combine(geos),finish);
   if(material===brass&&rearSet.spindle?.bush){
    // Keep the bronze distinct on the brass Parma pan with one draw call.
    const rgb=new Float32Array(mesh.geometry.attributes.position.count*3).fill(1);
@@ -624,7 +589,7 @@ function assembly(car,id,setup){
    }
    mesh.geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
    // The motor brushes and pinion still use plain brass without RGB data.
-   mesh.material=metal(brass.color);
+   mesh.material=metal(brass.color,brass.metalness,brass.roughness);
    mesh.material.vertexColors=true;
   }
   mesh.userData.frameCount=ranges.get(material)??0;

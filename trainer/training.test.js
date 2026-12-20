@@ -3839,6 +3839,7 @@ test('Lane spots follow all 40 slots without repainting the mould or persisting 
    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <opaque_fragment>'};
    surface.onBeforeCompile(shader);
    assert.ok(shader.fragmentShader.includes('lanePrint'));
+   for(const stage of [shader.vertexShader,shader.fragmentShader])assert.match(stage,/varying vec3 panelPos;/);
    const stamp=shader.uniforms.laneInk.value;
    for(const v of venues)for(let i=0;i<8;i++){
     const n=laneNumber(i,v.id);
@@ -10098,4 +10099,101 @@ test('All 40 courtyard panes are inside real openings and reflections follow the
  assert.equal(total,40);
  setHallLight({id:'custom'},1,1);
  assert.ok(banks.value.every(v=>v.w===0));
+});
+
+import {ShaderLib,WebGLCoordinateSystem} from 'three';
+import {metal,lacquer} from './model-finish.js';
+import {clubImage,clubReady,makeProbe,makeReflection,reflection} from './reflection.js';
+import {focusDistance} from './light.js';
+
+test('Room, mirror and lens remain independent throughout inspection and release',()=>{
+ const scene=new Group(),car=new Group(),camera=new PerspectiveCamera();
+ scene.add(car);camera.position.set(.13,.04,.05);camera.lookAt(car.position);
+ let faces=0,images=0,alpha=1;
+ const renderer={
+  coordinateSystem:WebGLCoordinateSystem,xr:{enabled:false},shadowMap:{enabled:true},
+  getClearAlpha:()=>alpha,getClearColor:c=>c.setHex(0x567890),
+  setClearColor(c,a){assert.equal(a===0?c:c.getHex(),a===0?0:0x567890);alpha=a},
+  getDrawingBufferSize:s=>s.set(800,600),getRenderTarget:()=>null,setRenderTarget(){},
+  getActiveMipmapLevel:()=>0,getActiveCubeFace:()=>0,
+  render(s,c){
+   if(c.layers.isEnabled(2)){
+    assert.equal(car.visible,true);
+    assert.equal(c.layers.mask,4);
+    assert.equal(alpha,0);
+    images++;
+   }else{
+    assert.equal(car.visible,false);
+    assert.equal(clubReady.value,false);
+    assert.equal(reflection.mirrorReady.value,false);
+    for(const i of [0,1,3])assert.ok(c.layers.isEnabled(i));
+    faces++;
+   }
+  }
+ };
+ const probe=makeProbe(renderer),mirror=makeReflection(renderer);
+ try{
+  assert.equal(focusDistance.value,0);
+  probe.draw(scene,car,3);mirror.draw(scene,camera,car,3);
+  assert.ok(clubReady.value&&reflection.mirrorReady.value);
+  assert.ok(clubImage.value.isCubeTexture&&reflection.modelImage.value.isTexture);
+  mirror.release();
+  assert.ok(clubReady.value&&!reflection.mirrorReady.value);
+  focusDistance.value=.18;
+  probe.draw(scene,car,3);mirror.draw(scene,camera,car,3);
+  assert.equal(faces,6);
+  assert.equal(images,2);
+  car.position.x=.4;
+  probe.draw(scene,car,3);
+  assert.equal(faces,12);
+  assert.equal(car.visible,true);
+  probe.draw(scene,car,2);mirror.draw(scene,camera,car,2);
+  assert.ok(!clubReady.value&&reflection.mirrorReady.value);
+  mirror.draw(scene,camera,car,1);
+  assert.ok(!clubReady.value&&!reflection.mirrorReady.value);
+  assert.ok(renderer.shadowMap.enabled);
+  assert.equal(alpha,1);
+ }finally{probe.release();mirror.release();focusDistance.value=0}
+});
+
+test('Paint and hardware share the live reflection but keep their own surface response',()=>{
+ for(const m of [lacquer({},true),lacquer({}),metal(0xe0b126,.62,.31),metal(0x28272a,.12,.43)]){
+  const shader={...ShaderLib.standard,uniforms:{}};
+  m.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.clubReady,clubReady);
+  assert.equal(shader.uniforms.clubImage,clubImage);
+  assert.match(shader.fragmentShader,/if\(clubReady\)/);
+  assert.match(shader.fragmentShader,/localShadow\(P\)/);
+  assert.doesNotMatch(shader.fragmentShader,/if\([^)]*focusDistance/);
+  assert.match(shader.fragmentShader,/isOrthographic/);
+  assert.equal(shader.uniforms.sheetVertices.value,0);
+  m.dispose();
+ }
+});
+
+test('The brushed stock range ends before the spindle and the motor even in one indexed batch',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32','prod24','prod32','f132','g7']){
+   const p=tunedProfile(id),car=buildModel(id,'mint',false,p.tyres,false,p.setup);
+   car.showChassis(true);
+   const frame=car.getObjectByName('chassis');
+   let blanks=0;
+   frame.traverse(mesh=>{
+    if(!mesh.isMesh||mesh.material.customProgramCacheKey()!=='hardware')return;
+    const shader={...ShaderLib.standard,uniforms:{}};
+    mesh.material.onBeforeCompile(shader);
+    const limit=shader.uniforms.sheetVertices.value;
+    if(!limit)return;
+    assert.equal(mesh.parent,frame);
+    assert.equal(mesh.name,'hardware');
+    assert.ok(mesh.userData.frameCount>0);
+    const index=mesh.geometry.index.array;
+    for(let i=mesh.userData.frameCount;i<index.length;i++)assert.ok(index[i]>=limit,id);
+    blanks+=limit;
+   });
+   assert.ok(blanks>0,id);
+  }
+ }finally{delete globalThis.document}
 });

@@ -1,0 +1,134 @@
+import * as T from 'three';
+import {clubImage,clubReady} from './reflection.js';
+import {specular,roomUniforms,modelExposure} from './light.js';
+
+// One program per surface, including when a tray contains several chassis.
+// Keep the machining direction in the part's space and light in hall space.
+function surface(material,key,fragment,sheetVertices=0){
+ material.customProgramCacheKey=()=>key;
+ material.onBeforeCompile=shader=>{
+  roomUniforms(shader);
+  Object.assign(shader.uniforms,{modelExposure,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
+  const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n';
+  shader.vertexShader='uniform float sheetVertices;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   panelPos=position;
+   P=(modelMatrix*vec4(position,1.)).xyz;
+   along=normalize(modelMatrix[0].xyz);
+   brushed=float(gl_VertexID)<sheetVertices?1.:0.;`);
+  shader.fragmentShader=varyings+specular+`
+   uniform samplerCube clubImage;
+   uniform bool clubReady;
+   uniform float modelExposure;
+  `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   // The end-on motor gauges use parallel rays even at the edge of the frame.
+   vec3 V=inverseTransformDirection(isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition),viewMatrix);
+   vec3 N=inverseTransformDirection(normal,viewMatrix);
+   float rim=pow(1.-clamp(dot(N,V),0.,1.),4.);
+   ${fragment}
+   outgoingLight*=modelExposure*localShadow(P);
+   #include <opaque_fragment>`);
+ };
+ return material;
+}
+
+// Roll off hot spots by luminance peak, retaining the metal or paint hue.
+const shoulder=`
+ float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+ float excess=max(0.,peak-knee);
+ outgoingLight*=(peak-excess+excess/(1.+excess*roll))/max(peak,.00001);
+`;
+
+export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
+ const material=new T.MeshStandardMaterial({color,metalness,roughness});
+ return surface(material,'hardware',`
+   if(detailLevel>1.5){
+    float conductor=smoothstep(.22,.62,metalness);
+    vec3 transverse=cross(N,along);
+    float sheet=brushed*dot(transverse,transverse);
+    vec2 uv=vec2(panelPos.x+.32*panelPos.y,panelPos.z+.84*panelPos.y);
+    // Mip-filtered stock in millimetres. Plastic and insulation have no
+    // linear grain. The long and short scratches blend out independently.
+    vec2 tool=texture2D(grainMap,uv*vec2(.00051,.0098)).rg-.5;
+    float patina=texture2D(grainMap,uv*.00031).b-.5;
+    vec3 fine=texture2D(grainMap,uv*.015).rgb-.5;
+    float grooves=sheet*(tool.r+.34*tool.g);
+    vec3 micro=normalize(N+transverse*(.075*grooves+.018*conductor*fine.r)
+                           +cross(transverse,N)*.013*fine.g);
+    vec3 ray=reflect(-V,micro);
+    float blur=.12+roughness*.65;
+    vec3 light=hallReflection(P,ray,blur);
+    // A broad reflection across the grain on stamped spring steel.
+    if(brushed>0.){
+     vec3 spread=transverse*(.054+.11*roughness);
+     vec3 sides=hallReflection(P,ray+spread,blur)+hallReflection(P,ray-spread,blur);
+     light=mix(light,sides*.5,.57*sheet);
+    }
+    if(clubReady){
+     vec3 room=textureLod(clubImage,ray,1.4+roughness*5.).rgb;
+     light=light*.76+room*.84;
+    }
+    vec3 tint=mix(vec3(1.),diffuseColor.rgb,conductor*(1.-rim));
+    float spec=(.036+.56*metalness)*(1.-roughness*.66)+rim*.24;
+    outgoingLight*=1.-.16*sheet;
+    outgoingLight+=tint*light*spec;
+    outgoingLight+=vec3(.049,.053,.064)*rim;
+    outgoingLight*=1.+conductor*(.22*patina+.13*fine.b)+.36*grooves;
+    // Edge darkening and specks near the rear tyres only on the sheet.
+    float pan=smoothstep(29.,38.,-panelPos.x)*smoothstep(24.,31.,abs(panelPos.z));
+    outgoingLight*=1.-sheet*(.17*(1.-smoothstep(.2,3.8,panelPos.y))
+                     +pan*(.44*smoothstep(.21,.39,fine.r)+.07));
+    float knee=mix(.75,.36,sheet),roll=mix(1.12,2.4,sheet);
+    ${shoulder}
+   }`,sheetVertices);
+}
+
+export function lacquer(options,backing=false){
+ const material=new T.MeshStandardMaterial({roughness:.245,metalness:.14,side:T.DoubleSide,...options});
+ return surface(material,backing?'paintedLexan':'gloss',`
+   ${backing?`
+   if(!gl_FrontFacing){
+    outgoingLight=vec3(.066,.058,.052)*(.4+.6*smoothstep(60.,85.,-panelPos.x));
+   }else{`:''}
+   vec3 R=reflect(-V,N);
+   if(detailLevel>1.5){
+    vec2 uv=vec2(panelPos.x+.68*panelPos.y,panelPos.z+.8*panelPos.y);
+    vec3 grain=texture2D(grainMap,uv*.018).rgb-.5;
+    vec2 peel=texture2D(grainMap,uv*.0027).rg-.5;
+    vec3 crossGrain=cross(N,along);
+    vec3 clearN=normalize(N+crossGrain*(.011*peel.x+.006*grain.x)
+                          +cross(crossGrain,N)*(.011*peel.y+.006*grain.y));
+    vec3 clearR=reflect(-V,clearN);
+    // Filter the narrow reflection once the shoulder occupies only a few
+    // pixels. Its broad base remains visible from the pilot position.
+    float footprint=length(fwidth(R));
+    float detail=1.-smoothstep(.025,.19,footprint);
+    vec3 light=hallReflection(P,clearR,.016+min(.28,footprint*1.7));
+    vec3 reflected=mix(hallReflection(P,R,.32),light,.82*detail);
+    if(clubReady){
+     vec3 env=textureLod(clubImage,clearR,1.05+roughness*2.+1.9*(1.-detail)).rgb;
+     reflected=reflected*.82+env*(.26+.36*rim);
+    }
+    // Clear Lexan over pigment. At grazing angles more of the room
+    // replaces the underlying colour. Do not tint the reflection itself.
+    outgoingLight*=.92+.10*grain.g+.056*peel.y;
+    outgoingLight*=mix(.53,1.,smoothstep(.8,7.,panelPos.y));
+    float edge=max(1.-smoothstep(1.6,4.2,panelPos.y),smoothstep(78.,84.,panelPos.x));
+    float abrasion=smoothstep(.18,.40,grain.r)*edge;
+    outgoingLight+=vec3(.28,.26,.23)*abrasion;
+    float flank=smoothstep(39.8,40.5,abs(panelPos.z));
+    float line=texture2D(grainMap,vec2(.00039*panelPos.x,.018*panelPos.y+.00062*panelPos.x)).r;
+    float scuff=smoothstep(.72,.93,line)*smoothstep(-.06,.4,grain.g);
+    outgoingLight+=vec3(.22,.21,.19)*scuff*flank*(.15+edge+rim);
+    ${backing?`
+    float cavity=1.-smoothstep(.25,1.15,pow(abs(panelPos.z+7.9)/6.7,4.)+pow(abs(panelPos.x-5.)/13.,4.));
+    outgoingLight*=1.-.33*cavity*(1.-smoothstep(13.,19.,panelPos.y));`:''}
+    outgoingLight*=1.-.31*rim;
+    outgoingLight+=reflected*(.16+.63*rim)+max(light-.83,vec3(0.))*(.21+.30*rim)*detail;
+    float knee=.78,roll=1.04;
+    ${shoulder}
+   }else{
+    outgoingLight+=hallReflection(P,R,.055)*(.14+.53*rim)*(.65+.35*smoothstep(-.12,.32,R.y));
+   }
+   ${backing?'}':''}`);
+}

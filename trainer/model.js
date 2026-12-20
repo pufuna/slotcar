@@ -12,86 +12,9 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {clubShell,tailColour,paintTouring} from './bodies.js';
 import {fitWheels,fitWear} from './wheels.js';
-import {clubImage} from './reflection.js';
-import {specular,roomUniforms,modelExposure} from './light.js';
-
+import {lacquer} from './model-finish.js';
 import {liveryFor} from './paint.js';
 export {liveryFor,liveries} from './paint.js';
-
-function lacquer(options,backing=false){
- const material=new T.MeshStandardMaterial({roughness:.245,metalness:.14,side:T.DoubleSide,...options});
- material.customProgramCacheKey=()=>backing?'paintedLexan':'gloss';
- material.onBeforeCompile=shader=>{
-  roomUniforms(shader);Object.assign(shader.uniforms,{modelExposure,clubImage});
-  shader.vertexShader='varying vec3 panelPos;varying vec3 P;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
-   panelPos=position;P=(modelMatrix*vec4(position,1.)).xyz;`);
-  shader.fragmentShader='uniform samplerCube clubImage;uniform float modelExposure;varying vec3 panelPos;varying vec3 P;\n'+specular+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 V=normalize(P-cameraPosition);
-   vec3 N=inverseTransformDirection(normal,viewMatrix);
-   float rim=pow(1.-clamp(abs(dot(V,N)),0.,1.),4.);
-   vec3 R=reflect(V,N);
-   ${backing?`
-   // White-backed paint inside the shell. Exterior lettering is opaque.
-   if(!gl_FrontFacing){
-    outgoingLight=vec3(.066,.058,.052)*(.4+.6*smoothstep(60.,85.,-panelPos.x));
-   }
-   if(gl_FrontFacing){
-   `:''}
-   float clearcoat=.65+.35*smoothstep(-.12,.32,R.y);
-   float coating=detailLevel>1.5?.19:.14;
-   outgoingLight+=hallReflection(P,R,.055)*(coating+.53*rim)*clearcoat;
-   if(detailLevel>1.5){
-    vec3 gleam=hallReflection(P,R,.008);
-    vec2 sampleUV=vec2(panelPos.x+.68*panelPos.y,panelPos.z+panelPos.y*.8);
-    vec4 flakes=texture2D(grainMap,sampleUV*.018);
-    float edge=max(1.-smoothstep(1.6,4.2,panelPos.y),smoothstep(78.,84.,panelPos.x));
-    float abrasion=smoothstep(.68,.90,flakes.r)*edge;
-    // Slight pigment variation and orange peel under a clear vacuum-formed skin.
-    float coatNoise=texture2D(grainMap,sampleUV*.0027).g-.5;
-    outgoingLight*=.88+.20*flakes.g+coatNoise*.08;
-    vec3 clearN=normalize(N+.013*(flakes.xyz-.5)+.011*coatNoise);
-    vec3 clearR=reflect(V,clearN);
-    float s=pow(max(0.,dot(clearR,normalize(vec3(-.14,.91,.38)))),26.);
-    float strip=pow(max(0.,1.-abs(clearR.z+.27)),105.)*smoothstep(.15,.55,clearR.y);
-    outgoingLight+=vec3(.72,.82,1.)*s*.19+vec3(1.,.98,.93)*strip*(.35+.47*rim);
-    // Bounce off the board and soft occlusion where the skirt meets it.
-    outgoingLight*=mix(.53,1.,smoothstep(.8,7.,panelPos.y));
-    outgoingLight+=vec3(.067,.056,.046)*max(0.,-clearR.y)*(.25+.75*rim);
-    outgoingLight+=vec3(.36,.34,.31)*abrasion;
-    outgoingLight+=vec3(.075,.067,.088)*smoothstep(.80,.98,flakes.b);
-    // Fine handling marks along the cut lip and the outside of the wheel arches.
-    float flank=smoothstep(39.8,40.5,abs(panelPos.z));
-    float abrasionLine=texture2D(grainMap,vec2(.00039*panelPos.x,.018*panelPos.y+.00062*panelPos.x)).r;
-    float scuffs=smoothstep(.72,.93,abrasionLine)*smoothstep(.44,.9,flakes.g);
-    outgoingLight+=vec3(.25,.23,.21)*scuffs*flank*(.15+edge+rim);
-    float cavity=1.-smoothstep(.25,1.15,pow(abs(panelPos.z+7.9)/6.7,4.)+pow(abs(panelPos.x-5.)/13.,4.));
-    outgoingLight*=1.-.33*cavity*(1.-smoothstep(13.,19.,panelPos.y));
-    if(detailLevel>2.5&&focusDistance>0.){
-     vec3 room=textureLod(clubImage,clearR,1.5+flakes.r*.55).rgb;
-     outgoingLight=mix(outgoingLight,room,.052+.33*rim);
-    }
-    // Warm grazes across the curved vacuum-formed shoulders.
-    float softbox=pow(max(0.,dot(R,normalize(vec3(-.25,.84,-.63)))),64.);
-    outgoingLight+=vec3(1.,.79,.57)*softbox*(.41+rim);
-    float paneLight=pow(max(0.,dot(R,normalize(vec3(.4,.25,.92)))),22.);
-    outgoingLight+=vec3(.57,.74,1.)*paneLight*.33;
-    outgoingLight+=pow(max(vec3(0.),gleam-.48),vec3(2.))*(.15+.22*rim);
-   }
-   ${backing?'}':''}
-   outgoingLight*=modelExposure;
-   if(focusDistance>0.)outgoingLight*=localShadow(P);
-   // Compress the brightest ceiling reflections on lacquer without
-   // clipping individual channels or washing out the printed colours.
-   if(detailLevel>1.5){
-    float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
-    float spec=max(0.,peak-.76);
-    outgoingLight*=(peak-spec+spec/(1.+spec*.85))/max(peak,.00001);
-   }
-   #include <opaque_fragment>`);
- };
- return material;
-}
 
 // Only reshape the moulded upper shell. Leave wheels, gear clearances,
 // mounting pins, tray and rear aperture at their class dimensions.

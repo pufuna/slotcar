@@ -518,7 +518,8 @@ const pits=pitMenu({
   room.userData.sightline?.();
   if(!hostHall)updateTiming(performance.now());
   const visible=car.visible;car.visible=false;
-  focusDistance.value=0;contact.release();reflection.release();probe.release();
+  modelExposure.value=1;focusDistance.value=0;
+  contact.release();reflection.release();probe.release();
   try{renderer.render(scene,lens)}
   finally{car.visible=visible;room.visible=true}
  },

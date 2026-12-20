@@ -27,14 +27,17 @@ function release(group){
   mesh.shadow?.dispose();
  });
 }
-function car({id,tyres,setup},paint,spare=false,lane){
+function car({id,tyres,setup},paint,spare=false,lane,atBench=false){
  const model=buildModel(id,paint,false,tyres,spare,setup,undefined,lane?.entry);
  model.traverse(mesh=>{
   if(!mesh.isMesh)return;
-  // Use the bench finish without race-only reflections on the duplicate car.
+  // Only the working car sits in the metre-scale hall. Keep the lighter
+  // finish on spares and the separate millimetre-scale photo stages.
   const m=mesh.material;
-  m.onBeforeCompile=T.Material.prototype.onBeforeCompile;
-  m.customProgramCacheKey=T.Material.prototype.customProgramCacheKey;
+  if(!atBench){
+   m.onBeforeCompile=T.Material.prototype.onBeforeCompile;
+   m.customProgramCacheKey=T.Material.prototype.customProgramCacheKey;
+  }
   if(m.map?.image?.width>1024){
    const src=m.map.image,small=document.createElement('canvas');
    small.width=1024;small.height=Math.round(1024*src.height/src.width);
@@ -75,7 +78,7 @@ function updateSeat(root,entry,display){
   root.displayPart.group.removeFromParent();root.displayPart.dispose();root.displayPart=null;
  }
  if(display){
-  const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint));
+  const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint,false,undefined,true));
   main.position.set(0,o.plate===3?4:18.5,121);
   main.showChassis(entry.bare??!!body);
   const brushes=entry.task?.startsWith('brush')&&profile.kit?.brushes;

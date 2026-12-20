@@ -177,6 +177,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
   if(road){
    Object.assign(shader.uniforms,reflection,ruler,{rubberMap:{value:rubberTexture}});
    shader.fragmentShader=`uniform sampler2D modelImage;
+    uniform bool mirrorReady;
     uniform sampler2D rubberMap;
     uniform highp sampler2D stations;
     uniform sampler2D digits;
@@ -316,7 +317,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
      float glint=pow(max(0.,dot(n,normalize(vec3(-.2,.92,.35)-ray))),72.);
      outgoingLight+=vec3(.78,.89,1.)*braid*detail*close*(.06+.31*glint);
      outgoingLight+=vec3(.055,.058,.063)*glint*coating*close;
-     if(focusDistance>0. && distance(P,footprint)<.33){
+     if(mirrorReady && distance(P,footprint)<.33){
       vec4 clip=reflectionMatrix*vec4(P,1.);
       vec2 uv=clip.xy/clip.w*.5+.5;
       float fade=1.-smoothstep(.44,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
@@ -374,7 +375,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
 
     }
     `:''}
-    ${road?'if(focusDistance>0.)outgoingLight*=localShadow(P);':''}
+    ${road?'outgoingLight*=localShadow(P);':''}
     #include <opaque_fragment>`);
  };
  return material;
