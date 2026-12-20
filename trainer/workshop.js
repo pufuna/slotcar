@@ -1,3 +1,4 @@
+import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,axleStops} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
@@ -141,10 +142,23 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(id!=='junior24'&&playViews.includes(partView))partView='ride';
    const bridge=profile.wheels.spindle&&[...playViews,'bridge','posts','spindle','spindleEnd','bushes','bearingParts'].includes(partView);
    $('bridgePanel').hidden=!bridge;
+   const front=id==='f132'&&frontViews.includes(partView);
+   $('frontPanel').hidden=!front;
+   if(front){
+    $('fitLabel').textContent='Передняя ось   /   '+profile.name;
+    $('fitName').textContent=kit.frame;
+    $('frontOD').textContent='Ø '+fmt(frontAxle.radius*2)+' мм';
+    $('frontTread').textContent='≈ '+fmt(frontAxle.width)+' мм';
+    $('frontEye').textContent='Ø '+fmt(frontAxle.eye)+' мм';
+    for(const b of $('frontViews').children){
+     b.setAttribute('aria-pressed',partView===b.dataset.view);
+     b.onclick=()=>{partView=b.dataset.view;draw()};
+    }
+   }
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
-    b.hidden=part==='bridge'?!profile.wheels.spindle:part!=='ride'&&s[part]==null;
-    b.setAttribute('aria-pressed',part==='bridge'?!!bridge:partView===part);
+    b.hidden=part==='frontMount'?id!=='f132':part==='bridge'?!profile.wheels.spindle:part!=='ride'&&s[part]==null;
+    b.setAttribute('aria-pressed',part==='frontMount'?front:part==='bridge'?!!bridge:partView===part);
     b.onclick=()=>{partView=part;draw()};
    }
    if(bridge){
@@ -213,7 +227,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('barResponse').textContent=fmt(time,1)+' мс';
    if(partView==='brace'){
     $('fitName').textContent=braceLabel(kit)||'Стойки без усилителя';
-   }else if(partView!=='ride'&&!weighing&&!bridge){
+   }else if(partView!=='ride'&&!weighing&&!bridge&&!front){
     const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
@@ -426,6 +440,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     (bearing.shield?' По краям лежат две защитные шайбы.':'')+
     (bearing.knownBalls?' В каждом подшипнике '+bearing.balls+' шариков.':bearing.estimated||!bearing.shield?' Число шариков оценочное.':'');
    if(partView==='bushes'&&bearing?.estimated)desc.textContent+=bearing.shield?' Ширина оценочная.':' Ширина и посадочный диаметр оценочные.';
+  }
+  if(active===1&&frontViews.includes(partView)){
+   $('kitDescription').textContent=partView==='frontSplit'?
+    'Снаружи стоит латунная втулка Koford M536. За ней колесо, затем внутренний упор. Детали раздвинуты для осмотра.':
+    partView==='frontRim'?'У колеса Dubick глубокий чёрный диск. Ступица вращается на неподвижной полуоси. Жёлтая метка показывает поворот колеса.':
+    'Две отдельные полуоси закреплены в стойках. В Техкоме F1-32 проверяются диаметр колеса, ширина шины и клиренс под стойками.';
   }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved,trial);

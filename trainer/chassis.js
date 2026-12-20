@@ -7,7 +7,7 @@ import {rearSpindle} from './axle-view.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
 import {fitBrushes} from './brush-view.js';
-import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
+import {formulaParts,panEdge} from './formula-spec.js';
 import {euroField,formulaField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
@@ -188,10 +188,6 @@ function assembly(car,id,setup){
  // batch. There is no second mesh or additional race-time draw call.
  const ranges=new Map();
  for(const [m,parts] of batches)ranges.set(m,parts.reduce((n,g)=>n+(g.index??g.attributes.position).count,0));
- if(f)for(const s of [-1,1]){
-  add(steel,rod(.94,17),frontAxle.x,frontAxle.radius,21*s);
-  for(const z of [20.4,26.24])add(steel,rod(1.49,1.41),frontAxle.x,frontAxle.radius,s*z);
- }
  const axleRadius=rearSet.axle/(2000*car.scale.y);
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
  const axle=rearSet.spindle?rearSpindle(rearSet).scale(.001/car.scale.x,.001/car.scale.y,.001/car.scale.z):

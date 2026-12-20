@@ -1,6 +1,20 @@
 // Nominal dimensions in mm for our F1-32 builds. The carrier and pan
 // outlines are scaled from photographs, not factory drawings.
-export const frontAxle={x:43,radius:7.6,width:5.5,edge:33};
+// Dubick F1 wheels, Koford M536 retainers. OD and nominal .063 bore
+// are catalogue dimensions. Tread width, hub and stops are estimates.
+export const frontAxle=Object.freeze({x:43,radius:7.25,width:4.5,edge:33,
+ shaft:1.59,eye:1.6,post:14,foot:.94,bevel:.045,inner:27.1,outer:31.15,back:40.4,tip:46.42});
+export const frontViews=['frontMount','frontRim','frontSplit'];
+// Include the stock and the bevel under the upright, in the level jig.
+export const stayFoot=frame=>frame==='dubick'?{x:47.7,z:16.82}:{x:frame==='mack'?46.9:46.12,z:15.62};
+export const formulaRearX=-44;
+export function frontFoot(cut){
+ const {x,back,tip,foot,bevel}=frontAxle;
+ const sine=cut/(x-formulaRearX);
+ const low=Math.min(foot-bevel,.92-.075);
+ // Conservative gauge at the low end of the support footprint.
+ return low*Math.sqrt(1-sine*sine)+sine*((sine<0?tip:back)-x);
+}
 export const panEdge=25.7;
 export const axleStand=16.55;
 const frames={

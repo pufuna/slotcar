@@ -1,3 +1,4 @@
+import {frontViews} from './formula-spec.js';
 import {playViews} from './fr4.js';
 import {hawkClass} from './frame-family.js';
 import {gearLabel} from './gearing.js';
@@ -46,9 +47,20 @@ export function withBareFrame(car,draw,focus='frame'){
  // The ride-height pivot wraps the assembly and the rear wheels.
  // Keep the entire ancestor chain visible. Level the unloaded stamping.
  const pivot=car.getObjectByName('rear-ride-height'),rake=pivot.rotation.z;
+ const roll=pivot.rotation.x,lift=pivot.position.y;
  const spindle=playViews.includes(focus)&&chassis.getObjectByName('rear-spindle');
  const stops=spindle?.userData?.stops;
  const moved=[];
+ const front=frontViews.includes(focus)&&car.getObjectByName('front-axle');
+ if(front&&focus==='frontSplit'){
+  // Move only the removable pieces, keeping the axle seated. The right
+  // and left copies share geometry but have independent transforms.
+  for(const o of [...front.children,...front.getObjectByName('front-wheels').children]){
+   if(!['front-retainer','front-wheel'].includes(o.name))continue;
+   moved.push([o,o.position.z]);
+   o.position.z+=o.userData.side*(o.name==='front-retainer'?16:9);
+  }
+ }
  if(stops){
   const delta=focus==='playGear'?stops.wheel:-stops.drive;
   const shift=(o,d)=>{moved.push([o,o.position.z]);o.position.z+=d};
@@ -57,9 +69,9 @@ export function withBareFrame(car,draw,focus='frame'){
   // Chassis Z is mirrored relative to the rear wheel pivot.
   shift(car.getObjectByName('rear-axle'),-delta);
  }
- pivot.rotation.z=0;
+ pivot.rotation.z=pivot.rotation.x=pivot.position.y=0;
  for(let child=chassis;child!==car;child=child.parent){
-  for(const o of child.parent.children)if(o!==child&&!(stops&&o.name==='rear-axle'))hide(o);
+  for(const o of child.parent.children)if(o!==child&&o!==front&&!(stops&&o.name==='rear-axle'))hide(o);
  }
  const pcb=(focus==='escTop'||focus==='escBack')&&chassis.getObjectByName('esc');
  const tilt=pcb&&pcb.rotation.x;
@@ -84,7 +96,7 @@ export function withBareFrame(car,draw,focus='frame'){
  try{return draw()}
  finally{
   if(pcb)pcb.rotation.x=tilt;
-  pivot.rotation.z=rake;
+  pivot.rotation.z=rake;pivot.rotation.x=roll;pivot.position.y=lift;
   for(const [o,z] of moved)o.position.z=z;
   for(const [g,start,count] of ranges)g.setDrawRange(start,count);
   for(const o of hidden)o.visible=true;

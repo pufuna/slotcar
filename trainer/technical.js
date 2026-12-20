@@ -1,10 +1,10 @@
 import {hawkClass,productionFrameClass} from './frame-family.js';
 import {escLabel} from './esc.js';
-import {frontAxle,formulaParts,panEdge,axleStand} from './formula-spec.js';
+import {frontAxle,frontFoot,formulaParts,panEdge,axleStand} from './formula-spec.js';
 import {wings} from './aero.js';
 import {guideArm} from './drive.js';
 import {jSizes,crossSizes} from './torsion.js';
-import {factoryRadius} from './wheel-kit.js';
+import {factoryRadius,freshClearance} from './wheel-kit.js';
 import {setback} from './rubber.js';
 
 // The parts desk and the admission gate consume the same rows. Only check
@@ -77,6 +77,7 @@ export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
   max('Длина боковин',tip-tail,68);
   max('Рама у задней оси',axleStand*2,34);
   min('Диаметр передних колёс',frontAxle.radius*2,14);
+  if(!afterRace)min('Клиренс под передними стойками',frontFoot(freshClearance-s.clearance),.8);
   const w=frontAxle.width;
   check('Ширина передних шин',mm(w),'4–10 мм',rule,w>=4&&w<=10);
   const span=wings[id].front;

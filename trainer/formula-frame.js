@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {frontAxle,formulaParts,axleStand} from './formula-spec.js';
+import {stayFoot,frontAxle,formulaParts,axleStand} from './formula-spec.js';
 
 // Inline F1. X points to the flag. Keep the centre open beneath the gear,
 // with the axle carried by two folded tabs independent of the side pans.
@@ -13,9 +13,10 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
  const v=frontAxle,front=v.x,sideEnd=axleStand-.1;
  // Blade at the flag. Horky and Mack have a star-shaped rim, Dubick
  // uses an eye with triangular openings on either side of the neck.
- const ring=arc(51,0,4.27,32);
- if(!dubick)for(let i=1;i<32;i+=2){
-  ring[i][0]+=(ring[i][0]-51)*.23;ring[i][1]*=1.23;
+ const ring=arc(51,0,dubick?4.68:4.27,32);
+ for(let i=1;i<32;i+=2){
+  const tooth=dubick?.07:.23;
+  ring[i][0]+=(ring[i][0]-51)*tooth;ring[i][1]*=1+tooth;
  }
  sheet(steel,ring,[arc(51,0,2.1)],2.04,.68);
  sheet(steel,[[33,-3],[40,-4],[48,-1.7],[48,1.7],[40,4],[33,3]],
@@ -56,7 +57,10 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
    box(steel,16,1.34,s*16.09,36,.82,1.04);
    side(steel,[[-21,0],[-19.36,0],[-19.36,8.2],[-25,22],[-25,edge],[-26.8,edge],[-26.8,22],[-21,8.2]],[],2.95,.58);
    box(titanium,-20,2.34,s*7,3,1.3,1.4);
-   for(const x of [29,-22])add(steel,rod(.52,6),x,2.26,14.7*s);
+   for(const x of [29,-22.68]){
+    add(steel,rod(.52,6),x,2.26,14.7*s);
+    for(const z of [12.62,16.44])add(steel,new T.SphereGeometry(.73,12,8).scale(1.22,1,1),x,2,s*z);
+   }
   }else if(mack){
    // Large rectangular motor bay and full brass wings with a step at the front.
    side(steel,[[-38,8.7],[31,7.95],[36,5.2],[37,6.8],[32,9.38],[-9,9.98],[-15,12.46],[-38,12.46]]);
@@ -67,11 +71,11 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
    side(titanium,[[25,12.3],[36,12.3],[36,13.71],[26,15.2]],[],2.1,.42);
    box(spring,13,2.13,s*9.61,42,.49,.61);
   }else{
-   // Twin steel outriggers with a pair of full-depth slots on each side.
+   // Twin steel outriggers inside the gold-coloured stepped pans.
    for(const z of [8.82,10.48]){
     side(steel,[[-21,z],[31,z-1.08],[36,z-2.8],[35,z-1.55],[31,z-.26],[-21,z+.87]]);
    }
-   side(steel,[[tail,15.2],[-15,15.2],[-10,11.98],[27,11.08],[tip,12.67],
+   side(brass,[[tail,15.2],[-15,15.2],[-10,11.98],[27,11.08],[tip,12.67],
     [tip,17.23],[22,18.86],[22,edge],[tail,edge]],
     [[[22,14.1],[20,15.35],[13,15.42],[12,16.23],[19,16.23],[23.36,14.71]],
      [[-26,17.4],[-20,17.4],[-16,15.6],[-20,18.25],[-26,18.25]]]);
@@ -108,13 +112,35 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
    add(ink,rod(.42,.21),x,y,s*(edge-.66));
    for(const a of [2.4,7.44])fillet(x,y-.51,s*(edge-a));
   }
-  // Front arch, pivot and two triangular braces to the stub bearings.
-  side(steel,[[30,7.58],[36,5],[38,0],[44,0],[47,sideEnd],[42,sideEnd],[40,8.6],[34,9.6],[34,14.6],[30,14.6]],
-   [[[39.7,2.75],[42.62,2.75],[44.2,12.14],[42.8,12.14]]]);
-  const post=stamping([[38.34,.94],[46.92,.94],[45.09,8.12],[43,9.46],[41,8]],
-   [arc(front,v.radius,1.27)],.87).rotateX(-Math.PI/2);
-  add(steel,post,0,0,s*14+.435);
-  add(brass,rod(1.69,2.93),front,v.radius,s*14);
-  side(titanium,[[32,9.6],[38,10.37],[39.7,11.19],[32,10.73]],[],2,.7);
+  // Front stampings scaled from the three separate shop views.
+  // The inner shoulders locate the folded ears, the outer tips carry
+  // the diagonal wire stays. The central tongue is above the stamping.
+  if(dubick){
+   side(steel,[[32.8,6.4],[36.6,4.4],[38.3,0],[44.4,0],[44.8,7.2],[48.3,15.56],
+    [48.3,17.86],[40.2,14.57],[39.2,8.6],[36.3,8.6],[36.3,11.65],[34.8,11.65],[34.8,7.9]],
+    [[[40,2.36],[42.96,2.36],[43.2,6.99],[41.5,6.99]]]);
+  }else if(mack){
+   side(steel,[[33.7,6.9],[38.5,5.73],[39.1,0],[43.97,0],[43.97,10.1],[47.6,14.64],
+    [47.6,16.39],[33.9,16.39],[33.9,15.18],[39,14.12],[39,8.38],[33.7,8.38]]);
+  }else{
+   side(steel,[[30,7.58],[36,5],[38,0],[43.6,0],[43.6,9.64],[46.76,14.6],[46.76,16.38],
+    [41.1,16.38],[40,8.6],[34,9.6],[34,14.6],[30,14.6]],
+    [[[39.4,2],[42.1,2],[42.1,8.61],[40.5,7.33]]]);
+  }
+  // Pressed sleeve passes through a real hole. Its two shoulders and
+  // the wire stay stop inboard of the rotating boss.
+  const post=stamping([[v.back,v.foot],[v.tip,v.foot],[45.05,v.radius+.53],[44.14,v.radius+1.9],
+   [41.92,v.radius+1.9],[40.94,v.radius+.48]],[arc(front,v.radius,1.31,40)],.87,v.bevel).rotateX(-Math.PI/2);
+  add(steel,post,0,0,s*v.post+.435);
+  const profile=[[.8,-1.47],[1.21,-1.47],[1.25,-1.43],[1.25,.53],[1.62,.53],
+   [1.69,.60],[1.69,1.04],[1.61,1.13],[1.17,1.13],[1.17,1.44],[.8,1.44],[.8,-1.47]];
+  const bush=new T.LatheGeometry(profile.map(([r,z])=>new T.Vector2(r,z)),40);
+  add(brass,bush.rotateX(s*Math.PI/2),front,v.radius,s*v.post);
+  const {x,z}=stayFoot(design);
+  fillet(x,1.79,s*z,.75);
+  if(!mack){
+   side(titanium,[[32,9.6],[38,10.37],[39.7,11.19],[32,10.73]],[],2,.7);
+   for(const x of [32.7,35.8])add(steel,rod(.43,4.47),x,2.62,s*8.8);
+  }
  }
 }

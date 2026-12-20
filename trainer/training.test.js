@@ -9373,3 +9373,99 @@ test('Formula field affects torque, back EMF and speed losses while stationary c
   assert.ok(hi.temperature<lo.temperature&&hi.braking<lo.braking&&hi.peak<lo.peak);
  }
 });
+
+import {frontFoot,frontViews} from './formula-spec.js';
+test('Formula front spindles pass through the dished hubs into both stationary retainers',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [frame] of frameList('f132')){
+   const p=tunedProfile('f132',null,{frame});
+   const car=buildModel('f132','mint',true,null,false,p.setup);
+   car.showChassis(true);car.updateMatrixWorld(true);
+   const get=n=>car.getObjectByName(n),axle=get('front-axle'),rotor=get('front-wheels');
+   const bounds=part=>new Box3().setFromObject(part,true);
+   assert.equal(rotor.children.length,2);
+   for(const wheel of rotor.children){
+    const side=wheel.userData.side;
+    const at=name=>axle.children.find(o=>o.name===name&&o.userData.side===side);
+    const span=o=>{
+     const b=bounds(o);
+     return [b.min.z,b.max.z].map(v=>v*side*1000).sort((a,b)=>a-b);
+    };
+    const stub=at('stub-shaft'),stop=at('front-retainer'),rim=wheel.getObjectByName('rims');
+    const pos=rim.geometry.attributes.position,hub=[];
+    for(let i=0;i<pos.count;i++)if(Math.hypot(pos.getX(i),pos.getY(i))<1.6)hub.push(pos.getZ(i));
+    const [a,b]=span(stub),c=Math.min(...hub),d=Math.max(...hub),[e,f]=span(stop);
+    assert.ok(a<frontAxle.post&&frontAxle.post<c&&c<d&&d<e&&e<f&&f<b);
+    assert.ok(Math.abs(e-d-.10)<1e-4);
+    const inner=o=>{
+     const v=o.geometry.attributes.position;
+     let r=Infinity;
+     for(let i=0;i<v.count;i++)r=Math.min(r,Math.hypot(v.getX(i),v.getY(i)));
+     return 2*r;
+    };
+    assert.ok(inner(rim)>frontAxle.shaft&&inner(rim)<1.8);
+    assert.ok(Math.abs(inner(stop)-frontAxle.eye)<1e-5);
+    const wheelSize=bounds(wheel.getObjectByName('tyres')).getSize(new Vector3());
+    assert.ok(Math.abs(1000*wheelSize.z-frontAxle.width)<1e-4);
+    assert.ok(Math.abs(1000*wheelSize.y-14.5)<1e-4);
+    assert.ok(stub.parent===axle&&stop.parent===axle);
+    car.setWheelTravel(0,.018);
+    assert.notEqual(rotor.rotation.z,0);
+    assert.ok(stub.rotation.z===0&&stop.rotation.z===0);
+   }
+   car.setWear({leftLoss:.6,rightLoss:.2});
+   car.updateMatrixWorld(true);
+   const before=rotor.matrixWorld.clone();
+   for(const view of frontViews){
+    assert.throws(()=>withBareFrame(car,()=>{
+     assert.ok(axle.visible&&rotor.visible);
+     car.updateMatrixWorld(true);
+     const bb=bounds(axle);
+     assert.ok(Math.abs(bb.max.z*1000-(view==='frontSplit'?48.45:33))<.01);
+     assert.ok(Math.abs(bb.min.z+bb.max.z)<1e-8);
+     throw Error('end inspection');
+    },view),/end inspection/);
+    car.updateMatrixWorld(true);
+    assert.ok(before.equals(rotor.matrixWorld));
+    assert.ok([...axle.children,...rotor.children].every(o=>o.position.z===0));
+   }
+   withBareFrame(car,()=>assert.ok(!axle.visible),'bridge');
+   assert.ok(axle.visible);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Formula tyre contact and inspection of the front posts follow the cut and uneven rear wear',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [frame] of frameList('f132'))for(const clearance of [.4,.8,1.4]){
+   const p=tunedProfile('f132',null,{frame,clearance});
+   const car=buildModel('f132','mint',false,null,false,p.setup);
+   const row=p.kit.checks.find(r=>r.label==='Клиренс под передними стойками');
+   assert.equal(row.section,'4.5.2');assert.equal(row.limit,'≥ 0,8 мм');
+   assert.equal(row.issue,null);
+   assert.equal(Number.parseFloat(row.value.replace(',','.')),Number(frontFoot(.8-clearance).toFixed(2)));
+   car.updateMatrixWorld(true);
+   // Probe the *faces* across the post, since the vertices of the
+   // bottom stamping lie beyond the footprint.
+   const frameMeshes=car.getObjectByName('chassis').children.filter(o=>o.userData.frameCount);
+   let lowest=Infinity;
+   for(const sign of [-1,1])for(let x=frontAxle.back+.02;x<frontAxle.tip;x+=.25){
+    const ray=new Raycaster(new Vector3(x*.001,0,sign*frontAxle.post*.001),new Vector3(0,1,0),0,.002);
+    lowest=Math.min(lowest,ray.intersectObjects(frameMeshes)[0].distance*1000);
+   }
+   assert.ok(lowest>=.8&&Math.abs(lowest-frontFoot(.8-clearance))<.025,frame+' '+lowest);
+   const axle=car.getObjectByName('front-wheels');
+   for(const [l,r] of [[0,0],[.7,.7],[.7,.1],[.1,.7],[.36,.38]]){
+    car.setWear({leftLoss:l*clearance,rightLoss:r*clearance});car.setWheelTravel(.046,.027);
+    car.updateMatrixWorld(true);
+    const ground=axle.children.map(w=>1000*new Box3().setFromObject(w,true).min.y);
+    assert.ok(Math.abs(Math.min(...ground))<.01,ground.join(','));
+    if(l!==r)assert.ok(ground[r>l?1:0]>ground[r>l?0:1]);
+   }
+  }
+ }finally{delete globalThis.document}
+});

@@ -407,7 +407,19 @@
  <button id="mountView" hidden></button>
  <section id="barBench" hidden aria-label="Узлы шасси и развесовка">
   <div id="barAngles" role="group" aria-label="Крупный план">
-   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button><button data-part="bridge">Мост</button><button data-part="ballast">Балласт</button>
+   <button data-part="ride">Шасси</button><button data-part="frontBar">Передний</button><button data-part="rearBar">Задний</button><button data-part="torsion">Торсион</button><button data-part="brace">Стойки</button><button data-part="frontMount" hidden>Передняя ось</button><button data-part="bridge">Мост</button><button data-part="ballast">Балласт</button>
+  </div>
+  <div id="frontPanel" hidden>
+   <div id="frontViews" role="group" aria-label="Передняя ось Формулы">
+    <button data-view="frontMount">На раме</button>
+    <button data-view="frontRim">Ступица</button>
+    <button data-view="frontSplit">Разобрать</button>
+   </div>
+   <div class="frontStats">
+    <span>Колесо<b id="frontOD"></b></span>
+    <span>Ширина шины<b id="frontTread"></b></span>
+    <span>Втулка M536<b id="frontEye"></b></span>
+   </div>
   </div>
   <div id="bridgePanel" hidden>
    <div id="bridgeViews" role="group" aria-label="Задний мост">

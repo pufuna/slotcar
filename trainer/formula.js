@@ -1,3 +1,4 @@
+import {frontAxle} from './formula-spec.js';
 import {wingHeight,wings} from './aero.js';
 import {pressing} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
@@ -103,7 +104,7 @@ export function makeFormula(opts){
   for(let i=0;i<6;i++)add(black,new T.BoxGeometry(1.63,.32,6.2).rotateY(-s*.34),-14+3.46*i,16.66+i*.114,16*s);
   for(const y of [5.4,10.2]){
    for(const x of [30,51])link([x,y,6*s],[43,y,27*s],.71);
-   link([43,y,26*s],[43,7.6,26*s],.81);
+   link([43,y,26*s],[frontAxle.x,frontAxle.radius,26*s],.81);
   }
   link([28,12,8*s],[43,5.6,26*s],.53);
   slab(accent,-6,14.4,s*25.55,53,1.3,.25);
