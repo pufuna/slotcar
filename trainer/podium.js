@@ -1,3 +1,4 @@
+import {entryNumber} from './ru-race.js';
 import {standings} from './heat.js';
 import {laneNumber} from './track.js';
 import {finishId,liveries,liveryFor} from './paint.js';
@@ -34,7 +35,7 @@ export function cupPodium(series){
  const c=series.config;
  const drivers=finalRows(series).slice(0,3).map(r=>{
   const spec=c.opponents?.[r.id]??c;
-  return {name:r.name,lane:series.pilots[r.id].history.at(-1)?.lane,paint:racePaint(series,r.id),
+  return {name:r.name,entry:entryNumber(c,r.id),lane:series.pilots[r.id].history.at(-1)?.lane,paint:racePaint(series,r.id),
    setup:spec.setup,tyres:spec.tyres,laps:r.laps,part:r.part,best:r.best};
  });
  if(drivers.length<2)return;

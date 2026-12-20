@@ -1,3 +1,4 @@
+import {markModel} from './technical-mark.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {axialDisplay} from './bearing-view.js';
 import {brushDisplay} from './brush-view.js';
@@ -21,7 +22,7 @@ function release(group){
  });
 }
 function car({id,tyres,setup},paint,spare=false,lane){
- const model=buildModel(id,paint,false,tyres,spare,setup);
+ const model=buildModel(id,paint,false,tyres,spare,setup,undefined,lane?.entry);
  model.traverse(mesh=>{
   if(!mesh.isMesh)return;
   // Use the bench finish without race-only reflections on the duplicate car.
@@ -45,7 +46,8 @@ function car({id,tyres,setup},paint,spare=false,lane){
     '#include <begin_vertex>\n panelPos=position;');
    shader.fragmentShader='varying vec3 panelPos;\n'+shader.fragmentShader;
   };
-  fitLaneSticker(model,id,lane);
+  if(lane.number)fitLaneSticker(model,id,lane);
+  if(lane.entry)markModel(model,id,setup?.frame,lane.entry);
  }
  model.scale.multiplyScalar(1000);
  return model;

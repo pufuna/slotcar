@@ -7601,3 +7601,108 @@ test('Trigger command reaches the simulation before choke and zero always initia
   }
  }
 });
+
+import {entryNumber} from './ru-race.js';
+test('Technical control separates entry numbers from calls, lane assignments and older saves',()=>{
+ for(let count=2;count<=40;count++)for(let entry=1;entry<=count;entry++){
+  const config={russian:true,count,entry};
+  const numbers=Array.from({length:count},(_,i)=>entryNumber(config,i));
+  assert.equal(numbers[0],entry);
+  assert.deepEqual(numbers.sort((a,b)=>a-b),Array.from({length:count},(_,i)=>i+1));
+  assert.equal(entryNumber(config,count),undefined);
+ }
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ const series=createSeries({count:8,model:'es24',course:'orsk',russian:true,lane:3});
+ assert.ok(saveCup(series,[freshLanes()],store));
+ const {config}=loadCup(store).series;
+ for(const entry of [undefined,0,9,2.5,'5'])
+  assert.equal(entryNumber({...config,entry},3),4);
+ assert.equal(entryNumber({...config,russian:false},0),undefined);
+ assert.doesNotMatch(protocol({...series,config:{...config,russian:false}}),/Номер участника/);
+});
+
+test('Technical control preserves both marks in the Russian cup through all rotations, CSV and podium',()=>{
+ const c=circuit('orsk'),car=tunedProfile('prod24'),rng=()=>.9999;
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ let series=createSeries({entry:12,course:'orsk',russian:true,model:car.id,count:17,level:1,lane:2,
+  duration:60,name:'Вираж',setup:car.setup},rng);
+ assert.equal(series.pilots[0].call,1);
+ const lanes=new Set();
+ for(let j=0;j<=8;j++){
+  const h=new TimedHeat(series,c,car,series.groups.map(freshLanes),rng);
+  assert.equal(h.player.entry,12);
+  if(!h.qual)lanes.add(laneNumber(h.player.index,c));
+  assert.equal(new Set(h.sessions.map(s=>s.entry)).size,17);
+  for(const s of h.sessions){
+   assert.equal(s.entry,s.pilotId===11?1:s.pilotId===0?12:s.pilotId+1);
+   s.laps=Array.from({length:s.pilotId?1:2},()=>({time:5+s.pilotId/10}));
+  }
+  h.complete();
+  if(j===3){
+   assert.ok(saveCup(series,series.groups.map(freshLanes),store));
+   series=loadCup(store).series;
+  }
+ }
+ assert.ok(series.done);assert.equal(lanes.size,8);
+ const [columns,...rows]=protocol(series).slice(1).split('\r\n').map(s=>s.slice(1,-1).split('";"'));
+ assert.equal(columns.at(-2),'Номер участника');
+ assert.equal(rows.length,17*9);
+ for(const r of rows){
+  assert.equal(r.length,columns.length);
+  const id=series.pilots.find(p=>p.name===r[3]).id;
+  assert.equal(+r.at(-2),entryNumber(series.config,id));
+ }
+ const win=cupPodium(series).drivers[0];
+ assert.equal(win.entry,12);assert.equal(win.name,'Вираж');
+ assert.equal(win.lane,series.pilots[0].history.at(-1).lane);
+});
+
+test('Technical control on all 26 chassis coexists with changing lane ink and releases its two maps',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ let total=0;
+ try{
+  for(const id of Object.keys(drives))for(const [frame] of frameList(id)){
+   const p=tunedProfile(id,null,{frame,drive:frameDrive(id,frame)??'dc'});
+   const car=buildModel(id,'mint',false,p.tyres,true,p.setup,{entry:34,number:2,color:colors[1]});
+   const mats=new Set(),marks=new Set();let disposed=0;
+   car.traverse(m=>{
+    if(!m.material)return;
+    if(m.material.customProgramCacheKey().endsWith('-checked-under'))assert.ok(m.userData.frameCount);
+    mats.add(m.material);
+   });
+   for(const mat of mats){
+    if(!mat.customProgramCacheKey().includes('-checked-'))continue;
+    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <opaque_fragment>'};
+    mat.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader,/checkPoint/);
+    const map=shader.uniforms.controlMark.value;
+    map.addEventListener('dispose',()=>disposed++);
+    marks.add(map);
+   }
+   assert.equal(marks.size,2);
+   const versions=[...marks].map(m=>m.version);
+   car.setLane(8,colors[7]);car.setWear(.6);
+   assert.equal(car.userData.entry,34);assert.equal(car.userData.lane,8);
+   assert.deepEqual([...marks].map(m=>m.version),versions);
+   for(const mat of mats)mat.dispose();
+   assert.equal(disposed,2);
+   total++;
+  }
+  assert.equal(total,26);
+ }finally{delete globalThis.document}
+});
+
+import {raceNumber,printArt} from './stencils.js';
+test('Technical control changes race numerals only on the registered copy, leaving saved stencil layers intact',()=>{
+ const scheme={base:'#113344',accent:'#00ff00',stock:true,layers:[
+  {type:number,x:0,y:0,color:'#fff000',size:450,angle:0,alpha:85,mirror:true,num:77}
+ ]};
+ const art=encodeArt(scheme),copy={...scheme,entry:12};
+ const digits=[];
+ const ctx=new Proxy({fillText:t=>digits.push(t)},{get:(o,key)=>o[key]??(()=>{})});
+ printArt(ctx,copy);
+ assert.equal(raceNumber(copy,'24'),'12');
+ assert.deepEqual(digits,['12','12']);
+ assert.equal(raceNumber(scheme,'24'),'77');assert.equal(encodeArt(scheme),art);
+});

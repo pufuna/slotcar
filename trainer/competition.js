@@ -3,7 +3,7 @@ import {safeName,csvRows} from './results.js';
 import {pilotNames as names,equipmentLine,abilityName} from './opponents.js';
 import {tunedProfile} from './setup.js';
 import {newMechanics,operations} from './mechanics.js';
-import {qualifyingRuns,compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
+import {entryNumber,qualifyingRuns,compareRU,splitRU,servicing,validField,compareQualifying,raceRow} from './ru-race.js';
 import {sequence,centreOut,slots} from './lanes.js';
 import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
@@ -166,7 +166,7 @@ export class TimedHeat{
    const spec=config.opponents?.[p.id];
    const profile=spec?tunedProfile(config.model,spec.tyres??'black',spec.setup,spec.shell):car;
    const s=new Session(lane,profile,course,surface);
-   s.pilotId=p.id;s.tyres.split=p.wear>0?p.split??0:0;
+   s.pilotId=p.id;s.entry=entryNumber(config,p.id);s.tyres.split=p.wear>0?p.split??0:0;
    s.tyres.advance(p.wear,p.wear>0?p.exposure:0);s.motorTemp=p.motorTemp??s.motorTemp;
    s.mechanics=newMechanics(p.mechanics);
    s.jobs=p.pit?['repair']:[];
@@ -280,7 +280,7 @@ export function protocol(series){
  const rows=[['Этап','Заезд','Место в группе','Пилот','Дорожка','За заезд','Всего кругов','Лучший, с','Сервис, с','Щётки токосъёмника, %','Ось, %','Кузов, %','Мотор, °C (оценка)','Время кругов, с',
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача',
-  'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки','Место в соревновании']];
+  'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки',...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
  const fmt=n=>n.toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
@@ -311,7 +311,8 @@ export function protocol(series){
     p.id?abilityName(spec?.level??series.config.level):'Пилот',car?equipmentLine(car):'',
     p.phase==='qual'?p.call??'':'',russian?places.get(p.id):'',
     p.credit==null?'':fmt(p.credit/1000),p.raced==null?'':fmt(p.raced/1000),
-    (p.stops??[]).map(e=>fmt(e.time)+' '+e.reason+' ('+e.lanes.join(', ')+')').join(' / '),overall?places.get(p.id):'']);
+    (p.stops??[]).map(e=>fmt(e.time)+' '+e.reason+' ('+e.lanes.join(', ')+')').join(' / '),
+    ...(russian?[entryNumber(series.config,p.id)]:[]),overall?places.get(p.id):'']);
   }
  }
  return csvRows(rows);

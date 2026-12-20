@@ -1,3 +1,4 @@
+import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
 import {brushlessInClubOnly} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
@@ -304,12 +305,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('kitRule').classList.toggle('warn',!!kit.issues.length);
   if(active===INSPECT){
    $('checkCar').textContent=kit.frame+' · '+kit.name;
-   const body=$('checkRows');body.replaceChildren();
-   for(const line of kit.checks){
-    const row=body.insertRow();
-    row.classList.toggle('violation',!!line.issue);
-    for(const value of [line.label,line.value,line.limit,line.section])row.insertCell().textContent=value;
-   }
+   checkSheet($('checkRows'),kit);
   }
   if(task()==='mount')$('kitDescription').textContent='Четыре паза под винты М2 и вырез под вал. Поверните шасси, чтобы увидеть крепление со стороны трибки. Положение стойки меняется вместе с передачей.';
   if(active===1&&partView==='ballast'){

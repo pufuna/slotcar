@@ -5,6 +5,17 @@ import {applicable,operations,maintenanceDue,overhaul} from './mechanics.js';
 // Adapted from rules.slotracing.ru §§ 2.4, 2.5. Time is compared at the
 // resolution of the scoring system. Group order never awards a podium.
 export const maxField=40;
+// Stable registration number. Older saves and career events use roster
+// order. Swap with the selected entry, never with the qualification draw.
+export function entryNumber(config,id){
+ if(!config.russian||!Number.isInteger(id)||id<0||id>=config.count)return;
+ const no=config.entry;
+ if(Number.isInteger(no)&&no>=1&&no<=config.count){
+  if(!id)return no;
+  if(id===no-1)return 1;
+ }
+ return id+1;
+}
 export const validField=(n,ru,count)=>ru?Number.isInteger(count)&&count>=2&&count<=maxField:count===n||count===n*2;
 // §2.4.1 and §2.4.5: G-7 has two separate starts on the same lane.
 // Keep the club timer independent, including its single 120 s option.

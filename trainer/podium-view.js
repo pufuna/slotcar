@@ -41,7 +41,7 @@ function rostrum({width:w,height:h,depth:d,x},i){
  return block;
 }
 
-function visibleBounds(root){
+export function visibleBounds(root){
  const bounds=new T.Box3(),box=new T.Box3();
  root.updateMatrixWorld(true);
  root.traverseVisible(mesh=>{
@@ -97,8 +97,7 @@ function presentation(entries,environment){
 
 // Render to a temporary sRGB buffer on the game's existing context.
 // The main camera, viewport, lighting and shadow maps stay untouched.
-function photograph(renderer,stage){
- const w=1920,h=640;
+export function photograph(renderer,stage,w=1920,h=640){
  const target=new T.WebGLRenderTarget(w,h,{colorSpace:T.SRGBColorSpace,samples:Math.min(4,renderer.capabilities.maxSamples)});
  const old=renderer.getRenderTarget(),pixels=new Uint8Array(w*h*4);
  const alpha=renderer.getClearAlpha(),colour=renderer.getClearColor(new T.Color());
@@ -194,7 +193,7 @@ export function awardsView(renderer,pits){
   entries=record.drivers.map(d=>{
    const scheme=liveryFor(record.model,d.paint);
    const profile=tunedProfile(record.model,d.tyres,d.setup,scheme.shape);
-   const mark=d.lane?{number:d.lane,color:stripeColor(d.lane,venue.lanes)}:undefined;
+   const mark=d.lane?{number:d.lane,entry:d.entry,color:stripeColor(d.lane,venue.lanes)}:undefined;
    return {...d,profile,mark};
   });
   for(const [i,e] of [null,...entries].entries()){

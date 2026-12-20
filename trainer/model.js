@@ -1,6 +1,7 @@
 import {wingBody,paintWing} from './wing-shell.js';
 import {localWing,tailHeight} from './aero.js';
 import {trimmedX} from './mould-profile.js';
+import {markModel} from './technical-mark.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {raceNumber} from './stencils.js';
 import {makeFormula,paintNose} from './formula.js';
@@ -132,9 +133,11 @@ function trimRear(geo,id,wing){
  }
  geo.computeVertexNormals();
 }
-export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
+export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,entry=lane?.entry){
  const formula=id==='f132',small=id.endsWith('32');
- const scheme=liveryFor(id,choice),paint=scheme.base;
+ const original=liveryFor(id,choice);
+ // Never stamp the shared palette or the pilot's saved stencil artwork.
+ const scheme=entry?{...original,entry}:original,paint=scheme.base;
  const car=new T.Group();
  car.userData.livery=scheme.id;
  const euro=id==='es24',short=euro||id==='junior24';
@@ -248,6 +251,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane){
  contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
  if(lane)fitLaneSticker(car,id,lane);
  fitMounts(car,id,setup);fitWear(car);
+ if(lane?.entry)markModel(car,id,setup?.frame,lane.entry);
  return car;
 }
 

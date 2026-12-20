@@ -8,7 +8,7 @@ import {classes} from './classes.js';
 import {slots,sequence,stripeColor} from './lanes.js';
 import {venues} from './track.js';
 import {maintenanceDue,operations} from './mechanics.js';
-import {qualifyingRuns,ruTable,requestPit,canPit,isProduction,maxField,validField,placesRU,stagesRU} from './ru-race.js';
+import {entryNumber,qualifyingRuns,ruTable,requestPit,canPit,isProduction,maxField,validField,placesRU,stagesRU} from './ru-race.js';
 import {packBytes,unpackBytes,groupName,freeLanes,pickLane,service,widthOf,stageName,assignedLane,protocol,saveSurface,readSurface} from './competition.js';
 
 const $=id=>document.getElementById(id);
@@ -72,6 +72,11 @@ export function cupMenu(heat,options){
  const series=heat?.series;
  const n=series?widthOf(series):options.lanes;
  const result=!!heat?.results;
+ const number=$('tourNumber');
+ $('chooseEntry').hidden=!!heat;
+ $('tourEntry').hidden=!series?.config.russian;
+ set('checkEntry',heat?'Техком · № '+heat.player.entry:'Техком');
+ $('checkEntry').onclick=()=>options.technical(heat,options.profile,options.paint,+number.value);
  $('postToggle').setAttribute('aria-expanded','false');
  $('tourTrial').hidden=true;
  $('lanePick').hidden=true;$('tourGo').disabled=false;
@@ -115,6 +120,12 @@ export function cupMenu(heat,options){
   const rules=()=>{
    const count=+size.value,large=count===2*n;
    const ru=$('tourFormat').value==='ru';
+   $('tourEntry').hidden=!ru;
+   if(ru&&number.options.length!==count){
+    const selected=+number.value;
+    number.replaceChildren(...Array.from({length:count},(_,i)=>new Option('№ '+(i+1),i+1)));
+    number.value=String(selected&&selected<=count?selected:1);
+   }
    $('tourJudge').hidden=!ru;
    $('tourBracket').hidden=!ru||prod||count<=2*n;
    if(count<=2*n)cut.value='full';
@@ -202,6 +213,11 @@ export function cupMenu(heat,options){
      const cell=row.insertCell();cell.textContent=t;
      if(k===3)cell.className='score';
      if(k===1){
+      if(ru){
+       const tag=document.createElement('span');
+       tag.className='entryTag';tag.textContent='№ '+entryNumber(series.config,r.id);
+       cell.prepend(tag);
+      }
       if(heat.sessions[r.id])cell.title=equipmentLine(heat.sessions[r.id].car);
       if(all||r.credit!=null){
        const note=document.createElement('small');

@@ -27,12 +27,16 @@ for(const [track,model,count,cut] of process.argv.includes('--g7')?wings:[
  const course=circuit(venue.id),car=tunedProfile(model),n=course.lanes;
  let seed=67836;
  const rng=()=>((seed=seed*16807%2147483647)/2147483647);
- const cfg={course:venue.id,model,lane:1,name:'Тест',count,level:1,russian:true,marshal:true,cut,duration:60,
+ const cfg={course:venue.id,model,entry:count,lane:1,name:'Тест',count,level:1,russian:true,marshal:true,cut,duration:60,
   opponents:fieldEntries(car,count,1,'field',true,course,n-1),setup:car.setup};
  let cup=createSeries(cfg,rng),roads=[freshLanes()],runs=0,bytes=0,stops=0;
  const storage={setItem(key,text){this.text=text},getItem(){return this.text}};
  while(!cup.done){
   const heat=new TimedHeat(cup,course,car,roads,rng);
+  for(const s of heat.sessions)if(s){
+   const id=s.pilotId;
+   assert.equal(s.entry,id===0?count:id===count-1?1:id+1);
+  }
   const own=driver(heat.player,2,rng);
   while(!heat.results)heat.step(heat.tick<0?0:own(heat.tick),.55,0);
   runs++;stops+=heat.stops.flat().length;
@@ -63,6 +67,14 @@ for(const [track,model,count,cut] of process.argv.includes('--g7')?wings:[
  const table=protocol(cup);
  assert.ok(!/NaN|undefined|Infinity/.test(table));
  assert.equal(new Set(classification(cup)).size,count);
+ const numbers=new Set();
+ for(const row of table.split('\r\n').slice(1)){
+  const cells=row.slice(1,-1).split('";"');
+  const entry=+cells.at(-2);
+  assert.equal(cells[3]===cfg.name,entry===count);
+  numbers.add(entry);
+ }
+ assert.equal(numbers.size,count);
  assert.equal(table.split('\r\n').filter(row=>/;"[0-9]+"$/.test(row)).length,count);
  console.log([track,n,model,count,runs,total,bytes,stops,table.split('\r\n').length-1].join(','));
  if(custom)forgetLayout(venue.id);

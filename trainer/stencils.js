@@ -3,7 +3,7 @@
 export const stencils=['Полоса','Две полосы','Шеврон','Шашки','Молния','Звезда','Пламя','Штрихи','Круг','Номер','Кисть','Надпись'];
 export const brush=10,number=9,lettering=11,layerLimit=32,paintLimit=3000;
 export const cleanText=value=>value.replace(/[^а-яА-ЯёЁa-zA-Z0-9 .+_#№!/-]/g,'').slice(0,16);
-export const raceNumber=(scheme,fallback)=>String(scheme.layers?.findLast(l=>l.type===number)?.num??fallback);
+export const raceNumber=(scheme,fallback)=>String(scheme.entry??scheme.layers?.findLast(l=>l.type===number)?.num??fallback);
 const hex=(n,width)=>n.toString(16).padStart(width,'0');
 export function encodeArt({base,accent,stock,layers}){
  return 'p1'+base.slice(1)+accent.slice(1)+Number(stock)+layers.map(l=>
@@ -88,7 +88,7 @@ export function printArt(c,scheme){
    }else{
     c.scale(l.size/1000,l.size/1000);
     if(l.type===number||l.type===lettering)c.scale(1,s);
-    printStencil(c,l.type,l.num,l.text);
+    printStencil(c,l.type,scheme.entry??l.num,l.text);
    }
    c.restore();
   }

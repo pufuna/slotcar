@@ -455,6 +455,10 @@
  <small id="tourLabel" class="eyebrow">КЛУБНЫЙ КУБОК</small>
  <h2 id="tourTitle">Соревнования</h2>
  <p id="tourInfo"></p>
+ <div id="tourEntry" hidden>
+  <label id="chooseEntry">Номер участника<select id="tourNumber"></select></label>
+  <button type="button" id="checkEntry">Техком</button>
+ </div>
  <div id="tourConfig">
   <button id="tourResume" hidden></button>
   <label class="tourMode">Регламент<select id="tourFormat"><option value="ru">Российский · адаптация</option><option value="club">Клубный · свободный</option></select></label>
@@ -673,6 +677,27 @@
   <b id="layoutDistance"></b><span id="layoutHeight"></span>
   <small>ЛКМ · поворот　ПКМ · сдвиг　Колесо · масштаб</small>
  </div>
+</dialog>
+<dialog id="scrutineering" aria-labelledby="tcTitle">
+ <div class="tcHeader"><div><small id="tcLevel">РОССИЙСКИЙ РЕГЛАМЕНТ</small><h2 id="tcTitle">Техком</h2></div>
+  <button id="tcToggle" aria-controls="tcSheet" aria-expanded="false">Замеры</button>
+  <button id="tcClose" autofocus aria-label="Закрыть Техком">×</button>
+ </div>
+ <div class="tcDriver"><select id="tcPick" aria-label="Участник"></select><b id="tcState"></b></div>
+ <p id="tcSpec"></p>
+ <div class="tcFrames">
+  <div><span>Кузов</span><canvas id="tcBody" aria-label="Кузов сверху"></canvas></div>
+  <div><span>Номер</span><canvas id="tcBodyMark" aria-label="Номер участника на кузове"></canvas></div>
+  <div><span>Шасси снизу</span><canvas id="tcFrame" aria-label="Шасси со стороны полотна"></canvas></div>
+  <div><span>Техком</span><canvas id="tcFrameMark" aria-label="Номер и отметка контролёра"></canvas></div>
+ </div>
+ <div id="tcSheet" hidden>
+  <table aria-label="Параметры модели при допуске">
+   <thead><tr><th>Параметр</th><th>Модель</th><th>Норма</th><th>Пункт</th></tr></thead>
+   <tbody id="tcRows"></tbody>
+  </table>
+ </div>
+ <p id="tcNote"></p>
 </dialog>
 <dialog id="podium" aria-label="Подиум">
  <canvas id="awards" width="1920" height="1000" role="img"></canvas>
