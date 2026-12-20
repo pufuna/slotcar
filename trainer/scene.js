@@ -63,7 +63,7 @@ import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
-import {changePracticeLane,practiceTick} from './practice.js';
+import {changePracticeLane,finishPracticeDeslot,practiceTick} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -926,6 +926,7 @@ function myBench(){
  if(multiplayer.active||botRace)return;
  if(running)change();
  if(inspect)mode(viewMode);
+ if(!cup)finishPracticeDeslot(game);
  director.reset();overlay.close();returnToDesk=false;desk.enter();
 }
 $('workshop').onclick=()=>botRace?exitRace(true):myBench();

@@ -12,6 +12,13 @@ export function practiceTick(s,gas,stop,step,mixed){
  if(mixed)lap.mixed=true;
 }
 
+// The desk pauses solo practice, including the marshal countdown. Finish
+// only the remaining off-slot ticks so a pending rail strike, damage and
+// lost lap time match a normal return with the trigger released.
+export function finishPracticeDeslot(s){
+ while(s.out>0)s.tick(0);
+}
+
 // Transfer the same car by hand to a standing start before the new gate.
 // No old velocity, slide, deslot timer, lap origin or interpolated pose
 // may carry over. The car keeps its tyres, temperature and service history.

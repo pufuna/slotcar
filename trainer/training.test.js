@@ -5307,7 +5307,53 @@ test('The segmented field changes the torque constant, back EMF and heating, ret
  }
 });
 
-import {changePracticeLane} from './practice.js';
+import {changePracticeLane,finishPracticeDeslot} from './practice.js';
+
+test('Taking a solo car to the desk during a deslot preserves the complete slide, lap penalty and repair state',()=>{
+ let damaged=0;
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const c=circuit(id);
+  for(const entry of classes)for(let i=0;i<c.lanes;i++){
+   const profile=tunedProfile(entry.id);
+   const make=()=>{
+    const s=new Session(i,profile,c);
+    s.laps.push({time:6.4,offs:0});
+    for(let n=0;n<5/dt&&!s.out;n++)practiceTick(s,1,.55,0,false);
+    assert.ok(s.out>0&&s.started,id+' / '+entry.id+' / '+i);
+    return s;
+   };
+   const normal=make();
+   while(normal.out>0)practiceTick(normal,0,.55,0,false);
+   if(normal.damage.body>0)damaged++;
+   for(const ticks of [0,42,335]){
+    const s=make();
+    for(let n=0;n<ticks;n++)practiceTick(s,0,.55,0,false);
+    assert.ok(s.out>0);
+    const at=s.s;
+    finishPracticeDeslot(s);
+    assert.equal(s.out,0);assert.equal(s.loose,null);
+    assert.equal(s.s,at);assert.equal(s.v,0);assert.equal(s.wheelSpeed,0);
+    assert.equal(s.laps.length,1);assert.equal(s.lapOffs,1);
+    for(const k of ['damage','clock','lapTime','motorTemp','mechanics','driveTravel','laps','offs','tyres'])
+     assert.deepEqual(s[k],normal[k],id+' / '+i+' / '+ticks+' / '+k);
+    const time=s.clock;
+    s.damage.body=0;
+    finishPracticeDeslot(s);assert.equal(s.clock,time);assert.equal(s.damage.body,0);
+    practiceTick(s,0,.55,0,false);assert.equal(s.damage.body,0);assert.equal(s.out,0);
+   }
+  }
+ }
+ assert.ok(damaged>0);
+});
+
+test('Going to the desk with an on-slot car preserves a paused training run exactly',()=>{
+ const s=new Session(3,tunedProfile('prod24'));
+ for(let i=0;i<30;i++)practiceTick(s,.45,.55,0,false);
+ assert.ok(s.v>0&&!s.out);
+ const {clock,s:distance,v,lapTime}=s;
+ finishPracticeDeslot(s);
+ assert.deepEqual([s.clock,s.s,s.v,s.lapTime],[clock,distance,v,lapTime]);
+});
 import {pilotStation} from './lanes.js';
 
 test('Practice follows the labelled station on every lane while keeping the car, timing and rubber separate',()=>{
