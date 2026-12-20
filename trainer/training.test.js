@@ -10440,3 +10440,105 @@ test('Motor reference laps on the same slot are repeatable and independent of th
  assert.equal(other,trialLap(fast,course,slot,2));
  assert.equal(slower,opponent(player,1,'trials',false,course,slot,2));
 });
+
+import {GroupPractice,lapsDriven,practiceTime} from './group-practice.js';
+import {groupPracticeCSV} from './lap-journal.js';
+
+function practiceGroup(course=circuit('orsk'),seconds=0,count=course.lanes){
+ const lanes=freshLanes(),car=tunedProfile('es24');
+ const cars=Array.from({length:count},(_,i)=>{
+  const slot=laneIndex(i+1,course);
+  return new Session(slot,car,course,lanes[slot]);
+ });
+ return new GroupPractice(cars[0],cars.slice(1),seconds,cars.slice(1).map((_,i)=>i%3),lanes,cleanRun);
+}
+
+test('Shared practice rotates the actual numbered slots, including reversed custom plans and short grids',()=>{
+ for(const n of [4,5,6,7,8])for(const reverse of [true,false]){
+  const c=buildCircuit(design({...template(0,n),reverse}));
+  for(const count of [2,n]){
+   const h=practiceGroup(c,0,count);
+   const sets=h.cars.map(s=>s.tyres),levels=h.cars.map(s=>s.level);
+   const route=sequence(n);
+   assert.ok(!h.rotate(-1)&&!h.rotate(h.player.index));
+   for(const [j,lane] of route.entries()){
+    assert.equal(h.player,h.cars[0]);assert.equal(laneNumber(h.player.index,c),lane);
+    for(const [i,s] of h.cars.entries()){
+     assert.equal(laneNumber(s.index,c),route[(route.indexOf(i+1)+j)%n]);
+     assert.equal(s.contact.lane,h.surfaces[s.index]);
+     assert.equal(s.tyres,sets[i]);assert.equal(s.level,levels[i]);
+     assert.equal(s.v,0);assert.equal(s.started,false);
+    }
+    assert.ok(h.rotate(h.next));
+   }
+   assert.equal(h.visited.size,n);assert.equal(laneNumber(h.player.index,c),1);
+  }
+ }
+});
+
+test('Shared practice counts only timed driving, freezes at the break and finishes after every slot',()=>{
+ const h=practiceGroup(circuit('umelets'),1,3);
+ assert.equal(practiceTime(60),'1:00');assert.equal(practiceTime(605),'10:05');
+ for(let i=0;i<8;i++){
+  assert.equal(h.seconds,1);assert.equal(h.countdown,3);
+  for(let n=0;n<3/dt;n++)h.step(1,.55,0);
+  assert.ok(h.cars.every(s=>Math.abs(s.clock-i)<1e-8&&s.finish==null));
+  assert.equal(h.tick,0);
+  for(let n=0;n<1/dt;n++)h.step(.2,.55,0);
+  assert.equal(h.seconds,0);assert.equal(h.ended,i===7);
+  for(const s of h.cars)assert.ok(Math.abs(s.finish-(i+1))<1e-8);
+  const old=h.cars.map(s=>[s.clock,s.motorTemp,s.tyres.seconds,s.s]);
+  h.step(1,.55,0);assert.deepEqual(h.cars.map(s=>[s.clock,s.motorTemp,s.tyres.seconds,s.s]),old);
+  if(i<7)assert.ok(h.rotate(h.next));
+ }
+ assert.equal(h.next,null);assert.ok(!h.rotate(0));
+});
+
+test('Shared practice preserves service, labels, damage and personal timing through an occupied lane change',()=>{
+ const h=practiceGroup(circuit('orsk'),0,4);h.tick=0;
+ const [s,r]=h.cars;
+ r.testMotor='Опережение · 26°';
+ for(const [i,car] of h.cars.entries()){
+  car.started=true;car.s=car.track.length-.0001;car.v=2;car.clock=6;car.lapStart=1-i/10;
+ }
+ h.step(.3,.55,0);
+ assert.ok(h.cars.every(car=>car.laps.length===1&&car.laps[0].temperature===car.motorTemp&&car.laps[0].clearance>0));
+ const control=s.laps[0];
+ s.damage.axle=.2;s.motorTemp=64;
+ assert.ok(requestPit(h,s));
+ for(let n=0;n<1/dt;n++)h.step(0,.55,0);
+ const temp=s.motorTemp,due=s.pitTime-s.clock;
+ assert.ok(h.rotate(r.index));
+ assert.equal(h.player.index,r.index);assert.equal(h.player.servicing,'repair');assert.equal(h.player.damage.axle,.2);
+ assert.equal(h.player.motorTemp,temp);assert.equal(h.cars[1].testMotor,r.testMotor);
+ assert.equal(lapsDriven(h.player),1);assert.equal(h.player.laps.length,0);
+ assert.equal(h.player.pitTime-h.player.clock,due);
+ for(let n=0;n<5/dt;n++)h.step(0,.55,0);
+ assert.equal(h.player.servicing,false);assert.equal(h.player.damage.axle,0);assert.equal(h.player.serviced,3);
+ assert.ok(h.rotate(s.index));
+ assert.equal(h.player.laps[0],control);assert.equal(h.player.lapTime,0);
+ const rows=timingRows({own:h.player,course:h.player.course,name:()=> 'Имя',group:h});
+ assert.deepEqual(rows.rows.map(x=>x.lane),[1,2,3,4]);
+ assert.ok(rows.rows.find(x=>x.focus).first===1);
+ const csv=groupPracticeCSV(h,()=> '=Пилот').split('\r\n');
+ assert.equal(csv.length,5);assert.ok(csv[1].includes("'=Пилот")&&csv[1].includes('"5,000"'));
+ h.stop();assert.ok(h.ended&&h.cars.every(s=>s.finish!=null));
+});
+
+test('Shared practice keeps unlimited laps and fresh contacts, without changing ordinary bot finishes',()=>{
+ const h=practiceGroup(circuit('ufa'),0,2);
+ h.tick=0;
+ const drive=autoDriver(h.player,1,cleanRun);
+ for(let i=0;i<40/dt;i++)h.step(drive(i),.55,0);
+ assert.equal(h.seconds,40);assert.ok(!h.timed&&!h.ended);
+ assert.ok(h.cars.every(s=>s.finish==null&&s.laps.length>=5));
+ h.contacts.touching.add(1);
+ const rubber=h.cars[1].contact.lane;
+ assert.ok(h.rotate(h.cars[1].index));assert.equal(h.contacts.touching.size,0);
+ assert.equal(h.player.contact.lane,rubber);
+ const standard=new BotHeat(h.player,[h.cars[1]],1,1,cleanRun);
+ const go=autoDriver(h.player,1,cleanRun);
+ for(let i=0;i<25/dt&&h.player.finish==null;i++)standard.step(go(i),.55,0);
+ assert.ok(h.player.finish>0);
+ assert.equal(h.player.laps.length,1);
+});

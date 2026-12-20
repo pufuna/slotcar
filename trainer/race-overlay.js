@@ -26,11 +26,11 @@ export function raceOverlay(){
   help.hidden=!help.hidden;
   if(!help.hidden)helpKey=null;
  }
- function shortcuts({mode,alt,network,quick,cup,spectator,lanes,stages,more,running,muted}){
-  const state=[mode,alt,network,quick,cup,spectator,lanes,stages,more,running,muted].join('/');
+ function shortcuts({mode,alt,network,quick,group,cup,spectator,lanes,stages,more,running,muted}){
+  const state=[mode,alt,network,quick,group,cup,spectator,lanes,stages,more,running,muted].join('/');
   if(helpKey===state)return;
   helpKey=state;
-  text('viewContext',spectator?'Наблюдение':network?'С друзьями':cup?'Соревнования':quick?'Гонка с ботами':'Тренировка');
+  text('viewContext',spectator?'Наблюдение':network?'С друзьями':cup?'Соревнования':group?'Тренировка с ботами':quick?'Гонка с ботами':'Тренировка');
   text('viewPlace',viewLabel(mode,alt));
   const rows=$('keyRows');rows.replaceChildren();
   function row(keys,description){
@@ -44,8 +44,8 @@ export function raceOverlay(){
    row('Пробел','Полный газ');
    row('Z X V',stages.map(x=>x+'%').join('  /  '));
   }
-  if(!quick&&!cup&&!network)row('1–'+lanes+' L','Смена дорожки');
-  if(!quick&&!cup&&!network)row('J','Время кругов по дорожкам');
+  if((group||!quick)&&!cup&&!network)row('1–'+lanes+' L','Смена дорожки');
+  if((group||!quick)&&!cup&&!network)row('J','Время кругов по дорожкам');
   row('F2 C','Сменить камеру');
   row('F3','Кто в кадре');
   row('F4',alt?'Обычный ракурс':alternate[mode]);
@@ -57,7 +57,7 @@ export function raceOverlay(){
   row('F6',muted?'Включить звук':'Убрать звук');
   if(running){
    if(!spectator)row('B ↑ ↓','Тормоз ±5% · LT + ↑ ↓');
-   row('T ←',quick||cup||network?'Позиции':'Мои круги');
+   row('T ←',group?'Время группы':quick||cup||network?'Позиции':'Мои круги');
    row('I →','Состояние модели');
    row('N ↑','Имена пилотов');
    row('H','Скрыть или вернуть панели');

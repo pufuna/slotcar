@@ -1,5 +1,6 @@
 import {motorTrials,motorTrial} from './motor-trials.js';
 import {abilities,trialLap,opponent,pilotNames,equipmentLine,equipmentModes} from './opponents.js';
+import {sequence} from './lanes.js';
 import {nextLane} from './heat.js';
 import {laneNumber,laneColor} from './track.js';
 const $=id=>document.getElementById(id);
@@ -10,7 +11,8 @@ const select=(s,items,v)=>{
  s.value=String(v);
  if(s.selectedIndex<0)s.selectedIndex=0;
 };
-const controls=['botCount','botLaps','botLevel','botCars'];
+const controls=['botCount','botLaps','botMinutes','botLevel','botCars'];
+export const practiceSelected=()=>$('practiceMode').getAttribute('aria-pressed')==='true';
 const setKey='slotcar-quick-v1';
 function read(){
  try{return JSON.parse(localStorage.getItem(setKey))??{}}catch{return {}}
@@ -19,6 +21,7 @@ export function initRivals(){
  const saved=read();
  for(const key of ['botLevel','tourLevel'])select($(key),levels,1);
  for(const key of ['botCars','tourCars'])select($(key),options,'match');
+ $('practiceMode').setAttribute('aria-pressed',saved.practice===true);
  for(const key of controls){
   const field=$(key);
   if([...field.options].some(o=>o.value===saved[key]))field.value=saved[key];
@@ -50,7 +53,7 @@ export function quickGrid(player,lane,course){
  if(!Array.isArray(edits))edits=[];
  function save(){
   const data=Object.fromEntries(controls.map(key=>[key,$(key).value]));
-  try{localStorage.setItem(setKey,JSON.stringify({...data,edits}))}catch{}
+  try{localStorage.setItem(setKey,JSON.stringify({...data,edits,practice:practiceSelected()}))}catch{}
  }
  function summary(){
   $('botGridReset').disabled=!edits.some(x=>x?.level||x?.mode||x?.trial);
@@ -127,6 +130,23 @@ export function quickGrid(player,lane,course){
   summary();
  }
  $('botCount').onchange=level.onchange=cars.onchange=build;
+ function format(practice){
+  $('practiceMode').setAttribute('aria-pressed',practice);
+  $('sprintMode').setAttribute('aria-pressed',!practice);
+  $('practiceLength').hidden=$('practiceInfo').hidden=!practice;
+  $('sprintLength').hidden=practice;
+  $('botTitle').textContent=practice?'Тренировка с ботами':'Гонка с ботами';
+  $('botGo').textContent=practice?'Начать тренировку':'На старт';
+  const order=sequence(course.lanes),i=order.indexOf(laneNumber(lane,course));
+  $('practiceInfo').textContent=+$('botMinutes').value?
+   'После каждого отрезка — пауза. Переход всей группы по дорожкам '+order.slice(i).concat(order.slice(0,i)).join(' → ')+'.':
+   'Без ограничения времени. Меняй дорожки всей группой через L или цифры. В паузе выбери пилота, чтобы сравнить круги.';
+  save();
+ }
+ $('practiceMode').onclick=()=>format(true);
+ $('sprintMode').onclick=()=>format(false);
+ $('botMinutes').onchange=()=>format(true);
+ format(practiceSelected());
  $('botLaps').onchange=save;
  $('botGridReset').onclick=()=>{edits=[];build()};
  build();

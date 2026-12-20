@@ -36,7 +36,7 @@ export function canPit(heat,s,job='repair',allowTransfer=false){
   if(!russian(heat)||heat.sessions[s.pilotId]!==s||!s.shells)return false;
   if(job==='swap'?!issuedPair(heat,s):!tear(s.damage))return false;
  }else if(job==='repair'){
-  if(!heat.lapRace&&!russian(heat))return false;
+  if(!heat.lapRace&&!heat.groupPractice&&!russian(heat))return false;
  }else if(job==='adjust'){
   if(!russian(heat)||!(s.damage.brush||s.damage.body))return false;
  }else if(job==='tyres'){
@@ -130,7 +130,7 @@ function botJob(heat,s){
    return 'patch';
   }
   if(worst(s.damage)>.38)return 'adjust';
- }else if(heat.lapRace&&(worst(s.damage)>.38||tyres))return 'repair';
+ }else if((heat.lapRace||heat.groupPractice)&&(worst(s.damage)>.38||tyres))return 'repair';
  return maintenanceDue(s.mechanics,s.car);
 }
 export function servicing(heat,s,bot){

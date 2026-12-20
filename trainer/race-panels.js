@@ -23,7 +23,13 @@ function history(own,course){
 
 // The live order must use the very same tiebreaks and credited distance
 // as the race office. A qualifying attempt can contain more than 8 pilots.
-export function timingRows({own,watch=own,course,opponents=[],heat,name,network}){
+export function timingRows({own,watch=own,course,opponents=[],heat,name,network,group}){
+ if(group){
+  const rows=group.rows().map(({s,lane,laps,best})=>({
+   lane,name:name(s),place:s===own?'●':'',focus:s===own,watch:watch!==own&&watch===s,first:laps,second:clock(best)
+  }));
+  return {title:'Тренировка',note:'По дорожкам',headers:['','Пилот','Круги','Лучший, с'],rows};
+ }
  if(!heat&&!network&&!opponents.length)return history(own,course);
  const qual=heat?.qual,focus=heat?.spectator?watch:own;
  const entries=heat?heat.rows():standings([own,...opponents.map(o=>o.rival)]).map(s=>({

@@ -186,13 +186,14 @@ export class BotHeat{
   this.contacts=new Contacts();this.tick=-Math.round(3/dt);
  }
  get countdown(){return Math.max(0,Math.ceil(-this.tick*dt))}
+ move(car,gas,brake,choke){advance(car,gas,brake,choke,this.laps)}
  step(gas,brake,choke){
   if(this.player.finish!=null)return;
   if(this.tick<0){this.tick++;return}
-  if(!servicing(this,this.player,false))advance(this.player,gas,brake,choke,this.laps);
+  if(!servicing(this,this.player,false))this.move(this.player,gas,brake,choke);
   this.drivers.forEach((drive,i)=>{
    const rival=this.cars[i+1];
-   if(rival.finish==null&&!servicing(this,rival,true))advance(rival,drive(this.tick),.55,0,this.laps);
+   if(rival.finish==null&&!servicing(this,rival,true))this.move(rival,drive(this.tick),.55,0);
   });
   this.contacts.resolve(this.cars);this.tick++;
  }

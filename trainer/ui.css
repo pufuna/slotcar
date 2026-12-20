@@ -1728,3 +1728,40 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #botGrid .motorResult.faster{color:var(--good)}
 body:not(.gamepad) .gridPadHint{display:none}
 .gridPadHint{font-size:11px;color:var(--good);margin:7px 0}
+#botFormat{display:flex;padding:4px;gap:4px;background:var(--tile);border-radius:11px;margin:10px 0 16px}
+#botFormat button{flex:1;height:35px;font-size:14px}
+#botFormat button[aria-pressed=true]{color:var(--red);background:var(--paper);box-shadow:0 1px 5px #3a281827}
+#botOptions #practiceInfo,#groupShift{color:var(--good)}
+#groupActions button{font-size:13px;height:34px}
+#groupStop{margin-left:auto}
+#botResult:has(#practiceHead:not([hidden])) td:first-child{font-weight:800}
+#botResult:has(#practiceHead:not([hidden])) td:first-child,#practiceHead th:first-child{text-align:center}
+#practiceHead th{white-space:nowrap}
+#botTiming{overflow:auto;max-height:clamp(168px,92vh - 350px,60vh);scroll-padding-top:34px}
+#botTiming th{position:sticky;top:0;background:var(--paper);z-index:1}
+#botPanel>div.buttons:last-child{position:sticky;bottom:0;background:var(--paper);z-index:1;box-shadow:0 -6px 0 var(--paper)}
+#botPanel #botGrid{max-height:clamp(110px,92vh - 418px,48vh)}
+#botPanel #botOptions:has(.motorTest) #botGrid{max-height:clamp(108px,92vh - 500px,48vh)}
+#botPanel #botTitle{margin-bottom:5px}
+@media(max-height:840px){
+ #modal:has(#botPanel:not([hidden])){padding:12px 21px}
+ #modal:has(#botPanel:not([hidden])) .raceNav{padding-bottom:6px;margin-bottom:6px}
+ #botPanel #botSetup,#botPanel #botHealth,#botPanel #botNote{font-size:12px;margin:6px 0}
+ #botPanel #botResult td{padding-block:3px}
+ #botPanel #botOptions .botHeader{margin:5px 0}
+ #botFormat{margin:6px 0}
+ #botFormat button{height:30px}
+ #botPanel #botChoice,#botPanel #practiceInfo{font-size:12px;margin-top:6px}
+ #botPanel #botGrid{max-height:clamp(96px,92vh - 361px,48vh)}
+ #botPanel #botOptions:has(.motorTest) #botGrid{max-height:clamp(96px,92vh - 440px,48vh)}
+ #botTiming{max-height:clamp(140px,92vh - 335px,60vh)}
+}
+@media(max-height:675px){
+ #botPanel #botOptions .pairFields{column-gap:5px}
+ #botPanel #botOptions .pairFields select{height:30px}
+ #botPanel #botTitle{font-size:18px}
+ #botPanel #botNote{margin:4px 0}
+ #botPanel #botJobs,#botPanel #groupActions{margin:6px 0;gap:4px}
+ #botPanel #groupActions button{height:27px;font-size:12px}
+ #botPanel #botNote,#botPanel #botChoice{line-height:1.35}
+}

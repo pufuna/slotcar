@@ -662,12 +662,15 @@
  <h2 id="botTitle">Гонка с ботами</h2>
  <p id="botSetup"></p>
  <div id="botOptions">
+  <div id="botFormat" role="group" aria-label="Режим с ботами"><button id="sprintMode" aria-pressed="true">Гонка</button><button id="practiceMode" aria-pressed="false">Тренировка</button></div>
   <div class="pairFields">
    <label>Соперники<select id="botCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
-   <label>Круги<select id="botLaps"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select></label>
+   <label id="practiceLength" hidden>На дорожке<select id="botMinutes"><option value="0">Свободно</option><option value="1">1 мин</option><option value="3">3 мин</option><option value="5">5 мин</option><option value="10">10 мин</option><option value="20">20 мин</option></select></label>
+   <label id="sprintLength">Круги<select id="botLaps"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select></label>
    <label>Уровень группы<select id="botLevel"></select></label>
    <label>Машины соперников<select id="botCars"></select></label>
   </div>
+  <p id="practiceInfo" hidden></p>
   <div class="botHeader"><small>СТАРТОВЫЙ СОСТАВ</small><button id="botGridReset">Сбросить замены</button></div>
   <small class="gridPadHint">LB / RB · Выбор поля　← / → · Значение</small>
   <div id="botReference" hidden><div><small id="testLane"></small><b id="testTime"></b></div><div><strong id="testCar"></strong><p id="testConditions"></p></div></div>
@@ -675,14 +678,16 @@
   <p id="botChoice"></p>
  </div>
  <div id="botResult" hidden>
-  <table><thead><tr><th>Место</th><th>Пилот</th><th>Круги</th><th>Финиш, с</th><th>Лучший, с</th><th>Сервис, с</th></tr></thead><tbody id="botRows"></tbody></table>
+  <div id="botTiming"><table><thead id="quickHead"><tr><th>Место</th><th>Пилот</th><th>Круги</th><th>Финиш, с</th><th>Лучший, с</th><th>Сервис, с</th></tr></thead><thead id="practiceHead" hidden><tr><th>Дор.</th><th>Пилот</th><th>Всего кр.</th><th>Здесь, кр.</th><th>Лучший, с</th><th>Сервис, с</th></tr></thead><tbody id="botRows"></tbody></table></div>
   <p id="botHealth"></p>
   <div class="buttons" id="botJobs"><button id="quickRepair">Ремонт и шины · 3 с</button><button id="quickDrive">Обслужить привод</button></div>
   <p id="botNote"></p>
  </div>
+ <div id="groupActions" class="buttons" hidden><button id="groupLanes">Сменить дорожку</button><button id="groupNext"></button><button id="groupStop">Завершить тренировку</button></div>
  <div class="buttons"><button id="botGo">На старт</button><button id="botAgain">Заново</button><button id="botPodium" hidden>Подиум</button><button id="botCSV" hidden>Протокол CSV</button><button id="botExit">Назад</button></div>
 </section>
 <section id="lanes"><h2>Дорожка</h2>
+<p id="groupShift" hidden></p>
 <p>Модель встанет перед стартом, камера «Пилот» переместится к выбранному посту. Завершённые круги и состояние модели сохранятся.</p>
 <div id="options"></div>
 <div class="surfaceRow"><b>Накат <output id="coatValue"></output></b><button id="cleanLane"></button></div>

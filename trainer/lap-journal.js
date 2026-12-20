@@ -16,14 +16,14 @@ function stint(lane,title,laps,round=null){
  }))};
 }
 
-export function practiceJournal(s,name){
+export function practiceJournal(s,name,group=false){
  const {course}=s,lanes=new Map(s.otherLanes);
  lanes.set(s.index,s.laps);
  const entries=Array.from(lanes,([i,laps])=>{
   const n=laneNumber(i,course);
   return stint(n,'Дорожка '+n,laps);
  }).sort((a,b)=>a.lane-b.lane);
- return {course,name,model:s.car.name,mode:'Тренировка',practice:true,
+ return {course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
   selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};
 }
 
@@ -70,7 +70,8 @@ export function journalRows(book,index,fastest=false){
 
 // The CSV always covers the entire session, including previously visited
 // lanes. It is independent of page, sort order and selection in the UI.
-export function journalCSV(book){
+export function journalCSV(book){return csvRows(journalData(book))}
+function journalData(book){
  const {course,model,name,mode}=book;
  const header=['Трасса','Класс','Пилот','Режим','Заезд','Дорожка','Круг','Время круга, с','К лучшему в заезде, с'];
  const combined=!book.practice&&book.entries.length>1;
@@ -88,5 +89,18 @@ export function journalCSV(book){
    data.push(row);
   }
  }
- return csvRows(data);
+ return data;
+}
+
+// Group practice has no podium or places. A fixed driver number identifies
+// people with the same nickname even when they visit the same physical slot.
+export function groupPracticeCSV(heat,name){
+ const out=[];
+ for(const [id,s] of heat.cars.entries()){
+  const book=practiceJournal(s,name(s),true);
+  const [header,...laps]=journalData(book);
+  if(!id)out.push(['№ пилота',...header]);
+  for(const row of laps)out.push([id+1,...row]);
+ }
+ return csvRows(out);
 }
