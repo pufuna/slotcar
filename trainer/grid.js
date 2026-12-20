@@ -28,17 +28,29 @@ export function inspection(opts,profile){
 // Peers exchange catalogue indices, paint and a bounded height field.
 // Never accept forces, arbitrary settings, asset URLs or triangle meshes.
 // Catalogue order is part of wire protocol 54.
+// Append-only SC54 indices. Keep the original F1 rotor codes 0–2,
+// the frame and the positions of all later parts in old packets.
+const formulaAssemblies=[
+ ['h235',2],['h240',2],['s235',2],
+ ['h240',4],['h240',6],['h240',10],['h240',24],['s235',4],['s235',6]
+];
+function wireChoices(id,values){
+ const options=choices(id,values);
+ if(id==='f132')delete options.segments;
+ return options;
+}
 export function packCar(profile,paint){
  const {id,setup,tyres}=profile;
  return [paint,Number(tyres==='colour'),Number(setup.drive==='bldc'),
-  ...Object.entries(choices(id,setup)).map(([key,[,list]])=>list.indexOf(setup[key]))];
+  ...Object.entries(wireChoices(id,setup)).map(([key,[,list]])=>
+   id==='f132'&&key==='rotor'?formulaAssemblies.findIndex(([r,n])=>r===setup.rotor&&n===(setup.segments??2)):list.indexOf(setup[key]))];
 }
 export function readCar(opts,data){
  if(!Array.isArray(data)||typeof data[0]!=='string'||!data.slice(1).every(Number.isInteger))throw Error('car');
  const [paint,coloured,bl]=data,id=opts.model;
  const scheme=liveryFor(id,paint);
  if(scheme.id!==paint)throw Error('paint');
- let settings=choices(id,{drive:bl?'bldc':'dc'});
+ let settings=wireChoices(id,{drive:bl?'bldc':'dc'});
  const values={};
  let i=3;
  // A unit can add a calibration after its own catalogue index.
@@ -46,12 +58,14 @@ export function readCar(opts,data){
  let keys=Object.keys(settings);
  for(let at=0;at<keys.length;at++){
   const key=keys[at];
-  const valuesList=settings[key][1];
-  const value=valuesList[data[i++]];
+  const code=data[i++],formula=id==='f132'&&key==='rotor';
+  const pair=formula?formulaAssemblies[code]:null;
+  const value=formula?pair?.[0]:settings[key][1][code];
+  if(pair)values.segments=pair[1];
   if(value===undefined)throw Error('part');
   values[key]=value;
   if(['frame','arm','rotor','can','arm12','drive','module','cut','shaft','unit','measuredKv','board','ballast','coverShim'].includes(key)){
-   settings=choices(id,values);keys=Object.keys(settings);
+   settings=wireChoices(id,values);keys=Object.keys(settings);
   }
  }
  const profile=tunedProfile(id,coloured?'colour':'black',values,scheme.shape);

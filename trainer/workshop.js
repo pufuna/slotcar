@@ -295,6 +295,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     partView==='rotorSide'?'Пакет Ø '+fmt(armature.diameter,2)+' × '+fmt(armature.stack,2)+' мм. '+
      (coil?'Провод Ø '+fmt(coil.wire,3)+' мм без эмали. ':'Для примера показана базовая обмотка. ')+
      (armature.name.endsWith('EH')?'Выводы коллектора наклонены.':''):
+    partView==='rotorSplit'&&armature.name==='M255EH'?'Два цельных магнита. Для наборных выбери якорь M255F-E или M275EH.':
     partView==='rotorSplit'?(field?(field.code??'Клубная сборка')+(field.can?' · '+field.can:'')+'. На каждом из двух полюсов по '+field.count/2+' сегм.':'Два цельных магнита.')+' Для осмотра детали раздвинуты.':
     'Магниты на месте. Между железом и каждым магнитом '+fmt(s.airGap,2)+' мм. Меньше зазор — сильнее поле и ниже обороты.';
    $('armNote').textContent=note+(coil?' Обороты и сопротивление расчётные.':' Обороты расчётные.');
@@ -461,11 +462,13 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
     if(['ballast','position','bias'].includes(key))partView='ballast';
+    if(id==='f132'&&key==='segments')partView='rotorSplit';
     if(key==='arm12'&&!partView.startsWith('rotor'))partView='rotorSide';
     if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
     if(key==='module')delete draft.cut;
     if(key==='frame'&&frameDrive(id,draft.frame))draft.drive=frameDrive(id,draft.frame);
     profile=tunedProfile(id,tyres,draft,game.car.shell);
+    if(id==='f132'&&profile.setup.segments==null)delete draft.segments;
     if(key==='drive'){
      draft.frame=profile.setup.frame;populate();controls.drive.focus();
     }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&!brushlessInClubOnly(id)){

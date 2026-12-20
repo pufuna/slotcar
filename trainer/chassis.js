@@ -8,7 +8,7 @@ import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
 import {fitBrushes} from './brush-view.js';
 import {formulaParts,panEdge,frontAxle} from './formula-spec.js';
-import {euroField} from './euro-field.js';
+import {euroField,formulaField} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
@@ -289,7 +289,8 @@ function assembly(car,id,setup){
  const rotorRadius=sealed?4.5:spec.diameter*.5/scaleMM;
  const stack=sealed?half*1.05:spec.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
- const pack=g7?euroField(spec,setup?.segments??20):id.startsWith('es')?euroField(spec,setup?.segments??6):null;
+ const pack=g7?euroField(spec,setup?.segments??20):id.startsWith('es')?euroField(spec,setup?.segments??6):
+  f&&!sealed?formulaField(spec,setup?.segments):null;
  const fieldLength=sealed?half*1.72:can?(can.magnet?.length??12.7):stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);

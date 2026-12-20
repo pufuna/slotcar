@@ -45,6 +45,28 @@ export function euroField(arm,count){
  return {code,can,shares,count,height:height*25.4,length:(arm.name==='M255F-E'?.250:.300)*25.4,gain,loss};
 }
 
+// Koford 2026 pp. 2, 8–9. Only the two selected diameters explicitly
+// listed for these .250 sets. No retrofit assumed for the .465 M255EH.
+export function formulaCounts(arm){
+ switch(arm?.name){
+  case 'M275EH':return [2,4,6];
+  case 'M255F-E':return [2,4,6,10,24];
+  default:return [];
+ }
+}
+export function formulaField(arm,count){
+ // Keep the original single magnet per pole, including its calibration.
+ if(count===2||!formulaCounts(arm).includes(count))return null;
+ // Same two poles. Model a small change per doubling of the number
+ // of pieces. These relative corrections are not catalogue data.
+ const split=Math.log2(count/2);
+ const factors={gain:1+.008*split,loss:1,ironLoss:1-.027*split};
+ if(count===10||count===24)return {...euroField(arm,count),...factors};
+ const quad=count===4;
+ return {code:quad?'M277FQ250':'M277FQ250 + A250',can:null,count,
+  shares:quad?[.5,.5]:[4/9,1/9,4/9],height:(quad?.400:.450)*25.4,length:.250*25.4,...factors};
+}
+
 export function fieldLabel({kit,setup}){
  const f=kit.field;
  const mm=value=>value.toFixed(2).replace('.',',')+' мм';

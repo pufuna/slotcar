@@ -9276,3 +9276,100 @@ test('Lane brake changes travel with the SC54 command and both peers agree when 
  assert.ok(a.cars[0].v<a.cars[1].v);
  for(const k of ['v','clock','s','motorTemp'])assert.deepEqual(a.cars.map(s=>s[k]),b.cars.map(s=>s[k]));
 });
+
+test('Formula packs keep the original SC54 codes, record keys and stock calibration',()=>{
+ const opts={model:'f132',format:'ru',limit:'dc'};
+ const combinations=[['h235',2],['h240',2],['s235',2],['h240',4],['h240',6],
+  ['h240',10],['h240',24],['s235',4],['s235',6]];
+ const records=new Set();
+ for(const [i,[rotor,segments]] of combinations.entries()){
+  const p=tunedProfile('f132',null,{rotor,segments});
+  const legacy=['mint',0,0,0,0,i,...Array(23).fill(0)];
+  assert.deepEqual(packCar(p,'mint'),legacy);
+  assert.deepEqual(readCar(opts,legacy).profile.setup,p.setup);
+  records.add(p.setupKey);
+  if(i<=2){
+   assert.equal(p.setupKey,i?'-t1-rotor-'+rotor:'');
+   assert.equal(p.kit.field,null);
+   assert.ok(Math.abs(p.power-[43.2,43.307361107913,43.170218263971][i])<1e-10);
+   assert.ok(Math.abs(p.emf-[2.27,2.336825928537,2.249366283176][i])<1e-10);
+  }else{
+   assert.equal(p.kit.field.count,segments);
+   assert.equal(p.kit.field.shares.length,segments/2);
+   assert.ok(Math.abs(p.kit.field.shares.reduce((a,b)=>a+b)-1)<1e-10);
+   assert.equal(p.kit.field.length,6.35);
+   assert.deepEqual(opponent(p,4,'motor',true).kit.field,p.kit.field);
+  }
+  for(const timing of catalogue('f132',{rotor}).timing[1]){
+   const c=tunedProfile('f132',null,{rotor,segments,timing,airGap:.15,ballast:2,shaft:2});
+   assert.deepEqual(readCar(opts,packCar(c,'mint')).profile.setup,c.setup);
+  }
+ }
+ assert.equal(records.size,9);
+ const bad=packCar(tunedProfile('f132'),'mint');
+ for(const n of [-1,9,24]){
+  bad[5]=n;
+  assert.throws(()=>readCar(opts,bad),/part/);
+ }
+ assert.deepEqual(catalogue('f132',{rotor:'h240'}).segments[1],[2,4,6,10,24]);
+ assert.deepEqual(catalogue('f132',{rotor:'s235'}).segments[1],[2,4,6]);
+ for(const values of [{rotor:'h235'},{rotor:'s235'},{frame:'mack'},{frame:'dubick',drive:'bldc'}]){
+  const p=tunedProfile('f132',null,{...values,segments:24});
+  assert.equal(p.kit.field,null);assert.equal(p.kit.segments,2);
+  if(values.rotor!=='s235')assert.equal(catalogue('f132',values).segments,undefined);
+ }
+ const grid=Array.from({length:7},(_,i)=>opponent(tunedProfile('f132'),i,'field',true));
+ assert.deepEqual(grid.filter(c=>c.kit.field).map(c=>c.kit.armature.name),['M255F-E','M275EH']);
+});
+
+test('Formula magnets clear both armatures at the smallest and largest gaps in the car and on the stand',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const rotor of ['h240','s235'])for(const segments of catalogue('f132',{rotor}).segments[1].slice(1)){
+   for(const airGap of [.1,.3]){
+    const p=tunedProfile('f132',null,{rotor,segments,airGap});
+    const car=buildModel('f132','mint',false,null,false,p.setup);
+    const mm=1000*car.scale.y;
+    const poles=car.getObjectByName('motor-assembly').children.filter(o=>o.name==='field-segments');
+    assert.equal(poles.length,2);
+    for(const piece of poles){
+     assert.equal(piece.userData.count,segments/2);
+     assert.equal(piece.userData.code,p.kit.field.code);
+     const at=piece.geometry.attributes.position;
+     let r=Infinity,z=0;
+     for(let i=0;i<at.count;i++){
+      r=Math.min(r,mm*Math.hypot(at.getX(i),at.getY(i)));
+      z=Math.max(z,mm*Math.abs(at.getZ(i)));
+     }
+     assert.ok(Math.abs(r-p.kit.armature.diameter/2-airGap)<.01);
+     assert.ok(Math.abs(2*z-6.35)<.001);
+    }
+    for(const mode of ['rotorField','rotorSplit']){
+     const d=motorDisplay(car,p,false,mode);
+     const sides=d.group.children.filter(o=>o.name==='field-segments');
+     assert.equal(sides.length,2);
+     assert.ok(sides.every((v,i)=>v.geometry===poles[i].geometry));
+     assert.ok(sides.every(v=>mode==='rotorField'?v.position.x===0:v.position.x*v.userData.side>0));
+     d.dispose();
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Formula field affects torque, back EMF and speed losses while stationary copper heating and commutation stay unchanged',()=>{
+ const course=circuit('ufa');
+ for(const rotor of ['h240','s235']){
+  const [a,b]=[2,rotor==='h240'?24:6].map(segments=>tunedProfile('f132',null,{rotor,segments}));
+  const [s,t]=[a,b].map(p=>new Session(3,p,course));
+  s.thermal(.8);t.thermal(.8);
+  assert.equal(s.motorTemp,t.motorTemp);
+  s.wheelSpeed=t.wheelSpeed=7;
+  const audio=rivalSound(t,s);
+  assert.equal(audio.electrical,3*audio.base);
+  const lo=bench(a,course,true),hi=bench(b,course,true);
+  assert.ok(b.power>a.power&&b.kit.noLoad<a.kit.noLoad);
+  assert.ok(hi.temperature<lo.temperature&&hi.braking<lo.braking&&hi.peak<lo.peak);
+ }
+});

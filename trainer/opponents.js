@@ -130,8 +130,15 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
    spec.shunts=index%3?'braid':'stock';
   }
   if(id!=='junior24'&&!productionFrameClass(id)&&!usesFalcon(id,frame)){
-   if(id==='f132'&&index%3===2)spec.rotor='s235';
-   const {shaft,motor}=choices(id,spec);
+   // Every third entrant has an open Formula motor. Vary the rotor
+   // within that frame rather than selecting it by the frame index.
+   const build=Math.floor(index/frames.length);
+   if(id==='f132')spec.rotor=['h235','h240','s235'][build%3];
+   const {shaft,motor,segments}=choices(id,spec);
+   if(id==='f132'){
+    if(segments)spec.segments=segments[1][1+(build-1)%(segments[1].length-1)];
+    else delete spec.segments;
+   }
    // Normal 1/32 and Formula entries use different winds even on the
    // shared M255F-E. Keep the 45-turn F1 wind out of a Euro sprint.
    const winds=id==='f132'?['stock','t45g29','t47g29','t46g30']:

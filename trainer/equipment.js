@@ -6,7 +6,7 @@ import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
 import {braceSizes,standBrace,nineGauges,nineWinding,windingName,nineKv} from './production-kit.js';
 import {barChoices,cheetahBar,jPair,thickPanMass} from './torsion.js';
-import {euroField} from './euro-field.js';
+import {euroField,formulaCounts,formulaField} from './euro-field.js';
 import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
 
 // The model names describe references for our own geometry. The mass
@@ -189,6 +189,9 @@ export function hardwareChoices(id,values={}){
   if(id==='g7'||id.startsWith('es')){
    const counts=id==='g7'?[20,24]:[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
+  }else if(id==='f132'){
+   const counts=formulaCounts(arm);
+   if(counts.length)out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(formulaField(arm,n)?.code??'Цельная пара'))];
   }
   if(id==='junior24')out.can=select('Мотор группы 16',sixteen);
   if(id==='prod24'){
@@ -229,7 +232,8 @@ export function equipment(id,s,base){
  // tighter radial gap also reduces the current for a given load.
  const fixed=usesFalcon(id,s.frame);
  const armature=brushless||fixed?null:rotorSpec(id,s.rotor);
- const field=armature&&s.segments?euroField(armature,segments):null;
+ const field=!armature||!s.segments?null:
+  id==='f132'?formulaField(armature,segments):euroField(armature,segments);
  const coil=armatureWinding(id,armature,s);
  const reference=armature&&rotorSpec(id);
  const diameter=armature?armature.diameter/reference.diameter:1;
