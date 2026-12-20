@@ -21,7 +21,8 @@ export function refitPlan(current,profile){
   fresh.surfaceAge=treat?0:t.surfaceAge;
   fresh.advance(0);
  }
- const motor=changed('drive','unit','can');
+ const motor=changed('drive','unit','can')||
+  !!current.car.kit?.armature?.zhb!==!!profile.kit?.armature?.zhb;
  const rotor=!motor&&changed('rotor','arm12','arm','motor','shaft');
  const bearings=!motor&&changed('driveSeat','coverSeat','shaft');
  const carbon=!motor&&changed('carbon');

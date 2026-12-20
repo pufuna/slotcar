@@ -1,3 +1,4 @@
+import {coilLabel} from './winding.js';
 import {brushlessInClubOnly} from './frame-family.js';
 import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
@@ -92,5 +93,5 @@ export function sameGrid(a,b){
  return ['course','layout','model','tyres','format','limit','laps','lanes','cars'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
 export function details({kit,setup:s,tyres,wheels,wind}){
- return [kit.frame,kit.name,arm12Label(kit.can),escLabel(kit),kit.hawk?.bell,brushLabel(kit),axialLabel(kit),barLabel(kit),braceLabel(kit),ballastLabel(kit),armatureLabel(kit.armature),kit.coil&&kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','),kit.field&&(kit.field.code??kit.field.count+' сегм.'),kit.armature&&s.timing+'°',gearLabel(s),wind?.interceptor?'Интерцепторы '+wind.rear.toFixed(1).replace('.',',')+' мм · спойлер '+String(wind.spoiler).replace('.',',')+' мм':wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
+ return [kit.frame,kit.name,arm12Label(kit.can),escLabel(kit),kit.hawk?.bell,brushLabel(kit),axialLabel(kit),barLabel(kit),braceLabel(kit),ballastLabel(kit),armatureLabel(kit.armature),kit.coil&&coilLabel(kit.coil),kit.field&&(kit.field.code??kit.field.count+' сегм.'),kit.armature&&s.timing+'°',gearLabel(s),wind?.interceptor?'Интерцепторы '+wind.rear.toFixed(1).replace('.',',')+' мм · спойлер '+String(wind.spoiler).replace('.',',')+' мм':wind&&s.wing!=='normal'?'Крыло '+wind.rear.toFixed(1).replace('.',',')+' мм':'',wheels&&wheels.rim.name+' Ø '+(2*wheels.radius).toFixed(2).replace('.',','),tyres==='colour'?'цветная':tyres?'чёрная':''].filter(Boolean).join(' · ');
 }

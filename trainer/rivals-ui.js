@@ -1,3 +1,4 @@
+import {coilLabel} from './winding.js';
 import {partsMode,partsPicker} from './parts-controls.js';
 import {partsRival} from './rival-parts.js';
 import {armatureLabel} from './equipment.js';
@@ -35,7 +36,7 @@ function referenceMotor({kit,setup:s}){
  const parts=[armatureLabel(kit.armature)??kit.name];
  if(s.segments)parts.push('сегменты '+s.segments);
  if(s.timing!=null)parts.push((s.arm12==='ps'?'≈ ':'')+s.timing+'°');
- if(kit.coil)parts.push(kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','));
+ if(kit.coil)parts.push(coilLabel(kit.coil));
  if(s.airGap)parts.push('зазор '+s.airGap.toFixed(2).replace('.',',')+' мм');
  return parts.join(' · ');
 }

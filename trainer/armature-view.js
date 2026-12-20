@@ -107,6 +107,16 @@ export function fieldStand(group,shaft,mm,split){
   const copy=part.clone();
   if(split)copy.position.x+=copy.userData.side*(strap?7.6:4.1)/mm;
   group.add(copy);
+  // The actual 0.022 mm seams become subpixel in the exploded view.
+  // Show their position with dark witness lines on the end faces only.
+  // Keep the installed magnet geometry unchanged for gap measurements.
+  if(split&&part.userData.seams?.length){
+   const lines=part.userData.seams.map(([x,y,z,length])=>
+    new T.BoxGeometry((length-.1)/mm,.09/mm,.018/mm).translate(x/mm,y/mm,(z-.012)/mm));
+   const g=mergeGeometries(lines);
+   const detail=new T.Mesh(g,dark);
+   detail.name='pole-seams';copy.add(detail);parts.push(g);
+  }
   // Steel pedestals run from the plate to the back face of each
   // removed part. Locate the support on the centreline of the cheek.
   const box=new T.Box3().setFromObject(copy,true);

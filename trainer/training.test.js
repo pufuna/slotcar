@@ -8667,7 +8667,7 @@ test('Open armature stand reads the copper slots at both timing limits on every 
     n++;
    }
   }
-  assert.equal(n,30);
+  assert.equal(n,36);
  }finally{delete globalThis.document}
 });
 
@@ -10127,7 +10127,8 @@ test('ES field housings match the selected can, including the .620 M652 and the 
    ['es24','s300',4,'M496',.639,.450,.400],
    ['es32','h240',2,'M652',.620,.430,.430],
    ['es32','h240',24,'M729',.602,.430,.430],
-   ['es32','h300',24,'M728',.602,.450,.450]
+   ['es32','h300',24,'M728',.602,.450,.450],
+   ['es32','z25',12,'ZHB',.601,.450,.450]
   ]){
    const profile=tunedProfile(id,null,{rotor,segments:parts});
    const car=buildModel(id,undefined,false,null,false,profile.setup);
@@ -10268,7 +10269,7 @@ test('Assembled open motors retain both races, the brushes, collector and pinion
  }finally{delete globalThis.document}
 });
 
-test('The same winding heats equally at equal current across all 52 ES, G-7 and Formula configurations',()=>{
+test('The same winding heats equally at equal current across all 55 ES, G-7 and Formula configurations',()=>{
  let measured=0;
  for(const id of ['es24','es32','g7','f132']){
   for(const rotor of catalogue(id).rotor[1]){
@@ -10297,7 +10298,7 @@ test('The same winding heats equally at equal current across all 52 ES, G-7 and 
    }
   }
  }
- assert.equal(measured,52);
+ assert.equal(measured,55);
 });
 
 import {hallWindows,wallPlane} from './hall-plan.js';
@@ -11380,4 +11381,112 @@ test('Start signals wait for network green, skip missed or muted ticks and never
  skipped.countdown=0;play(skipped,true,1,8);
  play({countdown:2},false,1,9);
  assert.deepEqual(notes,[[0,660,120],[2,660,120],[3,1320,360],[5,660,120],[8,1320,360]]);
+});
+
+test('ZHB 12M keeps the ES-32 kit paired with its actual wind, fixed shaft and catalogue timing',()=>{
+ const keys=new Set(),base=tunedProfile('es32');
+ assert.deepEqual(catalogue('es32').rotor[1],['h240','h300','z25','z19','z26']);
+ for(const [rotor,turns,gauge,angle] of [['z25',25,25,25],['z19',19,24,28],['z26',26,26,25]]){
+  const options=catalogue('es32',{rotor});
+  const p=tunedProfile('es32',null,{rotor,shaft:2,segments:24,motor:'rpm'});
+  const {armature,field,brushes,coil}=p.kit;
+  assert.equal(armature.diameter,.485*25.4);
+  assert.equal(field.length,.300*25.4);
+  assert.equal(field.height,.450*25.4);
+  assert.equal(field.code,'ZHB 12M');
+  assert.equal(field.shares.length,6);
+  assert.equal(p.setup.segments,12);
+  assert.equal(p.setup.shaft,1.5);
+  assert.equal(p.setup.timing,angle);
+  assert.equal(p.setup.motor,'stock');
+  assert.equal(coil.turns,turns);
+  assert.equal(coil.gauge,gauge);
+  assert.equal(!!coil.estimatedGauge,rotor!=='z26');
+  assert.equal(coil.turnRatio,turns/22);
+  assert.equal(brushes.grade,'Big Foot (+) / ProSlot (−)');
+  assert.ok(brushes.wire&&brushes.groove);
+  assert.deepEqual(p.kit.issues,[]);
+  assert.equal(p.grip,base.grip);
+  assert.equal(options.timing[1].length,rotor==='z26'?1:14);
+  for(const timing of options.timing[1])for(const airGap of options.airGap[1]){
+   const car=tunedProfile('es32',null,{rotor,timing,airGap});
+   const packet=packCar(car,'mint');
+   const opts={model:'es32',format:'ru',limit:'dc'};
+   assert.deepEqual(readCar(opts,packet).profile,car);
+   assert.ok(!keys.has(car.setupKey));keys.add(car.setupKey);
+   assert.ok(roomDetails(car).includes(armature.name));
+   const fieldIndex=Object.keys(catalogue('es32',car.setup)).indexOf('segments');
+   packet[3+fieldIndex]=1;
+   assert.throws(()=>readCar(opts,packet));
+  }
+  assert.equal(tunedProfile('es32',null,{rotor,drive:'bldc'}).kit.field,null);
+ }
+ assert.equal(keys.size,145);
+});
+
+test('ZHB winding changes speed, braking and heating while the base ES-32 motor stays separate',()=>{
+ const course=circuit('orsk');
+ const result=['z19','z25','z26'].map(rotor=>{
+  const p=tunedProfile('es32',null,{rotor});
+  const cold=bench(p,course),hot=bench(p,course,true);
+  assert.ok(hot.temperature>cold.temperature&&hot.sprint>cold.sprint);
+  return cold;
+ });
+ assert.ok(result[0].peak>result[1].peak&&result[1].peak>result[2].peak);
+ assert.ok(result[0].braking>result[1].braking);
+ const a=tunedProfile('es32',null,{rotor:'z25',timing:15});
+ const b=tunedProfile('es32',null,{rotor:'z25',timing:28});
+ assert.ok(a.power>b.power&&a.kit.noLoad<b.kit.noLoad);
+});
+
+test('ZHB side inspection splits the VALIKO pole shoes only, with six field pieces and two brush grades',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const rotor of ['z25','z19','z26']){
+   const p=tunedProfile('es32',null,{rotor});
+   const car=buildModel('es32','mint',false,'black',false,p.setup);
+   car.scale.multiplyScalar(1000);
+   const main=car.getObjectByName('motor-assembly'),mm=car.scale.y;
+   const brushes=main.children.filter(m=>m.name==='brush-carbon');
+   assert.deepEqual(brushes.map(m=>m.userData.grade).sort(),['Big Foot (+)','ProSlot (−)']);
+   const straps=main.children.filter(m=>m.name==='field-strap');
+   assert.ok(straps.length===2&&straps.every(m=>Math.abs(2*m.userData.inside-.577*25.4)<1e-8));
+   const v=main.getObjectByName('poles').geometry.attributes.position;
+   let end=Infinity;
+   for(let i=0;i<v.count;i++)if(Math.hypot(v.getX(i),v.getY(i))*mm>6)
+    end=Math.min(end,Math.abs(v.getZ(i))*mm);
+   assert.ok(Math.abs(end-(rotor==='z26'?3.81:.36))<.04);
+   for(const view of ['rotorSide','rotorField','rotorSplit']){
+    const d=motorDisplay(car,p,false,view);
+    assert.equal(d.group.getObjectByName('winding').userData.turns,p.kit.coil.turns);
+    const stacks=d.group.children.filter(m=>m.name==='field-segments');
+    assert.equal(stacks.length,view==='rotorSide'?0:2);
+    for(const piece of stacks){
+     assert.equal(piece.userData.count,6);
+     assert.equal(piece.userData.seams.length,5);
+     assert.equal(!!piece.getObjectByName('pole-seams'),view==='rotorSplit');
+    }
+    d.dispose();
+   }
+   assert.equal(main.getObjectByName('pole-seams'),undefined);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('ZHB motor fitting preserves the axle and lap, then an armature swap keeps the housing and brushes',()=>{
+ const car=rotor=>tunedProfile('es32',null,{rotor});
+ const s=new Session(3,car('h240'),circuit('orsk'));
+ s.motorTemp=64;s.damage.axle=.2;s.mechanics.gear=.41;s.mechanics.bearing=.32;
+ s.s=7;s.started=true;s.clock=2;
+ const fitted=refitPractice(s,car('z25'));
+ assert.equal(fitted.mechanics.bearing,0);
+ assert.equal(fitted.mechanics.gear,.41);
+ assert.equal(fitted.damage.axle,.2);
+ assert.equal(fitted.s,7);assert.equal(fitted.clock,2);
+ fitted.mechanics.carbon=.21;fitted.mechanics.collector=.33;fitted.mechanics.bearing=.25;
+ const swap=refitPractice(fitted,car('z19'));
+ assert.equal(swap.mechanics.carbon,.21);
+ assert.equal(swap.mechanics.collector,0);
+ assert.equal(swap.mechanics.bearing,.25);
 });

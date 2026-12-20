@@ -3,6 +3,7 @@
 // does not specify the final height of every individual ground piece.
 const is456=arm=>Math.abs(arm.diameter-.456*25.4)<1e-6;
 function blank(arm,count){
+ if(arm.zhb)return ['ZHB 12M','ZHB',.450];
  const small=arm.name==='M275M-E',short=arm.name==='M255F-E';
  if(small){
   if(is456(arm))return [count===4?'M277EQ-300':'M277ES-300','M728',.430];
@@ -49,6 +50,8 @@ export function euroField(arm,count){
    gain:light?1.016*(.465/.480)**.5:n===24?1.008:1,
    loss:light?.954:n===24?.977:1};
  }
+ // 12M is a single 12-piece assembly, with six pieces per pole.
+ if(arm.zhb)count=12;
  const [code,can,height,weights=Array(count/2).fill(1)]=blank(arm,count);
  const sum=weights.reduce((a,b)=>a+b,0);
  const shares=weights.map(w=>w/sum);
@@ -100,9 +103,9 @@ export function euroHousing(pack){
   return {inside,wall,height:pack.height,outside:inside+wall,known:true};
  }
  const known=type==='M728'||type==='M729';
- const bore=type==='M521'?.630:type==='M496'?.615:.578;
+ const bore=type==='ZHB'?.577:type==='M521'?.630:type==='M496'?.615:.578;
  const height=type==='M728'||type==='M496'?.450*25.4:pack.height;
  // Slot Racing Shop lists the M652 outside diameter as .620".
  const inside=bore*25.4/2,wall=type==='M652'?.620*25.4/2-inside:.012*25.4;
- return {inside,wall,height,outside:inside+wall,known};
+ return {inside,wall,height,outside:inside+wall,known,...(type==='ZHB'?{knownBore:true}:{})};
 }

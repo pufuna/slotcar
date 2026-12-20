@@ -1,3 +1,5 @@
+import {zhbArm,zhbNote} from './zhb.js';
+import {coilLabel} from './winding.js';
 import {euroHousing} from './euro-field.js';
 import {euroMounts,pinViews} from './euro-mounts.js';
 import {frontViews,frontAxle} from './formula-spec.js';
@@ -366,20 +368,20 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('armBore').textContent='Ø '+fmt(armature.diameter+2*s.airGap,2)+' мм';
    $('armOhms').textContent=coil?'≈ '+fmt(coil.ohms20*1000,1)+' мОм':'Нет данных';
    const note=partView==='rotorHousing'?
-     (field?.can==='M735'?'M735 · крышка по M287-TA. ':'')+
+     (armature.zhb?zhbNote(armature.zhb)+' ':field?.can==='M735'?'M735 · крышка по M287-TA. ':'')+
      (kit.axial.cover.key===kit.axial.drive.key?'Обе опоры — '+kit.axial.cover.name+'.':
       'У крышки — '+kit.axial.cover.name+', у трибки — '+kit.axial.drive.name+'.'):
     partView==='rotorEnd'?'Одно деление равно 1°. Больше опережение — выше обороты и слабее тяга на старте.':
     partView==='rotorSide'?'Пакет Ø '+fmt(armature.diameter,2)+' × '+fmt(armature.stack,2)+' мм. '+
-     (coil?'Провод Ø '+fmt(coil.wire,3)+' мм без эмали. ':'Для примера показана базовая обмотка. ')+
-     (armature.name.endsWith('EH')?'Выводы коллектора наклонены.':''):
+     (coil?'Провод Ø '+(coil.estimatedGauge?'≈ ':'')+fmt(coil.wire,3)+' мм без эмали. ':'Для примера показана базовая обмотка. ')+
+     (armature.zhb?zhbNote(armature.zhb):armature.name.endsWith('EH')?'Выводы коллектора наклонены.':''):
     partView==='rotorSplit'&&id==='f132'&&!field&&armature.name!=='M255F-E'?'Два цельных магнита. Для наборных выбери M255F-E или M275EH Ø 11,66 мм.':
     partView==='rotorSplit'?(field?(field.code??'Клубная сборка')+(field.can?' · '+field.can:'')+'. На каждом из двух полюсов по '+field.count/2+' сегм.':'Два цельных магнита.')+' Для осмотра детали раздвинуты.':
     'Магниты на месте. Между железом и каждым магнитом '+fmt(s.airGap,2)+' мм. Меньше зазор — сильнее поле и ниже обороты.';
    if(field&&(id.startsWith('es')||id==='g7')&&partView==='rotorSplit'){
     const housing=euroHousing(field);
     const diameter=field.can==='M652'?'наружный Ø '+fmt(2*housing.outside,2):
-     'внутренний Ø '+(housing.known||field.can==='M521'?'':'≈ ')+fmt(2*housing.inside,2);
+     'внутренний Ø '+(housing.known||housing.knownBore||field.can==='M521'?'':'≈ ')+fmt(2*housing.inside,2);
     $('armNote').textContent=(field.code??'Клубная сборка')+' · '+field.count/2+' сегм. на полюс. '+
      'Высота '+fmt(field.height,2)+' мм, длина '+fmt(field.length,2)+' мм. '+
      (field.can==='M471I'?'По M471I':field.can??'Корпус')+' · '+diameter+' мм, стенка '+(housing.known?'':'≈ ')+fmt(housing.wall,2)+' мм.';
@@ -459,7 +461,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     (kit.hawk.shunts?'Шунты снижают потери в изношенном щёточном узле.':'Шунты дублируют путь тока к щёткам.')+
     (s.motor==='stock'?'':' Для соревнований верните штатную обмотку.'):
    kit.armature?'Якорь Ø '+fmt(kit.armature.diameter,2)+' мм, пакет '+fmt(kit.armature.stack,2)+
-    ' мм. '+(kit.coil?'Провод Ø '+fmt(kit.coil.wire,3)+' мм без эмали. ':'')+
+    ' мм. '+(kit.armature.zhb?zhbNote(kit.armature.zhb)+' ':'')+(kit.coil?'Провод Ø '+(kit.coil.estimatedGauge?'≈ ':'')+fmt(kit.coil.wire,3)+' мм без эмали. ':'')+
     (kit.field?'По '+kit.field.count/2+' на полюс'+(kit.field.can?', корпус '+kit.field.can:'')+'. ':'')+
     'Без нагрузки ≈ '+rpm.toLocaleString('ru')+' об/мин.':
    arm?'Ø '+fmt(kit.can.diameter,2)+' мм · пакет '+fmt(kit.can.stack,2)+' мм · ≈ 50 витков AWG 29. '+
@@ -580,6 +582,17 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
     if(['ballast','position','bias'].includes(key))partView='ballast';
     if((id==='f132'||id==='g7')&&key==='segments')partView='rotorSplit';
+    if(key==='rotor'&&id==='es32'){
+     const zhb=zhbArm(id,draft.rotor);
+     if(zhb){
+      draft.timing=zhb.lead;
+      if(!profile.kit.armature?.zhb){
+       // A complete assembly brings its own contacts and bearings.
+       for(const k of [...contactKeys,...axialKeys,'airGap'])delete draft[k];
+      }
+      if(!partView.startsWith('rotor'))partView='rotorSide';
+     }
+    }
     if(id==='g7'&&key==='rotor'&&draft.rotor==='g485'&&partView==='ride')partView='rotorHousing';
     if(key==='arm12'&&!partView.startsWith('rotor'))partView='rotorSide';
     if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
@@ -599,6 +612,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     }
    };
    if(key==='position')select.disabled=!profile.setup.ballast;
+   if(profile.kit.armature?.zhb&&['motor','shaft'].includes(key))select.disabled=true;
    if((key==='endbell'||key==='bias'||key==='segments'||key==='timing'||key==='program')&&list.length===1)select.disabled=true;
    const required=locked?.(key);
    if(required){
@@ -662,7 +676,7 @@ function compare(stock,profile,course,warm,pinned,trial){
  const wear=contact?+$('benchWear').value:0;
  const caption=({kit,setup:s})=>[
   armatureLabel(kit.armature)??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit,contact),axialLabel(kit,!!(stock.kit.axial?.modified||profile.kit.axial?.modified)),barLabel(kit),braceLabel(kit),ballastLabel(kit),
-  kit.coil?kit.coil.turns+' вит. · AWG '+String(kit.coil.gauge).replace('.',','):
+  kit.coil?coilLabel(kit.coil,' · '):
     s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.shaft?'вал '+String(s.shaft).replace('.',',')+' мм':'',
   s.segments?s.segments+' сегм.':'',s.airGap?'зазор '+fmt(s.airGap,2)+' мм':'',s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',

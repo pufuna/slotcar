@@ -1,3 +1,4 @@
+import {zhbArms,zhbArm,zhbAngles} from './zhb.js';
 import {omoDelta} from './wing-plate.js';
 import {laminates,group16,sixteen,plateDelta} from './fr4.js';
 import {hawkClass,productionFrameClass,brushlessInClubOnly,aeolosConversion} from './frame-family.js';
@@ -107,7 +108,8 @@ const blanks={
  // lengths are winding choices, not Koford part numbers.
  g7:[['g350','M199SAW · 350',.490,.350],['g330','M199SAW · 330',.490,.330],['g485','M199SAW · Ø .485',.485,.350]],
  es24:[['k300','M619M-E',.480,.300],['s300','M275M-E',.459,.300],['s456','M275M-E',.456,.300]],
- es32:[['h240','M255F-E',.480,.240],['h300','M255M-E',.480,.300]],
+ es32:[['h240','M255F-E',.480,.240],['h300','M255M-E',.480,.300],
+  ...zhbArms.map(a=>[a.key,a.name,.485,.300])],
  f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240],['s235','M275EH',.459,.235],
   ['h470','M255EH',.470,.235],['s455','M275EH',.455,.235],['s456','M275EH',.456,.235],['s465','M275EH',.465,.235]]
 };
@@ -120,7 +122,8 @@ export function rotorSpec(id,key){
  const list=blanks[id];
  if(!list)return;
  const [,name,diameter,length]=list.find(r=>r[0]===key)??list[0];
- return {name,diameter:25.4*diameter,stack:25.4*length};
+ const zhb=zhbArm(id,key);
+ return {name,diameter:25.4*diameter,stack:25.4*length,...(zhb?{zhb}:{})};
 }
 // Russian 4.4.6.1. Use the minimum permitted stack as a nominal size.
 // PS-3006 is sold as a balanced replacement. Its unlisted dimensions and
@@ -186,18 +189,18 @@ export function hardwareChoices(id,values={}){
   if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>{
    const [diameter,length]=[d,l].map(n=>(n*25.4).toFixed(2).replace('.',','));
    const caption=key==='g485'?'M735 · 28 · '+diameter+'×'+length:name+' · '+diameter+' × '+length;
-   return [key,caption+' мм'];
+   return [key,zhbArm(id,key)?'ZHB 12M · '+name:caption+' мм'];
   }));
   const arm=rotorSpec(id,values?.rotor);
   if(arm){
-   out.motor=windingOptions(id,arm.name);
-   const shafts=arm.name==='M255F-E'||id==='g7'&&values.rotor==='g485'?[1.5,2]:[1.5,1.25,2];
+   out.motor=arm.zhb?['Обмотка якоря',['stock'],[arm.zhb.turns+' вит. · '+(arm.zhb.slotted?'≈ ':'')+'AWG '+arm.zhb.gauge]]:windingOptions(id,arm.name);
+   const shafts=arm.zhb?[1.5]:arm.name==='M255F-E'||id==='g7'&&values.rotor==='g485'?[1.5,2]:[1.5,1.25,2];
    out.shaft=['Вал якоря',shafts,shafts.map(n=>String(n).replace('.',',')+' мм')];
   }
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
   if(id==='g7'||id.startsWith('es')){
-   const counts=id==='g7'?(values.rotor==='g485'?[28]:[20,24]):
+   const counts=arm.zhb?[12]:id==='g7'?(values.rotor==='g485'?[28]:[20,24]):
     values.rotor==='s456'?[2,4]:[6,4,8,10,24,12,16,2];
    out.segments=['Сегменты магнитов',counts,counts.map(n=>n===28?'28 · M735':n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
   }else if(id==='f132'){
@@ -212,7 +215,7 @@ export function hardwareChoices(id,values={}){
   const leads=out.arm12?select12(values?.arm12)[2]:id==='es24'&&arm.name==='M275M-E'?[...angles.es24,28]:
    id==='f132'&&arm.name==='M255F-E'?[...angles.f132,20,22]:angles[id];
   if(leads&&(id!=='prod24'||values?.can!=='ps16')){
-   const steps=id.startsWith('es')||arm?.name==='M255F-E'?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
+   const steps=arm?.zhb?zhbAngles(arm.zhb):id.startsWith('es')||arm?.name==='M255F-E'?[...leads,21,23,25,...(leads.includes(28)?[27]:[])]:leads;
    out.timing=['Опережение коллектора',steps,steps.map(v=>(out.arm12&&values?.arm12==='ps'?'≈ ':'')+v+'°')];
   }
   if(hawkClass(id)){
@@ -271,7 +274,7 @@ export function equipment(id,s,base){
   // Approximate inertia of a slotted steel stack about the shaft.
   // Normalise to the class reference before applying it at the axle.
   armature,field,inertiaRatio:can?.inertiaRatio??stack*diameter**4*(1+.14*((coil?.massRatio??1)-1)),flux,brakeScale:board?.brake??(brushless?s.escBrake/100:1),
-  name:fixed?falcon.name:brushless?name:hawk?'JK Hawk · '+hawk.rotor:can?.name??brushedName[id],torque,rpm,
+  name:fixed?falcon.name:brushless?name:armature?.zhb?'ZHB 12M':hawk?'JK Hawk · '+hawk.rotor:can?.name??brushedName[id],torque,rpm,
   ramp:board?.ramp??(brushless?({normal:.018,soft:.052,fast:.006})[s.esc]:0),
   noLoad:brushless?kv*12:referenceRpm*rpm*(s.motor==='torque'?.94:s.motor==='rpm'?1.09:1)};
 }

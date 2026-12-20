@@ -231,7 +231,8 @@ function assembly(car,id,setup){
  shaft.rotation.y=tilt;
  const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||falcon,x12=can?.group===12;
  const hawk=hawkClass(id)&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
- const enamel=metal(can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
+ const rotorBlank=can??(setup?.drive!=='bldc'&&rotorSpec(id,setup?.rotor));
+ const enamel=metal(rotorBlank?.zhb?.slotted?0x934519:can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
  const resin=metal(hawk?(hawk.ps?0x0d5363:0xe9c887):falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';
  const width=sealed?7.45:can?can.diameter/2+.18+(can.magnet?.thickness??3.81)+.58:g7?8.24:open?7.875:compact?7.645/scaleMM:7.55;
@@ -259,12 +260,11 @@ function assembly(car,id,setup){
  }else{
  // The radial clearance is specified in physical mm. The ES-32
  // shell and its motor seat have different local coordinate scales.
- const spec=can??rotorSpec(id,setup?.rotor);
- const rotorRadius=sealed?4.5:spec.diameter*.5/scaleMM;
- const stack=sealed?half*1.05:spec.stack/scaleMM;
+ const rotorRadius=sealed?4.5:rotorBlank.diameter*.5/scaleMM;
+ const stack=sealed?half*1.05:rotorBlank.stack/scaleMM;
  const fieldRadius=sealed?4.85:can?rotorRadius+.18:rotorRadius+(setup?.airGap??.2)/scaleMM;
- const pack=g7?euroField(spec,setup?.segments??20):id.startsWith('es')?euroField(spec,setup?.segments??6):
-  f&&!sealed?formulaField(spec,setup?.segments):null;
+ const pack=g7?euroField(rotorBlank,setup?.segments??20):id.startsWith('es')?euroField(rotorBlank,setup?.segments??6):
+  f&&!sealed?formulaField(rotorBlank,setup?.segments):null;
  const fieldLength=sealed?half*1.72:can?(can.magnet?.length??12.7):stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
@@ -398,8 +398,12 @@ function assembly(car,id,setup){
  const coils=[],laminations=[rod(2.18,stack)];
  const shaftScale=rotorRadius/4.5;
  const poleHalf=x12?.68:.47;
- const varnish=x12?metal(can.arm==='ps'?0x235e68:can.arm==='hand'?0x66162c:0x9b2031,.35,.22):null;
+ // The slotted S-arm in the shop photo has a red surface finish.
+ // Relief width and balance marks are estimated from that side view.
+ const slot=rotorBlank?.zhb?.slotted?0.72/scaleMM:0;
+ const varnish=slot?metal(0x9c1124,.43,.24):x12?metal(can.arm==='ps'?0x235e68:can.arm==='hand'?0x66162c:0x9b2031,.35,.22):null;
  if(x12)armature.userData.rotor=can.label;
+ if(rotorBlank?.zhb)armature.userData.rotor=rotorBlank.name;
  for(let i=0;i<3;i++){
   const t=(i+.5)*tau/3;
   for(let j=0;j<6;j++){
@@ -418,9 +422,12 @@ function assembly(car,id,setup){
    const a=sign*poleHalf*(n/8-1),r=sign>0?rotorRadius-.015:3.26*shaftScale;
    shoe.push([r*Math.sin(a),r*Math.cos(a)]);
   }
-  const cap=stamping(shoe,[],stack-.03,.015).rotateX(-Math.PI/2).translate(0,0,stack*.5-.015).rotateZ(t);
-  cap.setIndex(Array.from({length:cap.attributes.position.count},(_,i)=>i));
-  laminations.push(cap);
+  const depth=slot?(stack-slot)/2:stack;
+  for(const end of slot?[-slot/2,stack/2]:[stack/2]){
+   const cap=stamping(shoe,[],depth-.03,.015).rotateX(-Math.PI/2).translate(0,0,end-.015).rotateZ(t);
+   cap.setIndex(Array.from({length:cap.attributes.position.count},(_,i)=>i));
+   laminations.push(cap);
+  }
   laminations.push(new T.BoxGeometry(1.82*shaftScale,2.1*shaftScale,stack).translate(0,2.86*shaftScale,0).rotateZ(t));
  }
  part(armature,'winding',mergeGeometries(coils),enamel);
@@ -432,8 +439,25 @@ function assembly(car,id,setup){
   for(let j=0;j<3;j++){
    const a=tau*(j+.5)/3;
    const layers=Math.floor((stack/2-.05)/.317);
-   for(let i=-layers;i<=layers;i++)plates.push(new T.CylinderGeometry(surface,surface,x12?.065:.047,x12?32:16,1,true,Math.PI-poleHalf+.02,2*poleHalf-.04)
-    .rotateX(Math.PI/2).translate(0,0,i*.317).rotateZ(a));
+   for(let i=-layers;i<=layers;i++){
+    if(slot&&Math.abs(i*.317)<slot/2+.055)continue;
+    plates.push(new T.CylinderGeometry(surface,surface,x12?.065:.047,x12?32:16,1,true,Math.PI-poleHalf+.02,2*poleHalf-.04)
+     .rotateX(Math.PI/2).translate(0,0,i*.317).rotateZ(a));
+   }
+   if(slot&&j===0){
+    // Balance marks stay on one pole. Curve them onto the two shoes
+    // and batch with the existing dark seams, clear of the magnets.
+    for(const sign of [-1,1]){
+     const disc=new T.CircleGeometry((sign<0?.29:.48)/scaleMM,24);
+     const p=disc.attributes.position;
+     for(let k=0;k<p.count;k++){
+      const angle=p.getX(k)/surface;
+      p.setXYZ(k,Math.sin(angle)*(surface+.015),Math.cos(angle)*(surface+.015),sign*stack*.275-p.getY(k));
+     }
+     disc.computeVertexNormals();
+     plates.push(disc.rotateZ(a));
+    }
+   }
    slots.push(new T.BoxGeometry(.14,.16,slit?3.03:2.69).translate(0,2.325,-half-1.6).rotateZ(a));
    if(slit)slots.push(new T.BoxGeometry(.14,.92,.07).translate(0,1.94,-half-3.1).rotateZ(a));
   }

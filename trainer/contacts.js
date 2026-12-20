@@ -1,3 +1,4 @@
+import {zhbArm} from './zhb.js';
 import {hawkClass} from './frame-family.js';
 // Changes at the brush end, relative to a fresh stock assembly.
 // Only Cahoza 255 vs 254 has a published force ratio. Never infer
@@ -8,7 +9,7 @@ const springs={
  d600:['Dubick 600',3],cam:['Camen 1620.10',4]
 };
 const brushes={
- std:'Штатные',slot:'С пазом под шунт',c351:'Cahoza 351',k476:'Koford M476 · с пазом',
+ mixed:'Big Foot (+) / ProSlot (−)',std:'Штатные',slot:'С пазом под шунт',c351:'Cahoza 351',k476:'Koford M476 · с пазом',
  k485:'Koford M485',k768:'Koford M768 · мягкие'
 };
 const wires={stock:'Без шунтов',braid:'Медная плетёнка',silver:'Серебряная SL7219'};
@@ -17,6 +18,7 @@ function parts(id,s){
  if(hawkClass(id))return [['jk','fx'],['std','slot']];
  if(id==='prod24'||id==='junior24')return id==='junior24'||s.can==='ps16'?[['fx','c254','c255'],['std','k485','k768']]:
   [['c254','c255'],['c351','k476']];
+ if(zhbArm(id,s.rotor))return [['c161','c160','cam','d600'],['mixed','std','slot']];
  const coils=id==='es24'||id==='g7'?['c161','c160','cam','d600']:['d600','cam','c161','c160'];
  return [coils,['std','slot']];
 }
@@ -25,11 +27,12 @@ export function brushOptions(id,s){
  const set=parts(id,s);
  if(!set)return {};
  const [coils,grades]=set;
+ const leads=zhbArm(id,s.rotor)?['braid','stock','silver']:Object.keys(wires);
  return {
   spring:['Пара пружин',coils,coils.map(k=>springs[k][0]+' · '+springs[k][1]+' вит.')],
   carbon:['Щётки двигателя',grades,grades.map(k=>brushes[k])],
   preload:['Настройка прижима',[100,90,110],['Штатный','Ослабить на 10%','Усилить на 10%']],
-  shunts:['Шунты щёток',Object.keys(wires),Object.values(wires)]
+  shunts:['Шунты щёток',leads,leads.map(k=>wires[k])]
  };
 }
 export function brushKit(id,s={}){
@@ -42,7 +45,7 @@ export function brushKit(id,s={}){
  const [name,turns,ratio=1]=springs[spring];
  const preload=[90,110].includes(s.preload)?s.preload:100;
  const pressure=ratio*preload/100,soft=carbon==='k768',short=carbon==='k476';
- const wire=shunts!=='stock',groove=short||carbon==='slot';
+ const wire=shunts!=='stock',groove=short||carbon==='slot'||carbon==='mixed';
  // Slot Racing 16D dyno, like preload: the disconnected and connected
  // leads gave 55.08 and 56.47 W. Use this as a series-loss estimate
  // for the SpeedFX only. Do not equate motor power with road speed.

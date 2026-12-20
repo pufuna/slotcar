@@ -21,6 +21,9 @@ const label=([turns,gauge])=>turns+' вит. · AWG '+String(gauge).replace('.',
 // half gauges on the same logarithmic diameter scale.
 export const wireDiameter=gauge=>.127*92**((36-gauge)/39);
 
+export function coilLabel(coil,separator=' '){
+ return coil.turns+' вит.'+separator+(coil.estimatedGauge?'≈ ':'')+'AWG '+String(coil.gauge).replace('.',',');
+}
 export function windingOptions(id,name){
  const list=tables[name],standard=list[reference(id,name)];
  // SC54 indices for both legacy profiles precede the new winding limits.
@@ -32,8 +35,11 @@ export function windingOptions(id,name){
 export function armatureWinding(id,armature,setup){
  if(!armature||['torque','rpm'].includes(setup.motor))return null;
  const {name,diameter,stack}=armature;
- const list=tables[name],standard=list[reference(id,name)];
- const [turns,gauge]=list.find(row=>key(row)===setup.motor)??standard;
+ // Calibrate the three ZHB options against the same long H blank.
+ // Treating each as its own baseline would erase the effect of turns.
+ const list=tables[armature.zhb?'M255M-E':name],standard=list[reference(id,name)];
+ const [turns,gauge]=armature.zhb?[armature.zhb.turns,armature.zhb.gauge]:
+  list.find(row=>key(row)===setup.motor)??standard;
  const wire=wireDiameter(gauge),relativeTurns=turns/standard[0];
  const area=Math.PI*wire*wire/4;
  const relativeArea=(wire/wireDiameter(standard[1]))**2;
@@ -43,13 +49,13 @@ export function armatureWinding(id,armature,setup){
  const lengthM=turns*turnLength/1000;
  // A different grind changes the end turns as well as the pole radius.
  // Scale the copper by wire length, keeping the old wind/shaft baselines.
- const nominal=standardDiameter[name];
+ const nominal=armature.zhb?0.480:standardDiameter[name];
  const lengthRatio=nominal?turnLength/(2*stack+Math.PI*.67*(nominal*25.4)):1;
  const ohms20=.017241*lengthM/area;
  const resistance=relativeTurns/relativeArea*lengthRatio;
  // Keep the original estimate of 35% series resistance on the stock arm.
  const circuit=.35+.65*resistance;
- return {turns,gauge,wire,lengthM,ohms20,resistance,circuit,
+ return {turns,gauge,wire,lengthM,ohms20,resistance,circuit,...(armature.zhb?.slotted?{estimatedGauge:true}:{}),
   copperShare:.65*resistance/circuit,turnRatio:relativeTurns,
   massRatio:relativeTurns*relativeArea*lengthRatio};
 }

@@ -54,7 +54,9 @@ export function fitBrushes({shaft,half,steel,ink,brass,copper,resin,metal,rod,pa
   fit('hood',brass,[lid,...rails]);
   fit('terminal',bronze,[...flanges,box(at,0,1.08,length,2.28,.19)]);
   fit('screws',steel,hardware);
-  fit('carbon',carbon,[carbonBlock(tip,.86,1.96,spec.groove)]);
+  const mixed=spec.carbon==='mixed';
+  const block=fit('carbon',mixed&&sign<0?metal(0x363438,.24,.68):carbon,[carbonBlock(tip,.86,1.96,spec.groove)]);
+  if(mixed)block.userData.grade=sign<0?'ProSlot (−)':'Big Foot (+)';
   // Give both posts a foot. ES and F1 use opposed posts, Production
   // has the pair on one side of the shaft.
   const foot=boxed?resin:ink;

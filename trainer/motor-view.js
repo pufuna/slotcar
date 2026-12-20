@@ -1,4 +1,4 @@
-import {armatureWinding} from './winding.js';
+import {armatureWinding,coilLabel} from './winding.js';
 import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
 import {armDetails,armStand,timingStand,fieldStand,openArmDetails} from './armature-view.js';
@@ -74,7 +74,7 @@ export function motorLabel({kit,setup:s}){
  if(!kit)return 'Мотор';
  const {coil,shaft,armature}=kit;
  return [armatureLabel(armature)??kit.name,kit.can?.label,kit.hawk?.bell,brushLabel(kit),axialLabel(kit),
-  coil?coil.turns+' вит. · AWG '+String(coil.gauge).replace('.',','):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
+  coil?coilLabel(coil,' · '):s.motor==='rpm'?'Оборотистый':s.motor==='torque'?'Тяговый':'',
   s.timing?(kit.can?.arm==='ps'?'≈ ':'')+s.timing+'°':'',
   shaft?'вал '+String(shaft).replace('.',',')+' мм':'',
   kit.bell?.spec.custom?windingLabel(kit.bell.spec):kit.brushless?kit.poles+' магнитов':'',

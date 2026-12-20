@@ -1,3 +1,4 @@
+import {coilLabel} from './winding.js';
 import {partsRival} from './rival-parts.js';
 import {motorTrial} from './motor-trials.js';
 import {hawkClass,productionFrameClass} from './frame-family.js';
@@ -182,5 +183,5 @@ export function equipmentLine(car,compact=false){
  return [k.frame,escLabel(k),k.brushless?k.name:armatureLabel(k.armature)??k.name,arm12Label(k.can),k.hawk?.bell,brushLabel(k),axialLabel(k),barLabel(k),braceLabel(k),
   s.segments&&s.segments+' сегм.',s.timing!=null&&!k.can&&s.timing+'°',
   s.airGap&&'зазор '+s.airGap.toFixed(2).replace('.',',')+' мм',
-  k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
+  k.coil&&coilLabel(k.coil),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

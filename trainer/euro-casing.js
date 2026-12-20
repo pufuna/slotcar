@@ -61,14 +61,19 @@ export function fitEuroField({pack,shaft,mm,half,pinionZ,bore,pair,axle,part,com
  const edge=pack.height/2;
  for(const side of [-1,1]){
   let cursor=-edge;
+  const seams=[];
   const sections=pack.shares.map((share,i)=>{
    const from=cursor;
+   if(i){
+    const inner=Math.sqrt(bore*bore-from*from),outer=Math.sqrt((can.inside-.023)**2-from*from);
+    seams.push([side*(outer+inner)/2,from,-pack.length/2,outer-inner]);
+   }
    cursor+=share*pack.height;
    return sector(side,bore,can.inside-.023,from+(i?.011:0),
     cursor-(i===pack.shares.length-1?0:.011),pack.length,.012,mm);
   });
   const pole=part(shaft,'field-segments',combine(sections),field);
-  pole.userData={side,count:sections.length,code:pack.code};
+  pole.userData={side,count:sections.length,code:pack.code,seams};
   const sheet=curvedStrap(side,can,half*mm,side<0?relief:0,mm);
   const cheek=part(shaft,'field-strap',sheet,strap);
   cheek.userData={side,can:pack.can,relief:side<0?relief:0,radius,inside:can.inside};
