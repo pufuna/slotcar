@@ -1,6 +1,18 @@
 // Raceway coordinates always face the drivers. In Ufa SYuT the table
 // faces the trophy wall, so turn the entire room around the raceway.
 // Physics, checkpoints, public lane colours and replay data stay local.
+// Direction to a low afternoon sun in world space. An artistic choice,
+// shared by the offline rays and the moving shadows. Umelets is indoors
+// with no glazing. User circuits use their procedural diffuse field.
+export function sunDirection(id){
+ switch(id){
+  case 'orsk':return [.38,.238,1];
+  case 'kuznetsk':return [-.36,.262,1];
+  case 'ufa':return [1,.191,.38];
+  case 'anaconda':return [.23,.326,-1];
+  default:return null;
+ }
+}
 export const apron=3.6;
 export const nearWall=4.68+apron;
 export const roomSide=course=>course.id==='ufa'?-1:1;

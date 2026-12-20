@@ -1302,6 +1302,7 @@ function render(delta,now){
   mesh.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
   if(loose||preview&&stationaryView())mesh.aimPickup(0);
   else mesh.aimPickup(body.heading,body.grade);
+  mesh.setLaneLight(preview&&onMat()?null:course.laneLight,race.index,race.track.roadUV(distance),loose);
   mesh.tyreUse.value=tyreUse(race.wheelTravel);
   mesh.setWear(race.tyres);
   mesh.setDamage(race.damage);
@@ -1394,7 +1395,7 @@ function render(delta,now){
   else{camera.position.set(0,h,.12*h);aim.set(0,.03,.08)}
  }
  camera.lookAt(aim);camera.updateProjectionMatrix();snap=false;
- modelExposure.value=course.exposure?.(watch.index,watch.track.roadUV(distance))??1;
+ modelExposure.value=1;
  if(inspect){
   focusDistance.value=0;
   if(pickupView)contact.release();else contact.draw(scene,car,quality.level);

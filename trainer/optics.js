@@ -6,7 +6,7 @@ import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 export function makeOptics(renderer){
  const uniforms={
   colour:{value:null},depth:{value:null},pixel:{value:new T.Vector2()},
-  ortho:{value:false},clip:{value:new T.Vector2()},focus:{value:0},quality:{value:2}
+  ortho:{value:false},diffusion:{value:false},clip:{value:new T.Vector2()},focus:{value:0},quality:{value:2}
  };
  const quad=new FullScreenQuad(new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,
@@ -17,7 +17,7 @@ export function makeOptics(renderer){
   fragmentShader:`
     uniform sampler2D colour,depth;
     uniform vec2 pixel,clip;
-    uniform bool ortho;
+    uniform bool ortho,diffusion;
     uniform float focus,quality;
     varying vec2 coord;
     float metres(vec2 uv){
@@ -52,20 +52,36 @@ export function makeOptics(renderer){
         vec2 uv=coord+p*stride*blur*sqrt((float(i)+.5)/18.);
         float d=metres(uv);
         float w=smoothstep(.18,.33,abs(1.-d/focus));
-        col+=w*texture2D(colour,uv).rgb;total+=w;
+        col+=w*textureLod(colour,uv,0.).rgb;total+=w;
        }
        col/=total;
       }
      }
-     col*=1.-.092*occlusion;
-     // Neutral shoulder for bright paint, with a warm highlight roll-off.
+     col*=1.-.106*occlusion;
+     // A small fraction of bright window and panel light spreads beyond
+     // its geometric edge. Use only this frame's linear HDR buffer. Keep
+     // the lens blur separate, so track detail and print stay in focus.
+     vec3 luma=vec3(.2126,.7152,.0722);
+     if(diffusion){
+      float lod=log2(scale);
+      vec3 small=textureLod(colour,coord,2.1+lod).rgb;
+      vec3 wide=textureLod(colour,coord,4.2+lod).rgb;
+      vec3 halo=.045*small*smoothstep(.5,1.3,dot(small,luma))
+               +.063*wide*smoothstep(.48,1.35,dot(wide,luma));
+      col+=max(vec3(0.),halo-.044*col);
+     }
+     // Cooler indirect shadows, warm whites. Preserve the hue of lane
+     // paint through the midtones and desaturate overexposed highlights.
      vec2 screen=coord-.5;
-     col*=1.09-.44*dot(screen,screen);
-     col=pow(max(vec3(0.),col),vec3(1.055));
+     col*=1.16-.58*dot(screen,screen);
+     col=pow(max(vec3(0.),col),vec3(1.105));
+     float y=dot(col,luma);
+     col=mix(col,vec3(y),.052);
+     col*=mix(vec3(.946,.998,1.073),vec3(1.016,1.,.973),smoothstep(.015,.59,y));
      float peak=max(col.r,max(col.g,col.b));
-     float excess=max(peak-.72,0.);
-     col*=(min(peak,.72)+.28*excess/(excess+.28))/max(.00001,peak);
-     col=mix(col,vec3(1.,.985,.962),.32*smoothstep(.25,2.,excess));
+     float excess=max(peak-.66,0.);
+     col*=(min(peak,.66)+.34*excess/(excess+.34))/max(.00001,peak);
+     col=mix(col,vec3(1.,.988,.97),.33*smoothstep(.22,2.4,excess));
      gl_FragColor=vec4(col,1.);
      #include <colorspace_fragment>
     }
@@ -74,7 +90,7 @@ export function makeOptics(renderer){
  let target;
  const buffer=new T.Vector2();
  function dispose(){
-  target?.dispose();target=null;
+  target?.dispose();target=null;uniforms.diffusion.value=false;
   uniforms.colour.value=uniforms.depth.value=null;
  }
  function draw(scene,camera,level,focus){
@@ -84,12 +100,14 @@ export function makeOptics(renderer){
   }
   const {x:w,y:h}=renderer.getDrawingBufferSize(buffer);
   const samples=Math.min(renderer.capabilities.maxSamples,w*h>4000000?2:4);
-  if(target&&target.samples!==samples)dispose();
+  const hdr=renderer.extensions.has('EXT_color_buffer_float');
+  const bloom=level===3&&hdr;
+  if(target&&(target.samples!==samples||uniforms.diffusion.value!==bloom))dispose();
   if(!target){
-   const hdr=renderer.extensions.has('EXT_color_buffer_float');
+   uniforms.diffusion.value=bloom;
    target=new T.WebGLRenderTarget(w,h,{
     depthTexture:new T.DepthTexture(w,h),type:hdr?T.HalfFloatType:T.UnsignedByteType,
-    samples
+    samples,generateMipmaps:bloom,minFilter:bloom?T.LinearMipmapLinearFilter:T.LinearFilter
    });
    uniforms.colour.value=target.texture;uniforms.depth.value=target.depthTexture;
   }

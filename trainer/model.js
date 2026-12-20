@@ -2,6 +2,7 @@ import {wingBody,paintWing} from './wing-shell.js';
 import {localWing,tailHeight} from './aero.js';
 import {trimmedX} from './mould-profile.js';
 import {markModel} from './technical-mark.js';
+import {bindLaneLight,castSun} from './car-light.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {raceNumber} from './stencils.js';
 import {makeFormula,paintNose} from './formula.js';
@@ -146,7 +147,9 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
  }
  const shade=document.createElement('canvas');shade.width=256;shade.height=128;
  const ctx=shade.getContext('2d');
- ctx.shadowColor='#000';ctx.shadowBlur=15;ctx.fillStyle='#0009';ctx.shadowOffsetX=3;ctx.shadowOffsetY=-3;
+ // Lift the receiver just above the 0.3–0.45 mm timing marks. The soft
+ // skirt and wheel shadows must not disappear on the start stripe.
+ ctx.shadowColor='#100c0b';ctx.shadowBlur=18;ctx.fillStyle='#000b';ctx.shadowOffsetX=4;ctx.shadowOffsetY=-2;
  if(formula){
   ctx.fillRect(43,23,125,82);ctx.fillRect(166,46,74,36);
   for(const y of [16,90])ctx.fillRect(186,y,27,22);
@@ -177,12 +180,14 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
   patch(formula?64:66,formula?39:37,17,21);
   if(formula)patch(191,46,13,9);
  }
- const contact=new T.Mesh(new T.PlaneGeometry(209,103),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));
+ const contact=new T.Mesh(new T.PlaneGeometry(209*1.76,103*2.52),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.93}));
+ castSun(contact.material);
  if(formula)contact.scale.set(.84,.80,1);
- contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.12;car.add(contact);
+ contact.name='shadow';contact.rotation.x=-Math.PI/2;contact.position.y=.72;car.add(contact);
  if(lane)fitLaneSticker(car,id,lane,true);
  fitMounts(car,id,setup);fitWear(car);
  if(lane?.entry)markModel(car,id,setup?.frame,lane.entry);
+ bindLaneLight(car);
  return car;
 }
 

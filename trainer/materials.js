@@ -21,12 +21,13 @@ export function grainMap(){
 }
 
 export function grainFinish(material,kind,detailLevel,wear={value:0}){
+ const wheel=kind==='foam'||kind==='rim';
+ if(wheel)material.laneLight={value:new T.Color(1,1,1)};
  material.customProgramCacheKey=()=>kind;
  material.onBeforeCompile=shader=>{
   shader.uniforms.grainMap={value:grainMap()};
   shader.uniforms.detailLevel=detailLevel;
-  const wheel=kind==='foam'||kind==='rim';
-  if(wheel)Object.assign(shader.uniforms,contactUniforms,{tyreWear:wear});
+  if(wheel)Object.assign(shader.uniforms,contactUniforms,{tyreWear:wear,laneLight:material.laneLight});
   shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    localPos=position;`);
@@ -84,9 +85,9 @@ export function grainFinish(material,kind,detailLevel,wear={value:0}){
     outgoingLight+=vec3(.68,.81,1.)*shine*(.04+fleck*.07);
    `
   };
-  shader.fragmentShader=(wheel?contactShader+'uniform float tyreWear;':'')+'varying vec3 localPos;uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader=(wheel?contactShader+'uniform float tyreWear;uniform vec3 laneLight;':'')+'varying vec3 localPos;uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     if(detailLevel>1.5){${finishes[kind]}}
-    ${wheel?'outgoingLight*=localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));':''}
+    ${wheel?'outgoingLight*=laneLight*localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));':''}
     #include <opaque_fragment>`);
  };
  return material;

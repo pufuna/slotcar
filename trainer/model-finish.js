@@ -5,10 +5,11 @@ import {specular,roomUniforms,modelExposure} from './light.js';
 // One program per surface, including when a tray contains several chassis.
 // Keep the machining direction in the part's space and light in hall space.
 function surface(material,key,fragment,sheetVertices=0){
+ material.laneLight={value:new T.Color(1,1,1)};
  material.customProgramCacheKey=()=>key;
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
-  Object.assign(shader.uniforms,{modelExposure,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
+  Object.assign(shader.uniforms,{modelExposure,laneLight:material.laneLight,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
   const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n';
   shader.vertexShader='uniform float sheetVertices;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
@@ -20,13 +21,14 @@ function surface(material,key,fragment,sheetVertices=0){
    uniform samplerCube clubImage;
    uniform bool clubReady;
    uniform float modelExposure;
+   uniform vec3 laneLight;
   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
    // The end-on motor gauges use parallel rays even at the edge of the frame.
    vec3 V=inverseTransformDirection(isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition),viewMatrix);
    vec3 N=inverseTransformDirection(normal,viewMatrix);
    float rim=pow(1.-clamp(dot(N,V),0.,1.),4.);
    ${fragment}
-   outgoingLight*=modelExposure*localShadow(P);
+   outgoingLight*=laneLight*modelExposure*localShadow(P);
    #include <opaque_fragment>`);
  };
  return material;

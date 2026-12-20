@@ -11490,3 +11490,75 @@ test('ZHB motor fitting preserves the axle and lap, then an armature swap keeps 
  assert.equal(swap.mechanics.collector,0);
  assert.equal(swap.mechanics.bearing,.25);
 });
+
+import {Color as LightColor} from 'three';
+import {bindLaneLight,laneLighting,castSun} from './car-light.js';
+import {sunDirection} from './hall-plan.js';
+
+test('Light maps cover the apron, all 40 lanes and the actual windows of each hall',async()=>{
+ for(const id of ['orsk','ufa','anaconda','umelets','kuznetsk']){
+  const prefix=id==='ufa'?'':id+'-';
+  for(const [name,w,h] of [['road',96,1200],['floor',720,704],['back',576,136],['left',584,142],['right',584,142]]){
+   const data=await readFile(new URL('./maps/'+prefix+name+'.png',import.meta.url));
+   assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20),data[25]],[w,h,name==='road'?6:2]);
+  }
+  assert.equal(!!sunDirection(id),hallWindows(id).length>0);
+  const c=circuit(id),pixels=new Uint8Array(96*9*4);
+  for(let i=0;i<8;i++){
+   const x=Math.floor(96*(.5+(i-c.mid)*c.pitch/(2*c.halfDeck)));
+   for(let j=0;j<9;j++)for(let dx=-2;dx<=2;dx++)pixels.set([20+10*i,60,55,128],4*(j*96+x+dx));
+  }
+  const sample=laneLighting(c,96,9,pixels);
+  for(let i=0;i<8;i++){
+   const color=new LightColor();
+   const amount=sample(i,lane(i,c).roadUV(0),color);
+   assert.ok(Math.abs(color.r-(.21+.0118*(20+10*i)))<1e-5);
+   assert.equal(amount,id==='umelets'?0:1);
+  }
+ }
+});
+
+test('Each car carries its own light over the lap seam and its shadow turns in world space',()=>{
+ const course=circuit('orsk'),height=26,width=96;
+ const pixels=new Uint8Array(width*height*4);
+ for(let row=0;row<height;row++)for(let x=0;x<width;x++)
+  pixels.set(row>=13?[30,31,34,255]:[105,100,92,128],4*(row*width+x));
+ const sample=laneLighting(course,width,height,pixels);
+ function body(){
+  const car=new Group(),coat=lacquer({color:0xffffff}),axle=metal(0x444444);
+  const shadow=new Mesh(new BoxGeometry(),new MeshBasicMaterial());
+  shadow.name='shadow';castSun(shadow.material);
+  car.add(new Mesh(new BoxGeometry(),coat),new Mesh(new BoxGeometry(),axle),shadow);
+  bindLaneLight(car);
+  assert.equal(coat.laneLight,axle.laneLight);
+  return {car,light:coat.laneLight.value,cast:shadow.material.castOffset.value};
+ }
+ const a=body(),b=body();
+ a.car.setLaneLight(sample,3,.25);b.car.setLaneLight(sample,3,.75);
+ assert.ok(a.light.r>1&&a.light.b<a.light.r&&b.light.r<.6&&b.light.b>b.light.r);
+ assert.ok(a.cast.z>.95&&b.cast.length()===0);
+ const old=a.cast.clone(),base=a.light.clone();
+ a.car.rotateY(Math.PI);a.car.setLaneLight(sample,3,.25);
+ assert.ok(Math.abs(a.cast.x+old.x)<1e-6&&Math.abs(a.cast.y+old.y)<1e-6);
+ a.car.setLaneLight(sample,3,.25,true);
+ assert.equal(a.cast.length(),0);
+ assert.ok(a.light.equals(base));
+ b.car.setLaneLight(sample,3,1-1e-9);const last=b.light.clone();
+ b.car.setLaneLight(sample,3,1e-9);
+ assert.ok(Math.abs(b.light.g-last.g)<1e-6);
+ b.car.setLaneLight(null);
+ assert.ok(b.light.equals(new LightColor(1,1,1))&&a.light.equals(base));
+});
+
+test('Only Ultra with HDR uses a current-frame diffusion pyramid and releases it on preset change',()=>{
+ let hdr=true,target,released=0;
+ const renderer={capabilities:{maxSamples:4},extensions:{has:()=>hdr},getDrawingBufferSize:s=>s.set(1920,1080),
+  setRenderTarget:t=>{if(t)target=t},render:()=>{}};
+ const optics=makeOptics(renderer),draw=q=>optics.draw({},{near:.02,far:50},q,0);
+ draw(3);assert.ok(target.texture.generateMipmaps);
+ const first=target;first.addEventListener('dispose',()=>released++);
+ draw(3);assert.equal(target,first);
+ draw(2);assert.equal(released,1);assert.equal(target.texture.generateMipmaps,false);
+ hdr=false;draw(3);assert.equal(target.texture.generateMipmaps,false);
+ optics.dispose();
+});

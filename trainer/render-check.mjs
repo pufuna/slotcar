@@ -42,6 +42,19 @@ window.checkViews=async (id,fullHD=false)=>{
   T.DefaultLoadingManager.onError=url=>reject(new Error(url));
   hall(scene,()=>{},course,new T.DataTexture(new Uint8Array(8),8,1,T.RedFormat));
  });
+ // Use the real decoded channel, including premultiplication round-off
+ // from the browser, and make the render exercise per-car uniforms.
+ let beam=0;
+ cars.forEach((car,index)=>{
+  const path=lane(index,course),col=new T.Color();
+  for(let n=0;n<1200;n++){
+   const direct=course.laneLight(index,path.roadUV(n*path.length/1200),col);
+   if(!(direct>=0&&direct<=1&&col.r>0&&col.g>0&&col.b>0))throw Error(id+' lane lighting '+index);
+   beam=Math.max(beam,direct);
+  }
+  car.setLaneLight(course.laneLight,index,path.roadUV(0));
+ });
+ if((beam>.1)!==(id!=='umelets'))throw Error(id+' glazing mismatch');
  const {sx,sz}=hallScale(course),station=pilotStation(course,3);
  const v=([x,h,z])=>new T.Vector3(x*sx,h,z*sz).applyAxisAngle(new T.Vector3(0,1,0),roomYaw(course));
  const centre=cars[3].position.clone();centre.y+=.012;

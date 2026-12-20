@@ -1,3 +1,4 @@
+import {laneLighting} from './car-light.js';
 import {count} from './track.js';
 import {apron,roomSide,windowBanks,wallPlane} from './hall-plan.js';
 import {contactUniforms,contactShader} from './contact.js';
@@ -68,10 +69,15 @@ const panes={value:[new T.Vector4(),new T.Vector4()]},banks={value:[new T.Vector
 export function roomUniforms(shader){
  Object.assign(shader.uniforms,contactUniforms,{grainMap:{value:grainMap()},hallScale,panes,banks,roomFacing,detailLevel,focusDistance});
 }
-const coords={
- road:'vec2(uv2.x,uv2.y)',floor:'vec2(P.x/18.+.5,P.z/14.+.5)',
- back:'vec2(P.x/16.+.5,(P.y+.76)/3.55)',left:'vec2(P.z/11.+.5,(P.y+.76)/3.55)',right:'vec2(P.z/11.+.5,(P.y+.76)/3.55)'
-};
+// The workshop extends the building along Z. Only the SYuT room faces
+// the opposite way. The bake and the road both stay in world coordinates.
+function roomCoords(name){
+ const z='(P.z-roomFacing*'+(apron/2).toFixed(2)+')';
+ if(name==='road')return 'vec2(uv2map.x,uv2map.y/72.)';
+ if(name==='floor')return 'vec2(P.x/18.+.5,'+z+'/'+(14+apron).toFixed(2)+'+.5)';
+ const u=name==='back'?'P.x/16.':z+'/'+(11+apron).toFixed(2);
+ return 'vec2('+u+'+.5,(P.y+.76)/3.55)';
+}
 // User layouts have no baked maps. Project the whole table onto the floor
 // and only the elevated span onto the lower deck in hall space.
 function tableShadow(course,name,sx,sz){
@@ -144,24 +150,16 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
    ctx.drawImage(tex.image,0,0);
    const pixels=ctx.getImageData(0,0,width,height).data;
-   const sample=(x,y)=>pixels[4*((y+height)%height*width+x)+1];
-   // Read the same irradiance strip as the road. Smooth out individual
-   // fasteners and sample the matching lane rather than the upper deck.
-   course.exposure=(index,u)=>{
-    const x=Math.floor(width*(.5+(index-course.mid)*course.pitch/(2*course.halfDeck))),row=u*height;
-    const y=Math.floor(row),t=row-y;
-    let value=0;
-    for(let i=-2;i<=2;i++)value+=sample(x,y+i)*(1-t)+sample(x,y+i+1)*t;
-    return T.MathUtils.clamp(value/(5*88),.32,1.14);
-   };
+   course.laneLight=laneLighting(course,width,height,pixels);
   }
   ready.value=true;refresh();
  });
  material.userData.lightMapTexture=tex;
- const position=coords[name].replaceAll('P.x','(P.x/'+sx.toFixed(5)+')').replaceAll('P.z','(P.z/'+sz.toFixed(5)+')');
+ const position=roomCoords(name).replaceAll('P.x','(P.x/'+sx.toFixed(5)+')').replaceAll('P.z','(P.z/'+sz.toFixed(5)+')');
  tex.flipY=false;
  const road=name==='road';
  const floor=name==='floor';
+ if(road&&!procedural)tex.wrapT=T.RepeatWrapping;
  const ruler=road&&roadScale(material,course);
  material.customProgramCacheKey=()=>prefix+name;
  material.onBeforeCompile=shader=>{
@@ -191,7 +189,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
   `);
   }
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 bakedUV=${position.replaceAll('uv2','uv2map').replace('uv2map.y','uv2map.y/72.')};
+    vec2 bakedUV=${position};
     vec3 incoming=vec3(.69);
     ${course.plan?`
     vec2 gridPos=mod(P.xz/hallScale+.9,vec2(2.4,1.8))-vec2(1.2,.9);
@@ -200,16 +198,16 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     `:''}
     ${procedural?'if(P.y<.01)incoming*=texture2D(lightingMap,P.xz/hallScale/vec2(18.,14.)+.5).r;':''}
     if(mapReady){
-     incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,2.62)'}.rgb*2.5;
+     incoming=${road||floor?'texture2D(lightingMap,bakedUV)':'textureLod(lightingMap,bakedUV,1.12)'}.rgb*2.5;
     }
-    ${floor||name==='left'||name==='right'?`
-    // The light maps end at the old windows. Continue the fixtures over
-    // the work area instead of stretching shadows from the skirting.
-    vec2 fixture=mod(roomFacing*P.xz/hallScale+vec2(.9,.6),vec2(2.4,1.8))-vec2(1.2,.9);
-    vec3 fill=vec3(.69,.682,.661)+.14*exp(-dot(fixture,fixture)*1.3);
-    incoming=mix(incoming,fill,smoothstep(${floor&&course.id==='ufa'?'2.72,3.2':'3.65,4.45'},roomFacing*P.z/hallScale.y));
-    `:''}
     outgoingLight=diffuseColor.rgb*incoming*1.24;
+    // Direct-to-screen presets skip the HDR pass. Compress only the
+    // brightest transmitted light, leaving lane colours and shadows alone.
+    if(detailLevel<1.5){
+     float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+     float excess=max(0.,peak-.68);
+     outgoingLight*=1.-(excess-.31*excess/(excess+.31))/max(peak,.0001);
+    }
     ${road?`
      // Each physical lane fills one of the eight columns in the rubber atlas.
      // The film map is unique around the lap. Only the base material tiles.

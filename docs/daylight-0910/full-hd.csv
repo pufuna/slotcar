@@ -1,0 +1,11 @@
+track,model,camera,level,width,height,calls,triangles
+orsk,es24,pilot,3,2400,1350,510,899237
+orsk,es24,pilot,0,1440,810,165,362244
+ufa,prod24,pilot,3,2400,1350,525,890429
+ufa,prod24,pilot,0,1440,810,188,336732
+kuznetsk,g7,pilot,3,2400,1350,509,790285
+kuznetsk,g7,pilot,0,1440,810,148,240684
+umelets,es32,pilot,3,2400,1350,162,347971
+umelets,es32,pilot,0,1440,810,161,347970
+anaconda,f132,pilot,3,2400,1350,600,922517
+anaconda,f132,pilot,0,1440,810,255,443444

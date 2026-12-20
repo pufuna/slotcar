@@ -79,7 +79,8 @@ export function ceilingLights(box){
   `);
  };
  const frame=new T.MeshBasicMaterial({color:0xb8b8b4});
- const lamp=new T.MeshBasicMaterial({color:new T.Color(1.74,1.73,1.68)});
+ const lamp=new T.MeshBasicMaterial({color:new T.Color(2.57,2.53,2.38)});
+ lamp.name='ceiling-emitter';
  const vane=new T.MeshBasicMaterial({color:0xd9d8d1});
  box(0,2.81,apron/2,17,.06,12+apron,panel);
  for(let j=-3;j<=3;j++)for(let k=-2;k<=4;k++){

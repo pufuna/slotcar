@@ -75,6 +75,9 @@ export function daylight(canvasMap){
    vec3 outside=mix(sky*1.72,vec3(.17,.18,.19)+leaf.rgb*1.02,leaf.a);
    // Interior luminaires reflected in the glass. Fade at grazing angles.
    if(detailLevel>1.5){
+    // Outside is brighter than diffusely lit plaster. Keep the deeper
+    // green of foliage while letting the sky reach the lens shoulder.
+    outside*=mix(vec3(1.50,1.53,1.61),vec3(1.08,1.12,1.16),leaf.a);
     vec3 mirrorRay=reflect(ray,across.zyx);
     vec2 fixture=worldPoint.xz+mirrorRay.xz*(2.72-worldPoint.y)/max(ray.y,.01);
     vec2 cell=abs(mod(fixture*roomFacing/hallScale-vec2(.3)+vec2(1.2,.9),vec2(2.4,1.8))-vec2(1.2,.9));
