@@ -40,7 +40,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  let partView='ride';
  const stripped=()=>active===0&&!!profile.kit.bell&&bellViews.includes(partView);
  const repair=repairView(game,()=>draw());
- const task=()=>active===REPAIR?repair.view:stripped()||active===1||active===0&&['mount','escTop','escBack','rotorSide','rotorEnd','rotorField','rotorSplit','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
+ const task=()=>active===REPAIR?repair.view:stripped()||active===1||active===0&&['mount','escTop','escBack','rotorHousing','rotorSide','rotorEnd','rotorField','rotorSplit','brushFace','brushOpen','axialParts','axialCover','axialRest','axialDrive'].includes(partView)?partView:pages[active];
  const inspecting=()=>active===0&&partView.startsWith('brush')&&!!profile.kit.brushes;
  const measuring=()=>active===0&&partView.startsWith('axial')&&!!profile.kit.axial;
  $('bellRemove').onclick=()=>{partView='bellPair';populate()};
@@ -320,10 +320,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const arm=kit.can?.arm;
   const {armature,coil,field}=kit;
   $('rotorAngles').hidden=active!==0||!(arm||armature)||brush||axial;
-  if(!arm&&!armature&&partView.startsWith('rotor'))partView='ride';
+  if(!armature&&(!arm||partView==='rotorHousing')&&partView.startsWith('rotor'))partView='ride';
   if(active===0&&(arm||armature)){
    for(const b of rotorViews){
-    b.hidden=!armature&&['rotorField','rotorSplit'].includes(b.dataset.focus);
+    b.hidden=!armature&&['rotorField','rotorSplit','rotorHousing'].includes(b.dataset.focus);
     b.setAttribute('aria-pressed',b.dataset.focus===partView);
    }
    if(arm&&partView.startsWith('rotor'))$('fitName').textContent=arm12Label(kit.can);
@@ -332,26 +332,31 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('armPanel').hidden=!examining();
   if(examining()){
    $('kitDescription').hidden=true;
-   $('fitLabel').textContent=({rotorSide:'Якорь',rotorEnd:'Опережение коллектора',rotorSplit:'Магнитная система',rotorField:'Радиальный зазор'})[partView]+'   /   '+profile.name;
-   $('fitName').textContent=armature.name+' · '+(partView==='rotorField'?fmt(s.airGap,2)+' мм':
+   $('fitLabel').textContent=({rotorHousing:'Мотор в сборе',rotorSide:'Якорь',rotorEnd:'Опережение коллектора',rotorSplit:'Магнитная система',rotorField:'Радиальный зазор'})[partView]+'   /   '+profile.name;
+   const armName=field?.can==='M735'?'M199SAW · Ø '+fmt(armature.diameter,2)+' мм':armature.name;
+   $('fitName').textContent=armName+' · '+(partView==='rotorField'?fmt(s.airGap,2)+' мм':
     partView==='rotorSplit'?'2 × '+kit.segments/2:partView==='rotorSide'&&coil?coil.turns+' вит.':s.timing+'°');
    $('armSpeed').textContent='≈ '+Math.round(kit.noLoad).toLocaleString('ru');
    $('armBore').textContent='Ø '+fmt(armature.diameter+2*s.airGap,2)+' мм';
    $('armOhms').textContent=coil?'≈ '+fmt(coil.ohms20*1000,1)+' мОм':'Нет данных';
-   const note=partView==='rotorEnd'?'Одно деление равно 1°. Больше опережение — выше обороты и слабее тяга на старте.':
+   const note=partView==='rotorHousing'?
+     (field?.can==='M735'?'M735 · крышка по M287-TA. ':'')+
+     (kit.axial.cover.key===kit.axial.drive.key?'Обе опоры — '+kit.axial.cover.name+'.':
+      'У крышки — '+kit.axial.cover.name+', у трибки — '+kit.axial.drive.name+'.'):
+    partView==='rotorEnd'?'Одно деление равно 1°. Больше опережение — выше обороты и слабее тяга на старте.':
     partView==='rotorSide'?'Пакет Ø '+fmt(armature.diameter,2)+' × '+fmt(armature.stack,2)+' мм. '+
      (coil?'Провод Ø '+fmt(coil.wire,3)+' мм без эмали. ':'Для примера показана базовая обмотка. ')+
      (armature.name.endsWith('EH')?'Выводы коллектора наклонены.':''):
     partView==='rotorSplit'&&armature.name==='M255EH'?'Два цельных магнита. Для наборных выбери якорь M255F-E или M275EH.':
     partView==='rotorSplit'?(field?(field.code??'Клубная сборка')+(field.can?' · '+field.can:'')+'. На каждом из двух полюсов по '+field.count/2+' сегм.':'Два цельных магнита.')+' Для осмотра детали раздвинуты.':
     'Магниты на месте. Между железом и каждым магнитом '+fmt(s.airGap,2)+' мм. Меньше зазор — сильнее поле и ниже обороты.';
-   if(field&&id.startsWith('es')&&partView==='rotorSplit'){
+   if(field&&(id.startsWith('es')||id==='g7')&&partView==='rotorSplit'){
     const housing=euroHousing(field);
     const diameter=field.can==='M652'?'наружный Ø '+fmt(2*housing.outside,2):
      'внутренний Ø '+(housing.known||field.can==='M521'?'':'≈ ')+fmt(2*housing.inside,2);
     $('armNote').textContent=(field.code??'Клубная сборка')+' · '+field.count/2+' сегм. на полюс. '+
      'Высота '+fmt(field.height,2)+' мм, длина '+fmt(field.length,2)+' мм. '+
-     (field.can??'Корпус')+' · '+diameter+' мм, стенка '+(housing.known?'':'≈ ')+fmt(housing.wall,2)+' мм.';
+     (field.can==='M471I'?'По M471I':field.can??'Корпус')+' · '+diameter+' мм, стенка '+(housing.known?'':'≈ ')+fmt(housing.wall,2)+' мм.';
    }else $('armNote').textContent=note+(coil?' Обороты и сопротивление расчётные.':' Обороты расчётные.');
   }
   const openBell=stripped();
@@ -531,7 +536,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     draft[key]=values[select.selectedIndex];
     if(['frontBar','rearBar','torsion','brace'].includes(key))partView=key;
     if(['ballast','position','bias'].includes(key))partView='ballast';
-    if(id==='f132'&&key==='segments')partView='rotorSplit';
+    if((id==='f132'||id==='g7')&&key==='segments')partView='rotorSplit';
+    if(id==='g7'&&key==='rotor'&&draft.rotor==='g485'&&partView==='ride')partView='rotorHousing';
     if(key==='arm12'&&!partView.startsWith('rotor'))partView='rotorSide';
     if(key==='board'||key==='program'||key==='escAuto')partView='escTop';
     if(key==='module')delete draft.cut;
@@ -550,7 +556,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     }
    };
    if(key==='position')select.disabled=!profile.setup.ballast;
-   if((key==='endbell'||key==='bias'||key==='timing'||key==='program')&&list.length===1)select.disabled=true;
+   if((key==='endbell'||key==='bias'||key==='segments'||key==='timing'||key==='program')&&list.length===1)select.disabled=true;
    const required=locked?.(key);
    if(required){
     select.disabled=true;select.title='Магазин · '+required;

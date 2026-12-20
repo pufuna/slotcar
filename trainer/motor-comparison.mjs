@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 console.log(['class','frame','rotor','segments','advance_deg','unit','Kv','poles','pinion','spur',
  'rollout_mm','mass_g','idle_rpm','3m_ms','hot_3m_ms','braking_m','heated_C',...venues.map(v=>v.id+'_kmh')].join(','));
 const courses=venues.map(v=>circuit(v.id));
-for(const id of ['es24','es32']){
+for(const id of process.argv.includes('--g7')?['g7']:['es24','es32']){
  const base=tunedProfile(id);
  function check(config){
   const p=tunedProfile(id,null,config),s=p.setup;
@@ -27,7 +27,8 @@ for(const id of ['es24','es32']){
   const o=choices(id,{rotor});
   for(const segments of o.segments[1])for(const timing of o.timing[1])check({drive:'dc',rotor,segments,timing});
  }
- for(const unit of choices(id,{drive:'bldc',frame:'dubick'}).unit[1]){
-  check({drive:'bldc',frame:'dubick',unit});
+ const frame=id==='g7'?'wide':'dubick';
+ for(const unit of choices(id,{drive:'bldc',frame}).unit[1]){
+  check({drive:'bldc',frame,unit});
  }
 }

@@ -303,7 +303,7 @@ function assembly(car,id,setup){
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
  const strap=boxed?steel:metal(0x605952,.58,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
- if(open||compact){
+ if(open||compact||g7){
   fitEuroField({pack,shaft,mm:scaleMM,half,pinionZ,bore:fieldRadius*scaleMM,pair,axle:rearSet.axle,part,combine,field,strap,mbox});
  }else for(const s of [-1,1]){
   // Arched field magnets, wrapped in a rolled steel cheek.
@@ -409,7 +409,7 @@ function assembly(car,id,setup){
  if(hawk){
   armature.userData.rotor=hawk.rotor;
   brushPad=hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,rod,part,combine,sleeve,socketR:axial.cover.od/2/scaleMM,spec:hawk,brushes:brushKit(id,setup??{})});
- }else if(!boxed)brushPad=openBell({id,shaft,half,coverR:axial.cover.od/2/scaleMM,driveR:axial.drive.od/2/scaleMM,steel,brass,ink,copper,metal,rod,part,motor,mbox});
+ }else if(!boxed)brushPad=openBell({id,shaft,half,wing:g7?pack.can:null,cover:axial.cover,coverR:axial.cover.od/2/scaleMM,driveR:axial.drive.od/2/scaleMM,steel,brass,ink,copper,metal,rod,part,motor,mbox});
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045;
  const back=axial?fitBearings({k:axial,shaft,armature,half,mm:scaleMM,steel,brass,ink,metal,sleeve,part,combine,hawk})/scaleMM:-half-5;
@@ -483,6 +483,13 @@ function assembly(car,id,setup){
   const lug=fitBrushes({shaft,half,steel,ink,brass,copper,resin,metal,rod,part,combine,spec:brushKit(id,setup??{}),boxed});
   if(boxed)brushPad=lug;
  }
+ // Keep one draw per material in the race. A loose motor on the
+ // workbench should not take the chassis saddle with it.
+ const detached=new Map();
+ if(!boxed)for(const [mat,list] of motorParts){
+  const indices=list.reduce((n,g)=>n+(g.index??g.attributes.position).count,0);
+  detached.set(mat,indices);
+ }
  // Bent steel saddle between the can and the rear cradle. Keep the
  // bearing and shaft exposed in the cut-out above the lower flange.
  // The .76 mm lower flange sits on the FR4 top face, independently
@@ -511,7 +518,10 @@ function assembly(car,id,setup){
    motor(steel,bead.scale(.71,.51,2.4),4.32,baseY-.05,s*12.6);
   }
  }
- for(const [m,geos] of motorParts)part(shaft,'motor',combine(geos),m);
+ for(const [m,geos] of motorParts){
+  const item=part(shaft,'motor',combine(geos),m);
+  if(!boxed)item.userData.motorIndices=detached.get(m)??0;
+ }
  }
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ+armature.position.z;shaft.add(pinion);
  const root=Math.max(shaftR+.06,pitchRadius-(f?.33:depth));

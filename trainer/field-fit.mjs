@@ -1,6 +1,6 @@
-// Clearance of the largest stock field (M521) on each brushed frame.
-// Measurements in mm from the actual mesh. Bound the entire field by
-// its box in the shaft's coordinate system, including the open window.
+// Default ES sweep uses the largest stock field (M521). --g7 checks
+// both G7 can sizes. Bound the mesh in shaft coordinates by a cylinder
+// trimmed to the height of the field and the length of the straps.
 import assert from 'node:assert/strict';
 import {Box3,Vector3} from 'three';
 import {buildModel,liveryFor} from './model.js';
@@ -73,23 +73,25 @@ function clearance(car,id,axle){
  return [relief,radial,floor,roof];
 }
 
-console.log('class,frame,module,pinion,spur,body,relief_mm,axle_clearance_mm,deck_mm,roof_lower_bound_mm');
+const wing=process.argv.includes('--g7');
+console.log((wing?'can,':'')+'class,frame,module,pinion,spur,body,relief_mm,axle_clearance_mm,deck_mm,roof_lower_bound_mm');
 const failed=[];
-for(const id of ['es24','es32'])for(const frame of choices(id).frame[1]){
- const p=tunedProfile(id,null,{frame,drive:'dc'});
+for(const id of wing?['g7']:['es24','es32'])for(const frame of choices(id).frame[1])
+for(const rotor of wing?['g350','g485']:[undefined]){
+ const p=tunedProfile(id,null,{frame,drive:'dc',rotor});
  if(p.setup.frame!==frame||p.setup.drive!=='dc')continue;
  for(const module of choices(id,p.setup).module[1]){
   const opts=gearChoices(id,{...p.setup,module});
   for(const pinion of opts.pinion[1])for(const spur of opts.spur[1]){
-   const s=tunedProfile(id,null,{frame,drive:'dc',pinion,spur,module});
-   assert.equal(s.kit.field.can,'M521');
+   const s=tunedProfile(id,null,{frame,drive:'dc',pinion,spur,module,rotor});
+   assert.equal(s.kit.field.can,wing?(rotor==='g485'?'M735':'M471I'):'M521');
    assert.deepEqual([s.setup.module,s.setup.pinion,s.setup.spur],[module,pinion,spur]);
    for(const body of [0,1,2]){
     const choice=(body?'s'+body+':':'')+liveryFor(id).id;
     assert.equal(liveryFor(id,choice).shape||0,body);
     const car=buildModel(id,choice,false,null,false,s.setup);
     const [relief,radial,floor,roof]=clearance(car,id,s.wheels.axle);
-    const row=[id,frame,module,pinion,spur,body,...[relief,radial,floor,roof].map(n=>n.toFixed(4))].join(',');
+    const row=[...(wing?[s.kit.field.can]:[]),id,frame,module,pinion,spur,body,...[relief,radial,floor,roof].map(n=>n.toFixed(4))].join(',');
     console.log(row);
     if(!(radial>.15&&floor>.8&&roof>0))failed.push(row);
     car.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});

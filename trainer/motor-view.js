@@ -140,7 +140,24 @@ export function motorDisplay(car,profile,field=false,stand=false){
   const r=open.diameter/(2*mm),k=(r+.006)/(r-.007);
   layers.scale.set(k,k,1);
   created.push(...openArmDetails(arm));
-  if(stand){
+  if(stand==='rotorHousing'){
+   // Keep the installed pole positions, brush end, mounting feet and
+   // races. Macro winding and collector above belong to the stand only.
+   for(const obj of shaft.children){
+    if(['armature','motor-spindle','drive-pinion'].includes(obj.name))continue;
+    const count=obj.userData.motorIndices;
+    if(count===0)continue;
+    const copy=obj.clone();
+    if(count&&count<obj.geometry.index.count){
+     const g=new T.BufferGeometry(),source=obj.geometry;
+     g.setIndex(new T.BufferAttribute(source.index.array.slice(0,count),1));
+     for(const [name,a] of Object.entries(source.attributes))g.setAttribute(name,a);
+     // Only include vertices referenced by the motor in the bounds.
+     copy.geometry=g.toNonIndexed();created.push(copy.geometry);
+    }
+    group.add(copy);
+   }
+  }else if(stand){
    group.getObjectByName('drive-pinion').removeFromParent();
    if(stand==='rotorEnd')created.push(...timingStand(group,profile.setup,mm));
    else if(stand==='rotorSide'){

@@ -8,7 +8,7 @@ const ctx=new Proxy({},{get:()=>()=>ctx});
 globalThis.document={createElement:()=>({getContext:()=>ctx})};
 const mm=n=>n.toFixed(4);
 console.log('class,rotor,parts,field,can,gap_mm,vertex_gap_mm,surface_gap_mm,nominal_length_mm,mesh_length_mm,nominal_height_mm,mesh_height_mm,strap_height_mm,strap_outer_width_mm');
-for(const id of ['es24','es32'])for(const rotor of choices(id).rotor[1]){
+for(const id of process.argv.includes('--g7')?['g7']:['es24','es32'])for(const rotor of choices(id).rotor[1]){
  const options=choices(id,{rotor});
  for(const segments of options.segments[1])for(const airGap of options.airGap[1]){
   const p=tunedProfile(id,null,{rotor,segments,airGap}),f=p.kit.field,arm=p.kit.armature;

@@ -23,7 +23,11 @@ function catalogue(id,s){
  if(s.drive==='bldc'||id==='f132'&&s.frame==='mack')return null;
  const prod=canDriveClass(id),hawk=hawkClass(id);
  const bore=prod?2:Number(s.shaft)||1.5;
- const list=bore===2?(prod?['m509','p2015','grw','zz','d607','d605','d606']:
+ // The M735 build uses 5 mm carriers. The M764 is a documented
+ // 1.5 mm shaft alternative, not a relabelled M637. Keep old M283
+ // seat indices unchanged in SC54 and in saved setups.
+ const wing=id==='g7'&&s.rotor==='g485';
+ const list=wing?(bore===2?['d605','grw','zz','d607']:['m764']):bore===2?(prod?['m509','p2015','grw','zz','d607','d605','d606']:
   ['grw','zz','d605','d606','d607']):bore===1.25?['slim']:['mini','m763','m764'];
  // Fit carriers to the same thrust datum. A wider bearing protrudes
  // further out of the housing. Do not subtract its width a second time.

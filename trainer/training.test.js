@@ -698,8 +698,8 @@ test('Open motor ports expose a rotating armature and each chassis has the expec
    // the moving pack or stationary housing directly through the vent.
    const hit=offCentre[0].object;
    const enclosed=id==='prod32'||id==='junior32';
-   if(id.startsWith('es')){
-    // The .480 Big Six pack exposes a narrow strip through the centre.
+   if(id.startsWith('es')||id==='g7'){
+    // The .480 Big Six and G7 packs have a narrower central port.
     assert.equal(hit.name,'field-segments',id);
     assert.equal(above(motor,1,0).intersectObject(motor,true)[0].object.parent,armature,id);
    }else assert.ok(hit.parent===(enclosed?motor:armature),id+' vent width');
@@ -8424,7 +8424,7 @@ test('Open armature stand reads the copper slots at both timing limits on every 
     n++;
    }
   }
-  assert.equal(n,18);
+  assert.equal(n,20);
  }finally{delete globalThis.document}
 });
 
@@ -9929,6 +9929,94 @@ test('The axle relief follows the drive end of the M521 and leaves the magnetic 
     }
     assert.ok(end>p.kit.field.length/2);
    }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('G-7 M735 selects the .485 arm, 28 pieces and two compatible 5 mm bearings on every frame',()=>{
+ const opts={model:'g7',limit:'dc',format:'ru'};
+ for(const frame of catalogue('g7').frame[1])for(const shaft of [1.5,2]){
+  const values={rotor:'g485',frame,shaft,segments:24,coverSeat:'mini',driveSeat:'d606'};
+  const p=tunedProfile('g7',null,values);
+  const {armature,field,axial}=p.kit;
+  assert.equal(p.setup.rotor,'g485');
+  assert.equal(p.setup.segments,28);
+  assert.equal(field.can,'M735');
+  assert.equal(field.shares.length,14);
+  assert.ok(Math.abs(field.shares.reduce((a,b)=>a+b,0)-1)<1e-10);
+  assert.ok(Math.abs(field.shares[1]*field.height-.032*25.4)<.001);
+  assert.equal(armature.diameter,.485*25.4);
+  assert.equal(field.length,.350*25.4);
+  assert.equal(field.height,.465*25.4);
+  for(const seat of [axial.cover,axial.drive]){
+   assert.equal(seat.od,5);assert.equal(seat.bore,shaft);
+   assert.equal(seat.key,shaft===2?'d605':'m764');
+  }
+  assert.deepEqual(inspection(opts,p),[]);
+  assert.deepEqual(readCar(opts,packCar(p,'sky')).profile,p);
+  assert.notEqual(p.setupKey,tunedProfile('g7',null,{frame,shaft}).setupKey);
+  const other=tunedProfile('g7',null,{...p.setup,rotor:'g350'});
+  assert.equal(other.kit.field.count,20);
+  assert.notEqual(other.kit.inertiaRatio,p.kit.inertiaRatio);
+  assert.notEqual(other.kit.noLoad,p.kit.noLoad);
+  assert.notEqual(other.braking,p.braking);
+  assert.notEqual(other.kit.field.loss,field.loss);
+  const bl=tunedProfile('g7',null,{...p.setup,drive:'bldc'});
+  assert.equal(bl.kit.field,null);assert.equal(bl.kit.axial,null);
+ }
+ assert.equal(tunedProfile('g7',null,{rotor:'g485',shaft:1.25}).setup.shaft,1.5);
+ assert.equal(tunedProfile('g7',null,{segments:28}).setup.segments,20);
+});
+
+test('SC54 G-7 packets from 0.73 keep both M283 codes, bearing indices, records and performance',()=>{
+ const opts={model:'g7',limit:'any',format:'club'};
+ const packets=[
+  [['sky',...Array(31).fill(0)],'',105,7.8],
+  [['sky',0,0,2,0,1,0,0,0,1,0,0,0,0,0,1,2,...Array(15).fill(0)],
+   '-t1-frame-m531r-rotor-g330-segments-24-coverSeat-m763-driveSeat-m764',104.84570310486278,7.722560564119225],
+  [['sky',0,0,1,0,0,0,2,0,1,6,0,0,0,0,1,2,...Array(15).fill(0)],
+   '-t1-frame-narrow-shaft-2-segments-24-timing-42-coverSeat-zz-driveSeat-d605',101.60129366554175,7.0969261843990346],
+  [['sky',0,1,0,1,...Array(17).fill(0)],'-t1-drive-bldc',104.4618578785157,5.41065874621093]
+ ];
+ for(const [packet,key,power,braking] of packets){
+  const {profile:p}=readCar(opts,packet);
+  assert.equal(p.setupKey,key);
+  assert.deepEqual(packCar(p,'sky'),packet);
+  assert.ok(Math.abs(p.power-power)<1e-9&&Math.abs(p.braking-braking)<1e-9);
+ }
+ const p=tunedProfile('g7',null,{rotor:'g485'});
+ const packet=packCar(p,'sky');
+ assert.equal(packet[5],2);
+ for(const index of [5,9,15,16]){
+  const bad=packet.slice();bad[index]=99;
+  assert.throws(()=>readCar(opts,bad));
+ }
+});
+
+test('Assembled open motors retain both races, the brushes, collector and pinion without the chassis saddle',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['g7','es24','es32','f132'])for(const rotor of catalogue(id).rotor[1]){
+   const p=tunedProfile(id,null,{rotor});
+   const car=buildModel(id,'mint',false,null,false,p.setup);
+   car.scale.multiplyScalar(1000);
+   const main=car.getObjectByName('motor-assembly'),arm=main.getObjectByName('armature');
+   const original=arm.getObjectByName('winding').geometry;
+   const d=motorDisplay(car,p,false,'rotorHousing');
+   for(const name of ['drive-plate','brush-plate','cover-bearing','drive-bearing','drive-pinion','brush-carbon','armature','motor-spindle','field-strap','field-segments']){
+    const part=d.group.getObjectByName(name);
+    assert.ok(part,id+' '+name);
+    assert.notEqual(part,main.getObjectByName(name));
+    assert.deepEqual(part.position,main.getObjectByName(name).position);
+   }
+   assert.equal(!!d.group.getObjectByName('cover-tower'),rotor==='g485');
+   assert.ok(d.group.children.every(o=>o.userData.motorIndices!==0));
+   assert.ok(d.group.children.some(o=>o.userData.motorIndices>0));
+   assert.equal(d.group.getObjectByName('winding').userData.turns,p.kit.coil.turns);
+   assert.ok(Number.isFinite(d.floor)&&d.floor<0);
+   d.dispose();
+   assert.equal(arm.getObjectByName('winding').geometry,original);
   }
  }finally{delete globalThis.document}
 });

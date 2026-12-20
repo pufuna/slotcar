@@ -116,7 +116,8 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
   }
   if(id==='g7'){
    spec.segments=index%2?24:20;spec.timing=[34,36,38,40][index%4];
-   spec.rotor=index%3?'g350':'g330';
+   spec.rotor=index%5===2?'g485':index%3?'g350':'g330';
+   if(spec.rotor==='g485')spec.segments=28;
   }
   const options=choices(id,spec);
   if(options.spring){

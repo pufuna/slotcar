@@ -28,12 +28,24 @@ function blank(arm,count){
 // The modelled differences are relative to the stock six-piece build.
 // Heat and torque coefficients are estimates, not supplier measurements.
 export function euroField(arm,count){
- // The G7 options have two poles with ten or twelve cards per pole.
- // Small relative flux and eddy loss corrections are estimates.
+ // Koford race results pair .485 arms with a .620 M735 can and
+ // 28 pieces. The M283s specify .490 arms and a .480 CNC housing.
+ // Use the M471I as a dimensional reference for the latter. The
+ // exact ground profile of either assembled system is unpublished.
  if(arm.name.startsWith('M199SAW')){
-  const n=count===24?24:20;
-  return {code:'M283-'+n+'-350',can:'CNC .480',count:n,shares:Array(n/2).fill(2/n),
-   height:.480*25.4,length:.350*25.4,gain:n===24?1.008:1,loss:n===24?.977:1};
+  const light=arm.name==='M199SAW · Ø .485';
+  const n=light?28:count===24?24:20;
+  const height=light?.465:.480;
+  // M277NN .032" centre pieces and estimated .042" for the 20.
+  // Leave the remaining height to a pair of wider outer pieces.
+  const cards=n/2-2,centre=(n===20?.042:.032)/height,tip=(1-cards*centre)/2;
+  return {code:light?'Open · 28 сегм.':'M283-'+n+'-350',can:light?'M735':'M471I',
+   count:n,shares:[tip,...Array(cards).fill(centre),tip],
+   height:height*25.4,length:.350*25.4,
+   // Estimate the shorter pole face and the reduction in eddy losses
+   // from extra seams. Keep the 20/24 calibration exactly as before.
+   gain:light?1.016*(.465/.480)**.5:n===24?1.008:1,
+   loss:light?.954:n===24?.977:1};
  }
  const [code,can,height,weights=Array(count/2).fill(1)]=blank(arm,count);
  const sum=weights.reduce((a,b)=>a+b,0);
@@ -70,7 +82,7 @@ export function formulaField(arm,count){
 export function fieldLabel({kit,setup,id}){
  const f=kit.field;
  const mm=value=>value.toFixed(2).replace('.',',')+' мм';
- return [f.code??'Клубная сборка',f.can,'2 × '+f.count/2,id?.startsWith('es')?'высота '+mm(f.height):null,'длина '+mm(f.length),'зазор '+mm(setup.airGap)].filter(Boolean).join(' · ');
+ return [f.code??'Клубная сборка',f.can,'2 × '+f.count/2,id?.startsWith('es')||id==='g7'?'высота '+mm(f.height):null,'длина '+mm(f.length),'зазор '+mm(setup.airGap)].filter(Boolean).join(' · ');
 }
 
 // Koford 2026 pp. 5, 8–9. The ground M728 and M729 use a .012" wall.
@@ -78,6 +90,10 @@ export function fieldLabel({kit,setup,id}){
 // unlisted build distinct even if it shares a nominal diameter.
 export function euroHousing(pack){
  const type=pack.can;
+ if(type==='M471I'||type==='M735'){
+  const inside=(type==='M735'?.620:.630)*25.4/2,wall=.015*25.4;
+  return {inside,wall,height:pack.height,outside:inside+wall,known:true};
+ }
  const known=type==='M728'||type==='M729';
  const bore=type==='M521'?.630:type==='M496'?.615:.578;
  const height=type==='M728'||type==='M496'?.450*25.4:pack.height;

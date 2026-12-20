@@ -105,7 +105,7 @@ function brushlessModel(id,s){
 const blanks={
  // M199SAW is custom. .490 fits the two M283-350 set-ups. Stack
  // lengths are winding choices, not Koford part numbers.
- g7:[['g350','M199SAW · 350',.490,.350],['g330','M199SAW · 330',.490,.330]],
+ g7:[['g350','M199SAW · 350',.490,.350],['g330','M199SAW · 330',.490,.330],['g485','M199SAW · Ø .485',.485,.350]],
  es24:[['k300','M619M-E',.480,.300],['s300','M275M-E',.459,.300]],
  es32:[['h240','M255F-E',.480,.240],['h300','M255M-E',.480,.300]],
  f132:[['h235','M255EH',.465,.235],['h240','M255F-E',.480,.240],['s235','M275EH',.459,.235]]
@@ -177,18 +177,22 @@ export function hardwareChoices(id,values={}){
   const code=out.board[1].includes(values.board)?values.board:'club';
   Object.assign(out,controllerOptions(code,poles,kv));
  }else{
-  if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>[key,name+' · '+[d,l].map(n=>(n*25.4).toFixed(2).replace('.',',')).join(' × ')+' мм']));
+  if(blanks[id])out.rotor=select('Якорь',blanks[id].map(([key,name,d,l])=>{
+   const [diameter,length]=[d,l].map(n=>(n*25.4).toFixed(2).replace('.',','));
+   const caption=key==='g485'?'M735 · 28 · '+diameter+'×'+length:name+' · '+diameter+' × '+length;
+   return [key,caption+' мм'];
+  }));
   const arm=rotorSpec(id,values?.rotor);
   if(arm){
    out.motor=windingOptions(id,arm.name);
-   const shafts=arm.name==='M255F-E'?[1.5,2]:[1.5,1.25,2];
+   const shafts=arm.name==='M255F-E'||id==='g7'&&values.rotor==='g485'?[1.5,2]:[1.5,1.25,2];
    out.shaft=['Вал якоря',shafts,shafts.map(n=>String(n).replace('.',',')+' мм')];
   }
   if(blanks[id])out.airGap=['Воздушный зазор',[.2,.1,.15,.25,.3],
    ['0,20 мм','0,10 мм','0,15 мм','0,25 мм','0,30 мм']];
   if(id==='g7'||id.startsWith('es')){
-   const counts=id==='g7'?[20,24]:[6,4,8,10,24,12,16,2];
-   out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
+   const counts=id==='g7'?(values.rotor==='g485'?[28]:[20,24]):[6,4,8,10,24,12,16,2];
+   out.segments=['Сегменты магнитов',counts,counts.map(n=>n===28?'28 · M735':n+' · '+(euroField(arm,n).code??'Клубная сборка'))];
   }else if(id==='f132'){
    const counts=formulaCounts(arm);
    if(counts.length)out.segments=['Сегменты магнитов',counts,counts.map(n=>n+' · '+(formulaField(arm,n)?.code??'Цельная пара'))];
