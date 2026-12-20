@@ -13,7 +13,7 @@ import {panThickness} from './torsion.js';
 const c26=[[23.5,21.1,7,1,-.33],[1,36.1,5.85,.5],[-23.5,33.875,7.5,.8]];
 const h16=[[20,15.14,1.79,1,-.0438],[.835,19.49,3.23,1,-.045],[-16,23.88,9,.8]];
 const pads={
- g7:{wide:wingPads('wide'),narrow:wingPads('narrow')},
+ g7:{wide:wingPads('wide'),narrow:wingPads('narrow'),m531r:wingPads('m531r')},
  prod24:{
   c26,c95:c26,c26t:c26,
   c25:[[23.5,20.9,10,.5],[1,21.25,10,.5],[-24.125,29.625,13,.8]],

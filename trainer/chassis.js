@@ -15,7 +15,7 @@ import {ballastPlan} from './ballast.js';
 import {c95PinionZ} from './production-mount.js';
 import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
-import {wingMounts} from './wing-spec.js';
+import {wingMounts,wingSeat,wingFoot} from './wing-spec.js';
 import {pivotMM} from './drive.js';
 import {clubImage} from './reflection.js';
 import {pickups} from './pickup.js';
@@ -228,7 +228,8 @@ function assembly(car,id,setup){
   const z=side*(f?13:15);
   for(const radius of [1.73,2.65])add(steel,new T.TorusGeometry(radius,.16,8,28),rear.x,rear.y,z+side*2);
   // Solder fillet, formed axle bracket and two removable spacers.
-  box(titanium,rear.x-2,3,z,3.4,2.4,2.1);
+  // Each G-7 plate carries its own posts and motor-box brace.
+  if(!g7)box(titanium,rear.x-2,3,z,3.4,2.4,2.1);
   add(brass,rod(1.71,1.4),rear.x,rear.y,side*(f?16:12));
  }
  // Folded can around an exposed armature. The angular mount is positioned
@@ -462,10 +463,11 @@ function assembly(car,id,setup){
  // bearing and shaft exposed in the cut-out above the lower flange.
  // The .76 mm lower flange sits on the FR4 top face, independently
  // of wheel diameter. Leave the actual shaft at the gear mesh height.
- const baseY=(id==='junior24'?.8+laminate(setup?.frame).gauge+.74:1.96)-rear.y;
+ const baseY=(g7?wingSeat(setup?.frame)+.74:
+  id==='junior24'?.8+laminate(setup?.frame).gauge+.74:1.96)-rear.y;
  for(const s of [-1,1]){
   const z=s*(half+.76);
-  mbox(titanium,0,baseY,z,12.8,.64,4.48);
+  mbox(titanium,0,baseY,z,12.8,.64,g7?1.44:4.48);
   for(const a of [-1,1]){
    mbox(steel,a*4.75,(baseY+1)/2,z,2.21,1-baseY,.76);
    motor(brass,rod(.81,1.52),a*4.75,-1.62,z);
@@ -473,9 +475,12 @@ function assembly(car,id,setup){
   if(falcon){
    for(const a of [-1,1])mbox(steel,a*8.02,baseY+.53,z,5.1,.75,2.4);
   }else if(f)mbox(steel,0,baseY-.36,z,28,.76,2.55);
-  else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
+  else if(g7){
+   const foot=wingFoot(seat,tilt,9,s*(half-.06));
+   motor(steel,stamping(foot,[],.72,.02),0,baseY-.72,0);
+  }else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
  }
- if(!f){
+ if(!f&&!g7){
   // Rounded fillets along the outer edges of the soldered motor feet.
   for(const s of [-1,1]){
    const bead=new T.SphereGeometry(1,16,10);

@@ -93,9 +93,12 @@ export function pitScene(canvas,world){
  const camera=new T.PerspectiveCamera(36,1,.005,60);
  camera.layers.enable(4);
  const row=new T.Group();row.name='pilot-benches';row.scale.setScalar(.001);scene.add(row);
- const pmrem=new T.PMREMGenerator(renderer),sample=new RoomEnvironment();
- const env=pmrem.fromScene(sample,.025);
- sample.dispose();pmrem.dispose();
+ function environment(){
+  const pmrem=new T.PMREMGenerator(renderer),sample=new RoomEnvironment();
+  try{return pmrem.fromScene(sample,.025)}
+  finally{sample.dispose();pmrem.dispose()}
+ }
+ let env=environment();
  const seats=new Map(),target=new T.Vector3();
  let drawer,tools,editing=false,task,bar;
  const points=pointers(canvas,world,invalidate);
@@ -228,7 +231,16 @@ export function pitScene(canvas,world){
    renderer.shadowMap.needsUpdate=true;
  }
  return {
-  invalidate,environment:env.texture,
+  invalidate,get environment(){return env.texture},
+  loseContext(){env.dispose()},
+  restoreContext(){
+   const previous=env.texture;
+   env=environment();
+   row.traverse(o=>{
+    if(o.material?.envMap===previous)o.material.envMap=env.texture;
+   });
+   invalidate();
+  },
   studio(id){
    const car=seats.values().next().value.main;
    const before=[angle,yaw,zoom];

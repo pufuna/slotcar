@@ -24,3 +24,28 @@ export function configureScene(root,profile,renderer){
   }
  });
 }
+
+// Disconnect Three's disposal listeners while their original WebGL context
+// is still lost. Otherwise changing venues later deletes buffers through a
+// stale context. Keep all scene nodes, geometry attributes and map sources.
+export function releaseContext(root){
+ const assets=new Set(),materials=new Set();
+ root.traverse(o=>{
+  if(o.geometry)assets.add(o.geometry);
+  if(o.isInstancedMesh)assets.add(o);
+  if(o.shadow){
+   o.shadow.dispose();
+   o.shadow.map=o.shadow.mapPass=null;
+  }
+  if(Array.isArray(o.material))for(const m of o.material)materials.add(m);
+  else if(o.material)materials.add(o.material);
+ });
+ for(const material of materials){
+  for(const tex of Object.values(material)){
+   if(tex?.isTexture&&!tex.isRenderTargetTexture)assets.add(tex);
+  }
+  if(material.userData.lightMapTexture)assets.add(material.userData.lightMapTexture);
+  material.dispose();
+ }
+ for(const asset of assets)asset.dispose();
+}

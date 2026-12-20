@@ -1,3 +1,4 @@
+import {wingFrame} from './wing-spec.js';
 import {brushlessInClubOnly} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {brushLabel,contactKeys} from './contacts.js';
@@ -82,7 +83,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const engine=document.createElement('span'),mass=document.createElement('b');
    title.textContent=p.kit.frame;
    engine.textContent=(p.kit.brushless?'Бесколлекторный':'Коллекторный')+' · '+p.kit.name;
-   mass.textContent=fmt(p.weight)+' г';
+   mass.textContent=fmt(p.weight,id==='g7'?2:1)+' г';
+   if(id==='g7'){
+    const f=wingFrame(p.setup.frame);
+    engine.textContent+=' · До флага '+fmt(f.lead,2)+' мм';
+   }
    b.dataset.frame=p.setup.frame;b.setAttribute('aria-pressed',p.setup.frame===profile.setup.frame);
    b.append(title,engine,mass);b.disabled=!!locked?.('frame');
    b.onclick=()=>pickFrame(p.setup.frame);
@@ -277,6 +282,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('kitDescription').textContent=active===1?(kit.laminate?
    s.frame==='kolhoza'?'KOLHOZA · Стеклотекстолит 1,5 мм. Две верхние перемычки, потайные заклёпки и косое окно под мотор. Масса и развесовка расчётные.':
    'Стеклотекстолит '+fmt(kit.laminate.gauge,1)+' мм · '+(kit.laminate.foil?'фольга, цельные боковины с передней перемычкой':'раздельные боковины с двумя накладными перемычками')+'. Грузы на ленте сверху.':
+   id==='g7'?'Алюминий '+fmt(wingFrame(s.frame).thickness,2)+' мм. От оси до флага '+fmt(wingFrame(s.frame).lead,2)+' мм. '+
+    (s.frame==='m531r'?'M531R · Стальные стойки и ступенчатая распорка. Масса и развесовка расчётные.':'Грузы на боковых лонжеронах.'):
    pairBars?
    'C26J · Относительная жёсткость спереди '+fmt(pairBars.front.stiffness,2)+'×, сзади '+fmt(pairBars.rear.stiffness,2)+'×. '+
    (s.frame==='c26t'?'Реконструкция C26T по боковинам C26PT толщиной 1,016 мм. Масса расчётная.':

@@ -69,7 +69,7 @@ const coords={
 function tableShadow(course,name,sx,sz){
  const canvas=document.createElement('canvas');
  canvas.width=1024;canvas.height=512;
- const ctx=canvas.getContext('2d');
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.fillStyle='white';ctx.fillRect(0,0,1024,512);
  const floor=name==='floor';
  ctx.setTransform(1024/(18*sx),0,0,512/(14*sz),512,256);
@@ -109,7 +109,7 @@ function roadScale(material,course){
  stations.needsUpdate=true;
  const canvas=document.createElement('canvas');
  canvas.width=128;canvas.height=96*10;
- const ctx=canvas.getContext('2d');
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.font='bold 64px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
  for(let i=1;i<10;i++)ctx.fillText(String(i*10),64,i*96+49);
  const digits=new T.CanvasTexture(canvas);digits.flipY=false;
@@ -127,7 +127,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
    const {width,height}=tex.image;
    const canvas=document.createElement('canvas');
    canvas.width=width;canvas.height=height;
-   const ctx=canvas.getContext('2d');
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
    ctx.drawImage(tex.image,0,0);
    const pixels=ctx.getImageData(0,0,width,height).data;
    const sample=(x,y)=>pixels[4*((y+height)%height*width+x)+1];

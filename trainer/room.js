@@ -14,7 +14,9 @@ export const deckThickness=.093;
 function canvasMap(w,h,paint){
  if(typeof document==='undefined')return new T.Texture();
  const c=document.createElement('canvas');c.width=w;c.height=h;
- paint(c.getContext('2d'),w,h);
+ // Keep a CPU backing store for the deck and the markings. An accelerated
+ // canvas can lose all its pixels when the GPU process restarts.
+ paint(c.getContext('2d',{willReadFrequently:true}),w,h);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;
  return tex;

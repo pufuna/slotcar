@@ -4,14 +4,27 @@
 export const wingAxle=-51;
 const wide={thickness:25.4*.063,lead:25.4*4.409,rail:3.85,front:32.7,rear:29.2,pins:[-28,32]};
 const narrow={thickness:25.4*.080,lead:25.4*3.850,rail:2.86,front:32.4,rear:31.3,pins:[-28,28]};
-export const wingFrame=key=>key==='narrow'?narrow:wide;
+// M531R, the .063 aluminium kit of the M531Q. Photos show a nearly
+// parallel pair of side rails, with pin tubes out at the corners.
+const omo={thickness:25.4*.063,lead:25.4*4.110,rail:3.1,front:35.58,rear:34.9,pins:[-25.9,56.15]};
+export const wingFrame=key=>key==='m531r'?omo:key==='narrow'?narrow:wide;
+// Top of the blank plus the solder line. The motor stays on its pitch
+// circle, so the two types of motor support shorten on thicker frames.
+export const wingSeat=key=>.8+wingFrame(key).thickness+.03;
+// Trim the solder tab parallel to the inner face of the axle post,
+// independently of motor angle. ±13.25 mm is in the chassis frame.
+export function wingFoot(seat,angle,width,start){
+ const side=Math.sign(start),x=width/2;
+ const end=u=>[u,((side*13.25-seat.position.z)/seat.scale.z+u*Math.sin(angle))/Math.cos(angle)];
+ return [[-x,start],[x,start],end(x),end(-x)];
+}
 export const wingPivot=key=>wingFrame(key).lead+wingAxle;
 export const wingMounts=key=>{
  const f=wingFrame(key);
  return {xs:f.pins,edge:40.45,y:.8+f.thickness+.76};
 };
 export function railAt(f,x){
- return f.rear+(x+28)*(f.front-f.rear)/(f.pins[1]+28);
+ return f.rear+(x-f.pins[0])*(f.front-f.rear)/(f.pins[1]-f.pins[0]);
 }
 export function wingPads(key){
  const f=wingFrame(key),slope=railAt(f,1)-railAt(f,0);

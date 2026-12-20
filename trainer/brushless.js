@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {stamping} from './frame.js';
+import {wingSeat,wingFoot} from './wing-spec.js';
 import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
 import {bldc,bellSpec} from './equipment.js';
@@ -138,9 +140,13 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  }else{
   // Leave the shaft and front bearing free through the fork.
   const centres=3*mm+1.06;
-  mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),1.46,.87).translate(0,-6.08,mount),
+  const sole=id==='g7'?wingSeat(setup.frame)-seat.position.y:-7.43;
+  const foot=sole+.62;
+  const tab=id==='g7'?stamping(wingFoot(seat,shaft.rotation.y,12,mount-.9),[],.62,0).translate(0,sole,0):
+   box(12,.62,5.6).translate(0,sole+.31,mount+1.9);
+  mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),-5.35-foot,.87).translate(0,(foot-5.35)/2,mount),
    ...[-1,1].map(side=>box(1.92,6.6,.87).translate(side*centres,-2.05,mount)),
-   box(12,.62,5.6).translate(0,-7.12,mount+1.9)]);
+   tab]);
   for(const sign of [-1,1])part(shaft,'stator-screw',rod(.77,1.2).translate(sign*centres,0,mount+.44),ink);
   mesh(shaft,'stator-hub',finish,[collar(4.85,2.52*mm,1.1).translate(0,0,mount-1),
    collar(3*mm,2.51*mm,mount-front+2.42).translate(0,0,mount-.7)]);

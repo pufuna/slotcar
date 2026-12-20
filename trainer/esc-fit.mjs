@@ -46,7 +46,7 @@ function fit(car){
 }
 let failed=0;
 console.log('model,frame,board,body,motor,length_mm,width_mm,height_mm,contacts');
-for(const id of ['prod24','prod32','es24','es32','f132','junior24'])for(const [frame] of frameList(id)){
+for(const id of ['prod24','prod32','es24','es32','f132','junior24','g7'])for(const [frame] of frameList(id)){
  if(frameDrive(id,frame)==='dc')continue;
  for(const [unit] of bldc[id])for(const board of choices(id,{frame,drive:'bldc',unit}).board[1].slice(1))for(const shape of [0,1,2]){
   const p=tunedProfile(id,null,{frame,drive:'bldc',unit,board,ballast:6,brace:1.6,frontBar:1.3,rearBar:1.3,torsion:1.4},shape);

@@ -30,7 +30,7 @@ import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
-import {profiles,qualityFor,pixelScale,configureScene} from './graphics.js';
+import {profiles,qualityFor,pixelScale,configureScene,releaseContext} from './graphics.js';
 import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
 import {follow,mobileView} from './sight.js';
 import {motor} from './motor.js';
@@ -315,12 +315,14 @@ function resize(){
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
  graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
+ releaseContext(scene);
+ rubber.texture.dispose();hostSurface?.texture.dispose();pits.loseContext();
  if(running)change();
  engine(game,false,0,0);
  $('message').textContent='Восстанавливаем изображение…';$('message').hidden=false;
 });
 screen.addEventListener('webglcontextrestored',()=>{
- graphicsLost=false;pits.invalidate();
+ graphicsLost=false;pits.restoreContext();
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  applyQuality();

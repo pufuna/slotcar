@@ -108,6 +108,8 @@ export function pitMenu(world){
  }
  return {
   get environment(){return scene?.environment},
+  loseContext:()=>scene?.loseContext(),
+  restoreContext:()=>scene?.restoreContext(),
   hide,park,fit,restore,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   atTable(entry,style,reset=false){

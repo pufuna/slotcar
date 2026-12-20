@@ -1,3 +1,4 @@
+import {omoDelta} from './wing-plate.js';
 import {laminates,group16,sixteen,plateDelta} from './fr4.js';
 import {hawkClass,productionFrameClass,brushlessInClubOnly} from './frame-family.js';
 import {axialOptions,axialKit} from './axial.js';
@@ -11,7 +12,7 @@ import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
 // The model names describe references for our own geometry. The mass
 // deltas, flex response and electrical curves are estimates, not dyno data.
 const frames={
- g7:[['wide','Koford · Wide Rail Xtra',0,1],['narrow','Koford · M736F',-1.6,.988]],
+ g7:[['wide','Koford · Wide Rail Xtra',0,1],['narrow','Koford · M736F',-1.6,.988],['m531r','Koford · M531R',omoDelta.grams,1]],
  es24:[['horky','Horky 2020',0,1],['dubick','Dubick 2026',-2,.99],['h16','Horky 2016',1,1.005]],
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02],['mack','Mack F1/32 · Falcon',5,1.012]],
