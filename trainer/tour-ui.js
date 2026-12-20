@@ -8,6 +8,7 @@ import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
 import {saveCSV} from './results.js';
 import {equipmentLine} from './opponents.js';
+import {tear,mountLabel} from './body-entry.js';
 import {assessment} from './damage.js';
 import {classes} from './classes.js';
 import {slots,sequence,stripeColor} from './lanes.js';
@@ -88,8 +89,13 @@ export function cupMenu(heat,options){
  const number=$('tourNumber');
  $('chooseEntry').hidden=!!heat;
  $('tourEntry').hidden=!series?.config.russian;
- set('checkEntry',heat?'Техком · № '+heat.player.entry:'Техком');
- $('checkEntry').onclick=()=>options.technical(heat,options.profile,options.paint,+number.value);
+ let second;
+ function nomination(card){
+  second=card;
+  set('checkEntry',heat?'Техком · № '+heat.player.entry:second?'Техком · два кузова':'Техком · заявить запасной кузов');
+ }
+ nomination();
+ $('checkEntry').onclick=()=>options.technical(heat,options.profile,options.paint,+number.value,second,nomination);
  $('postToggle').setAttribute('aria-expanded','false');
  custodyPanel(heat);
  $('practiceEnd').hidden=!heat?.practice||!!heat.results;
@@ -162,7 +168,7 @@ export function cupMenu(heat,options){
     return b;
    }));
   }
-  number.onchange=drawChildren;
+  number.onchange=()=>{nomination();drawChildren()};
   const rules=()=>{
    const count=+size.value,large=count===2*n;
    const ru=$('tourFormat').value==='ru';
@@ -172,6 +178,7 @@ export function cupMenu(heat,options){
     number.replaceChildren(...Array.from({length:count},(_,i)=>new Option('№ '+(i+1),i+1)));
     number.value=String(selected&&selected<=count?selected:1);
    }
+   if(second&&(!ru||second.entry!==+number.value))nomination();
    $('childField').hidden=!ru||model!=='prod32';
    if(!$('childField').hidden)drawChildren();
    $('tourJudge').hidden=!ru;
@@ -214,7 +221,7 @@ export function cupMenu(heat,options){
     confirmed=true;set('tourStatus','Новый кубок заменит сохранённый. Можно сначала выгрузить протокол.');
     set('tourGo','Заменить и начать');return;
    }
-   start(null,$('childField').hidden?undefined:[...children]);
+   start(null,$('childField').hidden?undefined:[...children],second);
   };
  }else{
   const {groups,done}=series;
@@ -332,6 +339,8 @@ export function cupMenu(heat,options){
   const p=series.pilots[0],car=heat.player;
   set('tourCondition',result&&p.pit?'Ремонт и замена шин · Выезд через 3 с после старта':
    assessment(result&&!heat.spectator?p.damage:car.damage)+' · '+fmt(car.tyres.clearance)+' мм · ≈ '+Math.round(car.motorTemp)+' °C');
+  const torn=tear(car.damage);
+  if(torn)$('tourCondition').textContent+=' · Надрывы у булавок · '+mountLabel(car.damage);
   const gap=series.handover?.at(-1)?.newPair?.[0];
   if(ru&&result&&gap!=null&&!heat.spectator)set('tourCondition',
    'Повторный Техком · '+fmt(gap)+' мм. Новый комплект перед серией · '+fmt(car.tyres.initial)+' мм.');
@@ -345,7 +354,8 @@ export function cupMenu(heat,options){
   $('tourRepair').onclick=()=>{service(p);options.service()};
   if(ru){
    $('tourRepair').hidden=true;
-   set('raceService',due?'Ремонт и привод !':'Ремонт и привод');
+   set('raceService',due||torn?'Ремонт и привод !':'Ремонт и привод');
+   if(torn)$('raceService').title='Надрыв у булавки. Откройте «На столе» для ремонта или замены кузова.';
   }else $('tourRepair').disabled=false;
   route(done||repeat||!result&&heat.qual?0:next,n);
   set('tourStatus',!saved?'Не удалось сохранить кубок. Продолжайте в этом окне.':

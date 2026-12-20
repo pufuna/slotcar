@@ -4,6 +4,11 @@ export function straighten(d){
  d.body=0;
  delete d.shift;delete d.foldL;delete d.foldR;
 }
+// A torn pin hole stays on the removed shell. Straightening a fold or
+// reseating a pin cannot replace the missing material.
+export function reinforce(d){
+ delete d.tearL;delete d.tearR;
+}
 export function adjust(d){straighten(d);d.brush=0}
 
 // Provisional response to a single impact. The normal component determines
@@ -17,6 +22,15 @@ export function impact(session,normal,front,side=0){
  const point=Math.min(1,Math.max(-1,front));
  d.body=Math.min(1,d.body+energy*(1-.4*Math.abs(point)));
  displaceShell(session.car.id,d,energy,normal,point,side);
+ if(session.shells){
+  // Provisional shear model for registered bodies. Use the same signed
+  // impulse as the folds. A glancing scrape does not elongate a hole.
+  const excess=Math.max(0,normal*Math.min(1,Math.abs(side))-5);
+  if(excess){
+   const key=side>0?'tearL':'tearR';
+   d[key]=Math.min(1,(d[key]??0)+.03*excess**2);
+  }
+ }
  d.brush=Math.min(1,d.brush+energy*Math.max(0,point));
  d.axle=Math.min(1,d.axle+energy*Math.max(0,-point)*(1-(session.car.kit?.brace?.protection??0)));
 }

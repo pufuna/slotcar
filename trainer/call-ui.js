@@ -51,7 +51,9 @@ export function callBoard(renderer,pits){
   label('callEntry','№ '+number);
   label('callDriver',pilots[0].name);
   label('callClass',profile.name);
-  label('callKit',equipmentLine(profile,true));
+  const set=pilots[0].shells;
+  label('callKit',equipmentLine(profile,true)+(set?.other?' · Два кузова':''));
+  if(set?.active===2)label('callClass',profile.name+' · запасной кузов');
   modelPhoto(renderer,pits,profile,racePaint(series,0),{entry:number},$('callCar'));
   label('callLead',qual?'Порядок вызова · вы '+call+' из '+ids.length:'Стартовые дорожки');
   const choices=freeLanes(series);

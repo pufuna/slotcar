@@ -175,7 +175,10 @@ export class Session{
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
   const loadGrip=this.updateLoad(k);
-  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k,this.skew)*loadGrip*grip*(1-.14*axle-.12*body*Math.min(1,this.v*this.v/144));
+  // Pin play upsets the shell at speed even after the lip is straight.
+  // Limit the combined loss to the existing maximum shell penalty.
+  const loose=this.shells?Math.min(1,body+.3*((this.damage.tearL??0)+(this.damage.tearR??0))):body;
+  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k,this.skew)*loadGrip*grip*(1-.14*axle-.12*loose*Math.min(1,this.v*this.v/144));
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
   const rearShare=(1-this.guideShare)/.57;

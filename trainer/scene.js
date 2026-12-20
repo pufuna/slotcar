@@ -15,7 +15,7 @@ import {careerMenu} from './career-ui.js';
 import {brakePanel} from './brake-ui.js';
 import {BrakeKeys} from './lane-brake.js';
 import {StagedThrottle,stageCodes} from './stages.js';
-import {createSeries,TimedHeat,freshLanes} from './competition.js';
+import {sealBodies,createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
 import {sprintProtocol,saveCSV} from './results.js';
 import {canPit,requestPit} from './ru-race.js';
@@ -594,6 +594,7 @@ let botRace;
 initRivals();
 let cup,roads,saved=true,trainingLane,preSeason;
 const career=careerMenu({
+ paint:id=>schemeFor(id).id,technical,
  verifyFinish,
  podium:awards.show,
  show:()=>panel('careerPanel'),
@@ -628,7 +629,7 @@ function cupSetup(){
   description:course.city+' · '+course.name+'　/　'+model.name+'　/　Дорожка '+laneNumber(game.index,course.id),
   lanes:course.lanes,profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
-  start:(previous,juniors)=>{
+  start:(previous,juniors,second)=>{
    trainingLane=game.index;
    if(previous){
     cup=previous.series;roads=previous.banks;
@@ -636,11 +637,16 @@ function cupSetup(){
     selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
     trainingLane=laneIndex(c.lane,c.course);
    }else{
-    cup=createSeries({juniors,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
+    cup=createSeries({juniors,paint:car.userData.livery,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
      opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,$('tourCars').value,$('tourFormat').value==='ru',course,game.index),
      marshal:$('tourMarshal').value==='yes',cut:$('tourCut').value,
      qual:+$('tourQual').value,duration:+$('tourTime').value,count:+$('tourCount').value});
+    if(cup.config.russian&&!sealBodies(cup,model,second)){
+     cup=null;
+     $('tourStatus').textContent='Проверьте номер и кузова в Техкоме перед стартом.';
+     return;
+    }
     roads=[freshLanes()];
    }
    nextCall();

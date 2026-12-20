@@ -44,6 +44,9 @@ export function racePaint(series,id){
  const {model,paint,shell,opponents}=series.config;
  const own=liveryFor(model,paint);
  if(!id)return finishId(own,shell);
+ // The sealed finish stays with the pilot through re-seeding.
+ const issued=series.pilots?.[id]?.shells;
+ if(issued)return issued.finish;
  const group=series.groups.find(g=>g.includes(id));
  const slot=group.filter(i=>i!==0).indexOf(id);
  const colours=liveries.filter(s=>s.id!==(own.colour??own.id));

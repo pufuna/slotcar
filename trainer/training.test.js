@@ -9727,3 +9727,140 @@ test('Rear arch geometry folds only the struck lip and returns exactly after rep
   }
  }finally{delete globalThis.document}
 });
+
+import {sealBodies} from './competition.js';
+import {bodyCard,issuedPair,tear} from './body-entry.js';
+
+function sealedField(model='es24',second=true,settings={}){
+ const f=issueFixture(model,2,settings);
+ const {series,car}=f;
+ const card=bodyCard(car,series.config.paint,entryNumber(series.config,0));
+ assert.ok(sealBodies(series,car,second?card:null));
+ return f;
+}
+test('Body §4.2.8 · identical mould, paint, chassis and entry including private colours',()=>{
+ const f=issueFixture('prod24',8,{paint:'#fa0301#fcfcfc',shell:1});
+ const car=tunedProfile('prod24','black',f.car.setup,1);
+ const card=bodyCard(car,f.series.config.paint,8);
+ assert.equal(card.finish,'s1:#fa0301#fcfcfc');
+ for(const changed of [{entry:3},{model:'es24'},{frame:'c95'},{finish:'s2:#fa0301#fcfcfc'},{finish:'s1:#fa0301#000000'}]){
+  assert.equal(sealBodies(f.series,car,{...card,...changed}),false);
+  assert.ok(f.series.pilots.every(p=>!p.shells));
+ }
+ assert.ok(!bodyCard({...car,kit:{issues:['отказ']}},'mint',8));
+ assert.ok(sealBodies(f.series,car,card));
+ assert.ok(!sealBodies(f.series,car,card));
+ const h=new TimedHeat(f.series,f.course,car,[freshLanes()],cleanRun);
+ h.tick=0;
+ assert.ok(issuedPair(h,h.player));
+ h.player.raceColour='s1:scarlet';assert.ok(!canPit(h,h.player,'swap'));
+ h.player.raceColour=card.finish;
+ h.player.entry=4;assert.ok(!canPit(h,h.player,'swap'));
+ const solo=sealedField('es24',false),single=solo.next();
+ single.tick=0;
+ assert.ok(!requestPit(single,single.player,'swap'));
+ assert.ok(!sealBodies(solo.series,solo.car,bodyCard(solo.car,'mint',2)));
+ const old=issueFixture('es24',2);old.finish();
+ assert.ok(!sealBodies(old.series,old.car,bodyCard(old.car,'mint',2)));
+ const legacy=old.next();legacy.tick=0;
+ assert.ok(!requestPit(legacy,legacy.player,'swap'));
+ assert.ok(!requestPit(legacy,legacy.player,'patch'));
+ const club=issueFixture('prod24',8,{russian:false});
+ assert.ok(!sealBodies(club.series,club.car,bodyCard(club.car,'mint',8)));
+});
+test('Body §4.2.9 · reversible exchange isolates shell damage on every class and course',()=>{
+ for(const {id} of classes)for(const venue of venues){
+  const f=sealedField(id,true,{course:venue.id}),c=circuit(venue.id);
+  const h=new TimedHeat(f.series,c,f.car,[freshLanes()],cleanRun),s=h.player;
+  h.tick=0;s.started=true;s.s=8;s.tyres.advance(740);
+  s.damage.brush=.19;s.damage.axle=.12;s.mechanics.gear=.25;
+  impact(s,9,-.6,1);
+  const original={...s.damage},wear=s.tyres.seconds;
+  assert.ok(tear(original)>0&&original.tearL&&!original.tearR);
+  assert.equal(canPit(h,s,'tyres'),false);
+  assert.ok(requestPit(h,s,'swap'));
+  assert.ok(!requestPit(h,s,'swap'));
+  const wait=Math.round(pitSeconds(h,'swap')/dt);
+  for(let i=1;i<wait;i++)h.step(1,.55,0);
+  assert.deepEqual(s.damage,original);assert.equal(s.shells.active,1);
+  h.step(1,.55,0);
+  assert.equal(s.s,afterGate);assert.equal(countedPart(s),0);
+  assert.equal(s.tyres.seconds,wear);assert.equal(s.mechanics.gear,.25);
+  assert.deepEqual(s.damage,{body:0,brush:original.brush,axle:original.axle});
+  assert.equal(s.shells.active,2);assert.equal(s.shells.other.tearL,original.tearL);
+  assert.equal(f.series.pilots[0].shells.active,1);
+  impact(s,8,0,-1);
+  const right=s.damage.tearR;
+  assert.ok(right>0);
+  assert.ok(requestPit(h,s,'swap'));
+  for(let i=0;i<wait;i++)h.step(0,.55,0);
+  assert.equal(s.shells.active,1);assert.deepEqual(s.damage,original);
+  assert.equal(s.shells.other.tearR,right);assert.equal(s.serviced,8);
+  assert.equal(s.shells.other.axle,undefined);
+ }
+});
+test('Body §2.5.11–15 · no spare issued during a stop, transfer or warm-up, one swap on the last tick',()=>{
+ const {series,car,course,finish,next}=sealedField();
+ const q=next(),p=q.player;
+ assert.ok(!requestPit(q,p,'swap'));
+ q.tick=q.limit-1;assert.ok(!requestPit(q,p,'swap',true));
+ finish(q);
+ const warm=next(true);warm.tick=0;
+ assert.ok(!requestPit(warm,warm.player,'swap'));finish(warm);
+ const h=next(),s=h.player;
+ h.tick=h.limit-Math.round(1/dt);s.clock=h.tick*dt;
+ s.started=true;s.s=s.track.length/2;s.laps=[{time:5}];
+ impact(s,9,-.7,1);
+ h.stoppage={};assert.ok(!requestPit(h,s,'swap',true));h.stoppage=null;
+ assert.ok(!requestPit(h,s,'swap'));assert.ok(requestPit(h,s,'swap',true));
+ while(!h.results)h.step(0,.5,0);
+ const pilot=series.pilots[0];
+ assert.equal(pilot.shells.active,1);assert.equal(pilot.pendingRepair.target,2);
+ assert.equal(pilot.score.part,0);assert.equal(pilot.score.laps,1);
+ assert.equal(pilot.history.at(-1).pit,1);
+ const storage={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ assert.ok(saveCup(series,series.groups.map(freshLanes),storage));
+ const saved=loadCup(storage);
+ const resumed=new TimedHeat(saved.series,course,car,saved.banks,cleanRun),r=resumed.player;
+ assert.equal(r.servicing,'swap');assert.equal(r.shells.active,1);
+ while(resumed.tick<0)resumed.step(0,.5,0);
+ for(let i=1;i<Math.round(3/dt);i++)resumed.step(0,.5,0);
+ assert.equal(r.shells.active,1);
+ resumed.step(0,.5,0);
+ assert.equal(r.shells.active,2);assert.equal(r.s,afterGate);
+ assert.equal(r.serviced,3);assert.ok(r.shells.other.tearL>0);
+ resumed.complete();
+ assert.equal(saved.series.pilots[0].shells.active,2);
+ assert.equal(saved.series.pilots[0].pendingRepair,undefined);
+ assert.ok(saved.series.pilots[0].shells.other.tearL>0);
+ assert.match(protocol(saved.series),/Замена кузова → запасной/);
+});
+test('Body mounting damage survives free adjustment, costs high-speed grip and is repairable with a single shell',()=>{
+ const {next}=sealedField('es32',false),h=next(),s=h.player;
+ h.tick=0;
+ impact(s,20,0,.2);assert.equal(tear(s.damage),0);
+ impact(s,10,0,-1);adjust(s.damage);
+ assert.ok(s.damage.tearR>0);assert.equal(s.damage.body,0);
+ const fresh=next().player;
+ for(const sample of [fresh,s]){sample.v=sample.wheelSpeed=14;sample.tick(1,.5,0)}
+ assert.ok(s.gripFactor<fresh.gripFactor);
+ assert.ok(requestPit(h,s,'repair'));
+ for(let i=0;i<Math.round(pitSeconds(h,'repair')/dt);i++)h.step(0,.55,0);
+ assert.ok(s.damage.tearR>0);
+ assert.ok(requestPit(h,s,'patch'));
+ for(let i=0;i<Math.round(pitSeconds(h,'patch')/dt);i++)h.step(0,.55,0);
+ assert.equal(tear(s.damage),0);assert.equal(s.shells.active,1);
+ assert.ok(!canPit(h,s,'patch'));
+});
+test('Body · bots retain inspection paint and choose a healthy spare after a hard side impact',()=>{
+ const f=sealedField(),h=f.next(),s=h.sessions[1];
+ const paint=racePaint(f.series,1);
+ h.tick=0;impact(s,10,0,1);h.step(0,.55,0);
+ assert.equal(s.servicing,'swap');
+ for(let i=1;i<Math.round(4/dt);i++)h.step(0,.55,0);
+ assert.equal(s.shells.active,2);assert.equal(s.damage.body,0);
+ f.finish(h);assert.equal(racePaint(f.series,1),paint);
+ const next=f.next(),bot=next.sessions[1];
+ next.tick=0;impact(bot,10,0,-1);next.step(0,.55,0);
+ assert.equal(bot.servicing,'patch');
+});

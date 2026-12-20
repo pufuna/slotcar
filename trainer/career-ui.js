@@ -2,7 +2,7 @@ import {gearLabel} from './gearing.js';
 import {classes} from './classes.js';
 import {circuit} from './track.js';
 import {youthEvent,youthSeries} from './youth.js';
-import {stageName} from './competition.js';
+import {sealBodies,stageName} from './competition.js';
 import {nickname} from './heat.js';
 import {defaultOmission,careerProtocol,finishFinal,appointment,careerCar,checkpointCareer,loadCareer,lockFor,nextEvent,nextSeason,
  purchase,rankOf,ranks,resumeCareer,saveCareer,scheduleFor,careerNames,meetingsFor,junior,startCareer,teamClasses,teams,teamTable,titles,upgrades} from './career.js';
@@ -175,10 +175,23 @@ export function careerMenu(ui){
    });
    controls.append(retire);
   }
+  let second;
+  if(!active&&!car.kit.issues.length){
+   const check=action('seasonBodies','Техком · запасной кузов',()=>{
+    ui.technical(null,car,ui.paint(model),1,second,card=>{
+     second=card;check.textContent=card?'Техком · два кузова':'Техком · запасной кузов';
+    });
+   });
+   controls.append(check);
+  }
   const go=action('seasonGo',active?'Продолжить':'На квалификацию',()=>{
    if(!active&&meet!=='club')event=meet;
    const packet=active?resumeCareer(state):startCareer(state,entry,omit);
-   if(!active)checkpointCareer(state,packet.series,packet.banks);
+   if(!active){
+    packet.series.config.paint=ui.paint(model);
+    if(!sealBodies(packet.series,car,second))throw Error('Техком · повторите заявку кузова');
+    checkpointCareer(state,packet.series,packet.banks);
+   }
    if(!save()){draw();return}
    message='';ui.start(packet);
   },'hot');

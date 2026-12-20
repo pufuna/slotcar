@@ -1,3 +1,4 @@
+import {mountLabel,shellName,tear} from './body-entry.js';
 import {productionFrameClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
 import {brushLabel,brushResistance} from './contacts.js';
@@ -32,6 +33,7 @@ export function serviceMenu(car,heat,back,resume){
  const display=confirm=>{
   choices.hidden=!ru||confirm;
   order.hidden=!confirm;
+  $('serviceBodies').hidden=confirm||!ru||!car.shells;
   for(const el of [jobs,notes,$('driveLoss'),$('driveBack').parentElement])el.hidden=confirm;
  };
  function review(job,source){
@@ -39,7 +41,8 @@ export function serviceMenu(car,heat,back,resume){
   const reset=bench||carry>0;
   display(true);
   $('pitKindLabel').textContent=(bench?'На столе':'У трассы')+' · '+seconds+' с';
-  $('pitOperation').textContent=jobName(job,heat.qual,profile.id);
+  $('pitOperation').textContent=job==='swap'?shellName(car.shells.active)+' → '+shellName(3-car.shells.active).toLowerCase()+' кузов':
+   jobName(job,heat.qual,profile.id);
   $('pitFrom').textContent=car.started?fmt(from,2)+' м от старта':'До старта круга';
   $('pitTo').textContent=reset?'За датчиками · '+Math.round(afterGate*100)+' см':'На то же место';
   $('pitPlan').textContent=carry>0?
@@ -48,6 +51,8 @@ export function serviceMenu(car,heat,back,resume){
   $('pitEffect').textContent=reset?
    'Зачтутся полные круги. Потеря дистанции — '+fmt(progress,3)+' круга.':
    'Пройденная часть круга сохранится.';
+  if(job==='swap')$('pitPlan').textContent+=' Снятый кузов сохранит повреждения. Шины, ось и щётки останутся на месте.';
+  if(job==='patch')$('pitPlan').textContent+=' Кузов выправят и усилят у булавок. Шины и ось останутся на месте.';
   $('pitEffect').classList.toggle('warning',!!reset);
   $('pitAccept').textContent=carry?'Начать с переносом':'Начать · '+seconds+' с';
   $('pitAccept').onclick=()=>{if(requestPit(heat,car,job,true))resume()};
@@ -103,7 +108,24 @@ export function serviceMenu(car,heat,back,resume){
    row.append(detail,amount,action);jobs.append(row);
   }
   if(ru){
-   if(bench)add('repair','Задняя ось · повреждение',car.damage.axle,heat.qual?'Ремонт без шин':'Полный ремонт и шины',true);
+   const set=car.shells,display=$('serviceBodies');
+   display.replaceChildren();
+   if(set){
+    for(const n of [1,2]){
+     const active=n===set.active,d=active?car.damage:set.other;
+     const item=part('div','');
+     if(active)item.className='mounted';
+     const title=shellName(n)+(active?' · на модели':d?' · на столе':' · не заявлен');
+     item.append(part('b',title),part('span',d?'Деформация '+fmt(100*d.body,0)+'%　·　Надрывы '+mountLabel(d):'Заявка на Техкоме до квалификации'));
+     display.append(item);
+    }
+    if(!bench&&!visit)$('pitRule').textContent+=' На столе можно '+(set.other?'сменить кузов или ':'')+'усилить крепления.';
+   }
+   if(bench){
+    if(set?.other)add('swap','Повреждение второго кузова',Math.max(set.other.body,tear(set.other)),'Поставить '+shellName(3-set.active).toLowerCase(),true);
+    if(set)add('patch','Надрывы у булавок',tear(car.damage),'Усилить крепления');
+    add('repair','Задняя ось · повреждение',car.damage.axle,set?(heat.qual?'Ось, щётки и правка':'Ось, щётки, правка и шины'):heat.qual?'Ремонт без шин':'Полный ремонт и шины',true);
+   }
    else{
     add('adjust','Щётки и кузов',Math.max(car.damage.brush,car.damage.body),'Поправить');
     if(!heat.qual)add('tyres','Износ шин · клиренс '+fmt(car.tyres.clearance,3)+' мм',1-car.tyres.clearance/Math.max(.001,car.tyres.initial),'Заменить шины',car.tyres.seconds>0);

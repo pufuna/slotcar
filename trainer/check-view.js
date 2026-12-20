@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {bodyCard,matchesCard,shellName,mountLabel} from './body-entry.js';
 import {checkSheet} from './check-sheet.js';
 import {displayCar,releaseDisplay} from './pit-scene.js';
 import {photograph,visibleBounds} from './podium-view.js';
@@ -52,7 +53,7 @@ export function checkView(renderer,pits){
  toggle.onclick=()=>readings(table.hidden);
  $('tcClose').onclick=()=>dialog.close();
  dialog.onclose=()=>{if(!dialog.open)pick.onchange=onView=null};
- function admission(heat,profile,paint,number){
+ function admission(heat,profile,paint,number,second,change){
   $('tcAudit').hidden=true;
   onView=null;
   const entries=heat?heat.sessions.filter(Boolean).sort((a,b)=>a.entry-b.entry):
@@ -72,6 +73,31 @@ export function checkView(renderer,pits){
    $('tcNote').textContent=!ok?errors.join(' · '):heat?
     'Номер участника остаётся на кузове и шасси. Цветная наклейка меняется вместе с дорожкой.':
     'Образец маркировки. На шасси рядом с номером ставится отметка контролёра. Цветную наклейку дорожки добавят перед стартом.';
+   const row=$('tcBodies'),button=$('tcSpare');
+   row.hidden=!ok||(heat?!s.shells:!change);
+   button.hidden=!!heat;
+   button.onclick=null;
+   if(!row.hidden){
+    if(heat){
+     const set=s.shells;
+     $('tcCount').textContent=shellName(set.active)+' на модели · '+(set.other?'допущены оба кузова':'один кузов');
+     $('tcMatch').textContent='Крепления · '+mountLabel(s.damage)+(set.other?'　/　'+shellName(3-set.active)+' · '+mountLabel(set.other):'');
+    }else{
+     const main=bodyCard(car,paint,entry);
+     const refresh=()=>{
+      const pair=matchesCard(main,second);
+      $('tcCount').textContent=pair?'Допущены основной и запасной · № '+entry:'Основной кузов · № '+entry;
+      $('tcMatch').textContent=pair?'Форма и окраска совпадают. Номер общий.':'§ 4.2.8 · Можно добавить точную копию с той же окраской.';
+      button.setAttribute('aria-pressed',String(pair));
+      button.textContent=pair?'Снять запасной':'Заявить запасной';
+     };
+     button.onclick=()=>{
+      second=matchesCard(main,second)?undefined:{...main};
+      change(second);refresh();
+     };
+     refresh();
+    }
+   }
    const mark=ok?{entry,number:lane,color:heat?laneColor(s.index,s.course):null}:null;
    modelPhoto(renderer,pits,car,s.raceColour??paint,mark);
   };
@@ -86,6 +112,7 @@ export function checkView(renderer,pits){
   pick.selectedIndex=Math.max(0,records.findIndex(r=>!r.id));
   $('tcLevel').textContent=(venue?.city??'Кубок')+' · Финиш · § 2.3.13';
   $('tcTitle').textContent='Итоговый Техком · '+records.length;
+  $('tcBodies').hidden=true;$('tcSpare').onclick=null;
   $('tcAudit').hidden=false;
   let photo;
   // The stored readings are authoritative. Rebuild the illustration

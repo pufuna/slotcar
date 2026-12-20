@@ -1613,3 +1613,37 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #brakeTune button{font:750 12px Manrope;flex:1 1 max-content;padding:6px 10px;background:var(--tile);height:34px}
 #brakeTune button:enabled:hover{background:var(--hover)}
 #brakeTune button:disabled{opacity:.58;cursor:default}
+
+/* Registered bodies at scrutineering and under race time. */
+#tcBodies,#serviceBodies{display:flex;gap:12px;align-items:center;margin-top:9px}
+#tcBodies,#serviceBodies>div{border:var(--line);border-radius:8px;padding:8px 12px}
+#tcBodies{justify-content:space-between}
+#tcBodies span,#serviceBodies span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+#tcSpare{white-space:nowrap;min-height:36px;font-size:14px}
+#tcSpare[aria-pressed=false]{background:var(--red);color:white}
+#serviceBodies>div{flex:1;font-size:14px}
+#serviceBodies .mounted{border-left:4px solid var(--red);padding-left:9px}
+#serviceBodies span{font-variant-numeric:tabular-nums}
+#checkEntry,#seasonBodies{font-size:14px}
+@media(max-height:760px){
+ #serviceBodies>div,#tcBodies{padding-top:5px;padding-bottom:5px}
+ #serviceBodies span,#tcBodies span{font-size:12px}
+ #modal:has(#serviceBodies:not([hidden])) #driveJobs>div{padding-block:3px}
+}
+@media(max-width:680px){
+ #tourEntry,#tcBodies,#serviceBodies{flex-wrap:wrap}
+ #checkEntry{min-width:190px}
+ #serviceBodies>div{min-width:215px}
+}
+@media(max-height:760px) and (min-width:800px){
+ #modal:has(#serviceBodies:not([hidden])) #driveStats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;border:0;padding:0;margin:6px 0 9px}
+ #modal:has(#serviceBodies:not([hidden])) #driveStats b{display:inline;margin-left:4px;font-size:12px}
+ #modal:has(#serviceBodies:not([hidden])) #drivePanel h2{font-size:21px}
+ #modal:has(#serviceBodies:not([hidden])) #drivePanel p{line-height:1.28;margin:5px 0}
+ #modal:has(#serviceBodies:not([hidden])) #driveHelp{max-width:76%}
+ #scrutineering .tcFrames{width:min(100%,74vh);margin:8px auto;gap:6px}
+ #scrutineering .tcFrames>div{padding:7px}
+ #scrutineering .tcFrames span{font-size:12px}
+ #scrutineering .tcDriver{margin-top:5px}
+ #scrutineering #tcNote{font-size:13px}
+}

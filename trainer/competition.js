@@ -1,3 +1,5 @@
+import {bodyCard,inspectBodies,copyBodies,shellName,mountLabel} from './body-entry.js';
+import {racePaint} from './paint.js';
 import {countedPart,interruptPit,resumePit,jobName} from './pit-service.js';
 import {postRace,childEntry} from './post-race.js';
 import {callPlan,handover,readmit} from './custody.js';
@@ -47,6 +49,23 @@ export function createSeries(config,random=Math.random){
   calls.forEach((p,i)=>p.call=i+1);
  }
  return {config,pilots,phase:'qual',round:0,groups:[pilots.map(p=>p.id)]};
+}
+// Issue the sealed models once, before the first call. Legacy saves and
+// club heats cannot acquire a spare by reopening the menu.
+export function sealBodies(series,car,second){
+ const c=series.config;
+ if(!c.russian||series.phase!=='qual'||series.round||series.handover?.length||
+   series.pilots.some(p=>p.shells||p.history.length)||car.id!==c.model)return false;
+ const own=inspectBodies(car,racePaint(series,0),entryNumber(c,0),second);
+ if(!own||own.finish!==racePaint(series,0)||c.setup?.frame&&c.setup.frame!==own.frame)return false;
+ series.pilots[0].shells=own;
+ for(const p of series.pilots.slice(1)){
+  const spec=c.opponents?.[p.id],entry=entryNumber(c,p.id);
+  const model=spec?tunedProfile(c.model,spec.tyres??'black',spec.setup,spec.shell):car;
+  const paint=racePaint(series,p.id);
+  p.shells=inspectBodies(model,paint,entry,bodyCard(model,paint,entry));
+ }
+ return true;
 }
 export function assignedLane(series,id){
  if(series.phase==='qual')return series.config.lane;
@@ -179,6 +198,7 @@ export class TimedHeat{
    s.jobs=p.pit?['repair']:[];
    s.carried=p.score;
    Object.assign(s.damage,p.damage);
+   if(p.shells)s.shells=copyBodies(p.shells);
    s.pitTime=p.pit?serviceSeconds:0;s.serviced=s.pitTime;
    if(!this.qual&&(p.score.seconds>0||p.score.part>0||p.score.laps)){
     const distance=p.score.part*s.track.length;
@@ -226,6 +246,7 @@ export class TimedHeat{
   const {series}=this;
   if(!this.trial&&series.config.russian)for(const s of this.sessions)if(s){
    const p=series.pilots[s.pilotId];
+   if(s.shells)p.shells=copyBodies(s.shells);
    delete p.pendingRepair;
    interruptPit(this,s,p);
   }
@@ -247,6 +268,7 @@ export class TimedHeat{
    const p=series.pilots[i],score=result(p,s),group=series.groups.findIndex(g=>g.includes(i));
    p.history.push({phase:series.phase,round:this.round,group,stops:this.stops[group],
     lane:laneNumber(s.index,s.course.id),score,stint:score.laps+score.part-p.score.laps-p.score.part,
+    ...(s.shells?{fitted:s.shells.active}:{}),
     jobs:s.jobs.slice(),...(s.pitLog?{pitLog:s.pitLog}:{}),mechanics:{...s.mechanics},brushless:!!s.car.kit?.brushless,
     pit:s.serviced,motorTemp:s.motorTemp,damage:{...s.damage},times:s.laps.map(l=>l.time)});
    p.mechanics={...s.mechanics};
@@ -308,7 +330,7 @@ export function protocol(series){
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача',
   'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки',
-  ...(report?['Место в детском зачёте','Итоговый Техком','Клиренс на финише, мм','Диаметр колёс на финише, мм']:[]),...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
+  ...(report?['Место в детском зачёте','Итоговый Техком','Клиренс на финише, мм','Диаметр колёс на финише, мм']:[]),...(series.pilots[0].shells?['Кузов на финише','Допущено кузовов','Крепления кузова']:[]),...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
  const fmt=n=>n.toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
@@ -335,10 +357,11 @@ export function protocol(series){
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
    const jobs=p.pitLog?p.pitLog.map(v=>{
     const at=fmt(v.at)+' с · '+jobName(v.job,p.phase==='qual',series.config.model);
+    const swap=v.target?' → '+shellName(v.target).toLowerCase():'';
     const origin=v.continued?'продолжение':(v.bench?'стол':'на месте')+' с '+fmt(v.from)+' м';
     const end=v.left?'снята до конца заезда, остаток '+fmt(v.left*dt)+' с':
      (v.bench||v.continued?'за датчиками':'на месте')+' '+fmt(v.to)+' м';
-    return at+' · '+origin+' → '+end;
+    return at+swap+' · '+origin+' → '+end;
    }):(p.jobs??[]).map(job=>jobName(job,russian&&p.phase==='qual'));
    rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,p.dsq?'ДСК':position,
     name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.stintTimes.map(fmt).join(' '),
@@ -353,6 +376,7 @@ export function protocol(series){
      inspected&&childEntry(series.config,p.id)?juniors.get(p.id)??'ДСК':'',
      !record?'':record.dsq?'ДСК · '+record.checks.filter(c=>c.issue).map(c=>c.issue).join(' '):'Пройден',
      record?fmt(record.clearance):'',record?fmt(record.diameter):'']:[]),
+    ...(series.pilots[0].shells?(p.fitted?[shellName(p.fitted),series.pilots[p.id].shells.other?2:1,mountLabel(p.damage)]:['','','']):[]),
     ...(russian?[entryNumber(series.config,p.id)]:[]),overall?places.get(p.id):'']);
   }
  }
