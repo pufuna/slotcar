@@ -54,6 +54,15 @@ async function test(){
  await a.js("click('launch')");
  for(const client of [a,b]){
   await client.until("!el('raceBar').hidden&&el('raceBar').innerText.includes('из')");
+  const own=await client.js("el('badge').textContent");
+  const rival=client===a?'Искра':'Вираж';
+  await client.js("dispatchEvent(new KeyboardEvent('keydown',{code:'F5'}));0");
+  await client.until("!el('viewStrip').hidden&&el('watchLane').textContent!==el('badge').textContent");
+  assert.ok(await client.js("el('watchPilot').textContent.includes('"+rival+"')"));
+  assert.equal(await client.js("el('badge').textContent"),own);
+  await client.js("dispatchEvent(new KeyboardEvent('keydown',{code:'Home'}));0");
+  await client.until("el('watchLane').textContent===el('badge').textContent");
+  console.log('Watch '+rival+' and return OK');
   await client.js("click('raceBar')");
   await client.until("el('room').open&&el('roomHome').getClientRects().length");
  }

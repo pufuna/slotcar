@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('displayOptions',{
  set:(name,on)=>ipcRenderer.invoke('display:set',name,on),
  restart:()=>ipcRenderer.send('display:restart')
 });
+contextBridge.exposeInMainWorld('raceSnapshot',()=>ipcRenderer.invoke('trainer:shot'));
 contextBridge.exposeInMainWorld('trainerPaste',()=>{
  if(document.activeElement?.id==='reply')ipcRenderer.send('trainer:paste-invite');
 });

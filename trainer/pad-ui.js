@@ -220,7 +220,12 @@ export function padUI(ui){
    }
    if(action==='camera'){ui.camera();mark(null);return}
    if(action==='view'&&!inspecting&&available($('badge'))){activate($('badge'));return}
-   if(ui.running())return;
+   if(ui.running()){
+    if(action==='prev'||action==='next')ui.viewAction(action);
+    if(action==='rear')ui.viewAction('home');
+    if(action==='inspect')ui.viewAction('help');
+    return;
+   }
    if(action==='inspect'||(action==='back'&&inspecting)){
     $('inspect').click();mark(initial(document));return;
    }

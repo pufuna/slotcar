@@ -8767,3 +8767,98 @@ test('ES-24U end stops close opposite gaps and restore the fitted axle after all
   assert.equal(n,12);
  }finally{delete globalThis.document}
 });
+
+import {RaceView,raceViews,lensFor,raceKey,onTrack} from './race-view.js';
+
+test('Camera selection cycles by displayed lane on all 40 slots and never transfers a car or the throttle',()=>{
+ for(const {id} of venues){
+  const course=circuit(id),view=new RaceView();
+  const grid=Array.from({length:course.lanes},(_,index)=>new Session(index,tunedProfile('es24'),course));
+  const own=grid[laneIndex(1,course)],others=grid.filter(s=>s!==own).reverse().map(rival=>({rival}));
+  const initial=grid.map(s=>s.index);own.command=.67;
+  for(const direction of [1,-1]){
+   for(let i=1;i<=course.lanes;i++){
+    const selected=view.select(own,others,course,direction);
+    const number=(course.lanes+direction*i)%course.lanes+1;
+    assert.equal(laneNumber(selected.index,course),number);
+    assert.deepEqual(pilotStation(course,selected.index),pilotStation(course,laneIndex(number,course)));
+    assert.equal(own.command,.67);
+    if(selected!==own)assert.equal(selected.command,0);
+   }
+   assert.equal(view.current(own),own);
+  }
+  assert.deepEqual(grid.map(s=>s.index),initial);
+  const first=view.select(own,others,course,1);
+  first.out=1;assert.ok(onTrack(first));
+  assert.equal(view.reconcile(own,others,course,false),false);
+  first.pitTime=1;
+  assert.equal(view.reconcile(own,others,course,false),true);
+  assert.equal(view.current(own),own);
+  const next=view.select(own,others,course,1);
+  assert.equal(laneNumber(next.index,course),3);
+  next.finish=0;assert.ok(view.reconcile(own,others,course,false));
+  assert.equal(view.select(own,[],course,1),own);
+  first.clock=1;assert.ok(onTrack(first));
+  assert.equal(view.select(own,others,course,1),first);
+  assert.equal(view.reconcile(own,[],course,false),true);
+  view.alternate=true;view.reset();assert.equal(view.alternate,false);
+ }
+});
+
+test('Spectators can follow a finalist and see that driver’s rank without changing heat focus, results or qualifying',()=>{
+ const {series,next}=ruFixture();
+ for(let n=0;n<8;n++){
+  const heat=next();
+  for(let i=8;i<16;i++)heat.sessions[i].laps=[{time:5}];
+  heat.complete();
+ }
+ const heat=next(),own=heat.player,d=new RaceView();
+ const others=heat.cars.filter(s=>s!==own).map(rival=>({rival}));
+ const {focus}=heat,course=own.course;
+ assert.ok(heat.spectator);heat.tick=0;
+ const before=heat.rows();
+ for(let i=0;i<8;i++){
+  const selected=d.select(own,others,course,1);
+  const label=raceLabel(heat,selected);
+  assert.ok(label.includes(series.pilots[selected.pilotId].name));
+  assert.ok(label.includes((before.findIndex(row=>row.id===selected.pilotId)+1)+' из 8'));
+ }
+ assert.equal(heat.player,own);assert.equal(heat.focus,focus);
+ assert.deepEqual(before,heat.rows());
+ own.pitTime=3;
+ assert.ok(d.reconcile(own,others,course,true));assert.notEqual(d.current(own),own);
+ const race=createSeries({count:8,model:'es24',course:'orsk',level:1,lane:1,qual:1,duration:1});
+ const q=new TimedHeat(race,circuit('orsk'),own.car,[freshLanes()],cleanRun);
+ assert.equal(q.cars.length,1);d.reset();
+ assert.equal(d.select(q.player,[],q.player.course,1),q.player);
+ assert.equal(raceLabel(q,q.sessions[1]),raceLabel(q));
+});
+
+test('Race keys and alternate camera presets leave saved lens, trigger keys and controller mappings alone',()=>{
+ const prefs=Object.freeze({roadFov:64,chaseGap:29,chaseHeight:84});
+ const names=['help','cycle','info','lens','next','mute'];
+ names.forEach((action,i)=>{
+  const code='F'+(i+1);
+  assert.equal(raceKey({code}),action);
+  for(const modifier of ['altKey','metaKey','ctrlKey','isComposing'])assert.equal(raceKey({code,[modifier]:true}),undefined);
+ });
+ assert.equal(raceKey({code:'F5',shiftKey:true}),'prev');
+ assert.equal(raceKey({code:'Home'}),'home');assert.equal(raceKey({code:'KeyH'}),'hud');
+ assert.equal(raceKey({code:'F9'}),'shot');
+ for(const code of ['KeyL','Digit4','Escape','KeyZ','KeyX','KeyV','Space','KeyC','Tab'])assert.equal(raceKey({code}),undefined);
+ for(const mode of raceViews)assert.deepEqual(lensFor(mode,false,1,prefs),{zoom:1,prefs});
+ for(const zoom of [.8,1.4,2.1]){
+  const z=lensFor('pilot',true,zoom,prefs).zoom;
+  assert.ok(z>=.8&&z<=2.1&&z!==zoom);
+ }
+ assert.equal(lensFor('chase',true,1,prefs).prefs.chaseGap,41);
+ assert.equal(lensFor('hood',true,1,prefs).prefs.roadFov,84);
+ for(const [id,action] of [[4,'prev'],[5,'next'],[11,'rear'],[2,'inspect']]){
+  const read=padReader(),pad=mock518();
+  read(pad,'b'+id,0);pad.buttons[id].value=1;
+  assert.ok(!read(pad,'b'+id,1).action);
+  pad.buttons[id].value=0;read(pad,'b7',2);
+  pad.buttons[id].value=1;assert.equal(read(pad,'b7',3).action,action);
+  assert.ok(!read(pad,'b7',4).action);
+ }
+});

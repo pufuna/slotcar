@@ -1452,3 +1452,37 @@ body:not(.driving) :is(#caution,#telemetry){display:none}
 #scrutineering:has(#tcAudit:not([hidden])) #tcSheet :is(th,td){padding-block:clamp(4px,.8vh,9px)}
 #tourRows .disqualified td:first-child{color:var(--red);font-weight:800}
 #seasonBody button[id^=seasonCheck]{height:28px;padding:0 8px;margin-left:8px;font-size:12px}
+
+/* In-race reference and independent camera selection */
+#cameraHelp,#viewStrip,#viewFeedback{position:absolute;z-index:5;background:#fffaf4fa;border:var(--line);box-shadow:0 6px 24px #28190626;border-radius:12px;pointer-events:none;color:var(--primary);font-variant-numeric:tabular-nums}
+#cameraHelp{top:50%;right:2.2vw;transform:translateY(-50%);width:clamp(302px,26vw,386px);padding:clamp(12px,2vh,22px)}
+#cameraHelp small,#viewStrip small{font:800 11px/1.25 Manrope;text-transform:uppercase;letter-spacing:.065em;color:var(--muted)}
+#cameraHelp small{color:var(--red)}
+#viewPlace{display:block;font:800 clamp(16px,2vh,21px)/1.24 Manrope;margin:.45vh 0 1.35vh}
+#keyRows{border-block:var(--line);padding:.58vh 0}
+#keyRows div{display:grid;grid-template-columns:max(82px,28%) 1fr;align-items:center;min-height:clamp(23px,3.49vh,34px);font-size:clamp(12px,1.47vh,15px);font-weight:650}
+#keyRows span{display:flex;gap:3px}
+#keyRows kbd{margin:0;display:inline-flex;align-items:center;justify-content:center;border:var(--line);background:var(--tile);font:800 11px/1.2 Manrope;color:var(--primary);min-width:21px;border-radius:5px;padding:3px 5px}
+#viewNote{margin-top:1vh;font-size:12px;line-height:1.45;color:var(--good);font-weight:750}
+#viewStrip{left:2.8vw;top:calc(2.6vh + 47px);max-width:52vw;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px}
+#viewStrip>div{min-width:0}
+#viewStrip small{margin:0 0 2px}
+#watchLane{display:grid;place-items:center;border:var(--line);border-radius:7px;min-width:38px;height:38px;font:600 23px Barlow}
+#viewStrip strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:800;font-size:16px;margin-top:2px}
+#viewStrip #watchTitle{color:var(--red)}
+#viewStrip #watchClock{border-left:var(--line);padding-left:12px;flex:none;min-width:75px;text-align:right}
+#viewFeedback{left:2.8vw;bottom:4vh;padding:10px 16px;font-weight:750;font-size:14px;max-width:44vw}
+body.driving.clearRoad main{height:100vh}
+body.driving.clearRoad footer,body.driving.clearRoad main>:not(#screen,#cameraHelp,#viewFeedback){visibility:hidden!important}
+body.driving.clearRoad main:after{display:none}
+body.driving.clearRoad #botBar.judge{visibility:visible!important}
+@media(max-height:720px){
+ #cameraHelp{padding:10px 14px}
+ #keyRows div{min-height:22px}
+ #keyRows kbd{padding:2px 4px}
+ #viewNote{font-size:11px}
+}
+@media(max-height:650px){
+ #cameraHelp{width:min(610px,68vw)}
+ #keyRows{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 9px}
+}

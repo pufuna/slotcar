@@ -36,6 +36,8 @@ import * as T from 'three';
 import {profiles,qualityFor,pixelScale,configureScene,releaseContext} from './graphics.js';
 import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
 import {follow,mobileView} from './sight.js';
+import {RaceView,raceViews as views,raceKey,lensFor,onTrack} from './race-view.js';
+import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart} from './joystick.js';
@@ -58,7 +60,7 @@ const engine=motor();
 let volume=Math.min(100,Math.max(0,Number(localStorage.volume??65)));
 $('volume').value=volume;$('vol').textContent=volume+'%';
 $('volume').oninput=e=>{
- volume=Number(e.target.value);localStorage.volume=volume;$('vol').textContent=volume+'%';
+ muted=false;volume=Number(e.target.value);localStorage.volume=volume;$('vol').textContent=volume+'%';
 };
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.025,50);
 function createRenderer(){
@@ -264,7 +266,8 @@ let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
 mount(model);
 const screen=$('screen'),map=$('plan').getContext('2d');
 const aim=new T.Vector3(),target=new T.Vector3();
-const views=['pilot','all','chase','hood'];
+const director=new RaceView(),overlay=raceOverlay();
+let muted=false;
 let viewMode=views.includes(localStorage.view)?localStorage.view:'pilot';
 const mobile=()=>viewMode==='hood'||viewMode==='chase';
 function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
@@ -397,6 +400,8 @@ $('previewPosition').oninput=e=>{
  snap=true;
 };
 function mode(next,showModel=false){
+ if(viewMode!==next)director.alternate=false;
+ if(showModel){director.reset();overlay.close()}
  if(detailView)showDetail('');
  if(showModel&&running)change();
  playPreview(false);
@@ -438,6 +443,7 @@ function loadRecords(){
  record=boardRecords[game.index];
 }
 function reset(index=game.index,session){
+ director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
  pits.park();
@@ -772,6 +778,7 @@ function exitRace(toMenu=false){
 }
 function change(){
  if(desk.active)return;
+ if(running)overlay.close();
  if(botRace&&game.finish!=null){botSetup();return}
  if(multiplayer.active){mouse=key=false;staged.clear();multiplayer.menu();return}
  if(multiplayer.open)return;
@@ -842,7 +849,7 @@ function myBench(){
  if(multiplayer.active||botRace)return;
  if(running)change();
  if(inspect)mode(viewMode);
- returnToDesk=false;desk.enter();
+ director.reset();overlay.close();returnToDesk=false;desk.enter();
 }
 $('workshop').onclick=()=>botRace?exitRace(true):myBench();
 function diagnose(back){
@@ -991,7 +998,46 @@ $('badge').onclick=$('laneButton').onclick=()=>{
 $('close').onclick=()=>$('modal').close();
 $('pause').onclick=change;
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
+function viewName(s){
+ if(cup&&botRace)return cup.pilots[s.pilotId].name;
+ if(multiplayer.active)return multiplayer.pilotName(s.index)||'Пилот '+laneNumber(s.index,course);
+ return botRace?sprintName(s):nickname(localStorage.pilotName)||'Вы';
+}
+function viewAction(action){
+ if(action==='help'){overlay.toggleHelp();return}
+ if(action==='shot'){
+  if(!window.raceSnapshot)return;
+  window.raceSnapshot().then(name=>{
+   if(name)overlay.flash('Снимок сохранён · Изображения / Slotcar');
+   else if(name===null)overlay.flash('Не удалось сохранить снимок');
+  }).catch(()=>overlay.flash('Не удалось сохранить снимок'));
+  return;
+ }
+ if(action==='mute'){
+  muted=!muted;overlay.flash(muted?'Звук выключен · F6':'Громкость · '+volume+'%');return;
+ }
+ if(action==='hud'){
+  if(running){overlay.closeHelp();document.body.classList.toggle('clearRoad');snap=true}
+  return;
+ }
+ if(action==='cycle')cycleView();
+ if(action==='lens')director.alternate=!director.alternate;
+ if(action==='prev'||action==='next'||action==='home'){
+  const old=director.current(game);
+  const selected=director.select(game,opponents,course,action==='home'?0:action==='next'?1:-1);
+  if(old===selected&&action!=='home')overlay.flash('Других моделей на трассе нет');
+ }
+ overlay.show();snap=true;
+}
 window.onkeydown=e=>{
+ // Consume held F-keys before Chromium can interpret an auto-repeat
+ // as a page reload. Never steal input from an open dialog.
+ const action=raceKey(e);
+ if(action&&!desk.active&&!inspect&&!document.querySelector('dialog[open]')){
+  e.preventDefault();
+  if(!e.repeat)viewAction(action);
+  return;
+ }
  if($('dispatch').open||$('scrutineering').open||$('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
  const number=Number(/^(?:Digit|Numpad)([1-8])$/.exec(e.code)?.[1]);
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&number<=course.lanes&&canSwitchLane()&&
@@ -1006,7 +1052,7 @@ window.onkeydown=e=>{
   return;
  }
  if(e.code==='KeyL'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&canSwitchLane()){$('badge').click();return}
- if(e.code==='KeyC')cycleView();
+ if(e.code==='KeyC'){if(inspect)cycleView();else viewAction('cycle')}
  if(e.code==='KeyR'&&!multiplayer.active)$('reset').click();
  if(e.code==='Escape'){
   e.preventDefault();
@@ -1077,7 +1123,7 @@ $('serial').onclick=async()=>{
 const navigatePad=padUI({
  turnPodium:awards.turn,layoutViewer,
  desk, running:()=>running,inspect:()=>inspect,pause:change,
- camera:()=>cycleView(),
+ viewAction,camera:()=>inspect?cycleView():viewAction('cycle'),
  orbit(x,y,scale,delta){
   const step=Math.min(delta,.06)*prefs.orbitRate/100;
   if(prefs.invertY)y=-y;
@@ -1135,15 +1181,21 @@ function render(delta,now){
   mesh.setWheelTravel(preview?previewTravel*race.tyres.ratio:view.driveTravel,preview?previewTravel:view.rollTravel);
   return {body,view,distance,yaw:pose.yaw};
  }
+ const watch=director.current(game);
+ let lensMesh=car,watched;
  for(const {body,rival} of opponents){
-  body.visible=rival.finish==null&&!(rival.clock+1e-8<rival.pitTime);
-  if(body.visible)place(body,rival);
+  body.visible=onTrack(rival);
+  if(!body.visible)continue;
+  const pose=place(body,rival);
+  if(watch===rival){watched=pose;lensMesh=body}
  }
  const returned=cup?.config.russian&&botRace?.results&&
   (botRace.practice||botRace.qual||!botRace.trial&&botRace.round===course.lanes-1);
  car.visible=!returned&&!(game.clock+1e-8<game.pitTime);
- const {body,view,distance,yaw}=place(car,game,inspect);
- target.copy(car.position);target.y+=.04;
+ const own=place(car,game,inspect);
+ const {body,view,distance,yaw}=watched??own;
+ const lens=lensFor(viewMode,director.alternate,zoom,prefs);
+ target.copy(lensMesh.position);target.y+=.04;
  if(onMat()){
   $('target').hidden=true;
   const bare=detailView==='frameOnly';
@@ -1200,21 +1252,22 @@ function render(delta,now){
   const elevation=Math.min(ceiling,Math.max(pitch,minPitch));
   camera.position.set(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).multiplyScalar(dist).add(aim);
  }else if(mobile()){
-  mobileView(camera,aim,viewMode,game.track,distance,body,model.scale,!!view.loose,prefs);
+  mobileView(camera,aim,viewMode,watch.track,distance,body,watch.car.scale,!!view.loose,lens.prefs);
  }else if(pilot){
   // The head turns, but the pilot stays in one place for the entire session.
-  const post=pilotStation(course,game.index);
+  const post=pilotStation(course,watch.index);
   camera.position.set(post.x,prefs.eyeHeight/100,post.eyeZ);
-  const ahead=view.loose?[body.x,body.y,body.z]:game.track.at(distance+Math.min(.85,view.v*.055)*prefs.anticipate/100);
-  camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,zoom,delta*prefs.followRate/100,snap);
+  const ahead=view.loose?[body.x,body.y,body.z]:watch.track.at(distance+Math.min(.85,view.v*.055)*prefs.anticipate/100);
+  camera.fov=follow(camera.position,aim,target,ahead,camera.fov,camera.aspect,lens.zoom,delta*prefs.followRate/100,snap);
  }else{
   camera.fov=35;
   const h=Math.max((course.halfDepth+.32)*(screen.clientHeight<560?1.5:1.32),
    (course.halfWidth+.52)/camera.aspect)/Math.tan(camera.fov*Math.PI/360);
-  camera.position.set(0,h,.12*h);aim.set(0,.03,.08);
+  if(director.alternate){camera.position.set(0,h,.001);aim.set(0,.03,0)}
+  else{camera.position.set(0,h,.12*h);aim.set(0,.03,.08)}
  }
  camera.lookAt(aim);camera.updateProjectionMatrix();snap=false;
- modelExposure.value=course.exposure?.(game.index,game.track.roadUV(distance))??1;
+ modelExposure.value=course.exposure?.(watch.index,watch.track.roadUV(distance))??1;
  if(inspect){
   focusDistance.value=0;
   if(pickupView)contact.release();else contact.draw(scene,car,quality.level);
@@ -1224,12 +1277,12 @@ function render(delta,now){
  }else{
   focusDistance.value=0;contact.release();reflection.release();probe.release();
  }
- room.userData.sightline?.(camera.position,pilot||mobile()||inspect?car.position:null);
+ room.userData.sightline?.(camera.position,pilot||mobile()||inspect?lensMesh.position:null);
  optics.draw(scene,camera,quality.level,focusDistance.value);
  target.project(camera);
  $('target').style.left=((1+target.x)*50)+'%';
  $('target').style.top='calc('+((1-target.y)*50)+'% - '+(pilot?16:6)+'px)';
- $('target').hidden=!car.visible||inspect||mobile()||pilot&&running&&(game.v>0||game.out>0);
+ $('target').hidden=!lensMesh.visible||inspect||mobile()||pilot&&running&&(watch.v>0||watch.out>0);
  if(viewMode==='all'||inspect||running)return;
  const {road}=course;
  const scale=Math.min(190/course.halfWidth,89/course.halfDepth);
@@ -1237,7 +1290,7 @@ function render(delta,now){
  map.beginPath();for(let i=0;i<road.length;i+=6)map.lineTo(205+road[i].x*scale,101+road[i].z*scale);
  map.closePath();map.strokeStyle='#696e78';map.lineWidth=19;map.stroke();
  map.strokeStyle='#dee1e6';map.lineWidth=3;map.stroke();
- if(!car.visible)return;
+ if(!lensMesh.visible)return;
  map.beginPath();map.arc(205+body.x*scale,101+body.z*scale,11,0,Math.PI*2);map.fillStyle='#ff3928';map.fill();map.strokeStyle='white';map.stroke();
 }
 function fmt(t){return t.toFixed(3).replace('.',',')}
@@ -1249,13 +1302,13 @@ function laneControl(number){
  $('badge').title=locked?'':'Сменить дорожку · L или цифра 1–'+course.lanes;
 }
 let shownCaution=0,cautionCourse;
-function instruments(){
+function instruments(watch){
  const live=running&&!inspect&&prefs.dashStyle!=='none';
  const cut=!!(botRace?.stoppage||botRace?.countdown);
  const meter=$('telemetry');
  meter.hidden=!live||!prefs.showMeters;
  if(!meter.hidden){
-  const {kmh,volts}=meters(game,cut);
+  const {kmh,volts}=meters(watch,cut);
   text('roadSpeed',kmh);text('railVolts',volts.toFixed(1).replace('.',','));
  }
  const mask=live&&prefs.showCaution&&!cut?cautionLanes(game,opponents):0;
@@ -1274,12 +1327,23 @@ function instruments(){
   list.append(chip);
  }
 }
-function hud(throttle){
- instruments();
+// The dashboard stays with the driver's controls. Only a spectator's
+// instruments and rank move to the camera subject.
+function hud(throttle,game){
+ instruments(game);
+ if(botRace?.spectator){
+  const {number,color}=laneMark(game.index);
+  text('badge',number);text('modelName',game.car.name);
+  $('badge').style.setProperty('--lane',color);
+  $('badge').style.color=[1,3,5].includes(paletteIndex(number,course.lanes))?'#151922':'#fff';
+  text('last',game.laps.length?fmt(game.laps.at(-1).time):'—');
+  $('lapDelta').hidden=true;
+  throttle=game.command;
+ }
  if($('badge').disabled===canSwitchLane())laneControl($('badge').textContent);
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
  $('botBar').classList.toggle('judge',!!botRace?.stoppage);
- if(cup&&botRace)text('botBar',raceLabel(botRace));
+ if(cup&&botRace)text('botBar',raceLabel(botRace,game));
  else if(botRace){
   const place=standings(botRace.cars).indexOf(game)+1;
   text('botBar',game.servicing?'Сервис · До выезда '+Math.ceil(game.pitTime-game.clock)+' с':botRace.countdown?'Старт через '+botRace.countdown:
@@ -1287,7 +1351,12 @@ function hud(throttle){
  }
  text('run',botRace&&game.finish!=null?'Итоги':running?'Ⅱ Пауза':paused?'Продолжить':'Старт');
  text('lap',(game.carried?.laps??0)+(game.otherLaps??0)+game.laps.length+(game.finish==null?1:0));
- text('best',record?fmt(record):'—');
+ let best=record;
+ if(botRace?.spectator){
+  best=cup.pilots[game.pilotId].score.best;
+  for(const lap of game.laps)if(!best||lap.time<best)best=lap.time;
+ }
+ text('best',best?fmt(best):'—');
  text('lapClock',fmt(game.finish==null?game.lapTime:game.laps.at(-1)?.time??0));
  const tyres=game.tyres;
  text('clearance',mm(tyres.clearance));
@@ -1354,13 +1423,21 @@ function frame(now){
    }
   }
  }
- engine(game,running&&!botRace?.stoppage,game.clock+1e-8<game.pitTime?0:gas,prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents);
+ engine(game,running&&!botRace?.stoppage,game.clock+1e-8<game.pitTime?0:gas,muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents);
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){
   requestAnimationFrame(frame);return;
  }
- hud(gas);
+ if(director.reconcile(game,opponents,course,botRace?.spectator)){
+  overlay.show();snap=true;
+ }
+ const watch=director.current(game);
+ hud(gas,botRace?.spectator?watch:game);
+ if(!inspect&&!desk.active)overlay.draw(game,watch,course,viewMode,director.alternate,viewName,{
+  muted,running,network:multiplayer.active,quick:!!botRace&&!cup,cup:!!cup,
+  spectator:!!botRace?.spectator,more:opponents.length>0,stages:staged.values
+ });
  if(inspect){
   const pos=$('previewPosition'),lap=game.track.length;
   if(preview)pos.value=1000*(previewTravel%lap)/lap;

@@ -51,22 +51,24 @@ export function loadCup(storage=localStorage){
 function exportCSV(series){
  saveCSV(protocol(series),'Slotcar-'+series.config.course+'-'+series.config.model+'.csv');
 }
-export function raceLabel(heat){
+export function raceLabel(heat,watch=heat.player){
  if(heat.stoppage)return stopLabel(heat.stoppage);
- const pit=heat.player.pitTime-heat.player.clock;
+ const player=heat.spectator?watch:heat.player;
+ const focus=heat.spectator?player.pilotId:heat.focus;
+ const pit=player.pitTime-player.clock;
  if(pit>1e-8&&!heat.countdown&&!heat.results){
-  const visit=heat.player.pitLog?.at(-1);
-  const action=visit?jobName(visit.job,heat.qual,heat.player.car.id):operations[heat.player.servicing]?.title??'Сервис';
-  const end=willTransfer(heat,heat.player)?' · Перенос на следующую дорожку':
+  const visit=player.pitLog?.at(-1);
+  const action=visit?jobName(visit.job,heat.qual,player.car.id):operations[player.servicing]?.title??'Сервис';
+  const end=willTransfer(heat,player)?' · Перенос на следующую дорожку':
    visit?visit.bench||visit.continued?' · За датчиками':' · На месте':'';
   return action+' · '+Math.ceil(pit-1e-8)+' с'+end;
  }
  const left=heat.remaining;
  const time=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
- const rows=heat.rows(),rank=rows.findIndex(r=>r.id===heat.focus)+1;
+ const rows=heat.rows(),rank=rows.findIndex(r=>r.id===focus)+1;
  const best=heat.qual?rows[rank-1]?.best:null;
  const round=heat.qual||heat.trial?'':' '+(heat.round+1)+'/'+widthOf(heat.series);
- return (heat.spectator?'Наблюдение · '+heat.series.pilots[heat.focus].name+'　':'')+heat.title+round+'　·　'+(heat.countdown?'Старт через '+heat.countdown:
+ return (heat.spectator?'Наблюдение · '+heat.series.pilots[focus].name+'　':'')+heat.title+round+'　·　'+(heat.countdown?'Старт через '+heat.countdown:
   (heat.results?'Итоги':time)+'　·　'+rank+' из '+heat.carsCount+(best!=null?'　·　Лучший '+fmt(best)+' с':''))+'　·　Esc';
 }
 function route(first,size){

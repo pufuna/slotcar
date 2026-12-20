@@ -392,6 +392,7 @@ export function friends(ui){
  }};
  return {
   get active(){return !!heat},
+  pilotName(index){return names.get(index)},
   get open(){return room.open},
   get driving(){return started>0&&performance.now()>=started&&!ended},
   menu:()=>$('raceBar').click(),display,

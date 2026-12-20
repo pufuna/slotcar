@@ -12,7 +12,7 @@ async function test(){
  const page=win.webContents;
  const js=code=>page.executeJavaScript(code);
  const until=async condition=>{
-  for(let i=0;i<80;i++){
+  for(let i=0;i<225;i++){
    if(await js(condition))return;
    await sleep(100);
   }
@@ -30,6 +30,8 @@ async function test(){
   window.visible=id=>!!el(id)?.getClientRects().length;
   window.click=id=>el(id).click();0`);
  await until(home);
+ await js("click('display');document.querySelector('[data-quality=low]').click();click('graphicsDone')");
+ await until(home);
  assert.equal(await js("document.querySelectorAll('.toolTip,[data-marker]').length"),0);
  await js("click('practice');click('badge');el('options').children[7].click()");
  await until("!el('modal').open&&el('badge').textContent==='8'&&visible('workshop')");
@@ -40,6 +42,8 @@ async function test(){
   if(menu==='bots')await js("el('botCount').value='7';el('botCount').dispatchEvent(new Event('change'))");
   await until("visible('"+start+"')&&!el('"+start+"').disabled");
   await js("click('"+start+"')");
+  // The Russian qualifying call precedes the live heat.
+  if(await js("el('dispatch').open"))await js("click('callStart')");
   await until("visible('botBar')&&!el('modal').open&&el('badge').disabled");
   await esc();
   if(menu==='bots'){
@@ -73,9 +77,21 @@ async function test(){
   click('bots');click('botGo')`);
  await until("document.hasFocus()&&visible('botBar')&&el('noPad').hidden&&el('padMenus').checked");
  const press=async key=>{
+  // Wait for actual input polls even on a software renderer.
   await js('padKeys.push('+key+',-1)');
   await until('!padKeys.length');
  };
+ const own=await js("el('badge').textContent");
+ const watching="visible('viewStrip')&&el('watchLane').textContent";
+ await press(5);await until(watching+"!==el('badge').textContent");
+ assert.equal(await js("el('badge').textContent"),own);
+ await press(4);await until(watching+"===el('badge').textContent");
+ await press(5);await until(watching+"!==el('badge').textContent");
+ await press(11);await until(watching+"===el('badge').textContent");
+ await press(2);await until("visible('cameraHelp')&&el('viewContext').textContent");
+ assert.ok(await js("document.body.classList.contains('driving')"));
+ await press(2);await until("!visible('cameraHelp')");
+ console.log('RB → LB → RB → R3 → X OK');
  await press(9); // Menu
  await until("el('modal').open&&visible('raceHome')");
  await press(8); // View must select, never quit.

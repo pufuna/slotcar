@@ -47,6 +47,24 @@ let busy=false,offer=null;
 function trusted(event){
  return win&&!win.isDestroyed()&&event.sender===win.webContents&&event.senderFrame===win.webContents.mainFrame;
 }
+// Only the focused game's own pixels. No path, image or shell command
+// is accepted from the renderer. Never overwrite a previous capture.
+let capturing=false,lastShot=0;
+ipcMain.handle('trainer:shot',async event=>{
+ if(!trusted(event)||!win.isFocused()||capturing||Date.now()-lastShot<500)return;
+ capturing=true;
+ try{
+  const image=await win.webContents.capturePage();
+  if(image.isEmpty())return;
+  lastShot=Date.now();
+  const dir=path.join(app.getPath('pictures'),'Slotcar');
+  const name='Slotcar-'+new Date(lastShot).toISOString().replace(/[:.]/g,'-')+'.png';
+  await fs.mkdir(dir,{recursive:true});
+  await fs.writeFile(path.join(dir,name),image.toPNG(),{flag:'wx'});
+  return name;
+ }catch{return null}
+ finally{capturing=false}
+});
 ipcMain.handle('display:read',event=>{
  if(trusted(event))return {...view,active:activeSync};
 });
