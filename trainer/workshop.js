@@ -191,7 +191,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
-    b.hidden=part==='pinAll'?!k:part==='frontMount'?id!=='f132':part==='bridge'?!profile.wheels.spindle:part!=='ride'&&s[part]==null;
+    b.hidden=part==='pinAll'?!k:part==='frontMount'?id!=='f132':part==='bridge'?!profile.wheels.spindle:part!=='ride'&&part!=='solder'&&s[part]==null;
     b.setAttribute('aria-pressed',part==='pinAll'?pins:part==='frontMount'?front:part==='bridge'?!!bridge:partView===part);
     b.onclick=()=>{partView=part;draw()};
    }
@@ -261,7 +261,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('barResponse').textContent=fmt(time,1)+' мс';
    if(partView==='brace'){
     $('fitName').textContent=braceLabel(kit)||'Стойки без усилителя';
-   }else if(partView!=='ride'&&!weighing&&!bridge&&!front&&!pins){
+   }else if(['frontBar','rearBar','torsion'].includes(partView)){
     const which=partView==='frontBar'?'Передний J-торсион':partView==='rearBar'?'Задний J-торсион':'Поперечный торсион';
     $('fitName').textContent=which+' · Ø '+fmt(s[partView])+' мм';
    }
@@ -510,6 +510,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'Снаружи стоит латунная втулка Koford M536. За ней колесо, затем внутренний упор. Детали раздвинуты для осмотра.':
     partView==='frontRim'?'У колеса Dubick глубокий чёрный диск. Ступица вращается на неподвижной полуоси. Жёлтая метка показывает поворот колеса.':
     'Две отдельные полуоси закреплены в стойках. В Техкоме F1-32 проверяются диаметр колеса, ширина шины и клиренс под стойками.';
+  }
+  if(active===1&&partView==='solder'){
+   $('fitLabel').textContent='Рама   /   '+profile.name;
+   $('kitDescription').textContent='Рама без навесных деталей. Стапель повёрнут стороной для пайки, если он установлен. Нажмите «Шасси», чтобы вернуть собранную модель.';
   }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved,trial);

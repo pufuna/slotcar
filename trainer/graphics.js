@@ -1,4 +1,6 @@
 // Display-only settings. Keep the 240 Hz simulation independent of the GPU.
+// Dedicated light and mesh channel when the desk fills the camera view.
+export const benchLayer=5;
 export const profiles=[
  {id:'low',label:'Низкое',hint:'Лёгкая нагрузка',scale:.75,cap:1,filter:1,shadow:0,level:0},
  {id:'medium',label:'Среднее',hint:'Мягкие тени',scale:1,cap:1.25,filter:4,shadow:1024,level:1},

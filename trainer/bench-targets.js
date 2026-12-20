@@ -29,7 +29,7 @@ export function targets(root,tray,o){
   }
   add(root.main,'body',12,0,box(0,35,121,176,55,80));
   if(spareClass(o.extra))add(root.spare,'spare',13,0,box(-228,24,126,166,45,103));
-  add(root.bench,'inspect',0,0,box(0,12,121,236,23,136));
+  add(root.bench,'inspect',0,0,box(0,12,121,210,23,110));
  }
  const hit=new T.Vector3();
  function pick(ray){

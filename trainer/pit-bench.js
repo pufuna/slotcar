@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {setupBlock} from './setup-block.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -122,7 +123,7 @@ export function bench(o,name,number,color,interactive=false){
  const H=[322,335,200,442][o.box],W=[440,475,484,555][o.box];
  shade(0,.35,-199,W*1.6,248);
  if(o.box!==2)for(const s of [-1,1])shade(s*(W/2+84),.5,-153,242,113);
- if(o.plate!==3)shade(0,4,121,353,200);
+ if(o.plate!==3)shade(0,3.83,121,322,164);
  if(o.iron!==3)shade(327,4,163,165,245);
  if(o.iron===1)shade(343,4,-21,216,185);
  if(o.rack!==3)shade(-246,4,-32,241,o.rack===2?149:101);
@@ -233,18 +234,7 @@ export function bench(o,name,number,color,interactive=false){
   const lamp=new T.PointLight(bulb.color,.088,.85,2);
   lamp.layers.set(4);lamp.position.set(o.lamp===1?-250:0,H*.8,-32);group.add(lamp);
  }
- // Setup block and adjustable rear axle gauge.
- if(o.plate!==3){
-  block([finish(0x98a4b2,.57,.53),finish(0x552c24),finish(0xc18939,.62,.49)][o.plate],0,11,121,235,14,136,3);
-  block(black,80,18.1,121,52,.35,4);
-  for(const z of [66,176]){
-   block(brushed,-7,18.1,z,187,.36,2);
-   for(const x of [-94,83]){
-    tube(trim,x,26,z,4,16);tube(black,x,34,z,4.2,2);
-   }
-  }
-  for(let i=0;i<21;i++)block(black,102,18.1,71+i*5,i%5?4:9,.3,.8);
- }
+ if(o.plate!==3)group.add(setupBlock(o.plate,print));
  // Iron, cable, brass wool and coil stand.
  if(o.iron!==3){
   if(o.iron===1){
@@ -273,15 +263,33 @@ export function bench(o,name,number,color,interactive=false){
  }
  if(o.rack!==3)for(let j=0;j<(o.rack===2?2:1);j++){
   const z=-48+j*60;
-  begin();block(trim,-248,10,z,164,11,48,3);
-  for(let i=0;i<6;i++){
-   const x=-311+i*25;
-   tube(silver,x,37,z,1.6,52);
-   if(o.rack===1||j){
+  begin();
+  if(o.rack===1||j){
+   block(trim,-248,10,z,164,11,48,3);
+   for(let i=0;i<6;i++){
+    const x=-311+i*25;
+    tube(silver,x,37,z,1.6,52);
     for(let k=0;k<(i%3)+2;k++)tube(k%2?gold:accent,x,18+k*5,z,10,4);
-   }else{
-    tube(rubber,x,32,z,11,35);tube(silver,x,50,z,6,2);
-    tube(black,x,51,z,4,2);
+   }
+  }else{
+   // Open storage rack inspired by KZA012. Hinges between the two rails,
+   // turned keeper nuts in front, pairs of sponge tyres on upright pins.
+   for(const s of [-1,1])block(gold,-248,10,z+24*s,157,12,2);
+   for(let i=0;i<4;i++){
+    const x=-313+43*i;
+    block(black,x,11,z,6,5,47);
+    tube(silver,x,11,z,1.65,56,'z');
+    tube(trim,x,11,z+28,4,6,'z');
+    for(const side of [-1,1]){
+     const at=z+side*12;
+     tube(silver,x,33,at,.95,43);
+     if((i+side+2)%3===0)continue;
+     for(let k=0;k<(side===1?2:1);k++){
+      tube(rubber,x,20+k*13,at,10,12.6);
+      tube(brushed,x,26.4+k*13,at,6,.45);
+      tube(black,x,26.7+k*13,at,2.4,.4);
+     }
+    }
    }
   }
   end(o.rack===1||j?'gear':'tyres',10);

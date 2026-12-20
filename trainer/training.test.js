@@ -11046,3 +11046,111 @@ test('Mid-range cars retain actual wheels, axle, guide, gears and motor case for
   }
  }finally{delete globalThis.document}
 });
+
+import {benchPass,benchPixels,coversView} from './bench-view.js';
+import {benchDetail} from './race-detail.js';
+import {restFrame,setupBlock} from './setup-block.js';
+test('Opaque tabletop culling requires all four rays inside a single top on every circuit',()=>{
+ for(const v of venues){
+  const c=circuit(v.id),row=new Group();
+  row.position.copy(rowPosition(c,8));row.rotation.y=roomYaw(c);
+  row.scale.setScalar(.001);row.updateMatrixWorld(true);
+  for(const x of [-3430,3430]){
+   const point=(dx,y,z)=>new Vector3(x+dx,y,z).applyMatrix4(row.matrixWorld);
+   for(const lens of [new PerspectiveCamera(36,16/9,.002,60),new OrthographicCamera(-.04,.04,.025,-.025,.002,.25)]){
+    lens.position.copy(point(0,100,121));lens.lookAt(point(0,15,125));lens.updateMatrixWorld();
+    assert.ok(coversView(lens,row,x),v.id);
+    assert.ok(!coversView(lens,row,-x),'opposite desk');
+    lens.position.copy(point(0,100,325));lens.lookAt(point(0,15,330));lens.updateMatrixWorld();
+    assert.ok(!coversView(lens,row,x),'looking over the edge');
+    lens.position.copy(point(0,50,194));lens.lookAt(point(0,60,106));lens.updateMatrixWorld();
+    assert.ok(!coversView(lens,row,x),'across the room');
+   }
+  }
+ }
+});
+
+test('Setup block has a through slot and a reversible solder face, including clearance for every frame and drivetrain',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const kind of [0,1,2]){
+   const plate=setupBlock(kind,()=>null);
+   const top=(x,z)=>new Raycaster(new Vector3(x,27,121+z),new Vector3(0,-1,0)).intersectObject(plate)[0]?.point.y;
+   for(const flip of [false,true]){
+    plate.rotation.x=flip?Math.PI:0;plate.updateMatrixWorld(true);
+    for(const x of [40,50,65,75,95])assert.equal(top(x,0),undefined);
+    assert.ok(Math.abs(top(0,0)-18)<1e-5);
+    for(const s of [-1,1]){
+     assert.ok(Math.abs(top(-51,32*s)-(flip?14:18))<1e-5);
+     assert.ok(Math.abs(top(57,6*s)-(flip?14:18))<1e-5);
+    }
+   }
+  }
+  const plate=setupBlock(0,()=>null);plate.updateMatrixWorld(true);
+  for(const id of slots)for(const [frame] of frameList(id)){
+   const fixed=frameDrive(id,frame);
+   for(const drive of fixed?[fixed]:['dc','bldc']){
+    const p=tunedProfile(id,'black',{frame,drive});
+    const model=buildModel(id,undefined,false,p.tyres,true,p.setup);
+    model.scale.multiplyScalar(1000);model.position.set(0,18.1,121);
+    model.showChassis(true);model.updateMatrixWorld(true);
+    const blade=new Box3().setFromObject(model.getObjectByName('guide-blade'),true);
+    assert.ok(blade.min.y<18&&blade.min.y>4);
+    for(const x of [blade.min.x,blade.max.x])for(const z of [blade.min.z,blade.max.z]){
+     const ray=new Raycaster(new Vector3(x,30,z),new Vector3(0,-1,0));
+     assert.equal(ray.intersectObject(plate).length,0,id+' '+p.setup.frame);
+    }
+    const stamp=restFrame(model);
+    assert.ok(Math.abs(stamp.userData.floor)<4,id+' '+p.setup.frame);
+    withBareFrame(model,()=>{
+     assert.ok(!model.getObjectByName('guide-pickup').visible);
+     assert.ok(model.getObjectByName('hardware').visible);
+    },'solder');
+    assert.ok(model.getObjectByName('guide-pickup').visible);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Bench detail restores drawer mechanisms, preserves exposed windings and correctly scales parked tyres',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const c=new PerspectiveCamera(36,16/9,.002,60);c.position.z=3;c.updateMatrixWorld();
+  const tray=new Group();
+  for(const id of slots){
+   const model=buildModel(id,undefined,false,null,true,tunedProfile(id).setup);
+   model.scale.multiplyScalar(1000);model.updateMatrixWorld(true);
+   const actual=new Box3().setFromObject(model.getObjectByName('tyres'),true);
+   const state=benchDetail(model,2);
+   model.updateMatrixWorld(true);
+   const pair=new Box3().setFromObject(model.getObjectByName('race-wheels'),true);
+   assert.ok(pair.min.distanceTo(actual.min)<.12&&pair.max.distanceTo(actual.max)<.12,id);
+   state.restore();
+   model.showChassis(true);model.userData.well=id;tray.add(model);
+   assert.ok(benchPixels(model,c,810)<110);
+  }
+  const focus={main:buildModel('es24'),spare:new Group()};
+  focus.main.scale.multiplyScalar(1000);
+  const seats=new Map([[0,focus]]),visible=()=>{
+   const ids=[];tray.traverseVisible(o=>{if(o.isMesh)ids.push(o.id)});return ids;
+  };
+  const full=visible();
+  assert.throws(()=>benchPass(seats,tray,c,810,focus,()=>{
+   for(const model of tray.children){
+    assert.ok(model.getObjectByName('chassis').visible);
+    assert.ok(!model.getObjectByName('race-wheels').visible);
+    const winding=model.getObjectByName('winding')??model.getObjectByName('stator-windings');
+    if(winding)assert.ok(winding.visible);
+   }
+   assert.ok(visible().length<full.length);
+   throw Error('reset');
+  }),/reset/);
+  assert.deepEqual(visible(),full);
+  benchPass(seats,null,c,810,focus,()=>{
+   assert.ok(focus.main.getObjectByName('chassis').visible);
+   assert.ok(focus.main.getObjectByName('winding').visible);
+  });
+ }finally{delete globalThis.document}
+});

@@ -1,3 +1,4 @@
+import {benchLayer} from './graphics.js';
 import {paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw,hallDoors,hallWindows,wallPlane,jambHalf,trimHalf,doorHead} from './hall-plan.js';
 import {stopPaint} from './stop-paint.js';
@@ -488,9 +489,10 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
   else {obj.castShadow=material!==ivory;obj.receiveShadow=true}
   interior.add(obj);
  }
- scene.add(new T.HemisphereLight(0xfffaff,0xc8c1be,1.45));
+ const fill=new T.HemisphereLight(0xfffaff,0xc8c1be,1.45);
+ fill.layers.enable(benchLayer);scene.add(fill);
  const key=new T.DirectionalLight(0xfff9ec,1.9);
- key.position.set(-2,9,3);key.castShadow=true;
+ key.layers.enable(benchLayer);key.position.set(-2,9,3);key.castShadow=true;
  Object.assign(key.shadow.camera,{left:-7*sx,right:7*sx,bottom:-5*sz,top:5*sz,near:.1,far:16});
  key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0002;key.shadow.normalBias=.003;
  scene.add(key);

@@ -1,3 +1,7 @@
+import {benchDetail} from './race-detail.js';
+import {restFrame} from './setup-block.js';
+import {benchLayer} from './graphics.js';
+import {benchPass,coversView} from './bench-view.js';
 import {inspectPin,pinViews} from './euro-mounts.js';
 import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,juniorPost} from './fr4.js';
@@ -63,6 +67,7 @@ function car({id,tyres,setup},paint,spare=false,lane,atBench=false){
 }
 export {car as displayCar,release as releaseDisplay};
 function updateSeat(root,entry,display){
+ root.parked?.restore();root.parked=null;
  const {data,profile,paint,name,number,color}=entry,o=checkDesk(data);
  function part(key,values,make){
   const signature=JSON.stringify(values);
@@ -74,12 +79,21 @@ function updateSeat(root,entry,display){
  }
  const {extra,body,paint:second,...items}=o;
  part('bench',[items,name,number,color,!!entry.desk],()=>bench(o,name,number,color,entry.desk));
+ if(root.contact&&(!display||entry.task!=='solder')){release(root.contact);root.contact=null}
+ const jig=root.bench.getObjectByName('setup-block');
+ if(jig)jig.rotation.x=display&&entry.task==='solder'?Math.PI:0;
  if(root.displayPart){
   root.displayPart.group.removeFromParent();root.displayPart.dispose();root.displayPart=null;
  }
  if(display){
   const main=part('main',[profile.id,profile.tyres,profile.setup,paint],()=>car(profile,paint,false,undefined,true));
-  main.position.set(0,o.plate===3?4:18.5,121);
+  const level=o.plate===3?3.7:18;
+  main.position.set(0,level+.1,121);
+  if(entry.task==='solder'){
+   const contact=part('contact',[main.uuid],()=>restFrame(main));
+   contact.position.set(0,level+.025,121);
+   main.position.y=level+.05-contact.userData.floor;
+  }
   main.showChassis(entry.bare??!!body);
   const brushes=entry.task?.startsWith('brush')&&profile.kit?.brushes;
   const axle=entry.task?.startsWith('axial')&&profile.kit?.axial;
@@ -94,7 +108,7 @@ function updateSeat(root,entry,display){
     axle?axialDisplay(main,profile,entry.task):
     brushes?brushDisplay(main,entry.task==='brushOpen'):motorDisplay(main,profile,false,entry.task);
    const {group,floor}=root.displayPart;
-   const surface=bell||bushes?(o.plate===3?3.7:18):main.position.y;
+   const surface=bell||bushes?level:main.position.y;
    group.position.set(0,surface-floor,121);
    root.add(group);
   }
@@ -105,6 +119,9 @@ function updateSeat(root,entry,display){
  }
  const spare=part('spare',[extra,second],()=>spareClass(extra)?car({id:spareClass(extra)},liveries[second].id,true):new T.Group());
  spare.position.set(-228,4,126);spare.rotation.y=.39;
+ // During a race these are distant static props. Restore the spare on
+ // entry to the workbench, including after a seat or colour change.
+ if(!display&&spare.setWear)root.parked=benchDetail(spare,2);
 }
 export function pitScene(canvas,world){
  const {scene,renderer}=world;
@@ -120,7 +137,7 @@ export function pitScene(canvas,world){
  }
  let env=environment();
  const seats=new Map(),target=new T.Vector3();
- let drawer,tools,editing=false,task,bar;
+ let drawer,tools,editing=false,task,bar,focusSeat,covered=false;
  const points=pointers(canvas,world,invalidate);
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  function draw(){
@@ -130,7 +147,7 @@ export function pitScene(canvas,world){
   // Avoid parallax between the ground bore, stack, slots and scale.
   // The gauge keeps the same mm/pixel at every depth, even after zoom.
   camera=task==='bellGap'||task==='rotorField'||task==='rotorEnd'||task==='spindle'?gauge:perspective;
-  camera.layers.enable(4);
+  camera.layers.set(0);camera.layers.enable(4);
   camera.aspect=w/h;
   const width=count*.98;
   const seated=count===1&&!detail&&!drawer&&!wide;
@@ -157,7 +174,7 @@ export function pitScene(canvas,world){
    const pin=inspectPin(model,task);
    const front=frontViews.includes(task);
    const rearAxle=bridge&&model.getObjectByName('rear-axle').position;
-   const k=arch?Math.max(.052,.073/camera.aspect)*model.scale.y:
+   const k=task==='solder'?Math.max(.253,.369/camera.aspect):arch?Math.max(.052,.073/camera.aspect)*model.scale.y:
     task==='repair'||task==='repairFrame'?Math.max(.23,.32/camera.aspect):pin?.p?(pin.open?Math.max(.025,.039/camera.aspect):Math.max(.019,.024/camera.aspect)):
     task==='pinAll'?Math.max(.163,.236/camera.aspect)*model.scale.x:front?(task==='frontMount'?Math.max(.078,.119/camera.aspect):
     task==='frontRim'?Math.max(.034,.043/camera.aspect):Math.max(.048,.073/camera.aspect)):play?Math.max(.017,.019/camera.aspect):task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellBuilt'?Math.max(.052,.054/camera.aspect):task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
@@ -180,7 +197,7 @@ export function pitScene(canvas,world){
    const height=arch?(model.position.y+(axlePos.y+2)*model.scale.y)*.001:display?(display.group.position.y+(bell||spindle?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(pin?pin.mesh.userData.mounts.y*model.scale.y:front?frontAxle.radius:bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
-   const center=arch?axlePos.x*model.scale.x*.001:pin?(pin.p?.x??0)*model.scale.x*.001:front?frontAxle.x*.001:bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
+   const center=task==='solder'?0:arch?axlePos.x*model.scale.x*.001:pin?(pin.p?.x??0)*model.scale.x*.001:front?frontAxle.x*.001:bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
    const frontZ=task==='frontMount'?0:task==='frontSplit'?31:28;
    target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:play?(model.position.z-juniorPost.seat)*.001:drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
@@ -191,13 +208,19 @@ export function pitScene(canvas,world){
   camera.updateMatrixWorld();
   row.updateMatrixWorld();
   points.tick(row.matrixWorld,camera,w,h);
-  // Copy the same renderer, track, light maps, rubber and timing display.
-  if(bar){
-   withBareFrame(seats.values().next().value.main,()=>world.render(camera,venue),task);
-  }else world.render(camera,venue);
+  const near=!!focusSeat&&coversView(camera,row,focusSeat.position.x);
+  if(near!==covered){renderer.shadowMap.needsUpdate=true;covered=near}
+  if(near){camera.layers.set(benchLayer);camera.layers.enable(4)}
+  const render=()=>world.render(camera,venue);
+  benchPass(seats,drawer,camera,renderer.domElement.height,focusSeat,()=>{
+   if(bar)withBareFrame(seats.values().next().value.main,render,task);
+   else render();
+  });
   const source=renderer.domElement;
   const scale=Math.min(1.5,Math.max(devicePixelRatio,source.width/w));
-  canvas.width=w*scale;canvas.height=h*scale;
+  const pxW=Math.floor(w*scale),pxH=Math.floor(h*scale);
+  if(canvas.width!==pxW)canvas.width=pxW;
+  if(canvas.height!==pxH)canvas.height=pxH;
   ctx.drawImage(source,0,0,canvas.width,canvas.height);
  }
  function invalidate(){if(!frame)frame=requestAnimationFrame(draw)}
@@ -243,7 +266,7 @@ export function pitScene(canvas,world){
    const desk=display&&entries[0].desk?entries[0]:null;
    points.set(null);
    task=desk?.task;
-   bar=[...pinViews,...frontViews,...playViews,'bridge','posts','frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
+   bar=[...pinViews,...frontViews,...playViews,'solder','bridge','posts','frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
    tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
    const frames=desk?.variants;
    const items=desk?.tray?(frames??models.map(world.profile)):null;
@@ -253,7 +276,10 @@ export function pitScene(canvas,world){
     drawer=tray(items,frames?'frame-'+desk.profile.setup.frame:desk.profile.id,profile=>car(profile,undefined,true),!!frames);
     drawer.signature=signature;
     drawer.position.set(0,125,42);
-    drawer.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.envMap=env.texture});
+    drawer.traverse(o=>{
+     if(o.isMesh)o.layers.enable(benchLayer);
+     if(o.material?.isMeshStandardMaterial)o.material.envMap=env.texture;
+    });
     row.add(drawer);
    }
    row.rotation.y=roomYaw(course);
@@ -269,6 +295,7 @@ export function pitScene(canvas,world){
     root.position.x=(i-(entries.length-1)/2)*980;
     updateSeat(root,p,display);
     root.traverse(o=>{
+     if(o.isMesh)o.layers.enable(benchLayer);
      if(o.material?.isMeshStandardMaterial){
       o.material.envMap=env.texture;o.material.envMapIntensity=.4;
      }
@@ -311,7 +338,8 @@ export function pitScene(canvas,world){
    arrange(entries,course,true);
    tall=entries.some(p=>(focus===null||p.lane===focus)&&checkDesk(p.data).box===3);
    detail=close;wide=overview;count=focus===null?entries.length:1;
-   x=(seats.get(focus)?.position.x??0)*.001;
+   focusSeat=seats.get(focus)??(entries.length===1?seats.get(entries[0].lane):null);
+   x=(focusSeat?.position.x??0)*.001;
    if(reset){
     zoom=1;
     if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
@@ -325,6 +353,7 @@ export function pitScene(canvas,world){
      else if(task==='rotorSide'){yaw=-.33;angle=.51}
      else if(task==='rotorSplit'){yaw=-.24;angle=1.12}
      else if(task==='rotorEnd'||task==='rotorField'){yaw=0;angle=Math.PI/2-.0001}
+     else if(task==='solder'){yaw=-.14;angle=1.09}
      else if(task==='mount'){
       // The C95 tab points inwards. Look over the opposite rail on
       // Aeolos frames to keep the soldered return in front of the fork.

@@ -57,11 +57,11 @@ function runningGear(frame,wheel){
  drive.scale.copy(frame.scale);frame.parent.add(drive);
  return drive;
 }
-function rollingPair(car,wheel){
+function rollingPair(car,wheel,units){
  const {add,mesh}=batch('race-wheels');
- const {kit}=wheel.userData,mm=1000*car.scale.y;
- const r=kit.radius/mm,bore=kit.rim.diameter/(2*mm),width=kit.rim.width/(1000*car.scale.z);
- const edge=kit.edge/(1000*car.scale.z),sponge=wheel.getObjectByName('tyres').material.color;
+ const {kit}=wheel.userData,mm=units*car.scale.y;
+ const r=kit.radius/mm,bore=kit.rim.diameter/(2*mm),width=kit.rim.width/(units*car.scale.z);
+ const edge=kit.edge/(units*car.scale.z),sponge=wheel.getObjectByName('tyres').material.color;
  const alloy=wheel.getObjectByName('rims').material.color;
  for(const s of [-1,1]){
   const face=edge*s;
@@ -99,26 +99,48 @@ const internal=new Set([
  'bell-magnets','motor-bearing','stator-windings','stator-screw','traces','solder-pads'
 ]);
 const cache=new WeakMap();
-function prepare(car){
+function prepare(car,units=1000){
  const frame=car.getObjectByName('chassis'),wheel=car.getObjectByName('rear-wheels');
  const full=[frame,car.getObjectByName('sill-pins'),car.getObjectByName('guide-pickup'),...wheel.children];
  const hidden=[],small=[];
  frame.traverse(o=>{if(o.isMesh&&internal.has(o.name))small.push(o)});
  let drive,rolling;
- const state={level:0,show(){
+ const state={level:0,show(open=false){
   const far=state.level===2;
   if(far){
    drive??=runningGear(frame,wheel);
-   rolling??=rollingPair(car,wheel);
+   rolling??=rollingPair(car,wheel,units);
+   if(units===1){
+    const sample=wheel.getObjectByName('tyres');
+    for(const mesh of [drive,rolling.pair]){
+     mesh.layers.mask=sample.layers.mask;
+     mesh.castShadow=sample.castShadow;
+     mesh.material.envMap=sample.material.envMap;
+     mesh.material.envMapIntensity=sample.material.envMapIntensity;
+    }
+   }
    rolling.sync();drive.visible=rolling.pair.visible=true;
   }
-  for(const node of far?full:small)if(node.visible){hidden.push(node);node.visible=false}
+  for(const node of far?full:small){
+   if(!node.visible||open&&(node.name==='winding'||node.name==='stator-windings'||node.name==='commutator'))continue;
+   hidden.push(node);node.visible=false;
+  }
  },restore(){
   if(state.level===2)drive.visible=rolling.pair.visible=false;
   for(const node of hidden)node.visible=true;
   hidden.length=0;
  }};
  cache.set(car,state);
+ return state;
+}
+
+// Table models are already in mm. Keep bare chassis on their real frames
+// even in a distant drawer. Preserve the copper visible through motor vents.
+export function benchDetail(car,level,open=false){
+ if(!level||!car.visible)return;
+ const state=cache.get(car)??prepare(car,1);
+ state.level=open?1:level;
+ state.show(open);
  return state;
 }
 

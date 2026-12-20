@@ -2,7 +2,7 @@
 // Add --full-hd to check Low and Ultra using the actual 1080p preset scales.
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
-const fullHD=process.argv.includes('--full-hd');
+const fullHD=process.argv.includes('--full-hd'),bench=process.argv.includes('--bench');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{
   const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
   const page=path.join(dir,'check.html');
   fs.writeFileSync(page,'<!doctype html><meta charset="utf-8"><base href="'+pathToFileURL(__dirname+path.sep).href+'">');
-  const code=buildSync({entryPoints:[path.join(__dirname,'render-check.mjs')],write:false,bundle:true}).outputFiles[0].text;
+  const code=buildSync({entryPoints:[path.join(__dirname,bench?'bench-check.mjs':'render-check.mjs')],write:false,bundle:true}).outputFiles[0].text;
   let failure;
   app.on('child-process-gone',(_,details)=>{
    if(details.type==='GPU'&&details.reason!=='clean-exit')failure=details.reason;
@@ -20,6 +20,24 @@ app.whenReady().then(async()=>{
   w.webContents.on('console-message',e=>{
    if(/INVALID_OPERATION|WebGLProgram: Shader Error|CONTEXT_LOST/.test(e.message))failure=e.message;
   });
+  if(bench){
+   console.log('view,level,width,height,calls,triangles');
+   for(const level of [0,3]){
+    await w.loadFile(page);
+    const rows=await w.webContents.executeJavaScript(code+'\nwindow.checkDeskViews('+level+')');
+    assert.equal(failure,undefined);
+    assert.deepEqual(rows.map(row=>row[0]),['desk','drawer','drive','motor','row','parked']);
+    for(const row of rows){
+     const [id,q,width,height,calls,triangles]=row;
+     assert.deepEqual([q,width,height],level?[3,2400,1350]:[0,1440,810]);
+     assert.ok(calls>0&&triangles>0);
+     if(id==='drive'||id==='motor')assert.ok(triangles<145000&&triangles>50000,id+' detail');
+     if(id==='row'||id==='parked')assert.ok(calls<850,id+' background cars');
+     console.log(row.join(','));
+    }
+   }
+   console.log('PASS');return;
+  }
   console.log('track,model,camera,level,width,height,calls,triangles');
   for(const id of ['orsk','ufa','kuznetsk','umelets','anaconda']){
    await w.loadFile(page);
