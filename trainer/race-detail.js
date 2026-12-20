@@ -89,17 +89,32 @@ function rollingPair(car,wheel){
  return {pair,sync};
 }
 
+// At intermediate sizes the axle, spur, pinion, motor can and real rims
+// remain visible through the tail. Only parts inside the motor or tiny
+// fasteners drop out. This also covers a supersampled Ultra race view.
+const internal=new Set([
+ 'cover-shoulder','drive-shoulder','cover-socket','drive-socket',
+ 'inner-race','balls','cage','commutator','laminations','segments','winding',
+ 'brush-screws','brush-carbon','brush-slot','brush-post','brush-spring','brush-cup',
+ 'bell-magnets','motor-bearing','stator-windings','stator-screw','traces','solder-pads'
+]);
 const cache=new WeakMap();
 function prepare(car){
  const frame=car.getObjectByName('chassis'),wheel=car.getObjectByName('rear-wheels');
  const full=[frame,car.getObjectByName('sill-pins'),car.getObjectByName('guide-pickup'),...wheel.children];
- const drive=runningGear(frame,wheel),{pair,sync}=rollingPair(car,wheel);
- const hidden=[];
- const state={far:false,show(){
-  for(const node of full)if(node.visible){hidden.push(node);node.visible=false}
-  sync();drive.visible=pair.visible=true;
+ const hidden=[],small=[];
+ frame.traverse(o=>{if(o.isMesh&&internal.has(o.name))small.push(o)});
+ let drive,rolling;
+ const state={level:0,show(){
+  const far=state.level===2;
+  if(far){
+   drive??=runningGear(frame,wheel);
+   rolling??=rollingPair(car,wheel);
+   rolling.sync();drive.visible=rolling.pair.visible=true;
+  }
+  for(const node of far?full:small)if(node.visible){hidden.push(node);node.visible=false}
  },restore(){
-  drive.visible=pair.visible=false;
+  if(state.level===2)drive.visible=rolling.pair.visible=false;
   for(const node of hidden)node.visible=true;
   hidden.length=0;
  }};
@@ -116,13 +131,13 @@ export function raceDetail(car,camera,height,quality){
  if(depth<=.2)return;
  const px=170*car.scale.x*camera.projectionMatrix.elements[5]*height/(2*depth);
  let state=cache.get(car);
- const threshold=[154,126,104,82][quality];
- if(px>threshold*(state?.far?1.18:1)){
-  if(state)state.far=false;
+ const far=[154,126,104,82][quality],middle=[308,270,238,205][quality];
+ if(px>middle*(state?.level?1.12:1)){
+  if(state)state.level=0;
   return;
  }
  state??=prepare(car);
- state.far=true;
+ state.level=px<=far*(state.level===2?1.18:1)?2:1;
  state.show();
  return state;
 }

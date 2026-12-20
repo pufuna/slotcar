@@ -1957,7 +1957,7 @@ test('Interpolated timing gate, deslot, recovery and finish never change the rac
 });
 
 import {guideArm,sideGear} from './drive.js';
-import {slotWidth,slotDepth,groovedDeck} from './groove.js';
+import {slotWidth,slotDepth,groovedDeck,deckStations} from './groove.js';
 import {Contacts} from './collisions.js';
 import {HeatQueue,BotHeat,driver as autoDriver} from './racing.js';
 import {MeshBasicMaterial,DoubleSide} from 'three';
@@ -4279,7 +4279,10 @@ test('Club plans keep red nearest and black furthest. Grooves, timing, mesh, rul
    assert.ok(Math.abs(c.rail-c.mid*c.pitch-.15)<1e-10);
    assert.equal(c.distances.length,n);
    const deck=groovedDeck(c.road,new MeshBasicMaterial({side:DoubleSide}),c);
-   assert.equal(deck.children[0].geometry.attributes.position.count,(n+1)*2*(count+1));
+   const stations=deckStations(c.road);
+   assert.equal(deck.children[0].geometry.attributes.position.count,(n+1)*2*stations.length);
+   assert.equal(deck.children[1].geometry.attributes.position.count,n*4*stations.length);
+   assert.equal(stations.at(-1),count);
    assert.throws(()=>lane(n,c));
    for(let i=0;i<n;i++){
     const path=lane(i,c),point=path.groove(0);
@@ -10951,17 +10954,95 @@ test('Race camera detail tracks zoom and resolution with hysteresis and restores
    cam.updateMatrixWorld();
   };
   const pins=car.getObjectByName('sill-pins');pins.visible=false;
-  aim(110);assert.equal(raceDetail(car,cam,720,2),undefined);
-  aim(92);const state=raceDetail(car,cam,720,2);
-  assert.ok(state);state.restore();
-  aim(110);assert.equal(raceDetail(car,cam,720,2),state);state.restore();
-  assert.equal(raceDetail(car,cam,1440,2),undefined);
-  assert.equal(raceDetail(car,cam,720,2),undefined);
-  assert.equal(raceDetail(car,cam,720,0),state);state.restore();
-  assert.equal(raceDetail(car,cam,720,3),undefined);
-  cam.zoom=2;cam.updateProjectionMatrix();assert.equal(raceDetail(car,cam,720,0),undefined);
+  function check(level,h=720,q=2){
+   const state=raceDetail(car,cam,h,q);
+   assert.equal(state?.level??0,level);
+   assert.equal(car.getObjectByName('chassis').visible,level!==2);
+   if(level<2)assert.equal(car.getObjectByName('winding').visible,level===0);
+   state?.restore();
+   assert.equal(car.getObjectByName('winding').visible,true);
+  }
+  aim(110);check(1);
+  aim(92);check(2);
+  aim(110);check(2);check(1,1440);check(1);
+  check(2,720,0);check(1,720,3);
+  aim(249);check(1);aim(270);check(0);aim(249);check(0);
+  aim(170);check(1,720,3);
+  cam.zoom=2;cam.updateProjectionMatrix();check(0,720,3);
   assert.equal(pins.visible,false);
   assert.equal(car.getObjectByName('chassis').visible,true);
   car.visible=false;aim(30);assert.equal(raceDetail(car,cam,720,2),undefined);
+ }finally{delete globalThis.document}
+});
+
+test('The compact deck matches every original groove and its distance UV, including bridges and the timing seam',()=>{
+ for(const {id} of venues){
+  const c=circuit(id),steps=deckStations(c.road),n=steps.length;
+  assert.equal(c.road.length,count);assert.equal(steps[0],0);assert.equal(steps.at(-1),count);
+  assert.ok(n<count*.72,id);
+  const deck=groovedDeck(c.road,new MeshBasicMaterial(),c);
+  const [top,inside]=deck.children.map(o=>o.geometry);
+  assert.equal(top.index.count,6*(n-1)*(c.lanes+1));
+  assert.equal(inside.index.count,18*(n-1)*c.lanes);
+  assert.ok(inside.index.array instanceof Uint16Array);
+  const {position,uv}=top.attributes,{position:wall}=inside.attributes;
+  for(let j=0;j<c.lanes;j++){
+   const center=(j-c.mid)*c.pitch;
+   for(let s=0;s<n;s++){
+    const base=4*(n*j+s);
+    for(let side=0;side<2;side++){
+     const lip=base+3*side,at=2*(n*(j+side)+s)+1-side;
+     const foot=base+1+side;
+     assert.equal(position.getX(at),wall.getX(lip));
+     assert.equal(position.getY(at),wall.getY(lip));
+     assert.equal(position.getZ(at),wall.getZ(lip));
+     assert.equal(wall.getX(foot),wall.getX(lip));
+     assert.equal(wall.getZ(foot),wall.getZ(lip));
+     assert.ok(Math.abs(wall.getY(lip)-wall.getY(foot)-slotDepth)<4e-8);
+     assert.equal(uv.getY(at),Math.fround(steps[s]/count*72));
+     const off=center+(side-.5)*slotWidth;
+     assert.equal(uv.getX(at),Math.fround(.5+off/(2*c.halfDeck)));
+     if(s===n-1)continue;
+     const span=steps[s+1]-steps[s];
+     assert.ok(span>0&&span<=32);
+     for(let i=0;i<span;i++){
+      const expected=edge(steps[s]+i,off,0,c.road);
+      for(let k=0;k<3;k++){
+       const a=wall.array[lip*3+k],b=wall.array[(lip+4)*3+k];
+       assert.ok(Math.abs(a+(b-a)*i/span-expected[k])<1e-6,id);
+      }
+     }
+    }
+   }
+  }
+ }
+});
+
+test('Mid-range cars retain actual wheels, axle, guide, gears and motor case for every frame and drivetrain',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const cam=new PerspectiveCamera(29,16/9,.025,50);
+ try{
+  for(const {id} of classes)for(const [frame] of frameList(id)){
+   const fixed=frameDrive(id,frame);
+   for(const drive of fixed?[fixed]:['dc','bldc']){
+    const p=tunedProfile(id,'black',{frame,drive});
+    const car=buildModel(id,undefined,false,p.tyres,true,p.setup);
+    const visible=()=>{
+     const nodes=[];car.traverseVisible(o=>{if(o.isMesh)nodes.push(o)});return nodes;
+    };
+    const full=visible();
+    cam.position.z=170*car.scale.x*cam.projectionMatrix.elements[5]*675/165;
+    cam.updateMatrixWorld();
+    const state=raceDetail(car,cam,1350,3),mid=visible();
+    assert.equal(state.level,1);
+    assert.ok(mid.length<full.length,id+' '+frame);
+    for(const part of ['teeth','pinion','tyres','rims','hardware','guide-blade','motor-spindle',drive==='bldc'?'rotor-bell':'poles']){
+     assert.ok(mid.some(o=>o.name===part),id+' '+frame+' '+part);
+    }
+    assert.ok(!mid.some(o=>['winding','stator-windings'].includes(o.name)));
+    state.restore();assert.deepEqual(visible(),full);
+   }
+  }
  }finally{delete globalThis.document}
 });

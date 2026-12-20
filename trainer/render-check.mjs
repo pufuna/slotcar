@@ -6,7 +6,7 @@ import {hallScale,roomYaw} from './hall-plan.js';
 import {circuit,lane,laneNumber,laneColor} from './track.js';
 import {pilotStation} from './lanes.js';
 import {makeOptics} from './optics.js';
-import {configureScene,profiles} from './graphics.js';
+import {configureScene,profiles,pixelScale} from './graphics.js';
 import {detailLevel} from './light.js';
 import {raceDetail} from './race-detail.js';
 import {buildModel,liveries} from './model.js';
@@ -26,7 +26,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;
 renderer.info.autoReset=false;
 
-window.checkViews=async id=>{
+window.checkViews=async (id,fullHD=false)=>{
  const [model,from,to,fov]=samples[id],course=circuit(id),p=tunedProfile(model);
  const cars=Array.from({length:8},(_,i)=>{
   const mark={number:laneNumber(i,course),color:laneColor(i,id)};
@@ -50,8 +50,11 @@ window.checkViews=async id=>{
   const c=new T.PerspectiveCamera(angle,16/9,.025,50);
   c.layers.enable(1);c.layers.enable(3);c.position.copy(eye);
   c.lookAt(aim);c.updateProjectionMatrix();c.updateMatrixWorld();
-  const width=level===2?1280:832,height=width*9/16;
-  configureScene(scene,profiles[level],renderer);detailLevel.value=level;
+  const profile=profiles[level];
+  const scale=pixelScale(profile,1920,1080,1,renderer.capabilities.maxTextureSize);
+  const width=fullHD?Math.floor(1920*scale):level===2?1280:832,height=width*9/16;
+  renderer.shadowMap.enabled=profile.shadow>0;
+  configureScene(scene,profile,renderer);detailLevel.value=level;
   renderer.setDrawingBufferSize(width,height,1);
   const active=cars.map(car=>raceDetail(car,c,height,level)).filter(Boolean);
   try{
@@ -68,7 +71,10 @@ window.checkViews=async id=>{
    rows.push([id,model,key,level,width,height,calls,triangles]);
   }finally{for(const entry of active)entry.restore()}
  }
- for(const level of [0,1,3,2])view('pilot',new T.Vector3(station.x,.79,station.eyeZ),centre,29,level);
+ // Start at the highest resolution so the first decision is independent
+ // of the hysteresis band applied when switching up from a smaller buffer.
+ for(const level of fullHD?[3,0]:[0,1,3,2])view('pilot',new T.Vector3(station.x,.79,station.eyeZ),centre,29,level);
+ if(fullHD)return rows;
  view('close',centre.clone().add(new T.Vector3(.37,.153,.305)),centre,26);
  view('wide',v(from),v(to),fov);
  return rows;

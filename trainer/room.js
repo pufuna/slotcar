@@ -1,7 +1,7 @@
 import {paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw,hallDoors,hallWindows,wallPlane,jambHalf,trimHalf,doorHead} from './hall-plan.js';
 import {stopPaint} from './stop-paint.js';
-import {groovedDeck} from './groove.js';
+import {groovedDeck,deckStations,deckStrip} from './groove.js';
 import {footShadows,ceilingLights} from './hall-lighting.js';
 import {installWindows} from './daylight.js';
 import {fitHall} from './hall-fit.js';
@@ -23,20 +23,12 @@ function canvasMap(w,h,paint){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;
  return tex;
 }
-function ribbon(scene,road,profile,material,repeats=1){
- const vertices=[],uv=[],indices=[];
- for(let i=0;i<=count;i++){
-  profile.forEach(([off,h],j)=>{
-   vertices.push(...edge(i,off,h,road));uv.push(j/(profile.length-1),i/count*repeats);
-   const p=i*profile.length+j;
-   if(i<count&&j<profile.length-1)indices.push(p,p+1,p+profile.length,p+1,p+1+profile.length,p+profile.length);
-  });
- }
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- geo.setIndex(indices);geo.computeVertexNormals();
- const part=new T.Mesh(geo,material);part.castShadow=part.receiveShadow=true;scene.add(part);
+function ribbon(scene,road,stations,profile,material){
+ // Independent faces keep the rail cap flat and its vertical sides sharp,
+ // including the joins between long straight runs and short bend segments.
+ const faces=profile.slice(1).map((end,i)=>[profile[i],end]);
+ const part=new T.Mesh(deckStrip(road,stations,faces),material);
+ part.castShadow=part.receiveShadow=true;scene.add(part);
 }
 export function paintOrskNumbers(c,w,h){
  // Each 120 mm lane gets 1/8 of the texture. Offset the centre 37.5 mm
@@ -137,12 +129,13 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  const cherry=mat(0xff3625), wood=mat(0xc0ad8e);
  if(!tableOnly){grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel)}
  const track=baked(mat(0xffffff,{map:surface(course.surface,course),roughness:.48,metalness:.08}),'road');
- scene.add(groovedDeck(road,track,course),stopPaint(course));
+ const stations=deckStations(road);
+ scene.add(groovedDeck(road,track,course,stations),stopPaint(course));
  for(const sign of [-1,1]){
-  ribbon(scene,road,[[sign*edgeWidth,-deckThickness],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
-  ribbon(scene,road,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
+  ribbon(scene,road,stations,[[sign*edgeWidth,-deckThickness],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
+  ribbon(scene,road,stations,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
  }
- ribbon(scene,road,[[edgeWidth,-deckThickness],[-edgeWidth,-deckThickness]],rail);
+ ribbon(scene,road,stations,[[edgeWidth,-deckThickness],[-edgeWidth,-deckThickness]],rail);
  // Underpass shadows are included in the road illumination texture.
  const support=id==='orsk'?mat(0xb5b6be):wood;
  const feet=tableOnly?null:footShadows(canvasMap);
@@ -195,12 +188,12 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
   for(const sign of [-1,1]){
    const v=[],uv=[],faces=[];
    let d=0,last;
-   for(let j=0;j<=count;j++){
+   for(const j of stations){
     const a=edge(j,.5415*sign,-.084,road),b=edge(j,.5415*sign,.023,road);
     if(last)d+=Math.hypot(a[0]-last[0],a[1]-last[1],a[2]-last[2]);
     v.push(...a,...b);uv.push(sign*d,0,sign*d,1);last=a;
-    const k=j*2;
-    if(j)faces.push(k-2,k-1,k,k-1,k+1,k);
+    const k=v.length/3-2;
+    if(k)faces.push(k-2,k-1,k,k-1,k+1,k);
    }
    for(let n=0;n<uv.length;n+=2)uv[n]*=Math.round(d/4.2)/d;
    const g=new T.BufferGeometry();

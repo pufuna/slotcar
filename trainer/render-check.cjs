@@ -1,6 +1,8 @@
 // Standalone WebGL regression check. Execute with electron render-check.cjs.
+// Add --full-hd to check Low and Ultra using the actual 1080p preset scales.
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
+const fullHD=process.argv.includes('--full-hd');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -21,13 +23,17 @@ app.whenReady().then(async()=>{
   console.log('track,model,camera,level,width,height,calls,triangles');
   for(const id of ['orsk','ufa','kuznetsk','umelets','anaconda']){
    await w.loadFile(page);
-   const rows=await w.webContents.executeJavaScript(code+'\nwindow.checkViews('+JSON.stringify(id)+')');
+   const rows=await w.webContents.executeJavaScript(code+'\nwindow.checkViews('+JSON.stringify(id)+','+fullHD+')');
    assert.equal(failure,undefined);
-   assert.equal(rows.length,6);
+   assert.equal(rows.length,fullHD?2:6);
    for(const row of rows){
-    const [,,view,,,,calls,triangles]=row;
+    const [,,view,level,width,height,calls,triangles]=row;
     assert.ok(calls>0&&triangles>0);
-    if(view==='pilot')assert.ok(calls<320&&triangles<650000,id+' distant cars');
+    if(fullHD)assert.deepEqual([width,height],level===3?[2400,1350]:[1440,810]);
+    if(view==='pilot'){
+     const ultra=fullHD&&level===3;
+     assert.ok(calls<(ultra?640:320)&&triangles<(ultra?1000000:650000),id+' start grid');
+    }
     if(view==='close')assert.ok(triangles>650000,id+' close hardware');
     console.log(row.join(','));
    }
