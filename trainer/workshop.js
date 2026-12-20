@@ -16,12 +16,37 @@ import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
 import {armatureLabel,frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
 import {repairView} from './repair-ui.js';
-import {parts,worst,straighten} from './damage.js';
+import {parts,worst,straighten,intact} from './damage.js';
 import {lathe} from './wheel-ui.js';
+import {refitPlan} from './refit.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
+function refitSummary(plan,started){
+ const box=$('refitSummary');
+ box.hidden=!plan;
+ if(!plan)return;
+ box.classList.toggle('warning',!!plan.restart);
+ const title=box.querySelector('strong'),note=box.querySelector('span');
+ if(plan.restart){
+  title.textContent='Другое шасси · новая тренировка';
+  note.textContent='Отсчёт кругов начнётся заново. Рекорды сохранятся.';
+  return;
+ }
+ const parts=[];
+ if(plan.motor)parts.push('новый мотор');
+ if(plan.rotor)parts.push('новый якорь');
+ if(plan.bearings)parts.push('новые опоры мотора');
+ if(plan.carbon)parts.push('новые щётки двигателя');
+ if(plan.gears)parts.push('новая зубчатая пара');
+ if(plan.replace)parts.push('новый комплект колёс');
+ if(plan.cut)parts.push('проточка текущей пары');
+ if(plan.treat&&!plan.replace)parts.push('смена пропитки');
+ title.textContent=started?'Продолжение с места снятия · круг без рекорда':'Шасси остаётся на этой дорожке';
+ const work=parts.join(', ')||'износ деталей сохранится';
+ note.textContent=work[0].toUpperCase()+work.slice(1)+' · клиренс '+fmt(plan.tyres.clearance,2)+' мм';
+}
 export function frameOptions(profile){
  const {id,setup,tyres,shell}=profile;
  return frameList(id).map(([frame])=>tunedProfile(id,tyres,{
@@ -116,7 +141,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('airSpeed').value=36;
  $('airSpeed').oninput=()=>windTunnel(profile,defaults);
  $('wheelTime').value=0;
- $('wheelTime').oninput=()=>lathe(profile);
+ $('wheelTime').oninput=()=>draw();
  const draw=()=>{
   const {kit,setup:s,ratio,rollout,weight,guideShare}=profile;
   const stats=$('tuneStats');stats.replaceChildren();
@@ -142,8 +167,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('fitName').textContent=active===GEAR?(s.module?'М'+fmt(s.module,2)+(s.cut?' · '+s.cut+'°':'')+'    /    ':'')+s.pinion+' : '+s.spur:
    active===0?kit.name:kit.frame;
   $('kitDescription').hidden=![0,1,GEAR].includes(active);
-  $('tunePanel').querySelector('.tuneNote').hidden=temporary||!changed;
-  if(!temporary)hint.textContent=changed?'Применение настроек начнёт тренировку заново':hint.textContent;
+  const plan=temporary?null:swap?{restart:true}:changed?refitPlan(game,profile):null;
+  refitSummary(plan,game.started);
   const showBars=active===1;
   $('barBench').hidden=!showBars;
   if(showBars){
@@ -409,11 +434,13 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
   if(task()==='mount')$('fitName').textContent='Стойка BSR · JK '+s.frame.toUpperCase();
   $('repairPanel').hidden=active!==REPAIR||temporary;
-  wear=active===REPAIR&&!changed?game.tyres:0;
-  shown=!$('repairPanel').hidden?repair.draw(profile,damage,wear||new TyreSet(id,s)):damage;
+  const wheels=plan?.tyres??(changed?new TyreSet(id,s):game.tyres);
+  wear=active===WHEELS?lathe(profile,wheels):active===REPAIR||active===GEAR?wheels:0;
+  const state=plan?.restart?intact():damage;
+  shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels):state;
+  if(plan?.restart)service.hidden=true;
   pits.fit(profile,task(),variants,shown,false,wear);
   $('wheelLathe').hidden=active!==WHEELS;
-  if(active===WHEELS)lathe(profile);
   if(active===AERO)windTunnel(profile,defaults);
   const forecast=active===GEAR&&straightForecast(profile,game.course,game.index);
   const pace=$('fitPace');pace.hidden=!forecast;
@@ -460,10 +487,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(active===GEAR)$('kitDescription').textContent=id==='f132'?'Коронная передача. ':'';
   if(id!=='f132'&&active===GEAR){
    const pair=gearDimensions(id,s);
-   const {gearGap}=new TyreSet(id,s);
+   const {gearGap,clearance}=wheels;
    $('kitDescription').textContent+=' Ø ведомой '+fmt(2*pair.radius,2)+' мм. Межосевое расстояние '+fmt(pair.center,2)+' мм. Под шестернёй '+fmt(gearGap,2)+' мм.'+
     (Math.abs(pair.shift)>.001?' Мотор смещён '+(pair.shift>0?'от оси':'к оси')+' на '+fmt(Math.abs(pair.shift),2)+' мм.':'')+
-    (gearGap<s.clearance?' При износе шин шестерня коснётся трассы раньше шасси.':'');
+    (gearGap<=0?' Шестерня задевает полотно.':gearGap<clearance?' При износе шин шестерня коснётся трассы раньше шасси.':'');
   }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
   $('kitRule').classList.toggle('warn',!!kit.issues.length);

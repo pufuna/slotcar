@@ -11200,3 +11200,122 @@ test('Bench detail restores drawer mechanisms, preserves exposed windings and co
   });
  }finally{delete globalThis.document}
 });
+
+import {refitPlan,refitPractice} from './refit.js';
+
+function usedCar(id='es24',setup={}){
+ const s=new Session(3,tunedProfile(id,'black',setup),circuit('orsk'));
+ s.offs=s.lapOffs=1;s.lapStart=74;s.clock=78;s.started=true;s.s=8.2;
+ s.laps.push({time:7.13,offs:0});
+ s.otherLanes=new Map([[4,[{time:8.24,offs:1}]]]);s.otherLaps=1;
+ Object.assign(s.mechanics,{support:.16,dry:.52,gear:.44,bearing:.36,carbon:.24,collector:.21,axleTurns:1222,motorTurns:6110});
+ s.damage={axle:.19,brush:.06,body:.41,shift:-.3,foldL:.45};
+ s.tyres.advance(420,420,.47);s.motorTemp=56;
+ s.v=s.wheelSpeed=2;s.drift=.06;s.command=.42;
+ return s;
+}
+function proposed(s,patch){
+ return tunedProfile(s.car.id,s.car.tyres,{...s.car.setup,...patch},s.car.shell);
+}
+test('A solo bench change keeps position, timing, damage, service and both lane logs across all classes',()=>{
+ for(const entry of classes){
+  const s=usedCar(entry.id),spec=proposed(s,{ballast:3,position:'front'}),r=refitPractice(s,spec);
+  assert.notEqual(s.guideShare,r.guideShare);
+  assert.equal(r.guideShare,spec.guideShare);
+  assert.equal(r.contact.car,spec);assert.equal(r.contact.lane,s.contact.lane);
+  assert.equal(r.contact.halfGauge,spec.wheels.offset/1000);
+  assert.equal(r.laps,s.laps);assert.equal(r.otherLanes,s.otherLanes);
+  assert.equal(r.otherLaps,1);
+  assert.equal(r.v,0);assert.equal(r.wheelSpeed,0);assert.equal(r.drift,0);assert.equal(r.command,0);
+  for(const key of ['index','damage','motorTemp','mechanics','tyres','clock','lapTime','lapOffs','s'])assert.deepEqual(r[key],s[key],entry.id+' / '+key);
+  r.s=r.track.length-.0001;r.v=2;
+  practiceTick(r,.12,.55,0,true);
+  assert.equal(r.laps[1].mixed,true);
+  assert.equal(r.laps[1].offs,1);assert.ok(r.laps[1].time>4);
+  assert.ok(refitPractice(s,frameOptions(s.car)[1])===null);
+ }
+ assert.ok(refitPractice(usedCar(),tunedProfile('prod24'))===null);
+});
+
+test('A pair swap on worn wheels can foul the track without straightening the axle or cooling the motor',()=>{
+ const s=usedCar('prod32');
+ s.tyres.advance(2820,2820,.15);
+ const pair=proposed(s,{spur:36});
+ const t=refitPlan(s,pair).tyres;
+ assert.ok(t.gearGap<0&&s.tyres.gearGap>0);
+ const r=refitPractice(s,pair);
+ assert.equal(t.gearGap,r.tyres.gearGap);
+ assert.ok(r.tyres.rub>0);
+ for(const key of ['seconds','leftLoss','rightLoss','clearance'])assert.equal(r.tyres[key],s.tyres[key]);
+ assert.deepEqual(r.mechanics,{...s.mechanics,gear:0});
+ assert.deepEqual(r.damage,s.damage);
+ assert.equal(r.motorTemp,56);
+ assert.equal(s.mechanics.gear,.44);
+});
+
+test('Retreating and truing sponges preserve mileage and never add rubber to the current pair',()=>{
+ const s=usedCar('es24',{treatment:'sticky'});
+ const cut=refitPractice(s,proposed(s,{clearance:.55}));
+ assert.equal(cut.tyres.clearance,.55);assert.equal(cut.tyres.seconds,420);
+ assert.equal(cut.tyres.surfaceAge,420);
+ assert.equal(cut.tyres.split,0);assert.equal(cut.tyres.leftLoss,0);
+ assert.ok(cut.tyres.diameter<s.tyres.diameter);
+ const dry=refitPractice(s,proposed(s,{treatment:'dry'}));
+ assert.equal(dry.tyres.diameter,s.tyres.diameter);
+ assert.equal(dry.tyres.surfaceAge,0);assert.equal(dry.tyres.split,s.tyres.split);
+ assert.ok(dry.tyres.grip<s.tyres.grip);
+ const again=refitPractice(dry,proposed(dry,{pinion:8}));
+ assert.deepEqual(again.tyres,dry.tyres);
+ for(const patch of [{clearance:.75},{clearance:1},{compound:'soft'},{rim:'b52'}]){
+  const spec=proposed(s,patch);
+  assert.ok(refitPlan(s,spec).replace);
+  const r=refitPractice(s,spec);
+  assert.equal(r.tyres.seconds,0);assert.equal(r.tyres.loss,0);
+  assert.deepEqual(r.mechanics,s.mechanics);
+ }
+});
+
+test('Adjustments do not replace motor parts. A different motor leaves the transmission and pickup untouched',()=>{
+ const s=usedCar();
+ for(const patch of [{timing:26},{segments:8},{coverShim:50},{preload:90}]){
+  const t=refitPractice(s,proposed(s,patch));
+  assert.deepEqual(t.mechanics,s.mechanics);assert.equal(t.motorTemp,56);
+ }
+ const brushes=refitPractice(s,proposed(s,{carbon:'slot'}));
+ assert.deepEqual(brushes.mechanics,{...s.mechanics,carbon:0});
+ assert.equal(brushes.damage.brush,.06);
+ const rotor=refitPractice(s,proposed(s,{rotor:'s300'}));
+ assert.deepEqual(rotor.mechanics,{...s.mechanics,collector:0,motorTurns:0});
+ const bearings=refitPractice(s,proposed(s,{driveSeat:'m763'}));
+ assert.deepEqual(bearings.mechanics,{...s.mechanics,bearing:0});
+ const wing=usedCar('g7');
+ const swap=refitPractice(wing,proposed(wing,{drive:'bldc'}));
+ assert.equal(swap.motorTemp,22);
+ assert.deepEqual(swap.mechanics,{...wing.mechanics,bearing:0,collector:0,carbon:0,motorTurns:0});
+ assert.equal(swap.damage.brush,.06);
+ assert.equal(swap.tyres.seconds,420);
+});
+
+
+test('The high-speed brush tone follows shaft RPM, stays quiet at low speed and does not change BLDC',()=>{
+ const pose={p:[0,0,0],yaw:0};
+ for(const {id} of classes)for(const drive of ['dc','bldc']){
+  const p=tunedProfile(id,null,{drive});
+  const sample=(v,gas=1)=>soundState(id,v,gas,0,pose,3,2,0,v,p.setup);
+  const a=sample(11),low=sample(2);
+  assert.deepEqual(spectrum(low,48000,0),spectrum(low,48000,100));
+  const before=spectrum(a,48000,0),after=spectrum(a,48000,100);
+  if(p.kit.brushless){assert.deepEqual(before,after);continue}
+  assert.equal(a.events,3);assert.ok(a.shaftHz>700);
+  assert.equal(after.mesh,before.mesh);assert.equal(after.ring,before.ring);
+  assert.ok(after.harmonic>before.harmonic&&after.pulse>before.pulse);
+  assert.ok(spectrum(a).harmonic>before.harmonic&&spectrum(a).harmonic<after.harmonic);
+  assert.ok(spectrum(sample(11,0)).harmonic<.15*after.harmonic);
+  for(const rate of [22050,44100,48000]){
+   const high=spectrum({...a,base:4100},rate);
+   assert.equal(high.harmonic+high.pulse,0);
+  }
+  const worn=soundState(id,11,1,0,pose,3,2,0,11*1.07,p.setup);
+  assert.ok(Math.abs(worn.shaftHz-1.07*a.shaftHz)<1e-8);
+ }
+});

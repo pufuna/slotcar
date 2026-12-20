@@ -27,7 +27,7 @@ export class TyreSet{
   this.replace();
  }
  replace(){
-  this.seconds=this.exposure=this.split=0;
+  this.seconds=this.exposure=this.split=this.surfaceAge=0;
   this.advance(0);
  }
  lossAt(dose){
@@ -38,6 +38,8 @@ export class TyreSet{
  advance(dt,dose=dt,skew=0){
   this.seconds+=dt;
   this.exposure+=dose;
+  // Applying compound again affects tack without restoring the diameter.
+  this.surfaceAge+=dose;
   // Split a provisional 35% of the wear dose by contact pressure.
   // Keep the calibrated mean unchanged and retain the sign on a lane swap.
   this.split+=dose*.35*skew;
@@ -53,7 +55,7 @@ export class TyreSet{
   // The initial difference in conditioning fades with running. Hardness
   // controls abrasion independently of the surface treatment.
   const low=Math.max(0,1-this.clearance/.4);
-  const surface=this.tack*Math.exp(-this.exposure/640);
+  const surface=this.tack*Math.exp(-this.surfaceAge/640);
   this.grip=(1+.012*Math.min(1,this.loss/.2)-.14*low**2)*(1+.035*surface);
   const tilt=this.gearSide*(this.leftLoss-this.rightLoss)/2;
   this.gearGap=this.gearRadius===null?null:this.diameter/2+tilt-this.gearRadius;

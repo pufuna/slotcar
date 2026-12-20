@@ -22,7 +22,7 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
  const brushless=setup?.drive==='bldc';
  const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
- return {base,tooth,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
+ return {base,shaftHz:pitch*wheelSpeed,tooth,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -40,15 +40,20 @@ export function rivalSound(r,listener){
 // Listening profiles selected from the 0.27 A/B comparison. Use the
 // smoother voice for brushed motors and the textured voice for BLDC.
 // Electrical rate still follows the physical drive, regardless of timbre.
-export function spectrum(a,rate=44100){
+export function spectrum(a,rate=44100,whine=65){
  const f=a.base,e=f*a.events,g=f*a.tooth,smooth=!a.brushless;
  const rolloff=(hz,knee)=>Math.min(1,Math.max(0,(Math.min(11000,.45*rate)-hz)/1900))/(1+(hz/knee)**2);
  const load=a.load*a.brightness;
+ // Six brush/segment edge passages per revolution, with a weaker third
+ // order for unequal brush contact. Gate on shaft speed before Doppler.
+ // Reuse the two phase-continuous oscillators, including for opponents.
+ const x=Math.min(1,Math.max(0,((a.shaftHz??f)-435)/425));
+ const high=smooth?x*x*(3-2*x)*load*a.load*whine/100:0;
  return {
   shaft:(smooth?.021:.029)*a.load*rolloff(f,2600),
   rasp:smooth?0:.218*a.texture*(.32+.68*a.load),
-  pulse:(smooth?.032:.019)*load*rolloff(e,smooth?4650:3500),
-  harmonic:(smooth?.007:.014)*load*rolloff(2*e,3900),
+  pulse:(smooth?.032:.019)*load*rolloff(e,smooth?4650:3500)+.025*high*rolloff(e,7000),
+  harmonic:(smooth?.007:.014)*load*rolloff(2*e,3900)+.052*high*rolloff(2*e,7800),
   casing:(smooth?.243:.19)*load,
   ring:smooth?.14*load*rolloff(e,7000):0,
   resonance:smooth?650+1.25*f:1780+1.6*f,
@@ -90,8 +95,8 @@ export function audioGraph(c){
   const contacts=voice('bandpass',2.1,target,texture),caseNoise=voice('bandpass',3.3,target,texture);
   const bell=voice('bandpass',10,target,texture);
   const gearNoise=voice('bandpass',4,target,texture);
-  return (a,gain,t,phase)=>{
-   const s=spectrum(a,c.sampleRate);
+  return (a,gain,t,phase,whine)=>{
+   const s=spectrum(a,c.sampleRate,whine);
    const flutter=a.brushless?.0042:.0009;
    const f=a.base*(1+flutter*(Math.sin(91*t+phase)+.53*Math.sin(159*t+phase)));
    const tone=gain*(rival?.34:1),body=gain*(rival?.62:1);
@@ -136,7 +141,7 @@ export function audioGraph(c){
    }
    const a=rivalSound(car,listener);
    const m=level*(mix.motorGain??100)/100,r=level*(mix.roadGain??100)/100;
-   drive(a,a.powered?m:0,t,index*3.7);
+   drive(a,a.powered?m:0,t,index*3.7,mix.brushWhine);
    tyre(460+a.speed*97,.105*r*a.hiss*(1+.9*a.slip),t);
    filter.frequency.setTargetAtTime(7800/(1+.24*a.distance),t,.022);
    bus.gain.setTargetAtTime(a.level,t,.015);
@@ -181,7 +186,7 @@ export function audioGraph(c){
    click(t,.065*level*hiss,2300);lastClick=t;
   }
   joint=nextJoint;
-  playerDrive(tone,powered?motor:0,t,0);
+  playerDrive(tone,powered?motor:0,t,0,mix.brushWhine);
   const slip=Math.min(1,Math.abs(game.drift)*6+Math.abs(roll-v)*.5+(game.out?.6:0));
   scrub(1050+90*v,.31*hiss*slip*road,t);
   rail(370+v*80,.27*hiss*road,t);

@@ -2,15 +2,15 @@ import {TyreSet} from './wear.js';
 import {materials} from './wheel-kit.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
-export function lathe(profile){
+export function lathe(profile,installed){
  const {wheels,setup:s,id}=profile;
  const {rim,axle}=wheels;
- const t=new TyreSet(id,s);
+ const t=Object.assign(new TyreSet(id,s),installed);
  const minutes=+$('wheelTime').value;
  const contact=t.reserve/60;
  t.advance(minutes*60);
  const warn=t.gearGap!==null&&t.gearGap<t.clearance;
- $('wheelTimeValue').textContent=minutes+' мин';
+ $('wheelTimeValue').textContent=minutes?'+'+minutes+' мин':'Сейчас';
  $('wheelSpec').textContent=rim.name+' · '+materials[rim.material]+' · ширина '+fmt(rim.width,1)+
   ' мм · ось '+fmt(axle)+' мм · '+(rim.measured?'':'≈ ')+fmt(rim.grams)+' г за пару дисков';
  const stats=$('wheelForecast');
@@ -23,7 +23,8 @@ export function lathe(profile){
   if(value<=.001)b.className='critical';
   cell.append(label,b);stats.append(cell);
  }
- $('wheelLimit').textContent='При 8 м/с '+(warn?'шестерня':'шасси')+' коснётся полотна примерно через '+fmt(contact,1)+' мин от старта.';
+ $('wheelLimit').textContent=contact<=0?(warn?'Шестерня':'Шасси')+' уже задевает полотно.':
+  'При 8 м/с до касания '+(warn?'шестернёй':'шасси')+' остаётся примерно '+fmt(contact,1)+' мин.';
  const ctx=$('wheelDrawing').getContext('2d');
  ctx.save();ctx.scale(2,2);
  ctx.clearRect(0,0,180,132);
@@ -44,7 +45,7 @@ export function lathe(profile){
  ctx.translate(0,-r);
  const plastic=rim.material==='plastic'||rim.material==='carbon';
  circle(r,profile.tyres==='colour'?'#ad4928':'#090d14','#8291a6');
- if(minutes>0){
+ if(t.loss>0){
   ctx.setLineDash([2,4]);circle(wheels.radius*scale,null,'#f99956');ctx.setLineDash([]);
  }
  circle(d,plastic?'#283449':steel,'#b1bfcf');
@@ -60,5 +61,5 @@ export function lathe(profile){
  line(0,-r,73,-r,'#8596ad');
  line(68,-r,68,r,'#92a9ba');
  for(const k of [-1,1])line(64,k*r-k*4,72,k*r+k*4,'#d7e8ee');
- ctx.restore();
+ ctx.restore();return t;
 }

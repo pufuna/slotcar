@@ -63,6 +63,7 @@ import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
+import {refitPractice} from './refit.js';
 import {changePracticeLane,finishPracticeDeslot,practiceTick} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
@@ -918,6 +919,9 @@ function tyrePanel(){
 }
 $('modal').addEventListener('close',()=>{
  if(!$('modal').open){
+  // Native dialogs put focus back on their opener. An accelerator key
+  // must not activate the lane badge again after a selection or Escape.
+  if(!$('lanes').hidden&&!desk.active&&document.activeElement===$('badge'))screen.focus({preventScroll:true});
   $('finish').insertBefore($('tyreChoice'),$('previewControls'));
   for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=false;
  }
@@ -945,7 +949,14 @@ function atBench(task,id=model.id){
  fitFrame=openWorkshop(session,(setup,accept)=>{
   if(setup){
    localStorage['setup-'+id]=JSON.stringify(setup);
-   mount(preferredProfile(id));reset();
+   mount(preferredProfile(id));
+   const fitted=refitPractice(game,model);
+   if(!fitted)reset();
+   else{
+    game=fitted;
+    mixedLap=game.started;loadRecords();
+    acc=0;snap=true;$('lapDelta').hidden=true;
+   }
   }
   $('modal').close();
   if(accept)desk.home();
@@ -1146,7 +1157,13 @@ window.onkeydown=e=>{
   if(!e.repeat)viewAction(action);
   return;
  }
- if($('dispatch').open||$('scrutineering').open||$('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open||e.repeat)return;
+ if(e.repeat){
+  // Chromium arms a focused button on a repeated Space keydown and
+  // clicks it on keyup, even when the first keydown was prevented.
+  if(e.code==='Space'&&!desk.active&&!document.querySelector('dialog[open]'))e.preventDefault();
+  return;
+ }
+ if($('dispatch').open||$('scrutineering').open||$('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open)return;
  const number=Number(/^(?:Digit|Numpad)([1-8])$/.exec(e.code)?.[1]);
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&number<=course.lanes&&canSwitchLane()&&
    ($('modal').open?!$('lanes').hidden:!desk.active)){

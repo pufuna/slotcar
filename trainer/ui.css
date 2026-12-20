@@ -441,9 +441,8 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #tuneStats span+span{border-left:var(--line)}
 #tuneStats b{font-size:17px;display:block;color:var(--primary);margin-top:3px}
 #tunePanel #tuneDelta{color:var(--good);text-align:center;margin:14px 0 10px;font-size:13px}
-#tunePanel .tuneNote{font-size:13px;color:var(--muted)}
 #tunePanel select:disabled{opacity:.55}
-@media(max-height:720px){#tunePanel #tuneStats{margin-block:8px;padding:8px 0}#tuneFields select{height:32px}#tuneFields{row-gap:7px}#tunePanel .tuneNote{margin:6px 0}}
+@media(max-height:720px){#tunePanel #tuneStats{margin-block:8px;padding:8px 0}#tuneFields select{height:32px}#tuneFields{row-gap:7px}}
 #damageAlert{position:absolute;right:2.8vw;bottom:2.6vh;pointer-events:none;color:#955111;background:#fffaf4f5;border:1px solid #47372b30;font-size:13px;border-radius:8px;padding:8px 11px}
 #tunePanel:has(#repairPanel:not([hidden])) :is(#tuneStats,#tuneDelta,#kitRule,#tuneStock){display:none}
 #repairPanel{margin:14px 0}
@@ -503,13 +502,12 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #kitPin span{margin-left:auto;font-size:12px;color:var(--muted)}
 #kitA,#kitB{font-size:13px;line-height:1.55;color:var(--muted)}
 #kitB{color:var(--good);margin-bottom:4px}
-#tunePanel:has(#kitBench:not([hidden])) .tuneNote{display:none}
 #kitChart{width:100%;background:var(--paper);border-radius:9px}
 #tunePanel #tuneStats{margin:8px 0 12px}
 #tunePanel .pairFields label{min-width:0}
 #tunePanel #tune-rotor{font-size:13px}
 #tunePanel select{min-width:0;text-overflow:ellipsis}
-@media(max-height:820px){#tunePanel #tuneStats{padding-block:7px}#tunePanel #tuneFields{row-gap:7px}#tunePanel #tuneFields select{height:34px}#tunePanel :is(p,#kitDescription,#kitRule,#tuneDelta){margin-block:6px}#modal:has(#tunePanel:not([hidden])){padding-block:15px}#tunePanel .tuneNote{display:none}}
+@media(max-height:820px){#tunePanel #tuneStats{padding-block:7px}#tunePanel #tuneFields{row-gap:7px}#tunePanel #tuneFields select{height:34px}#tunePanel :is(p,#kitDescription,#kitRule,#tuneDelta){margin-block:6px}#modal:has(#tunePanel:not([hidden])){padding-block:15px}}
 #tourPanel .tourMode{display:grid;grid-template-columns:1fr 1.65fr;gap:12px;margin:6px 0 14px;font-size:14px}
 #tourPanel .tourMode select{width:100%;margin:0;height:38px}
 #tourPanel select:disabled{opacity:.62}
@@ -880,7 +878,7 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
  #tunePanel #tuneStats{margin-block:8px;padding:6px 0}
  #tuneFields select{height:34px}
  #tuneFields{row-gap:7px}
- #tunePanel :is(.tuneNote,#kitRule,#tuneDelta){margin:6px 0}
+ #tunePanel :is(#kitRule,#tuneDelta){margin:6px 0}
  #wheelLathe{padding:9px 12px}
  #tunePanel .wheelView{margin:0}
  #kitTabs{margin-block:6px}
@@ -967,7 +965,7 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 }
 
 #kitTabs button{min-width:0;font-size:13px;white-space:nowrap;padding-inline:5px}
-#tunePanel:has(#aeroBench:not([hidden])) :is(#tuneStats,#tuneDelta,.tuneNote){display:none}
+#tunePanel:has(#aeroBench:not([hidden])) :is(#tuneStats,#tuneDelta){display:none}
 .airCard{margin-top:13px;border-radius:12px;background:var(--paper);border:1px solid #47372b30;overflow:hidden}
 #airHeader,.airCard label{display:flex;align-items:center;padding:11px 15px;gap:14px;font-size:13px}
 #airHeader{color:var(--muted);justify-content:space-between;padding-bottom:4px}
@@ -1045,7 +1043,9 @@ main:has(#garage:not([hidden]) :is(#underside,#frameOnly,#motorOnly,#fieldOnly,#
 #frameCards b{color:var(--good);grid-area:1/2/3/3}
 #fitSide>.buttons{flex:none;padding:15px 1.65vw;background:var(--tile);border-top:var(--line);margin:0;box-shadow:0 -9px 26px #0001}
 #fitSide>.buttons button{height:43px;font-size:13px;white-space:nowrap;padding-inline:12px}
-#fitSide .tuneNote{display:none}
+#refitSummary{flex:none;padding:9px clamp(15px,1.65vw,31px);border-top:var(--line);font-size:12px;line-height:1.45;color:var(--muted)}
+#refitSummary strong{display:block;color:var(--good);font-weight:750}
+#refitSummary.warning strong{color:#995207}
 #tunePanel #kitDescription{margin-top:16px;color:var(--muted)}
 #tunePanel #kitRule{margin-top:13px}
 #tunePanel #kitSheet table{font-size:12px}

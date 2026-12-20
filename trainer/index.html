@@ -14,7 +14,7 @@
 <button id="display" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-5 0h10M6 14l4-4 3 3 4-5 2 3"/></svg><span>Настройки</span></button>
 <button id="updates" title="Проверить обновления" aria-label="Обновления"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-15-3M4 13a8 8 0 0 0 15 3"/></svg><span>Обновления</span></button>
 </header>
-<main><canvas id="screen"></canvas>
+<main><canvas id="screen" tabindex="-1" aria-label="Трасса"></canvas>
 <section id="desk" hidden>
  <div id="deskStage"><div id="pitView">
   <div class="pitHead"><h2 id="pitTitle">Рабочее место</h2><span id="pitCaption"></span></div>
@@ -584,8 +584,8 @@
   <button id="exampleHit" type="button">Пример удара</button>
  </section>
  <div id="tuneService"></div>
- <p class="tuneNote">Применение настроек начнёт тренировку заново. Изменения сохранятся для этого класса.</p>
  </div>
+ <div id="refitSummary" role="status" hidden><strong></strong><span></span></div>
  <div class="buttons"><button id="tuneStock">Сбросить</button><button id="tuneCancel">Отмена</button><button class="hot" id="tuneApply">Готово</button></div>
  </div>
 </section>
@@ -765,6 +765,7 @@
 <section id="sound" hidden><h2>Звук</h2><label>Громкость <input id="volume" type="range" min="0" max="100" value="65"><output id="vol">65%</output></label>
 
 <label>Мотор и шестерни<input type="range" id="motorGain"><output></output></label>
+<label>Писк коллектора<input type="range" id="brushWhine"><output></output></label>
 <label>Модели соперников<input type="range" id="rivalGain"><output></output></label>
 <label>Шины и направляющая<input type="range" id="roadGain"><output></output></label>
 <label>Сходы и стыки<input type="range" id="impacts"><output></output></label>
