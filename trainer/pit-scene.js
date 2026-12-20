@@ -35,10 +35,11 @@ function car({id,tyres,setup},paint,spare=false,lane,atBench=false){
  const model=buildModel(id,paint,false,tyres,spare,setup,undefined,lane?.entry);
  model.traverse(mesh=>{
   if(!mesh.isMesh)return;
-  // Only the working car sits in the metre-scale hall. Keep the lighter
-  // finish on spares and the separate millimetre-scale photo stages.
+  // Simplify paint on spare cars and photo stages. The shadow shader
+  // also maps the contact patch into the centre of its larger sun plane,
+  // even indoors with zero sunlight. Stripping it stretches the patch.
   const m=mesh.material;
-  if(!atBench){
+  if(!atBench&&!m.castOffset){
    m.onBeforeCompile=T.Material.prototype.onBeforeCompile;
    m.customProgramCacheKey=T.Material.prototype.customProgramCacheKey;
   }

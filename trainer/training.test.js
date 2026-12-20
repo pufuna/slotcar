@@ -11497,6 +11497,7 @@ test('ZHB motor fitting preserves the axle and lap, then an armature swap keeps 
 
 import {Color as LightColor} from 'three';
 import {bindLaneLight,laneLighting,castSun} from './car-light.js';
+import {displayCar,releaseDisplay} from './pit-scene.js';
 import {sunDirection} from './hall-plan.js';
 
 test('Light maps cover the apron, all 40 lanes and the actual windows of each hall',async()=>{
@@ -11520,6 +11521,32 @@ test('Light maps cover the apron, all 40 lanes and the actual windows of each ha
    assert.equal(amount,id==='umelets'?0:1);
   }
  }
+});
+
+test('Spare and display cars keep the same contact shadow as the working car, even with simplified paint',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const inspect=car=>{
+  try{
+   const mesh=car.getObjectByName('shadow'),m=mesh.material;
+   const shader={uniforms:{},fragmentShader:'#include <map_fragment>'};
+   m.onBeforeCompile(shader);
+   assert.equal(shader.uniforms.castOffset,m.castOffset);
+   assert.deepEqual(m.castOffset.value.toArray(),[0,0,0]);
+   assert.equal(mesh.castShadow,false);
+   assert.equal(m.depthWrite,false);
+   const {width,height}=mesh.geometry.parameters;
+   return [shader.fragmentShader,width*mesh.scale.x*car.scale.x,height*mesh.scale.y*car.scale.z];
+  }finally{releaseDisplay(car)}
+ };
+ try{
+  for(const id of slots){
+   const profile=tunedProfile(id);
+   const main=inspect(displayCar(profile,'pearl',false,undefined,true));
+   assert.deepEqual(inspect(displayCar({id},'pearl',true)),main,id+' spare');
+   assert.deepEqual(inspect(displayCar(profile,'pearl')),main,id+' display');
+  }
+ }finally{delete globalThis.document}
 });
 
 test('Each car carries its own light over the lap seam and its shadow turns in world space',()=>{
