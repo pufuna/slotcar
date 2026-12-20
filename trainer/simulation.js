@@ -102,10 +102,11 @@ export class Session{
   const loaded=Math.min(1,current*current)*loss*copper*(motor.brushless?1.15:1.55);
   const revs=this.wheelSpeed*this.tyres.ratio*this.car.emf/this.car.power;
   const friction=(brushDrag(this.car,this.wheelSpeed)+bearingDrag(this.car,this.wheelSpeed,this.motorTemp))*this.wheelSpeed;
-  // F1 pole segmentation only corrects the speed-dependent term.
-  // Keep copper and bearing losses at equal current and shaft speed.
-  const iron=.24*Math.min(1.44,revs*revs)*(motor.field?.ironLoss??1);
-  const wattsProxy=Math.max(0,loaded+iron+.002*friction)*(motor.field?.loss??1)*(motor.board?.heat??1);
+  // A field change alters torque and iron losses, not I²R at a given
+  // current. Retain the previous operation order for mixed SC54 rooms.
+  const factor=motor.field?.loss??1,legacy=this.splitHeat===false;
+  const iron=.24*Math.min(1.44,revs*revs)*(motor.field?.ironLoss??1)*(legacy?1:factor);
+  const wattsProxy=Math.max(0,loaded+iron+.002*friction)*(legacy?factor:1)*(motor.board?.heat??1);
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }

@@ -9661,14 +9661,15 @@ test('Shell repair coast uses independent copies, preserving axle damage, heat a
  }
 });
 
-test('SC54 rolling resistance is agreed before green, including older guests and an older host',()=>{
- for(const older of [false,true]){
+test('SC54 agrees rolling resistance and motor heat independently before green',()=>{
+ for(const [older,legacyHeat] of [[false,false],[false,true],[true,true]]){
   const lanes=[3,2,7],host=new RaceStart(true,3,lanes),guests=lanes.slice(1).map(lane=>new RaceStart(false,lane,lanes));
   host.loaded(0);
   let probes;
   for(const guest of guests){
    const ready=guest.loaded(0)[0][1];
    if(older&&guest.local===7)delete ready.arch;
+   if(legacyHeat&&guest.local===7)delete ready.heat;
    probes=host.receive(guest.local,ready,10);
   }
   let delivery;
@@ -9682,15 +9683,18 @@ test('SC54 rolling resistance is agreed before green, including older guests and
    }
   }
   assert.equal(host.archDrag,!older);
+  assert.equal(host.splitHeat,!legacyHeat);
   for(const [lane,packet] of delivery){
    const g=guests.find(x=>x.local===lane);
    g.receive(3,packet,125);
    assert.equal(g.archDrag,!older);
+   assert.equal(g.splitHeat,!legacyHeat);
   }
  }
  const old=new RaceStart(false,4,[2,4]);
  old.loaded(0);old.receive(2,{t:'start'},5);
  assert.equal(old.archDrag,false);
+ assert.equal(old.splitHeat,false);
 });
 
 test('Rear arch geometry folds only the struck lip and returns exactly after repeated repairs, even at low detail',()=>{
@@ -10019,4 +10023,36 @@ test('Assembled open motors retain both races, the brushes, collector and pinion
    assert.equal(arm.getObjectByName('winding').geometry,original);
   }
  }finally{delete globalThis.document}
+});
+
+test('The same winding heats equally at equal current across all 46 ES, G-7 and Formula configurations',()=>{
+ let measured=0;
+ for(const id of ['es24','es32','g7','f132']){
+  for(const rotor of catalogue(id).rotor[1]){
+   let reference;
+   for(const segments of catalogue(id,{rotor}).segments?.[1]??[2]){
+    const p=tunedProfile(id,null,{rotor,segments});
+    const s=new Session(0,p);
+    function rate(rpm,current,split=true,temp=22){
+     s.motorTemp=temp;s.splitHeat=split;
+     s.wheelSpeed=s.v=rpm*p.rollout/60000;
+     s.thermal(current);
+     return (s.motorTemp-temp)/dt;
+    }
+    const half=rate(0,.5),free=rate(60000,0);
+    reference??=half;
+    assert.equal(half,reference);
+    assert.ok(half>0&&free>0);
+    assert.ok(Math.abs(rate(0,1)-half*4)<1e-10);
+    for(const temp of [22,62])for(const current of [-.5,.5]){
+     const copper=rate(60000,current,true,temp)-rate(60000,0,true,temp);
+     assert.ok(Math.abs(copper-half*(1+.0039*(temp-22)))<1e-10);
+    }
+    assert.ok(Math.abs(rate(0,.5,false)-half*(p.kit.field?.loss??1))<1e-10);
+    if(id==='f132')assert.equal(rate(60000,.5,false),rate(60000,.5));
+    measured++;
+   }
+  }
+ }
+ assert.equal(measured,46);
 });
