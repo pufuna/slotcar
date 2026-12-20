@@ -1,4 +1,4 @@
-import {hawkClass,productionFrameClass} from './frame-family.js';
+import {hawkClass,productionFrameClass,aeolosConversion} from './frame-family.js';
 import {escLabel} from './esc.js';
 import {frontAxle,frontFoot,formulaParts,panEdge,axleStand} from './formula-spec.js';
 import {wings} from './aero.js';
@@ -128,6 +128,8 @@ export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
   if(kit.bar)check('Торсион',mm(kit.bar.diameter),'1,1–1,4 мм',mods,s.torsion>=1.1&&s.torsion<=1.4);
  }
  if(id==='prod24'){
+  check('Шасси',kit.frame,'C25 / C26 / C26T / C95 / 420 / 595','4.4.4',
+   ['c25','c26','c26t','c95','champion','flexi2'].includes(s.frame));
   if(kit.jBars){
    for(const [key,name] of [['frontBar','Передний'],['rearBar','Задний']]){
     check(name+' J-торсион',mm(s[key]),'C26J · 0,8–1,3 мм','4.4.5',jSizes.includes(s[key]));
@@ -135,6 +137,7 @@ export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
   }
   if(kit.bar)check('Торсион X25',mm(s.torsion),'1,1–1,4 мм','4.4.5',crossSizes.includes(s.torsion));
   if(kit.brushless){
+   if(aeolosConversion(id,s.frame))check('Стойка мотора','BSR · пайка','Пайка разрешена','4.4.5',true);
    const b=kit.bell.spec;
    check('Плата ESC',kit.board?escLabel(kit):'Клубная','Без ограничений','4.4.6.2',true);
    const ok=s.unit==='ru9'&&b.turns===9&&kit.poles===12&&b.shaft>=2;

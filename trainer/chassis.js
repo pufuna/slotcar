@@ -18,7 +18,7 @@ import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipmen
 import {openBell} from './open-motor.js';
 import {leadPair} from './lead-view.js';
 import {ballastPlan} from './ballast.js';
-import {c95PinionZ} from './production-mount.js';
+import {bsrPinionZ} from './production-mount.js';
 import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
 import {wingMounts,wingSeat,wingFoot} from './wing-spec.js';
@@ -225,7 +225,7 @@ function assembly(car,id,setup){
  const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'?productionMotor(setup?.can,setup):null;
  const tilt=-shaftAngle(id,setup,pair);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
- const pinionZ=setup?.frame==='c95'?c95PinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
+ const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-pinionZ*Math.cos(tilt)*seat.scale.z);
  shaft.rotation.y=tilt;

@@ -4,7 +4,7 @@ import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,axleStops} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
-import {brushlessInClubOnly} from './frame-family.js';
+import {aeolosConversion,brushlessInClubOnly} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {bellViews,bellReadings} from './bell-view.js';
 import {brushLabel,contactKeys} from './contacts.js';
@@ -97,6 +97,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const engine=document.createElement('span'),mass=document.createElement('b');
    title.textContent=p.kit.frame;
    engine.textContent=(p.kit.brushless?'Бесколлекторный':'Коллекторный')+' · '+p.kit.name;
+   if(aeolosConversion(id,p.setup.frame))engine.textContent+=p.kit.brushless?' · Стойка BSR':' · Можно поставить БК';
    mass.textContent=fmt(p.weight,id==='g7'?2:1)+' г';
    if(id==='g7'){
     const f=wingFrame(p.setup.frame);
@@ -404,9 +405,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
     kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
   }
-  $('mountView').hidden=active!==0||s.frame!=='c95'||openBell;
+  $('mountView').hidden=active!==0||id!=='prod24'||!kit.brushless||openBell;
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
-  if(task()==='mount')$('fitName').textContent='Стойка BSR · JK 1/24';
+  if(task()==='mount')$('fitName').textContent='Стойка BSR · JK '+s.frame.toUpperCase();
   $('repairPanel').hidden=active!==REPAIR||temporary;
   wear=active===REPAIR&&!changed?game.tyres:0;
   shown=!$('repairPanel').hidden?repair.draw(profile,damage,wear||new TyreSet(id,s)):damage;
@@ -470,7 +471,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('checkCar').textContent=kit.frame+' · '+kit.name;
    checkSheet($('checkRows'),kit);
   }
-  if(task()==='mount')$('kitDescription').textContent='Четыре паза под винты М2 и вырез под вал. Поверните шасси, чтобы увидеть крепление со стороны трибки. Положение стойки меняется вместе с передачей.';
+  if(task()==='mount')$('kitDescription').textContent=aeolosConversion(id,s.frame)?
+   'Лапка стойки припаяна к краю окна со стороны шестерни. Два винта М2 по диагонали удерживают мотор. Положение стойки зависит от передачи.':
+   'Четыре паза под винты М2 и вырез под вал. Поверните шасси, чтобы увидеть крепление со стороны трибки. Положение стойки меняется вместе с передачей.';
   if(active===1&&partView==='ballast'){
    const b=kit.lead;
    $('kitDescription').textContent=b?
@@ -521,14 +524,16 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   service.hidden=temporary||active!==REPAIR;
   fields.replaceChildren();
   if(bellViews.includes(partView)&&!profile.kit.bell)partView='ride';
+  const changeDrive=aeolosConversion(id,profile.setup.frame);
   const options=choices(id,profile.setup);
+  if(changeDrive)options.drive=['Привод',options.drive[1],['Коллекторный','Бесколлекторный · BSR']];
   for(const key of Object.keys(controls))if(!options[key])delete controls[key];
   if(active===1||active===AERO)options.clearance=['Клиренс, мм',options.clearance[1]];
   for(const [key,[title,list,labels]] of Object.entries(options)){
    if(stripped()&&!['unit','measuredKv','wire9','drive'].includes(key))continue;
    const visible=active===AERO?key==='wing'||key==='spoiler'||key==='clearance':active===WHEELS?wheel.includes(key):active===1?ride.includes(key):
     active===GEAR?pairKeys.includes(key):
-    active===0&&key!=='frame'&&(key!=='drive'||id==='g7'||brushlessInClubOnly(id))&&key!=='wing'&&key!=='spoiler'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
+    active===0&&key!=='frame'&&(key!=='drive'||changeDrive||id==='g7'||brushlessInClubOnly(id))&&key!=='wing'&&key!=='spoiler'&&!ride.includes(key)&&!wheel.includes(key)&&!pairKeys.includes(key);
    if(!visible||active===0&&(contactKeys.includes(key)!==inspecting()||axialKeys.includes(key)!==measuring()))continue;
    const select=document.createElement('select'),label=document.createElement('label');
    controls[key]=select;select.id='tune-'+key;
@@ -552,7 +557,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     profile=tunedProfile(id,tyres,draft,game.car.shell);
     if(id==='f132'&&profile.setup.segments==null)delete draft.segments;
     if(key==='drive'){
-     draft.frame=profile.setup.frame;populate();controls.drive.focus();
+     partView='ride';draft.frame=profile.setup.frame;populate();controls.drive.focus();
     }else if(['coverShim','driveShim','board','measuredKv','ballast','rotor','can','arm12','module','cut','shaft','unit','arm'].includes(key)||key==='frame'&&!brushlessInClubOnly(id)){
      // Drop options the new blank cannot take, including unsupported
      // shaft sizes, rather than resurrecting an invisible previous value.
@@ -573,7 +578,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   }
   if(active===0&&!inspecting()&&!measuring()&&!stripped()&&!examining()&&!brushlessInClubOnly(id)){
    const note=document.createElement('button');note.className='motorFrame';
-   note.textContent=(profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
+   note.textContent=(changeDrive?'JK '+profile.setup.frame.toUpperCase():profile.kit.brushless?'Бесколлекторный':'Коллекторный')+'   ·   Сменить шасси в ящике  ›';
    note.onclick=()=>$('kitRack').click();fields.prepend(note);
   }
   draw();

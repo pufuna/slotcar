@@ -1,6 +1,6 @@
 import {omoDelta} from './wing-plate.js';
 import {laminates,group16,sixteen,plateDelta} from './fr4.js';
-import {hawkClass,productionFrameClass,brushlessInClubOnly} from './frame-family.js';
+import {hawkClass,productionFrameClass,brushlessInClubOnly,aeolosConversion} from './frame-family.js';
 import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
@@ -23,7 +23,7 @@ const frames={
 frames.junior24=[['one',laminates.one.name,0,1],['split',laminates.split.name,6,.993],['kolhoza',laminates.kolhoza.name,plateDelta,1]];
 frames.junior32=frames.prod32;
 export const frameList=id=>frames[id];
-export const frameDrive=(id,frame)=>id==='g7'||brushlessInClubOnly(id)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
+export const frameDrive=(id,frame)=>id==='g7'||brushlessInClubOnly(id)||aeolosConversion(id,frame)?null:['dubick','c95','genesis'].includes(frame)?'bldc':'dc';
 // The shop rates this complete motor at 45,000 rpm. Torque, mass
 // and transmission losses on the game supply have not been measured.
 export const falcon={name:'ZHB · аналог Falcon 4',rpm:45000,torque:.61};

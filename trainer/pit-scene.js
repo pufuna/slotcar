@@ -325,7 +325,12 @@ export function pitScene(canvas,world){
      else if(task==='rotorSide'){yaw=-.33;angle=.51}
      else if(task==='rotorSplit'){yaw=-.24;angle=1.12}
      else if(task==='rotorEnd'||task==='rotorField'){yaw=0;angle=Math.PI/2-.0001}
-     else if(task==='mount'){yaw=.58;angle=.43}
+     else if(task==='mount'){
+      // The C95 tab points inwards. Look over the opposite rail on
+      // Aeolos frames to keep the soldered return in front of the fork.
+      const outer=seats.values().next().value.main.getObjectByName('mount-solder')?.userData.edge==='outer';
+      yaw=outer?3.43:.58;angle=outer?.94:.43;
+     }
      else if(task==='escTop'||task==='escBack'){yaw=0;angle=1.19}
      else if(bellViews.includes(task)){
       yaw=task==='bellGap'?0:task==='bellPair'?-.06:.15;

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import {tunedProfile} from './setup.js';
 import {impact,intact} from './damage.js';
-import {frameList} from './equipment.js';
+import {frameList,frameDrive} from './equipment.js';
+import {aeolosConversion} from './frame-family.js';
 import {braceSizes,nineGauges,nineKv} from './production-kit.js';
 import {bench} from './bench.js';
 import {Session} from './simulation.js';
@@ -12,17 +13,20 @@ import {driver} from './racing.js';
 import {circuit,venues,laneNumber} from './track.js';
 const laps=process.argv.includes('--laps');
 const line=fields=>console.log(fields.map(v=>typeof v==='number'?+v.toFixed(5):v).join(','));
-console.log('model,frame,brace_mm,awg,strands,kv,mass_g,guide_pct,'+(laps?
+console.log('model,frame,drive,brace_mm,awg,strands,kv,mass_g,guide_pct,'+(laps?
  'track,lane,lap2_s,peak_mps,deslots':'copper_mm2,resistance_ratio,temp_60s_C,cold_3m_s,warm_3m_s,rear_damage_pct'));
-for(const id of ['prod24','prod32'])for(const [frame] of frameList(id)){
- const dc=frame!=='c95',opts={model:id,format:'ru',limit:'any'};
+for(const id of ['prod24','prod32'])for(const [frame] of frameList(id))
+for(const drive of aeolosConversion(id,frame)?['dc','bldc']:[frameDrive(id,frame)??'dc']){
+ const dc=drive==='dc',opts={model:id,format:'ru',limit:drive};
  for(const brace of braceSizes)for(const wire9 of dc?[undefined]:nineGauges)
  for(const measuredKv of dc||laps?[undefined]:nineKv){
-  const p=tunedProfile(id,null,{frame,brace,wire9,measuredKv});
+  const p=tunedProfile(id,null,{frame,drive,brace,wire9,measuredKv});
+  assert.equal(p.setup.frame,frame);
+  assert.equal(p.setup.drive,drive);
   const peer=readCar(opts,packCar(p,'mint')).profile;
   assert.deepEqual(p,peer);
   const coil=p.kit.bell?.spec.nine;
-  const row=[id,frame,brace,wire9,coil?.strands,p.kit.kv,p.weight,p.guideShare*100];
+  const row=[id,frame,drive,brace,wire9,coil?.strands,p.kit.kv,p.weight,p.guideShare*100];
   if(laps){
    for(const venue of venues){
     const c=circuit(venue.id);

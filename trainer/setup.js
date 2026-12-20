@@ -30,10 +30,12 @@ export function tunedProfile(id,tyres,values={},shape=0){
  if(!base)return;
  const setup={},suffix=[];
  const family=hardwareChoices(id).frame[1];
- const requested=family.includes(values?.frame)?values.frame:family[0];
+ // Preserve the original C95 default for brushless presets without a frame.
+ const standard=id==='prod24'&&values?.drive==='bldc'?'c95':family[0];
+ const requested=family.includes(values?.frame)?values.frame:standard;
  const drive=values?.drive==null?frameDrive(id,requested)??'dc':values.drive==='bldc'?'bldc':'dc';
  const fits=f=>!frameDrive(id,f)||frameDrive(id,f)===drive;
- const frame=fits(requested)?requested:family.find(fits);
+ const frame=fits(requested)?requested:fits(standard)?standard:family.find(fits);
  values={...values,frame,drive};
  for(const [key,[,options]] of Object.entries(choices(id,values))){
   const value=options.find(v=>String(v)===String(values?.[key]))??options[0];

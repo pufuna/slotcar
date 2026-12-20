@@ -86,7 +86,7 @@ function crown(mm,r,spec,rise){
 // The motor bracket, nine stator teeth, phase leads and ESC stay on the pan.
 export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,frame,rod,part,combine,metal,steel,titanium,copper,ink,add,collar}){
  const f=id==='f132',spec=bellSpec(setup.unit,setup.wire9);
- const c95=setup.frame==='c95';
+ const bsr=id==='prod24';
  const [,title,kv,poles]=bldc[id].find(r=>r[0]===setup.unit);
  // The motor seat compensates for non-uniform chassis scaling. All
  // dimensioned parts use the same local-to-mm conversion as its shaft.
@@ -205,15 +205,15 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  mesh(shaft,'stator',titanium,stator).userData.teeth=spec.teeth;
  mesh(shaft,'stator-windings',enamel,wind).userData={turns,strands:spec.strands,gauge:spec.gauge};
  armature.userData.motor=title;
- const mount=c95?bracketFace:depth*.5+3*mm;
+ const mount=bsr?bracketFace:depth*.5+3*mm;
  const bearingStart=depth*.5+.97*mm;
  const housing=[
   collar(2.72*mm,2.51*mm,end-bearingStart).translate(0,0,(end+bearingStart)/2),
   collar(2.61*mm,bore+.06*mm,.13*mm).translate(0,0,bearingStart-.065*mm),
   collar(bore+.27*mm,bore+.06*mm,.91*mm).translate(0,0,depth*.5+.43*mm)
  ];
- if(c95){
-  productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,rearX});
+ if(bsr){
+  productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,rearX,frame:setup.frame});
   const flange=new T.Shape();
   flange.absarc(0,0,6.53,0,tau);
   for(const [x,y,r] of [[0,0,2.77],[-3.64,-3.58,1.02],[3.64,3.58,1.02],[3.64,-3.58,1.02],[-3.64,3.58,1.02]]){
@@ -263,8 +263,8 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  }
  // Three phases emerge together through the strain relief. Keep it
  // fixed to the flange while the lettered bell rotates.
- const rootZ=mount-(c95?1.13:1.04)*mm;
- const sleeveY=(c95?6.6:5.34)*mm;
+ const rootZ=mount-(bsr?1.13:1.04)*mm;
+ const sleeveY=(bsr?6.6:5.34)*mm;
  const boot=rod(.85*mm,2.95*mm).rotateX(-Math.PI/2).scale(1.7,1,.80);
  const phases=spec.parma?[0xc62113,0,0xe9aa16]:[0,0,0];
  part(shaft,'lead-boot',boot.translate(0,sleeveY-.63*mm,rootZ),ink).userData.phases=phases;

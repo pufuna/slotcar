@@ -1,8 +1,9 @@
 // node mount-sweep.mjs > mounts.csv
-// Measure the assembled C95 frame and fasteners, not the catalogue values.
+// Measure the assembled JK frames and fasteners, not the catalogue values.
 // All coordinates below in chassis mm. Inspect every selectable gear pair.
 import assert from 'node:assert/strict';
 import {Vector3,Raycaster} from 'three';
+import {withBareFrame} from './inspection.js';
 import {buildModel} from './model.js';
 import {gearChoices} from './gearing.js';
 import {tunedProfile} from './setup.js';
@@ -44,18 +45,37 @@ function verify(p){
  for(const x of [-3.64,3.64])for(const y of [-3.58,3.58])assert.equal(ray(x,y),0);
  assert.equal(ray(0,0),0);assert.equal(ray(bracket.userData.eye,0),0);
  assert.ok(ray(-5.9,0)>0);
+ if(p.setup.frame!=='c95'){
+  const weld=get('mount-solder');
+  withBareFrame(car,()=>{
+   car.updateMatrixWorld(true);
+   const plates=frame.children.filter(o=>o.userData.frameCount);
+   const probe=(x,z,meshes)=>{
+    const origin=frame.localToWorld(new Vector3(x,3,z));
+    const direction=frame.localToWorld(new Vector3(x,0,z)).sub(origin).normalize();
+    return new Raycaster(origin,direction).intersectObjects(meshes,false).map(hit=>frame.worldToLocal(hit.point).y);
+   };
+   for(const at of [weld.userData.rear,weld.userData.rail]){
+    const [top]=probe(...at,plates);
+    assert.ok(Math.abs(top-1.77)<.01,'contact outside stamping '+[p.setup.frame,at,top]);
+    assert.ok(probe(...at,[weld]).some(y=>y>top&&y<3),'missing solder');
+   }
+   assert.ok(!probe(-39,6,plates).some(y=>y>.79&&y<1.78),'stray C95 rib');
+  });
+ }
  return gap;
 }
 const id='prod24';
-console.log('motor,module_mm,angle_deg,pinion,spur,hub_mm,axle_mm,post_mm,brace_mm,bell_to_axle_mm');
-for(const [unit] of bldc[id]){
+console.log('frame,motor,module_mm,angle_deg,pinion,spur,hub_mm,axle_mm,post_mm,brace_mm,bell_to_axle_mm');
+for(const frame of ['c26','c26t','c95'])for(const [unit] of bldc[id]){
  const options=s=>gearChoices(id,{drive:'bldc',unit,...s});
  for(const module of options().module[1])for(const cut of options({module}).cut?.[1]??[0]){
   const gears=options({module,cut});
   for(const pinion of gears.pinion[1])for(const spur of gears.spur[1]){
-   const p=tunedProfile(id,null,{frame:'c95',brace:1.6,unit,module,cut,pinion,spur});
+   const p=tunedProfile(id,null,{frame,drive:'bldc',brace:1.6,unit,module,cut,pinion,spur});
+   assert.equal(p.setup.frame,frame);
    const values=verify(p);
-   console.log([unit,module,cut,pinion,spur,...values.map(v=>v.toFixed(4))].join(','));
+   console.log([frame,unit,module,cut,pinion,spur,...values.map(v=>v.toFixed(4))].join(','));
   }
  }
 }

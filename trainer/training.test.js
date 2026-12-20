@@ -5546,12 +5546,59 @@ test('Production 9T keeps the 9/12 pole pair and measured Kv for either strand c
  }
 });
 
+test('BSR conversion keeps the JK Aeolos centre, pan and torsion tuning on both drives in the drawer and SC54',()=>{
+ const id='prod24',opts={model:id,format:'ru',limit:'bldc'};
+ const make=o=>tunedProfile(id,null,o);
+ const standard=make({drive:'bldc'});
+ assert.equal(standard.setup.frame,'c95');
+ assert.equal(make({}).setup.drive,'dc');
+ const keys=new Set([standard.setupKey]);
+ for(const frame of ['c26','c26t']){
+  const chassis={frame,frontBar:.9,rearBar:1.3,brace:1.6};
+  const dc=make(chassis);
+  assert.equal(dc.setup.drive,'dc');
+  assert.ok(dc.kit.can&&!dc.kit.bell);
+  assert.equal(dc.kit.issues.length,0);
+  assert.ok(!dc.kit.checks.some(c=>c.label==='Стойка мотора'));
+  assert.throws(()=>readCar(opts,packCar(dc,'mint')));
+  for(const wire9 of [29,28,31]){
+   const p=make({...chassis,drive:'bldc',unit:'ru9',wire9,measuredKv:9750,board:'ec15',program:'Y'});
+   for(const [key,value] of Object.entries(chassis))assert.equal(p.setup[key],value);
+   assert.ok(p.kit.brushless&&!p.kit.can);
+   assert.equal(p.kit.kv,9750);
+   assert.equal(p.kit.bell.spec.gauge,wire9);
+   assert.deepEqual(p.kit.jBars,dc.kit.jBars);
+   assert.equal(p.kit.issues.length,0);
+   assert.ok(p.kit.checks.some(c=>c.label==='Стойка мотора'&&c.section==='4.4.5'));
+   assert.deepEqual(readCar(opts,packCar(p,'mint')).profile,p);
+   assert.ok(!keys.has(p.setupKey));keys.add(p.setupKey);
+   const tray=frameOptions(p);
+   assert.deepEqual(tray.filter(x=>x.kit.brushless).map(x=>x.setup.frame),['c26','c95','c26t']);
+   assert.ok(tray.find(x=>x.setup.frame==='c26t').weight>tray.find(x=>x.setup.frame==='c26').weight);
+   for(let i=0;i<3;i++){
+    const bot=opponent(p,i,'motor',true);
+    assert.equal(bot.setup.frame,['c26','c95','c26t'][i]);
+    assert.deepEqual(bot.kit.bell,p.kit.bell);
+    assert.equal(bot.kit.issues.length,0);
+   }
+  }
+  for(const unit of ['p9','d6','d12']){
+   const p=make({...chassis,drive:'bldc',unit});
+   assert.equal(p.setup.frame,frame);
+   assert.ok(p.kit.issues.some(x=>x.includes('4.4.6.2')));
+   assert.throws(()=>readCar(opts,packCar(p,'mint')));
+   assert.deepEqual(readCar({...opts,format:'club'},packCar(p,'mint')).profile,p);
+  }
+ }
+ for(const frame of ['champion','flexi2','c25'])assert.equal(make({frame,drive:'bldc'}).setup.frame,'c95');
+});
+
 test('The 9T windings fit their tooth sectors and close-up of the BSR fork restores all installed parts',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
-  for(const wire9 of nineGauges){
-   const p=tunedProfile('prod24',null,{frame:'c95',wire9,brace:1.6});
+  for(const frame of ['c95','c26','c26t'])for(const wire9 of nineGauges){
+   const p=tunedProfile('prod24',null,{frame,drive:'bldc',wire9,brace:1.6});
    const car=buildModel('prod24','mint',false,null,false,p.setup);
    car.showChassis(true);car.updateMatrixWorld(true);
    const get=k=>car.getObjectByName(k);
@@ -5566,6 +5613,13 @@ test('The 9T windings fit their tooth sectors and close-up of the BSR fork resto
    }
    const bracket=get('outrunner-bracket'),seat=get('motor-assembly').parent;
    const screw=get('stator-screw'),stator=get('stator');
+   const land=get('mount-solder').userData;
+   if(frame==='c95')assert.equal(land.edge,undefined);
+   else{
+    assert.equal(land.edge,'outer');
+    assert.ok(land.rail[1]>13.2&&land.rail[1]<14.5);
+    assert.ok(land.rear[0]<-53.1&&land.rear[0]>-56);
+   }
    assert.throws(()=>withBareFrame(car,()=>{
     assert.ok(seat.visible&&bracket.visible);
     assert.ok(!stator.visible&&!screw.visible&&!wire.visible);

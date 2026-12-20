@@ -2,9 +2,9 @@ import * as T from 'three';
 
 // Approximate the fork, four slotted holes and round rear eye of the
 // BSR JK 1/24 mount. Shaft-local +Z faces the pinion. Keep screw heads
-// inboard of the C95 folded ear and preserve the pitch centre.
+// inboard of the folded JK ear and preserve the pitch centre.
 export const bracketFace=6.15;
-export function c95PinionZ(gearZ,angle){
+export function bsrPinionZ(gearZ,angle){
  return bracketFace+1.62+(gearZ-14.4+5.6*Math.abs(Math.sin(angle)))/Math.cos(angle);
 }
 const tau=2*Math.PI;
@@ -28,7 +28,10 @@ function screwHead(){
  return new T.ExtrudeGeometry(head,{depth:.8,bevelThickness:.14,bevelSize:.12,bevelSegments:3});
 }
 
-export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,rearX}){
+export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,rearX,frame}){
+ const outer=frame!=='c95';
+ // Nominal top of the Aeolos centre stamping, including both bevels.
+ const foot=outer?1.77-seat.position.y:-7.03;
  const z=bracketFace;
  // Intersection of the rear axle with the plane of the stamped bracket.
  const offset=seat.position.x-rearX;
@@ -41,8 +44,8 @@ export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,
  shape.lineTo(-6.48,4.55);
  shape.lineTo(eye+.72,4.55);
  shape.quadraticCurveTo(eye-2.94,4.55,eye-2.94,.42);
- shape.lineTo(eye-2.94,-7.03);
- shape.lineTo(-2.01,-7.03);shape.lineTo(-2.01,-5.51);
+ shape.lineTo(eye-2.94,foot);
+ shape.lineTo(-2.01,foot);shape.lineTo(-2.01,-5.51);
  shape.lineTo(5.55,-5.51);shape.lineTo(5.55,-3.93);
  shape.quadraticCurveTo(5.55,-1.7,3.42,-1.7);
  shape.lineTo(2.42,-1.7);
@@ -68,6 +71,26 @@ export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,
  part(shaft,'stator-screw',combine(fasteners),titanium);
  part(shaft,'stator-hex',combine(hex),ink);
  const joints=[];
+ // On the Aeolos the back of the fork sits on the crosspiece at
+ // x = -53.1 and the other foot has to reach the *outside* rail.
+ // The C95 has a centre rib there instead. Keep each tab on its own
+ // stamping as the motor rotates for different gear tapers.
+ if(outer){
+  const pos=(x,y)=>new T.Vector3(x,y,z).applyEuler(shaft.rotation).add(seat.position);
+  const local=g=>g.translate(-seat.position.x,-seat.position.y,-seat.position.z).rotateY(-angle);
+  const root=pos(-4.2,foot),back=pos(eye-2.65,foot);
+  const edge=14.32;
+  // A return bent out over the rail, with a fillet at each contact.
+  const tab=new T.BoxGeometry(3,.46,edge-root.z+.36)
+   .translate(root.x,root.y+.23,(edge+root.z-.36)/2);
+  const pool=(x,y,z,rx,ry,rz)=>new T.SphereGeometry(1,24,12).scale(rx,ry,rz).translate(x,y,z);
+  const fillet=pool(root.x,root.y+.14,13.8,1.77,.5,.65);
+  const toe=pool(back.x,root.y+.16,back.z,.74,.5,1.01);
+  const bend=pool(-4.2,foot+.42,z+.32,1.67,.43,.57);
+  const weld=part(shaft,'mount-solder',combine([local(tab),local(fillet),local(toe),bend]),steel);
+  weld.userData={edge:'outer',rail:[root.x,13.8],rear:[back.x,back.z]};
+  return;
+ }
  for(const [x,w] of [[eye-1.25,1.13],[-3.63,1.8]]){
   joints.push(new T.SphereGeometry(1,18,10).scale(w,.48,.71).translate(x,-6.93,z));
  }
