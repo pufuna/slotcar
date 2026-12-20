@@ -1,3 +1,4 @@
+import {supply,chokeResistance,trackVolts} from './instruments.js';
 import {driveMoments,supportReaction} from './reaction.js';
 import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
@@ -18,7 +19,7 @@ export const cooled=(temp=ambient,seconds=0)=>ambient+(temp-ambient)*Math.exp(-s
 // These coefficients are provisional until measured on a car.
 export class Session{
  constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
-  this.throttle=0;this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
+  this.volts=0;this.throttle=0;this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
   this.index=index;
   this.previous={};
   this.course=course;
@@ -108,7 +109,9 @@ export class Session{
   remember(this);
   this.clock+=dt;
   this.contact.lane.advanceTime(dt);
+  const trigger=throttle;
   if(this.out>0){
+   this.volts=trackVolts(trigger);
    this.out=Math.max(0,this.out-dt);
    if(this.out){
     const current=coast(this,dt)/(this.car.power*this.tyres.ratio);
@@ -133,7 +136,7 @@ export class Session{
   const board=this.car.kit?.board;
   // The E-Com minimum is a start voltage. A moving car can still coast
   // or trim its speed below it. A release always clears the ESC command.
-  if(board&&this.v<.01&&throttle*12*(1-.32*this.damage.brush)<board.minV)throttle=0;
+  if(board&&this.v<.01&&throttle*supply*(1-.32*this.damage.brush)<board.minV)throttle=0;
   const ramp=this.car.kit?.ramp;
   if(ramp){
    // ESC current rise under load. A released trigger goes straight to
@@ -157,8 +160,11 @@ export class Session{
   }
   const mech=this.mechanics;
   const winding=conductance(this.car,this.motorTemp,mech);
-  const electric=(throttle>0?pull*ratio/(1+.085*choke):-brake*dynamicBrake(this.car,this.v,ratio)*(1-.32*brush))*winding;
+  const series=chokeResistance(choke);
+  const driveCurrent=throttle>0?pull*ratio/(1+series):0;
+  const electric=(throttle>0?driveCurrent:-brake*dynamicBrake(this.car,this.v,ratio)*(1-.32*brush))*winding;
   const current=electric/(power*ratio);
+  this.volts=trackVolts(trigger,series,driveCurrent/(power*ratio));
   this.thermal(current);
   const demand=electric*meshEfficiency(mech)-(throttle>0?brushDrag(this.car,this.v):overrun(this.car,this.v));
   // Share the contact patch between lateral force and axle torque.

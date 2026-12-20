@@ -1,3 +1,4 @@
+import {meters,cautionLanes} from './instruments.js';
 import {sprintPodium,racePaint} from './podium.js';
 import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
@@ -1214,7 +1215,33 @@ function laneControl(number){
  $('badge').setAttribute('aria-label','Дорожка '+number+(locked?'':' · Сменить дорожку'));
  $('badge').title=locked?'':'Сменить дорожку · L или цифра 1–'+course.lanes;
 }
+let shownCaution=0,cautionCourse;
+function instruments(){
+ const live=running&&!inspect&&prefs.dashStyle!=='none';
+ const cut=!!(botRace?.stoppage||botRace?.countdown);
+ const meter=$('telemetry');
+ meter.hidden=!live||!prefs.showMeters;
+ if(!meter.hidden){
+  const {kmh,volts}=meters(game,cut);
+  text('roadSpeed',kmh);text('railVolts',volts.toFixed(1).replace('.',','));
+ }
+ const mask=live&&prefs.showCaution&&!cut?cautionLanes(game,opponents):0;
+ if(shownCaution===mask&&cautionCourse===course)return;
+ shownCaution=mask;cautionCourse=course;
+ $('caution').hidden=!mask;
+ const list=$('incidentLanes');
+ list.replaceChildren();
+ for(let i=1;i<=course.lanes;i++)if(mask&(1<<(i-1))){
+  const chip=document.createElement('b');
+  chip.textContent=i;
+  const color=laneColor(laneIndex(i,course),course);
+  chip.style.background=color;
+  chip.style.color=[colors[1],colors[3],colors[5]].includes(color)?'#221b14':'white';
+  list.append(chip);
+ }
+}
 function hud(throttle){
+ instruments();
  if($('badge').disabled===canSwitchLane())laneControl($('badge').textContent);
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
  $('botBar').classList.toggle('judge',!!botRace?.stoppage);

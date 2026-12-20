@@ -97,7 +97,7 @@ export function canPit(heat,s,job='repair'){
 export function requestPit(heat,s,job='repair'){
  if(!canPit(heat,s,job))return false;
  s.servicing=job;s.pitTime=s.clock+pitSeconds(heat,job);
- s.v=s.wheelSpeed=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
+ s.volts=s.v=s.wheelSpeed=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
  return true;
 }
 

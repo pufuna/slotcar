@@ -77,6 +77,7 @@
 <button id="tuneFromView" hidden>← На рабочее место</button>
 <output id="frameLabel"></output>
 <div id="damageAlert" hidden></div>
+<div id="caution" role="status" hidden><span>Вне паза</span><div id="incidentLanes"></div></div>
 <button id="botBar" hidden title="Результаты и пауза · Esc"></button>
 <button id="raceBar" hidden title="Комната · Esc"></button>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
@@ -109,6 +110,10 @@
 <div><small>Лучший</small><b id="best">—</b></div>
 <div class="stat"><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div></div></div>
 <b id="lapDelta" hidden></b>
+<section id="telemetry" aria-label="Приборы" hidden>
+ <div title="Скорость модели"><small>км/ч</small><b id="roadSpeed">0</b></div>
+ <div title="Напряжение на дорожке после чока"><small>Вольт</small><b id="railVolts">0,0</b></div>
+</section>
 <button id="wearButton" title="Шины, клиренс и обслуживание привода" aria-haspopup="dialog">
 <span><small>Клиренс</small><b id="clearance">0,80</b></span><span id="diameter"></span>
 </button>
@@ -461,7 +466,7 @@
   </div>
   <label class="tourMode">Машины соперников<select id="tourCars"></select></label>
   <label class="tourMode" id="tourBracket" hidden>Отбор<select id="tourCut"><option value="full">Полная схема</option><option value="short">Без четвертьфинала</option><option value="direct">Сразу в финал из отбора</option></select></label>
-  <label class="tourMode" id="tourJudge" hidden>Судейский стоп<select id="tourMarshal"><option value="no">Выкл.</option><option value="yes">Завал, мост и датчики</option></select></label>
+  <label class="tourMode" id="tourJudge" hidden>Судейский стоп<select id="tourMarshal"><option value="no">Выкл.</option><option value="yes">Завал и отмеченные зоны</option></select></label>
   <p id="tourRules"></p>
  </div>
  <div id="tourStandings" hidden>
@@ -562,6 +567,8 @@
 <section id="interfacePage" hidden><h2>Интерфейс</h2>
 <label><input id="miniMap" type="checkbox">Схема трассы в паузе</label>
 <label><input id="marker" type="checkbox">Стрелка над моделью</label>
+<label><input id="showMeters" type="checkbox">Скорость и напряжение на дорожке</label>
+<label><input id="showCaution" type="checkbox">Жёлтый сигнал «Вне паза» с номерами дорожек</label>
 <label><input id="helpKeys" type="checkbox">Подсказки управления</label>
 <label>Панель заезда<select id="dashStyle"><option value="full">Полная</option><option value="compact">Компактная</option><option value="none">Скрыта</option></select></label>
 <label>Прозрачность панели<input type="range" id="dashTransparency" max="70"><output></output></label>

@@ -1280,3 +1280,20 @@ body:not(.driving) #lapDelta{display:none}
  #fitSide :is(#benchMode,#loadChoice) button{font-size:12px;padding-inline:3px}
  #fitSide :is(#benchMode,#loadChoice){flex-wrap:wrap}
 }
+
+/* Race instruments. Keep digits fixed so the timing panel stays still. */
+#telemetry{display:flex;order:2;gap:clamp(12px,1vw,22px);border-left:var(--line);padding-left:clamp(12px,1.3vw,24px)}
+#telemetry>div{width:clamp(44px,4vw,82px)}
+#telemetry b{font:600 clamp(21px,1.9vw,38px)/1 Barlow;display:block;font-variant-numeric:tabular-nums}
+#caution{position:absolute;z-index:2;pointer-events:none;bottom:2.5vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 11px 8px 15px;border-radius:10px;background:#282322f5;color:#fff4da;box-shadow:0 3px 12px #291b1533;font-weight:800;font-size:clamp(13px,1vw,18px);opacity:var(--hudAlpha,1)}
+#caution:before{content:'';width:12px;height:12px;border-radius:50%;background:#ffcf29;box-shadow:0 0 0 3px #ffd13632,0 0 12px #ffae1b8c}
+#incidentLanes{display:flex;align-items:center;gap:5px}
+#incidentLanes b{display:grid;place-items:center;min-width:1.55em;aspect-ratio:1;border-radius:5px;box-shadow:inset 0 0 0 1px #fff3;font:600 1.17em Barlow}
+.driving[data-dash=compact] #caution{bottom:calc(3vh + clamp(73px,5.8vw,130px))}
+body:not(.driving) :is(#caution,#telemetry){display:none}
+@media(max-width:1180px){
+ .driving #dash:has(#telemetry:not([hidden])) #lapDelta{display:none}
+}
+@media(max-width:1000px){
+ .driving #dash:has(#telemetry:not([hidden]))>div:nth-child(2){display:none}
+}

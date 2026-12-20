@@ -4506,7 +4506,7 @@ test('The judge distinguishes upper deck, tunnel, timing gate and open road in e
  for(const {id} of venues.filter(v=>!v.plan)){
   const s=new Session(3,tunedProfile('prod24'),circuit(id)),zones=new Set();
   for(s.s=0;s.s<s.track.length;s.s+=.075)zones.add(stopZone(s));
-  assert.deepEqual(zones,new Set(['','Датчики','На мосту','Под мостом']),id);
+  assert.deepEqual(zones,new Set(['','Датчики','На мосту','Под мостом','У пилотов']),id);
   s.s=s.track.length-.03;assert.equal(stopZone(s),'Датчики');
  }
 });
@@ -7223,4 +7223,132 @@ test('Adult, U14 and U18 active rounds have independent saves, entries, budgets 
  });
  data.set('slotcar-career-u18-v1',data.get('slotcar-career-u14-v1'));
  assert.throws(()=>career.loadCareer(storage,'u18'),/career/);
+});
+
+import {stopLines} from './stop-zones.js';
+import {stopPaint,unpainted,stopWidth} from './stop-paint.js';
+import {cautionLanes,meters,trackVolts} from './instruments.js';
+
+function verifyStopLines(course){
+ const lines=stopLines(course);
+ assert.equal(lines.length,course.lanes);
+ for(const [index,list] of lines.entries()){
+  const track=lane(index,course);
+  const zone=s=>stopZone({course,track,s});
+  assert.equal(list.length%2,0);
+  assert.ok(list.length>=2);
+  assert.equal(zone(0),'Датчики');
+  for(const {s,u,entry,zone:label} of list){
+   assert.ok(s>0&&s<track.length&&u>=0&&u<=1);
+   assert.equal(zone(s-.001),entry?'':label);
+   assert.equal(zone(s+.001),entry?label:'');
+   const j=Math.floor(u*count),frac=u*count-j,off=(index-course.mid)*course.pitch;
+   const a=edge(j,off,0,course.road),b=edge(j+1,off,0,course.road);
+   assert.ok(Math.hypot(...track.at(s).map((v,k)=>v-a[k]-frac*(b[k]-a[k])))<.0005);
+  }
+  // Recover the entire restricted mask from the rendered boundaries.
+  for(let j=0;j<count;j++){
+   const s=track.length*j/count;
+   if(list.some(x=>Math.abs(x.s-s)<.00001))continue;
+   assert.equal(list.filter(x=>x.s<s).length%2===0,!!zone(s));
+  }
+ }
+ const paint=stopPaint(course),pos=paint.geometry.getAttribute('position');
+ assert.ok(pos.count>0&&Array.from(pos.array).every(Number.isFinite));
+ assert.equal(stopWidth,.010);assert.ok(unpainted>=slotWidth/2+.007);
+ const indices=paint.geometry.index.array;
+ assert.ok(Array.from(indices).every(i=>i<pos.count));
+ // Middle quad of each triplet is yellow. Measure across the stripe
+ // in world space including the sloped bridge and the two guard faces.
+ const at=i=>new Vector3().fromBufferAttribute(pos,i);
+ for(let k=6;k<indices.length;k+=18){
+  const a=indices[k],b=indices[k+2];
+  const direction=at(b).sub(at(a)).add(at(b+1).sub(at(a+1))).normalize();
+  for(const p of [a,b]){
+   const w=at(p+1).sub(at(p)).cross(direction).length();
+   assert.ok(Math.abs(w-stopWidth)<.00025,course.id+' '+w);
+  }
+ }
+ // Both top and inner face of the guard must be marked.
+ assert.ok(Array.from(pos.array).some((v,i)=>i%3===1&&Math.abs(v-.0323)<1e-5));
+ paint.material.dispose();paint.geometry.dispose();
+}
+test('Stop lines match both ends of all protected stretches on 40 lanes, including the short lip of SYuT',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const c=circuit(v.id);verifyStopLines(c);
+  for(const [index,list] of stopLines(c).entries()){
+   const names=new Set(list.map(m=>m.zone));
+   for(const zone of ['У пилотов','Датчики','На мосту','Под мостом'])assert.ok(names.has(zone));
+   const track=lane(index,c);
+   const pilots=list.filter(m=>m.zone==='У пилотов');
+   const ends=pilots.map(m=>track.at(m.s)[0]).sort((a,b)=>a-b);
+   assert.ok(Math.abs(ends[0]-pilotStation(c,0).x+.255)<1e-5);
+   assert.ok(Math.abs(ends[1]-pilotStation(c,7).x-.255)<1e-5);
+  }
+ }
+ const c=circuit('ufa');
+ assert.equal(stopLines(c)[laneIndex(8,c)].filter(m=>m.zone==='На мосту').length,4);
+});
+test('Custom venue stop lines use the course slot count, direction and physical pitch',()=>{
+ for(let n=4;n<=8;n++)for(const reverse of [false,true]){
+  const {id}=saveTrack({...template(1,n,reverse?104:130),reverse},layoutStorage());
+  try{verifyStopLines(circuit(id))}finally{forgetLayout(id)}
+ }
+});
+test('A deslot in front of the pilots freezes the judged heat but does not stop ordinary racing',()=>{
+ for(const marshal of [false,true]){
+  const {series,next}=ruFixture('prod24');
+  series.config.marshal=marshal;
+  const h=next(),s=h.player;
+  h.tick=0;
+  const entry=stopLines(s.course)[s.index].find(m=>m.entry&&m.zone==='У пилотов');
+  s.s=entry.s+.04;s.deslot();
+  for(let j=0;j<40&&!h.stoppage;j++)h.step(1,.55);
+  assert.equal(!!h.stoppage,marshal);
+  if(marshal){
+   assert.equal(h.stoppage.reason,'У пилотов');
+   assert.deepEqual(h.stoppage.lanes,[laneNumber(s.index,s.course)]);
+   assert.ok(h.cars.every(a=>a.volts===0));
+  }
+ }
+});
+test('Rail meter reads controller output before damaged contacts or ESC ramp and shows loaded choke drop',()=>{
+ const course=circuit('orsk');
+ assert.equal(trackVolts(.5),6);
+ assert.equal(trackVolts(1,.2,-.4),12);
+ for(const {id} of classes){
+  const free=new Session(3,tunedProfile(id),course),choked=new Session(3,tunedProfile(id),course);
+  assert.deepEqual(meters(free),{kmh:0,volts:0});
+  free.damage.brush=.55;
+  free.tick(.5);
+  assert.equal(free.volts,6);assert.ok(free.throttle<.5);
+  choked.tick(1,.55,6);
+  assert.ok(choked.volts>0&&choked.volts<12,id);
+  const first=choked.volts;
+  for(let i=0;i<34;i++)choked.tick(1,.55,6);
+  assert.ok(choked.volts>first,id);
+  assert.deepEqual(meters(choked,true),{kmh:0,volts:0});
+  choked.tick(0,.55,6);assert.equal(choked.volts,0);
+  choked.v=10;choked.wheelSpeed=11.2;
+  assert.equal(meters(choked).kmh,36);
+  choked.deslot();choked.tick(.5,.55,6);
+  assert.equal(meters(choked).volts,6);
+  assert.equal(meters(choked).kmh,Math.round(3.6*Math.hypot(choked.loose.vx,choked.loose.vz)));
+  choked.servicing='repair';assert.deepEqual(meters(choked),{kmh:0,volts:0});
+ }
+});
+test('Caution shows the occupied pilot lane numbers only while cars are out, independently of lap counts',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const c=circuit(v.id);
+  const grid=Array.from({length:8},(_,i)=>new Session(laneIndex(i+1,c),tunedProfile('prod32'),c));
+  const others=grid.slice(1).map(rival=>({rival}));
+  const mask=()=>cautionLanes(grid[0],others);
+  assert.equal(mask(),0);
+  for(const i of [0,2,7])grid[i].deslot();
+  assert.equal(mask(),133);
+  grid[7].finish=0;assert.equal(mask(),5);
+  grid[2].pitTime=2;assert.equal(mask(),1);
+  while(grid[0].out)grid[0].tick(0);
+  assert.equal(mask(),0);
+ }
 });

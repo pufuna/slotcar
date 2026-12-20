@@ -1,19 +1,9 @@
 import {dt} from './simulation.js';
 import {coast} from './motion.js';
 import {laneNumber} from './track.js';
+import {stopZone} from './stop-zones.js';
+export {stopZone};
 
-// Automatic marshal for timed Russian series (§§2.5.8–9, 2.5.12–14).
-// An incident is judged at the original slot, not the resting place of
-// the shell. Height alone cannot distinguish a ramp from a crossover.
-export function stopZone(s){
- if(Math.abs(s.s)<.10||Math.abs(s.track.length-s.s)<.10)return 'Датчики';
- const [x,y,z]=s.track.at(s.s);
- for(const p of s.course.road){
-  if(Math.abs(y-p.y)<.085)continue;
-  if((x-p.x)**2+(z-p.z)**2<=s.course.halfDeck**2)return y>p.y?'На мосту':'Под мостом';
- }
- return '';
-}
 function incident(grid,contacts){
  // Allow the hit and initial slide to play out before cutting the power.
  // A single nudge or a lone spin on an accessible bend stays live.
@@ -46,7 +36,7 @@ export function checkMarshal(heat){
   const {reason,involved}=event,lanes=[...involved].map(s=>laneNumber(s.index,s.course.id));
   heat.stops[index].push({time:heat.tick*dt,reason,lanes});
   for(const s of grid){
-   s.v=s.wheelSpeed=s.throttle=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
+   s.volts=s.v=s.wheelSpeed=s.throttle=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
    s.guideLoad=s.guideShare;s.rollDelta=s.pitchDelta=0;s.updateLoad(0);
    s.restart=true;
   }
