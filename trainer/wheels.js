@@ -88,7 +88,7 @@ function axle(car,x,stock,width,edge,front,kit){
    cylinder(alloy,.65,.31,.16);
   }else{
    // Open barrel and continuous conical web, viewed from the outside.
-   // Production and ES keep the bore open to the actual steel end.
+   // Leave the bore open to the steel spindle on equipped cars.
    const depth=width*(kit.rim.offset?.48:.28),hub=shaft+.98/scale;
    lathe(dark,[[bore+.03,width],[bore+.03,.28],[bore-.06,.1],[bore-.28,.1],
     [bore-.42,.28],[bore-.5,1.5],[bore-.7,depth-.85],[bore-.79,depth-.57],

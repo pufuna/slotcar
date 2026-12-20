@@ -2,7 +2,7 @@ import {markModel} from './technical-mark.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {bellDisplay,bellViews} from './bell-view.js';
 import {bearingDisplay} from './euro-bearing.js';
-import {bushDisplay} from './axle-view.js';
+import {bushDisplay,spindleDisplay} from './axle-view.js';
 import {axialDisplay} from './bearing-view.js';
 import {brushDisplay} from './brush-view.js';
 import {motorDisplay} from './motor-view.js';
@@ -77,11 +77,16 @@ function updateSeat(root,entry,display){
   main.showChassis(entry.bare??!!body);
   const brushes=entry.task?.startsWith('brush')&&profile.kit?.brushes;
   const axle=entry.task?.startsWith('axial')&&profile.kit?.axial;
-  const bushes=['bushes','bearingParts'].includes(entry.task)&&profile.wheels?.spindle;
+  const bushes=['bushes','bearingParts','spindle','spindleEnd'].includes(entry.task)&&profile.wheels?.spindle;
   const bell=bellViews.includes(entry.task)&&profile.kit?.bell;
   main.visible=!bell&&!bushes&&!axle&&!brushes&&(!entry.task?.startsWith('rotor')||!(profile.kit?.can?.arm||profile.kit?.armature));
   if(!main.visible){
-   root.displayPart=bell?bellDisplay(main,entry.task):bushes?.bearing?bearingDisplay(bushes.bearing,entry.task==='bearingParts'):bushes?bushDisplay(profile.wheels):axle?axialDisplay(main,profile,entry.task):brushes?brushDisplay(main,entry.task==='brushOpen'):motorDisplay(main,profile,false,entry.task);
+   root.displayPart=bell?bellDisplay(main,entry.task):
+    bushes&&entry.task.startsWith('spindle')?spindleDisplay(profile.wheels,entry.task==='spindleEnd'):
+    bushes?.bearing?bearingDisplay(bushes.bearing,entry.task==='bearingParts'):
+    bushes?bushDisplay(profile.wheels):
+    axle?axialDisplay(main,profile,entry.task):
+    brushes?brushDisplay(main,entry.task==='brushOpen'):motorDisplay(main,profile,false,entry.task);
    const {group,floor}=root.displayPart;
    const surface=bell||bushes?(o.plate===3?3.7:18):main.position.y;
    group.position.set(0,surface-floor,121);
@@ -118,7 +123,7 @@ export function pitScene(canvas,world){
   if(!w||!h||!count)return;
   // Avoid parallax between the ground bore, stack, slots and scale.
   // The gauge keeps the same mm/pixel at every depth, even after zoom.
-  camera=task==='rotorField'||task==='rotorEnd'?gauge:perspective;
+  camera=task==='rotorField'||task==='rotorEnd'||task==='spindle'?gauge:perspective;
   camera.layers.enable(4);
   camera.aspect=w/h;
   const width=count*.98;
@@ -127,7 +132,8 @@ export function pitScene(canvas,world){
   const brush=task?.startsWith('brush');
   const rotor=task?.startsWith('rotor');
   const axle=task?.startsWith('axial');
-  const bushes=['bushes','bearingParts'].includes(task),bridge=task==='bridge'||task==='posts';
+  const spindle=task==='spindle'||task==='spindleEnd';
+  const bushes=spindle||['bushes','bearingParts'].includes(task),bridge=task==='bridge'||task==='posts';
   const bell=bellViews.includes(task);
   const display=(bell||bushes||axle||brush||rotor)&&seats.values().next().value.displayPart;
   let distance;
@@ -141,7 +147,7 @@ export function pitScene(canvas,world){
    const model=bar&&seats.values().next().value.main;
    const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
    const rearAxle=bridge&&model.getObjectByName('rear-axle').position;
-   const k=bell?(task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
+   const k=task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
     (task==='posts'?Math.max(.047,.066/camera.aspect):Math.max(.071,.098/camera.aspect)):
     display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:task==='rotorSplit'?Math.max(.058,.067/camera.aspect):rotor?Math.max(.037,.068/camera.aspect):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.585,.952/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
@@ -149,13 +155,15 @@ export function pitScene(canvas,world){
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
    distance=zoom*k*(tools&&seated?.91:1);
    if(camera===gauge){
-    const extent=(task==='rotorField'?.0124:.0166)*zoom/Math.min(1,camera.aspect);
+    // Align the raised axle exactly with the ruler at yaw zero.
+    const extent=zoom*(task==='spindle'?Math.max(.015,.035/camera.aspect):
+     (task==='rotorField'?.0124:.0166)/Math.min(1,camera.aspect));
     camera.top=extent;camera.bottom=-extent;
     camera.right=extent*camera.aspect;camera.left=-camera.right;
     distance=.052;
    }
    camera.clearViewOffset();
-   const height=display?(display.group.position.y+(bell?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
+   const height=display?(display.group.position.y+(bell||spindle?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
    const center=bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
@@ -208,7 +216,7 @@ export function pitScene(canvas,world){
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
   points.clear();drag.moved=true;
-  const limit=bar||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
+  const limit=bar||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
   angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'?Math.PI/2-.0001:1.54);invalidate();
  };
@@ -276,7 +284,7 @@ export function pitScene(canvas,world){
    };
   },
   orbit(x,y,scale,step){
-   points.clear();const edge=bar||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
+   points.clear();const edge=bar||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
    angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
@@ -307,6 +315,8 @@ export function pitScene(canvas,world){
       yaw=task==='bellPair'?-.06:.15;
       angle=task==='bellInside'?1.49:task==='bellCore'?.89:task==='bellEnd'?.84:1.14;
      }
+     else if(task==='spindle'){yaw=0;angle=.82}
+     else if(task==='spindleEnd'){yaw=.98;angle=.33}
      else if(task==='bushes'){yaw=-.14;angle=.87}
      else if(task==='bearingParts'){yaw=-.12;angle=1.06}
      else if(task==='bridge'){yaw=-1.26;angle=.49}

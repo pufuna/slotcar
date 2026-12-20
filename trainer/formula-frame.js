@@ -40,7 +40,7 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
  // Tabs bent upwards to receive the rear bearings. The hole is cut
  // through the stock, so it remains visible from the back and below.
  const cheek=stamping([[-4,.96],[10,.96],[8,3.54],[4,rear.y-1],[3,rear.y+2.35],
-  [1,rear.y+3.46],[-1.85,rear.y+3.28],[-4,rear.y+1]],[arc(0,rear.y,2.65)],.88).rotateX(-Math.PI/2);
+  [1,rear.y+3.46],[-1.85,rear.y+3.28],[-4,rear.y+1]],[arc(0,rear.y,2.46,48)],.88,.045).rotateX(-Math.PI/2);
  for(const s of [-1,1]){
   const side=(m,outline,holes=[],base,h)=>{
    const mirror=path=>path.map(([x,z])=>[x,z*s]);
@@ -97,8 +97,6 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
    side(titanium,[[-33.79,.16],[-31.4,.16],[-31.4,9.6],[-33.79,9.6]]);
   }
   add(steel,cheek.clone(),rear.x,0,14.12*s+.44);
-  add(brass,rod(2.65,3.72),rear.x,rear.y,s*14.12);
-  add(ink,rod(2.11,3.81),rear.x,rear.y,s*14.12);
   if(dubick||mack){
    const brace=mack?-25:-20;
    for(const z of [8.28,12.78])fillet(brace,2.52,s*z,1.22);

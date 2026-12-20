@@ -10,6 +10,49 @@ import {packCar,readCar} from './grid.js';
 
 const ctx=new Proxy({},{get:()=>()=>ctx});
 globalThis.document={createElement:()=>({getContext:()=>ctx})};
+// --machined measures the anglewinder G-7 and the inline F1-32.
+// The F1 crown sits *between* the posts. Test both axial faces.
+const machined=process.argv.includes('--machined');
+// An axial bounding box around the entire crown includes the empty
+// corner between its boss and the chassis. Use one cylindrical envelope
+// per moving mesh. Compare against the closest possible radius of each
+// stationary triangle, with the same world-space rear axis.
+function envelope(gear,origin){
+ const point=new Vector3(),zones=[];
+ gear.traverse(o=>{
+  if(!o.isMesh)return;
+  const pos=o.geometry.attributes.position;
+  let radius=0,lo=Infinity,hi=-Infinity;
+  for(let i=0;i<pos.count;i++){
+   point.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+   radius=Math.max(radius,Math.hypot(point.x-origin.x,point.y-origin.y));
+   lo=Math.min(lo,point.z);hi=Math.max(hi,point.z);
+  }
+  zones.push({radius,lo,hi});
+ });
+ return zones;
+}
+// Clip the triangle to a circumscribed cylinder before measuring z.
+// The diagonal sides of the Mack V extend beyond the gear at low z.
+// 64 tangent planes overestimate the radius by at most 0.121%.
+const normals=Array.from({length:64},(_,i)=>[Math.cos(i*Math.PI/32),Math.sin(i*Math.PI/32)]);
+function clippedGap(polygon,centre,{radius,lo,hi}){
+ for(const [nx,ny] of normals){
+  const dist=p=>radius-nx*(p.x-centre.x)-ny*(p.y-centre.y);
+  let last=polygon.at(-1),a=dist(last);
+  const inside=[];
+  for(const p of polygon){
+   const b=dist(p);
+   if((a>=0)!==(b>=0))inside.push(last.clone().lerp(p,a/(a-b)));
+   if(b>=0)inside.push(p);
+   a=b;last=p;
+  }
+  if(!inside.length)return Infinity;
+  polygon=inside;
+ }
+ const ends=polygon.map(p=>p.z);
+ return Math.max(Math.min(...ends)-hi,lo-Math.max(...ends));
+}
 function inspect(p){
  const car=buildModel(p.id,'mint',false,null,false,p.setup);
  car.showChassis(true);
@@ -23,10 +66,13 @@ function inspect(p){
   gearBox.union(new Box3().setFromObject(gear,true));
  }
  const tyre=p.wheels.edge-p.wheels.rim.width;
- const inner=tyre+gearBox.min.z*1000;
+ const inline=p.id==='f132';
+ const inner=tyre-Math.max(-gearBox.min.z,gearBox.max.z)*1000;
  const origin=shaft.getWorldPosition(new Vector3());
+ const zones=inline?envelope(gear,origin):[];
+ const vertices=[new Vector3(),new Vector3(),new Vector3()];
  const point=new Vector3(),triangle=new Box3();
- let outside=0;
+ let outside=0,crownGap=Infinity;
  withBareFrame(car,()=>{
   car.updateMatrixWorld(true);
   for(const o of chassis.children)if(o.visible){
@@ -36,23 +82,33 @@ function inspect(p){
     for(let k=0;k<3;k++){
      point.fromBufferAttribute(position,index.getX(i+k)).applyMatrix4(o.matrixWorld);
      triangle.expandByPoint(point);
+     if(inline)vertices[k].copy(point);
     }
     // Conservative bound on any triangle inside the swept XY envelope.
     if(triangle.min.x>gearBox.max.x||triangle.max.x<gearBox.min.x||
      triangle.min.y>gearBox.max.y||triangle.max.y<gearBox.min.y)continue;
+    if(inline){
+     triangle.clampPoint(origin,point);
+     const nearest=Math.hypot(point.x-origin.x,point.y-origin.y);
+     for(const z of zones){
+      if(nearest>z.radius)continue;
+      const free=clippedGap(vertices,origin,z);
+      crownGap=Math.min(crownGap,1000*free);
+     }
+    }
     outside=Math.max(outside,(origin.z-triangle.min.z)*1000);
    }
   }
  },'posts');
- const gap=(origin.z-gearBox.max.z)*1000-outside;
- assert.ok(gap>0&&inner>0,JSON.stringify({id:p.id,setup:p.setup,gap,inner}));
+ const gap=inline?crownGap:(origin.z-gearBox.max.z)*1000-outside;
+ assert.ok(Number.isFinite(gap)&&gap>0&&inner>0,JSON.stringify({id:p.id,setup:p.setup,gap,inner}));
  car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
  return [gap,inner];
 }
 console.log('class,frame,module,angle,spur_teeth,hardware_mm,rim_mm');
-for(const id of ['es32','es24'])for(const [frame] of frameList(id)){
+for(const id of machined?['g7','f132']:['es32','es24'])for(const [frame] of frameList(id)){
  const base=tunedProfile(id,null,{frame}).setup;
- for(const module of choices(id,base).module[1]){
+ for(const module of choices(id,base).module?.[1]??[undefined]){
   const spec={...base,module};
   for(const cut of choices(id,spec).cut?.[1]??[0]){
    const opts=choices(id,{...spec,cut}),spurs=opts.spur[1];

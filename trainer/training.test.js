@@ -8578,3 +8578,103 @@ test('M639 stays concentric and 55 mm long across the six ES chassis and all 27 
   assert.equal(total,27);
  }finally{delete globalThis.document}
 });
+
+import {spindleDisplay} from './axle-view.js';
+
+test('MID520CF and both M697 shafts keep a working set screw, seated flanges and through bearings with all 24 rim fits',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ let count=0;
+ try{
+  for(const id of ['g7','f132'])for(const [frame] of frameList(id))for(const rim of rims[id]){
+   const p=tunedProfile(id,null,{frame,rim:rim.code});
+   const {spindle:s,solid,bushings,axle,edge}=p.wheels,wing=id==='g7';
+   assert.equal(p.setup.rim,rim.code);
+   assert.equal(s.name,wing?frame==='narrow'?'Koford M697N':'Koford M697F':'Mid America MID520CF');
+   assert.equal(s.length,wing?frame==='narrow'?49.825:53:57.15);
+   assert.equal(s.channel,wing?1.52:undefined);
+   assert.equal(axle,2.36);assert.equal(s.bearing.bore,axle);
+   assert.equal(s.bearing.shield,!wing);assert.equal(solid,!wing);assert.equal(bushings,false);
+   assert.ok(s.length/2>edge-rim.width&&s.length/2<edge);
+   const other=readCar({model:id,format:'club',limit:'any'},packCar(p,'mint')).profile;
+   assert.deepEqual(other.wheels.spindle,s);
+   const car=buildModel(id,'mint',true,null,false,p.setup);
+   car.showChassis(true);car.setWear({leftLoss:.21,rightLoss:.34});
+   const get=n=>car.getObjectByName(n),frame3=get('chassis'),shaft=get('rear-spindle');
+   const screw=get('set-screw'),rotor=get('rear-wheels'),cage=frame3.children.find(m=>m.userData.rearCages);
+   assert.equal(!!cage,wing);
+   assert.deepEqual(shaft.position.toArray(),get('rear-axle').position.toArray());
+   shaft.geometry.computeBoundingBox();
+   assert.ok(Math.abs(shaft.geometry.boundingBox.max.z*2-s.length)<1e-5);
+   for(const motion of [-.015,0,.031,1.6]){
+    car.setWheelTravel(motion);car.updateMatrixWorld(true);
+    assert.equal(shaft.rotation.z,rotor.rotation.z);
+    if(wing&&motion)assert.ok(Math.abs(cage.rotation.z)>0);
+    // The tip and screw axis are measured after gear reflection,
+    // wheel rotation and unequal wear, in the moving shaft frame.
+    // The screw's centre is translated into the geometry itself.
+    screw.geometry.computeBoundingBox();
+    const bottom=screw.geometry.boundingBox.getCenter(new Vector3());
+    bottom.y=screw.geometry.boundingBox.min.y;
+    const contact=shaft.worldToLocal(screw.localToWorld(bottom));
+    assert.ok(Math.abs(contact.x)<.00001&&Math.abs(contact.y-(axle/2-s.depth))<.00001);
+    assert.ok(s.flats.some(([at,width])=>Math.abs(contact.z-at)+.4<width/2));
+    const pos=shaft.geometry.attributes.position;
+    const [mid,w]=s.flats.find(([at,width])=>Math.abs(contact.z-at)<width/2);
+    let y=-Infinity;
+    for(let i=0;i<pos.count;i++)if(Math.abs(Math.abs(pos.getZ(i)-mid)-w/2)<1e-5)y=Math.max(y,pos.getY(i));
+    assert.ok(Math.abs(contact.y-y)<1e-5);
+   }
+   for(const focus of ['bridge','posts']){
+    withBareFrame(car,()=>{
+     car.updateMatrixWorld(true);
+     assert.equal(shaft.visible,focus==='bridge');
+     for(const side of [-1,1]){
+      const from=shaft.localToWorld(new Vector3(.23,.15,-side*40));
+      const to=shaft.localToWorld(new Vector3(.23,.15,side*40));
+      const ray=new Raycaster(from,to.sub(from).normalize(),0,.08);
+      const hits=ray.intersectObjects(frame3.children.filter(m=>m.visible));
+      assert.equal(hits.length>0,!wing&&focus==='bridge',id+' '+frame+' '+focus);
+     }
+    },focus);
+    assert.ok(shaft.visible);
+   }
+   car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});count++;
+  }
+  assert.equal(count,24);
+ }finally{delete globalThis.document}
+});
+
+test('The axle bench aligns zero with the end, keeps both Vs clear of the flats and releases the ruler',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['f132','g7','es24','es32','prod32','prod24','junior32']){
+   const kit=tunedProfile(id).wheels;
+   for(const end of [true,false]){
+    const display=spindleDisplay(kit,end),group=display.group;
+    const ruler=group.getObjectByName('scale'),shaft=group.getObjectByName('rear-spindle');
+    const {position,color}=shaft.geometry.attributes;
+    let inner=0;
+    for(let i=0;i<position.count;i++){
+     if(Math.hypot(position.getY(i),position.getZ(i))>kit.axle/2-.2)continue;
+     assert.equal(color.getX(i)<.3,!!kit.spindle.channel);
+     inner++;
+    }
+    assert.ok(inner>0);
+    const box=new Box3().setFromObject(shaft,true);
+    assert.ok(Math.abs(ruler.position.x-30-box.min.x)<1e-5);
+    assert.ok(Math.abs(box.max.x-box.min.x-kit.spindle.length)<1e-5);
+    assert.ok(Math.abs(display.detailX-(end?box.max.x-1.5:ruler.position.x))<1e-5);
+    for(const block of group.children.filter(o=>o.name==='vee')){
+     assert.ok((kit.spindle.flats??[]).every(([x,w])=>Math.abs(block.position.x-x)>w/2+1.1));
+    }
+    let count=0;
+    const resources=new Set([ruler.material.map,...group.children.flatMap(m=>[m.geometry,m.material])]);
+    for(const resource of resources)resource.addEventListener('dispose',()=>count++);
+    display.dispose();
+    assert.equal(count,resources.size);
+   }
+  }
+ }finally{delete globalThis.document}
+});

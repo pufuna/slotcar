@@ -21,10 +21,10 @@ export function wingChassis(key,{sheet,stamping,add,box,rod,metal,steel,brass,ti
   const lug=stamping(post.shape,[post.bore],post.gauge,.04).rotateX(-Math.PI/2);
   add(omo?steel:alu,lug,ax,0,z+post.gauge/2);
   if(!omo)box(alu,ax,top-.69,z,6,1.42,1.08);
-  for(const [a,b,w,mat] of [[3.09,2.55,2.23,steel],[2.54,1.64,2.13,ink],[1.63,1.19,2.39,steel]]){
-   const race=stamping(ring(0,0,a),[ring(0,0,b)],w,.012).rotateX(-Math.PI/2);
-   add(mat,race,ax,bearing,z+w/2);
-  }
+  // Annular carrier on the stock pillow block. Keep the plate and its
+  // mass calculation intact. The bearing itself is installed separately.
+  const sleeve=stamping(ring(0,0,3.075,48),[ring(0,0,2.435,48)],1.19,.022).rotateX(-Math.PI/2);
+  add(titanium,sleeve,ax,bearing,z+1.19/2);
   // Body pin sockets clipped to short outriggers, capillary solder
   // fillets on the tube, and the exposed retaining screw.
   for(const x of xs){

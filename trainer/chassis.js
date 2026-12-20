@@ -2,7 +2,7 @@ import {shaftAngle,pinionDirection} from './reaction.js';
 import {hawkClass,canDriveClass} from './frame-family.js';
 import {laminate,group16} from './fr4.js';
 import {axialKit} from './axial.js';
-import {fitEuroBearings} from './euro-bearing.js';
+import {fitRearBearings} from './euro-bearing.js';
 import {rearSpindle} from './axle-view.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
@@ -183,7 +183,7 @@ function assembly(car,id,setup){
  buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
  const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const spec=rearSet.spindle?.bearing;
- const cages=spec&&fitEuroBearings({frame,car,rear,spec,add,steel,titanium,metal});
+ const cages=spec&&fitRearBearings({id,frame,car,rear,spec,add,steel,titanium,metal});
  // Frame-only inspection uses the first range of each existing material
  // batch. There is no second mesh or additional race-time draw call.
  const ranges=new Map();
@@ -196,7 +196,11 @@ function assembly(car,id,setup){
  const axleEnd=rearSet.edge-rearSet.rim.width*(rearSet.rim.offset?.48:.28);
  const axle=rearSet.spindle?rearSpindle(rearSet).scale(.001/car.scale.x,.001/car.scale.y,.001/car.scale.z):
   rod(axleRadius,2*axleEnd/(1000*car.scale.z)).scale(car.scale.y/car.scale.x,1,1);
- add(steel,axle,rear.x,rear.y,0);
+ // The two machined shafts have visible flats that turn with the
+ // gear and its set screw. Plain cylindrical axles share a static batch.
+ const machined=rearSet.spindle?.flats&&part(frame,'rear-spindle',axle,steel);
+ if(machined)machined.position.copy(rear);
+ else add(steel,axle,rear.x,rear.y,0);
  // Driven gear, with face teeth for the inline Formula transmission.
  const {pinion:count,spur}=setup??drives[id],ratio=spur/count;
  if(setup?.ballast)frame.add(leadPair(ballastPlan(id,setup),metal));
@@ -228,13 +232,10 @@ function assembly(car,id,setup){
  // On Production the grub screw faces the wheel, clear of the bearing flange.
  part(gear,'collar',sleeve(2.54,axleRadius+.016,prod?2.96:3.3,.12).translate(0,0,prod?.37:0),steel);
  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,prod?1.06:-1.02),ink);
- if(!prod&&!spec)for(const side of [-1,1]){
-  const z=side*(f?13:15);
-  for(const radius of [1.73,2.65])add(steel,new T.TorusGeometry(radius,.16,8,28),rear.x,rear.y,z+side*2);
-  // Solder fillet, formed axle bracket and two removable spacers.
-  // Each G-7 plate carries its own posts and motor-box brace.
-  if(!g7)box(titanium,rear.x-2,3,z,3.4,2.4,2.1);
-  add(brass,rod(1.71,1.4),rear.x,rear.y,side*(f?16:12));
+ if(machined){
+  const face=axleRadius-rearSet.spindle.depth;
+  part(gear,'set-screw',new T.CylinderGeometry(.44,.4,2.13-face,16)
+   .translate(0,(2.13+face)/2,-1.02),titanium);
  }
  // Folded can around an exposed armature. The angular mount is positioned
  // from the gear mesh so the pinion sits on the shaft even on shorter cars.
@@ -604,7 +605,7 @@ function assembly(car,id,setup){
   mesh.userData.frameCount=ranges.get(material)??0;
   // On Production and ES the spindle immediately follows the frame in the steel
   // batch. Include it only when the bench is showing the assembled bridge.
-  if(material===steel&&rearSet.spindle)mesh.userData.spindleCount=axle.index.count;
+  if(material===steel&&rearSet.spindle&&!machined)mesh.userData.spindleCount=axle.index.count;
  }
  // Separate soft contact patches follow the exposed metalwork.
  for(const s of [-1,1]){
@@ -629,6 +630,7 @@ function assembly(car,id,setup){
  car.setWheelTravel=(distance,roll)=>{
   move(distance,roll);
   gear.rotation.z=rotor.rotation.z;
+  if(machined)machined.rotation.z=rotor.rotation.z;
   if(cages)cages.rotation.z=-(distance/rotor.userData.radius*cages.userData.orbit)%tau;
   const rotation=distance/rotor.userData.radius*ratio*pinionDirection(id);
   armature.rotation.z=pinion.rotation.z=rotation%tau;

@@ -137,7 +137,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('barBench').hidden=!showBars;
   if(showBars){
    if(partView==='bearingParts'&&!profile.wheels.spindle?.bearing)partView='ride';
-   const bridge=profile.wheels.spindle&&['bridge','posts','bushes','bearingParts'].includes(partView);
+   const bridge=profile.wheels.spindle&&['bridge','posts','spindle','spindleEnd','bushes','bearingParts'].includes(partView);
    $('bridgePanel').hidden=!bridge;
    for(const b of $('barAngles').children){
     const part=b.dataset.part;
@@ -149,16 +149,24 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     const {spindle,axle,edge,rim}=profile.wheels;
     const {name,bush,bearing,length}=spindle,loose=partView==='bushes'||partView==='bearingParts';
     const support=bearing??bush;
-    const spec=(key,label,n)=>{
+    const spec=(key,label,n,estimate=false)=>{
      const value=document.createElement('b');
-     value.textContent=fmt(n,2)+' мм';
+     value.textContent=(estimate?'≈ ':'')+fmt(Math.round((n+1e-9)*100)/100,2)+' мм';
      $(key).replaceChildren(label,value);
     };
     $('fitName').textContent=loose?support.name:kit.frame+' · '+name;
+    if(partView==='spindle'||partView==='spindleEnd'){
+     $('fitName').textContent=name;
+     $('fitLabel').textContent=(partView==='spindle'?'Задняя ось':'Торец оси')+'   /   '+profile.name;
+    }
     if(loose&&bearing)$('fitLabel').textContent=(partView==='bearingParts'?'Разборка':'Подшипники')+'   /   '+profile.name;
     $('spindleOD').textContent=fmt(axle,2)+' мм';
-    spec('bridgeLength',loose?'Посадка':'Длина оси',loose?support.od:length);
-    spec('bridgeDepth',loose?(bearing?'Ширина':'Длина буксы'):'В ступице',loose?support.length:length/2-(edge-rim.width));
+    spec('bridgeLength',loose?'Посадка':'Длина оси',loose?support.od:length,loose?bearing?.estimated&&!bearing.shield:!!spindle.channel);
+    spec('bridgeDepth',loose?(bearing?'Ширина':'Длина буксы'):'В ступице',loose?support.length:length/2-(edge-rim.width),loose?bearing?.estimated:!!spindle.channel);
+    if(partView==='spindle'||partView==='spindleEnd'){
+     if(spindle.channel)spec('bridgeDepth','Канал',spindle.channel);
+     else if(spindle.flats)spec('bridgeDepth','Ширина лыски',spindle.flats[0][1],true);
+    }
     for(const b of $('bridgeViews').children){
      if(b.dataset.view==='bushes')b.textContent=bearing?'Подшипники':'Буксы';
      if(b.dataset.view==='bearingParts')b.hidden=!bearing;
@@ -390,16 +398,22 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'На весах показана статическая нагрузка. В движении она меняется при разгоне и торможении.';
   }
   if(active===1&&profile.wheels.spindle){
-   const {bearing}=profile.wheels.spindle;
+   const {bearing,channel,flats}=profile.wheels.spindle;
    const desc=$('kitDescription');
-   if(partView==='bridge')desc.textContent=(bearing?'Сплошная ось на двух '+bearing.name+'. ':'Сплошная ось проходит через обе буксы. ')+
+   if(partView==='spindle'||partView==='spindleEnd')desc.textContent=channel?
+    'Полая ось с лысками под винты. У M697N длина меньше на 3,175 мм. Длина заготовки M697F и форма лысок оценочные.':
+    flats?'Сплошная ось. Широкая лыска в центре служит для крепления коронки. Размеры лыски оценочные.':
+    'Сплошная ось на двух призмах. Одно деление линейки равно 1 мм. При смене дисков длина оси сохраняется.';
+   if(partView==='bridge')desc.textContent=(bearing?(channel?'Полая':'Сплошная')+' ось на двух '+bearing.name+'. ':'Сплошная ось проходит через обе буксы. ')+
     'Глубина посадки в каждой ступице указана для дисков '+profile.wheels.rim.name+'.';
    if(partView==='posts')desc.textContent='Ось снята. Поверните раму и посмотрите через '+(bearing?'внутренние кольца. Фланцы':'обе буксы. Буртики')+' обращены к колёсам.';
    if(partView==='bushes')desc.textContent=bearing?
     (bearing.shield?'Закрытые подшипники. Шарики и сепаратор скрыты под стальными шайбами.':'Открытые подшипники. Видны шарики, сепаратор и оба кольца.')+' Слева фланец снизу, справа сверху.':
     'Бронзовые буксы показаны с двух сторон. Наружная канавка служит для регулировки положения оси. Буксы требуют смазки.';
    if(partView==='bearingParts')desc.textContent='Наружное кольцо с фланцем, сепаратор с шариками и внутреннее кольцо.'+
-    (bearing.shield?' По краям лежат две защитные шайбы.':' Для открытого варианта число шариков оценочное.');
+    (bearing.shield?' По краям лежат две защитные шайбы.':'')+
+    (bearing.estimated||!bearing.shield?' Число шариков оценочное.':'');
+   if(partView==='bushes'&&bearing?.estimated)desc.textContent+=bearing.shield?' Ширина оценочная.':' Ширина и посадочный диаметр оценочные.';
   }
   if(active===1&&partView==='brace')$('kitDescription').textContent='Проволока за осью связывает стойки при ударе сзади. Влияет на массу и развесовку. Степень защиты расчётная.';
   if(active===BENCH)compare(saved??defaults,profile,game.course,warm,!!saved,trial);

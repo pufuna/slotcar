@@ -3,28 +3,33 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Local dimensions in mm. The seating face is z = 0, +Z towards the
 // wheel. Raceways, cage pitch, flange and edge radii are visual estimates.
-// The product cards give the bore, OD and width. Seven balls are listed
-// for the shielded version and assumed for the open version.
-const pitch=1.75,ball=.43;
+// GRW gives full envelope dimensions. For Koford the widths, flange,
+// M235 OD and ball count are visual estimates. Scale the section by the
+// radial space between ID and OD, never stretch a ball into an ellipsoid.
+function section({od,bore}){
+ const k=(od-bore)/3,pitch=(od+bore)/4;
+ return {k,pitch,ball:.43*k,at:r=>pitch+k*(r-1.75)};
+}
 const turn=(points,n)=>new T.LatheGeometry(points.concat([points[0]]).map(([r,z])=>new T.Vector2(r,z)),n).rotateX(Math.PI/2);
 export function bearingParts(spec,detail=false){
  const {length:w,lip,od,bore,balls,shield}=spec;
+ const {k,pitch,ball,at}=section(spec);
  const n=detail?96:32,r=od/2,b=bore/2+.012,h=w/2,t=lip-h;
  const pieces=[];
  const add=(name,g,finish,z=0)=>pieces.push({name,g,finish,z:z+t});
  const race=side=>Array.from({length:13},(_,i)=>{
   const a=side*(i-6)*.115;
-  return [pitch+side*(ball+.018)*Math.cos(a),(ball+.018)*Math.sin(a)];
+  return [pitch+side*(ball+.018*k)*Math.cos(a),(ball+.018*k)*Math.sin(a)];
  });
- add('outer',turn([[r-.05,-h],[r,-h+.06],[r,h-lip],[r+.38,h-lip],[r+.44,h-lip+.05],
-  [r+.44,h-.06],[r+.37,h],[2.19,h],[2.13,h-.04],[2.13,h-.125],[2.07,h-.16],
-  ...race(1).reverse(),[2.07,-h+.16],[2.13,-h+.125],[2.13,-h+.04],[2.19,-h]],n),'steel');
- add('inner',turn([[1.31,-h],[1.37,-h+.07],[1.37,-h+.2],...race(-1).reverse(),
-  [1.37,h-.2],[1.37,h-.07],[1.31,h],[b+.065,h],[b,h-.065],[b,-h+.065],[b+.065,-h]],n),'steel');
+ add('outer',turn([[r-.05,-h],[r,-h+.06],[r,h-lip],[r+.38*k,h-lip],[r+.44*k,h-lip+.05],
+  [r+.44*k,h-.06],[r+.37*k,h],[at(2.19),h],[at(2.13),h-.04],[at(2.13),h-.125],[at(2.07),h-.16],
+  ...race(1).reverse(),[at(2.07),-h+.16],[at(2.13),-h+.125],[at(2.13),-h+.04],[at(2.19),-h]],n),'steel');
+ add('inner',turn([[at(1.31),-h],[at(1.37),-h+.07],[at(1.37),-h+.2],...race(-1).reverse(),
+  [at(1.37),h-.2],[at(1.37),h-.07],[at(1.31),h],[b+.065,h],[b,h-.065],[b,-h+.065],[b+.065,-h]],n),'steel');
  if(shield){
   for(const s of [-1,1]){
-   const plate=turn([[1.415,-.025],[1.49,-.025],[1.52,.012],[1.99,.012],
-    [2.02,-.015],[2.105,-.015],[2.105,.065],[1.415,.065]],n);
+   const plate=turn([[at(1.415),-.025],[at(1.49),-.025],[at(1.52),.012],[at(1.99),.012],
+    [at(2.02),-.015],[at(2.105),-.015],[at(2.105),.065],[at(1.415),.065]],n);
    if(s<0)plate.rotateX(Math.PI);
    add(s>0?'front-shield':'rear-shield',plate,'cover',s*(h-.135));
   }
@@ -37,11 +42,11 @@ export function bearingParts(spec,detail=false){
     .translate(pitch,0,0).rotateZ(a));
    // Keep both sides of the retainer between the inner and outer
    // race shoulders. The tabs only span the space between pockets.
-   web.push(new T.BoxGeometry(.18,.51,.76).translate(pitch,0,0).rotateZ(a+Math.PI/balls));
+   web.push(new T.BoxGeometry(.18*k,.51*k,.76*k).translate(pitch,0,0).rotateZ(a+Math.PI/balls));
    for(const s of [-1,1]){
-    const pocket=new T.TorusGeometry(.278,.029,detail?8:5,detail?32:12);
-    const arc=new T.TorusGeometry(pitch,.032,detail?8:5,detail?12:5,2*Math.PI/balls-.332);
-    web.push(pocket.translate(pitch,0,s*.37).rotateZ(a),arc.translate(0,0,s*.37).rotateZ(a+.166));
+    const pocket=new T.TorusGeometry(.278*k,.029*k,detail?8:5,detail?32:12);
+    const arc=new T.TorusGeometry(pitch,.032*k,detail?8:5,detail?12:5,2*Math.PI/balls-2*.166*k*1.75/pitch);
+    web.push(pocket.translate(pitch,0,s*.37*k).rotateZ(a),arc.translate(0,0,s*.37*k).rotateZ(a+.166*k*1.75/pitch));
    }
   }
   add('balls',mergeGeometries(spheres),'chrome');
@@ -52,10 +57,11 @@ export function bearingParts(spec,detail=false){
 
 // Fit into both cheeks of the chassis without inheriting the non-uniform
 // scale of the 1/32 shell. Keep fixed rings in the normal hardware batches.
-export function fitEuroBearings({frame,car,rear,spec,add,steel,titanium,metal}){
+export function fitRearBearings({frame,car,rear,spec,add,steel,titanium,metal,id}){
  const scale=car.scale.clone().multiplyScalar(1000);
- const centres=14.7*scale.z;
- const seat=centres+.42;
+ const {pitch,ball}=section(spec);
+ // Centre of the post plus half its stock and the outer bevel.
+ const seat=id==='f132'?14.12+.44+.045:id==='g7'?14+1.19/2+.022:14.7*scale.z+.42;
  const rotors=[];
  for(const s of [-1,1]){
   for(const {name,g,z,finish} of bearingParts(spec)){
@@ -94,6 +100,7 @@ export function bearingDisplay(spec,apart){
  }
  const layout=spec.shield?{'rear-shield':-10.7,outer:-5.2,balls:.65,cage:.65,inner:5.1,'front-shield':9.25}:
   {outer:-5.25,balls:1,cage:1,inner:5.9};
+ const {k,at}=section(spec);
  const parts=bearingParts(spec,true);
  const base={};
  for(const {name,g} of parts){
@@ -110,8 +117,9 @@ export function bearingDisplay(spec,apart){
    m.rotation.x=-side*Math.PI/2;
    m.position.set(x,apart?base[x]:spec.length/2+side*(z-spec.lip+spec.length/2),0);
    group.add(m);
-   const radius=apart?({outer:2.94,inner:1.37,balls:2.2,cage:2.2}[name]??2.1):2.94;
-   const hole=apart?({outer:2.07,cage:1.28,balls:1.28,inner:1}[name]??1.415):1;
+   const outer=spec.od/2+.44*k;
+   const radius=apart?({outer,inner:at(1.37),balls:at(2.2),cage:at(2.2)}[name]??at(2.1)):outer;
+   const hole=apart?at({outer:2.07,cage:1.28,balls:1.28,inner:1}[name]??1.415):spec.bore/2;
    shadows.set(x,{radius,hole});
   }
  }

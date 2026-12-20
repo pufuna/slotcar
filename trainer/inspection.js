@@ -62,6 +62,7 @@ export function withBareFrame(car,draw,focus='frame'){
    continue;
   }
   if(focus==='ballast'&&o.name==='ballast')continue;
+  if(focus==='bridge'&&o.name==='rear-spindle')continue;
   if(!o.userData.frameCount){hide(o);continue}
   const g=o.geometry;
   ranges.push([g,g.drawRange.start,g.drawRange.count]);

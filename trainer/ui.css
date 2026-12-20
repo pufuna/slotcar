@@ -1237,6 +1237,9 @@ body:not(.driving) #lapDelta{display:none}
 #balance.alert i{background:var(--red)}
 #balance small{display:block;letter-spacing:0;text-transform:none;font:600 12px/1.5 Manrope;color:var(--muted)}
 #contactTabs,#brushViews,#axialViews,#bridgeViews,#bellTabs,#bellViews{margin:12px 0}
+#bridgeViews{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+#bridgeViews button{grid-column:span 2}
+#bridgeViews button:nth-child(n+4):has(~ [hidden]){grid-column:span 3}
 #brushStats,#axialStats,#bridgeStats,#armStats,#bellStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-block:var(--line);padding:11px 0}
 #brushStats span,#axialStats span,#bridgeStats span,#armStats span,#bellStats span{font-size:12px;color:var(--muted)}
 #brushStats b,#axialStats b,#bridgeStats b,#armStats b,#bellStats b{display:block;color:var(--primary);font-size:17px;margin-top:3px}

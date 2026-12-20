@@ -93,13 +93,29 @@ const grw=shield=>Object.freeze({name:shield?'GRW SSF682-ZZ':'GRW SSF682',
 const euro=shield=>Object.freeze({name:'Koford M639',length:55,bearing:grw(shield)});
 const es32=euro(false),es24=euro(true);
 export const euroAxle=id=>id==='es32'?es32:id==='es24'?es24:null;
+// 3/32-inch builds. Nominal metric sizes from the Russian catalogue.
+// The two 0.060" ID Koford blanks differ by 1/8". Overall F length,
+// ball count, widths, M235 OD, cuts and flange dimensions are estimates.
+const support=(name,shield)=>Object.freeze({name:'Koford '+name,bore:2.36,od:4.76,
+ length:shield?1.98:1.55,lip:.30,balls:8,shield,estimated:true});
+const mid=Object.freeze({name:'Mid America MID520CF',length:57.15,
+ bearing:support('M633',true),flats:[[0,8.4]],depth:.19});
+const open=support('M235',false);
+const wingShaft=(code,length)=>Object.freeze({name:'Koford '+code,length,channel:1.52,
+ bearing:open,flats:[[-22.6,2.8],[16.93,2.05],[22.6,2.8]],depth:.13});
+const long=wingShaft('M697F',53),short=wingShaft('M697N',53-25.4/8);
+function raceAxle(id,frame){
+ if(id==='f132')return mid;
+ if(id==='g7')return frame==='narrow'?short:long;
+ return null;
+}
 export function wheelKit(id,setup){
  const family=rims[id],rim=family.find(r=>r.code===setup?.rim)??family[0];
  const R=outerRadius(id,setup?.clearance),ref=factoryRadius(id);
  const stock=pair(family[0],ref),fresh=pair(rim,R);
  const wall=R-rim.diameter/2,compression=wall/(ref-family[0].diameter/2)-1;
- const spindle=productionAxle(id)??euroAxle(id);
- return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:spindle?{solid:true,bushings:!!spindle.bush,spindle}:{}),
+ const spindle=productionAxle(id)??euroAxle(id)??raceAxle(id,setup?.frame);
+ return {rim,wall,radius:R,...(id==='junior24'?{solid:true,bushings:false}:spindle?{solid:!spindle.channel,bushings:!!spindle.bush,spindle}:{}),
   axle:id.startsWith('es')?2:2.36,
   edge:inner[id]+rim.width,offset:inner[id]+rim.width/2,
   grams:fresh.mass-stock.mass,inertia:fresh.equivalent-stock.equivalent,
