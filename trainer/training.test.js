@@ -1956,7 +1956,7 @@ test('Interpolated timing gate, deslot, recovery and finish never change the rac
  assert.equal(playback(s,0),s);
 });
 
-import {guideArm} from './drive.js';
+import {guideArm,sideGear} from './drive.js';
 import {slotWidth,slotDepth,groovedDeck} from './groove.js';
 import {Contacts} from './collisions.js';
 import {HeatQueue,BotHeat,driver as autoDriver} from './racing.js';
@@ -3177,7 +3177,7 @@ test('Production front ears use folded tabs with through holes and the C26 has o
    car.updateMatrixWorld(true);
    const chassis=car.getObjectByName('chassis'),metal=chassis.children.filter(c=>c.name==='hardware');
    for(const s of [-1,1]){
-    const [x,y,z]=frame==='parma'?[41.5,4.24,35.6]:frame==='c25'||id==='prod32'?[42,6.7,35.6]:[43,3.01,15];
+    const [x,y,z]=frame==='flexi2'?[50.6,6.35,21.9]:frame==='parma'?[41.5,4.24,35.6]:frame==='c25'||id==='prod32'?[42,6.7,35.6]:[43,3.01,15];
     const hits=h=>new Raycaster(chassis.localToWorld(new Vector3(x,h,s*(z+1))),
      new Vector3(0,0,s),0,1.7*car.scale.z).intersectObjects(metal);
     assert.ok(hits(y+1.6).length,frame+' metal over bore');
@@ -3742,7 +3742,7 @@ test('The guide cannot clear a blocked slot at a tight apex just because the imp
 
 test('SC54 keeps each Production motor and removes incompatible parts on a SpeedFX',()=>{
  const opts={model:'prod24',format:'ru',limit:'dc'},keys=new Set();
- for(const frame of ['c26','c26t','c25','champion'])for(const can of ['o','u','ul','ps16']){
+ for(const frame of ['c26','c26t','c25','champion','flexi2'])for(const can of ['o','u','ul','ps16']){
   for(const timing of [38,40,42,44,45,46,47,48]){
    const p=tunedProfile('prod24',null,{frame,can,timing,motor:'torque'});
    assert.equal(p.setup.can,can);
@@ -3758,7 +3758,7 @@ test('SC54 keeps each Production motor and removes incompatible parts on a Speed
    assert.equal(opponent(p,1,'motor',true).setup.can,can);
   }
  }
- assert.equal(keys.size,100);
+ assert.equal(keys.size,125);
  const build=can=>tunedProfile('prod24',null,{can});
  const x=build('o'),light=build('ul'),d=build('ps16');
  assert.ok(light.weight<x.weight&&x.weight<d.weight);
@@ -4587,6 +4587,37 @@ test('Only a pile-up stops an otherwise open bend, with identical consequences i
 import {productionCuts,productionMounts} from './production.js';
 import {withBareFrame} from './inspection.js';
 
+test('Production-24 Parma 595 adds a sixth frame and the mass and moments of the two flat steel blanks',()=>{
+ function blank(frame){
+  const out={grams:0,moment:0,vertical:0};
+  for(const {outline,holes,depth,y} of productionCuts('prod24',frame)){
+   for(const path of [outline,...holes]){
+    let area=0,moment=0;
+    for(const [i,[x,z]] of path.entries()){
+     const [u,v]=path[(i+1)%path.length],q=(x*v-z*u)/2;
+     area+=q;moment+=q*(x+u)/3;
+    }
+    const g=(path===outline?1:-1)*Math.abs(area)*(depth+.15)*.00785;
+    out.grams+=g;out.moment+=g*moment/area;out.vertical+=g*(y+depth/2);
+   }
+  }
+  return out;
+ }
+ const id='prod24',frame='flexi2';
+ assert.deepEqual(frameList(id).map(f=>f[0]),['c26','c95','c25','champion','c26t',frame]);
+ const a=blank(frame),b=blank('champion');
+ for(const k of Object.keys(a))assert.ok(Math.abs(a[k]-b[k]-flexiDelta[k])<.000001,k);
+ const first=tunedProfile(id),p=tunedProfile(id,null,{frame}),ref=tunedProfile(id,null,{frame:'champion'});
+ assert.equal(first.setup.frame,'c26');
+ assert.ok(!p.kit.jBars&&!p.kit.bar&&!p.kit.brushless&&p.kit.issues.length===0);
+ assert.ok(p.power<ref.power&&p.pitchHeight<ref.pitchHeight);
+ assert.deepEqual(tunedProfile(id,null,{frame,frontBar:.8,rearBar:1.3,torsion:1.4}),p);
+ const near=(x,y)=>assert.ok(Math.abs(x-y)<.00001);
+ near(p.weight-ref.weight,a.grams-b.grams);
+ near((p.balance.guide-ref.balance.guide)*115,(a.grams-b.grams)*51+a.moment-b.moment);
+ near(p.pitchHeight*p.weight-ref.pitchHeight*ref.weight,a.vertical-b.vertical);
+});
+
 test('Production stampings leave each catalogue window open after triangulation',()=>{
  const area=path=>Math.abs(path.reduce((sum,[x,z],i)=>{
   const [a,b]=path[(i+1)%path.length];
@@ -4609,7 +4640,7 @@ test('Production stampings leave each catalogue window open after triangulation'
  }
 });
 
-test('All 17 stripped frames are visible on the mat and restore the entire worn assembly after rendering',()=>{
+test('All stripped frames are visible on the mat and restore the entire worn assembly after rendering',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  try{
@@ -4675,6 +4706,41 @@ test('Production frame-only view exposes the guide and axle bores, plate opening
      assert.ok(!above(-39,10)&&!above(31,27));
     }
     if(frame==='c1'||frame==='c5')assert.equal(above(40,0),frame==='c5',frame+' front link');
+    if(frame==='flexi2'){
+     assert.ok(!above(39,0)&&!above(19,0)&&above(32,0)&&!above(-5,0));
+     const axle=get('rear-axle').position;
+     const through=(x,y,z,s=1)=>!ray(x,y,z,0,0,s,2.1).intersectObjects(metal).length;
+     for(const s of [-1,1]){
+      assert.ok(!above(-52.9,4*s)&&above(-52.9,0));
+      for(const x of [50.6,47.42,44.24])assert.ok(through(x,6.35,20.8*s,s)&&!through(x,7.99,20.8*s,s));
+     }
+     let pairs=0;
+     for(const module of gearChoices(id,{frame}).module[1]){
+      for(const cut of gearChoices(id,{frame,module}).cut?.[1]??[0]){
+       const opts=gearChoices(id,{frame,module,cut});
+       for(const pinion of opts.pinion[1])for(const spur of opts.spur[1]){
+        const s={frame,module,cut,pinion,spur,drive:'dc'},pair=gearDimensions(id,s);
+        const angle=shaftAngle(id,s,pair);
+        // Trace the true inclined motor shaft through the drive-side upright.
+        const x=axle.x+pair.center+(sideGear.plane-14)*Math.tan(angle);
+        const point=group.localToWorld(new Vector3(x,axle.y,14));
+        const hits=new Raycaster(point,new Vector3(-Math.sin(angle),0,-Math.cos(angle)),0,2.5*car.scale.z);
+        assert.equal(hits.intersectObjects(metal).length,0,[module,cut,pinion,spur].join(' '));
+        pairs++;
+       }
+      }
+     }
+     assert.ok(pairs>=99);
+     assert.ok(!through(axle.x+10,axle.y+3.46,14));
+     for(const s of [-1,1]){
+      assert.ok(!above(-20,31*s)&&above(-20,25*s));
+      assert.ok(!above(19,6.45*s)&&above(19,9.4*s)&&!above(19,12.35*s));
+      assert.ok(!above(15,24*s)&&above(15,33*s));
+      const layers=ray(.5,10,9.4*s,0,-1,0).intersectObjects(metal);
+      const heights=layers.map(h=>group.worldToLocal(h.point.clone()).y);
+      assert.ok(heights.some(y=>y>4.1)&&heights.some(y=>y>3&&y<3.2),'separate tine and strap');
+     }
+    }
     if(frame==='champion')assert.ok(!above(-30.3,30.4)&&!above(-19.8,30.4));
     for(const s of [-1,1]){
      const axle=get('rear-axle').position;
@@ -4941,7 +5007,7 @@ test('Drawer previews preserve each compatible setup without touching the model 
  }
  assert.deepEqual(frameList('junior24').map(f=>f[0]),['one','split','kolhoza']);
  assert.deepEqual(frameList('g7').map(f=>f[0]),['wide','narrow','m531r']);
- assert.equal(total,26);
+ assert.equal(total,27);
 });
 test('Opening bench drawers preserves pointer bounds and moving individual parts resets cleanly',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -4966,6 +5032,7 @@ test('Opening bench drawers preserves pointer bounds and moving individual parts
   }
   const opts=frameOptions(tunedProfile('prod24'));
   const box=tray(opts,'frame-c26',()=>Object.assign(new Group(),{showChassis(){}}),true);
+  assert.ok(new Box3().setFromObject(box).getSize(new Vector3()).x>=opts.length*88+12);
   const actions=benchTargets(null,box,null);
   for(const [i,p] of opts.entries()){
    const ray=new Ray(new Vector3((i-(opts.length-1)/2)*88,500,40),new Vector3(0,-1,0));
@@ -5335,7 +5402,7 @@ test('Production-24 inspection measures both steel wires, the uncut centre secti
  }finally{delete globalThis.document}
 });
 
-import {braceSizes,nineGauges,nineKv} from './production-kit.js';
+import {flexiDelta,braceSizes,nineGauges,nineKv} from './production-kit.js';
 test('SC54 transfers Production rear braces, changes static loading and protects only the rear during an impact',()=>{
  for(const id of ['prod24','prod32'])for(const [frame] of frameList(id)){
   const make=brace=>tunedProfile(id,null,{frame,brace});
@@ -7109,7 +7176,7 @@ test('ES-24 keyboard travel softens the initial guide lift on opposite SYuT turn
 });
 
 import {loadBench} from './bench.js';
-import {driveMoments,supportReaction} from './reaction.js';
+import {driveMoments,supportReaction,shaftAngle} from './reaction.js';
 import {pairInertia} from './wheel-kit.js';
 
 test('3D contact on the driven gear and pinion moves in the same direction on every frame, including the F1 crown',()=>{
@@ -7656,7 +7723,7 @@ test('Technical control preserves both marks in the Russian cup through all rota
  assert.equal(win.lane,series.pilots[0].history.at(-1).lane);
 });
 
-test('Technical control on all 26 chassis coexists with changing lane ink and releases its two maps',()=>{
+test('Technical control on all 27 chassis coexists with changing lane ink and releases its two maps',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
  let total=0;
@@ -7688,7 +7755,7 @@ test('Technical control on all 26 chassis coexists with changing lane ink and re
    assert.equal(disposed,2);
    total++;
   }
-  assert.equal(total,26);
+  assert.equal(total,27);
  }finally{delete globalThis.document}
 });
 

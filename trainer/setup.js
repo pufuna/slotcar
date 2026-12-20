@@ -1,6 +1,7 @@
 import {mass,reflected} from './reaction.js';
 import {omoDelta} from './wing-plate.js';
 import {lips,wingFrame} from './wing-spec.js';
+import {flexiDelta} from './production-kit.js';
 import {plateDelta,plateMoment} from './fr4.js';
 import {productionFrameClass} from './frame-family.js';
 import {airflow,wingChoice,resolveShell} from './aero.js';
@@ -66,12 +67,15 @@ export function tunedProfile(id,tyres,values={},shape=0){
  // On M531R the guide moves back on the blank while the fixed masses
  // stay at their axle stations. Account for the new support span first.
  const omo=id==='g7'&&frame==='m531r';
+ const flexi=id==='prod24'&&frame==='flexi2';
  const plateLoad=omo?
   (.43*mass.g7*(wingFrame('wide').lead-wingFrame(frame).lead)+omoDelta.moment)/wingFrame(frame).lead-.43*omoDelta.grams:
+  flexi?(flexiDelta.moment*.001+setback[id]*flexiDelta.grams)/(setback[id]+guideArm(id,frame))-.43*flexiDelta.grams:
   id==='junior24'&&frame==='kolhoza'?
   (plateMoment*.001+setback[id]*plateDelta)/(setback[id]+guideArm(id,frame))-.43*plateDelta:0;
  const height=4*base.scale;
- const frameHeight=omo?omoDelta.vertical-height*omoDelta.grams:0;
+ const frameHeight=omo?omoDelta.vertical-height*omoDelta.grams:
+  flexi?flexiDelta.vertical-height*flexiDelta.grams:0;
  const pitchHeight=height+(((kit.lead?.height??height)-height)*ballast+frameHeight)/weight;
  // The reference acceleration already includes the stock armature.
  // Reflect the change in rotary inertia through the square of the gearing.

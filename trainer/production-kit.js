@@ -2,6 +2,11 @@ import {hawkClass,productionFrameClass} from './frame-family.js';
 import {drives,guideArm} from './drive.js';
 import {setback} from './rubber.js';
 
+// Flat steel blanks, Parma 595 minus Champion 420. The Production test
+// integrates productionCuts at 7.85 mg/mm³, subtracting through holes.
+// g and g·mm, relative to the frame origin, before forming the bends.
+export const flexiDelta={grams:7.84386257,moment:10.53015256,vertical:9.47570702};
+
 // Russian rules §§4.3.5 / 4.4.5, fig. 2. A single U behind the axle,
 // soldered to the inner faces. Dimensions here are real mm (even on P32).
 export const braceSizes=[0,1,1.2,1.4,1.6];

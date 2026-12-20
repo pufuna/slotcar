@@ -447,6 +447,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    'Стеклотекстолит '+fmt(kit.laminate.gauge,1)+' мм · '+(kit.laminate.foil?'фольга, цельные боковины с передней перемычкой':'раздельные боковины с двумя накладными перемычками')+'. Грузы на ленте сверху.':
    id==='g7'?'Алюминий '+fmt(wingFrame(s.frame).thickness,2)+' мм. От оси до флага '+fmt(wingFrame(s.frame).lead,2)+' мм. '+
     (s.frame==='m531r'?'M531R · Стальные стойки и ступенчатая распорка. Масса и развесовка расчётные.':'Грузы на боковых лонжеронах.'):
+   s.frame==='flexi2'?'Parma № 595 · Две продольные лапки удерживают поперечную перемычку. Размеры по фото, масса расчётная.':
    pairBars?
    'C26J · Относительная жёсткость спереди '+fmt(pairBars.front.stiffness,2)+'×, сзади '+fmt(pairBars.rear.stiffness,2)+'×. '+
    (s.frame==='c26t'?'Реконструкция C26T по боковинам C26PT толщиной 1,016 мм. Масса расчётная.':

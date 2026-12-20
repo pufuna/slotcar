@@ -91,6 +91,8 @@
 
 ## Production-24
 
+В [ящике с шестью рамами](../docs/parma-0820/tray.jpg) выберите **Parma Flexi‑2 · 595**. В режиме **Рама** видны перемычка под двумя лапками и три отверстия в каждой передней стойке. В режиме **Снизу** видны два окна у задней оси и косая прорезь под мотором. [Фото деталей, метод оценки массы и заезды](../docs/parma-0820/).
+
 В ящике выберите [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4). Поднимите кузов кнопкой «Шасси». У этой рамы длинное окно с одним скруглённым концом, две боковины с круглыми вырезами, отогнутые опоры и три отверстия перед мотором. Общий вид, окна и крепления восстановлены по фото. Размеры штамповки и влияние гибкости оценочные.
 
 [Champion в игре](../docs/champion-0180.jpg) · [X-12 крупно](../docs/cahoza-0180.jpg) · [S16D крупно](../docs/s16d-0180.jpg)
@@ -300,12 +302,12 @@
 
 ## Шасси
 
-Ссылки на названия ведут в каталог Slot Racing Shop, ссылки справа открывают кадры игры. Рамы построены по доступным видам сверху. Вырезы, поперечины, шарниры, кронштейны и место под регулятор меняются вместе с рамой. Пропорции по фотографиям приблизительные. Заводских чертежей и замеров жёсткости этих экземпляров у нас нет.
+Ссылки на названия ведут к фотографиям деталей, ссылки справа открывают кадры игры. Рамы построены по доступным видам сверху. Вырезы, поперечины, шарниры, кронштейны и место под регулятор меняются вместе с рамой. Пропорции по фотографиям приблизительные. Заводских чертежей и замеров жёсткости этих экземпляров у нас нет.
 
 | Класс | Ориентиры | Осмотр в игре |
 | --- | --- | --- |
 | F1-32 | [Horky 2017](http://slotracingshop.com/products/sh_10), [Dubick 2026](http://slotracingshop.com/products/dubick-engineering-shassi-dubick-f1-32-2026-v-sbore-dlya-beskollektornyh-motorov-bez-podshipnikov---f12026), [Mack F1/32](http://slotracingshop.com/products/mack-shassi-f132-dlya-motorov-falcon-grupp-v-sbore-bez-podshipnikov) | [Три варианта](#формула-132) |
-| Production-24 | [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4), [JK C25](http://slotracingshop.com/products/sh_5), [JK C26](http://slotracingshop.com/products/jk-shassi-4-production-124-cheetah-aeolos-1-pan---c26), [C26PT](http://slotracingshop.com/products/jk-bokovaya-chast-ushi-dlya-shassi-124-4-cheetah-aeolos-tolschinoj-1-mm---c26pt) и [JK C95](http://slotracingshop.com/products/jk-shassi-4-isra-production-124-pod-beskollektornye-motory-s-j-torsionami-tolschinoj-1-mm-perednij-12-mm-zadnij---c95) | [Сравнение рам](#рамы-production) |
+| Production-24 | [Champion Turbo Flex 420](http://slotracingshop.com/products/sh_4), [JK C25](http://slotracingshop.com/products/sh_5), [JK C26](http://slotracingshop.com/products/jk-shassi-4-production-124-cheetah-aeolos-1-pan---c26), [C26PT](http://slotracingshop.com/products/jk-bokovaya-chast-ushi-dlya-shassi-124-4-cheetah-aeolos-tolschinoj-1-mm---c26pt) и [JK C95](http://slotracingshop.com/products/jk-shassi-4-isra-production-124-pod-beskollektornye-motory-s-j-torsionami-tolschinoj-1-mm-perednij-12-mm-zadnij---c95), [Parma Flexi‑2 № 595](https://www.ebay.com/itm/366349105897) | [Сравнение рам](#рамы-production) |
 | Production-32 | [JK C1](http://slotracingshop.com/products/sh_2), [JK C5](http://slotracingshop.com/products/sh_3) и [Parma International 575](http://slotracingshop.com/products/shassi-production-132-international-32---575) | [Сравнение рам](#рамы-production) |
 
 ### Три точки взвешивания
@@ -408,13 +410,14 @@
 | 24 · C95 | [C95C](http://slotracingshop.com/products/jk-tsentralnaya-chast-dlya-shassi-4-isra-production-124-pod-beskollektornye-motory---c95c) | Смещённое ребро в проёме мотора и два дополнительных отверстия на стойке со стороны ведомой шестерни. Передний торсион 1 мм, задний 1,2 мм. | [Рама](../docs/drives-0270/c95-bare.jpg) · [Сборка](../docs/drives-0270/c95-top.jpg) · [Снизу](../docs/drives-0270/c95-plan.jpg) |
 | 24 · C25 | [C25C](http://slotracingshop.com/products/jk-tsentralnaya-chast-dlya-shassi-124-jk-4-cheetah-x25---c25c) | Длинные прорези в боковинах X25, соединение впереди и поперечный торсион сзади. | [Рама](../docs/drives-0270/c25-bare.jpg) · [Сборка](../docs/drives-0270/c25-top.jpg) · [Снизу](../docs/drives-0270/c25-plan.jpg) |
 | 24 · Champion | [420](http://slotracingshop.com/products/sh_4) | Продольное окно с закруглением, шарнир в центре, три прорези перед мотором и два круглых выреза на каждой боковине. | [Рама](../docs/production-0260/champion-bare.jpg) · [Сборка](../docs/production-0260/champion-top.jpg) · [Снизу](../docs/production-0260/champion-plan.jpg) |
+| 24 · Parma | [Flexi‑2 № 595](https://www.ebay.com/itm/366349105897) | Боковины с поперечной перемычкой, продольные лапки, косое окно под мотором и стойка со стороны трибки. | [Рама](../docs/parma-0820/bare.jpg) · [Сборка](../docs/parma-0820/top.jpg) · [Снизу](../docs/parma-0820/plan.jpg) |
 | 32 · C1 | [C1P](http://slotracingshop.com/products/jk-bokovaya-chast-ushi-dlya-shassi-132-jk-cheetah-11-jkc1-jkc5---c1p) | Раздельные боковины, загнутые ушки и треугольное окно в центральной части. | [Рама](../docs/drives-0270/c1-bare.jpg) · [Сборка](../docs/drives-0270/c1-top.jpg) · [Снизу](../docs/drives-0270/c1-plan.jpg) |
 | 32 · C5 | [C1C](http://slotracingshop.com/products/jk-tsentralnaya-chast-dlya-shassi-132-jk-cheetah-11-jkc1-jkc5---c1c) | Общий с C1 центр. Боковины соединены спереди. Снимите привод, чтобы увидеть поперечную связь. | [Рама](../docs/drives-0270/c5-bare.jpg) · [Сборка](../docs/drives-0270/c5-top.jpg) · [Снизу](../docs/drives-0270/c5-plan.jpg) |
 | 32 · Parma | [575](http://slotracingshop.com/products/shassi-production-132-international-32---575) | Латунная рама, загнутые борта, ряд отверстий для передней оси и стойка мотора с двумя окнами. | [Рама](../docs/production-0260/parma-bare.jpg) · [Сборка](../docs/production-0260/parma-top.jpg) · [Снизу](../docs/production-0260/parma-plan.jpg) |
 
-Перечни рам сверены с пп. 4.3.4 и 4.4.4 [российских правил](https://rules.slotracing.ru/). В игре представлены восемь вариантов из этих перечней. Указанная в п. 4.4.4 Parma Flexi‑2 № 595 в набор пока не входит. На фотографиях нет точной размерной сетки. Расположение сгибов и отверстий, диаметры втулок и зазоры оценены по пропорциям и подогнаны к модельной оси 2,36 мм. Комплект креплений на клубной машине может отличаться. На коврике снятая рама лежит ровно при любом износе шин. При возврате в заезд восстанавливается фактический наклон модели.
+Перечни рам сверены с пп. 4.3.4 и 4.4.4 [российских правил](https://rules.slotracing.ru/). В игре представлены шесть вариантов для Production‑24 и три для Production‑32. На фотографиях нет точной размерной сетки. Расположение сгибов и отверстий, диаметры втулок и зазоры оценены по пропорциям и подогнаны к модельной оси 2,36 мм. Комплект креплений на клубной машине может отличаться. На коврике снятая рама лежит ровно при любом износе шин. При возврате в заезд восстанавливается фактический наклон модели.
 
-Проверить зазоры можно командой `node production-sweep.mjs` из каталога `trainer` после установки зависимостей. Скрипт собирает сочетания рамы, типа привода, трибки и ведомой шестерни со штатными колёсами и базовым модулем пары. При потере 0,55 мм клиренса проверяется вращение в восьми положениях. В [таблице замеров](../docs/production-0330/frames.csv) последние два столбца показывают минимальные расстояния от ведомой шестерни с винтом до колеса и до стойки со втулкой в миллиметрах. Это проверка 3D-геометрии. Для изготовления деталей нужны размеры с настоящего шасси.
+Проверить зазоры можно командой `node production-sweep.mjs` из каталога `trainer` после установки зависимостей. Скрипт собирает сочетания рамы, типа привода, трибки и ведомой шестерни со штатными колёсами и базовым модулем пары. При потере 0,55 мм клиренса проверяется вращение в восьми положениях. В [таблице замеров](../docs/parma-0820/frames.csv) последние два столбца показывают минимальные расстояния от ведомой шестерни с винтом до колеса и до стойки со втулкой в миллиметрах. Это проверка 3D-геометрии. Для изготовления деталей нужны размеры с настоящего шасси.
 
 ### Рамы Евроспорта
 

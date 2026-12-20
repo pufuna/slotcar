@@ -18,7 +18,7 @@ const mirror=path=>path.map(([x,z])=>[x,-z]);
 const both=path=>[...path,...mirror(path).reverse()];
 const mounts={
  c1:[-29,26],c5:[-29,26],parma:[-30,-6,26],c25:[-31,29],
- c26:[-32,29],c26t:[-32,29],c95:[-32,29],champion:[-22,18]
+ c26:[-32,29],c26t:[-32,29],c95:[-32,29],champion:[-22,18],flexi2:[-25,21]
 };
 export const productionMounts=(id,frame)=>({
  xs:mounts[frame]??mounts[hawkClass(id)?'c1':'c26'],edge:40.4,y:hawkClass(id)?3.54:3.08
@@ -54,6 +54,44 @@ export function productionCuts(id,design){
    [30,39],[-38,39]],[[[-34,20],[-16,22],[-13,24],[-32,30]]],'brass');
   plate([[-10,-16],[10,-16],[10,-4],[7,-3],[7,3],[10,4],[10,16],[-10,16]],
    [rect(-6,-4,5,4)],'brass',2.24,.74);
+  return plans;
+ }
+ if(design==='flexi2'){
+  // Parma 595-B. The short oval is in front of the long one. The two
+  // tines are cut on three sides and curl up over the pan's cross strap.
+  const slot=(a,b,z,r)=>{
+   const end=(x,phase)=>Array.from({length:13},(_,i)=>{
+    const t=Math.PI*(phase+i/12);
+    return [x+r*Math.cos(t),z+r*Math.sin(t)];
+   });
+   return [...end(b,-.5),...end(a,.5)];
+  };
+  const tine=[[-8,6],[-7.4,5.5],[32,5.5],[32.75,5.8],[33,6.45],[32.75,7.1],[32,7.4],
+   [9.5,7.4],[9.5,11.4],[32,11.4],[32.75,11.7],[33,12.35],[32.75,13],[32,13.3],
+   [-6,13.3],[-7.6,12.8],[-8.45,11.2],[-8.45,7.3]];
+  plate(both([[-56,15.55],[-34,15.55],[-16,19.5],[30,19.5],[33,21.6],[54,21.6],
+    [56,21],[57.5,19.5],[58,17.5],[58,9],[56,7],[54.8,4.2],[54.1,1.8]]),
+   [slot(36,43,0,3.2),slot(5.5,26,0,3.22),tine,mirror(tine),
+    rect(-50.35,-14.35,-18,14.35),circle(-20.1,-16.3,1.05),slot(-13,-12,0,1.7),
+    slot(-7.3,-4.1,0,1.93),...[-1,1].map(s=>slot(2,6.1,0,1.26).map(([z,x])=>[x-52.9,s*z]))]);
+  // Recess the motor bed below the bottom of the D-can. Preserve the
+  // floor datum and leave the skewed aperture visible from underneath.
+  plate(rect(-50.35,-14.35,-18,14.35),[
+   [[-42,-4.7],[-40,-6.2],[-32,-4.1],[-30.5,-2.3],[-32,4.7],[-34,6.2],[-41.5,4.2],[-43,2.4]]
+  ],'steel',base,.12);
+  pair([[-3.4,7.85],[9.52,7.85],[9.52,10.95],[-3.4,10.95],[-3.8,10.55],[-3.8,8.25]]);
+  for(const p of plans.slice(-2))p.bend={tine:true,start:3.7,end:9.3};
+  // Outer rails, cross strap and the ears underneath the front axle
+  // are a single pressing. The mid-strap opening lies over the centre.
+  const pan=[[3,1],[3,23.2],[3.5,25.9],[5,27.7],[7,28.75],[9.5,29.1],
+   [24,29.1],[26.5,28.6],[28.5,27.2],[29.6,25.1],[30,22.3],[52,22.3],
+   [53.5,22.85],[54.2,24.3],[54.2,30.9],[53.7,32.4],[52.4,33.2],[32.5,33.2],
+   [32.5,39.3],[-36,39.3],[-37.6,38.65],[-38.3,37.3],[-38.3,35.9],
+   [-35.15,23.1],[-34.4,21.75],[-33,21.25],[-14,21.25],[-12.7,20.8],
+   [-11.6,19.5],[-11.3,17.4],[-11.3,5],[-16.7,5],[-17.9,4.4],[-18.4,3.1]];
+  const oval=slot(-26,-11,31.2,3.17);
+  plate(both(pan),[oval,mirror(oval),slot(-7.3,-4.1,0,1.88)]);
+  plans.at(-1).bend={start:19.2,end:22.3,front:false};
   return plans;
  }
  if(design==='champion'){
@@ -127,9 +165,9 @@ export function productionCuts(id,design){
 }
 
 export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
- const small=hawkClass(id),parma=design==='parma',champion=design==='champion';
+ const small=hawkClass(id),parma=design==='parma',champion=design==='champion',flexi=design==='flexi2';
  const aeolos=jFrames.includes(design),bl=design==='c95';
- const stock=parma?brass:steel,pan=parma?brass:champion?steel:titanium;
+ const stock=parma?brass:steel,pan=parma?brass:champion||flexi?steel:titanium;
  const metals={steel,brass,titanium};
  for(const p of productionCuts(id,design)){
   sheet(metals[p.material],p.outline,p.holes,p.y,p.depth,p.bend&&((g)=>formBridge(g,p.bend)));
@@ -205,7 +243,7 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
    add(steel,bead,x+.22,rear.y-span*.55,s*(half/scale+.68*r));
   }
  }
- if(!parma&&!champion){
+ if(!parma&&!champion&&!flexi){
   // The slot belongs to the guide-side upstand, not the flat yoke.
   const keeper=stamping([[-4.5,1.4],[-4.5,4.2],[-4.2,4.92],[-3.61,5.34],[-2.8,5.5],
    [2.8,5.5],[3.61,5.34],[4.2,4.92],[4.5,4.2],[4.5,1.4]],
@@ -228,7 +266,7 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   add(brass,latch,-.6,2.1,0);
   upright(brass,-38.9,13.23,[[-7.4,1.37],[7.4,1.37],[7.4,13.2],[5.6,15.2],[-5.6,15.2],[-7.4,13.2]],
    [rect(-5.4,4.4,5.4,6.1),[[-5,9.3],[-3.9,7.8],[3.9,7.8],[5.1,9.3],[5.1,11.8],[4,13.45],[-4,13.45],[-5,11.8]]]);
- }else{
+ }else if(!flexi){
   const radius=torsion/(2*(small?production32Scale:1));
   const loop=Math.max(1.04,radius+.34);
   add(spring,rod(radius,small?76:77.2),-19,3.13,0);
@@ -244,12 +282,22 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
  for(const s of [-1,1]){
   const h=rear.y,z=s*15;
   const relief=bl&&s>0;
-  const cheek=relief?
+  const driveEar=flexi&&s>0;
+  const cheek=driveEar?
+   [[-4,1.24],[16,1.24],[16,12.85],[15,14.44],[6.1,14.44],[4.4,12.44],[3.4,h+1.6]]:
+   relief?
    [[-4,1.12],[19,1.12],[19,4.55],[17.6,6.1],[15.1,6.4],[13.2,5.24],
     [11.4,4.88],[9.3,6.25],[6.4,6.1],[4.4,4.95],[3.3,h+1.2]]:
    [[-4,1.24],[parma?16:champion?12:9,1.24],[8,3.27],[5.3,4.72],[3.31,h+1.2]];
   // Leave a narrow wall at the crown of the smaller Cheetah stands.
   const holes=[circle(0,h,bush.od/(2*unit)+.065,48)];
+  if(driveEar){
+   // Elongated towards the axle (§4.4.5). The two screw slots flank
+   // the opening for the boss, independently of the rear axle bore.
+   holes.push([[5.3,h-1],[6.84,h-3.1],[12.35,h-3.1],[14.5,h-1.6],
+    [14.5,h+1.6],[12.35,h+3.1],[6.84,h+3.1],[5.3,h+1]],
+    rect(6.6,2.66,13.85,4.21),rect(7.7,12.58,13.85,13.56));
+  }
   if(relief)holes.push(circle(8.35,3.67,1.41),circle(16.1,3.76,1.46));
   if(small)cheek[cheek.length-1]=[3.56,h+1.38];
   const rise=small?.4:0;
@@ -270,6 +318,15 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
     [37.5,41.5,45.5].map(x=>circle(x,4.24,1.06)));
    box(brass,-4,2.24,38.5*s,67,1.39,.8);
    box(brass,-10,2.23,16*s,2.55,1.06,5);
+  }else if(flexi){
+   // First hole corresponds to the four-inch wheelbase of P4331.
+   const axis=rear.x+4*25.4;
+   upright(steel,0,21.9*s,[[29,1.45],[53.6,1.45],[53.6,6.9],[53,8.3],[51.8,8.9],
+    [45,8.9],[43.5,8.5],[29,2.3]],[axis,axis-3.18,axis-6.36].map(x=>circle(x,6.35,1.02)));
+   add(steel,rod(.48,24.6).rotateY(Math.PI/2),41.3,1.64,21.92*s);
+   upright(steel,0,38.55*s,[[-35,1.52],[-27.6,2.42],[-27.6,1.52]],[]);
+   upright(steel,0,38.55*s,[[-22.4,1.52],[-22.4,2.42],[18.4,2.42],[18.4,1.52]]);
+   upright(steel,0,38.55*s,[[23.6,1.52],[23.6,2.42],[30.4,1.52]]);
   }else if(champion){
    box(steel,-3,1.64,38.6*s,70,.79,.76);
    tab(steel,43,15*s,8.7,3.01,.92);
@@ -294,14 +351,18 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
 // Bend the same sheet at both shoulders. Split the bevels and faces at
 // identical stations so even a long cap triangle follows the curved fold.
 // In each bend zone the cuts in the pan isolate the tongue from the rails.
-function formBridge(g,{start,end,front}){
+function formBridge(g,{start,end,front,tine}){
  const {position:p,normal:n,uv:t}=g.attributes;
  const pos=[],norm=[],uv=[];
  const stations=Array.from({length:7},(_,i)=>start+(end-start)*i/6);
- const cuts=[...stations.map(z=>-z).reverse(),...stations];
+ const cuts=tine?stations:[...stations.map(z=>-z).reverse(),...stations];
+ const coord=tine?0:2;
  function write([x,y,z,a,b,c,u,v]){
-  const h=Math.min(1,Math.max(0,(end-Math.abs(z))/(end-start)));
-  if(front?x>30.57:x<12){
+  const h=Math.min(1,Math.max(0,(end-(tine?x:Math.abs(z)))/(end-start)));
+  if(tine){
+   y+=2.45*h*h*(3-2*h);
+   a+=b*2.45*6*h*(1-h)/(end-start);
+  }else if(front?x>30.57:x<12){
    y+=1.36*h*h*(3-2*h);
    c+=b*Math.sign(z)*1.36*6*h*(1-h)/(end-start);
   }
@@ -310,14 +371,14 @@ function formBridge(g,{start,end,front}){
  function split(poly,j){
   for(;j<cuts.length;j++){
    const k=cuts[j];
-   if(!poly.some(v=>v[2]<k)||!poly.some(v=>v[2]>k))continue;
+   if(!poly.some(v=>v[coord]<k)||!poly.some(v=>v[coord]>k))continue;
    const lo=[],hi=[];
    for(let i=0;i<poly.length;i++){
     const a=poly[i],b=poly[(i+1)%poly.length];
-    if(a[2]<=k)lo.push(a);
-    if(a[2]>=k)hi.push(a);
-    if((a[2]-k)*(b[2]-k)<0){
-     const f=(k-a[2])/(b[2]-a[2]);
+    if(a[coord]<=k)lo.push(a);
+    if(a[coord]>=k)hi.push(a);
+    if((a[coord]-k)*(b[coord]-k)<0){
+     const f=(k-a[coord])/(b[coord]-a[coord]);
      const mid=a.map((v,q)=>v+f*(b[q]-v));
      lo.push(mid);hi.push(mid);
     }

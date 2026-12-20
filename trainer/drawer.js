@@ -11,7 +11,7 @@ const widths=[86,67,68,86,70,67,86,86];
 export const insertWidth=widths.reduce((sum,w)=>sum+w,0);
 export const offset=i=>widths.slice(0,i).reduce((x,w)=>x+w,-insertWidth/2)+widths[i]/2;
 export function tray(profiles,current,make,byFrame=false){
- const box=new T.Group(),width=byFrame?444:insertWidth;
+ const box=new T.Group(),width=byFrame?Math.max(444,profiles.length*88+4):insertWidth;
  function part(color,x,y,z,w,h,d){
   const piece=new T.Mesh(new RoundedBoxGeometry(w,h,d,1,1.3),
    new T.MeshStandardMaterial({color,roughness:.65}));

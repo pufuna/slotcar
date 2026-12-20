@@ -4,7 +4,7 @@ import {hawkClass,productionFrameClass,brushlessInClubOnly} from './frame-family
 import {axialOptions,axialKit} from './axial.js';
 import {brushKit,brushOptions} from './contacts.js';
 import {controllerList,controllerOptions,escBoard} from './esc.js';
-import {braceSizes,standBrace,nineGauges,nineWinding,windingName,nineKv} from './production-kit.js';
+import {flexiDelta,braceSizes,standBrace,nineGauges,nineWinding,windingName,nineKv} from './production-kit.js';
 import {barChoices,cheetahBar,jPair,thickPanMass} from './torsion.js';
 import {euroField,formulaCounts,formulaField} from './euro-field.js';
 import {armatureWinding,windingOptions,wireDiameter} from './winding.js';
@@ -17,7 +17,7 @@ const frames={
  es32:[['horky','Horky 2016',0,1],['dubick','Dubick 2026',1,1.016],['genesis','Mack Genesis',2,1.01]],
  f132:[['horky','Horky F32 2017',0,1],['dubick','Dubick F1 2026',2,1.02],['mack','Mack F1/32 · Falcon',5,1.012]],
  prod24:[['c26','JK Cheetah Aeolos · C26',0,1],['c95','JK ISRA Brushless · C95',-1,1.012],['c25','JK Cheetah X25 · C25',1,1.006],['champion','Champion Turbo Flex · 420',3,1.014],
-  ['c26t','JK Aeolos · C26T',thickPanMass,1]],
+  ['c26t','JK Aeolos · C26T',thickPanMass,1],['flexi2','Parma Flexi‑2 · 595',3+flexiDelta.grams,1.014]],
  prod32:[['c1','JK Cheetah 11 · C1',0,1],['c5','JK Cheetah 11 · C5',1,.99],['parma','Parma International · 575',5,1.018]]
 };
 frames.junior24=[['one',laminates.one.name,0,1],['split',laminates.split.name,6,.993],['kolhoza',laminates.kolhoza.name,plateDelta,1]];

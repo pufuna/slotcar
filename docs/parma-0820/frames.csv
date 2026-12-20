@@ -1,0 +1,13 @@
+model,frame,drive,pairs,poses,min_wheel_mm,min_bearing_mm
+prod24,c26,dc,15,120,0.100,0.795
+prod24,c95,bldc,15,120,0.100,0.795
+prod24,c25,dc,15,120,0.100,0.795
+prod24,champion,dc,15,120,0.100,0.795
+prod24,c26t,dc,15,120,0.100,0.795
+prod24,flexi2,dc,15,120,0.100,0.795
+prod32,c1,dc,21,168,0.090,0.461
+prod32,c1,bldc,21,168,0.090,0.461
+prod32,c5,dc,21,168,0.090,0.461
+prod32,c5,bldc,21,168,0.090,0.461
+prod32,parma,dc,21,168,0.090,0.461
+prod32,parma,bldc,21,168,0.090,0.461
