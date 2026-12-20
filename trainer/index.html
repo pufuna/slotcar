@@ -623,6 +623,8 @@
    <label>На дорожке<select id="tourTime"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60" selected>1 минута</option><option value="120">2 минуты</option><option value="180">3 минуты</option><option value="240">4 минуты</option><option value="300">5 минут</option></select></label>
   </div>
   <label class="tourMode">Машины соперников<select id="tourCars"></select></label>
+  <small class="gridPadHint">LB / RB · Выбор поля　← / → · Значение</small>
+  <p id="tourMotorPlan" hidden></p>
   <label class="tourMode" id="tourBracket" hidden>Отбор<select id="tourCut"><option value="full">Полная схема</option><option value="short">Без четвертьфинала</option><option value="direct">Сразу в финал из отбора</option></select></label>
   <div id="childField" hidden>
    <button id="childToggle" type="button" aria-expanded="false" aria-controls="childRoster">Детский зачёт</button>
@@ -667,6 +669,8 @@
    <label>Машины соперников<select id="botCars"></select></label>
   </div>
   <div class="botHeader"><small>СТАРТОВЫЙ СОСТАВ</small><button id="botGridReset">Сбросить замены</button></div>
+  <small class="gridPadHint">LB / RB · Выбор поля　← / → · Значение</small>
+  <div id="botReference" hidden><div><small id="testLane"></small><b id="testTime"></b></div><div><strong id="testCar"></strong><p id="testConditions"></p></div></div>
   <div id="botGrid"></div>
   <p id="botChoice"></p>
  </div>

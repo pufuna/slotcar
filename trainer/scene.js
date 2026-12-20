@@ -719,7 +719,7 @@ function botSetup(){
    pilotTimes(row,cell,sprintName(r),()=>sprintJournal(r,sprintName(r)));
    const kit=document.createElement('span');
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
-   kit.textContent=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car,true);
+   kit.textContent=(me?'':abilityName(r.level)+' · ')+(r.testMotor||equipmentLine(r.car,true));
    cell.append(kit);
    row.insertCell().textContent=r.laps.length;
    row.insertCell().textContent=r.finish!=null?fmt(r.finish):'—';
@@ -754,8 +754,9 @@ function startBots(){
  const lanes=[game.index],levels=[];
  for(let j=0;j<Math.min(course.lanes-1,+$('botCount').value);j++){
   const i=nextLane(lanes,course.lanes);lanes.push(i);
-  const {profile,level}=gridPilot(model,j,course,i);levels.push(level);
+  const {profile,level,testMotor}=gridPilot(model,j,course,i);levels.push(level);
   const rival=new Session(i,profile,course,rubber.lanes[i]);
+  if(testMotor)rival.testMotor=testMotor;
   const body=buildModel(profile.id,finishId(paints[j],profile.shell),false,profile.tyres,true,profile.setup,laneMark(i));
   scene.add(body);configureScene(body,quality,renderer);
   opponents.push({rival,body});

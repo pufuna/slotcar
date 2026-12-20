@@ -1715,3 +1715,16 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 @media(max-height:655px){
  #bookTimes th,#bookTimes td{padding-block:3px}
 }
+
+#botReference{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:8px;background:var(--wash);border-left:3px solid var(--red);border-radius:8px}
+#botReference>div:first-child{width:93px;border-right:var(--line);flex:none}
+#botReference b{display:block;font:600 22px Barlow;font-variant-numeric:tabular-nums}
+#botReference strong{font-size:13px}
+#botOptions #testConditions,#tourMotorPlan{font-size:12px;line-height:1.55;margin:3px 0 0}
+#botGrid .motorTest>div{display:grid;grid-template-columns:auto 1fr;align-items:baseline}
+#botGrid .motorTest>div select,#botGrid .motorTest>div>span:last-of-type{grid-column:span 2}
+#botGrid .motorTest>div select{height:28px;padding-block:2px;margin-top:3px;color:var(--primary);font-size:12px}
+#botGrid .motorResult{justify-self:end;font-variant-numeric:tabular-nums;white-space:pre}
+#botGrid .motorResult.faster{color:var(--good)}
+body:not(.gamepad) .gridPadHint{display:none}
+.gridPadHint{font-size:11px;color:var(--good);margin:7px 0}

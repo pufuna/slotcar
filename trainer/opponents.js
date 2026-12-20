@@ -1,3 +1,4 @@
+import {motorTrial} from './motor-trials.js';
 import {hawkClass,productionFrameClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
 import {brushLabel} from './contacts.js';
@@ -15,7 +16,7 @@ import {drives} from './drive.js';
 // Levels interpolate the same trigger model used by the championship.
 // No opponent receives a grip multiplier, an extra volt or a time handicap.
 export const abilities=['Начинающий','Любитель','Клубный','Спортсмен','Эксперт'];
-export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',stock:'Заводская'};
+export const equipmentModes={match:'Как у меня',motor:'Мой мотор',field:'Разные сборки',gears:'Подбор передачи',trials:'Сравнить моторы',stock:'Заводская'};
 export const pilotNames=['Илья','Ника','Олег','Саша','Кирилл','Рома','Даша','Павел','Анна','Егор','Денис','Лев','Марк','Ирина','Вадим',
  'Лена','Дима','Яна','Пётр','Руслан','Иван','Маша','Артём','Тимур','Полина','Борис','Данила',
  'Вера','Юра','Максим','Ольга','Виктор','Соня','Георгий','Алина','Роман','Лиза','Сергей','Марат'];
@@ -59,6 +60,7 @@ export function opponent(player,index,mode='match',russian=false,course,lane,lev
  const {id,setup,tyres}=player;
  if(mode==='match')return player;
  if(mode==='gears')return selectGears(player,course,lane,level,russian);
+ if(mode==='trials')return motorTrial(player,index,russian)?.car??player;
  if(mode==='stock')return tunedProfile(id,'black');
  const same=mode==='motor',d=drives[id];
  const frames=frameList(id).filter(([frame])=>!same||
@@ -176,5 +178,7 @@ export function equipmentLine(car,compact=false){
   return frame+' · '+motor+' · '+s.pinion+'/'+s.spur;
  }
  return [k.frame,escLabel(k),k.brushless?k.name:k.armature?.name??k.name,arm12Label(k.can),k.hawk?.bell,brushLabel(k),axialLabel(k),barLabel(k),braceLabel(k),
+  s.segments&&s.segments+' сегм.',s.timing!=null&&!k.can&&s.timing+'°',
+  s.airGap&&'зазор '+s.airGap.toFixed(2).replace('.',',')+' мм',
   k.coil&&k.coil.turns+' вит. AWG '+String(k.coil.gauge).replace('.',','),gearLabel(s),'крыло '+car.wind.rear.toFixed(2).replace('.',',')+' мм',car.wheels.rim.name+' Ø '+car.wheels.rim.diameter+' · Ø '+(2*car.wheels.radius).toFixed(2)+' мм · '+({normal:'обычная',dry:'сухая',sticky:'цепкая'})[s.treatment],car.tyres==='colour'?'цветная':''].filter(Boolean).join(' · ');
 }

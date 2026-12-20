@@ -175,6 +175,17 @@ export function padUI(ui){
   if(!action)return;
   hints(true);
   if(menu){
+   // In the grid several selects share a row. D-pad left/right edit
+   // values, so the shoulders must also reach the neighbouring controls.
+   if(menu===$('modal')&&(action==='prev'||action==='next')){
+    const form=available($('botCars'))?$('botOptions'):available($('tourCars'))?$('tourConfig'):null;
+    if(form){
+     const fields=items(form),i=fields.indexOf(focus);
+     const next=action==='next';
+     mark(fields[i<0?(next?0:fields.length-1):(i+(next?1:-1)+fields.length)%fields.length]);
+     return;
+    }
+   }
    if(menu===$('lapBook')){
     if(action==='back'||action==='start'){
      menu.close();

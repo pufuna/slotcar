@@ -1,4 +1,5 @@
-import {abilities,opponent,pilotNames,equipmentLine,equipmentModes} from './opponents.js';
+import {motorTrials,motorTrial} from './motor-trials.js';
+import {abilities,trialLap,opponent,pilotNames,equipmentLine,equipmentModes} from './opponents.js';
 import {nextLane} from './heat.js';
 import {laneNumber,laneColor} from './track.js';
 const $=id=>document.getElementById(id);
@@ -23,12 +24,28 @@ export function initRivals(){
   if([...field.options].some(o=>o.value===saved[key]))field.value=saved[key];
  }
 }
+const seconds=ms=>Number.isFinite(ms)?(ms/1000).toFixed(3).replace('.',',')+' с':'Нет времени';
+function referenceMotor({kit,setup:s}){
+ const parts=[kit.armature?.name??kit.name];
+ if(s.segments)parts.push('сегменты '+s.segments);
+ if(s.timing!=null)parts.push((s.arm12==='ps'?'≈ ':'')+s.timing+'°');
+ if(kit.coil)parts.push(kit.coil.turns+' вит. AWG '+String(kit.coil.gauge).replace('.',','));
+ if(s.airGap)parts.push('зазор '+s.airGap.toFixed(2).replace('.',',')+' мм');
+ return parts.join(' · ');
+}
+
 export function quickGrid(player,lane,course){
  const venue=course.id;
  const count=$('botCount'),want=Number(count.value);
  count.replaceChildren(...Array.from({length:course.lanes-1},(_,i)=>new Option(i+1,i+1)));
  count.value=Math.min(want||3,course.lanes-1);
  const rows=$('botGrid'),level=$('botLevel'),cars=$('botCars');
+ // Cache only while this grid, player and test lane stay the same.
+ const laps=new Map(),base=player.id+'/'+player.setupKey;
+ const measure=profile=>{
+  if(!laps.has(profile))laps.set(profile,Math.round(trialLap(profile,course,lane,2)*1000));
+  return laps.get(profile);
+ };
  let edits=read().edits;
  if(!Array.isArray(edits))edits=[];
  function save(){
@@ -36,7 +53,20 @@ export function quickGrid(player,lane,course){
   try{localStorage.setItem(setKey,JSON.stringify({...data,edits}))}catch{}
  }
  function summary(){
-  $('botGridReset').disabled=!edits.some(x=>x?.level||x?.mode);
+  $('botGridReset').disabled=!edits.some(x=>x?.level||x?.mode||x?.trial);
+  const testing=rows.querySelector('.motorTest');
+  $('botReference').hidden=!testing;
+  if(testing){
+   const laneNo=laneNumber(lane,course);
+   $('testLane').textContent='Дорожка '+laneNo;
+   $('testTime').textContent=seconds(measure(player));
+   $('testCar').textContent='Твой мотор · '+referenceMotor(player);
+   $('testConditions').textContent='Сравниваем вторые круги на чистой дорожке. Пилот — «Эксперт», тормоз 55%.';
+   $('botChoice').textContent=motorTrials(player).length?
+    'Зелёным отмечены сборки, которые прошли круг быстрее твоей. Уровень пилотов и их дорожки учитываются только в гонке.':
+    'Для этого двигателя нет сменных вариантов. Соперники поедут на копиях твоей машины.';
+   save();return;
+  }
   $('botChoice').textContent=edits.slice(0,+$('botCount').value).some(e=>(e?.mode||cars.value)==='gears')?
    'При подборе передачи бот пробует до семи пар на своей дорожке и сравнивает вторые круги без схода. Остальные детали как у тебя.':
    'Для каждого пилота можно выбрать уровень и машину. «Мой мотор» оставляет твой двигатель, а шасси и передачи могут отличаться.';
@@ -53,7 +83,11 @@ export function quickGrid(player,lane,course){
    chip.style.background=laneColor(index,venue);
    chip.textContent=laneNumber(index,venue);
    chip.style.color=[2,4,6].includes(+chip.textContent)?'#152032':'white';
-   label.append(name,info);
+   const result=document.createElement('span'),trial=document.createElement('select');
+   result.className='motorResult';result.hidden=trial.hidden=true;
+   trial.id='rivalTrial'+i;
+   trial.setAttribute('aria-label',name+' · Вариант мотора');
+   label.append(name,result,info,trial);
    skill.id='rivalLevel'+i;kit.id='rivalCar'+i;
    skill.setAttribute('aria-label',name+' · Уровень');kit.setAttribute('aria-label',name+' · Модель');
    select(skill,[['','Общий'],...levels],edits[i]?.level??'');
@@ -61,16 +95,34 @@ export function quickGrid(player,lane,course){
    skill.options[0].text='Как у всех';
    kit.options[0].text='Как у всех';
    const refresh=()=>{
-    edits[i]={level:skill.value,mode:kit.value};
-    const profile=opponent(player,i,kit.value||cars.value,false,course,index,Number(skill.value||level.value));
+    const test=(kit.value||cars.value)==='trials';
+    row.classList.toggle('motorTest',test);
+    if(test&&!trial.options.length){
+     const variants=motorTrials(player);
+     const code=edits[i]?.base===base?edits[i]?.trial:'';
+     const auto=motorTrial(player,i,false);
+     select(trial,[['',auto?auto.name:'Как у меня'],...variants.filter(t=>t!==auto).map(t=>[t.code,t.name])],code);
+    }
+    const {profile,testMotor}=gridPilot(player,i,course,index);
+    trial.hidden=!test||!testMotor;result.hidden=!test;
+    info.hidden=!trial.hidden;
+    edits[i]={level:skill.value,mode:kit.value,...(test&&trial.value?{base,trial:trial.value}:{})};
     info.title=info.textContent=equipmentLine(profile);
+    if(test){
+     const current=measure(profile),delta=current-measure(player);
+     const diff=!Number.isFinite(delta)?'':delta===0?'равно':(delta>0?'+':'−')+seconds(Math.abs(delta));
+     result.textContent=seconds(current)+(diff?'  '+diff:'');
+     result.classList.toggle('faster',Number.isFinite(delta)&&delta<0);
+     const variant=motorTrial(player,i,false,trial.value);
+     trial.title=variant?variant.original+' → '+variant.name:'';
+    }
     skill.title=abilities[2*Number(skill.value||level.value)];
     kit.title=equipmentModes[kit.value||cars.value];
     skill.classList.toggle('override',!!skill.value);
     kit.classList.toggle('override',!!kit.value);
    };
-   refresh();skill.onchange=kit.onchange=()=>{refresh();summary()};
    row.append(chip,label,skill,kit);rows.append(row);
+   refresh();skill.onchange=kit.onchange=trial.onchange=()=>{refresh();summary()};
   }
   summary();
  }
@@ -82,5 +134,9 @@ export function quickGrid(player,lane,course){
 export function gridPilot(player,i,course,lane){
  const level=Number($('rivalLevel'+i).value||$('botLevel').value);
  const mode=$('rivalCar'+i).value||$('botCars').value;
+ if(mode==='trials'){
+  const option=motorTrial(player,i,false,$('rivalTrial'+i).value);
+  return {profile:option?.car??player,testMotor:option?.name,level};
+ }
  return {profile:opponent(player,i,mode,false,course,lane,level),level};
 }

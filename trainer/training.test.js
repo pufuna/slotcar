@@ -10355,3 +10355,88 @@ test('Trial, eliminated and cut-off drivers have only their own timed runs in th
  assert.equal(tourJournal(round,1).mode,'Квалификация');
  assert.equal(journalRows(tourJournal(round,1),0).length,saved.times.length);
 });
+
+import {motorTrial,motorTrials} from './motor-trials.js';
+
+test('Motor comparison changes the selected assembly and retains frame, shell, gears, wheels and controller',()=>{
+ let total=0;
+ for(const {id} of classes)for(const [frame] of frameList(id))for(const drive of ['dc','bldc']){
+  const player=tunedProfile(id,'colour',{frame,drive,ballast:3,position:'rear',compound:'soft',escBrake:60},1);
+  if(player.setup.frame!==frame)continue;
+  const before=JSON.stringify(player);
+  const variants=motorTrials(player),legal=motorTrials(player,true);
+  assert.equal(new Set(variants.map(v=>v.code)).size,variants.length);
+  assert.equal(new Set(variants.map(v=>v.car.setupKey)).size,variants.length);
+  for(const [i,t] of variants.entries()){
+   const {car}=t;total++;
+   assert.equal(car.tyres,player.tyres);assert.equal(car.shell,player.shell);
+   for(const k of ['frame','drive','pinion','spur','module','rim','wing','clearance','compound','treatment','board','esc','escAuto','escBrake','program','flex','position','ballast']){
+    assert.equal(car.setup[k],player.setup[k],id+' '+t.code+' '+k);
+   }
+   assert.notEqual(car.setup[t.field],player.setup[t.field]);
+   assert.deepEqual(tunedProfile(id,car.tyres,car.setup,car.shell).setup,car.setup);
+   assert.equal(legal.some(o=>o.code===t.code),!car.kit.issues.length);
+   assert.equal(motorTrial(player,0,false,t.code),t);
+   assert.equal(opponent(player,i,'trials'),car);
+  }
+  assert.equal(JSON.stringify(player),before);
+ }
+ assert.ok(total>175);
+});
+
+test('Motor comparisons respect Hawk markings, the sealed ZHB, 9T wires, pole counts and measured Kv',()=>{
+ const hawk=tunedProfile('prod32'),closed=tunedProfile('f132',null,{frame:'mack'});
+ assert.equal(opponent(closed,2,'trials'),closed);
+ assert.equal(motorTrials(closed).length,0);
+ const markings=motorTrials(hawk,true).filter(t=>t.field==='arm');
+ assert.deepEqual(markings.map(t=>t.name),['PS-4016 RUS','PS-4016 НК']);
+ assert.equal(markings[0].car.power,markings[1].car.power);
+ const prod=tunedProfile('prod24',null,{drive:'bldc',measuredKv:9750});
+ const legal=motorTrials(prod,true);
+ assert.equal(legal.length,2);
+ for(const t of legal){
+  assert.equal(t.field,'wire9');assert.equal(t.car.setup.measuredKv,9750);
+  assert.equal(t.car.setup.unit,'ru9');assert.equal(t.car.kit.poles,12);
+ }
+ const club=motorTrials(prod).filter(t=>t.field==='unit');
+ assert.ok(club.length&&club.every(t=>t.car.kit.kv!==9750&&t.car.kit.issues.length));
+ const zh=tunedProfile('es32',null,{drive:'bldc',unit:'zh6',measuredKv:12500});
+ const zh12=motorTrials(zh,true).find(t=>t.code==='unit=zh12');
+ assert.equal(zh12.car.kit.kv,16000);
+ assert.equal(zh12.car.kit.poles,12);
+ assert.match(zh12.name,/≈/);
+});
+
+test('Motor comparison keeps the chosen angles, air gaps and segmentation from qualifying to lane rotation and CSV',()=>{
+ const car=tunedProfile('es24'),n=8;
+ const opponents=fieldEntries(car,n,1,'trials',true);
+ let series=createSeries({russian:true,course:'orsk',count:n,qual:60,duration:60,model:car.id,lane:1,
+  level:1,setup:car.setup,opponents},cleanRun);
+ const bank=[freshLanes()],storage={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ const moves=new Set();
+ for(let i=0;i<9;i++){
+  const h=new TimedHeat(series,circuit('orsk'),car,bank,cleanRun);
+  if(!h.qual)moves.add(h.sessions[1].index);
+  for(const [j,s] of h.sessions.entries()){
+   assert.deepEqual(s.car.setup,j?opponents[j].setup:car.setup);
+   s.laps=[{time:5+j/10}];
+  }
+  h.complete();assert.ok(saveCup(series,bank,storage));series=loadCup(storage).series;
+ }
+ assert.equal(moves.size,n);
+ const csv=protocol(series);
+ for(const text of ['4 сегм.','20°','зазор 0,10 мм','18 вит. AWG 24'])assert.ok(csv.includes(text),text);
+});
+
+test('Motor reference laps on the same slot are repeatable and independent of the actual driver level',()=>{
+ const player=tunedProfile('es24'),course=circuit('orsk'),slot=laneIndex(2,course);
+ const own=trialLap(player,course,slot,2);
+ const fast=motorTrial(player,0,false,'timing=26').car;
+ const other=trialLap(fast,course,slot,2);
+ assert.ok(Number.isFinite(other)&&Number.isFinite(own)&&other!==own);
+ const slower=opponent(player,1,'trials',false,course,slot,0);
+ assert.equal(own,trialLap(player,course,slot,2));
+ assert.equal(motorTrial(player,0,false,'unavailable').car,opponent(player,0,'trials'));
+ assert.equal(other,trialLap(fast,course,slot,2));
+ assert.equal(slower,opponent(player,1,'trials',false,course,slot,2));
+});

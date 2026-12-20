@@ -6,6 +6,7 @@ import {callPlan} from './custody.js';
 import {postMap} from './post-map.js';
 import {cupPodium} from './podium.js';
 import {stopLabel} from './marshal.js';
+import {motorTrials} from './motor-trials.js';
 import {tourJournal} from './lap-journal.js';
 import {pilotTimes} from './lap-journal-ui.js';
 import {saveCSV} from './results.js';
@@ -197,6 +198,16 @@ export function cupMenu(heat,options){
    const stages=stagesRU({model,count,laneCount:n,cut:cut.value});
    const time=attempts*+$('tourQual').value+(ru?stages.length:large?2:1)*n*+timer.value;
    set('tourLabel',ru?'РОССИЙСКИЕ ПРАВИЛА · АДАПТАЦИЯ':'КЛУБНЫЙ КУБОК');
+   const plan=$('tourMotorPlan');
+   plan.hidden=$('tourCars').value!=='trials';
+   if(!plan.hidden){
+    const choices=motorTrials(options.profile,ru);
+    const used=choices.slice(0,count-1);
+    plan.textContent=used.length?
+     'Шасси, передача и шины как у тебя. Вариантов двигателя в группе — '+used.length+
+     (used.length<count-1?' с повторами. ':'. ')+used.slice(0,3).map(t=>t.name).join(' / ')+(used.length>3?' и другие.':'.'):
+     'Для этой сборки нет подходящих замен двигателя. Соперники поедут на копиях твоей машины.';
+   }
    $('tourGo').disabled=ru&&options.profile.kit.issues.length>0;
    set('tourStatus',$('tourGo').disabled?'Техком · '+options.profile.kit.issues.join(' ')+' Исправьте на рабочем месте или выберите клубный формат.':'');
    if(ru){
@@ -213,7 +224,7 @@ export function cupMenu(heat,options){
     'После квалификации все пилоты выходят в финал.')+
     ' Смена после каждого заезда. Выигрывает пилот с наибольшей дистанцией в финале. Время на трассе — '+Math.floor(time/60)+' мин '+time%60+' с.');
   };
-  for(const id of ['tourCount','tourTime','tourQual','tourCut'])$(id).onchange=rules;
+  for(const id of ['tourCount','tourTime','tourQual','tourCut','tourCars'])$(id).onchange=rules;
   $('tourFormat').onchange=()=>{counts();rules()};
   counts();rules();route(1,n);
   set('tourGo','На квалификацию');
