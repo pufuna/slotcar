@@ -71,10 +71,18 @@ export class HeatQueue{
    // Do not apply a newly pressed trigger to time before the local
    // client received the green signal, even at a packet boundary.
    const missed=Math.floor(late/dt)-s.sent;
-   const silent=missed>0||due>60;
+   // If a frame was just over 250 ms, only the expired prefix is
+   // neutral. The last 60 ticks can still contain a recent press.
+   const expired=Math.max(missed,due-60);
+   const silent=expired>0;
    const ramp=!silent&&typeof gas==='function';
-   const n=Math.min(missed>0?missed:Infinity,ramp?4:60,due);
-   const data=[n,silent?0:ramp?gas(n):gas,brake,choke];
+   const limit=Math.min(silent?expired:Infinity,ramp?4:60,due);
+   // Time from the midpoint of the first due tick to this frame. A
+   // timestamped input may request fewer ticks to end at a key edge.
+   const sample=silent?0:ramp?gas(limit,elapsed-(s.sent+.5)*dt):gas;
+   const [n,value]=ramp&&Array.isArray(sample)?sample:[limit,sample];
+   if(n>limit)break;
+   const data=[n,value,brake,choke];
    if(!this.enqueue(local,data,elapsed))break;
    if(send(data)===false)break;
    due-=n;

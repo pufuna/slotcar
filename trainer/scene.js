@@ -291,11 +291,13 @@ let viewMode=views.includes(localStorage.view)?localStorage.view:'pilot';
 const mobile=()=>viewMode==='hood'||viewMode==='chase';
 function cycleView(){mode(inspect?viewMode:views[(views.indexOf(viewMode)+1)%views.length])}
 let desk,returnToDesk=false;
-let running=false,paused=false,record=0,key=false,mouse=false;
+let running=false,paused=false,record=0,driveSince=0,pointer=null;
+const eventTime=e=>e?.isTrusted?e.timeStamp:performance.now();
 const brakes=brakePanel($,localStorage),brakeKeys=new BrakeKeys();
 let choke=0,sensitivity=.5;
 const startOnGas=triggerStart(),triggerGate=new TriggerGate();
 function releaseControls(){
+ pointer=null;drag=null;staged.clear();
  triggerGate.reset();startOnGas(0,false);
 }
 const staged=new StagedThrottle(localStorage);
@@ -488,7 +490,7 @@ function reset(index=game.index,session){
  laneControl(number);
  $('lapDelta').hidden=true;
  text('last',game.laps.length?fmt(game.laps.at(-1).time):'—');
- running=paused=mouse=key=false;staged.clear();snap=true;
+ running=paused=false;snap=true;
  if(!parkedPractice)localStorage.lane=index;
  mixedLap=false;loadRecords();
  $('laneButton').style.setProperty('--lane',color);
@@ -864,17 +866,17 @@ function exitRace(toMenu=false){
  restorePractice();
  myBench();if(returning&&!toMenu)career.open();
 }
-function change(){
+function change(event){
  brakeKeys.clear();
  if(desk.active)return;
  if(running){releaseControls();overlay.close()}
  if(botRace&&game.finish!=null){botSetup();return}
- if(multiplayer.active){mouse=key=false;staged.clear();multiplayer.menu();return}
+ if(multiplayer.active){multiplayer.menu();return}
  if(multiplayer.open)return;
  if(graphicsLost&&!running)return;
  if(inspect)mode(viewMode);
- if(running){paused=true;running=false;mouse=key=false;staged.clear()}
- else if(!$('modal').open){paused=false;running=true}
+ if(running){paused=true;running=false}
+ else if(!$('modal').open){paused=false;running=true;driveSince=eventTime(event)}
  document.body.classList.toggle('driving',running);
  if(botRace&&paused)botSetup();
 }
@@ -1231,36 +1233,49 @@ window.onkeydown=e=>{
   if(inspect)inspectCar();else if(paused||running)change();else if(!botRace&&!multiplayer.active)myBench();
  }
  if(stageCodes.includes(e.code)&&!inspect){
-  e.preventDefault();staged.press(e.code);if(!running)change();
+  e.preventDefault();if(!running)change(e);
+  if(running)staged.press(e.code,eventTime(e));
  }
  if(e.code==='Space'){
   e.preventDefault();drivingSpace=true;
   if(inspect){if(!stationaryView())playPreview(!playing);return}
-  key=true;if(!running)change();
+  if(!running)change(e);
+  if(running)staged.press(e.code,eventTime(e));
  }
 };
 window.onkeyup=e=>{
- brakeKeys.release(e.code);staged.release(e.code);
+ brakeKeys.release(e.code);staged.release(e.code,eventTime(e));
  if(e.code==='Space'){
   if(drivingSpace)e.preventDefault();
-  drivingSpace=key=false;
+  drivingSpace=false;
  }
 };
 screen.onpointerdown=e=>{
- if(e.button)return;
+ if(e.button||pointer!==null)return;
+ pointer=e.pointerId;
  screen.setPointerCapture(e.pointerId);
  if(inspect){drag=[e.clientX,e.clientY,angle,pitch];screen.style.cursor='grabbing';return}
- mouse=true;if(!running)change();
+ if(!running)change(e);
+ if(running)staged.press('Pointer',eventTime(e));
 };
 screen.onpointermove=e=>{
- if(!inspect||!drag)return;
+ if(!inspect||!drag||e.pointerId!==pointer)return;
  angle=drag[2]+(e.clientX-drag[0])*.009;
  pitch=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.006,.055,1.56);snap=true;
 };
-screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
- mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
+screen.onlostpointercapture=window.onpointerup=window.onpointercancel=e=>{
+ if(e.pointerId!==pointer)return;
+ pointer=null;staged.release('Pointer',eventTime(e));drag=null;
+ if(inspect)screen.style.cursor='grab';
 };
-window.onblur=()=>{releaseControls();drivingSpace=false;brakeKeys.clear();if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
+function loseFocus(){
+ releaseControls();brakeKeys.clear();
+ if(inspect)screen.style.cursor='grab';
+ if(running&&!multiplayer.active)change();
+}
+window.addEventListener('blur',loseFocus);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()});
+$('raceBar').addEventListener('click',releaseControls);
 let port,reader,level=null,stamp=0,low=null,high=null;
 function serialStatus(){
  const connected=Boolean(port);
@@ -1618,9 +1633,10 @@ function frame(now){
  const analogue=input(now,delta);
  const stop=brakes.fraction(physical),step=physical?.step??choke;
  const blocked=analogue==null||cup&&(!botRace||botRace.spectator)||multiplayer.active&&(!multiplayer.driving||game.finish!=null);
- const target=blocked?0:key||mouse?1:staged.gas;
+ const target=blocked?0:staged.gas;
  const trigger=blocked?0:analogue;
- let gas=Math.max(trigger,staged.sample(target,0));
+ // Reading the HUD must not release a ramp before its last scheduled tick.
+ let gas=Math.max(trigger,staged.rise?Math.min(staged.level,target):target);
  // Loading the first on-track shaders can stall a slow GPU. Show the
  // grid before starting the local clock or playing the first signal.
  // Network heats already wait for all peers to render their grids.
@@ -1629,21 +1645,27 @@ function frame(now){
   const n=multiplayer.active?networkLaps:game.laps.length;
   if(multiplayer.active){
    // Transmit the actual sampled trigger so peers don't need our settings.
-   const command=staged.level<target?ticks=>gas=Math.max(trigger,staged.sample(target,ticks*dt)):gas;
+   const command=!blocked&&(staged.changes.length||staged.level!==target)?(limit,age)=>{
+    const sample=staged.packet(now-age*1000,limit,dt,trigger);
+    gas=sample[1];return sample;
+   }:gas;
    acc=multiplayer.step(game,command,stop,step,now);
    networkLaps=game.laps.length;
    multiplayer.display();
   }else{
-   acc+=delta;
-   while(acc>=dt){
+   // A resume can happen between frames, or inside input() itself.
+   // Preserve the fractional tick but never charge paused wall time.
+   acc+=Math.min(delta,Math.max(0,(now-driveSince)/1000));
+   while(acc+1e-12>=dt){
+    const demand=staged.at(now-(acc-dt/2)*1000);
     const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
-    gas=Math.max(trigger,staged.sample(waiting?0:target,dt));
+    gas=Math.max(trigger,staged.sample(waiting||blocked?0:demand,dt));
     if(botRace)botRace.step(gas,stop,step);
     else{
      practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
      practiceBox.advance(dt);
     }
-    acc-=dt;
+    acc=Math.max(0,acc-dt);
    }
    if(!cup){
     if(botRace&&!botRace.groupPractice)stats.sprint(game,botRace.cars);
@@ -1651,7 +1673,7 @@ function frame(now){
    }
    if(game.justReturned){game.justReturned=false;snap=true}
    if(botRace&&game.finish!=null){
-    running=false;paused=true;mouse=key=false;staged.clear();
+    running=false;paused=true;releaseControls();
     if(cup)checkpoint();
     document.body.classList.remove('driving');botSetup();snap=true;
    }

@@ -13120,3 +13120,94 @@ test('Even long practices with every individual setup adjustment keep concise ch
   assert.equal(new Set(labels).size,labels.length,id);
  }
 });
+
+// Treat display refresh as a way to group fixed ticks, not as the input clock.
+test('Digital throttle preserves short taps, overlap and partial travel at seven frame rates for every class',()=>{
+ const events=[
+  [7,'KeyZ',true],[39,'Space',true],[66,'Pointer',true],[85,'Space',false],
+  [102,'Pointer',false],[113,'KeyX',true],[126,'KeyZ',false],[151,'KeyX',false],
+  [251,'Space',true],[264,'Space',false],[518,'KeyV',true],[630,'KeyV',false],
+  [812.5,'KeyZ',true],[827,'KeyZ',false]
+ ];
+ function replay(id,rise,hz){
+  const k=new StagedThrottle({}),s=new Session(3,tunedProfile(id),circuit('orsk'));
+  k.select('orsk',4);k.setRise(rise);
+  const demands=[],samples=[];
+  let index=0,previous=0,credit=0;
+  for(let f=1;f<=hz;f++){
+   const now=f*1000/hz;
+   while(index<events.length&&events[index][0]<=now){
+    const [when,code,down]=events[index++];
+    if(down)k.press(code,when);else k.release(code,when);
+   }
+   credit+=(now-previous)/1000;previous=now;
+   while(credit+1e-12>=dt){
+    const target=k.at(now-(credit-dt/2)*1000);
+    demands.push(target);samples.push(k.sample(target,dt));
+    s.tick(k.level,.55,0);
+    credit=Math.max(0,credit-dt);
+   }
+  }
+  assert.equal(samples.length,240);
+  assert.equal(demands[0],0);assert.equal(demands[21],1);
+  assert.equal(demands[25],.3);assert.equal(demands[32],.55);
+  assert.equal(demands[59],0);assert.equal(demands[60],1);assert.equal(demands[64],0);
+  assert.equal(k.gas,0);assert.equal(k.level,0);
+  return {samples,v:s.v,s:s.s,clock:s.clock,offs:s.offs,motor:s.motorTemp,wear:s.tyres.loss};
+ }
+ for(const {id} of classes)for(const rise of [0,400]){
+  const expected=replay(id,rise,240);
+  for(const hz of [5,30,60,75,120,144])assert.deepEqual(replay(id,rise,hz),expected,id+' '+hz+' Hz');
+ }
+});
+
+test('Digital throttle cancels pending edges and ramp travel at pause, lane switch or focus loss',()=>{
+ const k=new StagedThrottle({});k.select('orsk',4);k.setRise(300);
+ k.press('Space',10);k.release('Space',44);
+ k.press('Pointer',49);k.press('KeyX',51);k.release('Pointer',55);
+ assert.equal(k.at(9.999),0);
+ assert.equal(k.at(10),1);assert.equal(k.sample(1,.15),.5);
+ assert.equal(k.at(44),0);assert.equal(k.at(50),1);assert.equal(k.at(55),.55);
+ k.press('KeyZ',60);k.release('KeyX',130);k.release('KeyZ',200);
+ k.clear();
+ assert.equal(k.level,0);assert.equal(k.at(160),0);assert.equal(k.gas,0);
+ k.press('KeyV',253);k.select('orsk',3);assert.equal(k.at(254),0);
+ // At an exact midpoint the new event applies on both peers.
+ k.press('Space',300);
+ assert.equal(k.at(300-1e-10),1);
+});
+
+test('SC54 gas edges split a packet at the tick of each tap, including after a slow frame',()=>{
+ const create=()=>new HeatQueue([new Session(3),new Session(4)],0);
+ const a=create(),b=create(),k=new StagedThrottle({});
+ k.select('ufa',4);
+ const local=[],sent=[];
+ function drive(t){
+  const packet=(limit,age)=>k.packet((t-age)*1000,limit,dt,0);
+  a.submit(3,t,packet,.55,0,data=>{
+   assert.ok(b.enqueue(3,data,t));sent.push(data);
+   for(let j=0;j<data[0];j++)local.push(data[1]);
+  });
+  b.submit(4,t,0,.55,0,data=>assert.ok(a.enqueue(4,data,t)));
+  a.drain();b.drain();
+ }
+ k.press('Space',10);k.release('Space',130);
+ drive(.16);
+ assert.equal(a.tick,38);
+ for(let i=0;i<38;i++){
+  const t=(i+.5)*dt;
+  assert.equal(local[i],t>=.01&&t<.13?1:0);
+ }
+ // The next frame is 270 ms late. Its old edge must be neutral and
+ // the new 50 ms press must survive the 250 ms catch-up boundary.
+ k.press('Pointer',162);k.release('Pointer',178);
+ k.press('KeyX',200);k.release('KeyX',250);
+ drive(.43);drive(.45);
+ assert.equal(a.tick,108);assert.equal(b.tick,108);
+ assert.deepEqual(local.slice(38,48),Array(10).fill(0));
+ assert.deepEqual(local.slice(48,60),Array(12).fill(.55));
+ assert.ok(local.slice(60).every(v=>v===0));
+ assert.ok(sent.every(data=>data.length===4&&data[0]>=1&&data[0]<=60));
+ for(const field of ['s','v','clock','driveTravel','offs','motorTemp','laps'])
+  assert.deepEqual(a.cars.map(s=>s[field]),b.cars.map(s=>s[field]));
+});

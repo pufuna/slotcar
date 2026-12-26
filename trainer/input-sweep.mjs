@@ -1,0 +1,54 @@
+// Run with node input-sweep.mjs. Replay two differently paced drivers
+// on each lane, including overlapping keys, short taps and a slow trigger.
+import {Session,dt} from './simulation.js';
+import {classes} from './classes.js';
+import {venues,circuit} from './track.js';
+import {tunedProfile} from './setup.js';
+import {HeatQueue} from './racing.js';
+import {StagedThrottle} from './stages.js';
+import {validInput} from './heat.js';
+import assert from 'node:assert/strict';
+const periods=[1000/75,1000/144,1000/30,150,38,70,20];
+let cases=0,steps=0,packets=0,laps=0,offs=0;
+for(const venue of venues.filter(v=>!v.plan)){
+ const course=circuit(venue.id);
+ for(const {id} of classes)for(let lane=0;lane<course.lanes;lane++){
+  const lanes=[lane,(lane+1)%course.lanes];
+  const make=()=>new HeatQueue(lanes.map(i=>new Session(i,tunedProfile(id),course)),0);
+  const peers=[make(),make()],inputs=peers.map((_,i)=>{
+   const k=new StagedThrottle({});k.select(course.id,i+1);k.setRise(i?400:0);
+   return k;
+  });
+  const commands=peers.map((_,i)=>{
+   const items=[];
+   for(let j=0;j<20;j++){
+    const t=j*507+7+i*47;
+    items.push([t,'KeyZ',true],[t+95,'Pointer',true],[t+123,'Pointer',false],[t+239,'Space',true],[t+315,'KeyZ',false],[t+332,'Space',false],[t+350,'KeyX',true],[t+471,'KeyX',false]);
+   }
+   return items;
+  });
+  const counts=[0,0],frames=[0,0];
+  // Deliver every packet in order. Other tests cover draw stalls and
+  // late start signals. Here the two render loops run independently.
+  while(Math.min(...frames)<11000){
+   const i=frames[0]<=frames[1]?0:1,k=inputs[i],other=peers[1-i];
+   const now=frames[i]=Math.min(11000,frames[i]+periods[(lane+i+counts[i]++)%periods.length]);
+   const t=now/1000;
+   while(commands[i].length&&commands[i][0][0]<=now){
+    const [ts,code,down]=commands[i].shift();
+    if(down)k.press(code,ts);else k.release(code,ts);
+   }
+   const cmd=k.changes.length||k.level!==k.gas?(n,age)=>k.packet(now-age*1000,n,dt,0):k.gas;
+   peers[i].submit(lanes[i],t,cmd,.55,0,data=>{
+    assert.ok(validInput(data));packets++;assert.ok(other.enqueue(lanes[i],JSON.parse(JSON.stringify(data)),t));
+   });
+   for(const q of peers)q.drain();
+  }
+  for(const peer of peers)assert.equal(peer.tick,11/dt);
+  for(const field of ['s','v','clock','driveTravel','wheelTravel','offs','motorTemp','laps','damage','tyres'])
+   assert.deepEqual(peers[0].cars.map(s=>s[field]),peers[1].cars.map(s=>s[field]));
+  for(const s of peers[0].cars){steps+=peers[0].tick;laps+=s.laps.length;offs+=s.offs}
+  cases++;
+ }
+ console.log(venue.id,{cases,steps,packets,laps,offs});
+}
