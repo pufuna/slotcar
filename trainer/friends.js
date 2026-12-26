@@ -7,6 +7,8 @@ import {forgetLayout} from './track.js';
 import {roomGarage} from './room-garage.js';
 import {formats,limits,readCar,checkedGrid,sameGrid,details} from './grid.js';
 import {HeatQueue} from './racing.js';
+import {sprintJournal,journalTime} from './lap-journal.js';
+import {pilotTimes} from './lap-journal-ui.js';
 import {RaceStart} from './race-start.js';
 import {dt} from './simulation.js';
 import {online} from './online.js';
@@ -51,7 +53,7 @@ export function friends(ui){
   $('launch').disabled=host&&!complete();
   show('backRace',playing&&!ended);show('roomPodium',playing&&ended);
   show('roomNav',playing);show('leave',!playing);
-  if(playing)$('roomImpact').textContent=host?'Комната закроется для всех участников.':'Вы покинете комнату. Общий заезд завершится.';
+  if(playing)$('roomImpact').textContent=ended?'Сохраните нужные круги в CSV до выхода.':host?'Комната закроется для всех участников.':'Вы покинете комнату. Общий заезд завершится.';
   $('leave').textContent=net?(host?'Закрыть комнату':'Выйти из комнаты'):'Назад';
   if(!pending||playing){show('codeOut',false);show('codeIn',false)}
  }
@@ -80,8 +82,12 @@ export function friends(ui){
    const number=laneNumber(car.index,config.course);
    label.textContent=(name?number+' · '+name:'Дорожка '+number)+(car.index===local?' · ты':'');
    label.title=label.textContent;
+   if(heat&&ended){
+    label.replaceChildren();
+    pilotTimes(el,label,label.title,()=>sprintJournal(car,name||'Дорожка '+number,true));
+   }
    el.append(chip,label,b);
-   b.textContent=heat?car.laps.length+' кр.'+(car.finish!=null?'　·　'+car.finish.toFixed(3).replace('.',',')+' с':''):'В комнате';
+   b.textContent=heat?car.laps.length+' кр.'+(car.finish!=null?'　·　'+journalTime(Math.round(car.finish*1000))+' с':''):'В комнате';
    if(heat&&!started){
     b.textContent=staging.ready.has(car.index)||staging.checking?'Готов':
      host||car.index===local?'Загрузка трассы':'В комнате';
@@ -101,8 +107,15 @@ export function friends(ui){
  $('roomPodium').onclick=()=>{
   if(heat&&ended)ui.podium(heat,car=>names.get(car.index)||'Дорожка '+laneNumber(car.index,config.course));
  };
+ function disconnected(message,notify=false){
+  // A background exchange can finish the race before display(). Once
+  // all times are local, only this pilot can dismiss the result sheet.
+  if(heat?.every(car=>car.finish!=null))return;
+  close(message,notify);
+ }
  function close(msg='',notify=false){
   if(heat&&$('podium').open)$('podium').close();
+  if(heat&&$('lapBook').open)$('lapBook').close();
   clearTimeout(timeout);clearInterval(backup);serial++;$('linkUp').disabled=false;
   if(cloud)cloud.close(notify);
   else for(const p of links)p.pipe.close(notify&&p.online);
@@ -137,10 +150,11 @@ export function friends(ui){
   $('raceBar').textContent=!started?beforeStart():remain>0?'Старт через '+remain:
    waiting?(waiting.seconds>9?'Ждём восстановления · ':'Нет сигнала · ')+label(waiting.lane)+' · '+Math.floor(waiting.seconds)+' с':
    (me.finish!=null?'Финиш':config.laps?Math.min(config.laps,me.laps.length+1)+' / '+config.laps+' кр.':'Тренировка')+'　·　'+position+' из '+order.length+'　·　Esc';
-  if(room.open)list();
+  // Keep the result buttons mounted for pointer release and gamepad focus.
+  if(room.open&&!ended)list();
   if(!ended&&order.every(car=>car.finish!=null)){
    clearInterval(backup);ended=true;
-   $('roomTitle').textContent='Финиш';say('Круги и время от старта до финиша.');
+   $('roomTitle').textContent='Финиш';say('Нажмите на имя пилота, чтобы открыть его круги и время старта.');
    buttons();list();if(!room.open)room.showModal();
   }
  }
@@ -218,7 +232,7 @@ export function friends(ui){
   const {t}=packet;
   if(t==='leave'&&p.online){
    if(host&&cloud&&!heat){p.pipe.close();return freeSeat(p)}
-   return close(host?'Пилот вышел из комнаты. Создайте новый заезд.':'Хозяин закрыл комнату.',host);
+   return disconnected(host?'Пилот вышел из комнаты. Создайте новый заезд.':'Хозяин закрыл комнату.',host);
   }
   if(t==='desk'){
    // An edit sent while the host presses Start must not abort the race.
@@ -305,7 +319,7 @@ export function friends(ui){
     p.pipe.send({t:'hello',name:mine});
    };
    say('Подключено. Дождись старта у хозяина.');buttons();greet();
-  },()=>close('Связь прервалась. Создайте комнату заново. При строгом NAT прямое соединение может быть недоступно.'));
+  },()=>disconnected('Связь прервалась. Создайте комнату заново. При строгом NAT прямое соединение может быть недоступно.'));
   return p;
  }
  async function processCode(task){
@@ -373,7 +387,7 @@ export function friends(ui){
   const asks=new Map();
   const byPipe=pipe=>links.find(p=>p.pipe===pipe);
   cloud=online({host,mine,owner},{
-   fail:close,
+   fail:disconnected,
    ready:()=>say('Комната открыта. Для входа друзья указывают твой ник «'+mine+'».'),
    connecting:()=>say('Ищем комнату «'+owner+'»…'),
    waiting:()=>say('Запрос отправлен. Дождись подтверждения хозяина.'),
@@ -402,7 +416,7 @@ export function friends(ui){
    },
    receive(pipe,packet){incoming(byPipe(pipe),packet)},
    left(pipe){
-    if(heat)return close('Участник отключился. Создайте новый заезд.');
+    if(heat)return disconnected('Участник отключился. Создайте новый заезд.');
     const p=byPipe(pipe);
     if(p)freeSeat(p);
    }

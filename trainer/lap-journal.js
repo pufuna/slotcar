@@ -93,10 +93,23 @@ export function practiceJournal(s,name,group=false){
   selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};
 }
 
-export function sprintJournal(s,name){
- const lane=laneNumber(s.index,s.course);
- return {course:s.course,name,model:s.car.name,mode:'Гонка с ботами',selected:0,
-  entries:[stint(lane,'Дорожка '+lane,s.laps)]};
+// In a lap race the clock runs from green. The first 24 cm precede
+// lap one. Round each crossing only after adding the unrounded lap times.
+export function sprintJournal(s,name,online=false){
+ const lane=laneNumber(s.index,s.course),entry=stint(lane,'Дорожка '+lane,s.laps);
+ const split={elapsed:ms(s.finish??s.clock),finished:s.finish!=null,
+  gas:s.firstGas==null?null:ms(s.firstGas),line:null,full:null};
+ if(s.firstLine!=null){
+  let at=s.firstLine;
+  split.line=ms(at);
+  for(const [i,row] of entry.rows.entries()){
+   at+=s.laps[i].time;
+   row.elapsed=ms(at);
+  }
+  split.full=ms(at)-split.line;
+ }
+ return {course:s.course,name,model:s.car.name,mode:online?'Гонка с друзьями':'Гонка с ботами',
+  selected:0,split,entries:[entry]};
 }
 
 // Reopen a stage from a checkpoint without building a live heat or
@@ -170,6 +183,7 @@ function journalData(book){
  const stageBest=combined?lapStats(book.entries.flatMap(e=>e.rows)).best:null;
  if(combined)header.push('К лучшему на этапе, с');
  if(book.practice)header.push('Мотор, °C','Клиренс, мм','Настройка или обслуживание на круге');
+ if(book.split)header.push('От сигнала до первого газа, с','От сигнала до линии старта, с','От сигнала до конца круга, с');
  const several=book.builds?.length>0;
  if(several)header.push('Сборка на финише','Оснащение','К лучшему на этой сборке и дорожке, с');
  const data=[header],info=[safeName(course.city+' · '+course.name),model,safeName(name),mode];
@@ -184,6 +198,7 @@ function journalData(book){
    const row=[...info,lap.round??'',lap.lane,lap.index,journalTime(lap.time),best===null?'':journalTime(lap.time-best)];
    if(combined)row.push(journalTime(lap.time-stageBest));
    if(book.practice)row.push(number(lap.temperature,1),number(lap.clearance,2),lap.mixed?'Да':'');
+   if(book.split)for(const t of [book.split.gas,book.split.line,lap.elapsed])row.push(t==null?'':journalTime(t));
    if(several)row.push(lap.build.number,safeName(lap.build.description),
     lap.mixed?'':journalTime(lap.time-fastest.get(lap.build)));
    data.push(row);

@@ -41,7 +41,15 @@ export function openCupHistory(series){
 
 export function openJournal(book){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
- const {name,model,mode,course,practice,entries,qual}=book;
+ const {name,model,mode,course,practice,entries,qual,split}=book;
+ $('bookStart').hidden=$('bookElapsed').hidden=!split;
+ if(split){
+  const seconds=t=>t==null?'—':journalTime(t)+' с';
+  set('bookStartTitle',split.finished?'Финиш':'Время заезда');
+  set('bookRaceTime',seconds(split.elapsed));
+  set('bookGas',seconds(split.gas));
+  set('bookLine',seconds(split.line));
+ }
  let selected=book.selected,fastest=!!qual,page=0,rows,best;
  const perPage=8,session=lapStats(entries.flatMap(e=>e.rows));
  const multi=!practice&&entries.length>1;
@@ -128,6 +136,7 @@ export function openJournal(book){
    }else number.textContent=lap.index+(lap.mixed?' *':'');
    tr.insertCell().textContent=journalTime(lap.time);
    tr.insertCell().textContent=quickest?'Лучший':(delta>0?'+':'')+journalTime(delta);
+   if(split)tr.insertCell().textContent=journalTime(lap.elapsed);
    if(practice){
     for(const [metric,n] of [[lap.temperature,1],[lap.clearance,2]]){
      tr.insertCell().textContent=Number.isFinite(metric)?metric.toFixed(n).replace('.',','):'—';
@@ -144,7 +153,7 @@ export function openJournal(book){
   rows=journalRows(book,selected,fastest,filter);
   const stats=lapStats(rows);best=stats.best;
   set('bookCount',stats.count);set('bookBest',journalTime(best));set('bookMean',journalTime(stats.average));
-  set('bookTotal',stats.count?journalDuration(stats.total):'—');
+  set('bookTotal',stats.count?journalDuration(split?.full??stats.total):'—');
   set('bookSort',fastest?'Сначала лучшие':'Сначала новые');
   $('bookSort').disabled=rows.length<2;
   const first=rows.find(l=>l.trace);
@@ -154,7 +163,7 @@ export function openJournal(book){
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',filter?'На этой дорожке ещё нет кругов с выбранной сборкой.':practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);
-  const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
+  const note=split?'Отсчёт идёт от сигнала старта. Первый круг начинается при пересечении линии.':practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
     multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
   const saved=book.saved;

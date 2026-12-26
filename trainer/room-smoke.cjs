@@ -35,7 +35,67 @@ async function player(name,guest=false){
  const prefs=await js('prefs()'),bench=await js('bench()');
  await js(`click('friends');el('nickname').value='${name}';
   el('connectionMode').value='lan';el('connectionMode').onchange();0`);
- return {js,until,prefs,bench};
+ return {js,until,prefs,bench,capture:()=>window.webContents.capturePage()};
+}
+async function finishRace(players){
+ // Simulate two foreground keyboards. Keep the 3D view small on CPU-only
+ // hosts so the 250 ms stale-input guard does not continually cut power.
+ for(const p of players){
+  await p.until("el('raceBar').getClientRects().length&&!el('room').open");
+  await p.js(`Object.defineProperty(document,'hasFocus',{value:()=>true});
+   el('screen').style.cssText+=';width:320px!important;height:180px!important';
+   dispatchEvent(new Event('resize'));
+   dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ'}));0`);
+ }
+ for(const p of players)await p.until("el('room').open&&el('roomTitle').textContent==='Финиш'",720);
+ const readings=[];
+ for(const [index,p] of players.entries()){
+  await p.js("dispatchEvent(new KeyboardEvent('keyup',{code:'KeyZ'}));0");
+  assert.equal(await p.js("document.querySelectorAll('#standings .pilotTimes').length"),2);
+  const rows=[];
+  for(const name of ['Вираж','Искра']){
+   const button=await p.js(`(()=>{
+    const b=[...document.querySelectorAll('#standings button')].find(el=>el.textContent.includes('${name}'));
+    const time=b.closest('div').querySelector('b').textContent;
+    b.click();return time;
+   })()`);
+   const r=await p.js(`[el('lapBook').open,el('bookCount').textContent,el('bookRaceTime').textContent,
+     el('bookLine').textContent,el('bookGas').textContent,el('bookRows').rows[0].cells[4].textContent,
+     el('bookBest').textContent,el('bookTotal').textContent]`);
+   console.log(name,r);
+   assert.equal(r[0],true);assert.equal(r[1],'5');assert.ok(button.includes(r[2]));
+   assert.equal(r[2],r[5]+' с');assert.notEqual(r[3],'—');assert.notEqual(r[4],'—');
+   rows.push(r);
+   if(name==='Вираж'&&!index&&process.argv.includes('--shots')){
+    const dir=process.argv[process.argv.indexOf('--shots')+1];
+    await new Promise(resolve=>setTimeout(resolve,300));
+    require('node:fs').writeFileSync(join(dir,'sprint.jpg'),(await p.capture()).toJPEG(94));
+   }
+   await p.js("click('bookClose');0");
+   await p.until("!el('lapBook').open&&el('room').open");
+  }
+  readings.push(rows);
+ }
+ assert.deepEqual(readings[0],readings[1]);
+ console.log('Both finish boards and both pilot journals agree');
+ const [host,guest]=players;
+ await guest.js("document.querySelector('#standings .pilotTimes').click();0");
+ const times=await guest.js("el('bookRows').textContent");
+ await host.js("click('roomHome');0");
+ await host.until("!el('room').open&&!el('desk').hidden");
+ await new Promise(resolve=>setTimeout(resolve,1300));
+ const retained=await guest.js("[el('roomTitle').textContent,el('lapBook').open,el('bookRows').textContent]");
+ console.log('After host left',retained.slice(0,2));
+ assert.deepEqual(retained,['Финиш',true,times]);
+ await guest.js("click('bookClose');click('roomPodium');0");
+ await guest.until("el('podium').open");
+ await guest.js("click('podiumBack');click('roomHome');0");
+ await guest.until("!el('room').open&&!el('desk').hidden");
+ for(const p of players){
+  assert.deepEqual(await p.js('prefs()'),p.prefs);
+  assert.deepEqual(await p.js('bench()'),p.bench);
+ }
+ console.log('Finish remains available until local exit and both benches restored');
 }
 async function test(){
  const a=await player('Вираж'),b=await player('Искра',true);
@@ -103,6 +163,7 @@ async function test(){
   };
  }0`);
  await a.js("click('launch')");
+ if(process.argv.includes('--finish'))return finishRace([a,b]);
  if(freeze){
   await a.until("el('raceBar').innerText.includes('Готовы')");
   await b.until("window.resumeAt&&performance.now()>resumeAt+1200");

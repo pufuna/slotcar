@@ -13,7 +13,7 @@ export function saveCSV(text,filename){
 export function sprintProtocol(heat,playerName){
  const rows=[['Место','Пилот','Дорожка','Трасса','Класс','Уровень','Модель и передача',
   'Круг','Время круга, с','Состояние','Время заезда, с','Полных кругов','Сервис, с']];
- const fmt=n=>n.toFixed(3).replace('.',',');
+ const fmt=n=>(Math.round(n*1000)/1000).toFixed(3).replace('.',',');
  for(const [rank,s] of standings(heat.cars).entries()){
   const i=heat.cars.indexOf(s),name=i?pilotNames[i-1]:nickname(playerName)||'Вы';
   const base=[rank+1,safeName(name),laneNumber(s.index,s.course.id),safeName(s.course.city+' · '+s.course.name),

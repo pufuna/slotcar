@@ -7,7 +7,12 @@ import {Contacts} from './collisions.js';
 import {validInput} from './heat.js';
 
 function advance(car,gas,brake,choke,laps){
+ // Lap races start 24 cm before the timing line. A held trigger counts
+ // from green, even when an ESC takes longer to move the car.
+ const approaching=laps&&!car.started;
+ if(approaching&&gas>0&&car.firstGas==null)car.firstGas=car.clock;
  car.tick(gas,brake,choke);
+ if(approaching&&car.started)car.firstLine=car.lapStart;
  if(laps&&car.laps.length>=laps)car.finish=car.lapStart;
 }
 

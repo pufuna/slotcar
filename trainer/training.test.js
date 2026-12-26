@@ -13211,3 +13211,72 @@ test('SC54 gas edges split a packet at the tick of each tap, including after a s
  for(const field of ['s','v','clock','driveTravel','offs','motorTemp','laps'])
   assert.deepEqual(a.cars.map(s=>s[field]),b.cars.map(s=>s[field]));
 });
+
+test('Lap race journals account for the start approach and every crossing on every class and track',()=>{
+ const ms=t=>Math.round(t*1000),fmt=t=>(t/1000).toFixed(3).replace('.',',');
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const course=circuit(id);
+  for(const [index,entry] of classes.entries()){
+   const s=new Session(index,tunedProfile(entry.id),course);
+   const heat=new BotHeat(s,[],3,1),gas=autoDriver(s,1.35,()=>.5);
+   while(heat.countdown)heat.step(1,.55,0);
+   assert.equal(s.clock,0);assert.equal(s.firstGas,undefined);assert.equal(s.firstLine,undefined);
+   const delay=index%2?0:120;
+   for(let i=0;i<delay;i++)heat.step(0,.55,0);
+   heat.step(.3,.55,0);
+   assert.equal(ms(s.firstGas),ms(delay*dt));assert.equal(s.firstLine,undefined);
+   while(!s.started&&s.clock<10)heat.step(.3,.55,0);
+   const first=s.lapStart,stamps=[];
+   assert.equal(s.firstLine,first);assert.ok(first>s.firstGas);
+   while(s.finish==null&&s.clock<120){
+    heat.step(gas(heat.tick),.55,0);
+    if(s.laps.length>stamps.length)stamps.push(ms(s.lapStart));
+   }
+   assert.equal(stamps.length,3);assert.ok(s.finish>0);
+   const b=sprintJournal(s,'Гость'),split=b.split;
+   assert.equal(split.elapsed,ms(s.finish));assert.equal(split.line,ms(first));
+   assert.equal(split.line+split.full,split.elapsed);assert.ok(split.finished);
+   assert.deepEqual(b.entries[0].rows.map(r=>r.elapsed),stamps);
+   assert.equal(journalRows(b,0)[0].elapsed,split.elapsed);
+   const csv=journalCSV(b).split('\r\n'),finish=sprintProtocol(heat,'Гость').split('\r\n').at(-1);
+   assert.equal(csv.length,4);assert.ok(finish.includes('"Финиш";"'+fmt(split.elapsed)+'";"3"'));
+   assert.ok(csv.at(-1).endsWith('"'+[split.gas,split.line,split.elapsed].map(fmt).join('";"')+'"'));
+  }
+ }
+});
+
+test('A paused sprint separates zero throttle, the first gas, the line and an incomplete lap',()=>{
+ const s=new Session(3,tunedProfile('prod24')),heat=new BotHeat(s,[],5,1);
+ const read=()=>sprintJournal(s,'Пилот').split;
+ while(heat.countdown)heat.step(1,.55,0);
+ assert.deepEqual(read(),{elapsed:0,gas:null,line:null,full:null,finished:false});
+ heat.step(1,.55,0);assert.equal(read().gas,0);assert.equal(read().line,null);
+ for(let i=0;i<48;i++)heat.step(.6,.55,0);
+ const start=read();
+ assert.ok(start.line>0&&start.line<start.elapsed);assert.equal(start.full,0);
+ while(!s.laps.length&&s.clock<30)heat.step(.22,.55,0);
+ assert.equal(s.laps.length,1);
+ const elapsed=read().elapsed;
+ for(let i=0;i<60;i++)heat.step(.22,.55,0);
+ assert.equal(read().line,start.line);assert.equal(read().elapsed,elapsed+250);
+ assert.ok(read().full>0&&read().full+read().line<read().elapsed);
+ assert.equal(sprintJournal(s,'Пилот').entries[0].rows.length,1);
+});
+
+test('Race packets preserve a delayed first gas and every gate on both pilot journals',()=>{
+ const make=()=>new HeatQueue([new Session(3),new Session(4)],2);
+ const a=make(),b=make();
+ for(let i=1;i<=360;i++){
+  const t=i*.125;
+  a.submit(3,t,.25,.55,0,p=>assert.ok(b.enqueue(3,p,t)));
+  b.submit(4,t,i>4?.24:0,.55,0,p=>assert.ok(a.enqueue(4,p,t)));
+  a.drain();b.drain();
+  if(a.cars.every(s=>s.finish!=null))break;
+ }
+ for(const i of [0,1]){
+  const own=sprintJournal(a.cars[i],'Гость',true),guest=sprintJournal(b.cars[i],'Гость',true);
+  assert.ok(own.split.finished);assert.equal(own.split.gas,i?500:0);
+  assert.equal(own.mode,'Гонка с друзьями');
+  assert.deepEqual(own.split,guest.split);assert.equal(journalCSV(own),journalCSV(guest));
+ }
+});

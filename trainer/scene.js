@@ -467,10 +467,10 @@ function loadRecords(){
  boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
  record=boardRecords[game.index];
 }
-let networkLaps=0,gridDrawn=false;
+let networkLaps=0,gridDrawn=false,lightsStarted=false;
 function reset(index=game.index,session){
  releaseControls();
- networkLaps=0;gridDrawn=false;
+ networkLaps=0;gridDrawn=lightsStarted=false;
  director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
@@ -1653,6 +1653,11 @@ function frame(now){
    networkLaps=game.laps.length;
    multiplayer.display();
   }else{
+   // Anchor the local three seconds to the frame that plays the first
+   // tone. Loading a new grid or resuming a paused one costs no ticks.
+   if(botRace?.tick<0&&!lightsStarted){
+    lightsStarted=true;driveSince=performance.now();
+   }
    // A resume can happen between frames, or inside input() itself.
    // Preserve the fractional tick but never charge paused wall time.
    acc+=Math.min(delta,Math.max(0,(now-driveSince)/1000));
@@ -1660,8 +1665,15 @@ function frame(now){
     const demand=staged.at(now-(acc-dt/2)*1000);
     const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
     gas=Math.max(trigger,staged.sample(waiting||blocked?0:demand,dt));
-    if(botRace)botRace.step(gas,stop,step);
-    else{
+    if(botRace){
+     const green=botRace.tick===-1;
+     botRace.step(gas,stop,step);
+     // A late frame can span the last red light and part of the race.
+     // Show green and sound the signal before advancing ANY driver.
+     if(green&&botRace.tick===0){
+      acc=0;driveSince=performance.now();break;
+     }
+    }else{
      practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
      practiceBox.advance(dt);
     }

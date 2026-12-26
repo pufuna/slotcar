@@ -1726,8 +1726,11 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #dash #lapJournal:enabled:hover{color:var(--red);background:none}
 #botRows tr,#tourRows tr{cursor:pointer}
 #botRows tr:hover,#tourRows tr:hover{background:var(--tile)}
-#modal button.pilotTimes{display:inline;padding:0;vertical-align:baseline;background:none;border:0;height:auto;color:inherit;text-align:left;font:inherit}
-#modal button.pilotTimes:after{content:'›';color:var(--red);padding-left:6px}
+:is(#modal,#standings) button.pilotTimes{display:inline;padding:0;vertical-align:baseline;background:none;border:0;height:auto;color:inherit;text-align:left;font:inherit}
+#standings button.pilotTimes{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#standings div:has(.pilotTimes){cursor:pointer}
+#standings div:hover .pilotTimes{text-decoration:underline;text-underline-offset:3px}
+:is(#modal,#standings) button.pilotTimes:after{content:'›';color:var(--red);padding-left:6px}
 #modal tr:hover .pilotTimes{text-decoration:underline;text-underline-offset:3px}
 #lapBook{width:min(980px,96vw);padding:0;font-variant-numeric:tabular-nums;overflow:hidden}
 #lapBook[open]{display:flex;flex-direction:column}
@@ -1752,6 +1755,17 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 .bookHead{height:36px;flex-shrink:0}
 .bookHead small{font-size:10px;letter-spacing:.05em;margin:0}
 #bookLanes{overflow:auto;min-height:0}
+#bookStart{margin:18px 10px 0;padding-top:16px;border-top:var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+#bookStart small{font-size:10px}
+#bookRaceTime{display:block;color:var(--red);font:600 32px/1.3 Barlow}
+#bookStart dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0 0}
+#bookStart dt{color:var(--muted)}
+#bookStart dd{margin:0;text-align:right;font-weight:800}
+@media(max-height:610px){
+ #bookStart{margin-top:8px;padding-top:7px}
+ #bookRaceTime{font-size:26px}
+ #bookStart dl{margin-top:4px;gap:5px}
+}
 #bookLanes button{width:100%;height:43px;font-size:13px;border:1px solid transparent;color:var(--primary)}
 .bookHead small:first-child,#bookLanes button>span:first-child{text-align:left;display:flex;align-items:center;gap:8px}
 @media(max-width:980px){
