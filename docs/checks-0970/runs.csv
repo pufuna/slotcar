@@ -1,0 +1,88 @@
+Команда,Код выхода,Строк вывода
+node armature-laps.mjs,0,681
+node audit-layouts.mjs,0,191
+node axial-sweep.mjs,0,156
+node axial-sweep.mjs --laps,0,6201
+node axle-sweep.mjs,0,18
+node balance-sweep.mjs,0,1607
+node balance-sweep.mjs --laps,0,2641
+node ballast-corner.mjs,0,1981
+node ballast-sweep.mjs,0,419
+node ballast-sweep.mjs --laps,0,2641
+node bldc-sweep.mjs,0,56
+node body-sweep.mjs,0,41
+node brake-sweep.mjs,0,961
+node brake-sweep.mjs --release,0,1281
+node brush-sweep.mjs,0,2899
+node brush-sweep.mjs --laps,0,8761
+node camera-check.mjs,0,26
+node clearance-sweep.mjs,0,9
+node club-sweep.mjs,0,5761
+node contact-sweep.mjs,0,46
+node contact-sweep.mjs --bends,0,19
+node contact-sweep.mjs --club,0,46
+node contact-sweep.mjs --rail,0,46
+node cup-sweep.mjs,0,10
+node cup-sweep.mjs --g7,0,6
+node cup-sweep.mjs --prod32,0,6
+node dispatch-sweep.mjs,0,16
+node esc-fit.mjs,0,1342
+node esc-sweep.mjs,0,889
+node esc-sweep.mjs --laps,0,8921
+node euro-bridge-sweep.mjs,0,43
+node euro-bridge-sweep.mjs --junior,0,91
+node euro-bridge-sweep.mjs --machined,0,25
+node field-dimensions.mjs,0,186
+node field-dimensions.mjs --g7,0,26
+node field-fit.mjs,0,448
+node field-fit.mjs --g7,0,793
+node field-heat.mjs,0,56
+node field-sweep.mjs,0,1596
+node field-sweep.mjs --formula,0,346
+node formula-gauge.mjs,0,64
+node formula-laps.mjs,0,521
+node g7-fit.mjs,0,70
+node gear-sweep.mjs,0,148
+node group-practice-sweep.mjs,0,321
+node junior-bridge-fit.mjs,0,190
+node junior-sweep.mjs,0,3001
+node junior-sweep.mjs junior24,0,1201
+node laminate-fit.mjs,0,199
+node lead-fit.mjs,0,361
+node marshal-sweep.mjs,0,323
+node motor-comparison.mjs,0,331
+node motor-comparison.mjs --g7,0,47
+node motor-trial-sweep.mjs,0,806
+node mount-sweep.mjs,0,1225
+node pit-sweep.mjs,0,41
+node post-sweep.mjs,0,858
+node post-sweep.mjs --view,0,14
+node production-kit-sweep.mjs,0,1706
+node production-kit-sweep.mjs --laps,0,3401
+node production-laps.mjs,0,681
+node production-sweep.mjs,0,15
+node reaction-sweep.mjs,0,211
+node reaction-sweep.mjs --deslots,0,1681
+node reaction-sweep.mjs --laps,0,1681
+node rival-parts-laps.mjs,0,2561
+node rival-parts-sweep.mjs,0,76
+node rotor-sweep.mjs,0,247
+node rotor-sweep.mjs --laps,0,9841
+node salon-sweep.mjs,0,1321
+node scrub-sweep.mjs,0,6
+node service-sweep.mjs,0,6
+node shell-sweep.mjs,0,73
+node stats-sweep.mjs,0,1
+node tech-sweep.mjs,0,29
+node torsion-entry.mjs,0,1701
+node torsion-sweep.mjs,0,4481
+node trace-sweep.mjs,0,321
+node trace-sweep.mjs --club,0,241
+node trigger-sweep.mjs,0,13441
+node winding-sweep.mjs,0,1254
+node winding-sweep.mjs --g7,0,1574
+node wing-fit.mjs,0,1045
+node wing-sweep.mjs,0,1441
+node youth-sweep.mjs,0,6
+node youth-sweep.mjs --u18,0,6
+node zhb-sweep.mjs ./zhb-results,0,2
