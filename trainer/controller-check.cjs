@@ -13,7 +13,7 @@ app.whenReady().then(async()=>{
  window.click=id=>el(id).click();
  window.newPad=(id,index=0)=>({id,index,connected:true,mapping:'standard',axes:[0,0,0,0],
    buttons:Array.from({length:17},()=>({value:0,pressed:false}))});
- window.a=newPad('A');window.b=newPad('B',1); window.pads=[a];
+ window.a=newPad('A');window.b=newPad('A',1); window.pads=[a];
  Object.defineProperty(navigator,'getGamepads',{value:()=>pads});
  window.set=(p,x)=>p.buttons[7]={value:x,pressed:x>.5};
  window.state=()=>[document.body.classList.contains('driving'),el('pct').textContent,el('roadSpeed').textContent,el('message').textContent,document.hasFocus(),
@@ -53,9 +53,10 @@ app.whenReady().then(async()=>{
  await step("set(a,.46)",false,false,true);
  await step("set(a,0)",false,false);
  await step("set(a,.42);pads=[a,b]",true,true);
+ assert.equal(await js("new Set([...el('devices').options].map(o=>o.textContent)).size"),2);
  await step("pads=[a]",true,true);
- await step("dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:a}))",false,false,true);
- await step("set(a,0)",false,false);
+ await step("a.buttons[9].value=1;dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:a}))",false,false,true);
+ await step("a.buttons[9].value=0;set(a,0)",false,false);
  await step("set(a,.29)",true,true);
  console.log('Invalid signal, inactive controller and same-frame reconnect OK');
  w.hide();
@@ -65,20 +66,27 @@ app.whenReady().then(async()=>{
  await step("void 0",false,false,true);
  await step("set(a,0)",false,false);
  await step("set(a,.26)",true,true);
+ await step("dispatchEvent(new Event('blur'));a.buttons[9].value=1;dispatchEvent(new Event('focus'))",false,false,true);
+ await step("a.buttons[9].value=0;set(a,0)",false,false);
+ await step("set(a,.26)",true,true);
  console.log('Lost focus and fresh squeeze OK');
  await step("click('pause')",false,false,true);
  await step("click('pad')",false,false);
  await js(`window.level=160;
   const encoder=new TextEncoder();
   const stream=new ReadableStream({start(controller){
-   // Software rendering can starve timer callbacks for longer than the
-   // VSC watchdog. Supply a packet at frame boundaries as well.
+   // A software GPU can block a JS timer for more than 450 ms. Deliver
+   // one sample immediately before each frame and let reader.read settle.
+   // Keep the real clock running so stopping the feed tests the watchdog.
    const send=()=>controller.enqueue(encoder.encode('pult/'+level+'/0\\n'));
-   const timer=setInterval(send,40);
-   let frame;
-   function tick(){send();frame=requestAnimationFrame(tick)}
-   window.stopFeed=()=>{clearInterval(timer);cancelAnimationFrame(frame)};
-   tick();
+   const raf=window.requestAnimationFrame;
+   let live=true;
+   window.requestAnimationFrame=cb=>raf.call(window,time=>{
+    if(live)send();
+    queueMicrotask(()=>cb(time));
+   });
+   window.stopFeed=()=>{live=false;window.requestAnimationFrame=raf};
+   send();
   },cancel(){stopFeed()}});
   Object.defineProperty(navigator,'serial',{value:{
    requestPort:async()=>({open:async()=>{},readable:stream,close:async()=>{}})}});
@@ -110,6 +118,40 @@ app.whenReady().then(async()=>{
  await step("set(a,0);click('run')",true,false);
  await step("set(a,.4)",true,true);
  console.log('Manual resume setting OK');
+ const devices="click('pad');document.querySelector('[data-page=devicesPage]').click()";
+ const input=code=>js(code+';frames()');
+ const calibration=()=>js("localStorage.getItem('pad:'+JSON.stringify(['A',4,17]))");
+ await input("click('pause');set(a,0);a.axes[2]=1;"+devices);
+ await input("click('padFind');a.axes[2]=-1");
+ await input("a.axes[2]=1");
+ assert.equal(await js("el('padUse').hidden"),false);
+ assert.equal(await js("el('channels').value"),'a2');
+ await input("a.axes[2]=0");
+ assert.ok(Math.abs(parseInt(await js("el('padPct').textContent"))-50)<3);
+ assert.equal(await calibration(),null);
+ await input("click('padFind');a.axes[2]=1");
+ assert.equal(await js("el('channels').value"),'b7');
+ await input("click('padFind');a.axes[2]=-1;set(a,1)");
+ assert.match(await js("el('padNote').textContent"),/несколько/);
+ assert.equal(await calibration(),null);
+ await input("a.axes[2]=1;set(a,0);click('padFind');a.axes[2]=-1");
+ await input("a.axes[2]=1;void 0");
+ await input("click('padUse')");
+ const saved=JSON.stringify({channel:'a2',zero:1,peak:-1});
+ assert.equal(await calibration(),saved);
+ await input("click('padFind');set(a,1)");
+ await input("set(a,0)");
+ await input("click('graphicsDone')");
+ assert.equal(await calibration(),saved);
+ await step("pads=[]",false,false);
+ await step("a.axes[2]=-1;pads=[a]",false,false,true);
+ await step("a.axes[2]=1;click('run')",true,false);
+ await step("a.axes[2]=.44",true,true);
+ await step("a.axes=[]",false,false);
+ await step("a.axes=[0,0,-1,0]",false,false,true);
+ await step("a.axes[2]=1;click('run')",true,false);
+ await step("a.axes[2]=.47",true,true);
+ console.log('Search, preview, cancel, conflicting inputs, save and restored axis OK');
  app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1)});
 setTimeout(()=>app.exit(2),420000);

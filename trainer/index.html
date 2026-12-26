@@ -914,8 +914,8 @@
 <select hidden id="devices" aria-label="Устройство"></select>
 <div id="padMapping" hidden>
 <label>Газ <select id="channels" aria-label="Ось или кнопка газа"></select><output id="padRaw">0.00</output></label>
-<div class="buttons"><button id="padZero">Ноль</button><button id="padPeak">Максимум</button><progress id="padGas" value="0" max="1"></progress><output id="padPct">0%</output></div>
-<p id="padNote"></p><div id="picoStatus" hidden><b>Slotcar Pico</b><p id="picoValues"></p><small>Регуляторы пульта действуют вместо экранных настроек скорости, чока и тормоза.</small></div>
+<div class="buttons" id="padCalibration"><button id="padFind">Найти газ</button><button id="padUse" hidden>Применить</button><button id="padZero">Ноль</button><button id="padPeak">Максимум</button><progress id="padGas" value="0" max="1"></progress><output id="padPct">0%</output></div>
+<p id="padNote" role="status"></p><div id="picoStatus" hidden><b>Slotcar Pico</b><p id="picoValues"></p><small>Регуляторы пульта действуют вместо экранных настроек скорости, чока и тормоза.</small></div>
 <label><input id="padMenus" type="checkbox">Управлять меню с геймпада</label>
 <p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. На тренировке View открывает выбор дорожки, нажатие левого стика открывает журнал кругов. В журнале X показывает графики, LB и RB выбирают дорожку или круг. В таблице гонки View выделяет «Главное меню», A подтверждает выход.</p>
 <p class="note">В осмотре правый стик вращает модель, LT и RT меняют масштаб. LB / RB — класс, нажатие стиков — шасси и вид сзади. View запускает проезд. Раскладка Xbox, для нестандартных устройств кнопки могут отличаться.</p></div>

@@ -1304,6 +1304,9 @@ const navigatePad=padUI({
 });
 let physical=null;
 const getThrottle=joystick(()=>{
+ // Invalidate menu edges even when a replacement reuses the same USB
+ // slot and reports held buttons before the very next animation frame.
+ navigatePad(null,null,0,0);
  if(high===null){
   releaseControls();
   if(running)change();

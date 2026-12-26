@@ -68,6 +68,51 @@ test('All eight classes finish clean laps and keep independent records',()=>{
  assert.notEqual(recordKey('es24',3),'best3');
  assert.notEqual(recordKey('prod24',4),'best-prod24-4');
 });
+import {learnTrigger} from './trigger-learn.js';
+test('Trigger search waits for the return, ignores stick noise and records the furthest position on either polarity',()=>{
+ for(const [zero,peak] of [[1,-1],[-1,1],[0,1],[0,-1],[.12,.6]]){
+  const pad={axes:[0,zero],buttons:[{value:1}]};
+  const scan=learnTrigger(pad,60);
+  pad.buttons[0].value=0;
+  pad.axes[0]=-.06;
+  assert.equal(scan(pad,90).target,undefined);
+  pad.axes[1]=(zero+peak)/2;
+  assert.ok(!scan(pad,140).returned);
+  pad.axes[1]=peak;
+  assert.ok(!scan(pad,235).returned);
+  pad.axes[1]=zero+.08;
+  assert.ok(!scan(pad,345).returned);
+  pad.axes[1]=zero;
+  const result=scan(pad,451);
+  assert.ok(result.returned);
+  assert.deepEqual(result.target,{channel:'a1',zero,peak});
+ }
+});
+test('Trigger search can map pressure-sensitive buttons without binding the button that opened the page',()=>{
+ const pad={axes:[0],buttons:[{value:1},{value:0}]};
+ const scan=learnTrigger(pad,0);
+ pad.buttons[0].value=0;
+ assert.ok(!scan(pad,500).target);
+ pad.buttons[1].value=.37;
+ assert.ok(!scan(pad,740).returned);
+ pad.buttons[1].value=.98;
+ assert.ok(!scan(pad,870).returned);
+ pad.buttons[1].value=0;
+ assert.deepEqual(scan(pad,990),{returned:true,target:{channel:'b1',zero:0,peak:.98}});
+});
+test('Trigger search rejects ambiguous controls, missing channels, invalid samples and expired scans',()=>{
+ const initial={axes:[0,0],buttons:[{value:0}]};
+ const sample=learnTrigger(initial,100);
+ assert.equal(sample(initial,15099).error,undefined);
+ assert.equal(sample(initial,15100).error,'timeout');
+ for(const [axes,buttons,error] of [
+  [[-.6,.9],initial.buttons,'ambiguous'],[[1,0],[{value:.9}],'ambiguous'],
+  [[0,NaN],initial.buttons,'signal'],[[0],initial.buttons,'signal'],[[0,0],[],'signal']
+ ])assert.equal(learnTrigger(initial,0)({axes,buttons},65).error,error);
+ const scan=learnTrigger(initial,0);
+ scan({...initial,axes:[.6,0]},60);
+ assert.equal(scan({...initial,axes:[0,1]},120).error,'ambiguous');
+});
 test('Joystick reads centered, reversed and full travel axes, buttons and bad signals',()=>{
  const pad={axes:[.5,-1],buttons:[{value:.72}]};
  assert.equal(readChannel(pad,'b0'),.72);

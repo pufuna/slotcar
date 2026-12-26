@@ -88,6 +88,11 @@ select{font:inherit;background:var(--tile);border:var(--line);padding:9px;color:
 #padMapping label{margin:12px 0}
 #padMapping button{padding:0 12px}
 #padMapping output{font-variant-numeric:tabular-nums}
+#padCalibration{flex-wrap:wrap;gap:7px}
+#padCalibration button{font-size:14px;padding:0 10px}
+#padCalibration #padUse{background:var(--red);color:white}
+#padCalibration #padGas{min-width:76px}
+#settingsPage #padNote[data-search]{color:var(--primary);line-height:1.45}
 #padNote,#noPad{font-size:13px}
 #controls{font-size:14px}
 @media(max-width:1170px){#pad span,.divider{display:none}header{gap:12px}nav button{padding:0 9px}}

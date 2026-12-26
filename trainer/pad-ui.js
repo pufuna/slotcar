@@ -145,6 +145,8 @@ export function padUI(ui){
   if(!on)mark(null);
  }
  for(const event of ['pointerdown','keydown','blur'])window.addEventListener(event,()=>hints(false));
+ // A complete blur/focus cycle can happen between polls.
+ window.addEventListener('blur',()=>read(null,null,0));
  $('room').addEventListener('close',()=>{$('nameKeys').hidden=true});
  function activate(el){
   if(el===$('nickname')||el===$('owner')){
