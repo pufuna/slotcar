@@ -52,7 +52,7 @@ function contact(a,b,sweep){
   nx=ex;nz=ez;
   depth=extent(a,nx,nz)+extent(b,nx,nz)-x*nx-z*nz;
  }else if(depth<=0)return;
- return {nx,nz,depth};
+ return {nx,nz,depth,entry};
 }
 // A guide cannot drive through an obstacle resting across the slot.
 // The outer wing can graze an offset car without losing the guide.
@@ -114,28 +114,60 @@ function separate(a,b,nx,nz,h){
  const railB=wb&&displace(b.s,nx*wb*step,nz*wb*step);
  return railA||railB;
 }
+// Marshal incident reports refer to positions in the original grid. Keep
+// those IDs even when two simultaneous hits are settled in lane order.
+function gridPairs(cars,ordered){
+ const indices=cars.map((_,i)=>i),pairs=[];
+ if(ordered)indices.sort((i,k)=>cars[i].index-cars[k].index);
+ for(let m=0;m<indices.length;m++)for(let n=m+1;n<indices.length;n++){
+  const i=indices[m],k=indices[n];
+  pairs.push({i,k,id:8*Math.min(i,k)+Math.max(i,k)});
+ }
+ return pairs;
+}
 export class Contacts{
- constructor(){this.touching=new Set()}
+ constructor(){this.touching=new Set();this.orderedHits=true;this.grid=[]}
+ // A submillimetre solver gap is still the same bump. A loose pair
+ // can rebound and settle together without a second damage charge.
+ release(a,b,id){
+  const close=a&&b&&Math.abs(a.y-b.y)<.03&&
+   [[a.c,a.d],[-a.d,a.c],[b.c,b.d],[-b.d,b.c]].every(([x,z])=>
+    Math.abs((b.x-a.x)*x+(b.z-a.z)*z)<extent(a,x,z)+extent(b,x,z)+.002);
+  if(!close&&!(a?.s.loose&&b?.s.loose&&a.s.out>1.3&&b.s.out>1.3))this.touching.delete(id);
+ }
+ // A fast nose can cross two edges in one tick. Resolve the nearer
+ // edge first, then recheck any predicted hit involving a moved car.
+ arrivals(bodies){
+  const hits=[];
+  for(const pair of this.pairs){
+   const {i,k,id}=pair,a=bodies[i],b=bodies[k],ongoing=this.touching.has(id);
+   const hit=a&&b&&contact(a,b,!ongoing);
+   if(hit)hits.push({...pair,a,b,hit});
+   else if(ongoing)this.release(a,b,id);
+  }
+  if(hits.length>1)hits.sort((x,y)=>x.hit.entry-y.hit.entry);
+  return hits;
+ }
  resolve(cars){
+  const ordered=this.orderedHits&&cars.length>2;
+  if(this.ordered!==ordered||this.grid.length!==cars.length||cars.some((s,i)=>s.index!==this.grid[i])){
+   this.grid=cars.map(s=>s.index);
+   this.ordered=ordered;
+   this.pairs=gridPairs(cars,ordered);
+  }
   const bodies=cars.map(envelope);
   // More than one pass is needed only for a pile-up, or when a rail
   // stops one car from accepting its full displacement.
   for(let pass=0;pass<8;pass++){
    let moved=false;
-   for(let i=0;i<bodies.length;i++)for(let k=i+1;k<bodies.length;k++){
-    const a=bodies[i],b=bodies[k],id=8*i+k;
+   const predicted=ordered&&!pass;
+   for(const pair of predicted?this.arrivals(bodies):this.pairs){
+    const {i,k,id}=pair,a=bodies[i],b=bodies[k];
     const ongoing=this.touching.has(id);
-    const hit=a&&b&&contact(a,b,!pass&&!ongoing);
+    const unchanged=predicted&&pair.a===a&&pair.b===b;
+    const hit=unchanged?pair.hit:a&&b&&contact(a,b,!pass&&!ongoing);
     if(!hit){
-     if(!pass&&ongoing){
-      // A submillimetre solver gap is still the same bump.
-      const close=a&&b&&Math.abs(a.y-b.y)<.03&&
-       [[a.c,a.d],[-a.d,a.c],[b.c,b.d],[-b.d,b.c]].every(([x,z])=>
-        Math.abs((b.x-a.x)*x+(b.z-a.z)*z)<extent(a,x,z)+extent(b,x,z)+.002);
-      // A loose pair can rebound, decelerate at different rates and
-      // settle together. Do not book damage twice for the same pile-up.
-      if(!close&&!(a?.s.loose&&b?.s.loose&&a.s.out>1.3&&b.s.out>1.3))this.touching.delete(id);
-     }
+     if(!pass&&ongoing)this.release(a,b,id);
      continue;
     }
     const {nx,nz,depth}=hit;

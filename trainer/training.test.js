@@ -3844,7 +3844,7 @@ test('14,400 approaches to a stranded car across all lanes, five venues and eigh
  assert.equal(count,14400);
 });
 
-import {bendObstacle,penetration} from './contact-bend.js';
+import {bendObstacle,doubleObstacle,penetration} from './contact-bend.js';
 test('The guide cannot clear a blocked slot at a tight apex just because the impact normal is oblique',()=>{
  for(const course of venues.map(v=>circuit(v.id)))for(const {id} of classes){
   const car=tunedProfile(id);
@@ -12010,8 +12010,8 @@ test('Solid axle resistance costs speed and rubber on a bend but leaves matched 
  }
 });
 
-test('The SC54 grid negotiates gate timing and axle scrub independently, also after changing lanes',()=>{
- for(const legacy of [false,true])for(const oldGate of [false,true]){
+test('SC54 negotiates pile-ups, gate timing and axle scrub independently before green',()=>{
+ for(const legacy of [false,true])for(const oldGate of [false,true])for(const oldHits of [false,true]){
   const slots=[1,4,6],host=new RaceStart(true,1,slots);
   const guests=slots.slice(1).map(i=>new RaceStart(false,i,slots));
   host.loaded(0);
@@ -12020,6 +12020,7 @@ test('The SC54 grid negotiates gate timing and axle scrub independently, also af
    const ready=g.loaded(0)[0][1];
    if(legacy&&g.local===6)delete ready.scrub;
    if(oldGate&&g.local===4)delete ready.gate;
+   if(oldHits&&g.local===6)delete ready.hits;
    jobs.push(...host.receive(g.local,ready,10));
   }
   let now=20;
@@ -12029,7 +12030,7 @@ test('The SC54 grid negotiates gate timing and axle scrub independently, also af
   }
   for(const peer of [host,...guests]){
    assert.ok(peer.green&&peer.archDrag&&peer.splitHeat);
-   assert.equal(peer.axleScrub,!legacy);assert.equal(peer.preciseGate,!oldGate);
+   assert.equal(peer.axleScrub,!legacy);assert.equal(peer.preciseGate,!oldGate);assert.equal(peer.orderedHits,!oldHits);
   }
   const s=new Session(0,tunedProfile('es32'));s.axleScrub=host.axleScrub;
   s.preciseGate=host.preciseGate;
@@ -12037,7 +12038,7 @@ test('The SC54 grid negotiates gate timing and axle scrub independently, also af
   assert.equal(next.axleScrub,!legacy);assert.equal(next.preciseGate,!oldGate);
  }
  const g=new RaceStart(false,1,[0,1]);g.loaded(0);g.receive(0,{t:'start'},5);
- assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);
+ assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);assert.equal(g.orderedHits,false);
 });
 
 test('Pair truing selects the least cut available on both sides and bench pickup follows the selected set',()=>{
@@ -12394,4 +12395,45 @@ test('The timing board and journal count serviced laps without promoting one to 
   s.laps.push({time:3.98,offs:2});
   assert.equal(board().best,'3,980');
  }
+});
+
+test('A fast car strikes the first obstruction, which hits the second, regardless of grid order',()=>{
+ for(const id of ['es24','prod32','g7'])for(const lane of [2,3]){
+  const course=circuit('orsk'),speed={es24:24,prod32:18,g7:31}[id];
+  let reference;
+  for(const order of ['012','021','102','120','201','210']){
+   const cars=doubleObstacle(course,lane,tunedProfile(id),speed);
+   const clear=new Session(0,cars[0].car,course);
+   const grid=[clear,...Array.from(order,k=>cars[k])];
+   const contacts=new Contacts();
+   for(const s of cars)s.tick(1);
+   contacts.resolve(grid);
+   assert.deepEqual(cars.map(s=>s.impacts),[1,2,1],id+' '+order);
+   assert.equal(clear.impacts,0);
+   const result=cars.map(s=>[s.loose.x,s.loose.z,s.loose.vx,s.loose.vz,s.loose.omega,s.damage]);
+   reference??=result;
+   assert.deepEqual(result,reference);
+   assert.ok(penetration(cars[0],cars[1])<.00025&&penetration(cars[1],cars[2])<.00025);
+   const heat={grids:[grid],contacts:[contacts],stops:[[]],active:0,tick:30};
+   for(const s of cars)s.out=1.37;
+   checkMarshal(heat);
+   assert.equal(heat.stoppage.reason,'Завал');
+   assert.deepEqual(heat.stoppage.involved,new Set(cars));
+  }
+ }
+});
+
+test('SC54 pile-ups are independent of input batch sizes and preserve the previous model for mixed rooms',()=>{
+ function run(batch,ordered){
+  const cars=doubleObstacle(circuit('ufa'),3,classes[0],24);
+  const grid=[cars[2],cars[0],cars[1]],q=new HeatQueue(grid,0);
+  q.contacts.orderedHits=ordered;
+  for(let i=0;i<60;i+=batch)for(const s of grid){
+   assert.ok(q.enqueue(s.index,[batch,1,.55,0],i*dt));q.drain();
+  }
+  assert.equal(q.tick,60);
+  assert.deepEqual(cars.map(s=>s.impacts),ordered?[1,2,1]:[2,1,1]);
+  return cars.map(s=>[s.loose.x,s.loose.z,s.loose.vx,s.loose.vz,s.loose.omega,s.out,s.offs]);
+ }
+ for(const ordered of [true,false])assert.deepEqual(run(1,ordered),run(60,ordered));
 });

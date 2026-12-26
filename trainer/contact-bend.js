@@ -48,3 +48,24 @@ export function penetration(a,b){
  return Math.min(...[p.yaw,q.yaw,p.yaw+Math.PI/2,q.yaw+Math.PI/2].map(angle=>
   r(p,angle,a.car)+r(q,angle,b.car)-Math.abs((q.x-p.x)*Math.cos(angle)+(q.z-p.z)*Math.sin(angle))));
 }
+
+// Two stationary cars across the approach to the timing line. Leave
+// 4 mm to the first body and 5 mm between the two wrecks, measured
+// from shell edges. Alternate which lane the closer car came from.
+export function doubleObstacle(course,lane,car,speed,angle=Math.PI/2){
+ const cars=Array.from({length:3},(_,n)=>new Session((lane+n)%course.lanes,car,course));
+ if(lane%2)[cars[2],cars[1]]=[cars[1],cars[2]];
+ const [a,b,c]=cars,[l,w,shift=0]=bodyBox(car);
+ const frame=guided(a.track.pose(a.s),0,car,0,a.track,a.s);
+ const dx=Math.cos(frame.yaw),dz=Math.sin(frame.yaw);
+ const radius=l*Math.abs(Math.cos(angle))+w*Math.abs(Math.sin(angle));
+ a.v=speed;
+ for(const [i,s] of [b,c].entries()){
+  s.deslot();
+  const along=l+shift+radius+.004+i*(2*radius+.005)-shift*Math.cos(angle);
+  const side=-shift*Math.sin(angle);
+  Object.assign(s.loose,{x:frame.x+along*dx-side*dz,z:frame.z+along*dz+side*dx,
+   yaw:frame.yaw+angle,y:frame.y,section:Math.floor(a.track.roadUV(a.s)*course.road.length)});
+ }
+ return cars;
+}
