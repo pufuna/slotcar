@@ -64,7 +64,7 @@ import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
 import {refitPractice,changePair,spareFit} from './refit.js';
 import {showPair} from './pair-view.js';
-import {changePracticeLane,finishPracticeDeslot,practiceTick,afterService} from './practice.js';
+import {PracticeCase,changePracticeLane,finishPracticeDeslot,practiceTick,afterService} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -95,6 +95,7 @@ renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
 loadTracks();
 let parkedPractice=null;
+const practiceBox=new PracticeCase();
 let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
 const rubber=new RubberMap();
 function buildHall(){
@@ -133,7 +134,10 @@ function selectCourse(id){
  if(course.id===id)return;
  const selected=laneNumber(game.index,course.id);
  switchHall(id);
- if(!parkedPractice&&!course.guest)localStorage.course=id;
+ if(!parkedPractice){
+  practiceBox.clear();
+  if(!course.guest)localStorage.course=id;
+ }
  reset(laneIndex(Math.min(selected,course.lanes),id));
 }
 function schemeFor(id){
@@ -566,6 +570,7 @@ const pits=pitMenu({
  }
 });
 desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar,resume:()=>paused,
+ stored:id=>practiceBox.stored(id),
  tune:atBench,removed:()=>openTyres(true),service:()=>diagnose(()=>$('modal').close()),
  paint(id){
   localStorage.setItem('paint-'+model.id,id);
@@ -975,17 +980,24 @@ $('tuneFromView').onclick=myBench;
 function atBench(task,id=model.id){
  if(!desk.active||multiplayer.active||botRace)return;
  const swap=id!==model.id;
- const session=swap?new Session(game.index,preferredProfile(id),course):game;
+ const stored=swap&&!!practiceBox.stored(id);
+ const session=swap?practiceBox.preview(game,preferredProfile(id),rubber.lanes):game;
  fitFrame=openWorkshop(session,(setup,accept,repaired,renew)=>{
   if(setup){
    localStorage['setup-'+id]=JSON.stringify(setup);
    mount(preferredProfile(id));
   }
-  if(setup||renew)applyBenchWork(refitPractice(game,model,{renew}));
+  if(swap&&accept){
+   const selected=practiceBox.exchange(game,session);
+   const next=refitPractice(selected,model,{renew});
+   reset(game.index,next);
+   paused=game.clock>0;
+   mixedLap=game.started;
+  }else if(setup||renew)applyBenchWork(refitPractice(game,model,{renew}));
   else if(repaired)applyBenchWork(game);
   $('modal').close();
   if(accept)desk.home();
- },pits,task,false,null,swap);
+ },pits,task,false,null,stored?'stored':swap?'new':null);
  panel('tunePanel');
 }
 function releaseFit(){
@@ -1626,7 +1638,11 @@ function frame(now){
    while(acc>=dt){
     const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
     gas=Math.max(trigger,staged.sample(waiting?0:target,dt));
-    if(botRace)botRace.step(gas,stop,step);else practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
+    if(botRace)botRace.step(gas,stop,step);
+    else{
+     practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
+     practiceBox.advance(dt);
+    }
     acc-=dt;
    }
    if(!cup){

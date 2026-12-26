@@ -24,7 +24,7 @@ app.whenReady().then(async()=>{
  }
  const path=join(__dirname,'index.html');
  await win.loadFile(path);
- await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'low',model:'prod32'});0");
+ await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'low',model:'prod32','setup-es32':JSON.stringify({frame:'horky',rotor:'z25',shunts:'braid'})});0");
  await win.loadFile(path);
  await js(`window.el=id=>document.getElementById(id);
   window.click=id=>el(id).click();
@@ -41,6 +41,32 @@ app.whenReady().then(async()=>{
  await until("!el('modal').open&&tray()&&!tray().hidden&&tray().style.top");
  const original=await js("localStorage.prod32Tyres");
  assert.equal(original,'colour');
+ // Take a second car out of the case. Its wheels and the first model's
+ // detached pair must belong to separate practice sessions.
+ const pick=id=>"document.querySelector('[data-take="+id+"]').click();0";
+ const onTable=id=>"!el('modal').open&&localStorage.model==='"+id+"'&&el('practice').getClientRects().length";
+ const rack="el('rackList').getClientRects().length";
+ const workshop="el('modal').open&&!el('tunePanel').hidden";
+ await js("click('modelCard');0");await until(rack);
+ await js(pick('es32'));await until(workshop);
+ const frame=id=>js("document.querySelector('#frameCards [data-frame="+id+"]').click();0");
+ await frame('dubick');await frame('horky');
+ await js("click('tuneApply');0");await until(onTable('es32'));
+ assert.equal(await js("JSON.parse(localStorage['setup-es32']).rotor"),'z25');
+ console.log('Horky armature after Dubick preview OK');
+ assert.equal(await js("!!tray()"),false);
+ await js("click('modelCard');0");await until(rack);
+ await until("document.querySelector('[data-take=prod32]').classList.contains('stored')");
+ assert.match(await js("document.querySelector('[data-take=prod32]').title"),/Снятая пара/);
+ await js(pick('prod32'));await until(workshop);
+ assert.match(await js("el('refitSummary').innerText"),/Из ящика/);
+ await js("click('tuneCancel');0");await until(rack+"&&!el('modal').open");
+ assert.equal(await js("localStorage.model"),'es32');
+ await js(pick('prod32'));await until(workshop);
+ await js("click('tuneApply');0");await until(onTable('prod32'));
+ await until("tray()&&!tray().hidden&&tray().style.top");
+ assert.equal(await js("localStorage.prod32Tyres"),original);
+ console.log('Switch, preview, cancel, bring back the same spare pair OK');
  // Hit the rendered object via the canvas, with the overlay hidden.
  const [x,y]=await js("(()=>{const r=tray().getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]})()");
  console.log('Tray at',x,y);

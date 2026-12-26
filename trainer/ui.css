@@ -1092,6 +1092,8 @@ main:has(#garage:not([hidden]) :is(#underside,#frameOnly,#motorOnly,#fieldOnly,#
 #tunePanel #frameCards button{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;height:auto;padding:12px 15px;column-gap:9px;row-gap:4px;justify-items:start;text-align:left;background:var(--tile);border:1px solid #47372b30}
 #frameCards button[aria-pressed=true]{background:var(--wash)!important;border-color:var(--red)!important}
 #frameCards strong{font-size:14px;color:var(--primary)}
+#frameCards strong small{display:inline-block;margin-left:10px;font-size:12px;color:var(--good)}
+#frameCards strong small.needs{color:#995207}
 #frameCards span{color:var(--muted);font-size:12px}
 #frameCards b{color:var(--good);grid-area:1/2/3/3}
 #fitSide>.buttons{flex:none;padding:15px 1.65vw;background:var(--tile);border-top:var(--line);margin:0;box-shadow:0 -9px 26px #0001}
@@ -1212,6 +1214,8 @@ body.atDesk:has(#desk[data-page=""]) main{height:100vh}
 #caseBar button,#bodyBar>button{color:var(--primary);background:var(--tile)}
 #caseBar #rackList button[aria-pressed=true],#pitStyles [aria-pressed=true],#bodyBar :is(#openMould,#openStudio){background:var(--red);color:white}
 #caseBar button:hover,#bodyBar>button:hover{background:var(--hover)}
+#rackList button.stored{box-shadow:inset 0 -3px var(--good)}
+#rackList button.stored.attention{box-shadow:inset 0 -3px #d67b11}
 
 
 #deskModes #homeTrack.longName{grid-template-columns:58% minmax(0,1fr) 4%}

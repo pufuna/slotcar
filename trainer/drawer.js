@@ -10,7 +10,7 @@ export const spareClass=i=>i===5?undefined:slots[i>5?i-1:i];
 const widths=[86,67,68,86,70,67,86,86];
 export const insertWidth=widths.reduce((sum,w)=>sum+w,0);
 export const offset=i=>widths.slice(0,i).reduce((x,w)=>x+w,-insertWidth/2)+widths[i]/2;
-export function tray(profiles,current,make,byFrame=false){
+export function tray(profiles,current,make,byFrame=false,rack){
  const box=new T.Group(),width=byFrame?Math.max(444,profiles.length*88+4):insertWidth;
  function part(color,x,y,z,w,h,d){
   const piece=new T.Mesh(new RoundedBoxGeometry(w,h,d,1,1.3),
@@ -32,7 +32,11 @@ export function tray(profiles,current,make,byFrame=false){
   const width=byFrame?88:widths[i];
   const x=byFrame?(i-(profiles.length-1)/2)*88:offset(i),key=byFrame?'frame-'+profile.setup.frame:profile.id;
   const selected=key===current;
-  const model=make(profile);
+  const model=make(profile),state=rack?.[key];
+  if(state){
+   if(state.wear)model.setWear(state.wear);
+   if(state.damage)model.setDamage(state.damage);
+  }
   model.showChassis(true);model.rotation.y=-Math.PI/2;
   model.position.set(x,1,-11);
   model.userData.well=key;model.userData.wellWidth=width;box.add(model);
@@ -44,7 +48,9 @@ export function tray(profiles,current,make,byFrame=false){
   pen.fillStyle=selected?'white':'#bed7f1';pen.font='bold 51px sans-serif';
   pen.fillText(byFrame?profile.kit.name:profile.kit.frame,320,171,590);
   pen.fillStyle=selected?'#fff5b4':'#72dec8';
-  pen.fillText(profile.weight.toFixed(1).replace('.',',')+' г    /    '+profile.setup.pinion+' : '+profile.setup.spur,320,252,576);
+  if(state?.note)pen.fillStyle=selected?'#fff5b4':'#ffb272';
+  const spec=profile.weight.toFixed(1).replace('.',',')+' г    /    '+profile.setup.pinion+' : '+profile.setup.spur;
+  pen.fillText(state?.note||state?.info||spec,320,252,576);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const label=new T.Mesh(new T.PlaneGeometry(width-5,38),new T.MeshBasicMaterial({map,transparent:true}));
   label.rotation.x=-Math.PI/2;label.position.set(x,2.7,94);box.add(label);

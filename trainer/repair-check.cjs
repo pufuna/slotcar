@@ -54,8 +54,27 @@ app.whenReady().then(async()=>{
  assert.deepEqual(await status(),first);
  assert.equal(await js("parts().find(p=>p[0]==='body')[2]"),'false');
  await js("click('tuneCancel');0");await until("!el('modal').open");
+ // Store the damaged car and select a different class. Previewing a
+ // repair from the drawer is reversible until the chassis is selected.
+ await js("click('modelCard');0");await until("shown('rackList')");
+ const choose=id=>js("document.querySelector('[data-take="+id+"]').click();0");
+ await choose('prod24');await until("shown('tuneApply')");
+ await js("click('tuneApply');0");await until("shown('modelCard')&&!el('modal').open");
+ assert.doesNotMatch(await js("el('benchStatus').innerText"),/ремонт/i);
+ await js("click('modelCard');0");await until("shown('rackList')");
+ assert.match(await js("document.querySelector('[data-take=es24]').title"),/ремонт/i);
+ await choose('es24');await until("shown('tuneApply')");
+ assert.match(await js("document.querySelector('#frameCards [aria-pressed=true] small').innerText"),/нужен ремонт/i);
+ await js("click('kitRepair');0");await until("shown('repairPanel')");
+ assert.deepEqual(await js('parts()'),initial);
+ await js("all();click('tuneCancel');0");await until("shown('rackList')&&!el('modal').open");
+ await choose('es24');await until("shown('tuneApply')");
+ await js("click('tuneApply');0");await until("shown('modelCard')&&!el('modal').open");
+ assert.match(await js("el('benchStatus').innerText"),/ремонт/i);
  await js("click('benchStatus');0");await until("shown('repairPanel')");
  assert.deepEqual(await js('parts()'),initial);
+ assert.deepEqual(await status(),first);
+ console.log('Same damage and free roll after returning to the class');
  await js("all();click('tuneApply');0");await until("!el('modal').open");
  assert.doesNotMatch(await js("el('benchStatus').innerText"),/ремонт/i);
  await js("click('practice');0");await until("document.body.classList.contains('driving')");

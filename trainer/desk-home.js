@@ -14,6 +14,12 @@ const titles={case:'Ящик с моделями · Выбрать шасси',b
  tyres:'Заменить шины',removed:'Примерить снятую пару',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
  ride:'Настроить ходовую',paint:'Покраска и трафареты',gear:'Трибка и ведомая шестерня',wheels:'Диски и проточка шин',
  aero:'Настроить крыло',check:'Техком',bench:'Сравнить на стенде',motor:'Настроить мотор'};
+function serviceNote(car){
+ if(worst(car.damage)>0)return 'Нужен ремонт';
+ if(car.tyres.clearance<.18||car.tyres.rub)return 'Смените резину';
+ return maintenanceDue(car.mechanics,car.car)?'Обслужите привод':'';
+}
+const clearance=car=>car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
 export function workplace(ui){
  let home=false,style=false,page='',bare=false;
  const table=$('desk'),buttons=new Map();
@@ -39,13 +45,30 @@ export function workplace(ui){
    $('modelCard').style.setProperty('--body',paint.base);
    const car=ui.session();
    if(!page&&car.sparePair)entry.removed=spareFit(car);
-   const needs=worst(entry.damage)>0?'Нужен ремонт':car.tyres.clearance<.18||car.tyres.rub?'Смените резину':
-    maintenanceDue(car.mechanics,car.car)?'Обслужите привод':'';
+   const needs=serviceNote(car);
    $('benchStatus').querySelector('small').textContent=needs?'Обслуживание':'Клиренс';
-   $('benchStatus').querySelector('b').textContent=needs||car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
+   $('benchStatus').querySelector('b').textContent=needs||clearance(car);
    $('benchStatus').onclick=()=>tool(worst(entry.damage)>0?'repair':needs==='Обслужите привод'?'service':'tyres');
    $('benchStatus').classList.toggle('needs',!!needs);
-   for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(id===key));
+   if(tray){
+    entry.rack={};
+    for(const [key,b] of buttons){
+     const current=key===id,s=current?car:ui.stored(key);
+     b.setAttribute('aria-pressed',String(current));
+     const note=s&&serviceNote(s);
+     b.classList.toggle('stored',!!s&&!current);
+     b.classList.toggle('attention',!!note);
+     if(!s){
+      b.title=label(key)+' · Новая модель';
+     }else{
+      const laps=(s.otherLaps??0)+s.laps.length;
+      const info=laps+' кр. · '+clearance(s);
+      b.title=[label(key),s.car.kit.frame,info,note,s.sparePair?'Снятая пара':''].filter(Boolean).join(' · ');
+      entry.rack[key]={info,note,wear:s.tyres,damage:s.damage};
+     }
+     b.setAttribute('aria-label',b.title);
+    }
+   }
    if(preview){
     const select=$('shellShape');
     select.replaceChildren(...shellNames(id).map((text,i)=>new Option(text,i)),
@@ -172,7 +195,7 @@ export function workplace(ui){
  return {enter,leave,station,refresh,tool,colour,home:()=>show(),
   hint:key=>key.startsWith('ink-')?'Примерить краску':key.startsWith('frame-')?
    'Примерить '+($('frameCards').querySelector('[data-frame="'+key.slice(6)+'"] strong')?.textContent??key.slice(6)):
-   key==='body'&&page==='body'?(bare?'Поставить кузов':'Снять кузов'):titles[key]||'Шасси · '+label(key),get active(){return home},get styling(){return style},
+   key==='body'&&page==='body'?(bare?'Поставить кузов':'Снять кузов'):titles[key]||buttons.get(key)?.title||'Шасси · '+label(key),get active(){return home},get styling(){return style},
   back:()=>{if(page)show()},
   camera:()=>{if(!page)$('pitHall').ariaPressed==='true'?$('pitHome').click():$('pitHall').click()},
   orbit:(...args)=>ui.pits.orbit(...args)

@@ -1,4 +1,4 @@
-import {Session} from './simulation.js';
+import {Session,cooled} from './simulation.js';
 import {traceTick} from './practice-trace.js';
 import {remember} from './playback.js';
 
@@ -53,4 +53,34 @@ export function changePracticeLane(current,index,surfaces,shared=false){
  next.otherLanes=history;
  next.otherLaps=Array.from(history.values()).reduce((n,laps)=>n+laps.length,0);
  return next;
+}
+
+// One physical car per class in the solo drawer. The selected model
+// lives outside this map, so restarting it cannot resurrect an old copy.
+// Time in a settings dialog or another race does not age parked cars.
+export class PracticeCase{
+ constructor(){this.clear()}
+ clear(){this.cars=new Map();this.seconds=0}
+ advance(dt){this.seconds+=dt}
+ stored(id){return this.cars.get(id)?.session}
+ // Browsing, changing the preview lane and cancelling must be reversible.
+ preview(current,profile,surfaces){
+  const parked=this.stored(profile.id);
+  if(!parked)return new Session(current.index,profile,current.course,surfaces[current.index]);
+  return changePracticeLane(parked,current.index,surfaces);
+ }
+ // Commit only after the driver presses “На стапель”. The same lap
+ // arrays own both the telemetry and the pilot's counted-lap cursor.
+ exchange(current,next){
+  if(current.car.id===next.car.id)throw Error('Модель уже на стапеле');
+  finishPracticeDeslot(current);
+  afterService(current);
+  this.cars.set(current.car.id,{session:current,at:this.seconds});
+  const parked=this.cars.get(next.car.id);
+  if(parked){
+   next.motorTemp=cooled(next.motorTemp,this.seconds-parked.at);
+   this.cars.delete(next.car.id);
+  }
+  return next;
+ }
 }

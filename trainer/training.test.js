@@ -5488,7 +5488,7 @@ test('The segmented field changes the torque constant, back EMF and heating, ret
  }
 });
 
-import {changePracticeLane,finishPracticeDeslot} from './practice.js';
+import {PracticeCase,changePracticeLane,finishPracticeDeslot} from './practice.js';
 
 test('Taking a solo car to the desk during a deslot preserves the complete slide, lap penalty and repair state',()=>{
  let damaged=0;
@@ -12916,4 +12916,109 @@ test('Paint bottles clear both shelf lips on lift, carry a wrap and keep the sha
    }
   }
  }finally{delete globalThis.document}
+});
+
+test('The solo drawer stores eight separate chassis with tyres, service, damage and an individual cooling clock',()=>{
+ const box=new PracticeCase(),surfaces=freshLanes(),sessions=new Map();
+ let active;
+ for(const {id} of classes){
+  const before=usedCar(id,{treatment:'sticky'});
+  before.wheelTravel=3200+sessions.size;
+  const s=changePair(before);
+  s.tyres.advance(71,73,.21);
+  s.wheelTravel=611+sessions.size;
+  s.motorTemp=60+sessions.size;
+  sessions.set(id,{s,temp:s.motorTemp});
+  if(active)box.exchange(active,s);
+  active=s;
+ }
+ const onTrack=active;
+ box.advance(70);
+ for(const {id} of classes){
+  const {s,temp}=sessions.get(id);
+  const old=box.preview(active,s.car,surfaces);
+  assert.equal(old,s);
+  assert.equal(old.motorTemp,temp);
+  assert.equal(box.stored(active.car.id),undefined);
+  assert.equal(box.stored(id),s);
+  const restored=refitPractice(box.exchange(active,old),old.car);
+  const expected=s===onTrack?temp:22+(temp-22)/Math.E;
+  assert.ok(Math.abs(restored.motorTemp-expected)<1e-10,id);
+  assert.equal(box.stored(id),undefined);
+  for(const key of ['tyres','damage','mechanics','wheelTravel','s','started','clock','lapStart','lapOffs','offs','impacts','sparePair'])
+   assert.deepEqual(restored[key],s[key],id+' '+key);
+  assert.equal(restored.laps,s.laps);assert.equal(restored.otherLanes,s.otherLanes);
+  assert.equal(restored.v,0);assert.equal(restored.wheelSpeed,0);
+  assert.equal(spareFit(restored).wheelTravel,s.sparePair.wheelTravel);
+  assert.notEqual(active.tyres,restored.tyres);
+  active=restored;
+ }
+ box.clear();
+ for(const {id} of classes)assert.equal(box.stored(id),undefined);
+ const fresh=box.preview(active,tunedProfile('es24'),surfaces);
+ assert.equal(fresh.clock,0);assert.equal(fresh.tyres.seconds,0);
+ assert.equal(fresh.contact.lane,surfaces[active.index]);
+});
+
+test('Drawer previews do not consume a stored run or advance its journal when the pilot moves to another lane',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const box=new PracticeCase(),surfaces=freshLanes(),course=circuit(v.id);
+  const a=new Session(0,tunedProfile('es32'),course,surfaces[0]);
+  const trace=traceDrive(a);
+  const b=box.preview(a,tunedProfile('prod24'),surfaces);
+  box.exchange(a,b);
+  const moved=changePracticeLane(b,7,surfaces);
+  const preview=box.preview(moved,a.car,surfaces);
+  assert.equal(preview.index,7);
+  assert.equal(preview.started,false);
+  assert.equal(preview.laps.length,0);assert.equal(preview.otherLaps,1);
+  assert.equal(preview.contact.lane,surfaces[7]);
+  assert.equal(box.stored('es32'),a);
+  assert.ok(a.started);assert.equal(a.index,0);assert.equal(a.otherLanes,undefined);
+  assert.equal(box.preview(b,a.car,surfaces),a);
+  const restored=refitPractice(box.exchange(moved,preview),a.car);
+  assert.equal(restored.otherLanes.get(0),a.laps);
+  traceDrive(restored);
+  const back=changePracticeLane(restored,0,surfaces);
+  assert.equal(back.laps,a.laps);assert.equal(back.otherLaps,1);
+  assert.equal(traceFor(back.laps[0]),trace);
+  assert.equal(back.contact.lane,surfaces[0]);
+ }
+});
+
+test('A parked car finishes its slide before the exchange, preserving repairs and the original gear set',()=>{
+ const box=new PracticeCase(),surfaces=freshLanes();
+ const a=usedCar('prod32'),b=box.preview(a,tunedProfile('es24'),surfaces);
+ a.deslot();
+ box.exchange(a,b);
+ assert.ok(!a.loose&&!a.out&&!a.v&&!a.throttle);
+ const old=box.preview(b,a.car,surfaces);
+ const damage={...old.damage};
+ // A new gear pair is fitted only on the restored Production chassis.
+ const next=refitPractice(box.exchange(b,old),proposed(old,{spur:36}));
+ assert.equal(next.mechanics.gear,0);
+ assert.deepEqual(next.damage,damage);
+ assert.equal(next.tyres.seconds,a.tyres.seconds);
+ assert.equal(box.stored('es24'),b);
+ assert.equal(b.tyres.seconds,0);assert.equal(b.clock,0);
+});
+
+test('Trying another frame and coming back restores the exact motor and settings for each chassis',()=>{
+ for(const id of slots){
+  const first=tunedProfile(id,'colour',{rotor:'z25',drive:'dc',carbon:'slot',shunts:'braid',clearance:.65});
+  const drafts=new Map(),initial=JSON.stringify(first.setup);
+  if(id==='es32')assert.equal(first.setup.rotor,'z25');
+  for(const other of frameOptions(first,drafts)){
+   if(other===first)continue;
+   const adjusted=tunedProfile(id,other.tyres,{...other.setup,clearance:.95},other.shell);
+   const back=frameOptions(adjusted,drafts).find(p=>p.setup.frame===first.setup.frame);
+   assert.equal(back,first);
+   assert.equal(JSON.stringify(back.setup),initial);
+   const again=frameOptions(back,drafts).find(p=>p.setup.frame===other.setup.frame);
+   assert.equal(again,adjusted);
+   assert.equal(again.setup.clearance,.95);
+  }
+  assert.equal(drafts.size,frameList(id).length);
+  assert.notEqual(frameOptions(first,new Map()).find(p=>p!==first)?.setup.clearance,.95);
+ }
 });

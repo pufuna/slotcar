@@ -276,10 +276,11 @@ export function pitScene(canvas,world){
    tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
    const frames=desk?.variants;
    const items=desk?.tray?(frames??models.map(world.profile)):null;
-   const signature=items&&JSON.stringify([desk.profile.id,desk.profile.setup,items.map(p=>p.setup)]);
+   const rack=frames?{['frame-'+desk.profile.setup.frame]:{wear:desk.wear,damage:desk.damage}}:desk?.rack;
+   const signature=items&&JSON.stringify([desk.profile.id,desk.profile.setup,items.map(p=>p.setup),rack]);
    if(drawer&&drawer.signature!==signature){release(drawer);drawer=null}
    if(items&&!drawer){
-    drawer=tray(items,frames?'frame-'+desk.profile.setup.frame:desk.profile.id,profile=>car(profile,undefined,true),!!frames);
+    drawer=tray(items,frames?'frame-'+desk.profile.setup.frame:desk.profile.id,profile=>car(profile,undefined,true),!!frames,rack);
     drawer.signature=signature;
     drawer.position.set(0,125,42);
     drawer.traverse(o=>{

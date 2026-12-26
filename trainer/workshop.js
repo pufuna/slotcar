@@ -18,14 +18,14 @@ import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
 import {armatureLabel,frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
 import {repairView,repairSelection} from './repair-ui.js';
-import {intact} from './damage.js';
+import {intact,worst} from './damage.js';
 import {lathe,matchCut,gearWarning} from './wheel-ui.js';
 import {refitPlan} from './refit.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
-function refitSummary(plan,started){
+function refitSummary(plan,game,stored){
  const box=$('refitSummary');
  box.hidden=!plan;
  if(!plan)return;
@@ -33,7 +33,7 @@ function refitSummary(plan,started){
  const title=box.querySelector('strong'),note=box.querySelector('span');
  if(plan.restart){
   title.textContent='Другое шасси · новая тренировка';
-  note.textContent='Отсчёт кругов начнётся заново. Рекорды сохранятся.';
+  note.textContent='На этой раме отсчёт кругов начнётся заново. Рекорды сохранятся.';
   return;
  }
  const parts=[];
@@ -46,19 +46,26 @@ function refitSummary(plan,started){
  if(plan.cut)parts.push('проточка текущей пары');
  if(plan.treat&&!plan.replace)parts.push('смена пропитки');
  if(plan.renew)parts.push('обновление цепкой пропитки');
- title.textContent=started?'Продолжение с места снятия · круг без рекорда':'Шасси остаётся на этой дорожке';
+ const progress=game.started?'С места снятия · круг без рекорда':'Со старта';
+ title.textContent=stored?'Из ящика · '+((game.otherLaps??0)+game.laps.length)+' кр. · '+progress:
+  game.started?'Продолжение с места снятия · круг без рекорда':'Шасси остаётся на этой дорожке';
  const work=parts.join(', ')||'износ деталей сохранится';
  note.textContent=work[0].toUpperCase()+work.slice(1)+' · клиренс '+fmt(plan.tyres.clearance,2)+' мм';
 }
-export function frameOptions(profile){
+// Each open drawer has its own short-lived drafts. A preview of a
+// brushless chassis must never strip the armature, brush and pickup
+// choices from a previously visited brushed chassis (or vice versa).
+export function frameOptions(profile,drafts){
  const {id,setup,tyres,shell}=profile;
- return frameList(id).map(([frame])=>tunedProfile(id,tyres,{
+ drafts?.set(setup.frame,profile);
+ return frameList(id).map(([frame])=>drafts?.get(frame)??tunedProfile(id,tyres,{
   ...setup,frame,drive:frameDrive(id,frame)??setup.drive
  },shell));
 }
 const pages=['motor','ride','wheels','aero','bench','check','gear','case','repair'];
 const labels=['Мотор','Ходовая','Колёса','Аэродинамика','Стенд','Техком','Передача','Ящик с шасси','Ремонт'];
-export function openWorkshop(game,close,pits,initial='motor',temporary=false,locked=null,swap=false){
+export function openWorkshop(game,close,pits,initial='motor',temporary=false,locked=null,swap=null){
+ const stored=swap==='stored';
  const {id,tyres,setup}=game.car;
  const fields=$('tuneFields'),controls={};
  fields.replaceChildren();
@@ -95,17 +102,18 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  let active=Math.max(0,pages.indexOf(initial)),profile=game.car,warm=false,saved=null,variants;
  let trial='acceleration';
  const pairKeys=['module','cut','pinion','spur'];
+ const frameDrafts=new Map();
  function pickFrame(frame){
   if(active!==RACK||locked?.('frame'))return;
   const next=variants.find(p=>p.setup.frame===frame);
   if(!next)return;
-  profile=next;Object.assign(draft,next.setup);populate();
+  profile=next;draft={...next.setup};populate();
  }
  function drawTray(){
   const cards=$('frameCards');cards.replaceChildren();cards.hidden=active!==RACK;
   variants=null;
   if(active!==RACK)return;
-  variants=frameOptions(profile);
+  variants=frameOptions(profile,frameDrafts);
   for(const p of variants){
    const b=document.createElement('button'),title=document.createElement('strong');
    const engine=document.createElement('span'),mass=document.createElement('b');
@@ -117,6 +125,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     const f=wingFrame(p.setup.frame);
     engine.textContent+=' · До флага '+fmt(f.lead,2)+' мм';
    }
+   if(stored&&p.setup.frame===setup.frame){
+    const tag=document.createElement('small');
+    tag.textContent=worst(game.damage)>0?'Из ящика · нужен ремонт':'Из ящика · '+fmt(game.tyres.clearance,2)+' мм';
+    tag.classList.toggle('needs',worst(game.damage)>0);
+    title.append(tag);
+   }
    b.dataset.frame=p.setup.frame;b.setAttribute('aria-pressed',p.setup.frame===profile.setup.frame);
    b.append(title,engine,mass);b.disabled=!!locked?.('frame');
    b.onclick=()=>pickFrame(p.setup.frame);
@@ -124,7 +138,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   }
   if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
  }
- const draft={...setup};
+ let draft={...setup};
  let renew=false;
  const ride=['flex','torsion','frontBar','rearBar','brace','clearance','position','ballast','bias'];
  const wheel=['compound','rim','clearance','treatment'];
@@ -135,7 +149,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const draw=()=>{
   const {kit,setup:s,ratio,rollout,weight,guideShare}=profile;
   const changed=JSON.stringify(setup)!==JSON.stringify(s);
-  const plan=temporary?null:swap?{restart:true}:changed||renew?refitPlan(game,profile,renew):null;
+  const plan=temporary?null:swap==='new'?{restart:true}:stored||changed||renew?refitPlan(game,profile,renew):null;
   // Changing the pair or choosing another treatment cancels a queued recoat.
   renew=!!plan?.renew;
   const wheels=plan?.tyres??(changed?new TyreSet(id,s):game.tyres);
@@ -158,7 +172,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('fitName').textContent=active===GEAR?(s.module?'М'+fmt(s.module,2)+(s.cut?' · '+s.cut+'°':'')+'    /    ':'')+s.pinion+' : '+s.spur:
    active===0?kit.name:kit.frame;
   $('kitDescription').hidden=![0,1,GEAR].includes(active);
-  refitSummary(plan,game.started);
+  refitSummary(plan,game,stored);
   const showBars=active===1;
   $('barBench').hidden=!showBars;
   if(showBars){
@@ -429,7 +443,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const treat=$('wheelTreat'),selector=controls.treatment;
    const sticky=setup.treatment==='sticky',selected=s.treatment==='sticky';
    const staged=sticky?renew:selected;
-   treat.hidden=temporary||swap||plan?.restart||plan?.replace||selector.disabled||
+   treat.hidden=temporary||plan?.restart||plan?.replace||selector.disabled||
     sticky&&(!selected||!game.tyres.surfaceAge);
    treat.textContent=staged?'Отменить нанесение':sticky?'Обновить пропитку':'Нанести цепкую';
    treat.setAttribute('aria-pressed',staged);
@@ -443,7 +457,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     }
    };
    const match=$('wheelMatch'),select=controls.clearance;
-   const cut=temporary||swap||plan?.replace||plan?.restart||select.disabled||+$('wheelTime').value?
+   const cut=temporary||plan?.replace||plan?.restart||select.disabled||+$('wheelTime').value?
     null:matchCut(wheels);
    match.hidden=cut==null;
    match.onclick=null;
