@@ -208,7 +208,7 @@ test('Flying laps are repeatable across lanes and require braking',()=>{
  }
 });
 
-import {triggerStart,throttleSource} from './joystick.js';
+import {triggerStart,throttleSource,TriggerGate} from './joystick.js';
 import {response,traction,guided,releaseGuide} from './motion.js';
 import {venues,circuit} from './track.js';
 
@@ -224,6 +224,54 @@ test('An idle USB port cannot block the gamepad. Losing calibrated VSC stops dri
   assert.equal(start(gas,ready),go);
  }
 });
+test('Only a release from the current input can restore drive or resume a suspended practice',()=>{
+ const gate=new TriggerGate(),start=triggerStart();
+ const a={},b={},usb={};
+ function sample(source,x,enabled,allowed,resume){
+  const accepted=gate.accept(source,x,enabled);
+  assert.equal(accepted,allowed);
+  assert.equal(start(x,accepted),resume);
+ }
+ sample(a,.8,true,false,false);
+ sample(a,0,true,true,false);
+ sample(a,.8,true,true,true);
+ sample(null,0,true,false,false);
+ sample(a,.8,true,false,false);
+ sample(a,0,true,true,false);
+ sample(b,1,true,false,false);
+ sample(b,0,true,true,false);
+ sample(b,.2,true,true,true);
+ sample(b,0,false,false,false);
+ sample(b,.5,true,false,false);
+ sample(b,0,true,true,false);
+ sample(b,NaN,true,false,false);
+ sample(b,.6,true,false,false);
+ sample(usb,0,true,true,false);
+ sample(usb,.6,true,true,true);
+ gate.reset();
+ sample(usb,.6,true,false,false);
+ sample(usb,0,true,true,false);
+ sample(usb,1,true,true,true);
+});
+
+test('A disconnected VSC or a recalibration cannot prime a live fallback trigger',()=>{
+ const gate=new TriggerGate(),serial={},pad={};
+ const read=(raw,hi,age)=>{
+  const {source,gas}=throttleSource(.67,raw,160,hi,age);
+  const binding=source==='vsc'?serial:source==='pad'?pad:null;
+  return gate.accept(binding,gas,true)?gas:0;
+ };
+ assert.equal(read(160,20,1),0);
+ assert.equal(read(90,20,1),.5);
+ assert.equal(read(90,20,450),0);
+ assert.equal(read(90,null,451),0);
+ assert.equal(gate.waiting,true);
+ assert.equal(gate.accept(pad,0,true),true);
+ assert.equal(read(null,null,900),.67);
+ assert.equal(gate.accept({},.67,true),false);
+ assert.equal(gate.waiting,true);
+});
+
 test('Sensitivity shapes partial throttle and preserves both endpoints',()=>{
  for(const setting of [0,.5,1]){
   assert.equal(response(0,setting),0);assert.equal(response(1,setting),1);

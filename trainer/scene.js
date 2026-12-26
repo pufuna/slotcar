@@ -49,7 +49,7 @@ import {racePanels} from './race-panel-ui.js';
 import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
 import {version} from './package.json';
-import {joystick,throttleSource,triggerStart} from './joystick.js';
+import {joystick,throttleSource,triggerStart,TriggerGate} from './joystick.js';
 import {classes,recordKey} from './classes.js';
 import {finishId} from './paint.js';
 import {buildModel,liveryFor,liveries} from './model.js';
@@ -290,7 +290,10 @@ let desk,returnToDesk=false;
 let running=false,paused=false,record=0,key=false,mouse=false;
 const brakes=brakePanel($,localStorage),brakeKeys=new BrakeKeys();
 let choke=0,sensitivity=.5;
-const startOnGas=triggerStart();
+const startOnGas=triggerStart(),triggerGate=new TriggerGate();
+function releaseControls(){
+ triggerGate.reset();startOnGas(0,false);
+}
 const staged=new StagedThrottle(localStorage);
 function loadStages(number){
  staged.select(course.id,number);
@@ -335,7 +338,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
- graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
+ releaseControls();graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
  releaseContext(scene);
  rubber.texture.dispose();hostSurface?.texture.dispose();pits.loseContext();
  if(running)change();
@@ -460,6 +463,7 @@ function loadRecords(){
 }
 let networkLaps=0,gridDrawn=false;
 function reset(index=game.index,session){
+ releaseControls();
  networkLaps=0;gridDrawn=false;
  director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
@@ -858,7 +862,7 @@ function exitRace(toMenu=false){
 function change(){
  brakeKeys.clear();
  if(desk.active)return;
- if(running)overlay.close();
+ if(running){releaseControls();overlay.close()}
  if(botRace&&game.finish!=null){botSetup();return}
  if(multiplayer.active){mouse=key=false;staged.clear();multiplayer.menu();return}
  if(multiplayer.open)return;
@@ -886,7 +890,6 @@ function selectPracticeLane(index){
   record=game.laps.reduce((best,l)=>!best||l.time<best?l.time:best,0);
  }else reset(index,changePracticeLane(game,index,rubber.lanes));
  paused=inProgress;
- startOnGas(0,false);
  desk.refresh();
 }
 function showSurface(){
@@ -1244,7 +1247,7 @@ screen.onpointermove=e=>{
 screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
  mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
 };
-window.onblur=()=>{drivingSpace=false;brakeKeys.clear();if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
+window.onblur=()=>{releaseControls();drivingSpace=false;brakeKeys.clear();if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
 let port,reader,level=null,stamp=0,low=null,high=null;
 function serialStatus(){
  const connected=Boolean(port);
@@ -1299,16 +1302,21 @@ const navigatePad=padUI({
   localStorage.zoom=zoom;snap=true;
  }
 });
-let physical=null,calibratedPad=false;
-const getThrottle=joystick(()=>{if(running&&high===null)change()},(pad,channel,now,delta,pico,ready)=>{
- physical=pico;calibratedPad=ready;
+let physical=null;
+const getThrottle=joystick(()=>{
+ if(high===null){
+  releaseControls();
+  if(running)change();
+ }
+},(pad,channel,now,delta,pico)=>{
+ physical=pico;
  if(pad&&pico)navigatePad(picoPad(pad,inspect),'',now,delta);
  else navigatePad(pad,channel,now,delta);
 },()=>prefs.deadZone/100);
 function input(now,delta){
- const padGas=getThrottle(now,delta);
+ const pad=getThrottle(now,delta);
  const age=now-stamp;
- const {gas,source}=throttleSource(padGas,level,low,high,age);
+ const {gas,source}=throttleSource(pad.gas,level,low,high,age);
  if(source!=='pad')physical=null;
  if(port&&age>=450)$('raw').textContent='—';
  if(source==='lost'){
@@ -1316,12 +1324,16 @@ function input(now,delta){
   low=high=null;
   text('connection','Сигнал VSC потерян. Повторите калибровку или используйте геймпад.');
  }
- const device=source==='vsc'?'USB · VSC':source==='lost'||!calibratedPad?'':physical?'Пульт Pico':'Геймпад';
+ const binding=source==='vsc'?port:source==='pad'?pad.source:null;
+ const device=!binding?'':source==='vsc'?'USB · VSC':physical?'Пульт Pico':'Геймпад';
  if($('modal').open&&!$('settings').hidden&&!$('controls').hidden&&!physical)brakes.preview(game.car);
  const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device);
- if(desk.active||multiplayer.open||multiplayer.active&&!document.hasFocus())return null;
- if(startOnGas(gas,prefs.gasResume&&source!=='lost'&&!inspect&&!running&&!$('modal').open&&!$('lapBook').open&&document.hasFocus()))change();
- return command;
+ const blocked=desk.active||multiplayer.open||document.hidden||!document.hasFocus();
+ const enabled=!blocked&&!inspect&&!$('modal').open&&!$('lapBook').open&&!$('dispatch').open;
+ const accepted=triggerGate.accept(binding,gas,enabled);
+ if(startOnGas(gas,accepted&&prefs.gasResume&&!running))change();
+ if(blocked)return null;
+ return accepted?command:0;
 }
 function updateTiming(now){
  room.userData.updateTiming(game,opponents,boardRecords,cup&&botRace?botRace.title:botRace?.groupPractice?'Тренировка с ботами':botRace?'bots':multiplayer.active,running,now);
@@ -1568,7 +1580,17 @@ function hud(throttle,game){
  $('damageAlert').hidden=!(hurt||warning)||inspect;
  if(hurt||warning)text('damageAlert',[warning,hurt?assessment(game.damage):''].filter(Boolean).join(' · '));
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
- const msg=inspect||botRace?.countdown||botRace&&game.finish!=null?'':paused?(document.body.classList.contains('gamepad')?'Пауза · Menu или новое нажатие газа':'Пауза · Отпустите и нажмите газ или Esc'):game.out?'Круг · '+fmt(game.lapTime)+' с':running&&!botRace&&!multiplayer.active&&!game.started&&game.v===0?'Нажмите курок или удерживайте пробел':'';
+ let msg='';
+ if(!inspect&&!botRace?.countdown&&!(botRace&&game.finish!=null)){
+  const resume=document.body.classList.contains('gamepad')?'Menu':'Esc';
+  if(triggerGate.waiting&&!throttle){
+   msg=paused&&!prefs.gasResume?'Отпустите курок · Продолжить — '+resume:'Отпустите курок и нажмите снова';
+  }else if(paused){
+   msg='Пауза · Продолжить — '+resume;
+   if(prefs.gasResume&&triggerGate.source)msg+=' или новое нажатие газа';
+  }else if(game.out)msg='Круг · '+fmt(game.lapTime)+' с';
+  else if(running&&!botRace&&!multiplayer.active&&!game.started&&game.v===0)msg='Нажмите курок или удерживайте пробел';
+ }
  $('message').hidden=!msg;text('message',msg);
 }
 let changed=true,fpsTime=0,frames=0;
