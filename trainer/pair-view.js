@@ -1,4 +1,4 @@
-import {wheelTime} from './wheel-ui.js';
+import {gripEffect,wheelTime} from './wheel-ui.js';
 const $=id=>document.getElementById(id);
 const text=(id,value)=>$(id).textContent=value;
 const mm=value=>value.toFixed(Math.abs(value)<.01?3:2).replace('.',',')+' мм';
@@ -13,7 +13,8 @@ export function showPair(game,fit){
  $('setSpare').disabled=!game.sparePair;
  $('tyreSwitch').hidden=$('tyreLathe').hidden=$('tyreService').hidden=spare;
  for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=!!game.out||spare;
- text('setLabel',t.wheels.rim.name+' Ø '+mm(t.wheels.rim.diameter)+' · '+(p.tyres==='colour'?'Цветная':'Чёрная')+', '+compound[p.setup.compound]+' · '+treatment[p.setup.treatment]);
+ text('setLabel',t.wheels.rim.name+' Ø '+mm(t.wheels.rim.diameter)+' · '+(p.tyres==='colour'?'Цветная':'Чёрная')+', '+compound[p.setup.compound]+' · '+treatment[p.setup.treatment]+
+  (t.tack?' · '+gripEffect(t).replace(' ',' ')+' к зацепу':''));
  text('setDiameter',mm(2*(t.freshRadius-t.leftLoss)));
  text('setRightDiameter',mm(2*(t.freshRadius-t.rightLoss)));
  text('setClearance',mm(t.clearance));

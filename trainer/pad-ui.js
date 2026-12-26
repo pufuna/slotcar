@@ -99,7 +99,8 @@ function navigate(root,from,dir){
 }
 function adjust(el,sign){
  if(el.tagName==='SELECT'){
-  const i=el.selectedIndex+sign;
+  let i=el.selectedIndex+sign;
+  while(el.options[i]?.disabled)i+=sign;
   if(i>=0&&i<el.options.length){el.selectedIndex=i;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))}
  }else{
   el.stepUp(sign*(el.id==='previewPosition'?5:1));
@@ -193,9 +194,11 @@ export function padUI(ui){
    // In the grid several selects share a row. D-pad left/right edit
    // values, so the shoulders must also reach the neighbouring controls.
    if(menu===$('modal')&&(action==='prev'||action==='next')){
-    const form=available($('statsVenue'))?$('statsPanel'):available($('botCars'))?$('botOptions'):available($('tourCars'))?$('tourConfig'):null;
+    const form=available($('tunePanel'))?$('fitSide'):available($('statsVenue'))?$('statsPanel'):
+     available($('botCars'))?$('botOptions'):available($('tourCars'))?$('tourConfig'):null;
     if(form){
-     const fields=items(form),i=fields.indexOf(focus);
+     const fields=items(form).filter(el=>!el.closest('#kitTabs')),i=fields.indexOf(focus);
+     if(!fields.length)return;
      const next=action==='next';
      mark(fields[i<0?(next?0:fields.length-1):(i+(next?1:-1)+fields.length)%fields.length]);
      return;
@@ -310,7 +313,11 @@ export function padUI(ui){
   if(!focus)return;
   if(action==='accept'||action==='start'){activate(focus);return}
   if(!['left','right','up','down'].includes(action))return;
-  if(editing(focus)&&(action==='left'||action==='right'))adjust(focus,action==='left'?-1:1);
-  else mark(navigate(root,focus,action));
+  if(editing(focus)&&(action==='left'||action==='right')){
+   const id=focus.id;
+   adjust(focus,action==='left'?-1:1);
+   // Motor and gear choices may rebuild the complete set of controls.
+   if(id&&available($('tunePanel'))&&!available(focus)&&available($(id)))mark($(id));
+  }else mark(navigate(root,focus,action));
  };
 }

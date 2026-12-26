@@ -433,6 +433,7 @@
   <button data-focus="ride">Шасси</button><button data-focus="rotorHousing">В сборе</button><button data-focus="rotorSide">Якорь</button><button data-focus="rotorEnd">Коллектор</button>
   <button data-focus="rotorSplit">Магниты</button><button data-focus="rotorField">Зазор</button>
  </div>
+ <small class="gridPadHint">LB / RB · Выбор поля　← / → · Значение</small>
  <div id="tuneFields" class="pairFields"></div>
  <section id="armPanel" hidden aria-label="Характеристики якоря">
   <div id="armStats" aria-live="polite">
@@ -555,6 +556,15 @@
    <span>Ø левой<b id="wheelLeft"></b></span><span>Ø правой<b id="wheelRight"></b></span><span>Разница<b id="wheelDiff"></b></span>
   </div>
   <div id="wheelLimit"></div>
+  <div id="wheelCoat">
+   <div><small id="wheelCoatTitle">Эффект пропитки</small>
+    <div id="coatReadout" aria-live="polite">
+     <span>Зацеп <b id="wheelGrip"></b></span>
+     <span>Сопротивление <b id="wheelDrag"></b></span>
+    </div>
+   </div>
+   <button id="wheelTreat" type="button" hidden></button>
+  </div>
   <button type="button" id="wheelMatch" hidden></button>
  </section>
  <section id="aeroBench" hidden aria-label="Аэродинамика кузова">

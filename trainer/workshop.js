@@ -45,6 +45,7 @@ function refitSummary(plan,started){
  if(plan.replace)parts.push('новый комплект колёс');
  if(plan.cut)parts.push('проточка текущей пары');
  if(plan.treat&&!plan.replace)parts.push('смена пропитки');
+ if(plan.renew)parts.push('обновление цепкой пропитки');
  title.textContent=started?'Продолжение с места снятия · круг без рекорда':'Шасси остаётся на этой дорожке';
  const work=parts.join(', ')||'износ деталей сохранится';
  note.textContent=work[0].toUpperCase()+work.slice(1)+' · клиренс '+fmt(plan.tyres.clearance,2)+' мм';
@@ -124,6 +125,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   if(locked?.('frame'))cards.append('Откройте в карьере «'+locked('frame')+'».');
  }
  const draft={...setup};
+ let renew=false;
  const ride=['flex','torsion','frontBar','rearBar','brace','clearance','position','ballast','bias'];
  const wheel=['compound','rim','clearance','treatment'];
  $('airSpeed').value=36;
@@ -133,7 +135,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const draw=()=>{
   const {kit,setup:s,ratio,rollout,weight,guideShare}=profile;
   const changed=JSON.stringify(setup)!==JSON.stringify(s);
-  const plan=temporary?null:swap?{restart:true}:changed?refitPlan(game,profile):null;
+  const plan=temporary?null:swap?{restart:true}:changed||renew?refitPlan(game,profile,renew):null;
+  // Changing the pair or choosing another treatment cancels a queued recoat.
+  renew=!!plan?.renew;
   const wheels=plan?.tyres??(changed?new TyreSet(id,s):game.tyres);
   const stats=$('tuneStats');stats.replaceChildren();
   for(const [label,value] of [['Передача',fmt(ratio,2)+' ∶ 1'],['За оборот',fmt(rollout/wheels.ratio,2)+' мм'],['Масса',fmt(weight,1)+' г'],['На флаге',fmt(guideShare*100)+' %']]){
@@ -141,12 +145,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    b.textContent=value;block.append(label,b);stats.append(block);
   }
   const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
-  $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Зацеп '+delta('grip');
+  $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Базовый зацеп '+delta('grip');
   const repaired=repairs.changed;
-  $('tuneApply').textContent=changed||swap?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
+  $('tuneApply').textContent=changed||swap||renew?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
   $('tuneApply').onclick=()=>{
    if(repaired)repairs.commit();
-   close(changed||swap?s:null,true,repaired);
+   close(changed||swap?s:null,true,repaired,renew);
   };
   const hint=$('fitHint');
   hint.textContent=active===RACK?'Нажмите на шасси в лотке':'Повернуть мышью  ·  Приблизить колёсиком';
@@ -422,6 +426,22 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('repairPanel').hidden=active!==REPAIR||temporary;
   wear=active===WHEELS?lathe(profile,wheels):wheels;
   if(active===WHEELS){
+   const treat=$('wheelTreat'),selector=controls.treatment;
+   const sticky=setup.treatment==='sticky',selected=s.treatment==='sticky';
+   const staged=sticky?renew:selected;
+   treat.hidden=temporary||swap||plan?.restart||plan?.replace||selector.disabled||
+    sticky&&(!selected||!game.tyres.surfaceAge);
+   treat.textContent=staged?'Отменить нанесение':sticky?'Обновить пропитку':'Нанести цепкую';
+   treat.setAttribute('aria-pressed',staged);
+   treat.onclick=()=>{
+    if(treat.hidden)return;
+    $('wheelTime').value=0;
+    if(sticky){renew=!renew;draw()}
+    else{
+     selector.value=selected?setup.treatment:'sticky';
+     selector.dispatchEvent(new Event('change'));
+    }
+   };
    const match=$('wheelMatch'),select=controls.clearance;
    const cut=temporary||swap||plan?.replace||plan?.restart||select.disabled||+$('wheelTime').value?
     null:matchCut(wheels);
@@ -647,6 +667,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('kitHot').onclick=()=>{warm=true;draw()};
  tabs.forEach((key,i)=>$(key).onclick=()=>{active=i;partView='ride';populate();$('fitScroll').scrollTop=0});
  $('tuneStock').onclick=()=>{
+  renew=false;
   for(const k of Object.keys(draft))delete draft[k];
   Object.assign(draft,defaults.setup,{frame:profile.setup.frame,drive:profile.setup.drive});
   profile=tunedProfile(id,tyres,draft,game.car.shell);populate();

@@ -2,6 +2,11 @@ import {TyreSet} from './wear.js';
 import {materials,cuts} from './wheel-kit.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
+function signed(value){
+ const hundredths=Math.round(value*100);
+ return (hundredths>0?'+':hundredths<0?'−':'')+fmt(Math.abs(hundredths)/100);
+}
+export const gripEffect=t=>signed(100*t.treatmentGrip)+' %';
 export function wheelTime(seconds){
  if(seconds<=0)return '0 с';
  if(seconds<1)return '< 1 с';
@@ -59,6 +64,10 @@ export function lathe(profile,installed){
  }
  $('wheelLimit').classList.toggle('critical',note.critical);
  $('wheelLimit').textContent=note.text;
+ $('wheelCoatTitle').textContent='Эффект пропитки'+(minutes?' · +'+minutes+' мин':'');
+ $('wheelGrip').textContent=gripEffect(t);
+ $('wheelGrip').classList.toggle('positive',t.treatmentGrip>=.00005);
+ $('wheelDrag').textContent=signed(t.treatmentDrag)+' м/с²';
  const ctx=$('wheelDrawing').getContext('2d');
  ctx.save();ctx.scale(2,2);
  ctx.clearRect(0,0,180,132);

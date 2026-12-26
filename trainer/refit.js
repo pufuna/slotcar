@@ -26,13 +26,13 @@ export function spareFit(s){
 export function changePair(s,spare=false){
  if(s.out||s.loose)return null;
  const fit=spare?spareFit(s):{profile:s.car,tyres:new TyreSet(s.car.id,s.car.setup)};
- return fit?refitPractice(s,fit.profile,fit):null;
+ return fit?refitPractice(s,fit.profile,{installed:fit}):null;
 }
 
 // Decisions shared by the preview and the actual solo bench. The existing
 // wear model has a single index for the gear pair and for the two motor
 // bearings. Treat these as matched sets. See SERVICE.md for assumptions.
-export function refitPlan(current,profile){
+export function refitPlan(current,profile,renew=false){
  const a=current.car.setup,b=profile.setup;
  const changed=(...keys)=>keys.some(k=>a[k]!==b[k]);
  const fresh=new TyreSet(profile.id,b);
@@ -43,10 +43,13 @@ export function refitPlan(current,profile){
  const replace=current.car.tyres!==profile.tyres||changed('rim','compound')||
   diameter&&fresh.freshRadius>t.freshRadius-Math.max(t.leftLoss,t.rightLoss)+1e-9;
  const cut=diameter&&!replace,treat=changed('treatment');
+ // Only an already treated, used pair can be refreshed. Switching sets,
+ // applying a different treatment or fitting new wheels has its own age.
+ renew=renew&&!replace&&!treat&&a.treatment==='sticky'&&t.surfaceAge>0;
  if(!replace){
   fresh.split=cut?0:t.split;
   fresh.advance(t.seconds,cut?0:t.exposure);
-  fresh.surfaceAge=treat?0:t.surfaceAge;
+  fresh.surfaceAge=treat||renew?0:t.surfaceAge;
   fresh.advance(0);
  }
  const motor=changed('drive','unit','can')||
@@ -55,14 +58,14 @@ export function refitPlan(current,profile){
  const bearings=!motor&&changed('driveSeat','coverSeat','shaft');
  const carbon=!motor&&changed('carbon');
  const gears=changed('pinion','spur','cut','module');
- return {tyres:fresh,replace,cut,treat,motor,rotor,bearings,carbon,gears};
+ return {tyres:fresh,replace,cut,treat,renew,motor,rotor,bearings,carbon,gears};
 }
 
 // Rebuild profile-dependent loads, contact patches and inertia. Put the
 // car down at rest on its original mark. Keep the actual lap arrays, which
 // also own the progress cursor in the pilot's log.
-export function refitPractice(current,profile,installed=null){
- const p=refitPlan(current,profile);
+export function refitPractice(current,profile,{installed=null,renew=false}={}){
+ const p=refitPlan(current,profile,renew);
  if(p.restart)return null;
  const s=new Session(current.index,profile,current.course,current.contact.lane);
  for(const key of ['clock','started','s','laps','lapStart','lapOffs','offs','impacts',

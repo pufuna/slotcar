@@ -976,12 +976,13 @@ function atBench(task,id=model.id){
  if(!desk.active||multiplayer.active||botRace)return;
  const swap=id!==model.id;
  const session=swap?new Session(game.index,preferredProfile(id),course):game;
- fitFrame=openWorkshop(session,(setup,accept,repaired)=>{
+ fitFrame=openWorkshop(session,(setup,accept,repaired,renew)=>{
   if(setup){
    localStorage['setup-'+id]=JSON.stringify(setup);
    mount(preferredProfile(id));
-   applyBenchWork(refitPractice(game,model));
-  }else if(repaired)applyBenchWork(game);
+  }
+  if(setup||renew)applyBenchWork(refitPractice(game,model,{renew}));
+  else if(repaired)applyBenchWork(game);
   $('modal').close();
   if(accept)desk.home();
  },pits,task,false,null,swap);

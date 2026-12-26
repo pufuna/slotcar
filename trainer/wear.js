@@ -76,11 +76,15 @@ export class TyreSet{
   // controls abrasion independently of the surface treatment.
   const low=Math.max(0,1-this.clearance/.4);
   const surface=this.tack*Math.exp(-this.surfaceAge/640);
-  this.grip=(1+.012*Math.min(1,this.loss/.2)-.14*low**2)*(1+.035*surface);
+  // Keep the contribution separate from abrasion and ground contact so
+  // the bench can display the same values the integrator actually uses.
+  this.treatmentGrip=.035*surface;
+  this.treatmentDrag=.36*Math.max(0,surface);
+  this.grip=(1+.012*Math.min(1,this.loss/.2)-.14*low**2)*(1+this.treatmentGrip);
   const tilt=this.gearSide*(this.leftLoss-this.rightLoss)/2;
   this.gearGap=this.gearRadius===null?null:this.diameter/2+tilt-this.gearRadius;
   this.rub=this.gearGap===null?0:Math.min(1,Math.max(0,-this.gearGap/.25));
-  this.drag=3*this.rub+4*Math.max(0,1-this.clearance/.18)**2+.36*Math.max(0,surface);
+  this.drag=3*this.rub+4*Math.max(0,1-this.clearance/.18)**2+this.treatmentDrag;
  }
  // At the reference pace both sponges lose the same squared radius per
  // second. With different starting diameters the short side loses height

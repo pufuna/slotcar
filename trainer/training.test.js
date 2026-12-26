@@ -11939,7 +11939,7 @@ test('Bench batches preserve metal and rubber finishes, keep label UVs inside th
 });
 
 import {scrubWork,scrubResistance} from './wear.js';
-import {matchCut,forecastNote,wheelTime} from './wheel-ui.js';
+import {matchCut,forecastNote,wheelTime,gripEffect} from './wheel-ui.js';
 import {inkAction,pigments} from './bench-supplies.js';
 import {nextPigment,pigmentName,adjacentPot} from './pigments.js';
 
@@ -12576,4 +12576,64 @@ test('Desk rack anchors and real rubber behind open gear pins stay selectable th
    }
   }
  }finally{delete globalThis.document}
+});
+
+test('Freshening sticky tyres preserves both radii, service history, mileage and the spare across lane changes',()=>{
+ for(const {id} of classes){
+  const first=usedCar(id,{treatment:'sticky'});
+  first.wheelTravel=2137.5;
+  const s=changePair(first);
+  s.tyres.advance(640,640,.4);s.wheelTravel=5120;
+  const t=s.tyres,age=t.surfaceAge;
+  const dry=new TyreSet(id,{...s.car.setup,treatment:'normal'});
+  dry.advance(640,640,.4);
+  assert.equal(gripEffect(t),'+1,29 %');
+  assert.ok(Math.abs(t.grip/dry.grip-1-.035/Math.E)<1e-12);
+  assert.ok(Math.abs(t.drag-dry.drag-.36/Math.E)<1e-12);
+  const plan=refitPlan(s,s.car,true);
+  assert.ok(plan.renew&&!plan.replace&&!plan.treat&&!plan.cut);
+  assert.equal(t.surfaceAge,age);
+  assert.equal(plan.tyres.surfaceAge,0);
+  assert.equal(gripEffect(plan.tyres),'+3,50 %');
+  const r=refitPractice(s,s.car,{renew:true});
+  assert.deepEqual(r.tyres,plan.tyres);
+  assert.ok(r.tyres.grip>t.grip&&r.tyres.drag>t.drag);
+  for(const key of ['seconds','exposure','leftLoss','rightLoss','split','diameter','clearance','ratio','gearGap','rub']){
+   assert.equal(r.tyres[key],t[key],id+' '+key);
+  }
+  for(const key of ['clock','s','laps','damage','mechanics','motorTemp','wheelTravel','sparePair']){
+   assert.deepEqual(r[key],s[key],id+' '+key);
+  }
+  assert.equal(refitPlan(r,r.car,true).renew,false);
+  const moved=changePracticeLane(r,6,Array(8).fill(s.contact.lane));
+  assert.equal(moved.tyres.surfaceAge,0);
+  const restored=changePair(moved,true);
+  assert.deepEqual(restored.tyres,first.tyres);
+  assert.equal(restored.wheelTravel,first.wheelTravel);
+  assert.deepEqual(spareFit(restored).tyres,r.tyres);
+  assert.deepEqual(changePair(restored,true).tyres,r.tyres);
+  assert.equal(t.surfaceAge,640);
+ }
+});
+
+test('Treatment preview and truing leave the live pair alone until committed',()=>{
+ const s=usedCar('prod32',{treatment:'sticky'}),before={...s.tyres};
+ const trimmed=proposed(s,{clearance:.55}),p=refitPlan(s,trimmed,true);
+ assert.ok(p.renew&&p.cut);
+ assert.equal(p.tyres.surfaceAge,0);
+ assert.equal(p.tyres.seconds,s.tyres.seconds);
+ assert.ok(p.tyres.diameter<s.tyres.diameter);
+ const coat=refitPractice(s,trimmed,{renew:true});
+ assert.deepEqual(coat.tyres,p.tyres);
+ assert.equal(!!refitPlan(s,proposed(s,{compound:'soft'}),true).renew,false);
+ assert.equal(!!refitPlan(s,frameOptions(s.car).find(f=>f.setup.frame!==s.car.setup.frame),true).renew,false);
+ for(const treatment of ['normal','dry']){
+  const t=usedCar('prod32',{treatment});
+  assert.equal(refitPlan(t,t.car,true).renew,false);
+  assert.deepEqual(refitPractice(t,t.car,{renew:true}).tyres,t.tyres);
+  const change=refitPlan(s,proposed(s,{treatment}),true);
+  assert.ok(change.treat&&!change.renew);
+  assert.equal(gripEffect(change.tyres),treatment==='dry'?'−3,50 %':'0,00 %');
+ }
+ assert.deepEqual({...s.tyres},before);
 });
