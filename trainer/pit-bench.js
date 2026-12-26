@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {finishVertices,toolFinish} from './bench-finish.js';
+import {solderStation,cutters} from './bench-tools.js';
 import {setupBlock} from './setup-block.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -25,30 +27,52 @@ function grain(base){
 }
 export const matPalette=['#157877','#303840','#15499d','#20614c','#81243e','#4c3886'];
 function cuttingMat(options){
+ // Draw in millimetres. Compensate for the non-square texel footprint:
+ // 654 × 379 mm of rubber mapped onto a 1536 × 768 image.
  return print(1536,768,(c,w,h)=>{
   c.fillStyle=matPalette[options.mat];
   c.fillRect(0,0,w,h);
-  if(options.pattern===2)return;
-  c.lineWidth=2;c.strokeStyle='#ebfff6ab';c.strokeRect(48,24,w-96,h-48);
-  c.fillStyle='#f6ffffcd';c.font='bold 14px sans-serif';
-  if(!options.pattern)for(let i=0;i<=60;i++){
-   c.strokeStyle=i%5?'#ffffff30':'#ffffff65';c.lineWidth=i%5?1:1.75;
-   const x=48+24*i;
-   c.beginPath();c.moveTo(x,24);c.lineTo(x,744);
-   if(i<=30){c.moveTo(48,24+i*24);c.lineTo(1488,24+i*24)}
-   c.stroke();
-   if(i%5===0)c.fillText(i,x-5,761);
+  c.scale(w/654,h/379);
+  // Fine, stationary knife marks in the working area.
+  for(let i=0;i<120;i++){
+   const x=58+(i*157)%507,y=49+(i*59)%287;
+   c.strokeStyle=i%2?'#ffffff16':'#10132023';c.lineWidth=.32;
+   c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.sin(i)*43,y+Math.cos(i*.51)*31);c.stroke();
   }
-  c.font='italic 900 28px sans-serif';c.fillText('///  SLOT CAR',72,716);
+  if(options.pattern===2)return;
+  c.translate(27,19.5);
+  c.lineWidth=.72;c.strokeStyle='#ebfff6ab';c.strokeRect(0,0,600,340);
+  c.fillStyle='#f6ffffcd';c.textAlign='center';c.font='bold 6px sans-serif';
+  if(!options.pattern){
+   for(let i=0;i<=600;i+=5){
+    c.strokeStyle=i%50?'#ffffff35':'#ffffff81';c.lineWidth=i%50?.35:.56;
+    c.beginPath();c.moveTo(i,0);c.lineTo(i,i%10?-2:340);
+    if(i<=340){c.moveTo(0,i);c.lineTo(i%10?-2:600,i)}
+    c.stroke();
+    if(i%50===0){
+     c.fillText(i/10,i,-5);
+     if(i&&i<=340)c.fillText(i/10,-8,i+2);
+    }
+   }
+   c.strokeStyle='#ebfff65e';c.lineWidth=.45;
+   c.beginPath();
+   for(const a of [30,45,60]){
+    c.moveTo(0,340);c.lineTo(133*Math.cos(a*Math.PI/180),340-133*Math.sin(a*Math.PI/180));
+   }
+   c.stroke();
+  }
+  c.textAlign='left';c.font='italic 900 10px sans-serif';c.fillText('///  SLOT CAR',0,353);
+  c.strokeStyle='#ebfff6ab';
   for(let i=0;i<4;i++){
-   c.beginPath();c.arc(1410,661,14+i*16,0,Math.PI*2);c.stroke();
+   c.beginPath();c.arc(563,302,6+i*8,0,Math.PI*2);c.stroke();
   }
  });
 }
+
 // Merge by material inside each articulated part. Race scenery stays
 // batched as a whole, including the seven other pilots' workstations.
 export function bench(o,name,number,color,interactive=false){
- const group=new T.Group(),fixed=new Map();
+ const group=new T.Group(),fixed=new Map(),hardware=toolFinish();
  let parts=fixed;
  function batch(parent){
   for(const [m,gs] of parts){
@@ -76,29 +100,50 @@ export function bench(o,name,number,color,interactive=false){
  top=finish(0xffffff,0,.51,grain(['#ce9e68','#3d424b','#834627','#e1dfd8'][o.top])),
  indeck=finish(0xffffff,0,.83,cuttingMat(o));
  function add(m,g,x,y,z){
+  if(g.index)g=g.toNonIndexed();
+  if(m.isMeshStandardMaterial&&!m.map){
+   finishVertices(g,m);m=hardware;
+  }
   if(!parts.has(m))parts.set(m,[]);
-  parts.get(m).push((g.index?g.toNonIndexed():g).translate(x,y,z));
+  parts.get(m).push(g.translate(x,y,z));
  }
  function block(m,x,y,z,w,h,d,r=0,a=0){
   const g=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
   add(m,g.rotateY(a),x,y,z);
  }
  function tube(m,x,y,z,r,h,axis='y',end=r){
-  const g=new T.CylinderGeometry(end,r,h,r>10?32:16);
+  const g=new T.CylinderGeometry(end,r,h,r>17?32:r>8?20:r>2?12:8);
   if(axis==='x')g.rotateZ(-Math.PI/2);
   if(axis==='z')g.rotateX(Math.PI/2);
   add(m,g,x,y,z);
  }
+ function turn(m,x,y,z,profile,segments=24){
+  const g=new T.LatheGeometry(profile.map(([h,r])=>new T.Vector2(r,h)),segments);
+  add(m,g,x,y,z);
+ }
  function line(m,r,...points){
   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
-  add(m,new T.TubeGeometry(path,6*points.length,r,8),0,0,0);
+  const steps=points.length>100?points.length-1:points.length*5;
+  add(m,new T.TubeGeometry(path,steps,r,8),0,0,0);
  }
+ // A separate padded cell for each moving drawer. A single shared map
+ // replaces a texture (and a material) per label in a full room.
+ const cols=3,rows=[6,4,4,8][o.box],cell=384,step=88;
+ let ink,index=0;
+ const sheet=print(cell*cols,step*rows,c=>{ink=c});
+ const printFace=new T.MeshBasicMaterial({map:sheet});
  function tag(x,y,z,w,h,caption,bg='#172131',fg='white'){
-  const map=print(512,96,(c,s,t)=>{
-   c.fillStyle=bg;c.fillRect(0,0,s,t);c.font='bold 60px sans-serif';c.fillStyle=fg;
-   c.textAlign='center';c.fillText(caption,s/2,69,s-32);
-  });
-  add(new T.MeshBasicMaterial({map}),new T.PlaneGeometry(w,h),x,y,z);
+  const u=index%cols*cell,v=Math.floor(index/cols)*step;
+  index++;
+  ink.fillStyle=bg;ink.fillRect(u,v,cell,step);
+  ink.font='bold 44px sans-serif';ink.fillStyle=fg;
+  ink.textAlign='center';ink.fillText(caption,u+cell/2,v+60,cell-46);
+  const label=new T.PlaneGeometry(w,h),uv=label.attributes.uv;
+  for(let i=0;i<uv.count;i++){
+   uv.setXY(i,(u+9+uv.getX(i)*(cell-18))/sheet.image.width,
+    1-(v+9+(1-uv.getY(i))*(step-18))/sheet.image.height);
+  }
+  add(printFace,label,x,y,z);
  }
  const contact=new T.MeshBasicMaterial({transparent:true,depthWrite:false,
   map:print(128,128,c=>{
@@ -112,12 +157,16 @@ export function bench(o,name,number,color,interactive=false){
  }
  // Bench, apron and a non-reflective self-healing cutting mat.
  block(top,0,-18,-15,978,36,710,6);
+ // Keep the legs separate. A bounding sphere spanning the entire height
+ // pulled every small fitting into the pilot view behind the camera.
+ parts=new Map();
  block(black,0,-59,298,946,46,22);
  shade(0,-746,0,976,902);
  for(const x of [-445,445])for(const z of [-308,288]){
   block(brushed,x,-392,z,42,712,42,3);
   shade(x,-745,z,86,122);
  }
+ batch(group);parts=fixed;
  block(black,0,1.8,96,658,3.6,383,1.75);
  add(indeck,new T.PlaneGeometry(654,379).rotateX(-Math.PI/2),0,3.7,96);
  const H=[322,335,200,442][o.box],W=[440,475,484,555][o.box];
@@ -127,9 +176,16 @@ export function bench(o,name,number,color,interactive=false){
  if(o.iron!==3)shade(327,4,163,165,245);
  if(o.iron===1)shade(343,4,-21,216,185);
  if(o.rack!==3)shade(-246,4,-32,241,o.rack===2?149:101);
- if(o.extras<2)shade(111,4,242,144,31);
+ if(o.extras<2){
+  shade(119,4,242,129,30);shade(47,4,242,77,12);
+ }
  if(o.extras===0){
-  shade(-376,.4,183,90,200);shade(192,4,111,113,113);
+  shade(-376,.4,145,54,102);
+  for(const s of [-1,1]){
+   shade(-376+s*22,.45,211,37,129,s*.17);
+   shade(-200,3.93,225+s*6,132,5);
+  }
+  shade(192,4,111,113,113);
   for(let i=0;i<3;i++)shade(92+i*47,4,-50,60,63);
  }
  // Open race box, steel corners, lid catches and drawer pulls.
@@ -173,7 +229,10 @@ export function bench(o,name,number,color,interactive=false){
    const x=(k-(count-1)/2)*dx;
    begin();
    block(o.box===1?paint:j%2?brushed:black,x,y+pitch/2,-253,dx-4,pitch-5,146,3);
-   block(trim,x,y+pitch*.63,-174,Math.min(dx*.58,84),7,14,2);
+   const handle=Math.min(dx*.58,84);
+   block(trim,x,y+pitch*.64,-164,handle,6,6,1.7);
+   for(const side of [-1,1])block(trim,x+side*(handle/2-3),y+pitch*.64,-173,6,6,15,1);
+   block(rubber,x,y+pitch*.28,-179.8,Math.min(93,dx-12),Math.min(20,pitch*.34),1);
    const levels=[
     [['case','ШАССИ'],['motor','МОТОРЫ']],
     [['tyres','ШИНЫ'],['gear','ШЕСТЕРНИ'],['body','КУЗОВА'],['service','ПРИВОД'],['ride','ХОДОВАЯ']],
@@ -235,32 +294,8 @@ export function bench(o,name,number,color,interactive=false){
   lamp.layers.set(4);lamp.position.set(o.lamp===1?-250:0,H*.8,-32);group.add(lamp);
  }
  if(o.plate!==3)group.add(setupBlock(o.plate,print));
- // Iron, cable, brass wool and coil stand.
- if(o.iron!==3){
-  if(o.iron===1){
-   block(rubber,340,56,-17,130,110,119,9);
-   block(black,340,58,43,118,92,8,4);
-   tag(340,76,48,95,24,'320 °C','#06282a','#65ffe7');
-   tube(brushed,315,38,53,14,16,'z');block(accent,366,36,50,24,19,6,2);
-  }
-  const compact=o.iron===2;
-  block(black,327,11,163,110,14,167,5);
-  tube(brushed,327,20,206,35,12);tube(gold,327,27,206,30,7);
-  if(!compact){
-   const coil=[];
-   for(let i=0;i<=112;i++){
-    const a=i*Math.PI/8;
-    coil.push([319+Math.cos(a)*20,41+Math.sin(a)*20,87+i*.54]);
-   }
-   line(silver,2,...coil);block(brushed,317,21,128,47,10,38);
-  }
-  const y=compact?33:41;
-  begin();tube(silver,319,y,126,5,99,'z');tube(silver,319,y,62,1,30,'z',6);
-  tube(accent,319,y,215,compact?9:14,108,'z');
-  for(let i=0;i<7;i++)tube(black,319,y,167+i*5,compact?11:16,2,'z');
-  end('repair',11);
-  line(black,3,[319,y,265],[326,24,284],[416,6,260],[433,6,101],[423,11,-52],[373,31,-81]);
- }
+ const kit={block,tube,line,add,turn,tag,begin,end,shade,black,rubber,accent,brushed,silver,gold,light};
+ if(o.iron!==3)solderStation(o.iron,kit);
  if(o.rack!==3)for(let j=0;j<(o.rack===2?2:1);j++){
   const z=-48+j*60;
   begin();
@@ -295,36 +330,48 @@ export function bench(o,name,number,color,interactive=false){
   end(o.rack===1||j?'gear':'tyres',10);
  }
  if(o.extras<2){
-  begin();tube(accent,119,13,241,9,83,'x');tube(silver,46,13,241,2.4,64,'x');
-  for(let i=0;i<6;i++)tube(black,84+i*5,13,241,9.3,1.8,'x');
+  begin();
+  tube(accent,119,13,241,8.8,78,'x',7.9);
+  tube(silver,49,13.2,241,1.7,62,'x');tube(brushed,15,13.2,241,1.4,7,'x');
+  tube(brushed,78,13,241,3.4,15,'x',7);
+  tube(rubber,99,13,241,9.1,34,'x');
+  for(let i=0;i<6;i++)tube(accent,86+i*5,13,241,9.45,1.55,'x');
+  tube(brushed,155,13,241,8.1,4,'x');tube(black,163,13,241,8.8,12,'x',7);
   end('ride',9);
   if(!o.extras){
+   cutters(kit);
    begin();
-   // Pliers, parted jaws, side cutters and spare axles.
-   for(const s of [-1,1]){
-    line(accent,7,[-376+s*27,9,252],[-376+s*21,9,216],[-376+s*17,9,174]);
-    line(silver,5,[-376+s*17,9,174],[-376,9,145],[-376-s*9,9,107]);
-
-   }
-   tube(brushed,-376,12,145,12,14);end('repair',10);
-   begin();
-   for(const s of [-1,1])tube(silver,-200,6,225+s*6,1.6,115,'x');
+   for(const s of [-1,1])tube(silver,-200,5.35,225+s*6,1.6,115,'x');
    end('wheels',10);
    for(let i=0;i<3;i++){
     const x=92+i*47;
-    begin();tube(light,x,36,-50,20,64);tube(i%2?accent:black,x,78,-50,14,22);
-    tube(i%2?black:accent,x,39,-50,20.2,29);
+    begin();
+    const lid=i===1?accent:black;
+    turn(light,x,3.8,-50,[[0,0],[0,17],[.8,19.5],[3,20],[52,20],[55,19.7],
+     [58,18],[61,14],[62,11],[67,11],[67,0]],32);
+    turn(lid,x,67,-50,[[0,0],[0,13],[1,14],[18,14],[20,12.5],[20,0]],32);
+    tube(lid,x,65,-50,13,2.4);
+    for(let n=0;n<28;n++){
+     const a=n*Math.PI/14;
+     block(lid,x+14*Math.sin(a),76,-50,.85,15,.9,0,a);
+    }
+    tube(i%2?black:accent,x,34,-50,20.12,35);
     const [label,action]=[['Масло','service'],['Намазка','wheels'],['Флюс','motor']][i];
     // Wrap the print around the bottle. Keep the letters in the central
     // part of the arc so the last characters remain legible at the desk.
-    const map=print(512,256,(c,w,h)=>{
-     c.fillStyle='#fffbec';c.fillRect(0,0,w,h);
-     c.fillStyle='#131b28';c.font='900 151px Arial, sans-serif';
-     c.textAlign='center';c.fillText(label.toUpperCase(),w/2,182,420);
+    const map=print(512,320,(c,w,h)=>{
+     c.fillStyle='#fffef2';c.fillRect(0,0,w,h);
+     c.fillStyle=['#116283','#244335','#9a3721'][i];c.fillRect(0,0,w,76);
+     c.textAlign='center';c.fillStyle='#ffffff';c.font='bold 43px sans-serif';
+     c.fillText(['СМАЗКА','ШИНЫ','ПАЙКА'][i],w/2,54);
+     c.fillStyle='#131b28';c.font='900 124px sans-serif';
+     c.fillText(label.toUpperCase(),w/2,206,405);
+     c.fillRect(70,232,372,5);c.font='bold 42px sans-serif';
+     c.fillText('50 мл',w/2,289);
     });
     const towardPilot=-Math.atan2(x+145,685);
-    const sticker=new T.CylinderGeometry(20.45,20.45,22,22,1,true,towardPilot-1.15,2.3);
-    add(new T.MeshBasicMaterial({map}),sticker,x,39,-50);
+    const sticker=new T.CylinderGeometry(20.36,20.36,32,24,1,true,towardPilot-1.25,2.5);
+    add(finish(0xffffff,0,.68,map),sticker,x,34,-50);
     end(action,14,0,label);
    }
    // Magnetic tray with brass pinions.

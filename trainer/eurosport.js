@@ -127,7 +127,9 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=fals
   }
   add(trim,mesh(p,new Float32Array(p.length/3*2),idx));
  }
- return mesh(positions,uv,indices);
+ const sheet=mesh(positions,uv,indices);
+ sheet.userData.loft={width:row,arch:rearStation};
+ return sheet;
 }
 function mesh(points,uv,index){
  const g=new T.BufferGeometry();

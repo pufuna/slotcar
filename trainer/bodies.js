@@ -258,6 +258,7 @@ export function clubShell(opts){
  }
  const panes=new T.BufferGeometry();
  for(const [name,attr] of Object.entries(geo.attributes))panes.setAttribute(name,attr);
+ panes.userData.loft={...geo.userData.loft,glass:true};
  panes.setIndex(faces);add(glass,panes);
  if(id==='junior24'){
   add(black,new T.BoxGeometry(43,.72,21),-.7,12.2,0);

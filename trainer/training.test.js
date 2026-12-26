@@ -11711,3 +11711,82 @@ test('Salon-12 keeps the C-can at physical scale with two ferrites and a clear 2
   }
  }finally{delete globalThis.document}
 });
+
+test('Far race meshes share the painted and damaged vertices, keep the roof facing out and release the alternate indices',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const cam=new PerspectiveCamera(35,1,.025,50);
+ cam.position.z=6;cam.updateMatrixWorld();
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id,undefined,false,'black',false,undefined,{number:1,color:'#ee2311'});
+   const skin=car.getObjectByName(id+'-lexan'),map=skin.material.map;
+   const originals=new Map();
+   car.traverse(o=>{if(o.isMesh)originals.set(o,o.geometry)});
+   const state=raceDetail(car,cam,800,2);
+   let count=0,saved=0,disposals=0;
+   for(const [mesh,g] of originals){
+    const small=mesh.geometry;
+    if(g===small)continue;
+    count++;small.addEventListener('dispose',()=>disposals++);
+    saved+=(g.index.count-small.index.count)/3;
+    for(const key of ['position','normal','uv'])assert.equal(small.attributes[key],g.attributes[key]);
+    assert.ok(small.index.array.every(k=>k>=0&&k<g.attributes.position.count));
+    if(mesh!==skin&&!mesh.name.endsWith('-glass'))continue;
+    const pos=small.attributes.position,index=small.index.array;
+    let roof=0;
+    for(let i=0;i<index.length;i+=3){
+     const [a,b,c]=index.subarray(i,i+3);
+     if(Math.abs(pos.getZ(a))>20||Math.abs(pos.getX(a))>25)continue;
+     const area=(pos.getZ(b)-pos.getZ(a))*(pos.getX(c)-pos.getX(a))-
+      (pos.getX(b)-pos.getX(a))*(pos.getZ(c)-pos.getZ(a));
+     assert.ok(area>0,id+' roof winding');
+     roof++;
+    }
+    assert.ok(roof>50);
+   }
+   assert.equal(skin.material.map,map);
+   assert.ok(saved>20000,id+' saved '+saved);
+   state.restore();
+   for(const [mesh,g] of originals)assert.equal(mesh.geometry,g);
+   const more=raceDetail(car,cam,800,2);
+   more.restore();
+   releaseContext(car);
+   assert.equal(disposals,count);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Bench batches preserve metal and rubber finishes, keep label UVs inside the shared sheet and bound draw calls',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const data of presets)for(const live of [true,false]){
+   const b=workbench(checkDesk(data),'Пилот',4,'red',live);
+   const finishes=new Set(),labels=new Set();
+   let meshes=0,printed=0,metal=false,rubber=false;
+   b.traverse(o=>{
+    if(!o.isMesh)return;
+    const m=o.material,{position,uv,color}=o.geometry.attributes;
+    meshes++;
+    if(m.name==='bench-fittings'){
+     finishes.add(m);
+     assert.equal(position.count,color.count);
+     assert.ok(color.normalized);
+     for(let i=0;i<uv.count;i++){
+      const r=uv.getX(i),v=uv.getY(i);
+      if(v>.65)metal=true;
+      if(r>.85&&v===0)rubber=true;
+     }
+    }
+    if(!m.isMeshBasicMaterial||!m.map||m.transparent)return;
+    labels.add(m.map);printed+=position.count/6;
+    assert.ok(uv.array.every(v=>v>0&&v<1));
+   });
+   assert.equal(finishes.size,1);
+   assert.ok(metal&&rubber);
+   assert.equal(printed,[15,8,9,21][data[0]]);assert.equal(labels.size,1);
+   assert.ok(meshes<=(live?95:14),'draws '+meshes);
+  }
+ }finally{delete globalThis.document}
+});

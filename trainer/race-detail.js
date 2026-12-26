@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {bellSpec} from './equipment.js';
+import {shellParts} from './shell-detail.js';
 import {bellFit} from './bell-fit.js';
 
 // At 100 px per car the commutator, ball races and tooth gaps are each
@@ -102,7 +103,7 @@ const cache=new WeakMap();
 function prepare(car,units=1000){
  const frame=car.getObjectByName('chassis'),wheel=car.getObjectByName('rear-wheels');
  const full=[frame,car.getObjectByName('sill-pins'),car.getObjectByName('guide-pickup'),...wheel.children];
- const hidden=[],small=[];
+ const hidden=[],small=[],shell=shellParts(car);
  frame.traverse(o=>{if(o.isMesh&&internal.has(o.name))small.push(o)});
  let drive,rolling;
  const state={level:0,show(open=false){
@@ -120,13 +121,17 @@ function prepare(car,units=1000){
     }
    }
    rolling.sync();drive.visible=rolling.pair.visible=true;
+   for(const {mesh,low} of shell)mesh.geometry=low;
   }
   for(const node of far?full:small){
    if(!node.visible||open&&(node.name==='winding'||node.name==='stator-windings'||node.name==='commutator'))continue;
    hidden.push(node);node.visible=false;
   }
  },restore(){
-  if(state.level===2)drive.visible=rolling.pair.visible=false;
+  if(state.level===2){
+   drive.visible=rolling.pair.visible=false;
+   for(const {mesh,original} of shell)mesh.geometry=original;
+  }
   for(const node of hidden)node.visible=true;
   hidden.length=0;
  }};

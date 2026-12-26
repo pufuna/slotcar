@@ -1,3 +1,4 @@
+import {prepareShell} from './shell-detail.js';
 import {salon12} from './frame-family.js';
 import {wingBody,paintWing} from './wing-shell.js';
 import {localWing,tailHeight} from './aero.js';
@@ -148,6 +149,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
    geo.computeVertexNormals();
   }
   const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);
+  if(!macro&&!rival&&geo.index?.count>1800)prepareShell(mesh,list);
  }
  const number=document.createElement('canvas');number.width=192;number.height=128;
  sideNumber(number,id,scheme);
