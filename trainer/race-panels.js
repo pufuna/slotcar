@@ -1,5 +1,6 @@
 import {archFit} from './shell-fit.js';
 import {standings} from './heat.js';
+import {lapSetup,setupAtLine,setupBest} from './lap-setup.js';
 import {laneNumber} from './track.js';
 import {paletteIndex,stripeColor} from './lanes.js';
 import {applicable} from './mechanics.js';
@@ -13,9 +14,13 @@ function bestOf(laps){
  return best;
 }
 function history(own,course){
- const best=bestOf(own.laps),rows=own.laps.slice(-7).reverse().map(({time},i)=>{
-  const diff=ms(time)-ms(best);
-  return {place:own.laps.length-i,first:clock(time),second:diff?'+'+fixed(diff/1000):'Лучший',best:!diff};
+ const current=lapSetup(own.car),best=setupBest(own.laps,own.car);
+ const rows=own.laps.slice(-7).reverse().map((lap,i)=>{
+  const place=own.laps.length-i,first=clock(ms(lap.time)/1000);
+  if(lap.mixed)return {place,first,second:'Сервис',best:false};
+  if(setupAtLine(lap,own.car).key!==current.key)return {place,first,second:'Другая сборка',best:false};
+  const diff=ms(lap.time)-ms(best);
+  return {place,first,second:diff?'+'+fixed(diff/1000):'Лучший',best:!diff};
  });
  return {title:'Мои круги',note:'Дорожка '+laneNumber(own.index,course),history:true,
   headers:['Круг','Время, с','К лучшему, с'],rows};

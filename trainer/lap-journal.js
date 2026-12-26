@@ -1,3 +1,5 @@
+import {choices} from './setup.js';
+import {lapSetup,setupAtLine,crossingOrder} from './lap-setup.js';
 import {traceFor} from './practice-trace.js';
 import {laneNumber,venues} from './track.js';
 import {classes} from './classes.js';
@@ -18,7 +20,60 @@ function stint(lane,title,laps,round=null){
  }))};
 }
 
+// Number builds by their first crossing, independently of lane order.
+// The same physical setup keeps its number after a visit to the bench.
+function describeBuilds(builds){
+ const first=builds[0].spec;
+ const keys=new Set(builds.flatMap(b=>Object.keys(b.spec.parts??{})));
+ const changed=[...keys].filter(k=>!['pinion','spur'].includes(k)
+  &&new Set(builds.map(b=>b.spec.parts?.[k])).size>1);
+ const gears=new Set(builds.map(({spec:{parts:p}})=>p&&p.pinion+'/'+p.spur)).size>1;
+ const rubber=new Set(builds.map(b=>b.spec.tyres)).size>1;
+ const shells=[...new Set(builds.map(b=>b.spec.shell))];
+ for(const build of builds){
+  const {id,parts,tyres,shell,frame,motor}=build.spec;
+  const fields=[],details=[frame,motor];
+  const selection=parts?choices(id,parts):{};
+  const ratio=parts&&parts.pinion+'/'+parts.spur;
+  const colour=id==='prod32'?(tyres==='colour'?'Цветная резина':'Чёрная резина'):null;
+  if(rubber&&colour)fields.push(colour);
+  if(gears&&ratio)fields.push(ratio);
+  if(shells.length>1)fields.push('Кузов '+(shells.indexOf(shell)+1));
+  // Many different adjustments may have been tried in a long practice.
+  // Show just the deviations from build 1 when the complete list is long.
+  const differences=[];
+  if(colour&&tyres!==first.tyres)differences.push(colour);
+  if(parts&&(parts.pinion!==first.parts?.pinion||parts.spur!==first.parts?.spur))differences.push(ratio);
+  if(shell!==first.shell)differences.push('Кузов '+(shells.indexOf(shell)+1));
+  for(const key of changed){
+   if(!selection[key])continue;
+   const [label,options,names]=selection[key],value=parts[key];
+   const shown=names?.[options.indexOf(value)]??String(value).replace('.',',');
+   const item=label+' '+shown;
+   fields.push(item);
+   if(value!==first.parts?.[key])differences.push(item);
+  }
+  if(!gears)details.push(ratio);
+  if(!rubber)details.push(colour);
+  const full=fields.join(' · ');
+  build.label=full.length<=64?full:differences.slice(0,3).join(' · ');
+  if(build.label.length>72)build.label=build.label.slice(0,70)+'…';
+  else if(full.length>64&&differences.length>3)build.label+='…';
+  if(!build.label)build.label=ratio||frame||'Стандарт';
+  build.description=[...details,...fields].filter(Boolean).join(' · ');
+ }
+ return builds;
+}
+
 export function practiceJournal(s,name,group=false){
+ const profiles=new Map();
+ function tag(spec,order){
+  let build=profiles.get(spec.key);
+  if(!build){
+   build={spec,order};profiles.set(spec.key,build);
+  }else build.order=Math.min(build.order,order);
+  return build;
+ }
  const {course}=s,lanes=new Map(s.otherLanes);
  lanes.set(s.index,s.laps);
  const entries=Array.from(lanes,([i,laps])=>{
@@ -26,11 +81,15 @@ export function practiceJournal(s,name,group=false){
   const entry=stint(n,'Дорожка '+n,laps);
   for(const [j,row] of entry.rows.entries()){
    const trace=traceFor(laps[j]);
+   if(!group)row.build=tag(setupAtLine(laps[j],s.car),crossingOrder(laps[j]));
    if(trace)row.trace=trace;
   }
   return entry;
  }).sort((a,b)=>a.lane-b.lane);
- return {course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
+ const current=group?null:tag(lapSetup(s.car),Infinity);
+ const builds=profiles.size>1?describeBuilds([...profiles.values()].sort((a,b)=>a.order-b.order)):[];
+ builds.forEach((build,i)=>build.number=i+1);
+ return {builds,current:current?.number,course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
   selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};
 }
 
@@ -91,8 +150,9 @@ export function lapStats(rows){
  return {count:rows.length,best,average:rows.length?Math.round(total/rows.length):null,total};
 }
 
-export function journalRows(book,index,fastest=false){
- const rows=index<0?book.entries.flatMap(e=>e.rows):book.entries[index].rows.slice();
+export function journalRows(book,index,fastest=false,build=0){
+ let rows=index<0?book.entries.flatMap(e=>e.rows):book.entries[index].rows.slice();
+ if(build)rows=rows.filter(row=>row.build?.number===build);
  // Practice changes may alternate between lanes. Show only a single
  // lane in practice, where numbering starts at one on each lane.
  if(fastest)rows.sort((a,b)=>Number(!!a.mixed)-Number(!!b.mixed)||a.time-b.time);
@@ -110,14 +170,22 @@ function journalData(book){
  const stageBest=combined?lapStats(book.entries.flatMap(e=>e.rows)).best:null;
  if(combined)header.push('К лучшему на этапе, с');
  if(book.practice)header.push('Мотор, °C','Клиренс, мм','Настройка или обслуживание на круге');
+ const several=book.builds?.length>0;
+ if(several)header.push('Сборка на финише','Оснащение','К лучшему на этой сборке и дорожке, с');
  const data=[header],info=[safeName(course.city+' · '+course.name),model,safeName(name),mode];
  const number=(x,n)=>Number.isFinite(x)?x.toFixed(n).replace('.',','):'';
  for(const entry of book.entries){
   const {best}=lapStats(entry.rows);
+  const fastest=new Map();
+  if(several)for(const {mixed,build,time} of entry.rows){
+   if(!mixed)fastest.set(build,Math.min(fastest.get(build)??Infinity,time));
+  }
   for(const lap of entry.rows){
    const row=[...info,lap.round??'',lap.lane,lap.index,journalTime(lap.time),best===null?'':journalTime(lap.time-best)];
    if(combined)row.push(journalTime(lap.time-stageBest));
    if(book.practice)row.push(number(lap.temperature,1),number(lap.clearance,2),lap.mixed?'Да':'');
+   if(several)row.push(lap.build.number,safeName(lap.build.description),
+    lap.mixed?'':journalTime(lap.time-fastest.get(lap.build)));
    data.push(row);
   }
  }

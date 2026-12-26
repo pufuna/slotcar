@@ -13022,3 +13022,101 @@ test('Trying another frame and coming back restores the exact motor and settings
   assert.notEqual(frameOptions(first,new Map()).find(p=>p!==first)?.setup.clearance,.95);
  }
 });
+
+test('Practice panels follow the mounted setup on every lane without losing a serviced lap or an incident',()=>{
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const course=circuit(id),bank=freshLanes(),stats=pilotStats(statsStorage());
+  const first=laneIndex(course.lanes,course),second=laneIndex(1,course);
+  const car=()=>tunedProfile('prod32','black');
+  let s=new Session(first,car(),course,bank[first]);
+  const cross=(time,mixed=false)=>{
+   s.started=true;s.clock+=time;s.lapStart=s.clock-time;s.lapOffs=1;
+   s.s=s.track.length-.0001;s.v=s.wheelSpeed=3;
+   practiceTick(s,.2,.55,0,mixed);stats.drive(s,'solo');
+  };
+  const rows=()=>timingRows({own:s,course}).rows;
+  const wall=()=>boardRows(id,s,[],[],false);
+  cross(4,true);
+  assert.equal(rows()[0].second,'Сервис');assert.equal(rows()[0].best,false);
+  assert.equal(wall().at(-1).best,'—');
+  cross(5);cross(5.0001);
+  assert.ok(rows()[0].best&&rows()[1].best&&!rows()[2].best);
+  assert.equal(wall().at(-1).best,'5,000');
+  s=refitPractice(s,tunedProfile('prod32','colour'));
+  assert.equal(rows()[0].second,'Другая сборка');assert.equal(wall().at(-1).best,'—');
+  assert.equal(wall().at(-1).last,'5,000');
+  const log=()=>practiceJournal(s,'Гость');
+  assert.equal(log().current,2);assert.equal(journalRows(log(),0,false,2).length,0);
+  cross(3,true);cross(6.125);
+  assert.equal(rows()[0].best,true);assert.equal(wall().at(-1).best,'6,125');
+  s=changePracticeLane(s,second,bank);cross(6);
+  assert.equal(wall().at(-1).best,'6,125');
+  s=refitPractice(s,car());
+  assert.equal(wall().at(-1).best,'5,000');
+  assert.equal(wall()[0].best,'—');cross(6.5);
+  s=changePracticeLane(s,first,bank);cross(5.7);
+  const book=log();
+  assert.equal(book.current,1);assert.equal(book.builds.length,2);
+  assert.match(book.builds[0].label,/Чёрная/);assert.match(book.builds[1].label,/Цветная/);
+  assert.deepEqual(journalRows(book,book.selected,true,1).map(l=>l.index),[2,3,6,1]);
+  assert.deepEqual(journalRows(book,book.selected,false,2).map(l=>l.index),[5,4]);
+  assert.equal(rows()[0].second,'+0,700');
+  const csv=journalCSV(book).split('\r\n');
+  assert.equal(csv.length,9);assert.ok(csv[0].includes('Сборка на финише'));
+  assert.ok(csv[1].includes('Цветная')&&csv[1].endsWith('"0,000"'));
+  assert.ok(csv.at(-1).includes('Чёрная')&&csv.at(-1).endsWith('"0,700"'));
+  assert.ok(csv.at(-3).endsWith('""'));
+  const r=statReport(stats.book(id,s.car.id),course.lanes,'solo');
+  assert.equal(r.laps,8);assert.equal(r.timed,6);
+  assert.equal(r.rows.at(-1).best.ms,5000);
+  assert.equal(journalCSV(practiceJournal(s,'Гость',true)).split('\r\n')[0].includes('Сборка'),false);
+ }
+});
+
+test('Practice build identity survives telemetry eviction, drawer storage and identical refits',()=>{
+ const box=new PracticeCase(),surfaces=freshLanes(),course=circuit('orsk');
+ const original=tunedProfile('es32');
+ let s=new Session(3,original,course,surfaces[3]);
+ traceDrive(s,26);
+ const edit=tunedProfile('es32',undefined,{...original.setup,ballast:2});
+ s=refitPractice(s,edit);
+ traceDrive(s,1,true);traceDrive(s);
+ const b=box.exchange(s,new Session(4,tunedProfile('g7'),course,surfaces[4]));
+ s=refitPractice(box.exchange(b,s),tunedProfile('es32'));
+ traceDrive(s);
+ const book=practiceJournal(s,'Гость');
+ assert.equal(book.current,1);assert.equal(book.builds.length,2);
+ assert.match(book.builds[1].label,/Балласт.*2/);
+ const stock=journalRows(book,0,true,1);
+ assert.equal(stock.length,27);assert.ok(stock.some(l=>!l.trace));
+ assert.equal(journalRows(book,0,false,2).length,2);
+ assert.equal(lapStats(journalRows(book,0)).count,29);
+});
+
+import {lapSetup,recordSetup} from './lap-setup.js';
+
+test('Even long practices with every individual setup adjustment keep concise choices and a full CSV',()=>{
+ for(const {id} of classes){
+  const car=tunedProfile(id),session=new Session(3,car),seen=new Set();
+  function add(profile){
+   const key=lapSetup(profile).key;
+   if(seen.has(key))return;
+   seen.add(key);
+   const lap={time:4+seen.size/100};
+   recordSetup(lap,profile);session.laps.push(lap);
+  }
+  add(car);
+  for(const [key,[,options]] of Object.entries(catalogue(id,car.setup))){
+   for(const candidate of options.slice(1))add(tunedProfile(id,car.tyres,{...car.setup,[key]:candidate}));
+  }
+  if(id==='prod32')add(tunedProfile(id,'colour'));
+  for(const shell of [1,2])add(tunedProfile(id,car.tyres,car.setup,shell));
+  const book=practiceJournal(session,'Пилот'),csv=journalCSV(book);
+  assert.equal(book.builds.length,seen.size);
+  assert.equal(csv.split('\r\n').length,1+seen.size);
+  assert.doesNotMatch(csv,/undefined|NaN|\[object/);
+  const labels=book.builds.map(b=>b.label);
+  assert.ok(labels.every(v=>v.length>0&&v.length<=72));
+  assert.equal(new Set(labels).size,labels.length,id);
+ }
+});

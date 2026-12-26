@@ -45,17 +45,38 @@ export function openJournal(book){
  let selected=book.selected,fastest=!!qual,page=0,rows,best;
  const perPage=8,session=lapStats(entries.flatMap(e=>e.rows));
  const multi=!practice&&entries.length>1;
- const buttons=new Map();
+ const buttons=new Map(),summaries=[];
+ const many=!!book.builds?.length,picker=$('bookBuild');
+ let filter=0;
+ $('bookBuildPicker').hidden=!many;
+ picker.replaceChildren();
+ picker.onchange=null;
+ if(many){
+  picker.add(new Option('Все сборки',0));
+  for(const build of book.builds){
+   const label='№ '+build.number+(build.number===book.current?' · Сейчас':'')+' · '+build.label;
+   const option=new Option(label,build.number);
+   option.title=build.description;
+   picker.add(option);
+  }
+  picker.onchange=()=>{
+   filter=Number(picker.value);
+   picker.title=picker.selectedOptions[0].title;
+   for(const update of summaries)update();
+   draw();
+  };
+  picker.title='';
+ }
  $('bookPicker').hidden=!book.saved;
  set('bookMode',book.saved?model:mode+'  /  '+model);
  set('bookTitle',book.saved?'Круги кубка':'Круги · '+name);
  set('bookVenue',course.city+' · '+course.name);
  set('bookBy',practice?'Дорожка':qual?'Попытка':'Заезд');
- set('bookRun',qual?'Попытка':'Заезд');
+ set('bookRun',many?'Сборка':qual?'Попытка':'Заезд');
  dialog.classList.toggle('practiceBook',!!practice);
- dialog.classList.toggle('multiBook',multi);
+ dialog.classList.toggle('multiBook',multi||many);
  lanes.replaceChildren();
- function add(index,title,lane,stats,round){
+ function add(index,title,lane,round){
   const button=make('button','');
   const label=make('span','');
   const caption=make('span',round?round+' · дор. '+lane:title);
@@ -69,15 +90,21 @@ export function openJournal(book){
    chip.style.background=stripeColor(lane,course.lanes);
    label.prepend(chip);
   }
-  button.append(label,make('span',stats.count),make('strong',journalTime(stats.best)));
-  button.setAttribute('aria-label',title+' · кругов '+stats.count+' · лучший '+journalTime(stats.best));
+  const count=make('span',''),time=make('strong','');
+  button.append(label,count,time);
+  function update(){
+   const stats=index<0?session:lapStats(entries[index].rows.filter(r=>!filter||r.build.number===filter));
+   count.textContent=stats.count;time.textContent=journalTime(stats.best);
+   button.setAttribute('aria-label',title+' · кругов '+stats.count+' · лучший '+time.textContent);
+  }
+  summaries.push(update);update();
   button.onclick=()=>{selected=index;draw()};
   lanes.append(button);buttons.set(index,button);
  }
- if(multi)add(-1,qual?'Обе попытки':'Все заезды',null,session);
+ if(multi)add(-1,qual?'Обе попытки':'Все заезды',null);
  for(const [i,e] of entries.entries()){
   const title=e.round?e.title+' · дор. '+e.lane:e.title;
-  add(i,title,e.lane,lapStats(e.rows),e.round);
+  add(i,title,e.lane,e.round);
  }
  function renderPage(){
   const start=page*perPage;
@@ -86,7 +113,10 @@ export function openJournal(book){
    const tr=body.insertRow(),delta=best===null?null:lap.time-best;
    const quickest=!lap.mixed&&delta===0;
    if(quickest)tr.className='quickest';
-   tr.insertCell().textContent=lap.round==null?'':qual?lap.round:lap.round+' · дор. '+lap.lane;
+   const run=tr.insertCell();
+   if(many){
+    run.textContent='№ '+lap.build.number;run.title=lap.build.description;
+   }else run.textContent=lap.round==null?'':qual?lap.round:lap.round+' · дор. '+lap.lane;
    const number=tr.insertCell();
    if(lap.trace){
     const show=make('button',lap.index);
@@ -111,7 +141,7 @@ export function openJournal(book){
  }
  function draw(){
   for(const [i,b] of buttons)b.setAttribute('aria-pressed',selected===i);
-  rows=journalRows(book,selected,fastest);
+  rows=journalRows(book,selected,fastest,filter);
   const stats=lapStats(rows);best=stats.best;
   set('bookCount',stats.count);set('bookBest',journalTime(best));set('bookMean',journalTime(stats.average));
   set('bookTotal',stats.count?journalDuration(stats.total):'—');
@@ -122,7 +152,7 @@ export function openJournal(book){
   trace.hidden=!first;
   trace.onclick=first?()=>openTrace(course,rows,first,trace):null;
   $('bookEmpty').hidden=!!rows.length;
-  set('bookEmpty',practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
+  set('bookEmpty',filter?'На этой дорожке ещё нет кругов с выбранной сборкой.':practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);
   const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
@@ -145,10 +175,10 @@ export function openJournal(book){
   if(dialog.open)return;
   // Drop the detached snapshot and handlers, including long practices.
   closeTrace();lanes.replaceChildren();body.replaceChildren();
-  for(const id of ['bookPilot','bookStage']){
+  for(const id of ['bookPilot','bookStage','bookBuild']){
    $(id).onchange=null;$(id).replaceChildren();
   }
-  $('bookPicker').hidden=true;
+  $('bookPicker').hidden=true;$('bookBuildPicker').hidden=true;
   for(const id of ['bookPrev','bookNext','bookCSV','bookSort','bookTrace'])$(id).onclick=null;
  };
  draw();if(!dialog.open)dialog.showModal();

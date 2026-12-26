@@ -1,5 +1,6 @@
 import {Session,cooled} from './simulation.js';
 import {traceTick} from './practice-trace.js';
+import {recordSetup} from './lap-setup.js';
 import {remember} from './playback.js';
 
 // An inspection is just a pause. After hands-on work, put the guide back
@@ -21,6 +22,7 @@ export function practiceTick(s,gas,stop,step,mixed){
  if(lap&&mixed)lap.mixed=true;
  traceTick(s,from,v,started,lapStart,gas,lap);
  if(!lap)return;
+ recordSetup(lap,s.car);
  lap.temperature=s.motorTemp;
  lap.clearance=s.tyres.clearance;
 }

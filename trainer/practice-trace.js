@@ -1,5 +1,6 @@
 import {dt,travelTime} from './simulation.js';
 import {csvRows} from './results.js';
+import {lapSetup} from './lap-setup.js';
 
 // Keep samples out of savegames, race packets and the permanent lap log.
 // A lane change keeps the log, but discards the incomplete pass.
@@ -10,7 +11,7 @@ const keep=24;
 function begin(s){
  const points=intervals+1;
  const trace={
-  length:s.track.length,setup:JSON.stringify([s.car.id,s.car.tyres,s.car.setupKey]),
+  length:s.track.length,setup:lapSetup(s.car).key,
   time:new Float64Array(points),speed:new Float32Array(points),gas:new Uint8Array(points)
  };
  const state={trace,next:0};

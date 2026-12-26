@@ -1510,7 +1510,7 @@ function render(delta,now){
  if(!lensMesh.visible)return;
  map.beginPath();map.arc(205+body.x*scale,101+body.z*scale,11,0,Math.PI*2);map.fillStyle='#ff3928';map.fill();map.strokeStyle='white';map.stroke();
 }
-function fmt(t){return t.toFixed(3).replace('.',',')}
+function fmt(t){return (Math.round(t*1000)/1000).toFixed(3).replace('.',',')}
 function text(id,str){const el=$(id);if(el.textContent!==String(str))el.textContent=str}
 function laneControl(number){
  const locked=!canSwitchLane();
@@ -1659,7 +1659,7 @@ function frame(now){
   if(n<game.laps.length){
    const lap=game.laps.at(-1);
    text('last',fmt(lap.time));
-   const eligible=!mixedLap;mixedLap=false;
+   const eligible=!lap.mixed;mixedLap=false;
    $('lapDelta').hidden=!record||!eligible;
    if(eligible&&record){
     const diff=Math.round(lap.time*1000)-Math.round(record*1000);

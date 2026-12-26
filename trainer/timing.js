@@ -1,26 +1,16 @@
 import {circuit,laneColor,laneNumber} from './track.js';
+import {setupBest} from './lap-setup.js';
 
-const seconds=t=>t.toFixed(3).replace('.',',');
-const bests=new WeakMap();
-function bestLap(car){
- // Each heat owns distinct sessions. Incoming network packets can finish
- // several laps between two visible frames of the wall monitor.
- let data=bests.get(car);
- if(!data){data={count:0,time:Infinity};bests.set(car,data)}
- while(data.count<car.laps.length){
-  const lap=car.laps[data.count++];
-  if(!lap.mixed)data.time=Math.min(data.time,lap.time);
- }
- return data.time;
-}
+const seconds=t=>(Math.round(t*1000)/1000).toFixed(3).replace('.',',');
 export function boardRows(id,local,rivals,records,network){
  const cars=Array(circuit(id).lanes).fill(null);
  if(local)cars[local.index]=local;
  for(const {rival} of rivals)cars[rival.index]=rival;
  return cars.map((car,i)=>{
   const previous=local?.otherLanes?.get(i);
-  const last=(car?.laps??previous)?.at(-1),finished=car?.finish!=null;
-  const best=Math.min(car?.carried?.best??Infinity,!network&&records[i]>0?records[i]:Infinity,car?bestLap(car):Infinity);
+  const laps=car?.laps??previous,last=laps?.at(-1),finished=car?.finish!=null;
+  const current=laps?setupBest(laps,car?.car??local?.car):Infinity;
+  const best=Math.min(car?.carried?.best??Infinity,!network&&records[i]>0?records[i]:Infinity,current);
   return {
    number:laneNumber(i,id),color:laneColor(i,id),active:!!car,local:i===local?.index,
    lap:car?String((car.carried?.laps??0)+car.laps.length+(finished?0:1)):previous?.length?String(previous.length):'—',

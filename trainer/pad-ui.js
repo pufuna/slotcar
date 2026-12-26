@@ -205,6 +205,10 @@ export function padUI(ui){
     }
    }
    if(menu===$('lapBook')){
+    if(available($('bookBuild'))){
+     if(action==='view'){mark($('bookBuild'));return}
+     if(action==='accept'&&focus===$('bookBuild')){mark(initial(menu));return}
+    }
     if(available($('bookPilot'))){
      if(action==='view'){mark($('bookPilot'));return}
      if(action==='accept'&&focus===$('bookPilot')){mark($('bookStage'));return}

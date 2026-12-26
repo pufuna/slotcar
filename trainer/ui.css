@@ -1604,7 +1604,8 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #liveOrder th{height:clamp(21px,2.9vh,32px)}
 #liveOrder :is(th,td):first-child{color:var(--muted);text-align:center;width:10%}
 #liveOrder table:not(.lapList) :is(th,td):nth-child(2){width:38%;text-align:left}
-#liveOrder .lapList :is(th,td):first-child{width:22%;text-align:left}
+#liveOrder .lapList :is(th,td):first-child{width:18%;text-align:left}
+#liveOrder .lapList :is(th,td):last-child{width:49%;white-space:normal}
 #liveOrder tr+tr td{border-top:1px solid #33251b14}
 #liveOrder .jump td{border-top:1px dashed #33251b70}
 #liveOrder .mine{background:#ffddcf;color:#911b10;font-weight:850}
@@ -1737,13 +1738,13 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookVenue{margin-left:auto;color:var(--muted);max-width:38%;text-align:right}
 #bookClose{padding:0;width:36px;font-size:22px;border-radius:50%;flex:none}
 #bookPicker{display:flex;gap:12px;flex:1;min-width:0}
-#bookPicker label{display:grid;gap:4px;flex:1;min-width:0;margin:0;font-size:12px;color:var(--muted)}
-#bookPicker select{margin:0;width:100%;padding:7px 8px;font-size:14px}
-#lapBook:has(#bookPicker:not([hidden])) #bookVenue{max-width:23%;font-size:13px}
+#bookPicker label,#bookBuildPicker{display:grid;gap:4px;flex:1;min-width:0;margin:0;font-size:12px;color:var(--muted)}
+#bookPicker select,#bookBuild{min-width:0;text-overflow:ellipsis;margin:0;width:100%;padding:7px 8px;font-size:14px}
+#lapBook:has(:is(#bookPicker,#bookBuildPicker):not([hidden])) #bookVenue{max-width:23%;font-size:13px}
 @media(max-width:710px){
- .bookTop:has(#bookPicker:not([hidden])){flex-wrap:wrap;gap:6px 12px}
- #bookPicker{order:1;flex-basis:100%}
- #lapBook:has(#bookPicker:not([hidden])) #bookVenue{max-width:42%}
+ .bookTop:has(:is(#bookPicker,#bookBuildPicker):not([hidden])){flex-wrap:wrap;gap:6px 12px}
+ #bookPicker,#bookBuildPicker{order:1;flex-basis:100%}
+ #lapBook:has(:is(#bookPicker,#bookBuildPicker):not([hidden])) #bookVenue{max-width:42%}
 }
 .bookBody{display:grid;grid-template-columns:31% 1fr;min-height:0;height:clamp(330px,58vh,486px)}
 .bookList{background:var(--tile);border-right:var(--line);display:flex;flex-direction:column;min-height:0;padding:10px}
@@ -1758,6 +1759,7 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
  .bookBody{grid-template-columns:max(31%,214px) minmax(0,1fr)}
  .bookHead,#bookLanes button{grid-template-columns:1fr 40px 51px;gap:4px;padding-inline:6px}
 }
+#bookLanes button:is(:focus-visible,.padFocus){outline-offset:-2px}
 #bookLanes button[aria-pressed=true]{background:var(--paper);border:var(--line);box-shadow:inset 3px 0 var(--red)}
 #bookLanes i{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002;flex-shrink:0}
 #bookLanes strong{font:600 19px Barlow}
@@ -1771,6 +1773,9 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookTimes{flex:1;overflow:auto;min-height:0}
 #bookTimes table{width:100%;text-align:right;border-collapse:separate;border-spacing:0;font-size:14px}
 #bookTimes th,#bookTimes td{line-height:19px;padding:6px 11px;border-bottom:var(--line);white-space:nowrap}
+@media(max-width:900px){
+ #lapBook.practiceBook.multiBook #bookTimes :is(td,th){padding-inline:4px;font-size:12px}
+}
 #bookTimes th{position:sticky;top:0;background:var(--paper);font-size:12px;color:var(--muted)}
 #bookTimes td:nth-child(3){font-weight:800}
 #bookTimes td:nth-child(4){color:var(--muted);font-size:13px}
@@ -1782,6 +1787,7 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookPages button{height:30px;font-size:18px}
 #lapBook button:disabled{opacity:.55;cursor:default}
 .bookBottom{padding:13px 22px;border-top:var(--line)}
+#bookCSV{white-space:nowrap}
 .bookBottom p{font-size:12px;margin:0 auto 0 0}
 #bookBack{background:var(--red);color:white;min-width:102px}
 #bookBack:hover{background:#b12f20}
@@ -1940,7 +1946,7 @@ body:not(.gamepad) .gridPadHint{display:none}
 #bookTrace{background:var(--tile);white-space:nowrap}
 #bookTrace:hover{background:var(--hover)}
 #bookRows .openTrace{margin-left:auto;height:auto;line-height:inherit;padding:0 3px;font-size:inherit;color:var(--red);text-decoration:underline;text-underline-offset:3px}
-#lapBook.analysing>.bookBody,#lapBook.analysing>.bookBottom{display:none}
+#lapBook.analysing #bookBuildPicker,#lapBook.analysing>.bookBody,#lapBook.analysing>.bookBottom{display:none}
 #analysis{overflow:auto}
 .traceBar,.traceStats,#traceSectors,.traceAxis{display:flex;align-items:center}
 .traceBar{padding:15px 22px;gap:20px;font-size:14px}
