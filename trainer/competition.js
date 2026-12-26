@@ -244,6 +244,9 @@ export class TimedHeat{
  complete(){
   if(this.results)return;
   const {series}=this;
+  // Include late rail damage before writing the history, making free
+  // adjustments or handing the same car to the next lane.
+  for(const s of this.sessions)s?.finishSlide();
   if(!this.trial&&series.config.russian)for(const s of this.sessions)if(s){
    const p=series.pilots[s.pilotId];
    if(s.shells)p.shells=copyBodies(s.shells);

@@ -17,8 +17,8 @@ import {barLabel,barResponse} from './torsion.js';
 import {gearDimensions,formatModule} from './gearing.js';
 import {windTunnel} from './wind-tunnel.js';
 import {armatureLabel,frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
-import {repairView} from './repair-ui.js';
-import {parts,worst,straighten,intact} from './damage.js';
+import {repairView,repairSelection} from './repair-ui.js';
+import {intact} from './damage.js';
 import {lathe,matchCut} from './wheel-ui.js';
 import {refitPlan} from './refit.js';
 import {TyreSet} from './wear.js';
@@ -62,7 +62,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const fields=$('tuneFields'),controls={};
  fields.replaceChildren();
  $('tuneTitle').textContent=(locked?'Карьера · ':temporary?'На этот заезд · ':'')+game.car.name;
- const damage={...game.damage};
+ const repairs=repairSelection(game,()=>draw());
  $('kitRepair').hidden=temporary;
  let partView='ride';
  const stripped=()=>active===0&&!!profile.kit.bell&&bellViews.includes(partView);
@@ -85,23 +85,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  const boardViews=$('escAngles').querySelectorAll('button');
  for(const b of boardViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
- let shown=damage,wear=0;
+ let shown=game.damage,wear=0;
  $('fitReset').onclick=()=>pits.fit(profile,task(),variants,shown,true,wear);
  const service=$('tuneService');
- function repairs(){
-  service.replaceChildren();
-  const header=document.createElement('small');
-  header.textContent='ПОВРЕЖДЕНИЯ'+(game.out?' · ДОЖДИТЕСЬ ВОЗВРАТА В ПАЗ':worst(damage)>0?' · НАЖМИТЕ ДЛЯ РЕМОНТА':'');
-  service.append(header);
-  for(const [key,name] of Object.entries(parts)){
-   const b=document.createElement('button');
-   b.textContent=name+' '+Math.round(damage[key]*100)+'%';
-   b.disabled=!damage[key]||!!game.out;
-   b.onclick=()=>{if(key==='body')straighten(damage);else damage[key]=0;repairs();draw()};
-   service.append(b);
-  }
- }
- repairs();
  const defaults=tunedProfile(id,tyres);
  const WHEELS=2,AERO=3,BENCH=4,INSPECT=5,GEAR=6,RACK=7,REPAIR=8;
  const tabs=['kitMotor','kitRide','kitWheels','kitAero','kitTest','kitInspect','kitGear','kitRack','kitRepair'];
@@ -156,13 +142,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   }
   const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
   $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Зацеп '+delta('grip');
-  const repaired=Object.keys(damage).some(k=>damage[k]!==game.damage[k]);
+  const repaired=repairs.changed;
   $('tuneApply').textContent=changed||swap?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
   $('tuneApply').onclick=()=>{
-   if(repaired){
-    if(!damage.body)straighten(game.damage);
-    Object.assign(game.damage,damage);
-   }
+   if(repaired)repairs.commit();
    close(changed||swap?s:null,true,repaired);
   };
   const hint=$('fitHint');
@@ -454,8 +437,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     };
    }
   }
-  const state=plan?.restart?intact():damage;
-  shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels):state;
+  const state=plan?.restart?intact():repairs.preview();
+  shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels,repaired,plan?.restart):state;
   if(plan?.restart)service.hidden=true;
   pits.fit(profile,task(),variants,shown,false,wear);
   $('wheelLathe').hidden=active!==WHEELS;

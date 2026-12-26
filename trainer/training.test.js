@@ -8361,7 +8361,7 @@ test('Post-race decisions persist in youth seasons, with no prize, place or team
  }
 });
 
-import {afterGate,countedPart,pitPlan,pitSeconds} from './pit-service.js';
+import {afterGate,countedPart,pitPlan,pitSeconds,servicing} from './pit-service.js';
 
 function serviceFixture(seconds=5){
  const field=issueFixture('prod32',2);
@@ -12436,4 +12436,104 @@ test('SC54 pile-ups are independent of input batch sizes and preserve the previo
   return cars.map(s=>[s.loose.x,s.loose.z,s.loose.vx,s.loose.vz,s.loose.omega,s.out,s.offs]);
  }
  for(const ordered of [true,false])assert.deepEqual(run(1,ordered),run(60,ordered));
+});
+
+function crashBeforeTransfer(s){
+ for(let i=0;i<5/dt&&!s.out;i++)s.tick(1);
+ assert.ok(s.loose&&s.out&&s.started);
+}
+
+test('A solo lane change in mid-slide matches a normal recovery and never repeats a rail strike',()=>{
+ const course=circuit('anaconda'),profile=tunedProfile('es24');
+ const control=new Session(0,profile,course);
+ crashBeforeTransfer(control);finishPracticeDeslot(control);
+ assert.ok(control.damage.body>.2&&control.damage.axle>0&&control.damage.foldL>0);
+ for(const delay of [0,5,45,343]){
+  const bank=freshLanes(),s=new Session(0,profile,course,bank[0]);
+  crashBeforeTransfer(s);
+  for(let n=0;n<delay;n++)s.tick(0);
+  const left=s.out,clock=s.clock;
+  assert.equal(changePracticeLane(s,0,bank),s);
+  assert.throws(()=>changePracticeLane(s,9,bank));
+  assert.equal(s.out,left);assert.equal(s.clock,clock);
+  const next=changePracticeLane(s,1,bank);
+  for(const key of ['clock','mechanics','damage','driveTravel','wheelTravel','rollTravel','tyres','motorTemp','offs']){
+   assert.deepEqual(next[key],control[key],key+' after '+delay);
+  }
+  assert.equal(next.contact.lane,bank[1]);
+  assert.ok(!next.out&&!next.loose&&!next.started&&!next.v);
+  const back=changePracticeLane(next,0,bank);
+  assert.equal(back.clock,control.clock);assert.equal(back.laps.length,0);
+  assert.deepEqual(back.damage,control.damage);
+ }
+});
+
+test('Rotating shared practice settles the rail impact without adding race time or completing another pilot’s service',()=>{
+ const course=circuit('anaconda'),profile=tunedProfile('es24');
+ const normal=new Session(0,profile,course);
+ crashBeforeTransfer(normal);finishPracticeDeslot(normal);
+ for(const slot of [0,1])for(const finish of [false,true]){
+  const bank=freshLanes(),a=new Session(0,profile,course,bank[0]),b=new Session(1,profile,course,bank[1]);
+  const cars=slot?[b,a]:[a,b];
+  const h=new GroupPractice(cars[0],[cars[1]],finish?60:0,1,bank,cleanRun);
+  h.tick=0;
+  b.damage.body=.12;assert.ok(requestPit(h,b));
+  crashBeforeTransfer(a);
+  for(let i=0;i<Math.round(a.clock/dt);i++)servicing(h,b,true);
+  const clock=a.clock,due=b.pitTime-b.clock;
+  assert.ok(due>0);
+  if(finish)h.stop(false);
+  assert.ok(h.rotate(h.next));
+  assert.deepEqual(h.cars[slot].damage,normal.damage);
+  assert.ok(h.cars.every(s=>s.clock===clock&&!s.out&&!s.loose&&!s.started));
+  const other=h.cars[1-slot];
+  assert.equal(other.pitTime-other.clock,due);
+  assert.equal(other.servicing,'repair');assert.equal(other.damage.body,.12);
+ }
+});
+
+test('Timed heats preserve damage from a last-tick slide without extending the recorded stint',()=>{
+ const course=circuit('anaconda'),profile=tunedProfile('es24');
+ for(const [russian,trial] of [[false,false],[true,false],[true,'practice'],[true,true]]){
+  const series=createSeries({model:'es24',course:course.id,lane:laneNumber(0,course),count:8,level:1,
+   setup:profile.setup,russian,duration:60,qual:60},cleanRun);
+  if(trial){
+   const q=new TimedHeat(series,course,profile,[freshLanes()],cleanRun);
+   for(const [i,s] of q.sessions.entries())s.laps=[{time:5+i/10}];
+   q.complete();assert.ok(pickLane(series,laneNumber(0,course)));
+  }
+  const h=new TimedHeat(series,course,profile,[freshLanes()],cleanRun,trial);
+  const s=h.player,p=series.pilots[0],normal=new Session(s.index,profile,course);
+  crashBeforeTransfer(s);crashBeforeTransfer(normal);finishPracticeDeslot(normal);
+  assert.ok(normal.damage.body>0);
+  const seconds=s.lapTime,part=countedPart(s);
+  s.clock=h.limit*dt;s.lapStart=s.clock-seconds;h.tick=h.limit;
+  h.complete();h.complete();
+  assert.equal(s.finish,h.limit*dt);assert.equal(s.laps.length,0);
+  assert.deepEqual(p.damage,normal.damage);
+  assert.equal(p.history.length,1);
+  if(!trial){
+   const row=p.history[0];
+   assert.deepEqual(row.damage,normal.damage);assert.equal(row.score.part,part);
+   assert.ok(Math.abs(row.score.seconds-seconds)<1e-8);
+   assert.equal(row.score.offs,1);
+  }
+ }
+});
+
+test('The repair preview keeps the current coast as a reference and isolates the selected work',()=>{
+ for(const {id} of classes){
+  const s=new Session(3,tunedProfile(id));
+  s.damage.axle=.17;
+  s.damage.brush=.08;
+  s.damage.body=.12;
+  s.tyres.advance(108,.27);s.mechanics.dry=.12;s.motorTemp=41;
+  const before=structuredClone(s.damage),axle={...s.damage,axle:0};
+  const normal=shellCoast(s.car,s,s.damage,s.tyres);
+  const preview=shellCoast(s.car,s,s.damage,s.tyres,axle);
+  assert.equal(preview.before,normal.before);
+  assert.equal(preview.after,shellCoast(s.car,s,axle,s.tyres).before);
+  assert.ok(preview.after>preview.before,id);
+  assert.deepEqual(s.damage,before);assert.equal(s.motorTemp,41);
+ }
 });

@@ -1,8 +1,58 @@
 import {archFit,closedArch,shellShift} from './shell-fit.js';
 import {shellCoast} from './bench.js';
-import {impact,intact} from './damage.js';
+import {impact,intact,parts,straighten,worst} from './damage.js';
 const $=id=>document.getElementById(id);
 const mm=v=>v.toFixed(2).replace('.',',')+' мм';
+
+// A repair is a reversible preview until the pilot accepts the work.
+// Always replay the chosen operations from the actual car. Deselecting
+// a body repair must restore its original offset and both folded arches.
+export function repairSelection(game,redraw){
+ const service=$('tuneService'),caption=document.createElement('div'),status=document.createElement('small');
+ const all=document.createElement('button'),buttons=new Map(),selected=new Set();
+ const damaged=Object.keys(parts).filter(k=>game.damage[k]>0);
+ const count=damaged.length;
+ status.setAttribute('role','status');
+ all.type='button';all.hidden=count<2||!!game.out;
+ all.onclick=()=>{
+  if(selected.size===count)selected.clear();
+  else for(const key of damaged)selected.add(key);
+  update();redraw();
+ };
+ caption.append(status,all);service.replaceChildren(caption);
+ const effect={brush:'Восстановить контакт с токоведущими шинами',axle:'Устранить биение задней оси',body:'Выправить кузов и вернуть его по центру'};
+ for(const [key,name] of Object.entries(parts)){
+  const b=document.createElement('button'),label=document.createElement('span'),value=document.createElement('b');
+  b.type='button';b.dataset.part=key;
+  b.disabled=!game.damage[key]||!!game.out;
+  b.onclick=()=>{
+   if(!selected.delete(key))selected.add(key);
+   update();redraw();
+  };
+  label.textContent=name;b.append(label,value);service.append(b);buttons.set(key,b);
+ }
+ function update(){
+  status.textContent=game.out?'Модель возвращается в паз':!count?'Повреждений нет':
+   selected.size?'К ремонту · '+selected.size+' из '+count:'Выберите детали для ремонта';
+  all.textContent=selected.size===count?'Снять выбор':'Выбрать всё';
+  for(const [key,b] of buttons){
+   const on=selected.has(key),n=game.damage[key],percent=n<.01?'<1%':Math.round(n*100)+'%';
+   b.setAttribute('aria-pressed',String(on));
+   b.lastChild.textContent=!n?'В норме':on?percent+' → 0%':percent;
+   b.title=on?'Отменить выбор':n?effect[key]:'Ремонт не требуется';
+   b.style.setProperty('--loss',n?Math.max(1,n*100)+'%':'0%');
+  }
+ }
+ function apply(d){
+  for(const key of selected){
+   if(key==='body')straighten(d);
+   else d[key]=0;
+  }
+  return d;
+ }
+ update();
+ return {get changed(){return selected.size>0},preview:()=>apply({...game.damage}),commit:()=>apply(game.damage)};
+}
 
 export function repairView(game,redraw){
  const id=game.car.id;
@@ -28,7 +78,7 @@ export function repairView(game,redraw){
  };
  return {
   get view(){return view},
-  draw(profile,damage,tyres){
+  draw(profile,damage,tyres,repaired,reset){
    const s=side();
    for(const b of angles)b.setAttribute('aria-pressed',view===b.dataset.view);
    $('tuneService').hidden=sample;
@@ -60,10 +110,12 @@ export function repairView(game,redraw){
      'Обе шины вращаются свободно.';
    note.textContent=text;
    note.classList.toggle('warn',!!(s?f.compression:l.compression||r.compression));
-   const compare=arch&&(sample||!!d.body);
+   const compare=sample||(!reset&&worst(game.damage)>0);
    $('coastCompare').hidden=!compare;
    if(compare){
-    const {before,after}=shellCoast(profile,game,d,tyres);
+    const preview=sample?null:repaired?d:intact();
+    const {before,after}=shellCoast(profile,game,sample?d:game.damage,tyres,preview);
+    $('rollAfterLabel').textContent=sample?'После правки':repaired?'После работ':'Полный ремонт';
     for(const [key,value] of [['rollBefore',before],['rollAfter',after]]){
      const label=$(key);
      label.textContent=value.toFixed(2).replace('.',',')+' м';

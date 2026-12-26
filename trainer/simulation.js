@@ -126,6 +126,27 @@ export class Session{
   const cooling=(this.motorTemp-ambient)*(1+this.v*.055)*(motor.can?.cooling??1)/70;
   this.motorTemp+=dt*(wattsProxy-cooling);
  }
+ // At the handover all seated cars are removed. A car already sliding
+ // can still strike a rail before it is picked up. Settle that motion and
+ // axle spin without advancing the heat clock, service jobs or distance.
+ finishSlide(){
+  const b=this.loose;
+  while(this.out>dt&&b&&!b.rest&&(b.vx||b.vz))this.offSlotStep();
+ }
+ offSlotStep(){
+  this.out=Math.max(0,this.out-dt);
+  if(this.out){
+   const current=coast(this,dt)/(this.car.power*this.tyres.ratio);
+   this.thermal(current);
+   // Loss of power and chassis drag spin down the rear axle, even though
+   // race distance is frozen until the car is put back in its slot.
+   const {vx,vz,yaw}=this.loose;
+   const rolling=Math.abs(vx*Math.cos(yaw)+vz*Math.sin(yaw));
+   this.rollTravel+=rolling*dt;
+   this.wheelSpeed=Math.min(rolling,this.wheelSpeed*Math.exp(-dt*5));
+   this.roll(this.wheelSpeed*dt,current);
+  }else{this.thermal();this.loose=null;this.wheelSpeed=0}
+ }
  tick(throttle,brake=.55,choke=0){
   remember(this);
   this.clock+=dt;
@@ -133,18 +154,7 @@ export class Session{
   const trigger=throttle;
   if(this.out>0){
    this.volts=trackVolts(trigger);
-   this.out=Math.max(0,this.out-dt);
-   if(this.out){
-    const current=coast(this,dt)/(this.car.power*this.tyres.ratio);
-    this.thermal(current);
-    // Loss of power and chassis drag spin down the rear axle, even though
-    // race distance is frozen until the car is put back in its slot.
-    const {vx,vz,yaw}=this.loose;
-    const rolling=Math.abs(vx*Math.cos(yaw)+vz*Math.sin(yaw));
-    this.rollTravel+=rolling*dt;
-    this.wheelSpeed=Math.min(rolling,this.wheelSpeed*Math.exp(-dt*5));
-    this.roll(this.wheelSpeed*dt,current);
-   }else{this.thermal();this.loose=null;this.wheelSpeed=0}
+   this.offSlotStep();
    return;
   }
   const pose=this.track.pose(this.s),{k,slope}=pose;

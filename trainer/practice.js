@@ -35,9 +35,13 @@ export function finishPracticeDeslot(s){
 // Transfer the same car by hand to a standing start before the new gate.
 // No old velocity, slide, deslot timer, lap origin or interpolated pose
 // may carry over. The car keeps its tyres, temperature and service history.
-export function changePracticeLane(current,index,surfaces){
+export function changePracticeLane(current,index,surfaces,shared=false){
  if(index===current.index)return current;
  if(!surfaces[index])throw RangeError('Нет такой дорожки');
+ // A solo transfer includes the normal marshal return, just like going
+ // to the desk. A shared stint ends for everyone at the same instant.
+ if(shared)current.finishSlide();
+ else finishPracticeDeslot(current);
  const next=new Session(index,current.car,current.course,surfaces[index]);
  for(const key of ['clock','tyres','mechanics','damage','motorTemp','offs','impacts',
   'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate'])next[key]=current[key];
