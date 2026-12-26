@@ -12811,3 +12811,42 @@ test('Damaged opponents adapt braking before another pass without changing tyre 
   assert.equal(s.offs,0,venue+' '+id);
  }
 });
+
+test('Paint bottles clear both shelf lips on lift, carry a wrap and keep the shadow on the support',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const data of presets){
+   const o=checkDesk(data),bench=workbench(o,'Пилот',2,'blue',true);
+   const actions=benchTargets({bench,main:new Group(),spare:new Group()},null,o);
+   for(const a of actions.items.filter(a=>a.action.startsWith('ink-'))){
+    const support=a.door?.mesh??bench;
+    const mesh=a.mesh.children[0],bounds=new Box3().setFromObject(a.mesh);
+    const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3());
+    assert.ok(size.y/size.x>2.65&&size.y/size.x<3);
+    const {uv,position:p}=mesh.geometry.attributes;
+    let front=false,back=false;
+    for(let i=0;i<uv.count;i++){
+     if(uv.getX(i)<2)continue;
+     front||=p.getZ(i)>center.z+9;back||=p.getZ(i)<center.z-9;
+    }
+    assert.ok(front&&back);
+    let pad=0;
+    for(const shadow of support.children.filter(m=>m.material?.transparent)){
+     const plane=shadow.geometry.attributes.position;
+     for(let i=0;i<plane.count;i++){
+      if(Math.abs(plane.getY(i)-bounds.min.y)<.2&&Math.abs(plane.getX(i)-center.x)<21&&
+       Math.abs(plane.getZ(i)-center.z)<21)pad++;
+     }
+    }
+    assert.ok(pad>=6);
+    actions.step(a,180);
+    const raised=new Box3().setFromObject(a.mesh);
+    assert.ok(Math.abs(raised.min.y-bounds.min.y-a.lift)<1e-4);
+    if(!a.door)assert.ok(raised.max.y<18+2*(335-36)/4-2.5);
+    assert.equal(support.position.y,0);
+    actions.reset();
+   }
+  }
+ }finally{delete globalThis.document}
+});

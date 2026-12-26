@@ -70,6 +70,22 @@ function cuttingMat(options){
  });
 }
 
+// The rear wall and side panels of the open wooden case receive less
+// light than its front edge. Bake this into the wood's vertex colours so
+// opening a drawer never leaves a screen-space shadow on a neighbouring tool.
+function woodTone(g,x,z,width){
+ const p=g.attributes.position;
+ const colors=new T.Uint8BufferAttribute(p.count*3,3,true);
+ for(let i=0;i<p.count;i++){
+  const depth=T.MathUtils.clamp((-z-p.getZ(i)-164)/165,0,1);
+  const side=Math.abs(x+p.getX(i))/(width/2);
+  const edge=T.MathUtils.smoothstep(side,.72,.96);
+  const value=(1-.78*Math.sqrt(depth))*(1-.45*edge*depth);
+  colors.setXYZ(i,value,value,value);
+ }
+ g.setAttribute('color',colors);
+}
+
 // Merge by material inside each articulated part. Race scenery stays
 // batched as a whole, including the seven other pilots' workstations.
 export function bench(o,name,number,color,interactive=false){
@@ -100,7 +116,9 @@ export function bench(o,name,number,color,interactive=false){
  bulb=new T.MeshBasicMaterial({color:[0xfffdf3,0xffd582,0xabddff][o.tint]}),
  top=finish(0xffffff,0,.51,grain(['#ce9e68','#3d424b','#834627','#e1dfd8'][o.top])),
  indeck=finish(0xffffff,0,.83,cuttingMat(o));
+ if(paint.map)paint.vertexColors=true;
  function add(m,g,x,y,z){
+  if(m===paint&&paint.map)woodTone(g,x,z,W);
   if(g.index)g=g.toNonIndexed();
   if(m.isMeshStandardMaterial&&!m.map){
    finishVertices(g,m);m=hardware;
@@ -109,7 +127,9 @@ export function bench(o,name,number,color,interactive=false){
   parts.get(m).push(g.translate(x,y,z));
  }
  function block(m,x,y,z,w,h,d,r=0,a=0){
-  const g=r&&(interactive||r>=4)?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
+  const wood=m===paint&&paint.map;
+  const nx=wood&&w>100?(interactive?10:4):1,nz=wood&&d>100?(interactive?6:2):1;
+  const g=r&&(interactive||r>=4)?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d,nx,1,nz);
   add(m,g.rotateY(a),x,y,z);
  }
  function tube(m,x,y,z,r,h,axis='y',end=r){
@@ -246,7 +266,11 @@ export function bench(o,name,number,color,interactive=false){
    if(j)for(const sign of [-1,1])tube(silver,x+sign*(dx/2-11),y+pitch*.52,-179,2,4,'z');
    end(key,-39);
   }
-  if(!count)for(let k=0;k<9;k++)paintPot(kit,k,(k-4)*43,y+2.56,-210,true);
+  if(!count)for(let k=0;k<9;k++){
+   const x=(k-4)*39;
+   shade(x,y+2.72,-210,39,41);
+   paintPot(kit,k,x,y+2.56,-210,true);
+  }
  }
  const strip=o.lamp===0||o.lamp===2;
  const front=strip?-127:-146;
@@ -260,6 +284,8 @@ export function bench(o,name,number,color,interactive=false){
   for(const y of [23,H*.59])block(trim,x,y,-119,154,8,7);
   block(trim,x,10,-137,150,4,38);
   block(trim,x,H*.59,-137,150,3,38);
+  // Contact belongs to the moving support, not to the lifted prop.
+  for(let i=0;i<5;i++)shade(x-54+i*27,12.21,-136,36,35);
   end(s<0?'body':'repair',0,s*W/2);
   door=s*W/2;
   for(let i=0;i<5;i++){

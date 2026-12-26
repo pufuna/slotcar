@@ -52,13 +52,15 @@ export function toolFinish(){
 }
 
 export function finishVertices(g,m){
- const {position,uv}=g.attributes;
+ const {position,uv,occlusion}=g.attributes;
+ if(occlusion)g.deleteAttribute('occlusion');
  const color=new T.Uint16BufferAttribute(position.count*3,3,true);
  // Signs select the two special finishes without extra attributes.
  const r=m.pattern==='sponge'?-m.roughness:m.roughness;
  const v=m.pattern==='knurl'?-m.metalness:m.metalness;
  for(let i=0;i<position.count;i++){
-  color.setXYZ(i,m.color.r,m.color.g,m.color.b);
+  const ao=occlusion?occlusion.getX(i):1;
+  color.setXYZ(i,m.color.r*ao,m.color.g*ao,m.color.b*ao);
   // Shift atlas coordinates outside the range occupied by physical
   // finishes so decals join their bottle in the same draw call.
   if(m.pattern==='print')uv.setXY(i,2+uv.getX(i),2+uv.getY(i));

@@ -1,6 +1,7 @@
 // Run with electron paint-check.cjs after npm run build.
 // Add --pots to mouse-test every colour on each preset workbench.
-// Use an in-memory profile, with no change to the player's workbench or artwork.
+// Use --save-coat then --read-coat with the same test user-data-dir to test
+// a full restart. Only these two checks use a persistent test partition.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
@@ -31,8 +32,9 @@ async function woodenPots(preset,w,h){
  }finally{delete globalThis.document}
 }
 app.whenReady().then(async()=>{
+ const write=process.argv.includes('--save-coat'),restart=write||process.argv.includes('--read-coat');
  const win=new BrowserWindow({width:1100,height:660,useContentSize:true,frame:false,
-  webPreferences:{partition:'paint-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+  webPreferences:{partition:restart?'persist:paint-check-restart':'paint-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
  const page=win.webContents;
  const js=code=>page.executeJavaScript(code);
  page.on('console-message',event=>{
@@ -50,8 +52,11 @@ app.whenReady().then(async()=>{
   throw Error('Timed out waiting for '+code);
  }
  const path=join(__dirname,'index.html');
- await win.loadFile(path);
- await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'low',model:'prod32'});0");
+ if(!restart||write){
+  await win.loadFile(path);
+  if(write)await js("localStorage.removeItem('paint-prod32');localStorage.removeItem('sketch-prod32-1');0");
+  await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'low',model:'prod32'});0");
+ }
  async function loadDesk(){
   await win.loadFile(path);
   win.focus();page.focus();
@@ -61,6 +66,42 @@ app.whenReady().then(async()=>{
    window.pot=()=>pots().find(b=>!b.hidden&&b.tabIndex===0);
    window.saved=()=>localStorage.getItem('paint-prod32');0`);
   await until("el('practice').getClientRects().length&&document.querySelector('[data-tool]')?.style.top");
+ }
+ if(restart){
+  const cyan='#09d6bb',yellow='#ffcd11';
+  await loadDesk();
+  const sketch="localStorage.getItem('sketch-prod32-1')";
+  if(write){
+   await js("document.querySelector('[data-ink=\""+cyan+"\"]').click();0");
+   await until("el('studio').open&&el('coatBase').value==='"+cyan+"'");
+   await js(`el('coatTemplates').children[2].click();
+    el('coatInk').value='${yellow}';el('coatInk').dispatchEvent(new Event('change',{bubbles:true}));
+    el('coatSlot').selectedIndex=1;click('coatStore');click('coatApply');0`);
+   assert.equal(await js('saved()'),await js(sketch));
+   assert.ok(await js(sketch));
+   for(const shape of [1,2,0,2]){
+    await js("el('shellShape').value='"+shape+"';el('shellShape').dispatchEvent(new Event('change',{bubbles:true}));0");
+    assert.equal(await js('saved()'),(shape?'s'+shape+':':'')+await js(sketch));
+   }
+   page.session.flushStorageData();
+   console.log('Applied chevron and changed mould four times');
+  }else{
+   assert.equal(await js("localStorage.model"),'prod32');
+   const original=await js('saved()');
+   assert.equal(original,'s2:'+await js(sketch));
+   await js("document.querySelector('[data-tool=body]').click();0");
+   assert.equal(await js("el('shellShape').value"),'2');
+   await js("click('openStudio');0");
+   await until("el('studio').open");
+   const controls="[el('coatBase').value,el('coatInk').value,el('coatLayers').selectedOptions[0].textContent]";
+   assert.deepEqual(await js(controls),[cyan,yellow,'1 · Шеврон']);
+   await js("click('coatDelete');el('coatSlot').selectedIndex=1;el('coatSlot').onchange();click('coatLoad');0");
+   assert.deepEqual(await js(controls),[cyan,yellow,'1 · Шеврон']);
+   await js("click('coatCancel');0");
+   assert.equal(await js('saved()'),original);
+   console.log('Restart retained the coupe, both colours, stencil and stored sketch');
+  }
+  app.exit(0);return;
  }
  if(process.argv.includes('--pots')){
   const {presets}=await import('./pit-parts.js');

@@ -35,15 +35,22 @@ export function supplyPrints({print,finish,add,live},hardware){
   }
   for(const [i,[tint,name]] of pigments.entries()){
    c.save();c.translate((i%5+.5)*307.2,640+256*Math.floor(i/5));
-   c.fillStyle='#192439';c.fillRect(-154,-128,308,256);
-   c.fillStyle='#e94522';c.fillRect(-154,4,308,124);
-   c.fillStyle='#ffb51c';c.fillRect(-154,-8,308,12);
-   c.fillStyle='#f9f3de';c.fillRect(-154,55,308,50);
-   c.textAlign='center';c.fillStyle='#fffef4';c.font='italic 900 51px sans-serif';
-   c.fillText('КРАСКА',0,-32,241);
-   c.font='bold 25px sans-serif';c.fillText('ДЛЯ ЛЕКСАНА',0,40,233);
-   c.fillStyle='#152030';c.font='bold 30px sans-serif';c.fillText(name.toUpperCase(),0,91,223);
-   c.fillStyle='#'+tint.toString(16).padStart(6,'0');c.fillRect(-154,106,308,22);
+   const paper=c.createLinearGradient(-144,0,144,90);
+   paper.addColorStop(0,'#a82119');paper.addColorStop(.55,'#e9501f');paper.addColorStop(1,'#ed9c36');
+   c.fillStyle=paper;c.fillRect(-154,-128,308,256);
+   // The long curve is continuous across the front and back of the wrap.
+   const swash=(y,colour)=>{
+    c.fillStyle=colour;c.beginPath();c.moveTo(-154,-128);c.lineTo(154,-128);
+    c.lineTo(154,y);c.bezierCurveTo(53,y-37,-46,y+37,-154,y);c.fill();
+   };
+   swash(-11,'#ffb635');swash(-17,'#f8e5be');swash(-22,'#142542');
+   c.fillStyle='#ffae2c';c.fillRect(-154,-120,308,4);
+   c.textAlign='center';c.fillStyle='#fffef4';c.font='italic 900 68px sans-serif';
+   c.fillText('КРАСКА',0,-44,214);
+   c.font='italic bold 27px sans-serif';c.fillText('ДЛЯ ЛЕКСАНА',0,33,197);
+   c.fillStyle='#fff5db';c.fillRect(-154,51,308,47);
+   c.fillStyle='#172030';c.font='bold 30px sans-serif';c.fillText(name.toUpperCase(),0,85,206);
+   c.fillStyle='#'+tint.toString(16).padStart(6,'0');c.fillRect(-154,99,308,30);
    c.restore();
   }
  });
@@ -60,7 +67,10 @@ export function supplyPrints({print,finish,add,live},hardware){
  return (i,x,y,z,r,h)=>{
   if(i===2)return decal(new T.CircleGeometry(r,36).rotateX(-Math.PI/2).rotateY(-.33),i,x,y,z);
   const a=-Math.atan2(x+60,740);
-  decal(new T.CylinderGeometry(r,r,h,i<3?26:14,1,true,a-1.42,2.84),i,x,y,z);
+  if(i<3)return decal(new T.CylinderGeometry(r,r,h,26,1,true,a-1.42,2.84),i,x,y,z);
+  for(const angle of [a,a+Math.PI]){
+   decal(new T.CylinderGeometry(r,r,h,live?16:10,1,true,angle-Math.PI/2,Math.PI),i,x,y,z);
+  }
  };
 }
 
@@ -265,23 +275,48 @@ export function partsDish(kit){
  end('gear',9);
 }
 
-// Narrow flip-top bottles in the door rails and wider pots on the open
-// wooden shelf. The label sits above the rail, the cap clears the next shelf.
-export function paintPot(kit,i,x,y,z,wide=false){
- const {turn,finish,live,begin,end,block,decal}=kit;
- const r=wide?16.8:12.4,h=wide?42:55,neck=wide?12.4:8.6;
- const pigment=finish(pigments[i][0],0,.31),milk=finish(0xe5e5e0,0,.39);
- const n=live?16:10;
+// Both sizes have the proportions of a flip-top paint bottle. The shorter
+// shelf version leaves space for the five millimetre lift on hover.
+export function paintPot(kit,i,x,y,z,shelf=false){
+ const {turn,finish,live,begin,end,add,decal}=kit;
+ const r=shelf?10.9:12.15,k=r/12,h=53*k,neck=8.35*k;
+ const pigment=finish(pigments[i][0],0,.31),milk=finish(0xd6d9d4,0,.47);
  begin();
- turn(pigment,x,y,z,[[0,0],[0,r-1],[1.2,r],[h-2,r],[h,r-1.6],[h+1,neck-1],[h+2,neck-1],[h+2,0]],n);
- decal(3+i,x,y+(wide?21:34),z,r+.16,wide?30:28);
- turn(milk,x,y+h+1.6,z,[[0,0],[0,neck],[10,neck],[10.45,neck-.6],[10.8,neck],[13.2,neck],[14,neck-.75],[14,0]],n);
- if(live){
-  block(milk,x,y+h+12,z-neck,5,4,1.55);
-  block(kit.light,x,y+h+11,z+neck,7,3,1.1);
-  block(milk,x,y+h+13,z+neck+.5,7,1,.75);
+ if(!live){
+  turn(pigment,x,y,z,[[0,0],[0,r],[h-2,r],[h,neck],[h,0]],10);
+  turn(milk,x,y+h,z,[[0,neck],[15*k,neck],[15*k,0]],10);
+ }else{
+  // Heights, radii, local occlusion and thumb recess depth in a 24 mm bottle.
+  const part=(material,profile,n)=>{
+   const g=new T.LatheGeometry(profile.map(([v,u])=>new T.Vector2(u*k,v*k)),n,-Math.PI);
+   const p=g.attributes.position,occlusion=new Float32Array(p.count);
+   for(let j=0;j<p.count;j++){
+    const [,,light=1,dip=0]=profile[j%profile.length];
+    const d=p.getZ(j)>0?Math.max(0,1-(p.getX(j)/(k*4.8))**2)*dip:0;
+    if(d)p.setZ(j,p.getZ(j)-d*k);
+    occlusion[j]=light*(1-.47*d);
+   }
+   if(material===milk){
+    g.computeVertexNormals();
+    // Share normals at the rear seam of the moulding.
+    const normal=g.attributes.normal,a=new T.Vector3(),b=new T.Vector3();
+    for(let j=0;j<profile.length;j++){
+     const other=j+n*profile.length;
+     a.fromBufferAttribute(normal,j).add(b.fromBufferAttribute(normal,other)).normalize();
+     normal.setXYZ(j,a.x,a.y,a.z);normal.setXYZ(other,a.x,a.y,a.z);
+    }
+   }
+   g.setAttribute('occlusion',new T.BufferAttribute(occlusion,1));
+   add(material,g,x,y,z);
+  };
+  part(pigment,[[0,0,.32],[0,10.75,.45],[.45,11.57,.58],[1.35,12,.73],
+   [8,12],[50.3,12],[51.65,11.57],[52.5,9.85,.88],[52.7,7,.38],[54,7,.38]],16);
+  part(milk,[[53,0,.32],[53,7.77,.5],[53.5,8.35,.73],
+   [58.8,8.35],[60.1,8.35,1,.27],[62.7,8.35,1,1.31],[64.55,8.35,.55,1.6],[64.74,7.93,.26,1.4],[64.91,8.35,.72],
+   [65.22,8.39],[67.42,8.39],[68,7.9],[68,0]],18);
  }
- end(inkAction(i),wide?5:10,0,pigments[i][1]);
+ decal(3+i,x,y+30.75*k,z,r+(live?.12:.21),32*k);
+ end(inkAction(i),shelf?5:10,0,pigments[i][1]);
 }
 
 export function cabinetDriver(kit,x,seat,z,dark){
