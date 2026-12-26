@@ -310,6 +310,7 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #tyrePanel .buttons button{white-space:nowrap;padding-inline:clamp(9px,.8vw,16px)}
 #setGrid{display:grid;grid-template-columns:1fr 1fr;border:var(--line);border-radius:11px;background:var(--paper);gap:clamp(8px,1.8vh,19px);padding:clamp(12px,1.9vh,18px)}
 #setGrid b{font-size:19px;font-variant-numeric:tabular-nums}
+#setGrid #setPace{display:inline-block;font-size:12px;color:var(--muted)}
 #setScale{margin-top:12px}
 #setScale span:first-child{padding-right:1em;border-right:var(--line)}
 #setScale b{white-space:nowrap;color:var(--primary)}

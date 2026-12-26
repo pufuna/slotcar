@@ -58,8 +58,10 @@ export function tourJournal(heat,id){
 
 export function lapStats(rows){
  let best=null,total=0;
- for(const {time} of rows){
-  if(best===null||time<best)best=time;
+ // Every crossing contributes to elapsed time. Only uninterrupted
+ // setups can set the fastest lap. A marshal return still counts.
+ for(const {time,mixed} of rows){
+  if(!mixed&&(best===null||time<best))best=time;
   total+=time;
  }
  return {count:rows.length,best,average:rows.length?Math.round(total/rows.length):null,total};
@@ -69,7 +71,7 @@ export function journalRows(book,index,fastest=false){
  const rows=index<0?book.entries.flatMap(e=>e.rows):book.entries[index].rows.slice();
  // Practice changes may alternate between lanes. Show only a single
  // lane in practice, where numbering starts at one on each lane.
- if(fastest)rows.sort((a,b)=>a.time-b.time);
+ if(fastest)rows.sort((a,b)=>Number(!!a.mixed)-Number(!!b.mixed)||a.time-b.time);
  else rows.reverse();
  return rows;
 }
@@ -89,7 +91,7 @@ function journalData(book){
  for(const entry of book.entries){
   const {best}=lapStats(entry.rows);
   for(const lap of entry.rows){
-   const row=[...info,lap.round??'',lap.lane,lap.index,journalTime(lap.time),journalTime(lap.time-best)];
+   const row=[...info,lap.round??'',lap.lane,lap.index,journalTime(lap.time),best===null?'':journalTime(lap.time-best)];
    if(combined)row.push(journalTime(lap.time-stageBest));
    if(book.practice)row.push(number(lap.temperature,1),number(lap.clearance,2),lap.mixed?'Да':'');
    data.push(row);

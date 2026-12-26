@@ -82,11 +82,28 @@ export class TyreSet{
   this.rub=this.gearGap===null?0:Math.min(1,Math.max(0,-this.gearGap/.25));
   this.drag=3*this.rub+4*Math.max(0,1-this.clearance/.18)**2+.36*Math.max(0,surface);
  }
- // Approximation on a clean track, without slip. The first low point may
- // be a large spur rather than the chassis. Time remaining at reference pace.
- get reserve(){
-  const gap=Math.min(this.clearance,this.gearGap??Infinity);
-  const diameter=2*(this.freshRadius-Math.max(this.leftLoss,this.rightLoss));
-  return Math.max(0,gap*(diameter-gap)/this.areaRate);
+ // At the reference pace both sponges lose the same squared radius per
+ // second. With different starting diameters the short side loses height
+ // faster, so the lowest part now need not be the first part to touch.
+ get firstContact(){
+  if(this.gearGap!==null&&this.gearGap<=0)return {seconds:0,gear:true};
+  const left=this.freshRadius-this.leftLoss,right=this.freshRadius-this.rightLoss;
+  const drop=this.clearance*(2*Math.min(left,right)-this.clearance);
+  const chassis={seconds:drop/this.areaRate,gear:false};
+  if(this.gearRadius===null||!drop)return chassis;
+  const gap=loss=>{
+   const l=Math.sqrt(left*left-loss),r=Math.sqrt(right*right-loss);
+   return (l+r+this.gearSide*(r-l))/2-this.gearRadius;
+  };
+  if(gap(drop)>=-1e-10)return chassis;
+  // The spur is between the tyre centres. Its height decreases
+  // monotonically until one side of the chassis touches the surface.
+  let lo=0,hi=drop;
+  for(let i=0;i<36;i++){
+   const mid=(lo+hi)/2;
+   if(gap(mid)>0)lo=mid;else hi=mid;
+  }
+  return {seconds:hi/this.areaRate,gear:true};
  }
+ get reserve(){return this.firstContact.seconds}
 }

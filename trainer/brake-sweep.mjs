@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {stopBench} from './bench.js';
 import {Session,dt} from './simulation.js';
+import {classes} from './classes.js';
 import {tunedProfile} from './setup.js';
 import {circuit,venues,laneNumber} from './track.js';
 import {guided} from './motion.js';
@@ -50,9 +51,12 @@ function slide(p,c,i){
  }
  return [c.id,laneNumber(i,c.id),n,impacts,travel/n,peak,time/n,returnStep];
 }
-for(const id of ['prod24','prod32','es24','es32','f132']){
+for(const {id} of classes){
  for(const [drive,board,escAuto] of [['dc'],['bldc','ec15'],['bldc','plus','off'],['bldc','plus','on']]){
   const p=tunedProfile(id,null,{drive,board,escAuto});
+  assert.equal(p.setup.drive,drive);
+  assert.equal(p.setup.board,board);
+  assert.equal(!!p.kit.board?.autoBrake,escAuto==='on');
   const label=[id,p.setup.frame,drive,board??'none',Number(!!p.kit.board?.autoBrake)];
   if(releases){
    for(const v of venues){

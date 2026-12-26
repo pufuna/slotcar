@@ -9,7 +9,7 @@ function bestLap(car){
  if(!data){data={count:0,time:Infinity};bests.set(car,data)}
  while(data.count<car.laps.length){
   const lap=car.laps[data.count++];
-  data.time=Math.min(data.time,lap.time);
+  if(!lap.mixed)data.time=Math.min(data.time,lap.time);
  }
  return data.time;
 }

@@ -55,8 +55,9 @@ export function openJournal(book){
   const start=page*perPage;
   body.replaceChildren();
   for(const lap of rows.slice(start,start+perPage)){
-   const tr=body.insertRow(),delta=lap.time-best;
-   if(!delta)tr.className='quickest';
+   const tr=body.insertRow(),delta=best===null?null:lap.time-best;
+   const quickest=!lap.mixed&&delta===0;
+   if(quickest)tr.className='quickest';
    tr.insertCell().textContent=lap.round==null?'':qual?lap.round:lap.round+' · дор. '+lap.lane;
    const number=tr.insertCell();
    if(lap.trace){
@@ -68,7 +69,7 @@ export function openJournal(book){
     number.append(show);
    }else number.textContent=lap.index+(lap.mixed?' *':'');
    tr.insertCell().textContent=journalTime(lap.time);
-   tr.insertCell().textContent=delta?'+'+journalTime(delta):'Лучший';
+   tr.insertCell().textContent=quickest?'Лучший':(delta>0?'+':'')+journalTime(delta);
    if(practice){
     for(const [metric,n] of [[lap.temperature,1],[lap.clearance,2]]){
      tr.insertCell().textContent=Number.isFinite(metric)?metric.toFixed(n).replace('.',','):'—';
@@ -95,7 +96,7 @@ export function openJournal(book){
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);
-  const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* На круге была настройка или обслуживание.':'　CSV по всем дорожкам.'):
+  const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
     multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
   set('bookNote',note);

@@ -11777,7 +11777,7 @@ test('Bench batches preserve metal and rubber finishes, keep label UVs inside th
 });
 
 import {scrubWork,scrubResistance} from './wear.js';
-import {matchCut} from './wheel-ui.js';
+import {matchCut,forecastNote,wheelTime} from './wheel-ui.js';
 import {inkAction,pigments} from './bench-supplies.js';
 
 test('Solid axle scrub follows the two paths, vanishes with one unloaded wheel and respects handedness',()=>{
@@ -12123,5 +12123,92 @@ test('Removed rear wheels sit on the mat with measured left/right diameters and 
   tools.step(item,180);assert.equal(removed.position.y,9);
   tools.reset();assert.equal(removed.position.y,0);
   mesh.geometry.dispose();mesh.material.dispose();
+ }
+});
+
+test('The first contact follows the shrinking radii even when the smaller current gap belongs to the spur',()=>{
+ const t=new TyreSet('prod32',tunedProfile('prod32','black',{spur:36}).setup);
+ t.advance(1800,1800,-.65);
+ assert.ok(t.gearGap<t.clearance&&t.gearGap>0);
+ const {seconds,gear}=t.firstContact;
+ assert.equal(gear,false);
+ assert.ok(Math.abs(seconds-1390.5)<1e-6);
+ t.advance(seconds);
+ assert.equal(t.clearance,0);
+ assert.ok(t.gearGap>.001);
+ assert.equal(t.reserve,0);
+});
+
+test('Forecast contact matches a direct wear run with different gear sizes, exposure, and both signs of split',()=>{
+ let runs=0,spurs=0;
+ for(const {id} of classes){
+  const tested=new Set();
+  for(let spur=21;spur<=49;spur++){
+   const settings=tunedProfile(id,'black',{spur}).setup;
+   if(tested.has(settings.spur))continue;
+   tested.add(settings.spur);
+   for(const skew of [-.65,-.4,-.14,.14,.4,.65])for(const age of [900,1800,2450,3000,3350]){
+    const t=new TyreSet(id,settings);
+    t.advance(age,age,skew);
+    const {seconds,gear}=t.firstContact;
+    assert.equal(t.seconds,age);
+    if(t.clearance<=0||t.gearGap!==null&&t.gearGap<=0){
+     assert.equal(seconds,0);continue;
+    }
+    assert.ok(seconds>.001&&seconds<7200,id);
+    t.advance(seconds-.001);
+    assert.ok(t.clearance>0&&(t.gearGap===null||t.gearGap>0));
+    t.advance(.002);
+    assert.ok(gear?t.gearGap!==null&&t.gearGap<=0:t.clearance===0);
+    assert.equal(t.reserve,0);
+    if(gear)spurs++;
+    runs++;
+   }
+  }
+ }
+ assert.ok(runs>=1200&&spurs>0);
+});
+
+test('The wheel forecast counts down from the selected minute and keeps the first contact after passing it',()=>{
+ const t=new TyreSet('prod32',tunedProfile('prod32','black',{spur:36}).setup);
+ t.advance(1800,1800,-.65);
+ const limit=t.firstContact;
+ assert.match(forecastNote(limit,0).text,/23 мин 11 с/);
+ const at23=forecastNote(limit,23);
+ assert.equal(at23.critical,false);
+ assert.match(at23.text,/шасси останется 11 с/);
+ for(const minute of [24,90]){
+  const note=forecastNote(limit,minute);
+  assert.ok(note.critical);
+  assert.match(note.text,/Шасси коснётся полотна через 23 мин 11 с/);
+ }
+ assert.equal(t.seconds,1800);
+ assert.equal(wheelTime(59.99),'1 мин');
+ assert.equal(wheelTime(60.2),'1 мин');
+ assert.equal(wheelTime(.12),'< 1 с');
+ assert.equal(wheelTime(0),'0 с');
+ assert.match(forecastNote({seconds:0,gear:true},0).text,/Шестерня уже/);
+ assert.equal(forecastNote({seconds:3600.000000000001,gear:false},60).critical,true);
+});
+
+test('The timing board and journal count serviced laps without promoting one to fastest, even when tied',()=>{
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const s=new Session(3,tunedProfile('prod32'),circuit(id));
+  const board=()=>boardRows(id,s,[],[],false).find(r=>r.local);
+  const book=()=>practiceJournal(s,'Гость');
+  s.laps.push({time:4,mixed:true});
+  assert.equal(board().last,'4,000');
+  assert.equal(board().best,'—');
+  assert.deepEqual(lapStats(book().entries[0].rows),{best:null,average:4000,count:1,total:4000});
+  assert.equal(journalCSV(book()).split('\r\n')[1].split('";"')[8],'');
+  s.laps.push({time:5,offs:1},{time:5,mixed:true});
+  assert.equal(board().best,'5,000');
+  assert.equal(board().last,'5,000');assert.equal(board().lap,'4');
+  const log=book();
+  assert.deepEqual(lapStats(log.entries[0].rows),{best:5000,average:4667,count:3,total:14000});
+  assert.deepEqual(journalRows(log,0,true).map(l=>l.index),[2,1,3]);
+  assert.equal(journalCSV(log).split('\r\n')[1].split('";"')[8],'-1,000');
+  s.laps.push({time:3.98,offs:2});
+  assert.equal(board().best,'3,980');
  }
 });

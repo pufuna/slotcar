@@ -1,6 +1,7 @@
+import {wheelTime} from './wheel-ui.js';
 const $=id=>document.getElementById(id);
 const text=(id,value)=>$(id).textContent=value;
-const mm=value=>value.toFixed(2).replace('.',',')+' мм';
+const mm=value=>value.toFixed(Math.abs(value)<.01?3:2).replace('.',',')+' мм';
 const compound={stock:'средняя',soft:'мягкая',hard:'жёсткая'};
 const treatment={sticky:'цепкая пропитка',normal:'обычная пропитка',dry:'без пропитки'};
 
@@ -19,7 +20,9 @@ export function showPair(game,fit){
  text('setGap',t.gearGap===null?'—':mm(t.gearGap));
  const seconds=Math.floor(t.seconds);
  text('setTime',Math.floor(seconds/60)+' мин '+String(seconds%60).padStart(2,'0')+' с');
- text('setReserve',t.reserve<=0?'0 мин':t.reserve<60?'< 1 мин':'≈ '+Math.round(t.reserve/60)+' мин');
+ const {seconds:remaining,gear}=t.firstContact;
+ text('setReserve',(remaining>=1?'≈ ':'')+wheelTime(remaining));
+ text('setLimit',gear?'До касания шестернёй':'До касания шасси');
  $('setWear').value=1-t.clearance/t.initial;
  text('setPercent',Math.round(100*$('setWear').value)+'%');
  text('setTravel',Math.round(fit?.wheelTravel??game.wheelTravel).toLocaleString('ru-RU')+' м');
@@ -27,7 +30,8 @@ export function showPair(game,fit){
  $('changeSet').disabled=!!game.out||(!spare&&!t.loss);
  text('changeSet',spare?'Поменять местами':'Новая пара');
  const warning=game.out?'Продолжи заезд до возвращения модели в паз.':
-  t.gearGap!==null&&t.gearGap<=0?'Шестерня задевает полотно.':t.clearance<.18?'Шасси задевает полотно.':'';
+  t.gearGap!==null&&t.gearGap<=0?'Шестерня задевает полотно.':t.clearance<=0?'Шасси задевает полотно.':
+  t.clearance<.18?'Клиренс меньше 0,18 мм. При нагрузке шасси может задевать полотно.':'';
  $('setHelp').classList.toggle('low',!!warning);
  text('setHelp',warning||(spare?'Примерка с текущей передачей. При замене колёса с модели останутся на столе.':
   game.sparePair?'На столе есть место для одной пары. При замене сохранится та, что сейчас на модели.':
