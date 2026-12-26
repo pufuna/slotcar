@@ -94,6 +94,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 scene.background=new T.Color(0xdbe4ef);
 loadTracks();
+let parkedPractice=null;
 let course=circuit(venues.find(v=>v.id===localStorage.course)?.id);
 const rubber=new RubberMap();
 function buildHall(){
@@ -120,14 +121,20 @@ function disposeHall(group){
  }
  scene.remove(group);
 }
-function selectCourse(id){
+function switchHall(id){
  if(course.id===id)return;
  disposeHall(room);
- const selected=laneNumber(game.index,course.id);
- course=circuit(id);if(!course.guest)localStorage.course=id;
+ course=circuit(id);
  room=buildHall();
  renderer.shadowMap.needsUpdate=true;
- mode(viewMode);reset(laneIndex(Math.min(selected,course.lanes),id));
+ mode(viewMode);
+}
+function selectCourse(id){
+ if(course.id===id)return;
+ const selected=laneNumber(game.index,course.id);
+ switchHall(id);
+ if(!parkedPractice&&!course.guest)localStorage.course=id;
+ reset(laneIndex(Math.min(selected,course.lanes),id));
 }
 function schemeFor(id){
  return liveryFor(id,localStorage.getItem('paint-'+id));
@@ -153,7 +160,8 @@ function laneMark(index,entry){
 }
 function mount(profile,paint,entry){
  if(car){stand?.clearMotor();scene.remove(car);disposeModel(car)}
- model=profile;localStorage.model=model.id;
+ model=profile;
+ if(!parkedPractice)localStorage.model=model.id;
  const scheme=liveryFor(model.id,paint??finishId(schemeFor(model.id),model.shell??0));
  car=buildModel(model.id,scheme.id,inspect&&quality.level===3,model.tyres,false,model.setup,laneMark(game?.index??0,entry));scene.add(car);
  car.showChassis(chassisView);
@@ -471,8 +479,9 @@ function reset(index=game.index,session){
  text('badge',number);text('modelName',model.name);
  laneControl(number);
  $('lapDelta').hidden=true;
- text('last','—');running=paused=mouse=key=false;staged.clear();snap=true;
- if(!cup)localStorage.lane=index;
+ text('last',game.laps.length?fmt(game.laps.at(-1).time):'—');
+ running=paused=mouse=key=false;staged.clear();snap=true;
+ if(!parkedPractice)localStorage.lane=index;
  mixedLap=false;loadRecords();
  $('laneButton').style.setProperty('--lane',color);
  $('laneButton').querySelector('span').textContent='Дорожка '+number;
@@ -492,7 +501,23 @@ function reset(index=game.index,session){
  text('raceCity',course.city);
  desk?.refresh();
 }
-let opponents=[],previousSetup;
+// A race borrows the hall, car mesh and dashboard. Keep the actual solo
+// session (including the lap traces keyed by object identity) off the grid.
+// Restarts, heats and spectator changes must never replace it.
+function parkPractice(){
+ parkedPractice??={session:game,profile:model,paused:paused||running,mixedLap};
+}
+function restorePractice(){
+ const home=parkedPractice;
+ switchHall(home.session.course.id);
+ rubber.select(course.id);
+ mount(home.profile);
+ reset(home.session.index,home.session);
+ paused=home.paused;
+ mixedLap=home.mixedLap;
+ parkedPractice=null;
+}
+let opponents=[];
 const distantCars=[];
 function describeRace({course:id,model:mid,tyres,laps,format}){
  const v=venues.find(v=>v.id===id);
@@ -578,7 +603,7 @@ const multiplayer=friends({pits,
  },
  closeGarage(){if($('modal').open&&!$('tunePanel').hidden)$('modal').close()},
  setup(options,local,grid){
-  previousSetup={course:course.id,model,lane:game.index};
+  parkPractice();
   mode(viewMode);selectCourse(options.course);
   const own=grid[options.lanes.indexOf(local)];
   mount(own.profile,own.paint);
@@ -596,13 +621,13 @@ const multiplayer=friends({pits,
  },
  exit(){
   running=false;
-  clearRivals();rubber.courses.delete('heat');selectCourse(previousSetup.course);
-  rubber.select(course.id);mount(previousSetup.model);reset(previousSetup.lane);
+  clearRivals();rubber.courses.delete('heat');
+  restorePractice();
  }
 });
 let botRace;
 initRivals();
-let cup,roads,saved=true,trainingLane,preSeason;
+let cup,roads,saved=true;
 const career=careerMenu({
  conclude:stats.conclude,
  paint:id=>schemeFor(id).id,technical,
@@ -614,13 +639,11 @@ const career=careerMenu({
   panel('tunePanel');
  },
  start({series,banks}){
-  preSeason={course:course.id,model};
-  cup=series;roads=banks;trainingLane=game.index;
+  parkPractice();
+  cup=series;roads=banks;
   selectCourse(series.config.course);
   const c=series.config;
   mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
-  // A crash mid-event should still reopen the user's training preferences.
-  localStorage.course=preSeason.course;localStorage.model=preSeason.model.id;
   saved=true;nextCall();
  }
 });
@@ -642,12 +665,11 @@ function cupSetup(){
   lanes:course.lanes,profile:model,diagnose:()=>diagnose(cupSetup),show:()=>panel('tourPanel'),back:()=>$('modal').close(),saved,
   leave:()=>exitRace(),service:()=>{saved=storeCup();cupSetup()},
   start:(previous,juniors,second)=>{
-   trainingLane=game.index;
    if(previous){
+    parkPractice();
     cup=previous.series;roads=previous.banks;
     const c=cup.config;
     selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
-    trainingLane=laneIndex(c.lane,c.course);
    }else{
     cup=createSeries({juniors,paint:car.userData.livery,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
@@ -659,6 +681,7 @@ function cupSetup(){
      $('tourStatus').textContent='Проверьте номер и кузова в Техкоме перед стартом.';
      return;
     }
+    parkPractice();
     roads=[freshLanes()];
    }
    nextCall();
@@ -773,6 +796,7 @@ function botMode(active){
  $('reset').title=resetLabel;$('reset').setAttribute('aria-label',resetLabel);
 }
 function startBots(){
+ parkPractice();
  $('modal').close();
  mode(viewMode);clearRivals();botMode(true);
  rubber.courses.delete('bots');rubber.select('bots');reset();record=0;
@@ -826,13 +850,9 @@ function exitRace(toMenu=false){
  if(!botRace&&!cup)return;
  if(botRace?.trial&&!botRace.results){botRace.complete();checkpoint()}
  botRace=null;botMode(false);clearRivals();rubber.courses.delete('bots');
- const index=cup?trainingLane:game.index;
  const returning=cup?.config.career;
- if(returning){
-  selectCourse(preSeason.course);mount(preSeason.model);preSeason=null;
- }else if(cup)mount(preferredProfile(model.id));
  cup=roads=null;rubber.courses.delete('cup');
- rubber.select(course.id);reset(index);
+ restorePractice();
  myBench();if(returning&&!toMenu)career.open();
 }
 function change(){
@@ -866,7 +886,6 @@ function selectPracticeLane(index){
   record=game.laps.reduce((best,l)=>!best||l.time<best?l.time:best,0);
  }else reset(index,changePracticeLane(game,index,rubber.lanes));
  paused=inProgress;
- if(game.laps.length)text('last',fmt(game.laps.at(-1).time));
  startOnGas(0,false);
  desk.refresh();
 }

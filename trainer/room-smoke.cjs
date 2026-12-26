@@ -4,12 +4,17 @@ const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 
-async function player(name){
+async function player(name,guest=false){
  const window=new BrowserWindow({width:980,height:638,webPreferences:{
   partition:'test-room-'+name,contextIsolation:true,sandbox:true,backgroundThrottling:false
  }});
  await window.loadFile(join(__dirname,'index.html'));
  const js=script=>window.webContents.executeJavaScript(script);
+ if(guest){
+  // Join a different venue, class and lane with a serviced solo car at home.
+  await js("Object.assign(localStorage,{course:'orsk',lane:3,model:'prod32',graphicsQuality:'low'});0");
+  await window.loadFile(join(__dirname,'index.html'));
+ }
  const until=async (condition,tries=240)=>{
   for(let i=0;i<tries;i++){
    if(await js(condition))return;
@@ -21,12 +26,19 @@ async function player(name){
  await js(`window.el=id=>document.getElementById(id);
   window.click=id=>el(id).click();
   click('display');document.querySelector('[data-quality=low]').click();click('graphicsDone');
-  click('friends');el('nickname').value='${name}';
+  window.prefs=()=>['course','model','lane','prod32Tyres'].map(k=>localStorage.getItem(k));
+  window.bench=()=>[el('practice').textContent,el('badge').textContent,el('modelName').textContent,el('venueName').textContent,!!document.querySelector('[data-tool=removed]')];0`);
+ if(guest){
+  await js("click('practice');click('pause');click('wearButton');document.querySelector('[data-tyres=colour]').click();click('backTyres');0");
+  await until("!el('modal').open&&bench()[4]");
+ }
+ const prefs=await js('prefs()'),bench=await js('bench()');
+ await js(`click('friends');el('nickname').value='${name}';
   el('connectionMode').value='lan';el('connectionMode').onchange();0`);
- return {js,until};
+ return {js,until,prefs,bench};
 }
 async function test(){
- const a=await player('Вираж'),b=await player('Искра');
+ const a=await player('Вираж'),b=await player('Искра',true);
  await a.js("el('raceLength').value=5;click('host')");
  // Lose the first greeting. Deliver the second twice. Both pilots should
  // have exactly two seats and be able to race and leave normally.
@@ -116,6 +128,7 @@ async function test(){
  for(const client of [a,b]){
   // Preparation alone allows 90 s when two renderers share a software GPU.
   await client.until("!el('raceBar').hidden&&el('raceBar').innerText.includes('из')",440);
+  assert.deepEqual(await client.js('prefs()'),client.prefs,'local choices during network race');
   const own=await client.js("el('badge').textContent");
   const rival=client===a?'Искра':'Вираж';
   assert.ok(await client.js("el('liveOrder').hidden&&el('liveState').hidden&&el('carTags').hidden"));
@@ -143,7 +156,11 @@ async function test(){
  await a.until("el('room').open&&!el('netIntro').hidden");
  await a.js("click('leave')");
  await a.until("!el('room').open&&!el('desk').hidden");
- console.log('Guest and host → menu OK');
+ for(const client of [a,b]){
+  assert.deepEqual(await client.js('prefs()'),client.prefs);
+  assert.deepEqual(await client.js('bench()'),client.bench);
+ }
+ console.log('Guest and host → original workbench OK');
 }
 app.whenReady().then(test).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});
 setTimeout(()=>app.exit(2),420000);
