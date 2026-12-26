@@ -3204,7 +3204,7 @@ test('Oblique picks use the correct foam well, selected tools and hidden equipme
    assert.equal(pickTool(ray(0,24,112),desk,false),'body');
    assert.equal(pickTool(ray(540,33,213),desk,false),undefined);
    assert.equal(pickTool(ray(327,42,153),desk,false),desk.iron===3?undefined:'repair');
-   assert.equal(pickTool(ray(-248,35,-48),desk,false),desk.rack===3?undefined:'tyres');
+   assert.equal(pickTool(ray(-248,35,-48),desk,false),desk.rack===3?undefined:desk.rack===1?'gear':'tyres');
   }
  }
 });
@@ -12536,4 +12536,44 @@ test('The repair preview keeps the current coast as a reference and isolates the
   assert.ok(preview.after>preview.before,id);
   assert.deepEqual(s.damage,before);assert.equal(s.motorTemp,41);
  }
+});
+
+test('Desk rack anchors and real rubber behind open gear pins stay selectable through hover',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const data of presets){
+   const o={...checkDesk(data),rack:2};
+   const bench=workbench(o,'Пилот',2,'blue',true);
+   bench.updateMatrixWorld(true);
+   const actions=benchTargets({bench,main:new Group(),spare:new Group()},null,o);
+   const racks=actions.items.filter(a=>a.mesh.userData.tool?.anchor);
+   assert.deepEqual(racks.map(a=>a.action),['tyres','gear']);
+   const tall=o.box===3;
+   for(const [yaw,elevation] of [[-.22,.35],[.22,.35],[0,.54],[-.44,.2],[.44,.2]]){
+    const from=new Vector3().setFromSphericalCoords(Math.max(tall?1090:1000,300+1070/1.5)*.91,
+     Math.PI/2-elevation,yaw).add(new Vector3(0,tall?251:203,0));
+    const aim=p=>new Raycaster(from,p.clone().sub(from).normalize());
+    for(const a of racks){
+     const pointer=aim(a.pos);
+     assert.equal(pointer.intersectObject(bench,true)[0].object.parent===a.mesh,true,o.box+' '+a.action);
+     assert.equal(actions.pick(pointer.ray)===a,true);
+     actions.step(a,160);
+     assert.equal(actions.pick(pointer.ray)===a,true);
+     actions.reset();
+    }
+    if(yaw===-.22){
+     // The power unit and light strip must clear bottles and drawer pulls.
+     for(const a of actions.items.filter(a=>a.mesh.userData.tool?.label||a.lift<0)){
+      assert.equal(aim(a.pos).intersectObject(bench,true)[0].object.parent===a.mesh,true,o.box+' '+a.action);
+     }
+     const pointer=aim(new Vector3(-250,30,-47));
+     assert.equal(pointer.ray.intersectsBox(racks[1].bounds),true);
+     assert.equal(pointer.intersectObject(bench,true)[0].object.parent===racks[0].mesh,true);
+     actions.step(racks[1],160);
+     assert.equal(actions.pick(pointer.ray)===racks[0],true);
+    }
+   }
+  }
+ }finally{delete globalThis.document}
 });

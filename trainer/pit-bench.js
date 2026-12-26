@@ -82,11 +82,11 @@ export function bench(o,name,number,color,interactive=false){
   }
  }
  function begin(){if(interactive)parts=new Map()}
- function end(action,travel=14,hinge=0,label){
+ function end(action,travel=14,hinge=0,label,anchor){
   if(!interactive)return;
   const piece=new T.Group();
   batch(piece);group.add(piece);
-  piece.userData.tool={action,travel,hinge,label,door};
+  piece.userData.tool={action,travel,hinge,label,door,anchor};
   parts=fixed;
  }
 
@@ -176,7 +176,6 @@ export function bench(o,name,number,color,interactive=false){
  if(o.box!==2)for(const s of [-1,1])shade(s*(W/2+84),.5,-153,242,113);
  if(o.plate!==3)shade(0,3.83,121,322,164);
  if(o.iron!==3)shade(327,4,163,165,245);
- if(o.iron===1)shade(343,4,-21,216,185);
  if(o.rack!==3)shade(-246,4,-32,241,o.rack===2?149:101);
  if(o.extras===0){
   shade(-376,.4,145,54,102);
@@ -249,8 +248,10 @@ export function bench(o,name,number,color,interactive=false){
   }
   if(!count)for(let k=0;k<9;k++)paintPot(kit,k,(k-4)*43,y+2.56,-210,true);
  }
- tag(0,H-9,-146,180,25,number+'   /   '+name);
- block(finish(color),-99,H-9,-146,10,24,2);
+ const strip=o.lamp===0||o.lamp===2;
+ const front=strip?-127:-146;
+ tag(0,H-9,front,180,25,number+'   /   '+name);
+ block(finish(color),-99,H-9,front,10,24,2);
  if(o.box!==2)for(const s of [-1,1]){
   const dx=W/2+84,x=s*dx;
   begin();block(paint,x,H/2,-166,158,H,18,4);
@@ -271,9 +272,10 @@ export function bench(o,name,number,color,interactive=false){
   door=0;
  }
  // Adjustable arm and/or LED strip. The light and its visible diffuser match.
- if(o.lamp===0||o.lamp===2){
-  block(trim,0,H-25,-113,W-40,13,82,3);
-  block(bulb,0,H-32,-94,W-52,6,46,2);
+ if(strip){
+  // The diffuser sits under the top lip, above the fully extended handles.
+  block(trim,0,H-8,-140,W-40,15,24,2);
+  block(bulb,0,H-17,-138,W-52,3,17,1);
  }
  if(o.lamp===1||o.lamp===2){
   tube(black,-411,9,-46,48,18);shade(-411,.45,-46,137,136);

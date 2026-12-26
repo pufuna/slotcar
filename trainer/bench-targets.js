@@ -7,19 +7,24 @@ import {pickTool,spareClass} from './drawer.js';
 export function targets(root,tray,o){
  const items=[];
  function add(mesh,action,lift,hinge=0,bounds){
+  let panel;
   if(!bounds){
    const b=new T.Box3();
    for(const node of mesh.children)if(node.isMesh){
     const g=node.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox);
    }
-   // The door's rails project past the paint and tools. Only the
-   // backing panel should intercept picks behind those individual items.
-   if(hinge)b.max.z=b.min.z+18;
+   if(hinge){
+    panel=b.clone();
+    panel.max.z=panel.min.z+18;
+    panel.expandByScalar(1.6);
+   }
    bounds=b.expandByScalar(1.6);
   }
-  const pos=bounds.getCenter(new T.Vector3());
+  const pos=(panel??bounds).getCenter(new T.Vector3());
+  const anchor=mesh.userData.tool?.anchor;
+  if(anchor)pos.fromArray(anchor);
   if(lift<0)pos.z=bounds.max.z;
-  items.push({mesh,action,lift,hinge,bounds,pos,base:mesh.position.clone(),angle:mesh.rotation.y,t:0});
+  items.push({mesh,action,lift,hinge,bounds,panel,pos,base:mesh.position.clone(),angle:mesh.rotation.y,t:0});
  }
  const box=(x,y,z,w,h,d)=>new T.Box3().setFromCenterAndSize(new T.Vector3(x,y,z),new T.Vector3(w,h,d));
  if(tray){
@@ -38,43 +43,46 @@ export function targets(root,tray,o){
  }
  const mounted=items.filter(a=>a.mesh.userData.tool?.door);
  for(const a of mounted)a.door=items.find(b=>b.hinge===a.mesh.userData.tool.door);
- const hit=new T.Vector3();
- // A rack is mostly air. A broad box is useful for selecting the rack
- // itself but must not hide a paint pot visible through two empty pins.
- // Check actual triangles only where two tool hits compete. Piece
- // geometries are baked in desk coordinates, before hover transforms.
- const probe=new T.Raycaster(),hits=[];
- const proxy=new T.Mesh();
- function blocks(a,ray,limit){
-  probe.ray.copy(ray);
-  probe.far=Math.sqrt(limit);
-  for(const child of a.mesh.children)if(child.isMesh){
-   proxy.geometry=child.geometry;proxy.material=child.material;
-   hits.length=0;proxy.raycast(probe,hits);
-   if(hits.length)return true;
-  }
-  return false;
- }
+ const hit=new T.Vector3(),probe=new T.Raycaster(),proxy=new T.Mesh();
+ const candidates=[],hits=[];
  function pick(ray){
-  let nearest=Infinity,item,paint,depth=Infinity;
+  candidates.length=0;
+  let nearest=Infinity,item;
   for(const a of items){
    if(!ray.intersectBox(a.bounds,hit))continue;
+   candidates.push(a);
+   // Empty space in front of the backing panel belongs to its contents.
+   if(a.panel&&!ray.intersectBox(a.panel,hit))continue;
    const d=hit.distanceToSquared(ray.origin);
    if(d<nearest){nearest=d;item=a}
-   if(d<depth&&a.action.startsWith('ink-')){depth=d;paint=a}
   }
-  if(paint&&item!==paint){
-   let best=paint;
-   for(const a of items){
-    if(!ray.intersectBox(a.bounds,hit))continue;
-    const d=hit.distanceToSquared(ray.origin);
-    if(d>=depth)continue;
-    if(a.mesh.userData.tool&&a.lift>0&&!blocks(a,ray,depth))continue;
-    best=a;depth=d;
+  if(tray||candidates.length===1&&item)return item;
+  if(!candidates.length)return fallback(ray);
+
+  // Rack pins, door rails and tapered caps leave gaps. Resolve competing
+  // hits against the surfaces at rest, even while the tools are lifted.
+  // Vehicles have separate transforms and retain their dedicated boxes.
+  probe.ray.copy(ray);
+  probe.far=Infinity;
+  let front;
+  for(const a of candidates){
+   if(!a.mesh.userData.tool&&a.mesh!==root.removed){
+    ray.intersectBox(a.bounds,hit);
+    const d=hit.distanceTo(ray.origin);
+    if(d<probe.far){front=a;probe.far=d}
+    continue;
    }
-   return best;
+   for(const child of a.mesh.children)if(child.isMesh){
+    proxy.geometry=child.geometry;proxy.material=child.material;
+    hits.length=0;proxy.raycast(probe,hits);
+    for(const h of hits)if(h.distance<probe.far){
+     front=a;probe.far=h.distance;
+    }
+   }
   }
-  if(item||tray)return item;
+  return front??item??fallback(ray);
+ }
+ function fallback(ray){
   const action=pickTool(ray,o,false);
   if(action)return {action};
  }
@@ -111,7 +119,7 @@ export function targets(root,tray,o){
 }
 
 // Mouse hit boxes follow the actual parts. Keyboard and controller focus
-// use the projected centre of the same volume, also after orbit and zoom.
+// use a visible part of each rack or the projected centre of a single tool.
 export function pointers(canvas,world,invalidate){
  const stage=canvas.parentElement;
  const layer=document.createElement('div');
@@ -130,12 +138,12 @@ export function pointers(canvas,world,invalidate){
   const seen=new Set();
   for(const source of list.items){
    const key=source.action;
-   // One keyboard stop per action, including a single roving stop for all paints.
-   const item=key==='body'?list.items.findLast(i=>i.action===key):
-    key==='gear'?list.items.find(i=>i.action===key&&i.lift>0)??source:
-    list.items.find(i=>i.action===key&&i.mesh.userData.tool?.label)??source;
    if(seen.has(key))continue;
    seen.add(key);
+   // One keyboard stop per action, including a single roving stop for all paints.
+   const item=key==='body'?list.items.findLast(i=>i.action===key):
+    (key==='gear'||key==='tyres')?list.items.find(i=>i.action===key&&i.mesh.userData.tool?.anchor)??source:
+    list.items.find(i=>i.action===key&&i.mesh.userData.tool?.label)??source;
    const b=document.createElement('button');
    b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',title(item));
    if(key.startsWith('ink-')){

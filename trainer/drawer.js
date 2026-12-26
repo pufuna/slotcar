@@ -70,7 +70,7 @@ export function pickTool(ray,o,drawer){
   test('case',0,h/2,-235,[440,475,484,555][o.box],h,198);
   test('body',0,24,121,232,51,133);
   if(spareClass(o.extra))test('spare',-228,19,126,165,42,99);
-  if(o.rack!==3)test('tyres',-248,35,-48,163,66,54);
+  if(o.rack!==3)test(o.rack===1?'gear':'tyres',-248,35,-48,163,66,54);
   if(!o.extras)test('service',139,44,-50,134,86,49);
   if(o.iron!==3)test('repair',327,42,163,105,82,211);
  }

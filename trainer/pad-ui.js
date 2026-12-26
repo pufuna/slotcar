@@ -264,8 +264,10 @@ export function padUI(ui){
    if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
   }else{
    if(ui.desk.active){
-    if(focus?.dataset.ink&&available(focus)&&['prev','next','left','right'].includes(action)){
-     mark(adjacentPot(focus,action==='prev'||action==='left'?-1:1));return;
+    // The D-pad must be able to cross a row of paint pots to reach
+    // adjacent drawers and bottles. Bumpers cycle just the colours.
+    if(focus?.dataset.ink&&available(focus)&&(action==='prev'||action==='next')){
+     mark(adjacentPot(focus,action==='prev'?-1:1));return;
     }
     if(action==='view'){ui.desk.tool('motor');mark(initial(dialog()||document));return}
     if(action==='back'){ui.desk.back();mark(initial(document));return}

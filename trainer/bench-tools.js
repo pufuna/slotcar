@@ -5,29 +5,34 @@ import * as T from 'three';
 export function solderStation(style,kit){
  const {block,tube,line,add,turn,tag,begin,end,black,rubber,accent,brushed,silver,gold,light}=kit;
  if(style===1){
-  block(rubber,340,56,-17,130,110,119,8);
-  block(black,340,57,43,123,97,9,4);
-  block(brushed,340,75,47,105,36,3,1);
-  tag(340,75,49,100,30,'320 °C','#06282a','#65ffe7');
+  // Low desktop controller clear of both the mat and the paint shelf.
+  // Leave the iron on its stand and route the strain relief around it.
+  const x=404;
+  for(const s of [-1,1])for(const z of [-64,31])tube(black,x+s*53,2,z,7,4);
+  block(rubber,x,34,-17,130,60,119,6);
+  block(black,x,34,43,123,53,9,4);
+  block(brushed,422,45,47,72,25,3,1);
+  tag(422,45,49,68,22,'320 °C','#06282a','#65ffe7');
   for(const s of [-1,1]){
-   for(const y of [15,98])tube(silver,340+s*54,y,48,1.9,1,'z');
-   for(let j=0;j<8;j++)block(black,340+s*34,111.1,-54+j*7.5,26,.42,3.8);
-   for(let j=0;j<7;j++)block(black,340+s*65,48+j*6,-31,.4,3.2,58);
+   for(const y of [12,56])tube(silver,x+s*57,y,48,1.65,1,'z');
+   for(let j=0;j<8;j++)block(black,x+s*34,64.1,-54+j*7.5,26,.42,3.8);
+   for(let j=0;j<6;j++)block(black,x+s*65,19+j*6,-31,.4,3.2,58);
   }
-  tube(silver,311,32,49,16,3,'z');
-  tube(black,311,32,56,13.8,14,'z');
-  tube(brushed,311,32,63,11.8,2,'z');
-  block(light,307,40,64.4,1.55,5,.9,0);
+  tube(silver,365,33,49,15,3,'z');
+  tube(black,365,33,56,13.8,14,'z');
+  tube(brushed,365,33,63,11.8,2,'z');
+  block(light,361,41,64.4,1.55,5,.9,0);
   for(let j=-5;j<=5;j++){
-   const a=j*.43; tube(light,311+19*Math.sin(a),32+19*Math.cos(a),47.8,.85,.7,'z');
+   const a=j*.43;tube(light,365+18*Math.sin(a),33+18*Math.cos(a),47.8,.85,.7,'z');
   }
-  tube(silver,348,30,50,9,6,'z');
-  tube(rubber,348,30,58,6,14,'z');
-  block(brushed,378,33,49,21,30,4,1);
-  block(accent,378,33,52,16,25,5,1.5);
-  block(light,378,40,54.7,1.6,6,.6);
-  tube(light,378,27,54.7,2.4,.4,'z');
-  tube(accent,378,27,55,1.6,.4,'z');
+  tube(silver,435,20,50,9,6,'z');
+  tube(rubber,435,20,58,6,14,'z');
+  block(brushed,399,20,49,26,18,4,1);
+  block(accent,399,20,52,22,15,5,1.5);
+  block(light,393,20,54.7,1.6,6,.6);
+  tube(light,404,20,54.7,2.4,.4,'z');
+  tube(accent,404,20,55,1.6,.4,'z');
+  kit.shade(x,.42,-17,168,173);
  }
  const compact=style===2;
  block(black,327,11,163,110,14,167,5);
@@ -79,7 +84,7 @@ export function solderStation(style,kit){
  end('repair',11);
  const cable=[point(137),point(154),[334,center+46,314],[365,center+16,319],
   [413,18,288],[431,5,243],[439,4,170]];
- if(style===1)cable.push([438,5,107],[421,8,77],[382,19,74],[350,29,76],[348,30,59]);
+ if(style===1)cable.push([439,5,110],[437,9,86],[435,18,74],[435,20,59]);
  else cable.push([423,7,-49],[452,6,-170],[469,6,-319],[477,5,-374],[480,-10,-385],
   [481,-50,-388],[480,-190,-385],[451,-625,-382]);
  line(rubber,3.1,...cable);

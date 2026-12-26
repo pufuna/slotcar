@@ -208,7 +208,7 @@ export function tyreRack(kit,o){
     }
    }
   }
-  end('tyres',10);
+  end('tyres',10,0,null,[-311,49,z-12]);
  }
  if(o.rack!==0){
   const z=o.rack===2?14:-48;
@@ -222,7 +222,7 @@ export function tyreRack(kit,o){
    const count=[1,3,2,2,1,3][i];
    for(let j=0;j<count;j++)spareGear(kit,stock,x,15.5+j*4.85,z,34+(i+j)%5);
   }
-  end('gear',10);
+  end('gear',10,0,null,[-235,22,z]);
  }
  if(o.extras!==0)return;
  // The natural rubber follows the 21.7 / 9.5 mm JK blank. The green
