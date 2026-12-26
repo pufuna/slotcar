@@ -10604,7 +10604,7 @@ test('The stationary races clear the BLDC windings, rotating cap and shaft steps
  }finally{delete globalThis.document}
 });
 
-import {practiceJournal,sprintJournal,tourJournal,journalRows,journalCSV,lapStats,journalDuration} from './lap-journal.js';
+import {practiceJournal,sprintJournal,tourJournal,savedCupJournal,journalRows,journalCSV,lapStats,journalDuration} from './lap-journal.js';
 import {practiceTick,afterService} from './practice.js';
 
 test('Practice log follows physical lane numbers, revisits, deslots and mixed laps without exporting partial time',()=>{
@@ -10654,6 +10654,74 @@ test('Sprint timing includes every completed lap and ties at the displayed milli
  assert.equal(s.laps[0].time,5.9973);
  assert.equal(journalDuration(60001),'1:00,001');
  assert.equal(journalDuration(3600000),'60:00,000');
+});
+
+test('Saved cup journal reopens two G-7 attempts and keeps stint distances separate from crossings',()=>{
+ const course=circuit('orsk'),model=tunedProfile('g7');
+ let cup=createSeries({model:'g7',course:'orsk',lane:2,count:8,russian:true,level:2,duration:60},cleanRun);
+ const storage={setItem(k,v){this.value=v},getItem(){return this.value}};
+ const roundTrip=()=>{
+  assert.equal(saveCup(cup,[freshLanes()],storage),true);
+  cup=loadCup(storage).series;
+ };
+ const next=()=>new TimedHeat(cup,course,model,[freshLanes()],cleanRun);
+ assert.equal(savedCupJournal(cup),null);
+ for(const times of [[4.13,4.76],[4.02,4.26]]){
+  const heat=next();
+  heat.player.laps=times.map(time=>({time}));
+  heat.complete();roundTrip();
+ }
+ assert.equal(cup.phase,'final');
+ const q=savedCupJournal(cup);
+ assert.equal(q.saved.phase,'qual');
+ assert.equal(q.course.city,course.city);
+ assert.equal(q.model,model.name);
+ assert.deepEqual(q.entries.map(e=>e.lane),[2,2]);
+ assert.deepEqual(journalRows(q,-1,true).map(l=>l.time),[4020,4130,4260,4760]);
+ const a=next();
+ a.player.laps=[{time:5.72}];
+ a.player.s=.75*a.player.track.length;
+ a.player.clock=60;a.player.started=true;a.player.lapStart=55;
+ a.complete();roundTrip();
+ const b=next();
+ assert.equal(b.player.lapTime,5);
+ assert.equal(b.player.carried.laps,1);
+ assert.ok(Math.abs(countedPart(b.player)-.75)<1e-8);
+ b.player.laps=[{time:6.25}];b.player.s=.25*b.player.track.length;
+ b.complete();roundTrip();
+ const snapshot=JSON.stringify(cup),book=savedCupJournal(cup);
+ assert.deepEqual(book.saved.choices.map(o=>o.value),['qual','final']);
+ assert.notEqual(book.entries[0].lane,book.entries[1].lane);
+ assert.equal(book.saved.score.laps,2);
+ assert.ok(Math.abs(book.saved.score.part-.25)<1e-8);
+ assert.ok(Math.abs(book.saved.distance[0]-1.75)<1e-8);
+ assert.ok(Math.abs(book.saved.distance[1]-.5)<1e-8);
+ assert.equal(lapStats(journalRows(book,-1)).count,2);
+ assert.equal(journalCSV(book).split('\r\n').length,3);
+ assert.equal(journalCSV(savedCupJournal(cup,0,'qual')),journalCSV(q));
+ assert.equal(JSON.stringify(cup),snapshot);
+});
+test('Saved stages follow each pilot through eliminations and compressed final results without mixing groups',()=>{
+ const {series,next}=ruFixture();
+ for(let i=0;i<16;i++){
+  const heat=next();
+  for(let id=8;id<16;id++)heat.sessions[id].laps=[{time:4.75+id*.001}];
+  heat.complete();
+ }
+ assert.ok(series.done);
+ const storage={setItem(k,v){this.value=v},getItem(){return this.value}};
+ // Exercise the same compression path used by long events.
+ for(const p of series.pilots)for(const h of p.history)h.times=Array(220).fill(4.56789);
+ assert.ok(saveCup(series,[],storage));
+ assert.ok(JSON.parse(storage.value).series.pilots.data);
+ const {series:cup}=loadCup(storage);
+ const out=savedCupJournal(cup,0,'final'),winner=savedCupJournal(cup,8,'final');
+ assert.equal(out.saved.phase,'semi');assert.equal(winner.saved.phase,'final');
+ assert.equal(out.entries.length,8);
+ assert.equal(journalRows(winner,-1).length,8*220);
+ assert.notEqual(out.mode,savedCupJournal(cup,8,'semi').mode);
+ assert.equal(new Set(out.entries.map(e=>e.lane)).size,8);
+ assert.equal(savedCupJournal(cup,99),null);
 });
 
 test('G-7 journals show both qualifying attempts once and start a clean final after classification',()=>{

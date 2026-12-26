@@ -1,7 +1,8 @@
 import {stripeColor} from './lanes.js';
 import {openTrace,closeTrace} from './trace-ui.js';
 import {saveCSV} from './results.js';
-import {lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
+import {entryNumber} from './ru-race.js';
+import {savedCupJournal,lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,t)=>$(id).textContent=t;
@@ -18,6 +19,26 @@ export function pilotTimes(row,cell,name,read){
  row.onclick=()=>openJournal(read());
 }
 
+// The same lap table, sorting and export serve live heats and saved
+// stages. Keep the two selectors mounted when only their data changes.
+export function openCupHistory(series){
+ const pilot=$('bookPilot'),stage=$('bookStage');
+ pilot.replaceChildren(...series.pilots.filter(p=>p.history.length).map(p=>{
+  const no=entryNumber(series.config,p.id);
+  return new Option((no?'№ '+no+' · ':'')+p.name,p.id);
+ }));
+ function select(){
+  const book=savedCupJournal(series,+pilot.value,stage.value);
+  if(!book)return;
+  stage.replaceChildren(...book.saved.choices.map(o=>new Option(o.title,o.value)));
+  stage.value=book.saved.phase;
+  openJournal(book);
+ }
+ stage.replaceChildren();
+ pilot.onchange=stage.onchange=select;
+ select();
+}
+
 export function openJournal(book){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
  const {name,model,mode,course,practice,entries,qual}=book;
@@ -25,17 +46,24 @@ export function openJournal(book){
  const perPage=8,session=lapStats(entries.flatMap(e=>e.rows));
  const multi=!practice&&entries.length>1;
  const buttons=new Map();
- set('bookMode',mode+'  /  '+model);
- set('bookTitle','Круги · '+name);
+ $('bookPicker').hidden=!book.saved;
+ set('bookMode',book.saved?model:mode+'  /  '+model);
+ set('bookTitle',book.saved?'Круги кубка':'Круги · '+name);
  set('bookVenue',course.city+' · '+course.name);
  set('bookBy',practice?'Дорожка':qual?'Попытка':'Заезд');
  set('bookRun',qual?'Попытка':'Заезд');
  dialog.classList.toggle('practiceBook',!!practice);
  dialog.classList.toggle('multiBook',multi);
  lanes.replaceChildren();
- function add(index,title,lane,stats){
+ function add(index,title,lane,stats,round){
   const button=make('button','');
-  const label=make('span',title);
+  const label=make('span','');
+  const caption=make('span',round?round+' · дор. '+lane:title);
+  if(round){
+   const kind=make('span',qual?'Попытка ':'Заезд ');
+   kind.className='bookKind';caption.prepend(kind);
+  }
+  label.append(caption);
   if(lane){
    const chip=make('i','');
    chip.style.background=stripeColor(lane,course.lanes);
@@ -49,7 +77,7 @@ export function openJournal(book){
  if(multi)add(-1,qual?'Обе попытки':'Все заезды',null,session);
  for(const [i,e] of entries.entries()){
   const title=e.round?e.title+' · дор. '+e.lane:e.title;
-  add(i,title,e.lane,lapStats(e.rows));
+  add(i,title,e.lane,lapStats(e.rows),e.round);
  }
  function renderPage(){
   const start=page*perPage;
@@ -99,7 +127,12 @@ export function openJournal(book){
   const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
     multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
-  set('bookNote',note);
+  const saved=book.saved;
+  if(saved&&!qual){
+   const distance=selected<0?saved.score.laps+saved.score.part:saved.distance[selected];
+   set('bookNote',Number.isFinite(distance)?
+    (selected<0?'За этап':'За заезд')+' · '+distance.toFixed(3).replace('.',',')+' кр. с учётом неполного круга.':note);
+  }else set('bookNote',note);
   page=0;renderPage();
  }
  $('bookPrev').onclick=()=>{if(page>0){page--;renderPage()}};
@@ -112,8 +145,12 @@ export function openJournal(book){
   if(dialog.open)return;
   // Drop the detached snapshot and handlers, including long practices.
   closeTrace();lanes.replaceChildren();body.replaceChildren();
+  for(const id of ['bookPilot','bookStage']){
+   $(id).onchange=null;$(id).replaceChildren();
+  }
+  $('bookPicker').hidden=true;
   for(const id of ['bookPrev','bookNext','bookCSV','bookSort','bookTrace'])$(id).onclick=null;
  };
- draw();dialog.showModal();
+ draw();if(!dialog.open)dialog.showModal();
  buttons.get(selected)?.scrollIntoView({block:'nearest'});
 }

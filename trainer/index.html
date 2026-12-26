@@ -261,6 +261,10 @@
 <dialog id="lapBook" aria-labelledby="bookTitle">
  <div class="bookTop">
   <div><small id="bookMode"></small><h2 id="bookTitle">Время кругов</h2></div>
+  <div id="bookPicker" hidden>
+   <label>Пилот<select id="bookPilot"></select></label>
+   <label>Этап<select id="bookStage"></select></label>
+  </div>
   <div id="bookVenue"></div>
   <button id="bookClose" aria-label="Закрыть" autofocus>×</button>
  </div>
@@ -689,7 +693,11 @@
   <button type="button" id="checkEntry">Техком</button>
  </div>
  <div id="tourConfig">
-  <button id="tourResume" hidden></button>
+  <div id="tourSaved" hidden>
+   <div><small id="tourSavedLabel"></small><b id="tourSavedInfo"></b></div>
+   <button id="tourHistory" hidden>Круги кубка</button>
+   <button id="tourResume" hidden></button>
+  </div>
   <label class="tourMode">Регламент<select id="tourFormat"><option value="ru">Российский · адаптация</option><option value="club">Клубный · свободный</option></select></label>
   <div class="pairFields">
    <label>Состав<select id="tourCount"><option value="8">8 пилотов</option><option value="16">16 пилотов</option></select></label>

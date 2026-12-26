@@ -421,7 +421,18 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 :is(#tourPanel,#tunePanel) .buttons{gap:7px;flex-wrap:wrap}
 :is(#tourPanel,#tunePanel) .hot{background:var(--red);color:white;flex:1}
 :is(#tourPanel,#tunePanel) .hot:hover{background:var(--red)}
-#tourResume{width:100%;color:var(--good);margin-bottom:16px}
+#tourSaved{display:flex;gap:8px;align-items:center;margin-bottom:12px;padding:10px;background:var(--tile);border:var(--line);border-radius:10px}
+#tourSaved>div{flex:1;min-width:0}
+#tourSaved small{display:block;color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+#tourSaved b{font-size:14px;line-height:1.15}
+#tourPanel #tourSaved button{font-size:13px;padding:0 10px;min-height:34px;height:auto;align-self:stretch}
+#tourHistory{border:var(--line)}
+#tourResume{color:var(--good)}
+@media(max-width:670px){
+ #tourSaved{flex-wrap:wrap}
+ #tourSaved>div{flex-basis:100%}
+ #tourSaved button{flex:1}
+}
 #tourRoute{display:flex;gap:6px;margin:12px 0 16px}
 #tourRoute b{border-top:4px solid;background:var(--tile);padding:6px 0;border-radius:4px;text-align:center;flex:1}
 #tourStatus{color:var(--good)}
@@ -1703,7 +1714,16 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookTitle{margin:4px 0 0;font-size:23px}
 #bookMode{color:var(--good);letter-spacing:.085em}
 #bookVenue{margin-left:auto;color:var(--muted);max-width:38%;text-align:right}
-#bookClose{padding:0;width:36px;font-size:22px;border-radius:50%}
+#bookClose{padding:0;width:36px;font-size:22px;border-radius:50%;flex:none}
+#bookPicker{display:flex;gap:12px;flex:1;min-width:0}
+#bookPicker label{display:grid;gap:4px;flex:1;min-width:0;margin:0;font-size:12px;color:var(--muted)}
+#bookPicker select{margin:0;width:100%;padding:7px 8px;font-size:14px}
+#lapBook:has(#bookPicker:not([hidden])) #bookVenue{max-width:23%;font-size:13px}
+@media(max-width:710px){
+ .bookTop:has(#bookPicker:not([hidden])){flex-wrap:wrap;gap:6px 12px}
+ #bookPicker{order:1;flex-basis:100%}
+ #lapBook:has(#bookPicker:not([hidden])) #bookVenue{max-width:42%}
+}
 .bookBody{display:grid;grid-template-columns:31% 1fr;min-height:0;height:clamp(330px,58vh,486px)}
 .bookList{background:var(--tile);border-right:var(--line);display:flex;flex-direction:column;min-height:0;padding:10px}
 .bookHead,#bookLanes button{display:grid;grid-template-columns:1fr 44px 59px;gap:5px;text-align:right;align-items:center;padding:0 10px}
@@ -1711,7 +1731,12 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 .bookHead small{font-size:10px;letter-spacing:.05em;margin:0}
 #bookLanes{overflow:auto;min-height:0}
 #bookLanes button{width:100%;height:43px;font-size:13px;border:1px solid transparent;color:var(--primary)}
-.bookHead small:first-child,#bookLanes span:first-child{text-align:left;display:flex;align-items:center;gap:8px}
+.bookHead small:first-child,#bookLanes button>span:first-child{text-align:left;display:flex;align-items:center;gap:8px}
+@media(max-width:980px){
+ #bookLanes .bookKind{display:none}
+ .bookBody{grid-template-columns:max(31%,214px) minmax(0,1fr)}
+ .bookHead,#bookLanes button{grid-template-columns:1fr 40px 51px;gap:4px;padding-inline:6px}
+}
 #bookLanes button[aria-pressed=true]{background:var(--paper);border:var(--line);box-shadow:inset 3px 0 var(--red)}
 #bookLanes i{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002;flex-shrink:0}
 #bookLanes strong{font:600 19px Barlow}
@@ -1750,6 +1775,8 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
  #bookPages{height:39px}
 }
 @media(max-height:655px){
+ .bookHead{height:28px}
+ #bookLanes button{height:30px}
  #bookTimes th,#bookTimes td{padding-block:3px}
 }
 

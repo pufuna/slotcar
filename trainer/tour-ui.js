@@ -10,7 +10,7 @@ import {partsMode,partsPicker} from './parts-controls.js';
 import {partsRival} from './rival-parts.js';
 import {motorTrials} from './motor-trials.js';
 import {tourJournal} from './lap-journal.js';
-import {pilotTimes} from './lap-journal-ui.js';
+import {pilotTimes,openCupHistory} from './lap-journal-ui.js';
 import {saveCSV} from './results.js';
 import {equipmentLine} from './opponents.js';
 import {tear,mountLabel} from './body-entry.js';
@@ -125,13 +125,24 @@ export function cupMenu(heat,options){
  if(!heat){
   const resume=previous&&!previous.series.done;
   set('tourLabel','КЛУБНЫЙ КУБОК');set('tourTitle','Соревнования');
-  $('tourResume').hidden=!resume;
-  if(resume){
+  const hasRuns=!!previous?.series.pilots[0].history.length;
+  $('tourSaved').hidden=!resume&&!hasRuns;
+  $('tourResume').hidden=!resume;$('tourHistory').hidden=!hasRuns;
+  $('tourResume').onclick=resume?()=>start(previous):null;
+  $('tourHistory').onclick=hasRuns?()=>openCupHistory(previous.series):null;
+  if(resume||hasRuns){
    const {config,round,phase}=previous.series;
-   set('tourResume','Продолжить · '+venues.find(v=>v.id===config.course).city+' · '+classes.find(c=>c.id===config.model).name+' · '+stageName(phase,0,1)+' '+(round+1));
-   $('tourResume').onclick=()=>start(previous);
+   const lane=assignedLane(previous.series,0);
+   const venue=venues.find(v=>v.id===config.course);
+   const name=config.course==='ufa'?'Уфа · СЮТ':config.course==='umelets'?'Уфа · Умелец':
+    venue.plan?venue.name:venue.city;
+   const attempts=phase==='qual'?qualifyingRuns(config):widthOf(previous.series);
+   const step=stageName(phase,0,1)+(attempts>1?' '+(round+1)+'/'+attempts:'');
+   set('tourSavedLabel',resume?'Сохранённый кубок · '+step:'Последний кубок');
+   set('tourSavedInfo',name+' · '+classes.find(c=>c.id===config.model).name);
+   set('tourResume',lane?'Продолжить · дор. '+lane:'Наблюдать');
   }
-  if(previous?.series.pilots[0].history.length){
+  if(hasRuns){
    $('tourCSV').hidden=false;$('tourCSV').onclick=()=>exportCSV(previous.series);
   }
   const size=$('tourCount'),timer=$('tourTime'),cut=$('tourCut');

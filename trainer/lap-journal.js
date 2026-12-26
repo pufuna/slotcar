@@ -1,7 +1,8 @@
 import {traceFor} from './practice-trace.js';
-import {laneNumber} from './track.js';
+import {laneNumber,venues} from './track.js';
+import {classes} from './classes.js';
 import {csvRows,safeName} from './results.js';
-import {stageName} from './competition.js';
+import {stageName,widthOf} from './competition.js';
 
 const ms=t=>Math.round(t*1000);
 export const journalTime=t=>t==null?'—':(t/1000).toFixed(3).replace('.',',');
@@ -37,6 +38,29 @@ export function sprintJournal(s,name){
  const lane=laneNumber(s.index,s.course);
  return {course:s.course,name,model:s.car.name,mode:'Гонка с ботами',selected:0,
   entries:[stint(lane,'Дорожка '+lane,s.laps)]};
+}
+
+// Reopen a stage from a checkpoint without building a live heat or
+// borrowing the current workbench's track, car or lane numbering.
+export function savedCupJournal(series,id=0,wanted){
+ const pilot=series.pilots[id],{config}=series;
+ if(!pilot?.history?.length)return null;
+ const stages=[...new Set(pilot.history.map(h=>h.phase))];
+ const phase=stages.includes(wanted)?wanted:stages.at(-1);
+ const venue=venues.find(v=>v.id===config.course),model=classes.find(c=>c.id===config.model);
+ if(!venue||!model)return null;
+ const course={city:venue.city,name:venue.name,id:venue.id,lanes:widthOf(series)};
+ const qual=phase==='qual',runs=pilot.history.filter(h=>h.phase===phase);
+ const entries=runs.map(h=>stint(h.lane,(qual?'Попытка ':'Заезд ')+(h.round+1),h.times??[],h.round+1));
+ const choices=stages.map(value=>{
+  const group=pilot.history.find(h=>h.phase===value).group;
+  const groups=new Set(series.pilots.map(p=>p.history.find(h=>h.phase===value)?.group));
+  groups.delete(undefined);
+  return {value,title:stageName(value,group,groups.size)};
+ });
+ const mode=choices.find(o=>o.value===phase).title;
+ return {course,name:pilot.name,model:model.name,mode,qual,entries,selected:entries.length===1?0:-1,
+  saved:{phase,choices,distance:qual?null:runs.map(h=>h.stint),score:runs.at(-1).score}};
 }
 
 export function tourJournal(heat,id){

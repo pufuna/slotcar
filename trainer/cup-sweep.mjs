@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createSeries,finalRows,freeLanes,pickLane,TimedHeat,freshLanes,protocol} from './competition.js';
 import {saveCup,loadCup} from './tour-ui.js';
+import {savedCupJournal,journalRows,lapStats} from './lap-journal.js';
 import {classification} from './career.js';
 import {template,design} from './layout.js';
 import {circuit,venues,forgetLayout} from './track.js';
@@ -65,7 +66,26 @@ for(const [track,model,count,cut] of mixed?production:process.argv.includes('--g
   const timed=p.history.slice(0,attempts).flatMap(h=>h.times);
   assert.equal(p.history[attempts-1].score.best,timed.length?Math.min(...timed):null);
   for(let i=attempts;i<p.history.length;i+=n)assert.equal(new Set(p.history.slice(i,i+n).map(h=>h.lane)).size,n);
-  total+=p.history.flatMap(h=>h.times).length;
+  // Reopen every stage after the last checkpoint. Compare the journal
+  // with the timing log, including eliminated pilots and partial laps.
+  for(const phase of new Set(p.history.map(h=>h.phase))){
+   const saved=savedCupJournal(cup,p.id,phase);
+   const history=p.history.filter(h=>h.phase===phase);
+   const laps=history.flatMap(h=>h.times).map(t=>Math.round(t*1000));
+   assert.equal(saved.saved.phase,phase);
+   assert.equal(saved.course.lanes,n);
+   assert.deepEqual(saved.entries.map(e=>e.lane),history.map(h=>h.lane));
+   assert.deepEqual(saved.entries.flatMap(e=>e.rows.map(l=>l.time)),laps);
+   const stats=lapStats(journalRows(saved,-1));
+   assert.equal(stats.best,laps.length?Math.min(...laps):null);
+   assert.equal(stats.count,history.at(-1).score.laps);
+   if(!saved.qual){
+    const {laps:completed,part}=saved.saved.score;
+    const distance=saved.saved.distance.reduce((sum,d)=>sum+d,0);
+    assert.ok(Math.abs(distance-completed-part)<1e-8);
+   }
+   total+=stats.count;
+  }
  }
  if(model==='prod32'){
   const order=finalRows(cup);
