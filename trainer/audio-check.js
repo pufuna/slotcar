@@ -1,24 +1,27 @@
 // Offline Web Audio regression for audio-check.cjs. No speakers required.
-import {audioGraph} from './motor.js';
-import {Session} from './simulation.js';
+import {audioGraph,carSound} from './motor.js';
+import {Session,dt} from './simulation.js';
+import {driver,BotHeat} from './racing.js';
 import {classes} from './classes.js';
-import {circuit,venues} from './track.js';
+import {circuit,venues,laneNumber} from './track.js';
 import {tunedProfile} from './setup.js';
 
-async function render(venue,id,rate,{solo,muted,mix,profile}={}){
- const context=new OfflineAudioContext(2,rate*2,rate);
+function testGraph(context){
  // Match the room and motor noise between A/B runs at the same rate.
  const random=Math.random;
- let seed=5,update;
+ let seed=5;
  try{
   Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
-  update=audioGraph(context);
+  return audioGraph(context);
  }finally{Math.random=random}
+}
+async function render(venue,id,rate,{solo,muted,mix,profile,field=7,frame}={}){
+ const context=new OfflineAudioContext(2,rate*2,rate),update=testGraph(context);
  const road=circuit(venue),car=tunedProfile(id,null,profile);
  if(profile&&car.setup.drive!==profile.drive)throw Error('Missing motor setup');
  const players=Array.from({length:road.lanes},(_,i)=>new Session(i,car,road));
  const [pilot,...rivals]=players;
- const opponents=solo?[]:rivals.map(rival=>({rival}));
+ const opponents=solo?[]:rivals.slice(0,field).map(rival=>({rival}));
  // Compress the starting clock for the sound test. Feed an identical
  // speed ramp to each class, then an impact and a pause at 1.2 seconds.
  const heat={countdown:3};
@@ -32,7 +35,9 @@ async function render(venue,id,rate,{solo,muted,mix,profile}={}){
    if(n===56)s.impacts++;
    s.clock=t;
   }
-  update(pilot,n<72,pilot.throttle,muted?0:1,t,mix,opponents,heat);
+  const trigger=pilot.throttle;
+  frame?.(pilot,rivals,n);
+  update(pilot,n<72,trigger,muted?0:1,t,mix,opponents,heat);
  }
  const b=await context.startRendering(),l=b.getChannelData(0),r=b.getChannelData(1);
  let peak=0,loud=0,count=0,tail=0,diff=0,signal=0;
@@ -46,6 +51,59 @@ async function render(venue,id,rate,{solo,muted,mix,profile}={}){
  return {venue,id,rate,peak,signal,rms:Math.sqrt(loud/count),stereo:diff/count,tail};
 }
 
+// Run actual 240 Hz heats in Orsk. Hold the trigger on one entry to
+// induce a real deslot, then allow the driver to recover normally.
+function driveSample(kind,play){
+ const road=circuit('orsk');
+ const profile=drive=>tunedProfile('es32',null,{frame:drive==='dc'?'horky':'dubick',drive});
+ const player=new Session(3,profile(kind==='bldc'?'bldc':'dc'),road);
+ const rivals=[];
+ if(kind==='grid')for(let i=0;i<8;i++){
+  if(i!==player.index)rivals.push(new Session(i,profile(i%2?'dc':'bldc'),road));
+ }
+ const field=rivals.map(rival=>({rival}));
+ const heat=new BotHeat(player,rivals,5,2,()=>.9);
+ heat.tick=0;
+ const command=driver(player,2,()=>.9);
+ let last=false,first=0,max=0,peakRpm=0,coast=0;
+ for(let tick=0;tick<7/dt;tick++){
+  const t=tick*dt;
+  const trigger=kind==='off'&&t>.6&&first===0?1:command(tick);
+  heat.step(trigger,.55,0);
+  if(!last&&player.out&&!first)first=t;
+  last=!!player.out;
+  if(player.loose&&player.wheelSpeed>0)coast++;
+  max=Math.max(max,player.v);
+  peakRpm=Math.max(peakRpm,60*carSound(player,player).shaftHz);
+  if(tick%4===0)play?.(player,true,trigger,1,t,{},field,heat);
+ }
+ play?.(player,false,0,1,7,{},field,heat);
+ return {kind,lane:laneNumber(3,road),drive:player.car.setup.drive,max,first,coast,peakRpm,offs:player.offs,laps:player.laps.length,opponents:rivals.length};
+}
+
+window.checkDrive=async(kind,capture)=>{
+ const rate=48000,context=new OfflineAudioContext(2,rate*8,rate);
+ const stats=driveSample(kind,testGraph(context));
+ const buffer=await context.startRendering();
+ const l=buffer.getChannelData(0),r=buffer.getChannelData(1);
+ const pcm=capture?new Int16Array(buffer.length*2):null;
+ let peak=0,quiet=0,back=0,tail=0;
+ for(let i=0;i<buffer.length;i++){
+  const a=Math.max(Math.abs(l[i]),Math.abs(r[i]));
+  peak=Math.max(peak,a);
+  if(i>=rate*1.6&&i<rate*2)quiet=Math.max(quiet,a);
+  if(i>=rate*3&&i<rate*6)back=Math.max(back,a);
+  if(i>=rate*7.8)tail=Math.max(tail,a);
+  if(pcm){pcm[2*i]=Math.round(32767*l[i]);pcm[2*i+1]=Math.round(32767*r[i])}
+ }
+ let data='';
+ if(pcm){
+  const bytes=new Uint8Array(pcm.buffer);
+  for(let i=0;i<bytes.length;i+=16384)data+=String.fromCharCode(...bytes.subarray(i,i+16384));
+ }
+ return {...stats,peak,quiet,back,tail,pcm:btoa(data)};
+};
+
 window.checkSound=async()=>{
  const rows=[];
  for(const v of venues)for(const {id} of classes){
@@ -53,12 +111,33 @@ window.checkSound=async()=>{
  }
  const isolated={impacts:0,startGain:0,roadGain:0};
  const mixOff={...isolated,motorGain:0,rivalGain:0};
+ // Keep the listener fixed. There must be no sound from its own car
+ // when measuring one opponent, with and without six inactive entries.
+ const park=s=>{s.v=s.wheelSpeed=s.throttle=0};
+ const rivalOnly={mix:{...isolated,rivalGain:100},frame:park};
+ const withOthers=hold=>({...rivalOnly,frame:(p,rivals)=>{
+  park(p);
+  for(let i=1;i<rivals.length;i++)hold(rivals[i]);
+ }});
+ const pit=s=>{s.pitTime=5};
+ const finish=s=>{s.finish=.75};
+ const slide=p=>{
+  if(p.v){p.out=1;p.loose={x:1,y:0,z:0,vx:p.v,vz:0,yaw:0}}
+ };
  const checks={
   muted:{muted:true},mixOff:{mix:mixOff},
-  mono:{mix:{widthStereo:0,reverb:0}},dry:{mix:{reverb:0}},
+  mono:{mix:{widthStereo:0}},monoDry:{mix:{widthStereo:0,reverb:0}},
+  half:{mix:{widthStereo:50}},wide:{mix:{widthStereo:100}},dry:{mix:{reverb:0}},
   signal:{mix:{...mixOff,startGain:100}},
   road:{mix:{...mixOff,roadGain:100}},
-  rivals:{mix:{...isolated,rivalGain:100},solo:false},
+  rivals:rivalOnly,one:{...rivalOnly,field:1},
+  parked:withOthers(park),service:withOthers(pit),finished:withOthers(finish),
+  ownPit:{solo:true,mix:isolated,frame:pit},ownFinish:{solo:true,mix:isolated,frame:finish},
+  noRivals:{...rivalOnly,mix:{...isolated,rivalGain:0}},
+  lostContact:{solo:true,mix:isolated,frame:p=>{p.throttle*=.68}},
+  loose:{solo:true,mix:isolated,frame:slide},
+  locked:{solo:true,mix:isolated,frame:p=>{slide(p);p.wheelSpeed=0}},
+  slide:{solo:true,mix:{...mixOff,roadGain:100},frame:slide},
   brushed:{solo:true,mix:isolated},
   brushless:{solo:true,profile:{frame:'dubick',drive:'bldc'},mix:isolated}
  };

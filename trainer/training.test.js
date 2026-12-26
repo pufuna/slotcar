@@ -3696,7 +3696,67 @@ test('Two fast loose cars cannot swap sides between ticks. A third car receives 
  assert.ok(normal(a)<normal(b)&&normal(b)<normal(c));
 });
 
-import {rivalSound} from './motor.js';
+import {carSound,fieldGain,rivalSound} from './motor.js';
+test('All drives follow damaged pickup output when the trigger is fully held',()=>{
+ for(const drive of ['dc','bldc']){
+  const profile=tunedProfile('es32',null,{frame:drive==='dc'?'horky':'dubick',drive});
+  assert.equal(profile.setup.drive,drive);
+  const car=new Session(3,profile);
+  car.damage.brush=1;
+  for(let n=0;n<10;n++)car.tick(1);
+  assert.ok(car.throttle>0&&car.throttle<=.68);
+  const own=carSound(car,car,1);
+  assert.equal(own.load,.22+.78*car.throttle);
+  assert.equal(own.load,rivalSound(car,new Session(2)).load);
+  car.tick(0);
+  assert.equal(carSound(car,car,1).load,.22);
+ }
+});
+
+test('A deslot cuts commutation. Doppler follows the slide and the rear axle winds down independently',()=>{
+ const car=new Session(2,tunedProfile('es32'));
+ car.v=car.wheelSpeed=6;
+ car.deslot();
+ const b=car.loose;
+ b.yaw=Math.atan2(b.vz,b.vx)+Math.PI;
+ const a=carSound(car,car,1);
+ assert.ok(a.detached&&!a.powered&&a.hiss>0&&a.shaftHz>0);
+ b.yaw-=Math.PI;
+ assert.equal(carSound(car,car,1).base,a.base);
+ car.tick(1);
+ assert.ok(carSound(car,car,1).shaftHz<a.shaftHz);
+ while(car.out)car.tick(0);
+ const stopped=carSound(car,car,0);
+ assert.equal(stopped.shaftHz,0);
+ assert.equal(stopped.level,0);
+ assert.ok(!stopped.detached&&!stopped.powered);
+});
+
+test('Only moving rivals attenuate the field across a deslot, service or finish',()=>{
+ const grid=Array.from({length:7},(_,i)=>({rival:new Session(i)}));
+ const [lead,other]=grid.map(o=>o.rival);
+ assert.equal(fieldGain([]),1);
+ for(const {rival} of grid)rival.v=4;
+ assert.equal(fieldGain(grid),1/1.6);
+ for(const {rival} of grid.slice(1))rival.v=0;
+ assert.equal(fieldGain(grid),1);
+ other.v=1;
+ const slow=fieldGain(grid);
+ assert.ok(slow<1);
+ other.v=7;
+ assert.ok(fieldGain(grid)<slow);
+ other.deslot();
+ assert.ok(fieldGain(grid)<1);
+ other.loose.vx=other.loose.vz=0;
+ assert.equal(fieldGain(grid),1);
+ other.loose=null;other.out=0;other.v=5;other.pitTime=10;
+ assert.equal(fieldGain(grid),1);
+ other.clock=10;
+ assert.ok(fieldGain(grid)<1);
+ lead.finish=0;
+ assert.equal(fieldGain(grid),1);
+});
+
 test('Each opponent uses its own live trigger, gearing and axle speed relative to the player',()=>{
  const player=new Session(0),car=new Session(4,tunedProfile('es24',null,{unit:'p12',drive:'bldc',esc:'soft'}));
  car.tick(1);
@@ -9189,6 +9249,13 @@ test('Spectators can follow a finalist and see that driver’s rank without chan
  const before=heat.rows();
  for(let i=0;i<8;i++){
   const selected=d.select(own,others,course,1);
+  const {listener,field}=d.audio(own,others,true);
+  assert.equal(listener,selected);
+  assert.equal(field.length,7);
+  const heard=[listener,...field.map(o=>o.rival)];
+  assert.ok(heat.cars.every(car=>heard.includes(car)));
+  assert.equal(d.audio(own,others,false).listener,own);
+  assert.equal(d.audio(own,others,false).field,others);
   const label=raceLabel(heat,selected);
   assert.ok(label.includes(series.pilots[selected.pilotId].name));
   assert.ok(label.includes((before.findIndex(row=>row.id===selected.pilotId)+1)+' из 8'));

@@ -21,6 +21,13 @@ export class RaceView{
   this.rival=null;this.alternate=false;
  }
  current(own){return this.rival??own}
+ // Pilots always listen from their own post. When spectating, swap
+ // the selected finalist with the original subject in the mix only.
+ audio(own,opponents,spectator){
+  if(!spectator||!this.rival)return {listener:own,field:opponents};
+  const listener=this.rival;
+  return {listener,field:opponents.map(o=>o.rival===listener?{rival:own}:o)};
+ }
  select(own,opponents,course,direction){
   if(!direction){this.rival=null;return own}
   const order=[own,...opponents.map(o=>o.rival)].filter(onTrack)

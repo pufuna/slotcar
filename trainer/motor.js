@@ -1,4 +1,5 @@
 import {pilotStation} from './lanes.js';
+import {onTrack} from './race-view.js';
 import {bldc,usesFalcon} from './equipment.js';
 import {factoryRadius,outerRadius} from './wheel-kit.js';
 import {standardModule} from './gearing.js';
@@ -10,6 +11,8 @@ const voices={
  g7:[.62,1.17],es24:[.70,1.05],es32:[.63,.94],junior24:[.93,.77],prod24:[.89,.73],
  prod32:[.8,.69],junior32:[.77,.72],f132:[.82,.83]
 };
+const motion=speed=>Math.min(1,speed/2.5)**.65;
+const carSpeed=r=>r.loose?Math.hypot(r.loose.vx,r.loose.vz):r.v;
 export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup,mid=3.5){
  const [texture,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];
  const d=drives[id],tooth=setup?.pinion??d.pinion;
@@ -23,19 +26,34 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const brushless=setup?.drive==='bldc';
  const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
  return {base,shaftHz:pitch*wheelSpeed,tooth,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
-  level:Math.min(1,speed/2.5)**.65*2.35/(distance+1.25),
+  level:motion(speed)*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
-export function rivalSound(r,listener){
- const speed=r.loose?Math.hypot(r.loose.vx,r.loose.vz):r.v;
+// Use the voltage command that actually reached the motor, after the
+// controller ramp and pickup losses, on both the player's car and rivals.
+export function carSound(r,listener,trigger=0){
+ const speed=carSpeed(r),roll=r.wheelSpeed??speed;
+ const detached=!!(r.out||r.loose);
+ const powered=!detached&&speed>0&&roll>0;
  const pose=r.loose?{p:[r.loose.x,r.loose.y,r.loose.z],yaw:Math.atan2(r.loose.vz,r.loose.vx)}:r.track.pose(r.s);
- const tone=soundState(r.car.id,speed,r.loose?0:r.throttle??0,r.slide,pose,listener.index,
-  listener.course.station,listener.course.stationX,r.wheelSpeed*r.tyres.ratio,r.car.setup,listener.course.mid);
+ const tone=soundState(r.car.id,speed,powered?(r.throttle??trigger):0,r.slide,pose,listener.index,
+  listener.course.station,listener.course.stationX,roll*r.tyres.ratio,r.car.setup,listener.course.mid);
  // BLDC electrical frequency = pole pairs × shaft revolutions per
  // second. Three pulses per revolution approximate the brushed commutator.
  const electrical=tone.base*tone.events;
  return {...tone,speed,electrical,meshHz:tone.base*tone.tooth,
-  powered:!r.loose&&speed>0&&r.wheelSpeed>0,slip:Math.min(1,Math.abs(r.drift)*6+.5*Math.abs(r.wheelSpeed-speed)+(r.loose?.6:0))};
+  powered,detached,slip:Math.min(1,Math.abs(r.drift)*6+.5*Math.abs(roll-speed)+(detached?.6:0))};
+}
+export {carSound as rivalSound};
+
+// A car in service or already stopped contributes no energy to the mix.
+// Ease into the full-grid attenuation as each opponent starts moving.
+export function fieldGain(opponents){
+ let weight=0;
+ for(const {rival} of opponents){
+  if(rival&&onTrack(rival))weight+=motion(carSpeed(rival))**2;
+ }
+ return 1/Math.sqrt(1+.26*Math.max(0,weight-1));
 }
 // Listening profiles selected from the 0.27 A/B comparison. Use the
 // smoother voice for brushed motors and the textured voice for BLDC.
@@ -94,7 +112,11 @@ export function audioGraph(c){
  const damp=c.createBiquadFilter();damp.type='lowpass';damp.Q.value=-3;
  bus.connect(damp).connect(pan).connect(master);
  // Short irregular stereo reflections in a club room.
- const room=c.createConvolver(),wet=c.createGain();wet.gain.value=.29;
+ // The two impulse responses are independent. Blend their mono sum
+ // back in as width narrows, preserving the reflections at zero width.
+ const room=c.createConvolver(),wet=c.createGain(),center=c.createGain();
+ center.channelCountMode='explicit';center.channelCount=1;
+ wet.gain.value=center.gain.value=0;
  const ir=c.createBuffer(2,Math.floor(c.sampleRate*.36),c.sampleRate);
  for(let i=0;i<2;i++){
   const a=ir.getChannelData(i);
@@ -102,6 +124,7 @@ export function audioGraph(c){
    a[n]=(Math.random()*2-1)*Math.exp(-n/(.067*c.sampleRate));
  }
  room.buffer=ir;damp.connect(room).connect(wet).connect(master);
+ room.connect(center).connect(master);
  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
  master.connect(limiter).connect(c.destination);
  const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=noise.getChannelData(0);
@@ -127,21 +150,25 @@ export function audioGraph(c){
    const s=spectrum(a,c.sampleRate,whine);
    const flutter=a.brushless?.0042:.0009;
    const f=a.base*(1+flutter*(Math.sin(91*t+phase)+.53*Math.sin(159*t+phase)));
-   const tone=gain*(rival?.34:1),body=gain*(rival?.62:1);
-   rotor(f,tone*s.shaft,t);
+   // The unpowered rear axle can still turn briefly during a slide.
+   // Only the shaft and meshing gears follow this mechanical coast.
+   const coast=a.detached?Math.min(1,a.shaftHz/90):0;
+   const electric=a.powered?gain:0,mechanical=electric+gain*coast;
+   const tone=electric*(rival?.34:1),body=electric*(rival?.62:1);
+   rotor(f,mechanical*(rival?.34:1)*s.shaft,t);
    pulse(f*a.events,tone*s.pulse,t);
    harmonic(2*f*a.events,tone*s.harmonic,t);
    // Keep the motor texture separate from noise at the tyres.
    contacts(960+2.35*f,body*s.rasp,t);
    caseNoise(s.resonance,body*s.casing,t);
    bell(125+f*a.events,body*s.ring,t);
-   gearNoise(a.tooth*f,body*s.mesh,t);
+   gearNoise(a.tooth*f,mechanical*(rival?.62:1)*s.mesh,t);
   };
  }
  const playerDrive=driveVoices(bus,brush);
  const scrub=voice('bandpass',2.4),rail=voice('bandpass',1.65);
  let mixEffects;
- let contacts=0,hits=0,wasOut=false,joint=null,lastClick=-1;
+ let previousGame,contacts=0,hits=0,wasOut=false,joint=null,lastClick=-1;
  function click(t,strength,pitch,target=pan){
   strength*=((mixEffects??100)/100);if(!strength)return;
   const burst=c.createBufferSource(),amp=c.createGain(),filter=c.createBiquadFilter();
@@ -163,14 +190,14 @@ export function audioGraph(c){
   const drive=driveVoices(bus,texture,true);
   const tyre=voice('bandpass',1.45,bus,texture);
   let previous,hit=0,off=0,wall=0;
-  return (car,listener,t,mix,count)=>{
-   const level=(mix.rivalGain??70)/100/Math.sqrt(1+.26*(count-1));
-   if(!car||car.finish!=null||car.clock+1e-8<car.pitTime){
+  return (car,listener,t,mix,level)=>{
+   if(!car||!onTrack(car)){
+    previous=null;
     bus.gain.setTargetAtTime(0,t,.01);return;
    }
-   const a=rivalSound(car,listener);
+   const a=carSound(car,listener);
    const m=level*(mix.motorGain??100)/100,r=level*(mix.roadGain??100)/100;
-   drive(a,a.powered?m:0,t,index*3.7,mix.brushWhine);
+   drive(a,m,t,index*3.7,mix.brushWhine);
    tyre(460+a.speed*97,.105*r*a.hiss*(1+.9*a.slip),t);
    filter.frequency.setTargetAtTime(7800/(1+.24*a.distance),t,.022);
    bus.gain.setTargetAtTime(a.level,t,.015);
@@ -185,29 +212,29 @@ export function audioGraph(c){
  }
  return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
-  wet.gain.setTargetAtTime(.29*(mix.reverb??100)/100,t,.022);
+  const width=(mix.widthStereo??100)/100,reflections=.29*(mix.reverb??100)/100;
+  wet.gain.setTargetAtTime(reflections*width,t,.022);
+  center.gain.setTargetAtTime(reflections*(1-width),t,.022);
   mixEffects=mix.impacts;
   master.gain.setTargetAtTime(volume,t,.015);
   signal(heat,running,volume?(mix.startGain??80)/100:0,t);
-  const count=opponents.length;
+  const count=opponents.length,rivals=(mix.rivalGain??70)/100*fieldGain(opponents);
   for(let i=0;i<Math.max(count,field.length);i++){
    const play=field[i]??=rivalChannel(i);
-   play(running&&opponents[i]?.rival,game,t,mix,count);
+   play(running&&opponents[i]?.rival,game,t,mix,rivals);
   }
-  if(!running){
-   bus.gain.setTargetAtTime(0,t,.009);joint=null;wasOut=!!game.out;return;
+  if(!running||!onTrack(game)){
+   bus.gain.setTargetAtTime(0,t,.009);joint=null;previousGame=null;return;
   }
-  const v=game.loose?Math.hypot(game.loose.vx,game.loose.vz):game.v;
-  const roll=game.wheelSpeed??v;
-  const pose=game.loose?{p:[game.loose.x,game.loose.y,game.loose.z],yaw:game.loose.yaw}:game.track.pose(game.s);
-  const powered=!game.out&&!game.loose&&roll>0;
-  const tone=soundState(game.car.id,v,powered?(game.car.kit?.brushless?(game.throttle??gas):gas):0,
-   game.slide,pose,game.index,game.course.station,game.course.stationX,roll*game.tyres.ratio,game.car.setup,game.course.mid);
-  const {distance,pan:balance,level,hiss}=tone;
-  if(game.out&&!wasOut)click(t,.26,2150);
+  const tone=carSound(game,game,gas);
+  const {distance,pan:balance,level,hiss,speed:v,slip}=tone;
   const impacts=game.loose?.hits??0;
-  if(impacts>hits)click(t,.45,1150);
-  if(game.impacts>contacts)click(t,.42,1620);
+  if(previousGame===game){
+   if(game.out&&!wasOut)click(t,.26,2150);
+   if(impacts>hits)click(t,.45,1150);
+   if(game.impacts>contacts)click(t,.42,1620);
+  }else joint=null;
+  previousGame=game;
   contacts=game.impacts??0;
   hits=impacts;
   wasOut=!!game.out;
@@ -216,13 +243,12 @@ export function audioGraph(c){
    click(t,.065*level*hiss,2300);lastClick=t;
   }
   joint=nextJoint;
-  playerDrive(tone,powered?motor:0,t,0,mix.brushWhine);
-  const slip=Math.min(1,Math.abs(game.drift)*6+Math.abs(roll-v)*.5+(game.out?.6:0));
+  playerDrive(tone,motor,t,0,mix.brushWhine);
   scrub(1050+90*v,.31*hiss*slip*road,t);
-  rail(370+v*80,.27*hiss*road,t);
+  rail(370+v*80,tone.detached?0:.27*hiss*road,t);
   damp.frequency.setTargetAtTime(11600/(1+distance*.21),t,.02);
   bus.gain.setTargetAtTime(level,t,.014);
-  pan.pan.setTargetAtTime(balance*(mix.widthStereo??100)/100,t,.022);
+  pan.pan.setTargetAtTime(balance*width,t,.022);
  };
 }
 export function motor(){

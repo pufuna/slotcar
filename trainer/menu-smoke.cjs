@@ -25,14 +25,36 @@ async function test(){
   assert.ok(await js("el('raceHome').getBoundingClientRect().bottom<innerHeight"));
  };
  const home="!el('modal').open&&visible('practice')&&el('botBar').hidden&&!document.body.classList.contains('botHeat')";
- await win.loadFile(join(__dirname,'index.html'));
- await js(`window.el=id=>document.getElementById(id);
-  window.visible=id=>!!el(id)?.getClientRects().length;
-  window.click=id=>el(id).click();0`);
- await until(home);
+ async function loadMenu(){
+  await win.loadFile(join(__dirname,'index.html'));
+  await js(`window.el=id=>document.getElementById(id);
+   window.visible=id=>!!el(id)?.getClientRects().length;
+   window.click=id=>el(id).click();0`);
+  await until(home);
+ }
+ await loadMenu();
  await js("click('display');document.querySelector('[data-quality=low]').click();click('graphicsDone')");
  await until(home);
  assert.equal(await js("document.querySelectorAll('.toolTip,[data-marker]').length"),0);
+ const sound="click('display');document.querySelector('[data-page=sound]').click()";
+ const mix="Array.from(el('sound').querySelectorAll('input'),e=>e.type==='checkbox'?e.checked:Number(e.value))";
+ await js(sound);
+ const defaults=await js(mix);
+ assert.equal(defaults.length,10);
+ const custom=[38,73,56,29,25,48,13,91,0,false];
+ await js(`Array.from(el('sound').querySelectorAll('input')).forEach((el,i)=>{
+  const v=${JSON.stringify(custom)}[i];
+  if(el.type==='checkbox')el.checked=v;else el.value=v;
+  el.dispatchEvent(new Event('input'));
+ });click('graphicsDone')`);
+ await until(home);
+ await loadMenu();await js(sound);
+ assert.deepEqual(await js(mix),custom);
+ await js("click('defaults')");
+ assert.deepEqual(await js(mix),defaults);
+ await js("click('graphicsDone')");
+ await until(home);
+ console.log('Mixer, mono with reflections, reload and reset OK');
  await js("click('practice');click('badge');el('options').children[7].click()");
  await until("!el('modal').open&&el('badge').textContent==='8'&&visible('workshop')");
  await js("click('workshop')");
@@ -45,6 +67,14 @@ async function test(){
   // The Russian qualifying call precedes the live heat.
   if(await js("el('dispatch').open"))await js("click('callStart')");
   await until("visible('botBar')&&!el('modal').open&&el('badge').disabled");
+  if(menu==='bots'){
+   win.focus();page.focus();
+   for(const expected of ['Звук выключен','Громкость']){
+    for(const type of ['keyDown','keyUp'])page.sendInputEvent({type,keyCode:'F6'});
+    await until("el('viewFeedback').textContent.startsWith('"+expected+"')");
+   }
+   console.log('F6 mute and restore with seven rivals OK');
+  }
   await esc();
   if(menu==='bots'){
    await js("click('close')");

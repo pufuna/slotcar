@@ -1,5 +1,6 @@
 // Run from trainer with electron audio-check.cjs. No real-time audio
-// device or access to a player profile is needed.
+// device or access to a player profile is needed. Optional --samples
+// writes interleaved stereo PCM (48 kHz, s16le) to a fresh temp directory.
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const assert=require('node:assert/strict');
@@ -13,19 +14,44 @@ app.whenReady().then(async()=>{
  console.log(Object.keys(rows[0]).join(','));
  for(const r of rows){
   console.log(Object.values(r).join(','));
+ }
+ for(const r of rows){
   const label=JSON.stringify(r);
   assert.ok(r.peak<1&&r.tail<.0005,label);
-  if(['muted','mixOff'].includes(r.key)){assert.equal(r.peak,0,label);continue}
+  if(['muted','mixOff','ownPit','ownFinish','noRivals','locked'].includes(r.key)){assert.equal(r.peak,0,label);continue}
   if(r.key==='signal'){assert.ok(r.signal>.01&&r.rms<.0001,label);continue}
   assert.ok(r.rms>.00001,label);
   if(r.key==='grid')assert.ok(r.signal>.01&&r.stereo>.0001,label);
-  if(r.key==='mono')assert.equal(r.stereo,0,label);
+  if(r.key==='mono'||r.key==='monoDry')assert.equal(r.stereo,0,label);
   if(['brushed','brushless','road','rivals'].includes(r.key))assert.equal(r.signal,0,label);
  }
  for(const rate of [44100,48000,96000]){
   const level=key=>rows.find(r=>r.key===key&&r.rate===rate).rms;
   assert.notEqual(level('brushed'),level('brushless'));
-  assert.notEqual(level('rivals'),level('brushed'));
+  assert.ok(level('rivals')>level('one'));
+  for(const key of ['parked','service','finished']){
+   assert.ok(Math.abs(level(key)/level('one')-1)<.00001,key+' '+rate);
+  }
+  assert.notEqual(level('mono'),level('monoDry'));
+  const stereo=key=>rows.find(r=>r.key===key&&r.rate===rate).stereo;
+  assert.ok(stereo('half')>0&&stereo('half')<stereo('wide'));
+  assert.ok(level('lostContact')<.9*level('brushed'));
+  assert.ok(level('loose')<.4*level('brushed'));
+ }
+ const fs=require('node:fs');
+ const out=process.argv.includes('--samples')&&fs.mkdtempSync(path.join(require('node:os').tmpdir(),'slotcar-motors-'));
+ if(out)console.log('Audio directory',out);
+ for(const key of ['dc','bldc','off','grid']){
+  const {pcm,...r}=await win.webContents.executeJavaScript(`window.checkDrive('${key}',${!!out})`);
+  console.log('Drive',JSON.stringify(r));
+  assert.equal(r.drive,key==='bldc'?'bldc':'dc');
+  assert.equal(r.opponents,key==='grid'?7:0);
+  assert.ok(r.peak<1&&r.back>.01&&r.tail<.0005);
+  if(key==='off'){
+   assert.equal(r.offs,1);
+   assert.ok(r.first>0&&r.first<1&&r.coast>0&&r.quiet<.0005);
+  }else assert.ok(!r.offs&&r.laps>0);
+  if(out)fs.writeFileSync(path.join(out,key+'.pcm'),Buffer.from(pcm,'base64'));
  }
 }).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});
 setTimeout(()=>app.exit(2),150000);

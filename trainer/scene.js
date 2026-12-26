@@ -1656,19 +1656,20 @@ function frame(now){
    }
   }
  }
- engine(game,running&&!preparing&&!botRace?.stoppage,game.clock+1e-8<game.pitTime?0:gas,
-  muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,opponents,
+ if(director.reconcile(game,opponents,course,botRace?.spectator)){
+  overlay.show();snap=true;
+ }
+ const watch=director.current(game);
+ const {listener,field}=director.audio(game,opponents,botRace?.spectator);
+ engine(listener,running&&!preparing&&!botRace?.stoppage,listener===game?gas:listener.throttle,
+  muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,field,
   multiplayer.active?multiplayer:preparing?null:botRace);
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){
   requestAnimationFrame(frame);return;
  }
- if(director.reconcile(game,opponents,course,botRace?.spectator)){
-  overlay.show();snap=true;
- }
- const watch=director.current(game);
- hud(gas,botRace?.spectator?watch:game);
+ hud(gas,listener);
  if(!inspect&&!desk.active)overlay.draw(game,watch,course,viewMode,director.alternate,viewName,{
   muted,running,network:multiplayer.active,quick:!!botRace&&!cup,group:!!botRace?.groupPractice,cup:!!cup,
   spectator:!!botRace?.spectator,more:opponents.length>0,stages:staged.values
