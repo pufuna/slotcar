@@ -1,4 +1,4 @@
-import {gripEffect,wheelTime} from './wheel-ui.js';
+import {gearWarning,gripEffect,wheelTime} from './wheel-ui.js';
 const $=id=>document.getElementById(id);
 const text=(id,value)=>$(id).textContent=value;
 const mm=value=>value.toFixed(Math.abs(value)<.01?3:2).replace('.',',')+' мм';
@@ -31,8 +31,8 @@ export function showPair(game,fit){
  $('changeSet').disabled=!!game.out||(!spare&&!t.loss);
  text('changeSet',spare?'Поменять местами':'Новая пара');
  const warning=game.out?'Продолжи заезд до возвращения модели в паз.':
-  t.gearGap!==null&&t.gearGap<=0?'Шестерня задевает полотно.':t.clearance<=0?'Шасси задевает полотно.':
-  t.clearance<.18?'Клиренс меньше 0,18 мм. При нагрузке шасси может задевать полотно.':'';
+  gearWarning(t)||(t.clearance<=0?'Шасси задевает полотно.':
+  t.clearance<.18?'Клиренс меньше 0,18 мм. При нагрузке шасси может задевать полотно.':'');
  $('setHelp').classList.toggle('low',!!warning);
  text('setHelp',warning||(spare?'Примерка с текущей передачей. При замене колёса с модели останутся на столе.':
   game.sparePair?'На столе есть место для одной пары. При замене сохранится та, что сейчас на модели.':

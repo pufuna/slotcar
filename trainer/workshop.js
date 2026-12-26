@@ -19,7 +19,7 @@ import {windTunnel} from './wind-tunnel.js';
 import {armatureLabel,frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
 import {repairView,repairSelection} from './repair-ui.js';
 import {intact} from './damage.js';
-import {lathe,matchCut} from './wheel-ui.js';
+import {lathe,matchCut,gearWarning} from './wheel-ui.js';
 import {refitPlan} from './refit.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
@@ -512,7 +512,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    const {gearGap,clearance}=wheels;
    $('kitDescription').textContent+=' Ø ведомой '+fmt(2*pair.radius,2)+' мм. Межосевое расстояние '+fmt(pair.center,2)+' мм. Под шестернёй '+fmt(gearGap,2)+' мм.'+
     (Math.abs(pair.shift)>.001?' Мотор смещён '+(pair.shift>0?'от оси':'к оси')+' на '+fmt(Math.abs(pair.shift),2)+' мм.':'')+
-    (gearGap<=0?' Шестерня задевает полотно.':gearGap<clearance?' При износе шин шестерня коснётся трассы раньше шасси.':'');
+    ' '+(gearWarning(wheels)||(gearGap<clearance?'При износе шин шестерня коснётся трассы раньше шасси.':''));
   }
   $('kitRule').textContent=kit.issues.length?'Вне регламента · '+kit.issues.join(' '):'Предварительная проверка · Ограничений по выбранным настройкам нет';
   $('kitRule').classList.toggle('warn',!!kit.issues.length);

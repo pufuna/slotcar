@@ -121,7 +121,10 @@ function putBack(heat,s){
 }
 
 function botJob(heat,s){
- const tyres=!heat.qual&&(s.tyres.clearance<.2||s.tyres.rub>0);
+ // Another identical pair cannot fix an oversized spur. Keep the actual
+ // drag and continue to service chassis clearance and damage normally.
+ const t=s.tyres;
+ const tyres=!heat.qual&&(t.clearance<.2||t.rub>0&&t.clearsGearWhenNew);
  if(russian(heat)){
   if(s.damage.axle>.38)return 'repair';
   if(tyres)return 'tyres';

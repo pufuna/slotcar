@@ -7,6 +7,13 @@ function signed(value){
  return (hundredths>0?'+':hundredths<0?'−':'')+fmt(Math.abs(hundredths)/100);
 }
 export const gripEffect=t=>signed(100*t.treatmentGrip)+' %';
+export function gearWarning(t){
+ if(t.gearGap===null||t.gearGap>1e-9)return '';
+ if(!t.clearsGearWhenNew){
+  return 'Шестерня задевает полотно даже на новой паре. Нужен диаметр колёс больше '+fmt(2*t.gearRadius)+' мм или меньшая ведомая шестерня.';
+ }
+ return 'Шестерня задевает полотно. На новой паре зазор '+fmt(t.freshRadius-t.gearRadius)+' мм.';
+}
 export function wheelTime(seconds){
  if(seconds<=0)return '0 с';
  if(seconds<1)return '< 1 с';
@@ -40,7 +47,8 @@ export function lathe(profile,installed){
  const {rim,axle}=wheels;
  const t=Object.assign(new TyreSet(id,s),installed);
  const minutes=+$('wheelTime').value;
- const note=forecastNote(t.firstContact,minutes);
+ const warning=gearWarning(t);
+ const note=warning?{critical:true,text:warning}:forecastNote(t.firstContact,minutes);
  t.advance(minutes*60);
  const microns=loss=>Math.round(2000*(t.freshRadius-loss));
  const diam=loss=>fmt(microns(loss)/1000,3);

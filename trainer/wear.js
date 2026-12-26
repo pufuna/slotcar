@@ -109,5 +109,10 @@ export class TyreSet{
   }
   return {seconds:hi/this.areaRate,gear:true};
  }
+ // A replacement in a heat uses the same rims and the same cut diameter.
+ // A spur flush with the new tread will rub from the first metre.
+ get clearsGearWhenNew(){
+  return this.gearRadius===null||this.freshRadius-this.gearRadius>1e-9;
+ }
  get reserve(){return this.firstContact.seconds}
 }

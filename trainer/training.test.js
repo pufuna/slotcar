@@ -11939,7 +11939,7 @@ test('Bench batches preserve metal and rubber finishes, keep label UVs inside th
 });
 
 import {scrubWork,scrubResistance} from './wear.js';
-import {matchCut,forecastNote,wheelTime,gripEffect} from './wheel-ui.js';
+import {gearWarning,matchCut,forecastNote,wheelTime,gripEffect} from './wheel-ui.js';
 import {inkAction,pigments} from './bench-supplies.js';
 import {nextPigment,pigmentName,adjacentPot} from './pigments.js';
 
@@ -12693,4 +12693,44 @@ test('ES-24 can open smoothly at the SYuT hairpin on small tyres with the guide 
  assert.equal(peak,1);assert.equal(bot.offs,0);assert.equal(bot.laps.length,2);
  assert.deepEqual(bot.laps,replay.laps);assert.deepEqual(bot.tyres,replay.tyres);
  assert.equal(bot.motorTemp,replay.motorTemp);
+});
+
+test('A spur that cannot clear even a new pair does not trap the bot in continuous service',()=>{
+ for(const id of ['prod32','junior32'])for(const clearance of [.4,.55]){
+  const car=tunedProfile(id,'black',{module:.35,cut:15,spur:44,clearance});
+  const rival=new Session(3,car),me=new Session(1,car);
+  const race=new BotHeat(me,[rival],5,2,cleanRun);
+  assert.equal(rival.tyres.clearsGearWhenNew,false);
+  assert.match(gearWarning(rival.tyres),/даже на новой паре.*больше 16,00 мм/);
+  race.tick=0;
+  for(let i=0;i<8/dt;i++)race.step(0,.55,0);
+  assert.deepEqual(rival.jobs,[]);
+  assert.ok(rival.rollTravel>20&&rival.tyres.rub>0&&rival.tyres.drag>0);
+  // Real repairs and deliberate tyre changes are still allowed.
+  rival.damage.axle=.5;
+  assert.ok(requestPit(race,me));
+  for(let i=0;i<4/dt;i++)race.step(0,.55,0);
+  assert.deepEqual(rival.jobs,['repair']);assert.equal(rival.damage.axle,0);
+  assert.deepEqual(me.jobs,['repair']);assert.equal(rival.servicing,false);
+  assert.ok(rival.tyres.rub>0);
+ }
+ assert.equal(gearWarning(new Session(1,tunedProfile('f132')).tyres),'');
+});
+test('Bot changes worn wheels if the fresh tread restores gear clearance, including during a timed heat',()=>{
+ for(const russian of [false,true])for(const clearance of [.4,.55,.6]){
+  const car=tunedProfile('prod32','black',{module:.35,cut:15,spur:44,clearance});
+  const rival=new Session(3,car),me=new Session(1,car);
+  const heat=new BotHeat(me,[rival],5,2,cleanRun);
+  heat.tick=0;
+  if(russian){heat.series={config:{russian}};heat.lapRace=false;heat.limit=60/dt}
+  rival.tyres.advance(300);
+  assert.ok(rival.tyres.clearance>.2&&rival.tyres.rub>0);
+  const replace=clearance===.6;
+  if(replace)assert.match(gearWarning(rival.tyres),/зазор 0,05 мм/);
+  for(;heat.tick<4/dt;heat.tick++)servicing(heat,rival,true);
+  assert.deepEqual(rival.jobs,replace?[russian?'tyres':'repair']:[]);
+  assert.equal(rival.tyres.seconds,replace?0:300);
+  assert.equal(rival.tyres.rub===0,replace);
+  if(replace)assert.equal(gearWarning(rival.tyres),'');
+ }
 });

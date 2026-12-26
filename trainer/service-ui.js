@@ -1,3 +1,4 @@
+import {gearWarning} from './wheel-ui.js';
 import {mountLabel,shellName,tear} from './body-entry.js';
 import {productionFrameClass} from './frame-family.js';
 import {axialLabel} from './axial.js';
@@ -143,8 +144,7 @@ export function serviceMenu(car,heat,back,resume,serviced){
   $('driveLoss').textContent='Потеря тяги от износа ≈ '+fmt(100*(1-torque))+'%   ·   Сопротивление опор при 10 м/с ≈ '+fmt(binding(m,10),2)+' м/с²';
   if(b)$('driveLoss').textContent+=' · '+brushLabel(kit,true);
   if(kit.axial?.modified)$('driveLoss').textContent+=' · '+axialLabel(kit);
-  notes.textContent=blocked||message||(gap!=null&&gap<=0?'Шестерня задевает полотно. Смените задние шины.':
-    due?'Пора обслужить узел «'+title(due)+'».':'');
+  notes.textContent=blocked||message||gearWarning(car.tyres)||(due?'Пора обслужить узел «'+title(due)+'».':'');
   notes.hidden=!notes.textContent;
   $('driveHelp').textContent=ru&&!blocked?'До конца заезда '+heat.remaining+' с. Выберите работу, чтобы уточнить время и место возврата.':
    blocked?'Расчётная оценка. Полосы показывают износ и расход смазки.':
