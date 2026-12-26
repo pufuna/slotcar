@@ -13280,3 +13280,82 @@ test('Race packets preserve a delayed first gas and every gate on both pilot jou
   assert.deepEqual(own.split,guest.split);assert.equal(journalCSV(own),journalCSV(guest));
  }
 });
+
+test('Club finals put A ahead of B in the protocol, while Russian Production ranks all finalists together',()=>{
+ for(const [russian,count] of [[false,8],[false,16],[true,16]]){
+  const series=createSeries({course:'orsk',model:'prod24',russian,count,level:2,lane:2,qual:30,duration:60},cleanRun);
+  const c=circuit('orsk'),car=tunedProfile('prod24');
+  const records=()=>protocol(series).slice(1).split('\r\n').slice(1).map(s=>s.slice(1,-1).split('";"'));
+  let expected;
+  while(!series.done){
+   const heat=new TimedHeat(series,c,car,series.groups.map(freshLanes),cleanRun);
+   if(heat.phase==='final'&&!heat.round){
+    assert.ok(records().every(row=>row.at(-1)===''));
+    expected=series.groups[russian?1:0][0];
+   }
+   for(const [i,grid] of heat.grids.entries())for(const [k,s] of grid.entries()){
+    s.started=true;s.s=(.25+.5*i-.01*k)*s.track.length;
+    s.laps=[{time:5+s.pilotId*.01}];
+   }
+   heat.complete();
+  }
+  const order=finalRows(series);
+  assert.equal(order[0].id,expected);
+  const places=records().filter(row=>row.at(-1));
+  assert.equal(places.length,count);
+  for(const [i,r] of order.entries()){
+   const row=places.find(row=>row[3]===r.name);
+   assert.equal(row.at(-1),String(i+1));
+   assert.equal(row[1],'8');
+   assert.equal(row[2],String(i%8+1));
+  }
+ }
+});
+
+test('Cup distances account for carried fractions and the pit offset in live, completed and saved journals',()=>{
+ const {series,next}=ruFixture('prod24'),storage={setItem(k,data){this.value=data},getItem(){return this.value}};
+ const a=next();
+ a.player.started=true;a.player.s=.75*a.player.track.length;
+ a.player.clock=60;a.player.lapStart=55;
+ a.complete();
+ const b=next(),s=b.player;
+ assert.equal(s.lapTime,5);
+ s.laps=[{time:6.25},{time:5.25}];s.gateOffset=.11;s.s=.25*s.track.length+s.gateOffset;
+ const live=tourJournal(b,0),csv=journalCSV(live);
+ assert.equal(live.mode,'Финал А');
+ assert.equal(tourJournal(b,8).mode,'Финал Б');
+ assert.ok(Math.abs(live.entries[1].distance.gained-1.5)<1e-10);
+ const [header,first,second,third]=csv.slice(1).split('\r\n').map(s=>s.slice(1,-1).split('";"'));
+ assert.ok([first,second,third].every(row=>row.length===header.length));
+ assert.deepEqual(first.slice(6,10),['','','','']);
+ assert.deepEqual(first.slice(-4),['0,750','0,000','0,750','0,750']);
+ assert.deepEqual(second.slice(-4),['1,500','0,750','0,250','2,250']);
+ assert.deepEqual(third.slice(-4),['','','','']);
+ b.complete();
+ assert.ok(saveCup(series,series.groups.map(freshLanes),storage));
+ const copy=loadCup(storage).series;
+ for(const id of [0,8]){
+  const saved=savedCupJournal(copy,id),end=tourJournal(b,id);
+  assert.equal(end.mode,saved.mode);assert.equal(journalCSV(end),journalCSV(saved));
+ }
+ assert.equal(csv,journalCSV(savedCupJournal(copy)));
+ assert.equal(journalRows(savedCupJournal(copy),-1).length,2);
+ assert.ok(!journalCSV(savedCupJournal(copy,0,'qual')).includes('Неполный круг'));
+});
+
+test('Cup distance and group labels follow an eliminated pilot after the next stage begins',()=>{
+ const {series,next}=ruFixture();
+ for(let i=0;i<8;i++){
+  const h=next();
+  for(const s of h.sessions)if(s.pilotId>=8)s.laps=[{time:5}];
+  h.complete();
+ }
+ assert.equal(series.phase,'final');
+ const h=next();assert.ok(h.spectator);
+ const a=tourJournal(h,0),b=tourJournal(h,8);
+ assert.equal(a.mode,'Полуфинал А');assert.equal(b.mode,'Финал');
+ assert.equal(a.entries.length,8);assert.equal(b.entries.length,1);
+ assert.equal(journalCSV(a),journalCSV(savedCupJournal(series,0)));
+ assert.equal(b.entries[0].distance.from,0);
+ assert.equal(b.entries[0].distance.total,0);
+});

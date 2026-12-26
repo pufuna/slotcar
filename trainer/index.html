@@ -284,11 +284,17 @@
   </section>
   <section class="bookDetail">
    <div id="bookStats" aria-live="polite">
-    <div><small>Круги</small><b id="bookCount"></b></div>
+    <div><small id="bookCountLabel">Круги</small><b id="bookCount"></b></div>
     <div><small>Лучший</small><b id="bookBest"></b></div>
     <div><small>Средний</small><b id="bookMean"></b></div>
     <div title="Сумма времени полных кругов"><small>Сумма</small><b id="bookTotal"></b></div>
     <button id="bookSort" title="Изменить порядок кругов"></button>
+   </div>
+   <div id="bookDistance" hidden aria-live="polite">
+    <div><small id="bookEarnedLabel"></small><b id="bookEarned"></b></div>
+    <div><small id="bookFromLabel"></small><b id="bookFrom"></b></div>
+    <div><small id="bookToLabel"></small><b id="bookTo"></b></div>
+    <div id="bookCumulative"><small>С начала этапа</small><b id="bookThrough"></b></div>
    </div>
    <div id="bookTimes">
     <table><thead><tr><th id="bookRun">Заезд</th><th>Круг</th><th>Время, с</th><th>К лучшему</th><th id="bookElapsed" hidden>От старта, с</th><th class="bookData">Мотор, °C</th><th class="bookData">Клиренс, мм</th></tr></thead>

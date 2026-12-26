@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {createSeries,finalRows,freeLanes,pickLane,TimedHeat,freshLanes,protocol} from './competition.js';
 import {saveCup,loadCup} from './tour-ui.js';
-import {savedCupJournal,journalRows,lapStats} from './lap-journal.js';
+import {savedCupJournal,tourJournal,journalCSV,journalRows,lapStats} from './lap-journal.js';
 import {classification} from './career.js';
 import {template,design} from './layout.js';
 import {circuit,venues,forgetLayout} from './track.js';
@@ -51,6 +51,15 @@ for(const [track,model,count,cut] of mixed?production:process.argv.includes('--g
   bytes=Math.max(bytes,Buffer.byteLength(storage.text));
   const read=loadCup(storage);
   assert.equal(JSON.stringify(read.series),JSON.stringify(cup));
+  for(const s of heat.sessions)if(s){
+   const live=tourJournal(heat,s.pilotId),saved=savedCupJournal(read.series,s.pilotId,heat.phase);
+   assert.equal(journalCSV(live),journalCSV(saved));
+   if(!live.qual){
+    const d=live.entries.at(-1).distance;
+    assert.ok(Math.abs(d.gained+d.from-s.laps.length-d.to)<1e-8);
+    assert.ok(Math.abs(d.total-saved.saved.score.laps-saved.saved.score.part)<1e-8);
+   }
+  }
   cup=read.series;roads=read.banks;
   assert.ok(cup.pilots.every(p=>Number.isFinite(p.wear)&&Number.isFinite(p.score.part)));
   assert.ok(runs<=qualifyingRuns(cfg)+n*4);

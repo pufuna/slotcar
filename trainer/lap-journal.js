@@ -1,3 +1,4 @@
+import {countedPart} from './pit-service.js';
 import {choices} from './setup.js';
 import {lapSetup,setupAtLine,crossingOrder} from './lap-setup.js';
 import {traceFor} from './practice-trace.js';
@@ -112,6 +113,28 @@ export function sprintJournal(s,name,online=false){
   selected:0,split,entries:[entry]};
 }
 
+// A crossing belongs to the lane where it ends, while the distance
+// earned on that lane excludes the fraction brought from the previous one.
+function stageEntry(run,qual,before){
+ const {lane,round,times,score}=run;
+ const entry=stint(lane,(qual?'Попытка ':'Заезд ')+(round+1),times??[],round+1);
+ if(!qual&&score){
+  const total=score.laps+score.part;
+  const gained=run.stint??total-(before?.laps??0)-(before?.part??0);
+  entry.distance={from:before?.part??0,to:score.part,gained,total};
+ }
+ return entry;
+}
+function stageEntries(runs,qual){
+ return runs.map((run,i)=>stageEntry(run,qual,runs[i-1]?.score));
+}
+function recordedTitle(series,pilot,phase){
+ const group=pilot.history.find(h=>h.phase===phase).group;
+ const groups=new Set(series.pilots.map(p=>p.history.find(h=>h.phase===phase)?.group));
+ groups.delete(undefined);
+ return stageName(phase,group,groups.size);
+}
+
 // Reopen a stage from a checkpoint without building a live heat or
 // borrowing the current workbench's track, car or lane numbering.
 export function savedCupJournal(series,id=0,wanted){
@@ -123,16 +146,11 @@ export function savedCupJournal(series,id=0,wanted){
  if(!venue||!model)return null;
  const course={city:venue.city,name:venue.name,id:venue.id,lanes:widthOf(series)};
  const qual=phase==='qual',runs=pilot.history.filter(h=>h.phase===phase);
- const entries=runs.map(h=>stint(h.lane,(qual?'Попытка ':'Заезд ')+(h.round+1),h.times??[],h.round+1));
- const choices=stages.map(value=>{
-  const group=pilot.history.find(h=>h.phase===value).group;
-  const groups=new Set(series.pilots.map(p=>p.history.find(h=>h.phase===value)?.group));
-  groups.delete(undefined);
-  return {value,title:stageName(value,group,groups.size)};
- });
+ const entries=stageEntries(runs,qual);
+ const choices=stages.map(value=>({value,title:recordedTitle(series,pilot,value)}));
  const mode=choices.find(o=>o.value===phase).title;
  return {course,name:pilot.name,model:model.name,mode,qual,entries,selected:entries.length===1?0:-1,
-  saved:{phase,choices,distance:qual?null:runs.map(h=>h.stint),score:runs.at(-1).score}};
+  saved:{phase,choices,distance:qual?null:entries.map(e=>e.distance.gained),score:runs.at(-1).score}};
 }
 
 export function tourJournal(heat,id){
@@ -141,14 +159,22 @@ export function tourJournal(heat,id){
  // on to the next phase. An eliminated pilot retains their last phase.
  const phase=s?heat.phase:pilot.history.at(-1)?.phase;
  const qual=phase==='qual'&&!heat.trial;
- const entry=(lane,round,times)=>stint(lane,
-  heat.trial?'Дорожка '+lane:(qual?'Попытка ':'Заезд ')+(round+1),times,heat.trial?null:round+1);
- const entries=heat.trial?[]:pilot.history.filter(h=>h.phase===phase)
-  .map(h=>entry(h.lane,h.round,h.times));
- // Trials are never recorded. A completed scoring stint is already
- // present in history, including when phase or group has just changed.
- if(s&&(heat.trial||!heat.results))entries.push(entry(laneNumber(s.index,course),heat.round,s.laps));
- return {course,name:pilot.name,model:car.name,mode:heat.trial?heat.title:stageName(phase,0,1),
+ const runs=pilot.history.filter(h=>h.phase===phase);
+ const entries=heat.trial?[]:stageEntries(runs,qual);
+ let mode;
+ if(heat.trial){
+  mode=heat.title;
+  const lane=laneNumber(s.index,course);
+  entries.push(stint(lane,'Дорожка '+lane,s.laps));
+ }else if(s&&!heat.results){
+  // The actual guide can be ahead of the counted position after a repair.
+  // Read only the scored distance, just like the race table.
+  const part=countedPart(s),before=s.carried;
+  const score={laps:before.laps+s.laps.length,part};
+  entries.push(stageEntry({lane:laneNumber(s.index,course),round:heat.round,times:s.laps,score},qual,before));
+  mode=stageName(phase,heat.grids.findIndex(grid=>grid.includes(s)),heat.grids.length);
+ }else mode=recordedTitle(heat.series,pilot,phase);
+ return {course,name:pilot.name,model:car.name,mode,
   qual,selected:entries.length===1?0:-1,entries};
 }
 
@@ -182,6 +208,8 @@ function journalData(book){
  const combined=!book.practice&&book.entries.length>1;
  const stageBest=combined?lapStats(book.entries.flatMap(e=>e.rows)).best:null;
  if(combined)header.push('К лучшему на этапе, с');
+ const distances=!!book.entries[0]?.distance;
+ if(distances)header.push('За заезд, кр.','Неполный круг на старте','Неполный круг в конце','С начала этапа, кр.');
  if(book.practice)header.push('Мотор, °C','Клиренс, мм','Настройка или обслуживание на круге');
  if(book.split)header.push('От сигнала до первого газа, с','От сигнала до линии старта, с','От сигнала до конца круга, с');
  const several=book.builds?.length>0;
@@ -194,9 +222,15 @@ function journalData(book){
   if(several)for(const {mixed,build,time} of entry.rows){
    if(!mixed)fastest.set(build,Math.min(fastest.get(build)??Infinity,time));
   }
+  // Write the stint totals once, even if the car never reached the line.
+  // A blank lap number distinguishes this from a timed crossing.
+  const d=entry.distance;
+  const summary=d?[d.gained,d.from,d.to,d.total].map(n=>journalTime(ms(n))):null;
+  if(d&&!entry.rows.length)data.push([...info,entry.round,entry.lane,'','','',...(combined?['']:[]),...summary]);
   for(const lap of entry.rows){
    const row=[...info,lap.round??'',lap.lane,lap.index,journalTime(lap.time),best===null?'':journalTime(lap.time-best)];
    if(combined)row.push(journalTime(lap.time-stageBest));
+   if(distances)row.push(...(lap.index===1?summary:['','','','']));
    if(book.practice)row.push(number(lap.temperature,1),number(lap.clearance,2),lap.mixed?'Да':'');
    if(book.split)for(const t of [book.split.gas,book.split.line,lap.elapsed])row.push(t==null?'':journalTime(t));
    if(several)row.push(lap.build.number,safeName(lap.build.description),

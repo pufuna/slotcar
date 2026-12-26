@@ -2,6 +2,7 @@ import {stripeColor} from './lanes.js';
 import {openTrace,closeTrace} from './trace-ui.js';
 import {saveCSV} from './results.js';
 import {entryNumber} from './ru-race.js';
+import {finalRows} from './competition.js';
 import {savedCupJournal,lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
 
 const $=id=>document.getElementById(id);
@@ -23,10 +24,20 @@ export function pilotTimes(row,cell,name,read){
 // stages. Keep the two selectors mounted when only their data changes.
 export function openCupHistory(series){
  const pilot=$('bookPilot'),stage=$('bookStage');
- pilot.replaceChildren(...series.pilots.filter(p=>p.history.length).map(p=>{
+ // Show the finishing order after a completed cup, including pilots
+ // eliminated at earlier stages. Keep the local pilot selected on open.
+ const entrants=series.pilots.filter(p=>p.history.length);
+ if(series.done){
+  const order=[...finalRows(series).map(r=>r.id),...(series.eliminated??[])];
+  const place=id=>{const i=order.indexOf(id);return i<0?Infinity:i+1};
+  entrants.sort((a,b)=>place(a.id)-place(b.id));
+ }
+ pilot.replaceChildren(...entrants.map((p,i)=>{
   const no=entryNumber(series.config,p.id);
-  return new Option((no?'№ '+no+' · ':'')+p.name,p.id);
+  const position=series.done?(p.dsq?'ДСК · ':(i+1)+' место · '):'';
+  return new Option(position+(no?'№ '+no+' · ':'')+p.name,p.id);
  }));
+ if(entrants.some(p=>!p.id))pilot.value='0';
  function select(){
   const book=savedCupJournal(series,+pilot.value,stage.value);
   if(!book)return;
@@ -42,6 +53,11 @@ export function openCupHistory(series){
 export function openJournal(book){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
  const {name,model,mode,course,practice,entries,qual,split}=book;
+ const distance=!!entries[0]?.distance;
+ const laps=n=>journalTime(Math.round(n*1000));
+ dialog.classList.toggle('distanceBook',distance);
+ $('bookDistance').hidden=!distance;
+ set('bookCountLabel',distance?'Засечки':'Круги');
  $('bookStart').hidden=$('bookElapsed').hidden=!split;
  if(split){
   const seconds=t=>t==null?'—':journalTime(t)+' с';
@@ -102,8 +118,9 @@ export function openJournal(book){
   button.append(label,count,time);
   function update(){
    const stats=index<0?session:lapStats(entries[index].rows.filter(r=>!filter||r.build.number===filter));
-   count.textContent=stats.count;time.textContent=journalTime(stats.best);
-   button.setAttribute('aria-label',title+' · кругов '+stats.count+' · лучший '+time.textContent);
+   count.textContent=distance?laps(index<0?entries.at(-1).distance.total:entries[index].distance.gained):stats.count;
+   time.textContent=journalTime(stats.best);
+   button.setAttribute('aria-label',title+' · кругов '+count.textContent+' · лучший '+time.textContent);
   }
   summaries.push(update);update();
   button.onclick=()=>{selected=index;draw()};
@@ -166,18 +183,26 @@ export function openJournal(book){
   const note=split?'Отсчёт идёт от сигнала старта. Первый круг начинается при пересечении линии.':practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
     multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
-  const saved=book.saved;
-  if(saved&&!qual){
-   const distance=selected<0?saved.score.laps+saved.score.part:saved.distance[selected];
-   set('bookNote',Number.isFinite(distance)?
-    (selected<0?'За этап':'За заезд')+' · '+distance.toFixed(3).replace('.',',')+' кр. с учётом неполного круга.':note);
+  if(distance){
+   const all=selected<0;
+   const d=(all?entries.at(-1):entries[selected]).distance;
+   set('bookEarnedLabel',all?'За этап':'За заезд');
+   set('bookEarned',laps(all?d.total:d.gained)+' кр.');
+   set('bookFromLabel',all?'Дорожки':'На старте');
+   set('bookFrom',all?entries.length+' из '+course.lanes:laps(d.from));
+   set('bookToLabel',all?'Неполный круг':'В конце');
+   set('bookTo',laps(d.to));
+   $('bookCumulative').hidden=all;
+   set('bookThrough',laps(d.total));
+   set('bookNote',all?'Круг записан на дорожку, где модель пересекла линию счёта.':
+    'Из числа засечек вычитается доля круга на старте и прибавляется доля в конце.');
   }else set('bookNote',note);
   page=0;renderPage();
  }
  $('bookPrev').onclick=()=>{if(page>0){page--;renderPage()}};
  $('bookNext').onclick=()=>{if((page+1)*perPage<rows.length){page++;renderPage()}};
  $('bookSort').onclick=()=>{fastest=!fastest;draw()};
- $('bookCSV').disabled=!session.count;
+ $('bookCSV').disabled=!session.count&&!distance;
  $('bookCSV').onclick=()=>saveCSV(journalCSV(book),'Slotcar-laps-'+course.id+'.csv');
  $('bookClose').onclick=$('bookBack').onclick=()=>dialog.close();
  dialog.onclose=()=>{

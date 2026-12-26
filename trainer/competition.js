@@ -326,6 +326,10 @@ export function readSurface(data){
 
 export function protocol(series){
  const n=widthOf(series);
+ // Club final B follows all of A, even if a driver in B travelled
+ // farther. Use the same finishing order as the podium.
+ const clubPlaces=!series.config.russian&&series.done?
+  new Map(finalRows(series).map((r,i)=>[r.id,i+1])):null;
  const report=series.inspection;
  const readings=new Map(report?.records.map(r=>[r.id,r]));
  const juniors=new Map(report?.children?finalRows(series).filter(r=>childEntry(series.config,r.id)).map((r,i)=>[r.id,i+1]):[]);
@@ -334,7 +338,7 @@ export function protocol(series){
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача',
   'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки',
   ...(report?['Место в детском зачёте','Итоговый Техком','Клиренс на финише, мм','Диаметр колёс на финише, мм']:[]),...(series.pilots[0].shells?['Кузов на финише','Допущено кузовов','Крепления кузова']:[]),...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
- const fmt=n=>n.toFixed(3).replace('.',',');
+ const fmt=n=>(Math.round(n*1000)/1000).toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
   const {russian,byDistance}=series.config;
@@ -353,7 +357,9 @@ export function protocol(series){
    const position=(counters.get(p.group)??0)+1;
    counters.set(p.group,position);
    const last=series.pilots[p.id].history.length===i+1;
-   const overall=russian&&last&&(p.phase==='final'&&series.done||series.eliminated?.includes(p.id));
+   const overall=!last?'':russian?
+    (p.phase==='final'&&series.done||series.eliminated?.includes(p.id)?places.get(p.id):''):
+    (p.phase==='final'?clubPlaces?.get(p.id)??'':'');
    const record=inspected&&readings.get(p.id);
    const name=safeName(p.name);
    const m=p.mechanics,spec=series.config.opponents?.[p.id];
@@ -380,7 +386,7 @@ export function protocol(series){
      !record?'':record.dsq?'ДСК · '+record.checks.filter(c=>c.issue).map(c=>c.issue).join(' '):'Пройден',
      record?fmt(record.clearance):'',record?fmt(record.diameter):'']:[]),
     ...(series.pilots[0].shells?(p.fitted?[shellName(p.fitted),series.pilots[p.id].shells.other?2:1,mountLabel(p.damage)]:['','','']):[]),
-    ...(russian?[entryNumber(series.config,p.id)]:[]),overall?places.get(p.id):'']);
+    ...(russian?[entryNumber(series.config,p.id)]:[]),overall]);
   }
  }
  return csvRows(rows);

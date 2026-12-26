@@ -1784,7 +1784,26 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookStats #bookBest{color:var(--good)}
 #bookSort{margin-left:auto;padding:0 12px;font-size:13px}
 #bookSort:before{content:'↓';color:var(--red)}
+#lapBook.distanceBook :is(.bookHead,#bookLanes button){grid-template-columns:1fr 62px 56px}
+.distanceBook #bookLanes button>span:nth-child(2){font:600 17px Barlow}
+#bookDistance{display:flex;flex:none;gap:12px;align-items:center;padding:9px 14px;margin-bottom:8px;
+ border-left:3px solid var(--red);background:var(--tile);border-radius:3px 8px 8px 3px}
+#bookDistance>div{flex:1}
+#bookDistance>div:first-child{flex:1.28}
+#bookDistance small{display:block;color:var(--muted);font-size:10px;margin-bottom:2px}
+#bookDistance b{display:block;white-space:nowrap;font:600 22px/1.1 Barlow}
+#bookEarned{color:var(--red)}
+@media(max-height:740px),(max-width:980px){
+ #bookDistance{padding:5px 9px;margin-bottom:3px;gap:6px}
+ #bookDistance small{font-size:9px}
+ #bookDistance b{font-size:19px}
+ #lapBook.distanceBook :is(.bookHead,#bookLanes button){grid-template-columns:1fr 48px 46px;gap:4px;padding-inline:5px}
+ .distanceBook #bookLanes button>span:nth-child(2){font-size:15px}
+}
 #bookTimes{flex:1;overflow:auto;min-height:0}
+/* Fit the eight timing rows and heading below the distance readout. */
+.distanceBook #bookTimes{container-type:size}
+.distanceBook #bookTimes :is(th,td){line-height:17px;padding-block:clamp(0px,calc(5.55cqh - 9.5px),6px)}
 #bookTimes table{width:100%;text-align:right;border-collapse:separate;border-spacing:0;font-size:14px}
 #bookTimes th,#bookTimes td{line-height:19px;padding:6px 11px;border-bottom:var(--line);white-space:nowrap}
 @media(max-width:900px){

@@ -57,12 +57,17 @@ app.whenReady().then(async()=>{
  await js("click('tourHistory');0");
  await ready("visible('bookStage')&&checkFit()");
  assert.equal(await js("el('bookCount').textContent"),'36');
- assert.match(await js("el('bookNote').textContent"),/36,375/);
+ const distance=()=>js("['bookEarned','bookFrom','bookTo','bookThrough'].map(id=>el(id).textContent)");
+ assert.deepEqual(await distance(),['36,375 кр.','3 из 8','0,375','36,375']);
+ assert.ok(await js("visible('bookDistance')&&!visible('bookCumulative')"));
+ assert.equal(await js("el('bookLanes').children[1].children[1].textContent"),'12,375');
  assert.match(await js("el('bookVenue').textContent"),/^Орск/);
  assert.equal(await js("el('bookStage').value"),'final');
  await js("click('bookNext');el('bookLanes').children[2].click();0");
  assert.equal(await js("el('bookCount').textContent"),'12');
  assert.match(await js("el('bookPage').textContent"),/^1–8/);
+ assert.deepEqual(await distance(),['12,000 кр.','0,375','0,375','24,375']);
+ assert.ok(await js("visible('bookCumulative')"));
  await js(`window.keys=[];
  const pad={index:0,id:'Cup reader',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};
  navigator.getGamepads=()=>{
@@ -75,6 +80,7 @@ app.whenReady().then(async()=>{
  await press(0);await press(14);
  assert.equal(await js("el('bookStage').value"),'qual');
  assert.equal(await js("el('bookCount').textContent"),'24');
+ assert.ok(await js("!visible('bookDistance')&&el('bookCountLabel').textContent==='Круги'"));
  assert.equal(await js("el('bookBest').textContent"),'4,690');
  await press(0);await press(5);
  assert.equal(await js("el('bookCount').textContent"),'12');
@@ -96,9 +102,21 @@ app.whenReady().then(async()=>{
  assert.ok(await js("!visible('tourResume')"));
  await js("click('tourHistory');0");await ready('checkFit()');
  assert.equal(await js("el('bookCount').textContent"),'96');
+ assert.deepEqual(await distance(),['96,375 кр.','8 из 8','0,375','96,375']);
+ assert.ok(await js("['bookDistance','bookStats','bookLanes','bookTimes'].every(id=>el(id).scrollWidth<=el(id).clientWidth+1)"));
  assert.equal(await js("el('bookLanes').children.length"),9);
  assert.ok(await js("el('bookLanes').scrollHeight<=el('bookLanes').clientHeight+1"));
  assert.ok(await js("[...el('bookLanes').children].every(b=>b.firstElementChild.offsetHeight<24)"));
+ for(const [width,height] of [[910,540],[1280,720],[1240,824],[1920,1080]]){
+  w.setContentSize(width,height);
+  await ready("innerWidth==="+width+"&&innerHeight==="+height);
+  const fit=await js(`['bookTimes','bookLanes','bookDistance','bookStats'].map(id=>{
+   const box=el(id);
+   return [id,box.scrollHeight-box.clientHeight,box.scrollWidth-box.clientWidth];
+  })`);
+  console.log(width,height,JSON.stringify(fit));
+  assert.ok(fit.every(([,y,x])=>x<=1&&y<=1));
+ }
  assert.equal(await js("saved()"),done);
  console.log('Resumption on the correct lane and completed cup after reload OK');
  app.exit(0);
