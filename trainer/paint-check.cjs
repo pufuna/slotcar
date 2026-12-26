@@ -1,4 +1,5 @@
 // Run with electron paint-check.cjs after npm run build.
+// Add --pots to mouse-test every colour on each preset workbench.
 // Use an in-memory profile, with no change to the player's workbench or artwork.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
@@ -26,13 +27,56 @@ app.whenReady().then(async()=>{
  const path=join(__dirname,'index.html');
  await win.loadFile(path);
  await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'low',model:'prod32'});0");
- await win.loadFile(path);
- win.focus();page.focus();
- await js(`window.el=id=>document.getElementById(id);
-  window.click=id=>el(id).click();
-  window.pots=()=>[...document.querySelectorAll('button[data-ink]')];
-  window.pot=()=>pots().find(b=>!b.hidden&&b.tabIndex===0);
-  window.saved=()=>localStorage.getItem('paint-prod32');0`);
+ async function loadDesk(){
+  await win.loadFile(path);
+  win.focus();page.focus();
+  await js(`window.el=id=>document.getElementById(id);
+   window.click=id=>el(id).click();
+   window.pots=()=>[...document.querySelectorAll('button[data-ink]')];
+   window.pot=()=>pots().find(b=>!b.hidden&&b.tabIndex===0);
+   window.saved=()=>localStorage.getItem('paint-prod32');0`);
+  await until("el('practice').getClientRects().length&&document.querySelector('[data-tool]')?.style.top");
+ }
+ if(process.argv.includes('--pots')){
+  const {presets}=await import('./pit-parts.js');
+  for(const [variant,preset] of presets.entries()){
+   await js("localStorage.setItem('pit-desk-v1',"+JSON.stringify(JSON.stringify(preset))+");0");
+   if(variant===1)win.setContentSize(950,580);
+   await loadDesk();
+   if(variant===2){
+    assert.equal(await js("pots().length"),0);
+    await js("document.querySelector('[data-tool=paint]').click();0");
+    await until("el('studio').open");
+    await js("click('coatCancel');0");
+    console.log(variant,'compact drawer OK');continue;
+   }
+   const colours=await js("pots().map(b=>b.dataset.ink)");
+   assert.equal(new Set(colours).size,10);
+   assert.equal(await js("pots().filter(b=>b.tabIndex===0).length"),1);
+   const before=await js("saved()");
+   for(const ink of colours){
+    await until("pot()?.style.top&&el('bodyBar').hidden");
+    await js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
+    const [x,y,node]=await js(`(()=>{
+     const rect=pots().find(b=>b.dataset.ink==='${ink}').getBoundingClientRect();
+     const [x,y]=[rect.x+rect.width/2,rect.y+rect.height/2].map(Math.round);
+     return [x,y,document.elementFromPoint(x,y)?.tagName];
+    })()`);
+    // Exercise the real mesh picker rather than invoking the keyboard button.
+    assert.equal(node,'CANVAS',variant+' '+ink);
+    page.sendInputEvent({type:'mouseMove',x,y});
+    for(const type of ['mouseDown','mouseUp'])page.sendInputEvent({type,button:'left',clickCount:1,x,y});
+    await until("el('studio').open");
+    assert.equal(await js("el('coatBase').value"),ink);
+    await js("click('coatCancel');0");await until("!el('studio').open");
+    if(await js("!el('bodyBar').hidden"))await js("document.querySelector('#bodyBar .toDesk').click();0");
+    assert.equal(await js("saved()"),before);
+   }
+   console.log(variant,'10 mouse picks and cancellations OK');
+  }
+  app.exit(0);return;
+ }
+ await loadDesk();
  await until("pot()?.style.top");
  const first=await js('pot().dataset.ink');
  assert.equal(first,'#f23421');
@@ -104,4 +148,4 @@ app.whenReady().then(async()=>{
  console.log('Controller, preview, stencil and cancellation OK');
  app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});
-setTimeout(()=>app.exit(2),420000);
+setTimeout(()=>app.exit(2),process.argv.includes('--pots')?600000:420000);
