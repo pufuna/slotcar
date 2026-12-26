@@ -12637,3 +12637,60 @@ test('Treatment preview and truing leave the live pair alone until committed',()
  }
  assert.deepEqual({...s.tyres},before);
 });
+
+test('Bots learn tyre contact only after a pass and only on the visited part of this lane',()=>{
+ // Constant radius separates the memory of contact from the track survey.
+ const s=new Session(0),{car}=s;
+ s.track={...s.track,length:60,pose:()=>({k:2,slope:0})};
+ s.clock=2;s.started=true;s.s=8.5;
+ const drive=autoDriver(s,2,cleanRun);
+ const v=Math.sqrt(car.grip/(2/.894**2-car.aero));
+ s.v=v;
+ const base=drive(240);
+ assert.ok(base>0&&base<1);
+ s.contact.lane.film.fill(1);
+ assert.equal(drive(244),base);
+ s.contact.sample(8.5+s.contact.setback,0,0,2);
+ assert.ok(s.contact.lastGrip>1);
+ assert.equal(drive(248),base);
+ s.laps.push({time:5});
+ const learnt=drive(252);
+ assert.ok(learnt>base);
+ s.s=28.5;
+ assert.equal(drive(256),base);
+ // A new pilot cannot inherit private observations by sharing a lane.
+ s.s=8.5;
+ assert.equal(autoDriver(s,2,cleanRun)(260),base);
+});
+
+test('A bot updates its braking plan after a new pair is fitted in the middle of a lap',()=>{
+ const s=new Session(0);
+ s.track={...s.track,length:60,pose:()=>({k:2,slope:0})};
+ s.clock=2;s.started=true;s.s=6;s.v=6.3;
+ s.tyres.advance(3300);
+ const drive=autoDriver(s,2,cleanRun);
+ const worn=drive(240);
+ s.replaceTyres();
+ const fresh=drive(244);
+ assert.equal(fresh,autoDriver(s,2,cleanRun)(244));
+ assert.ok(fresh>worn);
+ assert.equal(s.laps.length,0);
+});
+
+test('ES-24 can open smoothly at the SYuT hairpin on small tyres with the guide still loaded',()=>{
+ const c=circuit('ufa'),car=tunedProfile('es24'),index=laneIndex(8,c);
+ const bot=new Session(index,car,c),replay=new Session(index,car,c);
+ for(const s of [bot,replay])s.tyres.advance(3600);
+ assert.equal(bot.tyres.clearance,0);
+ const drive=autoDriver(bot,2,cleanRun);
+ let peak=0;
+ for(let tick=0;tick<15/dt&&bot.laps.length<2;tick++){
+  const gas=drive(tick);
+  peak=Math.max(peak,gas);
+  bot.tick(gas,.55);
+  replay.tick(gas,.55);
+ }
+ assert.equal(peak,1);assert.equal(bot.offs,0);assert.equal(bot.laps.length,2);
+ assert.deepEqual(bot.laps,replay.laps);assert.deepEqual(bot.tyres,replay.tyres);
+ assert.equal(bot.motorTemp,replay.motorTemp);
+});

@@ -84,7 +84,8 @@ export class TyreContact{
    grip+=patch*(film[a+x]*wa+film[b+x]*wb);
    total+=patch;
   }
-  return total>0?1+maxBonus*grip/total:1;
+  this.lastGrip=total>0?1+maxBonus*grip/total:1;
+  return this.lastGrip;
  }
  deposit(advance,slide,spin){
   if(!(advance>0))return;

@@ -98,27 +98,73 @@ export class HeatQueue{
  }
 }
 
-// Build a braking envelope from the actual lane, including the downhill
-// run off the bridge. The driver can only move the trigger, at 60 Hz.
+// Keep the surveyed curvature and grade. Recompute the braking envelope
+// at the timing line and after service without re-sampling the whole lane.
+function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
+ const {track,car}=session,dx=track.length/n;
+ const speed=new Float64Array(n),turn=new Float64Array(n),grade=new Float64Array(n);
+ for(let i=0;i<n;i++){
+  const p=track.pose(i*dx);
+  turn[i]=Math.abs(p.k)/(margin*margin);
+  grade[i]=p.slope;
+ }
+ // A pilot learns the local surface from rear contact on previous passes.
+ // Interpolate between short sections to avoid a step in the trigger at
+ // each boundary. No inspection of the rubber ahead of the car.
+ const sections=60,span=n/sections;
+ const known=new Float64Array(sections),sum=new Float64Array(sections),count=new Uint16Array(sections);
+ const learn=()=>{
+  for(let i=0;i<sections;i++)if(count[i]){
+   known[i]+=(sum[i]/count[i]-known[i])*.6;
+   sum[i]=count[i]=0;
+  }
+ };
+ let lap=session.laps.length,age=session.tyres.seconds;
+ const plan=()=>{
+  const t=session.tyres;
+  // v² |k| / margin² = (base grip + aero v²) × tyre and track factor.
+  for(let i=0;i<n;i++){
+   const x=(i+n-span/2)%n/span,j=Math.floor(x);
+   const patch=known[j]+(x-j)*(known[(j+1)%sections]-known[j]);
+   const change=t.grip*(1+patch)-1;
+   // Back off for lost grip. Leave some reserve when grip improves.
+   const grip=1+(change>0?change*confidence:change);
+   speed[i]=cornerPace*Math.sqrt(car.grip/Math.max(.01,turn[i]/grip-car.aero));
+  }
+  for(let j=2*n-1;j>=0;j--){
+   const i=j%n,v=speed[(i+1)%n];
+   const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v,t.ratio)*brake+drag*v*v+.6+t.drag+9.81*grade[i];
+   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
+  }
+ };
+ plan();
+ return ()=>{
+  const t=session.tyres;
+  const crossed=session.laps.length!==lap;
+  if(crossed)learn();
+  if(crossed||age>t.seconds){
+   lap=session.laps.length;
+   plan();
+  }
+  age=t.seconds;
+  const {axle,lastGrip}=session.contact;
+  if(session.v>1&&lastGrip!==undefined){
+   const part=(Math.floor(axle*sections/track.length)+sections)%sections;
+   sum[part]+=lastGrip-1;count[part]++;
+  }
+  return speed;
+ };
+}
+
+// The driver can only move the trigger, at 60 Hz.
 export function driver(session,level,random=Math.random,cornerPace=1){
  const {car,track,index}=session,n=1800,dx=track.length/n,brake=.55;
  const seed=(index*5+3)%8;
  // Career entrants interpolate the three reference driver behaviours.
  const blend=(a,b,c)=>level<=1?a+(b-a)*level:b+(c-b)*(level-1);
  const margin=blend(.64,.79,.915)-.007*seed;
- const speed=[],grade=[];
- for(let i=0;i<n;i++){
-  const p=track.pose(i*dx);
-  // A cautious finalist lifts earlier. Keep the same full-throttle
-  // command on a long straight and the same physics as the qualifier.
-  speed.push(cornerPace*Math.sqrt(car.grip/Math.max(.01,Math.abs(p.k)/(margin*margin)-car.aero)));
-  grade.push(p.slope);
- }
- for(let j=2*n-1;j>=0;j--){
-  const i=j%n,v=speed[(i+1)%n];
-  const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v)*brake+(car.wind?.drag??car.drag??.027)*v*v+.6+9.81*grade[i];
-  speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
- }
+ const drag=car.wind?.drag??car.drag??.027;
+ const observe=brakePlan(session,{n,brake,level,margin,cornerPace,confidence:blend(.45,.65,.82),drag});
  const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
  // Sample once per manoeuvre, not once per frame. A driver can hold the
  // trigger too long on entry or squeeze it early as the turn opens up.
@@ -137,22 +183,23 @@ export function driver(session,level,random=Math.random,cornerPace=1){
   }
   if(clock-start<reaction)return gas=0;
   if(tick%4!==0||tick<holdUntil)return gas;
+  const t=session.tyres,speed=observe();
   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
   const target=speed[(i+n)%n];
   const {slope,k}=track.pose(s);
-  const loss=car.emf*v+(car.wind?.drag??car.drag??.027)*v*v+.6+9.81*slope;
-  let command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/car.power));
-  // At wing-car torque a full trigger step on a tight exit can unload
-  // the guide long before the steady cornering limit is reached. Solve
+  const loss=car.emf*v*t.ratio**2+drag*v*v+.6+t.drag+9.81*slope;
+  let command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/(car.power*t.ratio)));
+  // A full trigger step on a tight exit can unload the guide, especially
+  // on small worn tyres with more thrust at the contact patch. Solve
   // the pitch-transfer / kick relation for a safe requested thrust.
   // This is a driver input only. Late braking and early gas below can
   // still exceed the budget, with the same consequences as for a player.
-  if(car.id==='g7'&&command>0){
+  if(command>0){
    const angle=Math.min(1,session.wheelbase*Math.max(Math.abs(k),Math.abs(track.pose(s+v*step).k)));
-   const lever=.13*angle,transfer=(car.pitchHeight??4)*.001/session.wheelbase;
+   const lever=.13*angle,transfer=(car.pitchHeight??4*car.scale)*.001/session.wheelbase;
    const safe=margin*9.81*session.guideShare+lever*session.settledDrive;
    const thrust=safe/(lever+margin*transfer);
-   command=Math.min(command,(thrust+car.emf*v)/car.power);
+   if(angle>0)command=Math.min(command,(thrust/t.ratio+car.emf*v*t.ratio)/car.power);
   }
   const slowing=target<v-.06;
   const exit=Math.abs(slide)>.24&&Math.abs(k)>.35&&command<.75&&
