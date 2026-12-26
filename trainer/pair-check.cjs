@@ -56,13 +56,35 @@ app.whenReady().then(async()=>{
  win.setContentSize(920,560);
  await until('innerHeight===560');
  assert.ok(await js("el('tyrePanel').scrollHeight<=el('tyrePanel').clientHeight+1&&el('changeSet').getBoundingClientRect().bottom<=innerHeight"));
- await js("click('setSpare');0");
+ // Send one standard gamepad poll per edge, independent of GPU speed.
+ win.focus();page.focus();
+ await js(`window.padKeys=[];
+  window.testPad={id:'Bench Test',connected:true,index:0,mapping:'standard',
+   axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};
+  navigator.getGamepads=()=>{
+   const down=padKeys.shift();
+   testPad.buttons.forEach((b,i)=>b.value=+(down===i));
+   return [testPad];
+  };0`);
+ await until("document.hasFocus()&&el('noPad').hidden&&el('padMenus').checked");
+ async function press(key){
+  await js('padKeys.push('+key+',-1)');
+  await until('!padKeys.length');
+  return js("document.querySelector('.padFocus')?.id");
+ }
+ assert.equal(await press(15),'setSpare');
+ await press(0);
  assert.ok(await js("fit()&&el('setLabel').textContent.includes('Цветная')"));
- await js("click('changeSet');click('backTyres');0");
- await until("!el('modal').open&&tray()&&localStorage.prod32Tyres==='colour'");
- await js("click('practice');0");
+ assert.equal(await press(13),'changeSet');
+ await press(0);
+ await until("!fit()&&localStorage.prod32Tyres==='colour'");
+ await press(1);
+ await until("!el('modal').open&&tray()");
+ await press(9);
  await until("document.body.classList.contains('driving')");
- await js("click('pause');click('wearButton');0");
+ await press(9);
+ await until("!document.body.classList.contains('driving')&&!el('modal').open");
+ await js("click('wearButton');0");
  await until(panel);
  assert.equal(await js("el('setSpare').disabled"),false);
  await js("click('backTyres');0");
@@ -70,7 +92,7 @@ app.whenReady().then(async()=>{
  await win.loadFile(path);
  assert.equal(await js("localStorage.prod32Tyres"),'colour');
  assert.equal(await js("!!document.querySelector('[data-tool=removed]')"),false);
- console.log('Spare rear pair, preview, both controls, compact layout and new session OK');
+ console.log('Spare rear pair, preview, mouse and gamepad, compact layout and new session OK');
  app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1)});
 setTimeout(()=>app.exit(2),260000);
