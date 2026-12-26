@@ -1,3 +1,4 @@
+import {changePigment,pigmentName} from './pigments.js';
 import {brush,number,lettering,cleanText,stencils,layerLimit,paintLimit,printStencil,encodeArt,decodeArt} from './stencils.js';
 
 const $=id=>document.getElementById(id);
@@ -14,7 +15,7 @@ export function editCoat(profile,scheme,pits,apply,colour=null){
  $('coatView').append(view);
  $('coatCar').textContent=profile.name;
  $('coatMapTitle').textContent=formula?'Обтекатель':'Развёртка кузова';
- let art={base:colour??scheme.base,accent:scheme.accent,stock:scheme.stock??true,layers:structuredClone(scheme.layers??[])};
+ let art={base:scheme.base,accent:scheme.accent,stock:scheme.stock??true,layers:structuredClone(scheme.layers??[])};
  let index=art.layers.length-1,painting=false,drag,frame,ink=scheme.accent,weight=26,mirror=false;
  const active=()=>art.layers[index],past=[],future=[];
  const slot=()=>'sketch-'+id+'-'+$('coatSlot').selectedIndex;
@@ -153,7 +154,20 @@ export function editCoat(profile,scheme,pits,apply,colour=null){
    if(dest)dest[field]=value;
    update();
   };
-  input.onchange=()=>{input.oninput();record()};
+  input.onchange=()=>{
+   input.oninput();
+   if(record()&&input.type==='color'){
+    const field={Base:'Основа',Accent:'Акцент',Ink:active()?'Трафарет':'Кисть'}[key];
+    message(field+' · '+(pigmentName(input.value)??input.value.toUpperCase())+'　/　← → или LB и RB для выбора краски');
+   }
+  };
+  if(input.type==='color'){
+   input.title='Краски из ящика · ← → или LB и RB';
+   input.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();changePigment(input,e.key==='ArrowRight'?1:-1);
+   };
+  }
  }
  $('coatText').oninput=e=>{
   const clean=cleanText(e.target.value);
@@ -212,5 +226,9 @@ export function editCoat(profile,scheme,pits,apply,colour=null){
   preview(scheme,true);dock.append(view);
   if(dialog.returnValue==='save')apply(encodeArt(art));
  };
- dialog.returnValue='';dialog.showModal();sync();
+ dialog.returnValue='';dialog.showModal();
+ // Open the pot as the first undoable edit, keeping the previous finish until Apply.
+ if(colour){
+  $('coatBase').value=colour;$('coatBase').onchange();
+ }else sync();
 }

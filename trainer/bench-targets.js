@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {adjacentPot} from './pigments.js';
 import {pickTool,spareClass} from './drawer.js';
 
 // Bounds stay in the coordinate system of the bench at rest. In particular
@@ -115,7 +116,7 @@ export function pointers(canvas,world,invalidate){
  const stage=canvas.parentElement;
  const layer=document.createElement('div');
  layer.className='toolPoints';stage.append(layer);
- let list,current,stamp=0;
+ let list,current,selectedInk,stamp=0;
  const point=new T.Vector3(),buttons=[];
  const title=item=>[item.mesh?.userData?.tool?.label,world.hint(item.action)].filter(Boolean).join(' · ');
  function hover(item){
@@ -124,22 +125,34 @@ export function pointers(canvas,world,invalidate){
  }
  function clear(){hover(null)}
  function set(next){
-  list?.reset();list=next;clear();buttons.length=0;layer.replaceChildren();
+  list?.reset();list=next;clear();buttons.length=0;layer.replaceChildren();selectedInk=null;
   if(!list)return;
   const seen=new Set();
   for(const source of list.items){
    const key=source.action;
-   // Prefer the model itself, the bottles and the gear stand over duplicate drawer pulls.
+   // One keyboard stop per action, including a single roving stop for all paints.
    const item=key==='body'?list.items.findLast(i=>i.action===key):
     key==='gear'?list.items.find(i=>i.action===key&&i.lift>0)??source:
-    key==='paint'?list.items.find(i=>i.action.startsWith('ink-'))??source:
     list.items.find(i=>i.action===key&&i.mesh.userData.tool?.label)??source;
-   if(seen.has(key)||key.startsWith('ink-'))continue;
+   if(seen.has(key))continue;
    seen.add(key);
    const b=document.createElement('button');
-   const target=key===item.action?item:{...item,action:key};
-   b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',title(target));
-   b.onfocus=b.onpointerenter=()=>hover(target);
+   b.type='button';b.dataset.tool=key;b.setAttribute('aria-label',title(item));
+   if(key.startsWith('ink-')){
+    b.dataset.ink='#'+key.slice(4);
+    b.style.setProperty('--ink',b.dataset.ink);
+    selectedInk??=b;b.tabIndex=b===selectedInk?0:-1;
+    b.onkeydown=e=>{
+     if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+     e.preventDefault();
+     adjacentPot(b,e.key==='ArrowRight'?1:-1).focus({preventScroll:true});
+    };
+   }
+   b.onfocus=()=>{
+    if(b.dataset.ink){selectedInk.tabIndex=-1;selectedInk=b;b.tabIndex=0}
+    hover(item);
+   };
+   b.onpointerenter=()=>hover(item);
    b.onblur=b.onpointerleave=clear;
    b.onclick=()=>{clear();world.tool(key)};
    buttons.push({b,item});layer.append(b);
@@ -155,6 +168,10 @@ export function pointers(canvas,world,invalidate){
    b.hidden=Math.abs(point.x)>.98||Math.abs(point.y)>.96||Math.abs(point.z)>1;
    const x=(point.x+1)*w/2,y=(1-point.y)*h/2;
    b.style.left=x+'px';b.style.top=y+'px';
+  }
+  if(selectedInk?.hidden){
+   const next=adjacentPot(selectedInk,1);
+   selectedInk.tabIndex=-1;selectedInk=next;next.tabIndex=0;
   }
  }
  return {set,clear,tick,hover,hit:ray=>list?.pick(ray)};

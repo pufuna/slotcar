@@ -1,3 +1,5 @@
+import {adjacentPot,changePigment} from './pigments.js';
+
 // Web Gamepad standard mapping. Copy values because Chromium can reuse pad objects.
 export function stick(value=0){
  const n=Math.max(0,Math.abs(value)-.18)/.82;
@@ -51,6 +53,7 @@ function initial(root){
  if(root===$('scrutineering'))return $('tcClose');
  if(root===$('layoutView'))return $('layoutReturn');
  if(root===$('podium'))return $('podiumBack');
+ if(root===$('studio'))return $('coatApply');
  if(root===$('mould'))return $('formSource');
  if(root===$('modal')&&!$('lanes').hidden)return $('options').querySelector('[aria-pressed=true]');
  if(root===$('modal')&&!$('settings').hidden){
@@ -176,6 +179,15 @@ export function padUI(ui){
   if(!action)return;
   hints(true);
   if(menu){
+   if(menu===$('studio')){
+    const input=focus?.type==='color'&&menu.contains(focus)?focus:null;
+    if(action==='prev'||action==='next'||(action==='accept'&&input)){
+     const field=input??$('coatBase');
+     changePigment(field,action==='prev'?-1:1);
+     if(!input)mark($('coatApply'));
+     return;
+    }
+   }
    // In the grid several selects share a row. D-pad left/right edit
    // values, so the shoulders must also reach the neighbouring controls.
    if(menu===$('modal')&&(action==='prev'||action==='next')){
@@ -245,6 +257,9 @@ export function padUI(ui){
    if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
   }else{
    if(ui.desk.active){
+    if(focus?.dataset.ink&&available(focus)&&['prev','next','left','right'].includes(action)){
+     mark(adjacentPot(focus,action==='prev'||action==='left'?-1:1));return;
+    }
     if(action==='view'){ui.desk.tool('motor');mark(initial(dialog()||document));return}
     if(action==='back'){ui.desk.back();mark(initial(document));return}
     if(action==='start'){activate($('practice'));return}

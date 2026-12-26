@@ -5254,8 +5254,9 @@ test('The three Russian bottle labels and the inspection drawer survive bench ba
    const o={...checkDesk(presets[3]),extras};
    const table=workbench(o,'Пилот',2,'blue',true);
    const labels=table.children.map(m=>m.userData.tool).filter(t=>t?.label);
-   assert.deepEqual(labels.map(t=>[t.action,t.label]),extras?[]:
-    [['service','Масло'],['wheels','Намазка'],['motor','Флюс']]);
+   const paints=pigments.map(([,name],i)=>[inkAction(i),name]);
+   const supplies=extras?[]:[['service','Масло'],['wheels','Намазка'],['motor','Флюс']];
+   assert.deepEqual(labels.map(t=>[t.action,t.label]),[...paints,...supplies]);
    for(const t of labels)assert.ok(printed.has(t.label.toUpperCase()));
    assert.ok(printed.has('ТЕХКОМ'));
   }
@@ -11779,6 +11780,26 @@ test('Bench batches preserve metal and rubber finishes, keep label UVs inside th
 import {scrubWork,scrubResistance} from './wear.js';
 import {matchCut,forecastNote,wheelTime} from './wheel-ui.js';
 import {inkAction,pigments} from './bench-supplies.js';
+import {nextPigment,pigmentName,adjacentPot} from './pigments.js';
+
+test('Workbench and paint studio cycle the same ten colours in both directions',()=>{
+ const values=pigments.map((_,i)=>'#'+inkAction(i).slice(4));
+ assert.equal(new Set(values).size,10);
+ for(const [i,value] of values.entries()){
+  assert.equal(pigmentName(value),pigments[i][1]);
+  assert.equal(nextPigment(value,1).value,values[(i+1)%values.length]);
+  assert.equal(nextPigment(value,-1).value,values.at(i-1));
+ }
+ assert.equal(nextPigment('#efe4c8',1).value,values[0]);
+ assert.equal(nextPigment('#efe4c8',-1).value,values.at(-1));
+ const rack={querySelector:q=>bottles.find(b=>q==='[data-ink="'+b.dataset.ink+'"]')};
+ const bottles=values.map(ink=>({dataset:{ink},parentElement:rack,hidden:true}));
+ bottles[0].hidden=false;
+ assert.equal(adjacentPot(bottles[0],1),bottles[0]);
+ bottles[7].hidden=false;
+ assert.equal(adjacentPot(bottles[0],1),bottles[7]);
+ assert.equal(adjacentPot(bottles[0],-1),bottles[7]);
+});
 
 test('Solid axle scrub follows the two paths, vanishes with one unloaded wheel and respects handedness',()=>{
  for(const {id} of classes){
@@ -11907,6 +11928,7 @@ test('Paint bottles on both doors and the wooden shelf match their printed colou
    for(const a of paints){
     const i=pigments.findIndex((_,j)=>inkAction(j)===a.action);
     assert.ok(i>=0&&words.has(pigments[i][1].toUpperCase()));
+    assert.equal(a.mesh.userData.tool.label,pigments[i][1]);
     assert.equal(a.mesh.children.length,1);
     const mat=a.mesh.children[0].material;
     assert.equal(mat.name,'bench-fittings');

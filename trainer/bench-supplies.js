@@ -1,10 +1,7 @@
 import * as T from 'three';
 
-export const pigments=[
- [0xf23421,'Красная'],[0x0a8eff,'Голубая'],[0xffcd11,'Жёлтая'],[0x09d6bb,'Бирюзовая'],[0xb05afb,'Фиолетовая'],
- [0xec3586,'Розовая'],[0x83dc14,'Салатовая'],[0xffffff,'Белая'],[0x212431,'Чёрная'],[0xfd6512,'Оранжевая']
-];
-export const inkAction=i=>'ink-'+pigments[i][0].toString(16).padStart(6,'0');
+import {pigments,inkAction} from './pigments.js';
+export {pigments,inkAction};
 
 // A single padded map per bench. Service supplies above, paint below.
 export function supplyPrints({print,finish,add,live},hardware){
@@ -284,7 +281,7 @@ export function paintPot(kit,i,x,y,z,wide=false){
   block(kit.light,x,y+h+11,z+neck,7,3,1.1);
   block(milk,x,y+h+13,z+neck+.5,7,1,.75);
  }
- end(inkAction(i),wide?5:10);
+ end(inkAction(i),wide?5:10,0,pigments[i][1]);
 }
 
 export function cabinetDriver(kit,x,seat,z,dark){

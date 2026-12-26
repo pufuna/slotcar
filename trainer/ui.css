@@ -1186,6 +1186,10 @@ body.atDesk:has(#desk[data-page=""]) main{height:100vh}
 #deskBar #homeFrame b{white-space:normal;line-height:1.24}
 #pitView #pitStage .toolPoints button:before{width:9px;height:9px;background:var(--red)}
 #pitView #pitStage .toolPoints button:focus-visible{z-index:2}
+#pitView #pitStage .toolPoints button[data-ink]:before{background:var(--ink);box-shadow:0 0 0 1px #24181047}
+#pitView #pitStage .toolPoints button[data-ink]{pointer-events:none}
+#pitView #pitStage .toolPoints button[data-ink][tabindex="-1"]:not(:focus-visible,.padFocus){opacity:0}
+#pitView #pitStage .toolPoints button[data-ink]:is(:focus-visible,.padFocus){z-index:3;outline-color:var(--ink);box-shadow:0 0 0 5px #201914ab}
 #deskStage #pitAngles button[aria-pressed=true],#pitTabs [aria-pressed=true],#seasonNav button[aria-pressed=true],#tourGroups [aria-pressed=true],#netTabs [aria-pressed=true],:is(#kitHeat,#benchMode) button[aria-pressed=true]{color:white;background:var(--red)}
 #fitFoot{background:var(--paper);padding:1.2vh 1.5vw;bottom:2.6vh;left:2vw;right:2vw;border-radius:10px;box-shadow:0 3px 14px #201e1620}
 #fitFoot #fitReset{background:var(--tile);color:var(--primary)}
