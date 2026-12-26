@@ -70,7 +70,26 @@ app.whenReady().then(async()=>{
  }
  wc.sendInputEvent({type:'keyUp',keyCode:'Z'});
  console.log('Two laps after mouse lane change and held throttle');
- press('L');await until(picker);
+ // Pausing while still on full throttle moves focus to a dialog button.
+ // Auto-repeat must not arm that button, even on the first frame open.
+ async function holdThrough(keyCode,open){
+  const before=await js('repeats');
+  wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+  press(keyCode);await until(open);
+  for(let n=0;n<3;n++)for(const type of ['keyDown','char']){
+   wc.sendInputEvent({type,keyCode:'Space',modifiers:['isAutoRepeat']});
+  }
+  wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+  await until('repeats==='+String(before+3));
+  assert.equal(await js(open),true);
+ }
+ await holdThrough('J',"el('lapBook').open");
+ // A deliberate new press still activates the focused Close button.
+ await js("el('bookClose').focus();0");
+ for(const type of ['keyDown','char','keyUp'])wc.sendInputEvent({type,keyCode:'Space'});
+ await until("!el('lapBook').open");
+ await holdThrough('L',picker);
+ console.log('Held Space does not act on a newly focused dialog');
  press('4');await until("!el('modal').open&&el('badge').textContent==='4'");
  assert.equal(await js('opens'),2);
  await js(`window.pad={index:0,connected:true,id:'QA',mapping:'standard',axes:[0,0,0,0],

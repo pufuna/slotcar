@@ -1137,7 +1137,14 @@ function viewAction(action){
  }
  overlay.show();snap=true;
 }
+// Pausing clears throttle immediately, but the original physical press
+// still belongs to the track until keyup, even if a dialog gains focus.
+let drivingSpace=false;
 window.onkeydown=e=>{
+ if(e.code==='Space'){
+  if(e.repeat&&drivingSpace){e.preventDefault();return}
+  if(!e.repeat)drivingSpace=false;
+ }
  if($('lapBook').open){
   if(e.code==='KeyJ'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey)$('lapBook').close();
   return;
@@ -1187,12 +1194,18 @@ window.onkeydown=e=>{
   e.preventDefault();staged.press(e.code);if(!running)change();
  }
  if(e.code==='Space'){
-  e.preventDefault();
+  e.preventDefault();drivingSpace=true;
   if(inspect){if(!stationaryView())playPreview(!playing);return}
   key=true;if(!running)change();
  }
 };
-window.onkeyup=e=>{brakeKeys.release(e.code);staged.release(e.code);if(e.code==='Space')key=false};
+window.onkeyup=e=>{
+ brakeKeys.release(e.code);staged.release(e.code);
+ if(e.code==='Space'){
+  if(drivingSpace)e.preventDefault();
+  drivingSpace=key=false;
+ }
+};
 screen.onpointerdown=e=>{
  if(e.button)return;
  screen.setPointerCapture(e.pointerId);
@@ -1207,7 +1220,7 @@ screen.onpointermove=e=>{
 screen.onlostpointercapture=window.onpointerup=window.onpointercancel=()=>{
  mouse=false;drag=null;if(inspect)screen.style.cursor='grab';
 };
-window.onblur=()=>{brakeKeys.clear();if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
+window.onblur=()=>{drivingSpace=false;brakeKeys.clear();if(running&&!multiplayer.active)change();mouse=key=false;staged.clear()};
 let port,reader,level=null,stamp=0,low=null,high=null;
 function serialStatus(){
  const connected=Boolean(port);
