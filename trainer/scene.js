@@ -34,7 +34,6 @@ import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoPad} from './pico.js';
 import {triggerPanel} from './trigger-ui.js';
 import {padUI} from './pad-ui.js';
-import {tyreUse} from './wheels.js';
 import {makeContact} from './contact.js';
 import {friends} from './friends.js';
 import {RubberMap} from './rubber-map.js';
@@ -1303,7 +1302,6 @@ function render(delta,now){
   if(loose||preview&&stationaryView())mesh.aimPickup(0);
   else mesh.aimPickup(body.heading,body.grade);
   mesh.setLaneLight(preview&&onMat()?null:course.laneLight,race.index,race.track.roadUV(distance),loose);
-  mesh.tyreUse.value=tyreUse(race.wheelTravel);
   mesh.setWear(race.tyres);
   mesh.setDamage(race.damage);
   mesh.setWheelTravel(preview?previewTravel*race.tyres.ratio:view.driveTravel,preview?previewTravel:view.rollTravel);

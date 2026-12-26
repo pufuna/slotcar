@@ -15,18 +15,37 @@ export function toolFinish(){
   shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    finishRM=uv;
-   localMM=position;`);
+   localMM=position;
+   if(uv.y<0.)localMM.yz=normal.yz;`);
   shader.fragmentShader=varyings+'uniform sampler2D toolNoise; uniform float toolLevel;\n'+shader.fragmentShader
-   .replace('#include <metalnessmap_fragment>','float metalnessFactor=finishRM.y;')
+   .replace('#include <map_fragment>',`
+    #ifdef USE_MAP
+     if(finishRM.x>1.5)diffuseColor*=texture2D(map,finishRM-2.);
+    #endif`)
+   .replace('#include <metalnessmap_fragment>','float metalnessFactor=finishRM.x>1.5?0.:abs(finishRM.y);')
    .replace('#include <roughnessmap_fragment>',`
-    float roughnessFactor=finishRM.x;
-    if(toolLevel>1.5){
+    float roughnessFactor=finishRM.x>1.5?.49:abs(finishRM.x);
+    if(toolLevel>1.5&&finishRM.x<1.5){
      // Brushed grain follows each face. Mips suppress subpixel scratches.
      vec2 st=vec2(localMM.x+.51*localMM.z,localMM.y+.73*localMM.z);
-     vec2 freq=mix(vec2(.032),vec2(.004,.061),finishRM.y);
+     vec2 freq=mix(vec2(.032),vec2(.004,.061),abs(finishRM.y));
      vec2 dust=texture2D(toolNoise,st*freq).rg-.5;
      roughnessFactor+=dust.g*.18;
-     diffuseColor.rgb*=1.+dust.r*(.10+.26*finishRM.y);
+     diffuseColor.rgb*=1.+dust.r*(.10+.26*abs(finishRM.y));
+     if(finishRM.x<0.){
+      // Open-pore sponge, filtered at table distance.
+      vec3 pore=texture2D(toolNoise,st*.28).rgb;
+      diffuseColor.rgb*=.99+.68*(pore.r-.5)-.63*smoothstep(.57,.82,pore.g);
+     }else if(finishRM.y<0.){
+      // Diamond knurl on the replaceable-bit driver's grip. A whole
+      // number of teeth around the barrel keeps the seam invisible.
+      float angle=atan(localMM.y,localMM.z)*38.;
+      float phase=localMM.x*4.55;
+      float fade=1.-smoothstep(1.3,3.8,max(fwidth(angle),fwidth(phase)));
+      float facets=min(cos(angle+phase),cos(angle-phase));
+      diffuseColor.rgb*=.96+facets*fade*.42;
+      roughnessFactor-=facets*fade*.17;
+     }
     }`);
  };
  return material;
@@ -35,9 +54,15 @@ export function toolFinish(){
 export function finishVertices(g,m){
  const {position,uv}=g.attributes;
  const color=new T.Uint16BufferAttribute(position.count*3,3,true);
+ // Signs select the two special finishes without extra attributes.
+ const r=m.pattern==='sponge'?-m.roughness:m.roughness;
+ const v=m.pattern==='knurl'?-m.metalness:m.metalness;
  for(let i=0;i<position.count;i++){
   color.setXYZ(i,m.color.r,m.color.g,m.color.b);
-  uv.setXY(i,m.roughness,m.metalness);
+  // Shift atlas coordinates outside the range occupied by physical
+  // finishes so decals join their bottle in the same draw call.
+  if(m.pattern==='print')uv.setXY(i,2+uv.getX(i),2+uv.getY(i));
+  else uv.setXY(i,r,v);
  }
  g.setAttribute('color',color);
 }

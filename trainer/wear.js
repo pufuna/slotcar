@@ -11,6 +11,26 @@ export const referenceSpeed=8;
 export function exposure(dt,travel,spin=0,slide=0){
  return .85*dt+.15*travel/referenceSpeed+dt*(.24*Math.abs(spin)+.12*Math.min(1,slide*slide));
 }
+// The solid rear axle forces both tyres to turn through the same angle.
+// At unit road speed the two paths require 1 ± k*halfGauge and the two
+// rolling radii are 1 ± delta. Remove their common rotation by minimising
+// the squared slip weighted by the two normal loads (1 ± skew). This
+// isolates the incompatible part without counting driven wheelspin twice.
+// Result is a dimensionless mean square, zero on a matched straight or
+// with either tyre airborne. Positive curvature is a right turn.
+export function scrubWork(k,halfGauge,skew,tyres){
+ const delta=(tyres.rightLoss-tyres.leftLoss)/tyres.diameter;
+ const mismatch=k*halfGauge-delta;
+ return Math.max(0,1-skew*skew)*mismatch*mismatch/(1+2*skew*delta+delta*delta);
+}
+
+// Equivalent rolling resistance in m/s². Smooth take-up near rest and
+// saturation as the sponge starts sliding. Provisional club coefficients.
+export function scrubResistance(work,speed){
+ const v2=speed*speed;
+ return 16*work/(1+20*work)*v2/(1+v2);
+}
+
 export class TyreSet{
  constructor(id,setup){
   this.initial=setup?.clearance??freshClearance;

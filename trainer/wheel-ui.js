@@ -1,7 +1,17 @@
 import {TyreSet} from './wear.js';
-import {materials} from './wheel-kit.js';
+import {materials,cuts} from './wheel-kit.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
+// The machine has 0.1 mm diameter steps. Its largest reachable common
+// diameter takes the least material off the more worn side.
+export function matchCut(t){
+ if(Math.abs(t.leftLoss-t.rightLoss)<.0025)return null;
+ let best=null;
+ for(const cut of cuts){
+  if(cut<=t.clearance+1e-9&&cut>(best??0))best=cut;
+ }
+ return best;
+}
 export function lathe(profile,installed){
  const {wheels,setup:s,id}=profile;
  const {rim,axle}=wheels;
@@ -10,20 +20,29 @@ export function lathe(profile,installed){
  const contact=t.reserve/60;
  t.advance(minutes*60);
  const warn=t.gearGap!==null&&t.gearGap<t.clearance;
+ const microns=loss=>Math.round(2000*(t.freshRadius-loss));
+ const diam=loss=>fmt(microns(loss)/1000,3);
+ $('wheelLeft').textContent=diam(t.leftLoss)+' мм';
+ $('wheelRight').textContent=diam(t.rightLoss)+' мм';
+ // Match the subtraction on the two displayed micrometre readings.
+ $('wheelDiff').textContent=fmt(Math.abs(microns(t.leftLoss)-microns(t.rightLoss))/1000,3)+' мм';
  $('wheelTimeValue').textContent=minutes?'+'+minutes+' мин':'Сейчас';
  $('wheelSpec').textContent=rim.name+' · '+materials[rim.material]+' · ширина '+fmt(rim.width,1)+
   ' мм · ось '+fmt(axle)+' мм · '+(rim.measured?'':'≈ ')+fmt(rim.grams)+' г за пару дисков';
  const stats=$('wheelForecast');
  stats.replaceChildren();
- for(const [label,value] of [
-  ['Ø колеса',t.diameter],['Клиренс',t.clearance],['Слой резины',(t.diameter-rim.diameter)/2],
-  [t.gearGap===null?'За оборот':'Под шестернёй',t.gearGap??profile.rollout/t.ratio]]){
+ for(const [label,value,unit='мм'] of [
+  [minutes?'За оборот':'Ø средний',minutes?profile.rollout/t.ratio:t.diameter],['Клиренс',t.clearance],
+  ['Слой резины',t.freshRadius-Math.max(t.leftLoss,t.rightLoss)-rim.diameter/2],
+  t.gearGap===null?['До касания',t.reserve/60,'мин']:['Под шестернёй',t.gearGap]]){
   const cell=document.createElement('span'),b=document.createElement('b');
-  b.textContent=fmt(value)+' мм';
+  b.textContent=fmt(value,unit==='мм'?2:1)+' '+unit;
   if(value<=.001)b.className='critical';
   cell.append(label,b);stats.append(cell);
  }
+ $('wheelLimit').classList.toggle('critical',minutes>=contact);
  $('wheelLimit').textContent=contact<=0?(warn?'Шестерня':'Шасси')+' уже задевает полотно.':
+  minutes>=contact?'При 8 м/с '+(warn?'шестерня':'шасси')+' коснётся полотна через '+fmt(contact,1)+' мин.':
   'При 8 м/с до касания '+(warn?'шестернёй':'шасси')+' остаётся примерно '+fmt(contact,1)+' мин.';
  const ctx=$('wheelDrawing').getContext('2d');
  ctx.save();ctx.scale(2,2);

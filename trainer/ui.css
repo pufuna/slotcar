@@ -865,6 +865,10 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 #wheelLathe{background:var(--paper);border-radius:12px;border:1px solid #47372b30;margin-top:12px;padding:12px 14px;font-variant-numeric:tabular-nums}
 #wheelSpec,#wheelLimit{color:var(--muted);font-size:13px}
 #wheelLimit{color:var(--good)}
+#wheelLimit.critical{color:var(--red)}
+#wheelPair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;border-top:1px solid #47372b24;padding:8px 0;color:var(--muted);font-size:12px}
+#wheelPair b{display:block;color:var(--primary);font-size:14px}
+#tunePanel #wheelMatch{height:auto;min-height:34px;margin-top:8px;white-space:normal}
 .wheelView{display:grid;grid-template-columns:37% 1fr;gap:12px;align-items:center;margin:5px 0}
 .wheelView label{display:flex;justify-content:space-between;font-size:14px;margin:0}
 #wheelDrawing{width:100%;max-height:142px;object-fit:contain}

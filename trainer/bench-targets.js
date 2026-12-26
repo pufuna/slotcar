@@ -11,6 +11,9 @@ export function targets(root,tray,o){
    for(const node of mesh.children)if(node.isMesh){
     const g=node.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox);
    }
+   // The door's rails project past the paint and tools. Only the
+   // backing panel should intercept picks behind those individual items.
+   if(hinge)b.max.z=b.min.z+18;
    bounds=b.expandByScalar(1.6);
   }
   const pos=bounds.getCenter(new T.Vector3());
@@ -31,13 +34,43 @@ export function targets(root,tray,o){
   if(spareClass(o.extra))add(root.spare,'spare',13,0,box(-228,24,126,166,45,103));
   add(root.bench,'inspect',0,0,box(0,12,121,210,23,110));
  }
+ const mounted=items.filter(a=>a.mesh.userData.tool?.door);
+ for(const a of mounted)a.door=items.find(b=>b.hinge===a.mesh.userData.tool.door);
  const hit=new T.Vector3();
+ // A rack is mostly air. A broad box is useful for selecting the rack
+ // itself but must not hide a paint pot visible through two empty pins.
+ // Check actual triangles only where two tool hits compete. Piece
+ // geometries are baked in desk coordinates, before hover transforms.
+ const probe=new T.Raycaster(),hits=[];
+ const proxy=new T.Mesh();
+ function blocks(a,ray,limit){
+  probe.ray.copy(ray);
+  probe.far=Math.sqrt(limit);
+  for(const child of a.mesh.children)if(child.isMesh){
+   proxy.geometry=child.geometry;proxy.material=child.material;
+   hits.length=0;proxy.raycast(probe,hits);
+   if(hits.length)return true;
+  }
+  return false;
+ }
  function pick(ray){
-  let nearest=Infinity,item;
+  let nearest=Infinity,item,paint,depth=Infinity;
   for(const a of items){
    if(!ray.intersectBox(a.bounds,hit))continue;
    const d=hit.distanceToSquared(ray.origin);
    if(d<nearest){nearest=d;item=a}
+   if(d<depth&&a.action.startsWith('ink-')){depth=d;paint=a}
+  }
+  if(paint&&item!==paint){
+   let best=paint;
+   for(const a of items){
+    if(!ray.intersectBox(a.bounds,hit))continue;
+    const d=hit.distanceToSquared(ray.origin);
+    if(d>=depth)continue;
+    if(a.mesh.userData.tool&&a.lift>0&&!blocks(a,ray,depth))continue;
+    best=a;depth=d;
+   }
+   return best;
   }
   if(item||tray)return item;
   const action=pickTool(ray,o,false);
@@ -61,6 +94,14 @@ export function targets(root,tray,o){
    }else if(a.lift<0)node.position.z-=a.lift*t;
    else if(a.action==='body'&&node.liftCover)node.liftCover(t*a.lift);
    else node.position.y+=a.lift*t;
+  }
+  // Paint and keys inherit the swing, while retaining independent lift.
+  // Never move their pick volumes with the door.
+  for(const a of mounted){
+   const door=a.door.mesh;
+   a.mesh.position.x=a.base.x+door.position.x-a.door.base.x;
+   a.mesh.position.z=a.base.z+door.position.z-a.door.base.z;
+   a.mesh.rotation.y=a.angle+door.rotation.y-a.door.angle;
   }
   return more;
  }

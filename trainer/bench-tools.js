@@ -38,16 +38,16 @@ export function solderStation(style,kit){
  turn(silver,bx,19,205,[[0,0],[0,26],[4,28],[20,28],[21,27],[21,25],[16,24],[16,0]]);
  tube(black,bx,35,205,24,2);
  tube(gold,bx,37,205,23,2);
- const wire=new T.TorusGeometry(4.4,.64,4,9);
- for(let i=0;i<36;i++){
-  const t=i*2.4,r=19*Math.sqrt(i/36);
+ const loops=kit.live?36:10,wire=new T.TorusGeometry(4.4,.64,4,kit.live?9:6);
+ for(let i=0;i<loops;i++){
+  const t=i*2.4,r=19*Math.sqrt(i/loops);
   add(i%3?gold:brushed,wire.clone().rotateX(.7+i*.17).rotateY(t),
    bx+r*Math.sin(t),39+(i%4)*.68,205+r*Math.cos(t));
  }
  const tilt=compact?.20:.32,center=compact?44:55;
  const point=(d,h=0)=>[319,center+Math.sin(tilt)*d+Math.cos(tilt)*h,147+Math.cos(tilt)*d-Math.sin(tilt)*h];
  const part=(m,d,len,r,r2=r,sides=20)=>{
-  add(m,new T.CylinderGeometry(r2,r,len,sides).rotateX(Math.PI/2-tilt),...point(d));
+  add(m,new T.CylinderGeometry(r2,r,len,kit.live?sides:Math.min(10,sides)).rotateX(Math.PI/2-tilt),...point(d));
  };
  const foot=compact?11:12;
  block(brushed,319,19+(center-foot-19)/2,148,34,center-foot-19,26,2);

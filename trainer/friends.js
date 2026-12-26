@@ -174,6 +174,7 @@ export function friends(ui){
    for(const s of heat){
     s.archDrag=staging.archDrag;
     s.splitHeat=staging.splitHeat;
+    s.axleScrub=staging.axleScrub;
    }
    clearTimeout(timeout);
    const active=queue;

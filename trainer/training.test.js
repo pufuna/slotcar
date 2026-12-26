@@ -11790,3 +11790,147 @@ test('Bench batches preserve metal and rubber finishes, keep label UVs inside th
   }
  }finally{delete globalThis.document}
 });
+
+import {scrubWork,scrubResistance} from './wear.js';
+import {matchCut} from './wheel-ui.js';
+import {inkAction,pigments} from './bench-supplies.js';
+
+test('Solid axle scrub follows the two paths, vanishes with one unloaded wheel and respects handedness',()=>{
+ for(const {id} of classes){
+  const t=new TyreSet(id),h=t.wheels.offset/1000;
+  assert.equal(scrubWork(0,h,0,t),0);
+  assert.ok(scrubWork(3,h,0,t)>scrubWork(1,h,0,t));
+  t.advance(1340,1340,-.8);
+  const a=(t.rightLoss-t.leftLoss)/t.diameter;
+  assert.ok(a>0&&scrubWork(a/h,h,0,t)<1e-20);
+  assert.ok(scrubWork(1,h,0,t)<scrubWork(-1,h,0,t));
+  for(const skew of [-1,-.4,0,.4,1]){
+   const w=scrubWork(2.5,h,skew,t);
+   assert.equal(w,scrubWork(-2.5,h,-skew,{...t,leftLoss:t.rightLoss,rightLoss:t.leftLoss}));
+   if(Math.abs(skew)===1)assert.equal(w,0);
+   const v=(1+skew*(a+2.5*h)+a*2.5*h)/(1+2*skew*a+a*a);
+   const expected=((1+skew)*(v*(1+a)-1-2.5*h)**2+(1-skew)*(v*(1-a)-1+2.5*h)**2)/2;
+   assert.ok(Math.abs(w-expected)<1e-12);
+   assert.equal(scrubResistance(w,0),0);
+   assert.ok(scrubResistance(w,20)<.8);
+  }
+  t.replace();t.advance(3600);
+  assert.equal(t.clearance,0);
+ }
+});
+
+test('Solid axle resistance costs speed and rubber on a bend but leaves matched straight running unchanged',()=>{
+ for(const {id} of classes){
+  function coast(k,enabled){
+   const s=new Session(3,tunedProfile(id));
+   s.axleScrub=enabled;
+   s.track={...s.track,pose:()=>({k,slope:0})};
+   s.v=s.wheelSpeed=2.8;
+   for(let j=0;j<20;j++)s.tick(0,0);
+   assert.equal(s.offs,0);
+   return s;
+  }
+  const straight=coast(0,true),legacy=coast(0,false);
+  assert.equal(straight.v,legacy.v);assert.equal(straight.tyres.loss,legacy.tyres.loss);
+  for(const k of [-2.5,2.5]){
+   const fresh=coast(k,true),old=coast(k,false);
+   assert.ok(fresh.v<old.v&&fresh.v>old.v-.015,id);
+   assert.ok(fresh.tyres.exposure>old.tyres.exposure);
+   const before=fresh.tyres.exposure;
+   fresh.deslot(fresh.track.pose(0));fresh.tick(0);
+   assert.equal(fresh.tyres.exposure,before);
+  }
+ }
+});
+
+test('The SC54 grid enables axle scrub only with unanimous support, also after changing lanes',()=>{
+ for(const legacy of [false,true]){
+  const slots=[1,4,6],host=new RaceStart(true,1,slots);
+  const guests=slots.slice(1).map(i=>new RaceStart(false,i,slots));
+  host.loaded(0);
+  let jobs=[];
+  for(const g of guests){
+   const ready=g.loaded(0)[0][1];
+   if(legacy&&g.local===6)delete ready.scrub;
+   jobs.push(...host.receive(g.local,ready,10));
+  }
+  let now=20;
+  while(jobs.length){
+   const [lane,p]=jobs.shift(),g=guests.find(x=>x.local===lane);
+   for(const [,echo] of g.receive(1,p,now+=5))jobs.push(...host.receive(lane,echo,now+=5));
+  }
+  for(const peer of [host,...guests]){
+   assert.ok(peer.green&&peer.archDrag&&peer.splitHeat);
+   assert.equal(peer.axleScrub,!legacy);
+  }
+  const s=new Session(0,tunedProfile('es32'));s.axleScrub=host.axleScrub;
+  assert.equal(changePracticeLane(s,1,[null,new RubberLane()]).axleScrub,!legacy);
+ }
+ const g=new RaceStart(false,1,[0,1]);g.loaded(0);g.receive(0,{t:'start'},5);
+ assert.equal(g.axleScrub,false);
+});
+
+test('Pair truing selects the least cut available on both sides and bench pickup follows the selected set',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const s=new Session(3,tunedProfile(id)),t=s.tyres;
+   assert.equal(matchCut(t),null);
+   t.advance(730,730,.6);
+   const cut=matchCut(t);
+   assert.ok(cut>=.4&&cut<=t.clearance&&cut+.05>t.clearance);
+   const profile=tunedProfile(id,s.car.tyres,{...s.car.setup,clearance:cut});
+   const plan=refitPlan(s,profile);
+   assert.ok(plan.cut&&!plan.replace);
+   const r=refitPractice(s,profile);
+   assert.equal(r.tyres.seconds,t.seconds);
+   assert.equal(r.tyres.leftLoss,r.tyres.rightLoss);
+   assert.ok(r.tyres.diameter<=2*(t.freshRadius-Math.max(t.leftLoss,t.rightLoss))+1e-9);
+   const model=buildModel(id);
+   model.setWear(t);
+   assert.ok(model.tyreUse.value>.9);
+   model.setWear(r.tyres);assert.equal(model.tyreUse.value,0);
+   t.advance(2500,2500,.6);assert.equal(matchCut(t),null);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Paint bottles on both doors and the wooden shelf match their printed colours and keep independent picks',()=>{
+ const words=new Set();
+ const ctx=new Proxy({fillText:x=>words.add(x)},{get:(target,k)=>target[k]??(()=>ctx)});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const data of presets){
+   const o=checkDesk(data),bench=workbench(o,'Пилот',2,'blue',true);
+   const actions=benchTargets({bench,main:new Group(),spare:new Group()},null,o);
+   const paints=actions.items.filter(a=>a.action.startsWith('ink-'));
+   for(const door of actions.items.filter(a=>a.hinge)){
+    actions.step(door,180);
+    const mounted=actions.items.filter(a=>a.door===door);
+    assert.equal(mounted.length,10);
+    for(const a of mounted){
+     assert.equal(a.mesh.rotation.y,door.mesh.rotation.y);
+     assert.equal(a.mesh.position.x,door.mesh.position.x);
+    }
+    actions.reset();
+   }
+   assert.equal(paints.length,[10,19,0,10][o.box]);
+   for(const a of paints){
+    const i=pigments.findIndex((_,j)=>inkAction(j)===a.action);
+    assert.ok(i>=0&&words.has(pigments[i][1].toUpperCase()));
+    assert.equal(a.mesh.children.length,1);
+    const mat=a.mesh.children[0].material;
+    assert.equal(mat.name,'bench-fittings');
+    assert.ok(mat.map);
+    for(const x of [-.26,0,.26])for(const tilt of [-.18,-.60]){
+     const dir=new Vector3(x,tilt,-1);
+     const ray=new Ray(a.pos.clone().addScaledVector(dir,-500),dir.normalize());
+     assert.equal(actions.pick(ray)===a,true,o.box+' '+a.action+' '+x);
+     actions.step(a,155);assert.equal(actions.pick(ray)===a,true);
+     actions.reset();
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});

@@ -8,7 +8,7 @@ import {shellDrag} from './shell-fit.js';
 import {intact} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
-import {TyreSet,exposure} from './wear.js';
+import {TyreSet,exposure,referenceSpeed,scrubWork,scrubResistance} from './wear.js';
 import {RubberLane,TyreContact} from './rubber.js';
 import {classes} from './classes.js';
 import {coast,rearSlip,releaseGuide,traction} from './motion.js';
@@ -31,6 +31,7 @@ export class Session{
   // Integrate rotation at the instantaneous radius. Recomputing it from
   // total distance would make every earlier lap spin faster as tyres wear.
   this.driveTravel=0;
+  this.axleScrub=true;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
@@ -203,7 +204,9 @@ export class Session{
   const surge=Math.max(0,push-this.settledDrive);
   this.settledDrive+=(push-this.settledDrive)*(1-Math.exp(-dt/.035));
   const previous=this.v,previousWheel=this.wheelSpeed;
-  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??this.car.drag??.027)*this.v*this.v-.6-drag-shellDrag(this,rollingSpeed)-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
+  const scrub=this.axleScrub?scrubWork(k,this.contact.halfGauge,this.skew,this.tyres):0;
+  const resistance=scrubResistance(scrub,previous);
+  this.v=Math.max(0,this.v+(drive-(this.car.wind?.drag??this.car.drag??.027)*this.v*this.v-.6-drag-resistance-shellDrag(this,rollingSpeed)-binding(mech,this.v)-bearingDrag(this.car,this.v,this.motorTemp)-axle*(.8+.28*this.v)-9.81*slope)*dt);
   this.wheelSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   // Use only the change in surface speed during this step, never a
   // stale pre-impact or pre-marshalling wheel speed. The new loads act
@@ -237,7 +240,12 @@ export class Session{
    this.deslot(pose);return;
   }
   const advance=(previous+this.v)*.5*dt;
-  if(advance>0)this.tyres.advance(dt,exposure(dt,advance,this.spin,this.slide),this.skew);
+  if(advance>0){
+   // Energy dissipated per metre. Leave the calibrated rolling wear
+   // alone on a straight, in a mixed-version heat or at a standstill.
+   const extra=advance*resistance/(referenceSpeed*6);
+   this.tyres.advance(dt,exposure(dt,advance,this.spin,this.slide)+extra,this.skew);
+  }
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){

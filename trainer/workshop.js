@@ -19,7 +19,7 @@ import {windTunnel} from './wind-tunnel.js';
 import {armatureLabel,frameList,frameDrive,arm12Label,bellLabel,windingLabel,usesFalcon} from './equipment.js';
 import {repairView} from './repair-ui.js';
 import {parts,worst,straighten,intact} from './damage.js';
-import {lathe} from './wheel-ui.js';
+import {lathe,matchCut} from './wheel-ui.js';
 import {refitPlan} from './refit.js';
 import {TyreSet} from './wear.js';
 import {choices,tunedProfile} from './setup.js';
@@ -146,14 +146,16 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('wheelTime').oninput=()=>draw();
  const draw=()=>{
   const {kit,setup:s,ratio,rollout,weight,guideShare}=profile;
+  const changed=JSON.stringify(setup)!==JSON.stringify(s);
+  const plan=temporary?null:swap?{restart:true}:changed?refitPlan(game,profile):null;
+  const wheels=plan?.tyres??(changed?new TyreSet(id,s):game.tyres);
   const stats=$('tuneStats');stats.replaceChildren();
-  for(const [label,value] of [['Передача',fmt(ratio,2)+' ∶ 1'],['За оборот',fmt(rollout,2)+' мм'],['Масса',fmt(weight,1)+' г'],['На флаге',fmt(guideShare*100)+' %']]){
+  for(const [label,value] of [['Передача',fmt(ratio,2)+' ∶ 1'],['За оборот',fmt(rollout/wheels.ratio,2)+' мм'],['Масса',fmt(weight,1)+' г'],['На флаге',fmt(guideShare*100)+' %']]){
    const block=document.createElement('span'),b=document.createElement('b');
    b.textContent=value;block.append(label,b);stats.append(block);
   }
   const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
   $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Зацеп '+delta('grip');
-  const changed=JSON.stringify(setup)!==JSON.stringify(s);
   const repaired=Object.keys(damage).some(k=>damage[k]!==game.damage[k]);
   $('tuneApply').textContent=changed||swap?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
   $('tuneApply').onclick=()=>{
@@ -169,7 +171,6 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('fitName').textContent=active===GEAR?(s.module?'М'+fmt(s.module,2)+(s.cut?' · '+s.cut+'°':'')+'    /    ':'')+s.pinion+' : '+s.spur:
    active===0?kit.name:kit.frame;
   $('kitDescription').hidden=![0,1,GEAR].includes(active);
-  const plan=temporary?null:swap?{restart:true}:changed?refitPlan(game,profile):null;
   refitSummary(plan,game.started);
   const showBars=active===1;
   $('barBench').hidden=!showBars;
@@ -436,8 +437,23 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
   if(task()==='mount')$('fitName').textContent='Стойка BSR · JK '+s.frame.toUpperCase();
   $('repairPanel').hidden=active!==REPAIR||temporary;
-  const wheels=plan?.tyres??(changed?new TyreSet(id,s):game.tyres);
-  wear=active===WHEELS?lathe(profile,wheels):active===REPAIR||active===GEAR?wheels:0;
+  wear=active===WHEELS?lathe(profile,wheels):wheels;
+  if(active===WHEELS){
+   const match=$('wheelMatch'),select=controls.clearance;
+   const cut=temporary||swap||plan?.replace||plan?.restart||select.disabled||+$('wheelTime').value?
+    null:matchCut(wheels);
+   match.hidden=cut==null;
+   match.onclick=null;
+   if(cut!=null){
+    const target=2*(wheels.freshRadius-wheels.initial+cut);
+    match.textContent='Подобрать проточку пары до Ø '+fmt(target,2)+' мм';
+    match.onclick=()=>{
+     select.value=String(cut);
+     select.dispatchEvent(new Event('change'));
+     select.focus();
+    };
+   }
+  }
   const state=plan?.restart?intact():damage;
   shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels):state;
   if(plan?.restart)service.hidden=true;

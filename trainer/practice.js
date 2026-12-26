@@ -27,7 +27,7 @@ export function changePracticeLane(current,index,surfaces){
  if(!surfaces[index])throw RangeError('Нет такой дорожки');
  const next=new Session(index,current.car,current.course,surfaces[index]);
  for(const key of ['clock','tyres','mechanics','damage','motorTemp','offs','impacts',
-  'wheelTravel','driveTravel','rollTravel'])next[key]=current[key];
+  'wheelTravel','driveTravel','rollTravel','axleScrub'])next[key]=current[key];
  const history=new Map(current.otherLanes);
  history.set(current.index,current.laps);
  next.laps=history.get(index)??[];

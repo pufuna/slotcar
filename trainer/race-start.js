@@ -17,6 +17,7 @@ export class RaceStart{
   // entire heat to the last common model for each physical effect.
   this.archDrag=host;
   this.splitHeat=host;
+  this.axleScrub=host;
   this.green=0;
   this.late=0;
  }
@@ -33,7 +34,7 @@ export class RaceStart{
  loaded(now){
   if(this.ready.has(this.local))throw Error('already loaded');
   this.ready.add(this.local);
-  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1}]];
+  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1,scrub:1}]];
   return this.begin(now);
  }
  begin(now){
@@ -54,6 +55,7 @@ export class RaceStart{
    this.ready.add(lane);
    if(packet.arch!==1)this.archDrag=false;
    if(packet.heat!==1)this.splitHeat=false;
+   if(packet.scrub!==1)this.axleScrub=false;
    // Older guests do not advertise support. Do not send them probes.
    if(packet.sync===1)this.clocks.set(lane,{seq:0,best:Infinity,done:false});
    return this.begin(now);
@@ -80,6 +82,7 @@ export class RaceStart{
    const packet={t:'start'};
    if(this.archDrag)packet.arch=1;
    if(this.splitHeat)packet.heat=1;
+   if(this.axleScrub)packet.scrub=1;
    if(clock){
     packet.seq=clock.sample;
     packet.delay=this.green-clock.mid;
@@ -108,6 +111,7 @@ export class RaceStart{
   if(green>now+countdown+maxRoundTrip/2||green<now-9000)throw Error('clock timeout');
   this.archDrag=packet.arch===1;
   this.splitHeat=packet.heat===1;
+  this.axleScrub=packet.scrub===1;
   this.green=green;
   this.late=Math.max(0,(now-green)/1000);
   return [];

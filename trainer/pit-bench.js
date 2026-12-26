@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {finishVertices,toolFinish} from './bench-finish.js';
 import {solderStation,cutters} from './bench-tools.js';
+import {serviceSupplies,tyreRack,driver,partsDish,paintPot,supplyPrints,cabinetDriver} from './bench-supplies.js';
 import {setupBlock} from './setup-block.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -73,7 +74,7 @@ function cuttingMat(options){
 // batched as a whole, including the seven other pilots' workstations.
 export function bench(o,name,number,color,interactive=false){
  const group=new T.Group(),fixed=new Map(),hardware=toolFinish();
- let parts=fixed;
+ let parts=fixed,door=0;
  function batch(parent){
   for(const [m,gs] of parts){
    const mesh=new T.Mesh(mergeGeometries(gs),m);
@@ -85,7 +86,7 @@ export function bench(o,name,number,color,interactive=false){
   if(!interactive)return;
   const piece=new T.Group();
   batch(piece);group.add(piece);
-  piece.userData.tool={action,travel,hinge,label};
+  piece.userData.tool={action,travel,hinge,label,door};
   parts=fixed;
  }
 
@@ -108,23 +109,24 @@ export function bench(o,name,number,color,interactive=false){
   parts.get(m).push(g.translate(x,y,z));
  }
  function block(m,x,y,z,w,h,d,r=0,a=0){
-  const g=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
+  const g=r&&(interactive||r>=4)?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
   add(m,g.rotateY(a),x,y,z);
  }
  function tube(m,x,y,z,r,h,axis='y',end=r){
-  const g=new T.CylinderGeometry(end,r,h,r>17?32:r>8?20:r>2?12:8);
+  const n=r>17?32:r>8?20:r>2?12:8;
+  const g=new T.CylinderGeometry(end,r,h,interactive?n:Math.max(6,n/2));
   if(axis==='x')g.rotateZ(-Math.PI/2);
   if(axis==='z')g.rotateX(Math.PI/2);
   add(m,g,x,y,z);
  }
  function turn(m,x,y,z,profile,segments=24){
-  const g=new T.LatheGeometry(profile.map(([h,r])=>new T.Vector2(r,h)),segments);
+  const g=new T.LatheGeometry(profile.map(([h,r])=>new T.Vector2(r,h)),interactive?segments:Math.min(segments,10));
   add(m,g,x,y,z);
  }
  function line(m,r,...points){
   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
   const steps=points.length>100?points.length-1:points.length*5;
-  add(m,new T.TubeGeometry(path,steps,r,8),0,0,0);
+  add(m,new T.TubeGeometry(path,interactive?steps:Math.ceil(.55*steps),r,interactive?8:5),0,0,0);
  }
  // A separate padded cell for each moving drawer. A single shared map
  // replaces a texture (and a material) per label in a full room.
@@ -176,18 +178,15 @@ export function bench(o,name,number,color,interactive=false){
  if(o.iron!==3)shade(327,4,163,165,245);
  if(o.iron===1)shade(343,4,-21,216,185);
  if(o.rack!==3)shade(-246,4,-32,241,o.rack===2?149:101);
- if(o.extras<2){
-  shade(119,4,242,129,30);shade(47,4,242,77,12);
- }
  if(o.extras===0){
   shade(-376,.4,145,54,102);
   for(const s of [-1,1]){
    shade(-376+s*22,.45,211,37,129,s*.17);
    shade(-200,3.93,225+s*6,132,5);
   }
-  shade(192,4,111,113,113);
-  for(let i=0;i<3;i++)shade(92+i*47,4,-50,60,63);
  }
+ const kit={trim,live:interactive,print,finish,block,tube,line,add,turn,tag,begin,end,shade,black,rubber,accent,brushed,silver,gold,light};
+ if(o.box!==2||!o.extras)kit.decal=supplyPrints(kit,hardware);
  // Open race box, steel corners, lid catches and drawer pulls.
  block(paint,0,H/2,-336,W,H,14);
  for(const y of [8,H-8])block(paint,0,y,-245,W,16,194,3);
@@ -248,9 +247,7 @@ export function bench(o,name,number,color,interactive=false){
    if(j)for(const sign of [-1,1])tube(silver,x+sign*(dx/2-11),y+pitch*.52,-179,2,4,'z');
    end(key,-39);
   }
-  if(!count)for(let k=-4;k<=4;k++){
-   begin();tube(k%2?light:gold,k*43,y+23,-215,17,42);tube(black,k*43,y+49,-215,12,12);end('paint');
-  }
+  if(!count)for(let k=0;k<9;k++)paintPot(kit,k,(k-4)*43,y+2.56,-210,true);
  }
  tag(0,H-9,-146,180,25,number+'   /   '+name);
  block(finish(color),-99,H-9,-146,10,24,2);
@@ -259,22 +256,19 @@ export function bench(o,name,number,color,interactive=false){
   begin();block(paint,x,H/2,-166,158,H,18,4);
   block(trim,x+75*s,H/2,-149,6,H,26);
   for(const y of [8,H-8])block(trim,x,y,-149,157,8,26);
-  for(const y of [H*.11,H*.59])block(trim,x,y,-119,154,10,8);
+  for(const y of [23,H*.59])block(trim,x,y,-119,154,8,7);
+  block(trim,x,10,-137,150,4,38);
+  block(trim,x,H*.59,-137,150,3,38);
   end(s<0?'body':'repair',0,s*W/2);
+  door=s*W/2;
   for(let i=0;i<5;i++){
+   const u=x-54+i*27;
    begin();
-   const u=x-55+i*27;
-   tube(silver,u,H*.58,-135,3,H*.35);
-   tube(i%3?accent:black,u,H*.72,-135,10,H*.23);
-   tube(black,u,H*.84,-135,11,7);
-   tube(silver,u,H*.65,-135,10,3);
+   cabinetDriver(kit,u,H*.59+1.5,-136,i%3===0);
    end(s<0?'ride':'repair');
-   begin();
-   const tint=[0xf23421,0x0a8eff,0xffcd11,0x09d6bb,0xb05afb,0xec3586,0x83dc14,0xffffff,0x212431,0xfd6512][(s<0?0:5)+i];
-   tube(finish(tint,.1,.25),u,H*.15,-133,11,H*.19);
-   tube(black,u,H*.265,-133,7,H*.05);
-   end('ink-'+tint.toString(16).padStart(6,'0'),10);
+   paintPot(kit,(s<0?0:5)+i,u,12.05,-136);
   }
+  door=0;
  }
  // Adjustable arm and/or LED strip. The light and its visible diffuser match.
  if(o.lamp===0||o.lamp===2){
@@ -294,97 +288,17 @@ export function bench(o,name,number,color,interactive=false){
   lamp.layers.set(4);lamp.position.set(o.lamp===1?-250:0,H*.8,-32);group.add(lamp);
  }
  if(o.plate!==3)group.add(setupBlock(o.plate,print));
- const kit={block,tube,line,add,turn,tag,begin,end,shade,black,rubber,accent,brushed,silver,gold,light};
  if(o.iron!==3)solderStation(o.iron,kit);
- if(o.rack!==3)for(let j=0;j<(o.rack===2?2:1);j++){
-  const z=-48+j*60;
-  begin();
-  if(o.rack===1||j){
-   block(trim,-248,10,z,164,11,48,3);
-   for(let i=0;i<6;i++){
-    const x=-311+i*25;
-    tube(silver,x,37,z,1.6,52);
-    for(let k=0;k<(i%3)+2;k++)tube(k%2?gold:accent,x,18+k*5,z,10,4);
-   }
-  }else{
-   // Open storage rack inspired by KZA012. Hinges between the two rails,
-   // turned keeper nuts in front, pairs of sponge tyres on upright pins.
-   for(const s of [-1,1])block(gold,-248,10,z+24*s,157,12,2);
-   for(let i=0;i<4;i++){
-    const x=-313+43*i;
-    block(black,x,11,z,6,5,47);
-    tube(silver,x,11,z,1.65,56,'z');
-    tube(trim,x,11,z+28,4,6,'z');
-    for(const side of [-1,1]){
-     const at=z+side*12;
-     tube(silver,x,33,at,.95,43);
-     if((i+side+2)%3===0)continue;
-     for(let k=0;k<(side===1?2:1);k++){
-      tube(rubber,x,20+k*13,at,10,12.6);
-      tube(brushed,x,26.4+k*13,at,6,.45);
-      tube(black,x,26.7+k*13,at,2.4,.4);
-     }
-    }
-   }
-  }
-  end(o.rack===1||j?'gear':'tyres',10);
- }
+ if(o.rack!==3)tyreRack(kit,o);
  if(o.extras<2){
-  begin();
-  tube(accent,119,13,241,8.8,78,'x',7.9);
-  tube(silver,49,13.2,241,1.7,62,'x');tube(brushed,15,13.2,241,1.4,7,'x');
-  tube(brushed,78,13,241,3.4,15,'x',7);
-  tube(rubber,99,13,241,9.1,34,'x');
-  for(let i=0;i<6;i++)tube(accent,86+i*5,13,241,9.45,1.55,'x');
-  tube(brushed,155,13,241,8.1,4,'x');tube(black,163,13,241,8.8,12,'x',7);
-  end('ride',9);
+  driver(kit);
   if(!o.extras){
    cutters(kit);
    begin();
    for(const s of [-1,1])tube(silver,-200,5.35,225+s*6,1.6,115,'x');
    end('wheels',10);
-   for(let i=0;i<3;i++){
-    const x=92+i*47;
-    begin();
-    const lid=i===1?accent:black;
-    turn(light,x,3.8,-50,[[0,0],[0,17],[.8,19.5],[3,20],[52,20],[55,19.7],
-     [58,18],[61,14],[62,11],[67,11],[67,0]],32);
-    turn(lid,x,67,-50,[[0,0],[0,13],[1,14],[18,14],[20,12.5],[20,0]],32);
-    tube(lid,x,65,-50,13,2.4);
-    for(let n=0;n<28;n++){
-     const a=n*Math.PI/14;
-     block(lid,x+14*Math.sin(a),76,-50,.85,15,.9,0,a);
-    }
-    tube(i%2?black:accent,x,34,-50,20.12,35);
-    const [label,action]=[['Масло','service'],['Намазка','wheels'],['Флюс','motor']][i];
-    // Wrap the print around the bottle. Keep the letters in the central
-    // part of the arc so the last characters remain legible at the desk.
-    const map=print(512,320,(c,w,h)=>{
-     c.fillStyle='#fffef2';c.fillRect(0,0,w,h);
-     c.fillStyle=['#116283','#244335','#9a3721'][i];c.fillRect(0,0,w,76);
-     c.textAlign='center';c.fillStyle='#ffffff';c.font='bold 43px sans-serif';
-     c.fillText(['СМАЗКА','ШИНЫ','ПАЙКА'][i],w/2,54);
-     c.fillStyle='#131b28';c.font='900 124px sans-serif';
-     c.fillText(label.toUpperCase(),w/2,206,405);
-     c.fillRect(70,232,372,5);c.font='bold 42px sans-serif';
-     c.fillText('50 мл',w/2,289);
-    });
-    const towardPilot=-Math.atan2(x+145,685);
-    const sticker=new T.CylinderGeometry(20.36,20.36,32,24,1,true,towardPilot-1.25,2.5);
-    add(finish(0xffffff,0,.68,map),sticker,x,34,-50);
-    end(action,14,0,label);
-   }
-   // Magnetic tray with brass pinions.
-   begin();tube(brushed,192,9,111,41,9);tube(black,192,14,111,37,2);
-   for(let i=0;i<8;i++){
-    const x=192+22*Math.cos(i*2.4),z=111+22*Math.sin(i*2.4);
-    tube(gold,x,20,z,4.6,10);tube(black,x,25,z,2,1);
-    for(let n=0;n<10;n++){
-     const a=n*Math.PI/5;
-     block(gold,x+5*Math.sin(a),20,z+5*Math.cos(a),1.6,10,1.5,0,a);
-    }
-   }
-   end('gear',9);
+   serviceSupplies(kit);
+   partsDish(kit);
   }
  }
  batch(group);

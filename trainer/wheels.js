@@ -1,6 +1,7 @@
 import {frontAxle,formulaRearX} from './formula-spec.js';
 import {formulaFront} from './formula-front.js';
 import {wheelKit, freshClearance} from './wheel-kit.js';
+import {referenceSpeed} from './wear.js';
 import {drives,hubInset} from './drive.js';
 import {grainFinish} from './materials.js';
 import {detailLevel} from './light.js';
@@ -159,6 +160,10 @@ export function fitWear(car){
  car.userData.wear=null;
  const gauge=2*axle.userData.kit.offset*car.scale.y/car.scale.z;
  car.setWear=wear=>{
+  // Match the finish to the mounted sponge in the race, after lane
+  // changes, at the workbench and in a reversible forecast. A cut
+  // exposes a fresh surface even if the pair retains its mileage.
+  car.tyreUse.value=tyreUse((wear.exposure??0)*referenceSpeed);
   // A scalar is still useful for a lathe preview with two identical cuts.
   const left=Math.round((wear.leftLoss??wear)*1000),right=Math.round((wear.rightLoss??wear)*1000);
   const key=left*10000+right;
