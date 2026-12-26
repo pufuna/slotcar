@@ -258,7 +258,8 @@ export function padUI(ui){
     if(available($('pitCancel'))){activate($('pitCancel'));return}
     if(available($('pitLocal'))){activate($('driveBack'));return}
     if(!$('nameKeys').hidden){$('nameKeys').hidden=true;mark(typing);return}
-    if(menu===$('modal')||menu===$('studio')||menu===$('mould'))menu.close();
+    if(menu===$('studio'))$('coatCancel').click();
+    else if(menu===$('modal')||menu===$('mould'))menu.close();
     else if(available($('backRace')))$('backRace').click();
     else if(available($('netIntro')))$('leave').click();
     else {mark(available($('roomHome'))?$('roomHome'):$('leave'));return}

@@ -5,6 +5,31 @@ const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// The wooden shelf repeats nine door colours. Keyboard focus intentionally
+// visits each colour once, so project all 19 meshes for the mouse test.
+async function woodenPots(preset,w,h){
+ const T=await import('three');
+ const {bench}=await import('./pit-bench.js'),{targets}=await import('./bench-targets.js');
+ const {checkDesk}=await import('./pit-parts.js');
+ const o=checkDesk(preset),ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const table=bench(o,'Пилот',2,'blue',true);
+  table.updateMatrixWorld(true);
+  const items=targets({bench:table,main:new T.Group(),spare:new T.Group()},null,o).items;
+  const camera=new T.PerspectiveCamera(55,w/h,14,10000),look=new T.Vector3(0,203,0);
+  camera.position.setFromSphericalCoords(Math.max(1000,300+1070*h/w)*.91,Math.PI/2-.35,-.22).add(look);
+  camera.lookAt(look);camera.updateMatrixWorld();
+  const pots=items.filter(a=>a.action.startsWith('ink-'));
+  assert.equal(pots.length,19);
+  assert.equal(pots.filter(a=>a.lift===5).length,9);
+  return pots.map(a=>{
+   const p=a.pos.clone().project(camera);
+   return {ink:'#'+a.action.slice(4),offset:[(p.x+1)*w/2,(1-p.y)*h/2]};
+  });
+ }finally{delete globalThis.document}
+}
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({width:1100,height:660,useContentSize:true,frame:false,
   webPreferences:{partition:'paint-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
@@ -54,12 +79,16 @@ app.whenReady().then(async()=>{
    assert.equal(new Set(colours).size,10);
    assert.equal(await js("pots().filter(b=>b.tabIndex===0).length"),1);
    const before=await js("saved()");
-   for(const ink of colours){
+   const checks=variant===1?await woodenPots(preset,...await js("[pot().parentNode.clientWidth,pot().parentNode.clientHeight]")):
+    colours.map(ink=>({ink}));
+   for(const {ink,offset} of checks){
     await until("pot()?.style.top&&el('bodyBar').hidden");
     await js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
     const [x,y,node]=await js(`(()=>{
-     const rect=pots().find(b=>b.dataset.ink==='${ink}').getBoundingClientRect();
-     const [x,y]=[rect.x+rect.width/2,rect.y+rect.height/2].map(Math.round);
+     const offset=${JSON.stringify(offset)};
+     const rect=(offset?pot().parentNode:pots().find(b=>b.dataset.ink==='${ink}')).getBoundingClientRect();
+     const [dx,dy]=offset||[rect.width/2,rect.height/2];
+     const [x,y]=[rect.x+dx,rect.y+dy].map(Math.round);
      return [x,y,document.elementFromPoint(x,y)?.tagName];
     })()`);
     // Exercise the real mesh picker rather than invoking the keyboard button.
@@ -72,7 +101,7 @@ app.whenReady().then(async()=>{
     if(await js("!el('bodyBar').hidden"))await js("document.querySelector('#bodyBar .toDesk').click();0");
     assert.equal(await js("saved()"),before);
    }
-   console.log(variant,'10 mouse picks and cancellations OK');
+   console.log(variant,checks.length,'mouse picks and cancellations OK');
   }
   app.exit(0);return;
  }

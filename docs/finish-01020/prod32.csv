@@ -1,0 +1,6 @@
+track,slots,class,entrants,heats,laps,max_save_bytes,stops,protocol_rows
+ufa,8,prod32,2,9,214,271202,2,18
+umelets,8,prod32,8,9,742,348904,2,72
+anaconda,8,prod32,17,9,1094,815201,3,153
+kuznetsk,8,prod32,24,9,2106,971924,14,216
+orsk,8,prod32,40,9,3074,1530573,10,360

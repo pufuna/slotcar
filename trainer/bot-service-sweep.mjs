@@ -1,13 +1,14 @@
 // node bot-service-sweep.mjs > service.csv
 // Stagger wheel ages so the seven pilots reach 0.2 mm at different
-// points. The eighth car stays at the start without ending the heat.
+// points in the first two laps. Use a five-lap sprint so even the last
+// stop is due before the closing three laps. The eighth car waits at start.
 import {BotHeat} from './racing.js';
 import {Session} from './simulation.js';
 import {classes} from './classes.js';
 import {laneNumber,venues,circuit} from './track.js';
 import {tunedProfile} from './setup.js';
 import assert from 'node:assert/strict';
-console.log('track,class,lane,at_s,where_m,cl,wear_s,pit_s,offs,t1,t2,t3,t4')
+console.log('track,class,lane,at_s,where_m,cl,wear_s,pit_s,offs,t1,t2,t3,t4,t5')
 for(const {id:track} of venues)for(const {id} of classes){
  const c=circuit(track);
  const cars=Array.from({length:8},(_,i)=>new Session(i,tunedProfile(id,'black',{treatment:'sticky'}),c));
@@ -18,7 +19,7 @@ for(const {id:track} of venues)for(const {id} of classes){
   t.advance(limit-.4-.7*i);
   assert(t.clearance>.2);
  }
- const race=new BotHeat(cars[0],rivals,4,2,()=>.999);
+ const race=new BotHeat(cars[0],rivals,5,2,()=>.999);
  const services=new Map();
  for(let i=0;i<240*75&&rivals.some(s=>s.finish==null);i++){
   race.step(0,.55,0);
@@ -28,7 +29,7 @@ for(const {id:track} of venues)for(const {id} of classes){
  }
  for(const s of rivals){
   const where=[track,id,laneNumber(s.index,c)];
-  assert.equal(s.laps.length,4,where.join(' '));
+  assert.equal(s.laps.length,5,where.join(' '));
   assert.deepEqual(s.jobs,['repair'],where.join(' '));
   assert(s.tyres.clearance>.78);
   assert.equal(s.serviced,3);

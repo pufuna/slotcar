@@ -38,3 +38,10 @@ export const parts={brush:'Щётки',axle:'Задняя ось',body:'Кузо
 export function assessment(d){
  return Object.entries(parts).map(([k,name])=>name+' '+Math.round(d[k]*100)+'%').join('　');
 }
+
+// Pin play affects grip even after straightening the shell. Its loss
+// rises with road speed, while a bent axle affects even slow corners.
+export function damageGrip({damage:d,shells},speed){
+ const loose=shells?Math.min(1,d.body+.3*((d.tearL??0)+(d.tearR??0))):d.body;
+ return 1-.14*d.axle-.12*loose*Math.min(1,speed*speed/144);
+}

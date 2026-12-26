@@ -5,7 +5,7 @@ import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
 import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
 import {shellDrag} from './shell-fit.js';
-import {intact} from './damage.js';
+import {intact,damageGrip} from './damage.js';
 import {guideArm} from './drive.js';
 import {remember} from './playback.js';
 import {TyreSet,exposure,referenceSpeed,scrubWork,scrubResistance} from './wear.js';
@@ -28,6 +28,16 @@ function gateTime(s,previous,advance){
  // that estimate actually falls inside the tick.
  if(!s.preciseGate&&s.v>0&&s.s<=dt*s.v)return s.clock-s.s/s.v;
  return s.clock-(advance?travelTime(s.v,previous,s.s/advance):0);
+}
+// Common motor curve for a simulation tick and a driver's steady-speed
+// estimate. The top-end blend applies after pickup voltage losses.
+export function motorPull({power,emf,topEnd},throttle,shaftSpeed){
+ let pull=power*throttle-emf*shaftSpeed;
+ if(topEnd&&throttle>topEnd.from){
+  const t=(throttle-topEnd.from)/(1-topEnd.from);
+  pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
+ }
+ return pull;
 }
 const ambient=22;
 export const cooled=(temp=ambient,seconds=0)=>ambient+(temp-ambient)*Math.exp(-seconds/70);
@@ -158,9 +168,7 @@ export class Session{
    return;
   }
   const pose=this.track.pose(this.s),{k,slope}=pose;
-  const {power,emf,topEnd}=this.car;
-  // Blend the extra motor pull into the last part of the trigger travel.
-  // Never gate it on track geometry or change the lateral grip limit.
+  const {power}=this.car;
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
   // road speed and increases tractive force per unit of motor torque.
   const {ratio,grip,drag}=this.tyres;
@@ -175,7 +183,7 @@ export class Session{
    this.command=throttle<=this.command?throttle:this.command+(throttle-this.command)*(-Math.expm1(-dt/ramp));
    throttle=this.command;
   }
-  const {brush,axle,body}=this.damage;
+  const {brush,axle}=this.damage;
   // A poor pickup limits motor voltage. A bent axle binds under load,
   // while a displaced shell loses more stability as speed increases.
   throttle*=1-.32*brush;
@@ -184,11 +192,7 @@ export class Session{
   // slip estimate but never inherit stale wheel speed on a re-slot.
   const rollingSpeed=this.v+this.spin*(1-Math.exp(-this.v*3));
   const shaftSpeed=rollingSpeed*ratio;
-  let pull=power*throttle-emf*shaftSpeed;
-  if(topEnd&&throttle>topEnd.from){
-   const t=(throttle-topEnd.from)/(1-topEnd.from);
-   pull+=t*t*(3-2*t)*((topEnd.power-power)*throttle-(topEnd.emf-emf)*shaftSpeed);
-  }
+  const pull=motorPull(this.car,throttle,shaftSpeed);
   const mech=this.mechanics;
   const winding=conductance(this.car,this.motorTemp,mech);
   const series=chokeResistance(choke);
@@ -202,10 +206,7 @@ export class Session{
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
   const loadGrip=this.updateLoad(k);
-  // Pin play upsets the shell at speed even after the lip is straight.
-  // Limit the combined loss to the existing maximum shell penalty.
-  const loose=this.shells?Math.min(1,body+.3*((this.damage.tearL??0)+(this.damage.tearR??0))):body;
-  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k,this.skew)*loadGrip*grip*(1-.14*axle-.12*loose*Math.min(1,this.v*this.v/144));
+  this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k,this.skew)*loadGrip*grip*damageGrip(this,this.v);
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);
   const rearShare=(1-this.guideShare)/.57;

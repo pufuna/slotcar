@@ -219,13 +219,22 @@ export function editCoat(profile,scheme,pits,apply,colour=null){
   }
   if(e.code==='Delete'&&!['number','text'].includes(e.target.type))$('coatDelete').click();
  };
- $('coatCancel').onclick=()=>dialog.close('cancel');
- $('coatApply').onclick=()=>dialog.close('save');
- dialog.onclose=()=>{
+ // The native close event is queued. Return the camera and canvas before
+ // another action can switch back to the desk or open a second paint pot.
+ function finish(){
+  dialog.onclose=dialog.oncancel=null;
   cancelAnimationFrame(frame);
   preview(scheme,true);dock.append(view);
   if(dialog.returnValue==='save')apply(encodeArt(art));
- };
+ }
+ function leave(result){
+  if(!dialog.open)return;
+  dialog.close(result);finish();
+ }
+ $('coatCancel').onclick=()=>leave('cancel');
+ $('coatApply').onclick=()=>leave('save');
+ dialog.oncancel=e=>{e.preventDefault();leave('cancel')};
+ dialog.onclose=()=>{if(!dialog.open)finish()};
  dialog.returnValue='';dialog.showModal();
  // Open the pot as the first undoable edit, keeping the previous finish until Apply.
  if(colour){

@@ -12734,3 +12734,80 @@ test('Bot changes worn wheels if the fresh tread restores gear clearance, includ
   if(replace)assert.equal(gearWarning(rival.tyres),'');
  }
 });
+
+test('Pit strategy weighs power loss against the distance to the sprint finish, without locking manual service',()=>{
+ for(const [remaining,job,expected] of [[1,'tyres',false],[1,'hits',false],[3,'hits','repair'],[3,'tyres',false],[4,'tyres','repair']]){
+  const course=circuit('ufa'),profile=tunedProfile('junior24');
+  const bot=new Session(0,profile,course),me=new Session(1,profile,course);
+  const h=new BotHeat(me,[bot],5,2,cleanRun);
+  h.tick=0;
+  bot.started=true;bot.s=bot.track.length*.27;bot.v=bot.wheelSpeed=8.75;
+  bot.laps=Array.from({length:5-remaining},()=>({time:5}));
+  if(job==='tyres')bot.tyres.advance(2800);
+  else for(const end of [-1,-1,1,1])impact(bot,8,end,0);
+  servicing(h,bot,true);
+  assert.equal(bot.servicing,expected,remaining+' '+job);
+  me.started=true;me.laps=[...bot.laps];me.s=.8*me.track.length;
+  assert.ok(requestPit(h,me,'repair'));
+ }
+});
+
+test('Pit strategy banks a nearly completed lap before bench work, but not at the expense of an on-site fix',()=>{
+ for(const job of ['repair','adjust']){
+  const {h}=serviceFixture(25),bot=h.sessions[1];
+  bot.clock=h.tick*dt;bot.lapStart=bot.clock-5;
+  bot.started=true;bot.s=bot.track.length-.05;bot.v=bot.wheelSpeed=4;
+  bot.damage[job==='repair'?'axle':'brush']=.49;
+  h.step(0,.55,0);
+  if(job==='adjust'){
+   assert.equal(bot.servicing,'adjust');
+   assert.ok(bot.pitLog[0].part>.99);
+   continue;
+  }
+  assert.ok(!bot.servicing);
+  for(let i=0;i<24;i++)h.step(0,.55,0);
+  assert.equal(bot.laps.length,1);
+  assert.equal(bot.servicing,'repair');
+  assert.ok(bot.pitLog[0].part<.04);
+  while(bot.servicing&&h.tick<h.limit)h.step(0,.55,0);
+  assert.equal(bot.laps.length,1);
+  assert.equal(bot.s,afterGate);
+  assert.equal(countedPart(bot),0);
+ }
+});
+
+test('Pit strategy keeps the last seconds for scoring and reserves a flying lap after a qualifying time',()=>{
+ const {h}=serviceFixture(3),rival=h.sessions[1];
+ rival.mechanics.dry=.9;
+ assert.equal(servicing(h,rival,true),false);
+ assert.ok(requestPit(h,h.player,'oil'));
+ for(const [seconds,scored,expected] of [[5,true,false],[5,false,true],[9,true,true]]){
+  const q=issueFixture('prod32',2).next(),s=q.sessions[1];
+  assert.ok(q.qual);
+  q.tick=q.limit-Math.round(seconds/dt);
+  s.clock=q.tick*dt;s.started=true;s.s=s.track.length*.8;
+  s.damage.brush=.46;
+  if(scored)s.laps=[{time:5}];
+  assert.equal(servicing(q,s,true),expected);
+  assert.equal(s.servicing||false,expected?'adjust':false);
+ }
+});
+
+test('Damaged opponents adapt braking before another pass without changing tyre forces or healing the car',()=>{
+ for(const [id,venue,number,front] of [['g7','umelets',7,true],['g7','orsk',5,true],['prod24','umelets',7,false]]){
+  const s=new Session(laneIndex(number,venue),tunedProfile(id),circuit(venue));
+  const go=autoDriver(s,2,cleanRun);
+  let damage;
+  for(let tick=0;tick<30/dt&&s.laps.length<4;tick++){
+   if(!damage&&s.laps.length===1&&s.s>=.25*s.track.length&&tick%24===0){
+    for(const end of front?[-1,-1,1,1]:[-1,-1])impact(s,8,end);
+    damage={...s.damage};
+   }
+   s.tick(go(tick),.55);
+  }
+  assert.ok(damage.axle>.9);
+  assert.deepEqual(s.damage,damage);
+  assert.equal(s.laps.length,4);
+  assert.equal(s.offs,0,venue+' '+id);
+ }
+});

@@ -1,6 +1,7 @@
 import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun} from './brake.js';
 import {dt} from './simulation.js';
+import {damageGrip} from './damage.js';
 import {servicing} from './ru-race.js';
 import {Contacts} from './collisions.js';
 import {validInput} from './heat.js';
@@ -120,7 +121,13 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
   }
  };
  let lap=session.laps.length,age=session.tyres.seconds;
+ // Keep a quarter of the driver's lateral reserve after damage.
+ // A cautious pilot already enters slower and has more to spare.
+ const reserve=(1-margin*margin)*.75;
+ const allowed=v=>Math.min(1,damageGrip(session,v)/(1-reserve));
+ let limit;
  const plan=()=>{
+  limit=allowed(Infinity);
   const t=session.tyres;
   // v² |k| / margin² = (base grip + aero v²) × tyre and track factor.
   for(let i=0;i<n;i++){
@@ -129,7 +136,11 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
    const change=t.grip*(1+patch)-1;
    // Back off for lost grip. Leave some reserve when grip improves.
    const grip=1+(change>0?change*confidence:change);
-   speed[i]=cornerPace*Math.sqrt(car.grip/Math.max(.01,turn[i]/grip-car.aero));
+   const target=cornerPace*Math.sqrt(car.grip/Math.max(.01,turn[i]/grip-car.aero));
+   // Shell distortion costs little grip in slow turns. Use the undamaged
+   // turn speed for a conservative estimate before the braking pass.
+   const factor=limit<1?allowed(target):1;
+   speed[i]=factor===1?target:cornerPace*Math.sqrt(car.grip/Math.max(.01,turn[i]/(grip*factor)-car.aero));
   }
   for(let j=2*n-1;j>=0;j--){
    const i=j%n,v=speed[(i+1)%n];
@@ -142,7 +153,7 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
   const t=session.tyres;
   const crossed=session.laps.length!==lap;
   if(crossed)learn();
-  if(crossed||age>t.seconds){
+  if(crossed||age>t.seconds||limit!==allowed(Infinity)){
    lap=session.laps.length;
    plan();
   }
