@@ -95,7 +95,7 @@ export function openJournal(book){
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);
-  const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка менялась на круге.':'　CSV по всем дорожкам.'):
+  const note=practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* На круге была настройка или обслуживание.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
     multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
   set('bookNote',note);

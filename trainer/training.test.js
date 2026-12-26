@@ -10511,7 +10511,7 @@ test('The stationary races clear the BLDC windings, rotating cap and shaft steps
 });
 
 import {practiceJournal,sprintJournal,tourJournal,journalRows,journalCSV,lapStats,journalDuration} from './lap-journal.js';
-import {practiceTick} from './practice.js';
+import {practiceTick,afterService} from './practice.js';
 
 test('Practice log follows physical lane numbers, revisits, deslots and mixed laps without exporting partial time',()=>{
  for(const v of venues.filter(v=>!v.plan)){
@@ -11231,7 +11231,7 @@ test('Bench detail restores drawer mechanisms, preserves exposed windings and co
  }finally{delete globalThis.document}
 });
 
-import {refitPlan,refitPractice} from './refit.js';
+import {refitPlan,refitPractice,changePair,spareFit} from './refit.js';
 
 function usedCar(id='es24',setup={}){
  const s=new Session(3,tunedProfile(id,'black',setup),circuit('orsk'));
@@ -12020,4 +12020,108 @@ test('Practice traces stay bounded, retaining the best alongside recent laps wit
  assert.ok(rows.slice(-24).every(r=>r.trace));
  assert.ok(rows.filter(r=>r.trace).length<=25);
  assert.equal(journalCSV(b).split('\r\n').length,29);
+});
+
+test('The spare rear pair keeps its left and right wear, conditioning and cut in all classes',()=>{
+ for(const {id} of classes){
+  const s=usedCar(id);
+  assert.equal(spareFit(s),null);
+  assert.equal(changePair(s,true),null);
+  const a=refitPractice(s,proposed(s,{clearance:.55,treatment:'sticky'}));
+  a.tyres.advance(138.05,192.067,-.4);a.wheelTravel=1371.56;
+  const b=changePair(a);
+  assert.equal(b.tyres.seconds,0);
+  assert.equal(b.motorTemp,a.motorTemp);
+  assert.equal(b.wheelTravel,0);
+  b.tyres.advance(33,50,.6);b.wheelTravel=248;
+  const preview=spareFit(b);
+  assert.deepEqual(preview.tyres,a.tyres,id);
+  preview.tyres.advance(240);
+  assert.equal(b.tyres.seconds,33);
+  const restored=changePair(b,true);
+  assert.deepEqual(restored.tyres,a.tyres,id);
+  assert.equal(restored.wheelTravel,1371.56);
+  assert.deepEqual(restored.car.setup,a.car.setup);
+  assert.equal(restored.laps,s.laps);
+  assert.deepEqual(restored.mechanics,s.mechanics);
+  assert.deepEqual(restored.damage,s.damage);
+  const again=changePair(restored,true);
+  assert.deepEqual(again.tyres,b.tyres,id);
+  assert.equal(again.wheelTravel,248);
+  const fresh=changePair(again);
+  assert.deepEqual(spareFit(fresh).tyres,b.tyres);
+  assert.equal(spareFit(new Session(3,a.car,s.course)),null);
+  fresh.out=1;
+  assert.equal(changePair(fresh,true),null);
+  assert.equal(changePair(fresh),null);
+ }
+});
+
+test('Trial fit of the spare rear pair follows lane changes and current gear, without altering the installed kit',()=>{
+ const s=usedCar('prod32');
+ s.tyres.advance(2820,2820,.15);
+ const b=refitPractice(s,tunedProfile('prod32','colour',{...s.car.setup,compound:'hard',treatment:'dry'}));
+ const c=changePracticeLane(b,5,Array(8).fill(s.contact.lane));
+ const d=refitPractice(c,proposed(c,{spur:36}));
+ d.mechanics.gear=.141;
+ const preview=spareFit(d);
+ assert.ok(s.tyres.gearGap>0&&preview.tyres.gearGap<0&&preview.tyres.rub>0);
+ assert.equal(preview.tyres.reserve,0);
+ assert.equal(d.tyres.seconds,0);
+ assert.equal(d.car.tyres,'colour');
+ const e=changePair(d,true);
+ assert.equal(e.car.tyres,'black');assert.equal(e.car.setup.spur,36);
+ assert.deepEqual(e.tyres,preview.tyres);assert.equal(e.index,5);
+ assert.equal(e.mechanics.gear,.141);assert.equal(e.motorTemp,56);
+ const f=changePair(e,true);
+ assert.deepEqual(f.tyres,d.tyres);
+ assert.equal(f.car.tyres,'colour');
+ assert.equal(f.car.setup.compound,'hard');
+ assert.equal(f.car.setup.treatment,'dry');
+});
+
+test('A completed solo service places the car at rest on its mark without resetting history or temperature',()=>{
+ for(const {id} of classes){
+  const s=usedCar(id);
+  const fields=['v','wheelSpeed','turn','drift','slide','rollDelta','pitchDelta','spin','overload','volts','throttle','command','settledDrive'];
+  for(const key of fields)s[key]=.42;
+  s.previous.s=0;s.previous.v=5;
+  afterService(s);
+  for(const key of fields)assert.equal(s[key],0,key);
+  assert.equal(s.guideLoad,s.guideShare);assert.equal(s.previous.v,0);assert.equal(s.previous.s,8.2);
+  assert.equal(s.s,8.2);assert.equal(s.clock,78);assert.equal(s.lapStart,74);assert.equal(s.lapOffs,1);
+  assert.equal(s.laps.length,1);assert.equal(s.tyres.seconds,420);assert.equal(s.motorTemp,56);
+  practiceTick(s,0,.55,0,true);
+  assert.equal(s.s,8.2);assert.equal(s.v,0);assert.equal(s.tyres.seconds,420);
+ }
+});
+
+import {pairTray} from './bench-pair.js';
+
+test('Removed rear wheels sit on the mat with measured left/right diameters and independent picks',()=>{
+ for(const {id} of classes){
+  const s=usedCar(id);
+  const fit=spareFit(changePair(s));
+  const removed=pairTray(fit);
+  assert.equal(removed.children.length,1);
+  const mesh=removed.children[0],{position,uv}=mesh.geometry.attributes;
+  const radii=[0,0],height=8.45+s.tyres.wheels.rim.width;
+  for(let i=0;i<position.count;i++){
+   const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+   assert.ok(Number.isFinite(x+y+z)&&y>=3.7&&y<=height+.11);
+   if(uv.getX(i)>=0)continue;
+   const side=x<-61?0:1;
+   radii[side]=Math.max(radii[side],Math.hypot(x+(side?47:75),z-221));
+  }
+  for(const [side,loss] of [s.tyres.leftLoss,s.tyres.rightLoss].entries()){
+   assert.ok(Math.abs(radii[side]-(s.tyres.freshRadius-loss))<1e-5,id);
+  }
+  const tools=benchTargets({bench:new Group(),main:new Group(),spare:new Group(),removed},null,checkDesk(presets[0]));
+  const ray=new Ray(new Vector3(-75,80,221),new Vector3(0,-1,0));
+  const item=tools.pick(ray);
+  assert.equal(item.action,'removed');
+  tools.step(item,180);assert.equal(removed.position.y,9);
+  tools.reset();assert.equal(removed.position.y,0);
+  mesh.geometry.dispose();mesh.material.dispose();
+ }
 });

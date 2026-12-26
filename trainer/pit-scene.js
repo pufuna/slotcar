@@ -20,6 +20,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {targets,pointers} from './bench-targets.js';
 import {tray,spareClass,slots as models} from './drawer.js';
 import {bench} from './pit-bench.js';
+import {pairTray} from './bench-pair.js';
 import {buildModel,liveries,previewCoat} from './model.js';
 import {checkDesk} from './pit-parts.js';
 
@@ -80,6 +81,10 @@ function updateSeat(root,entry,display){
  }
  const {extra,body,paint:second,...items}=o;
  part('bench',[items,name,number,color,!!entry.desk],()=>bench(o,name,number,color,entry.desk));
+ if(display&&entry.removed&&!entry.task){
+  const {profile,tyres}=entry.removed;
+  part('removed',[profile.tyres,tyres],()=>pairTray(entry.removed));
+ }else if(root.removed){release(root.removed);root.removed=null}
  if(root.contact&&(!display||entry.task!=='solder')){release(root.contact);root.contact=null}
  const jig=root.bench.getObjectByName('setup-block');
  if(jig)jig.rotation.x=display&&entry.task==='solder'?Math.PI:0;

@@ -297,10 +297,24 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #wearButton[data-state=low] b{color:var(--red)}
 #wearButton:disabled{opacity:1;cursor:default;background:none}
 #tyrePanel h2{margin-bottom:0}
-#setLabel{margin:5px 0 18px}
-#setGrid{display:grid;grid-template-columns:1fr 1fr;border:var(--line);border-radius:11px;background:var(--paper);gap:20px;padding:18px}
+#setTitle,#setScale,#setTabs{display:flex;align-items:center;gap:12px}
+#setTitle span,#setScale{color:var(--muted);font-size:.92em}
+#setTitle span{margin-left:auto}
+#setTitle b,#setPercent{color:var(--primary);font-variant-numeric:tabular-nums}
+#setTabs{padding:4px;border:var(--line);border-radius:11px;background:var(--tile);margin:clamp(10px,2vh,20px) 0 0;gap:5px}
+#setTabs button{flex:1}
+#setTabs button[aria-pressed=true]{color:var(--red);background:var(--paper);box-shadow:0 1px 3px #33251b26}
+#setLabel,#setHelp{margin:12px 0;line-height:1.45;font-size:.95em}
+#setHelp.low{color:var(--red)}
+#tyrePanel .buttons{gap:6px;flex-wrap:wrap;margin-top:12px}
+#tyrePanel .buttons button{white-space:nowrap;padding-inline:clamp(9px,.8vw,16px)}
+#setGrid{display:grid;grid-template-columns:1fr 1fr;border:var(--line);border-radius:11px;background:var(--paper);gap:clamp(8px,1.8vh,19px);padding:clamp(12px,1.9vh,18px)}
 #setGrid b{font-size:19px;font-variant-numeric:tabular-nums}
-#setWear{width:100%;height:9px;accent-color:var(--red);margin-top:12px}
+#setScale{margin-top:12px}
+#setScale span:first-child{padding-right:1em;border-right:var(--line)}
+#setScale b{white-space:nowrap;color:var(--primary)}
+#setWear{flex:1;min-width:36px;width:0;height:9px;accent-color:var(--red)}
+#tyrePanel:has(#tyreChoice:not([hidden])) #setScale{margin-top:0}
 #changeSet{background:var(--red);color:white;flex:1}
 #changeSet:disabled{background:var(--tile);color:var(--muted)}
 .driving[data-dash=compact] #diameter{display:none}
@@ -757,7 +771,8 @@ body.atDesk #deskTitle:before{content:'';display:inline-block;width:7px;height:7
 #caseBar #rackList button{padding-inline:clamp(5px,.85vw,16px);white-space:nowrap}
 #rackList button[aria-pressed=true]{border-color:var(--red);background:var(--wash)}
 #bodyBar #shellShape{font:inherit;padding:9px;border-radius:7px;background:var(--tile);border:var(--line)}
-#tyreSwitch #tyreChoice{border-left:0;padding:12px 0}
+#tyreSwitch #tyreChoice{border-left:0;padding:10px 0}
+#tyreSwitch #tyreChoice button[aria-pressed=true]{background:var(--tile);color:var(--primary)}
 #modal:has(#stationPage:not([hidden])):has(#settings:not([hidden])){width:min(1120px,96vw)}
 #settingsPage:has(#stationPage:not([hidden])){padding:0 0 0 10px;scrollbar-gutter:auto}
 #stationPage{height:100%}
@@ -1071,6 +1086,14 @@ main:has(#garage:not([hidden]) :is(#underside,#frameOnly,#motorOnly,#fieldOnly,#
 #modal.serviceDesk[open]{display:grid;grid-template-columns:clamp(470px,40vw,620px) 1fr;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;background:var(--paper)}
 #modal.serviceDesk #close{z-index:3;top:17px;right:17px;background:var(--paper);border-radius:50%;width:32px;height:32px;min-height:0;line-height:1;padding:0}
 #modal.serviceDesk :is(#tyrePanel,#drivePanel){grid-area:1/1;padding:6vh 2vw 3vh;min-height:0;overflow:auto}
+@media(max-height:700px){
+ #modal.serviceDesk #tyrePanel{padding-block:3vh 2vh}
+ #setGrid{gap:7px;padding:10px 14px}
+ #setGrid b{font-size:17px}
+ #setLabel,#setHelp{margin:8px 0}
+ #setTabs button{height:32px}
+ #tyreSwitch #tyreChoice{padding:6px 0}
+}
 #modal.serviceDesk .buttons{flex-wrap:wrap;gap:8px}
 #modal.serviceDesk .buttons button{font-size:13px;padding:0 12px}
 #modal.serviceDesk #driveJobs>div{grid-template-columns:minmax(0,1fr) 52px minmax(0,40%);font-size:13px;gap:8px}

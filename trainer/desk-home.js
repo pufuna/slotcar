@@ -7,10 +7,11 @@ import {localDesk} from './pit-parts.js';
 import {classes} from './classes.js';
 import {worst} from './damage.js';
 import {maintenanceDue} from './mechanics.js';
+import {spareFit} from './refit.js';
 const $=id=>document.getElementById(id);
 const label=id=>classes.find(c=>c.id===id).name;
 const titles={case:'Ящик с моделями · Выбрать шасси',body:'Кузов и окраска',spare:'Вторая модель · Выбрать раму',
- tyres:'Заменить шины',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
+ tyres:'Заменить шины',removed:'Примерить снятую пару',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
  ride:'Настроить ходовую',paint:'Покраска и трафареты',gear:'Трибка и ведомая шестерня',wheels:'Диски и проточка шин',
  aero:'Настроить крыло',check:'Техком',bench:'Сравнить на стенде',motor:'Настроить мотор'};
 export function workplace(ui){
@@ -37,6 +38,7 @@ export function workplace(ui){
    $('homePilot').querySelector('b').textContent=String(entry.number).padStart(2,'0');
    $('modelCard').style.setProperty('--body',paint.base);
    const car=ui.session();
+   if(!page&&car.sparePair)entry.removed=spareFit(car);
    const needs=worst(entry.damage)>0?'Нужен ремонт':car.tyres.clearance<.18||car.tyres.rub?'Смените резину':
     maintenanceDue(car.mechanics,car.car)?'Обслужите привод':'';
    $('benchStatus').querySelector('small').textContent=needs?'Обслуживание':'Клиренс';
@@ -98,6 +100,7 @@ export function workplace(ui){
   else if(key==='paint'||key.startsWith('ink-')){
    show('body');studio(key==='paint'?null:'#'+key.slice(4));
   }else if(key==='inspect')ui.inspect();
+  else if(key==='removed')ui.removed();
   else if(key==='tyres')$('wearButton').click();
   else if(key==='service')ui.service();
   else ui.tune(key);

@@ -23,7 +23,7 @@ function restriction(heat,car){
  if(car.clock+1e-8<car.pitTime)return 'Сервис уже идёт. Осталось '+Math.ceil(car.pitTime-car.clock)+' с.';
  return '';
 }
-export function serviceMenu(car,heat,back,resume){
+export function serviceMenu(car,heat,back,resume,serviced){
  const m=car.mechanics,profile=car.car,kit=profile.kit,blocked=restriction(heat,car);
  const jobs=$('driveJobs'),stats=$('driveStats'),notes=$('driveNotes');
  const gap=car.tyres.gearGap;
@@ -103,7 +103,10 @@ export function serviceMenu(car,heat,back,resume){
    action.onclick=()=>{
     if(ru){review(job,action);return}
     if(heat){if(requestPit(heat,car,job))resume();return}
-    if(!blocked&&overhaul(m,profile,job))draw('Готово · '+name);
+    if(!blocked&&overhaul(m,profile,job)){
+     serviced?.();
+     draw('Готово · '+name);
+    }
    };
    row.append(detail,amount,action);jobs.append(row);
   }

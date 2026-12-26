@@ -1,5 +1,33 @@
 import {Session} from './simulation.js';
 import {TyreSet} from './wear.js';
+import {tunedProfile} from './setup.js';
+
+// One pair on the bench per solo practice. Only the wheels come off.
+// A later trial fit must use the current axle, final drive and body.
+function removedPair(s){
+ const {id,tyres,setup:{frame,rim,compound,treatment,clearance}}=s.car;
+ const {seconds,exposure,split,surfaceAge}=s.tyres;
+ return {id,frame,tyres,wheels:{rim,compound,treatment,clearance},seconds,exposure,split,surfaceAge,wheelTravel:s.wheelTravel};
+}
+export function spareFit(s){
+ const pair=s.sparePair,{id,setup,shell}=s.car;
+ if(!pair||id!==pair.id||setup.frame!==pair.frame)return null;
+ const profile=tunedProfile(id,pair.tyres,{...setup,...pair.wheels},shell);
+ const tyres=new TyreSet(id,profile.setup);
+ tyres.split=pair.split;
+ tyres.advance(pair.seconds,pair.exposure);
+ tyres.surfaceAge=pair.surfaceAge;
+ tyres.advance(0);
+ return {profile,tyres,wheelTravel:pair.wheelTravel};
+}
+
+// Swapping even two identical sets is a physical replacement, not a cut
+// or a new treatment on the pair already installed.
+export function changePair(s,spare=false){
+ if(s.out||s.loose)return null;
+ const fit=spare?spareFit(s):{profile:s.car,tyres:new TyreSet(s.car.id,s.car.setup)};
+ return fit?refitPractice(s,fit.profile,fit):null;
+}
 
 // Decisions shared by the preview and the actual solo bench. The existing
 // wear model has a single index for the gear pair and for the two motor
@@ -33,7 +61,7 @@ export function refitPlan(current,profile){
 // Rebuild profile-dependent loads, contact patches and inertia. Put the
 // car down at rest on its original mark. Keep the actual lap arrays, which
 // also own the progress cursor in the pilot's log.
-export function refitPractice(current,profile){
+export function refitPractice(current,profile,installed=null){
  const p=refitPlan(current,profile);
  if(p.restart)return null;
  const s=new Session(current.index,profile,current.course,current.contact.lane);
@@ -42,8 +70,11 @@ export function refitPractice(current,profile){
   if(key in current)s[key]=current[key];
  }
  s.damage={...current.damage};
- s.tyres=p.tyres;
- if(p.replace)s.wheelTravel=0;
+ s.tyres=installed?.tyres??p.tyres;
+ if(installed||p.replace){
+  s.wheelTravel=installed?.wheelTravel??0;
+  s.sparePair=removedPair(current);
+ }else if(current.sparePair)s.sparePair=current.sparePair;
  const m=s.mechanics={...current.mechanics};
  if(p.motor)m.bearing=m.collector=m.carbon=m.motorTurns=0;
  else{

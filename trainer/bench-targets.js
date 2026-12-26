@@ -30,6 +30,7 @@ export function targets(root,tray,o){
    const tool=node.userData.tool;
    if(tool)add(node,tool.action,tool.travel,tool.hinge);
   }
+  if(root.removed)add(root.removed,'removed',9);
   add(root.main,'body',12,0,box(0,35,121,176,55,80));
   if(spareClass(o.extra))add(root.spare,'spare',13,0,box(-228,24,126,166,45,103));
   add(root.bench,'inspect',0,0,box(0,12,121,210,23,110));

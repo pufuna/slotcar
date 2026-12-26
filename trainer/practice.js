@@ -1,5 +1,16 @@
 import {Session} from './simulation.js';
 import {traceTick} from './practice-trace.js';
+import {remember} from './playback.js';
+
+// An inspection is just a pause. After hands-on work, put the guide back
+// on its mark at rest. Do not fast-forward wear, heat or the lap clock.
+export function afterService(s){
+ s.v=s.wheelSpeed=s.volts=s.throttle=s.command=s.spin=s.settledDrive=0;
+ s.turn=s.drift=s.slide=s.overload=s.rollDelta=s.pitchDelta=0;
+ s.guideLoad=s.guideShare;
+ s.updateLoad(0);
+ remember(s);
+}
 
 // Store a sample on the fixed tick crossing the gate. Rendering may
 // run several simulation steps later, especially on slower machines.
@@ -30,6 +41,7 @@ export function changePracticeLane(current,index,surfaces){
  const next=new Session(index,current.car,current.course,surfaces[index]);
  for(const key of ['clock','tyres','mechanics','damage','motorTemp','offs','impacts',
   'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate'])next[key]=current[key];
+ if(current.sparePair)next.sparePair=current.sparePair;
  const history=new Map(current.otherLanes);
  history.set(current.index,current.laps);
  next.laps=history.get(index)??[];

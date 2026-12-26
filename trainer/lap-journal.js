@@ -83,7 +83,7 @@ function journalData(book){
  const combined=!book.practice&&book.entries.length>1;
  const stageBest=combined?lapStats(book.entries.flatMap(e=>e.rows)).best:null;
  if(combined)header.push('К лучшему на этапе, с');
- if(book.practice)header.push('Мотор, °C','Клиренс, мм','Смена настройки на круге');
+ if(book.practice)header.push('Мотор, °C','Клиренс, мм','Настройка или обслуживание на круге');
  const data=[header],info=[safeName(course.city+' · '+course.name),model,safeName(name),mode];
  const number=(x,n)=>Number.isFinite(x)?x.toFixed(n).replace('.',','):'';
  for(const entry of book.entries){

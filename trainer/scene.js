@@ -62,8 +62,9 @@ import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
-import {refitPractice} from './refit.js';
-import {changePracticeLane,finishPracticeDeslot,practiceTick} from './practice.js';
+import {refitPractice,changePair,spareFit} from './refit.js';
+import {showPair} from './pair-view.js';
+import {changePracticeLane,finishPracticeDeslot,practiceTick,afterService} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -263,13 +264,9 @@ for(const b of $('tyreChoice').querySelectorAll('button')){
  b.onclick=()=>{
   if(!desk.active||model.id!=='prod32'||model.tyres===b.dataset.tyres||multiplayer.active)return;
   if(game.out||botRace||running)return;
-  localStorage.prod32Tyres=b.dataset.tyres;
-  mount(preferredProfile(model.id));
-  // Retain the clock and the mechanical state while changing rubber.
-  // A lap across two compounds is timed, but never a compound record.
-  game.car=game.contact.car=model;game.replaceTyres();
-  mixedLap=game.started;loadRecords();snap=true;desk.refresh();
-  if($('modal').open&&!$('tyrePanel').hidden)tyrePanel();
+  if(viewingSpare)return;
+  const profile=tunedProfile(model.id,b.dataset.tyres,model.setup,model.shell);
+  installPair(refitPractice(game,profile));
  };
 }
 let inspect=false,angle=1.03,pitch=.36,inspectZoom=1,drag=null;
@@ -540,14 +537,13 @@ const pits=pitMenu({
  }
 });
 desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar,resume:()=>paused,
- tune:atBench,service:()=>diagnose(()=>$('modal').close()),
+ tune:atBench,removed:()=>openTyres(true),service:()=>diagnose(()=>$('modal').close()),
  paint(id){
   localStorage.setItem('paint-'+model.id,id);
   const old=model.shell;
   mount(preferredProfile(model.id));
   if(old!==model.shell){
-   game.car=game.contact.car=model;
-   mixedLap=game.started;loadRecords();
+   applyBenchWork(refitPractice(game,model));
   }
   snap=true;
  }
@@ -898,29 +894,42 @@ $('cleanLane').onclick=()=>{
  rubber.sync();showSurface();snap=true;
 };
 const mm=value=>value.toFixed(2).replace('.',',');
-function tyrePanel(){
- const t=game.tyres;
- if($('modal').classList.contains('serviceDesk'))pits.fit(model,'wheels',null,game.damage,false,t);
+let viewingSpare=false;
+function applyBenchWork(session){
+ if(!session){reset();return}
+ game=session;
+ afterService(game);
+ mixedLap=game.started;
+ loadRecords();acc=0;snap=true;
+ $('lapDelta').hidden=true;
+}
+function installPair(next){
+ if(!next)return;
+ const profile=next.car;
+ localStorage['setup-'+profile.id]=JSON.stringify(profile.setup);
+ if(profile.id==='prod32')localStorage.prod32Tyres=profile.tyres;
+ if(profile!==model)mount(profile);
+ applyBenchWork(next);
+ desk.refresh();
+ if($('modal').open&&!$('tyrePanel').hidden)tyrePanel();
+}
+function tyrePanel(spare=false){
+ const fit=spare?spareFit(game):null;
+ viewingSpare=!!fit;
  $('tyreSwitch').append($('tyreChoice'));
- for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=!!game.out;
- text('setLabel',model.name+' · '+t.wheels.rim.name+' Ø '+mm(t.wheels.rim.diameter)+' · '+(model.tyres==='colour'?'Цветная':'Чёрная')+' резина · Мотор ≈ '+Math.round(game.motorTemp)+' °C');
- text('setDiameter',mm(2*(t.freshRadius-t.leftLoss))+' мм');
- text('setRightDiameter',mm(2*(t.freshRadius-t.rightLoss))+' мм');
- text('setClearance',mm(t.clearance)+' мм');
- const seconds=Math.floor(t.seconds);
- text('setTime',Math.floor(seconds/60)+' мин '+String(seconds%60).padStart(2,'0')+' с');
- $('setWear').value=1-t.clearance/t.initial;
- $('changeSet').disabled=t.loss===0||!!game.out;
- text('setHelp',game.out?'Продолжи заезд до возвращения модели в паз.':
-  t.rub?'Шестерня задевает полотно. Пора сменить резину.':
-  t.clearance<.18?'Шасси задевает полотно. Пора сменить резину.':
-  'Замена сохранит круги и накат дорожки. Новый заезд начинается на свежих шинах.');
+ showPair(game,fit);
+ if($('modal').classList.contains('serviceDesk'))fitPair(false,fit);
+}
+function fitPair(reset,fit=viewingSpare?spareFit(game):null){
+ text('fitName',fit?'Примерка снятой пары':'Задняя ось');
+ pits.fit(fit?.profile??model,'wheels',null,game.damage,reset,fit?.tyres??game.tyres);
 }
 $('modal').addEventListener('close',()=>{
  if(!$('modal').open){
   // Native dialogs put focus back on their opener. An accelerator key
   // must not activate the lane badge again after a selection or Escape.
   if(!$('lanes').hidden&&!desk.active&&document.activeElement===$('badge'))screen.focus({preventScroll:true});
+  viewingSpare=false;
   $('finish').insertBefore($('tyreChoice'),$('previewControls'));
   for(const b of $('tyreChoice').querySelectorAll('button'))b.disabled=false;
  }
@@ -935,7 +944,7 @@ function myBench(){
 $('workshop').onclick=()=>botRace?exitRace(true):myBench();
 function diagnose(back){
  if(multiplayer.active)return;
- serviceMenu(game,botRace,back,()=>{$('modal').close();change()});
+ serviceMenu(game,botRace,back,()=>{$('modal').close();change()},()=>applyBenchWork(game));
  panel('drivePanel');
 }
 
@@ -945,18 +954,12 @@ function atBench(task,id=model.id){
  if(!desk.active||multiplayer.active||botRace)return;
  const swap=id!==model.id;
  const session=swap?new Session(game.index,preferredProfile(id),course):game;
- fitFrame=openWorkshop(session,(setup,accept)=>{
+ fitFrame=openWorkshop(session,(setup,accept,repaired)=>{
   if(setup){
    localStorage['setup-'+id]=JSON.stringify(setup);
    mount(preferredProfile(id));
-   const fitted=refitPractice(game,model);
-   if(!fitted)reset();
-   else{
-    game=fitted;
-    mixedLap=game.started;loadRecords();
-    acc=0;snap=true;$('lapDelta').hidden=true;
-   }
-  }
+   applyBenchWork(refitPractice(game,model));
+  }else if(repaired)applyBenchWork(game);
   $('modal').close();
   if(accept)desk.home();
  },pits,task,false,null,swap);
@@ -969,16 +972,18 @@ function releaseFit(){
  fitFrame=null;pits.restore();
 }
 $('modal').addEventListener('close',()=>{if(!$('modal').open)releaseFit()});
-$('wearButton').onclick=()=>{
+function openTyres(spare){
  if(multiplayer.active||botRace)return;
  if(!desk.active)myBench();
- tyrePanel();panel('tyrePanel');
-};
+ tyrePanel(spare);panel('tyrePanel');
+}
+$('wearButton').onclick=()=>openTyres(false);
 $('changeSet').onclick=()=>{
- if(multiplayer.active||running||game.out)return;
- game.replaceTyres();
- snap=true;tyrePanel();
+ if(!desk.active||multiplayer.active||botRace||running||game.out)return;
+ installPair(changePair(game,viewingSpare));
 };
+$('setMounted').onclick=()=>tyrePanel(false);
+$('setSpare').onclick=()=>tyrePanel(true);
 $('backTyres').onclick=()=>$('modal').close();
 $('tyreLathe').onclick=()=>atBench('wheels');
 $('driveGears').onclick=()=>atBench('gear');
@@ -989,7 +994,7 @@ function serviceDesk(which){
  $('fitLabel').textContent='Рабочее место   /   '+model.name;
  $('fitName').textContent=wheels?'Задняя ось':model.kit.name;
  $('fitHint').textContent='Повернуть мышью  ·  Приблизить колёсиком';
- const look=reset=>pits.fit(model,wheels?'wheels':'gear',null,game.damage,reset,game.tyres);
+ const look=reset=>wheels?fitPair(reset):pits.fit(model,'gear',null,game.damage,reset,game.tyres);
  $('fitReset').onclick=()=>look(true);
  look(true);
 }

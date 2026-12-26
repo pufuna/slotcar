@@ -387,17 +387,23 @@
  <div class="buttons"><span id="driveHelp"></span><button id="driveGears">Настроить передачу</button><button id="driveBack">Назад</button></div>
 </section>
 <section id="tyrePanel" hidden>
-<h2>Задние шины</h2><p id="setLabel"></p>
+<div id="setTitle"><h2>Задние шины</h2><span>Мотор <b id="setTemp"></b></span></div>
+<div id="setTabs" role="group" aria-label="Пара колёс">
+<button id="setMounted" aria-pressed="true">На модели</button><button id="setSpare" aria-pressed="false" disabled>Снятая пара</button>
+</div>
+<p id="setLabel"></p>
 <div id="setGrid">
 <div><small>Ø левой шины</small><b id="setDiameter"></b></div>
 <div><small>Ø правой шины</small><b id="setRightDiameter"></b></div>
 <div><small>Мин. клиренс</small><b id="setClearance"></b></div>
+<div><small>Под шестернёй</small><b id="setGap"></b></div>
 <div><small>В движении</small><b id="setTime"></b></div>
+<div><small>Осталось при 8 м/с</small><b id="setReserve"></b></div>
 </div>
 <div id="tyreSwitch"></div>
-<progress id="setWear" max="1" value="0" aria-label="Износ шин"></progress>
-<p id="setHelp"></p>
-<div class="buttons"><button id="backTyres">Назад</button><button id="tyreLathe">Проточка</button><button id="tyreService">Привод</button><button id="changeSet">Сменить шины</button></div>
+<div id="setScale"><span title="Путь по вращению колёс с учётом пробуксовки">Пробег колёс <b id="setTravel"></b></span><span>Износ</span><progress id="setWear" max="1" value="0" aria-label="Износ шин"></progress><b id="setPercent"></b></div>
+<p id="setHelp" role="status"></p>
+<div class="buttons"><button id="backTyres">Назад</button><button id="tyreLathe">Проточка</button><button id="tyreService">Привод</button><button id="changeSet">Новая пара</button></div>
 </section>
 <section id="tunePanel" hidden>
  <div id="fitMain">

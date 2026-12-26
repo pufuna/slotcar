@@ -163,7 +163,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     if(!damage.body)straighten(game.damage);
     Object.assign(game.damage,damage);
    }
-   close(changed||swap?s:null,true);
+   close(changed||swap?s:null,true,repaired);
   };
   const hint=$('fitHint');
   hint.textContent=active===RACK?'Нажмите на шасси в лотке':'Повернуть мышью  ·  Приблизить колёсиком';
