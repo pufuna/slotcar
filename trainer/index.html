@@ -119,7 +119,7 @@
 <div id="dash">
 <button id="badge" aria-haspopup="dialog" aria-keyshortcuts="L">5</button>
 <div><small id="raceCity">Модель</small><span id="modelName">ES-24</span></div>
-<button class="stat" id="lapJournal" title="Время кругов · J" aria-keyshortcuts="J" aria-haspopup="dialog"><small>Круг</small><b id="lap">1</b></button>
+<button class="stat" id="lapJournal" title="Круги и графики · J" aria-keyshortcuts="J" aria-haspopup="dialog"><small>Круг</small><b id="lap">1</b></button>
 <div><small>Прошлый</small><b id="last">—</b></div>
 <div id="liveTime"><small>Сейчас</small><b id="lapClock">0,000</b></div>
 <div><small>Лучший</small><b id="best">—</b></div>
@@ -291,8 +291,40 @@
  </div>
  <div class="bookBottom">
   <p id="bookNote"></p>
+  <button id="bookTrace" hidden>Разбор круга</button>
   <button id="bookCSV">Сохранить CSV</button><button id="bookBack" class="hot">Назад</button>
  </div>
+ <section id="analysis" aria-label="Разбор круга" hidden>
+  <div class="traceBar">
+   <strong id="traceLane"></strong>
+   <select id="traceLap" aria-label="Выбрать круг"></select>
+   <span id="traceRef"></span>
+  </div>
+  <div class="traceContent">
+   <div class="tracePlan">
+    <svg id="traceMap" role="img" aria-label="Точка на схеме дорожки"></svg>
+    <div id="traceMark"></div>
+   </div>
+   <div class="traceDetail">
+    <div class="traceStats">
+     <div><small>Скорость, км/ч</small><b id="traceSpeed"></b></div>
+     <div><small>Газ, %</small><b id="traceGas"></b></div>
+     <div><small>Время, с</small><b id="traceTime"></b></div>
+     <div><small>Разница, с</small><b id="traceDelta"></b></div>
+    </div>
+    <div class="traceChart">
+     <svg id="tracePlot" viewBox="0 0 640 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+     <input id="tracePosition" aria-label="Расстояние от старта" type="range" min="0" step="1">
+    </div>
+    <div class="traceAxis"><span>Старт</span><span id="traceEnd"></span></div>
+   </div>
+  </div>
+  <div id="traceSectors" aria-label="Три равные части круга"></div>
+  <div class="bookBottom">
+   <p>Проведи по графику или выбери участок. Стрелки ← → двигают метку.</p>
+   <button id="traceCSV">Данные CSV</button><button id="traceBack" class="hot">К кругам</button>
+  </div>
+ </section>
 </dialog>
 <dialog id="modal"><button id="close" aria-label="Закрыть">×</button>
 <div class="raceNav" id="raceNav" hidden><button id="raceHome" aria-describedby="raceImpact">← Главное меню</button><span id="raceImpact"></span></div>
@@ -879,7 +911,7 @@
 <div class="buttons"><button id="padZero">Ноль</button><button id="padPeak">Максимум</button><progress id="padGas" value="0" max="1"></progress><output id="padPct">0%</output></div>
 <p id="padNote"></p><div id="picoStatus" hidden><b>Slotcar Pico</b><p id="picoValues"></p><small>Регуляторы пульта действуют вместо экранных настроек скорости, чока и тормоза.</small></div>
 <label><input id="padMenus" type="checkbox">Управлять меню с геймпада</label>
-<p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. На тренировке View открывает выбор дорожки. В таблице гонки View выделяет «Главное меню», A подтверждает выход.</p>
+<p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. На тренировке View открывает выбор дорожки, нажатие левого стика открывает журнал кругов. В журнале X показывает графики, LB и RB выбирают дорожку или круг. В таблице гонки View выделяет «Главное меню», A подтверждает выход.</p>
 <p class="note">В осмотре правый стик вращает модель, LT и RT меняют масштаб. LB / RB — класс, нажатие стиков — шасси и вид сзади. View запускает проезд. Раскладка Xbox, для нестандартных устройств кнопки могут отличаться.</p></div>
 <h3>Адаптер USB · VSC</h3>
 <p>VSC принимает управление после записи ноля и максимума при наличии сигнала. К USB подключайте только адаптер или цифровой пульт.</p>

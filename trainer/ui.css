@@ -1854,3 +1854,48 @@ body:not(.gamepad) .gridPadHint{display:none}
  #botPanel #botOptions:has(#botParts:not([hidden])) #practiceInfo{margin-bottom:3px;line-height:1.35}
 }
 @media(max-width:520px){.partsPick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Practice telemetry lives inside the paused lap journal. */
+#bookTrace{background:var(--tile);white-space:nowrap}
+#bookTrace:hover{background:var(--hover)}
+#bookRows .openTrace{margin-left:auto;height:auto;line-height:inherit;padding:0 3px;font-size:inherit;color:var(--red);text-decoration:underline;text-underline-offset:3px}
+#lapBook.analysing>.bookBody,#lapBook.analysing>.bookBottom{display:none}
+#analysis{overflow:auto}
+.traceBar,.traceStats,#traceSectors,.traceAxis{display:flex;align-items:center}
+.traceBar{padding:15px 22px;gap:20px;font-size:14px}
+#traceLane{white-space:nowrap}
+#traceLane:before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:var(--swatch);box-shadow:inset 0 0 0 1px #0002}
+#traceLap{font-weight:800;min-width:195px}
+#traceRef{color:var(--muted);font-size:13px;margin-left:auto}
+#traceRef.hasRef:before{content:'';display:inline-block;width:30px;border-top:2px dashed #85786c;vertical-align:middle;margin-right:10px}
+.traceContent{display:grid;grid-template-columns:32% 1fr;padding:0 22px;gap:26px}
+.tracePlan{display:flex;flex-direction:column;justify-content:center;align-items:center;border:var(--line);border-radius:11px;background:linear-gradient(90deg,#75604909 1px,transparent 1px),linear-gradient(#75604909 1px,transparent 1px),var(--tile);background-size:18px 18px;font-size:13px}
+#traceMap{width:93%;height:clamp(115px,23vh,220px)}
+#traceMark{padding-top:12px}
+.traceDetail{min-width:0}
+.traceStats{justify-content:space-between}
+.traceStats small,#traceSectors small{font-size:10px;margin-bottom:2px;letter-spacing:.07em}
+.traceStats b{font:600 30px/1 Barlow;display:block}
+#traceSpeed{color:var(--red)}
+#traceGas{color:var(--good)}
+.traceChart{position:relative;margin:12px 0 0;height:clamp(110px,22vh,204px)}
+#tracePlot,#tracePosition{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+#tracePlot{overflow:visible}
+#tracePosition{appearance:none;cursor:crosshair;background:none;border:0;box-shadow:none}
+#tracePosition::-webkit-slider-thumb{appearance:none;background:transparent;width:1px;height:100%}
+#tracePosition:focus-visible{outline:2px solid #cc392760;outline-offset:4px}
+.traceAxis{justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px}
+#traceSectors{gap:12px;padding:18px 22px}
+#traceSectors button{flex:1;background:var(--tile);border:1px solid transparent;justify-content:space-between;padding:0 14px;height:50px}
+#traceSectors button:hover{border:var(--line)}
+#traceSectors button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 -3px var(--red)}
+#traceSectors b,#traceSectors span{font:600 20px Barlow}
+#traceSectors span{font-size:17px}
+@media(max-height:700px),(max-width:950px){
+ .traceBar,#traceSectors{padding:10px 16px}
+ .traceContent{padding:0 16px;gap:20px}
+ .traceStats b{font-size:25px}
+ #traceSectors button{padding:0 10px;height:39px}
+ #traceMap{height:clamp(110px,22vh,165px)}
+ #analysis .bookBottom{padding:8px 16px}
+}

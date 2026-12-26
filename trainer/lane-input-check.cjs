@@ -91,6 +91,27 @@ app.whenReady().then(async()=>{
  await js('button(7,0);framesDone()');
  assert.equal(await js('opens'),3);
  console.log('Keyboard, gamepad View, D-pad, A and trigger passed');
+ // A fresh lane has no chart. Reopen the previous lane and inspect the
+ // two recorded laps without leaving practice or restarting the clock.
+ await button(10);await until("el('lapBook').open&&el('bookTrace').hidden");
+ const laneCount=await js("el('bookLanes').children.length");
+ for(let i=1;i<laneCount&&await js("el('bookTrace').hidden");i++)await button(4);
+ assert.equal(await js("el('bookTrace').hidden"),false);
+ await button(2);await until("!el('analysis').hidden");
+ assert.equal(await js("el('traceLane').textContent"),'Дорожка 3');
+ assert.equal(await js("el('traceLap').selectedIndex"),0);
+ await button(5);
+ assert.equal(await js("el('traceLap').selectedIndex"),1);
+ const end=await js("Number(el('tracePosition').max)");
+ await button(14);
+ assert.equal(await js("Number(el('tracePosition').value)"),end-1);
+ await button(1);await until("el('analysis').hidden&&el('lapBook').open");
+ await mouse('#bookTrace');await until("!el('analysis').hidden");
+ press('Escape');await until("el('analysis').hidden&&el('lapBook').open");
+ press('J');await until("!el('lapBook').open");
+ assert.equal(await js(racing),false);
+ assert.equal(await js('opens'),3);
+ console.log('Practice charts, previous lane, gamepad, mouse and keyboard passed');
  console.log('PASS');
 }).then(()=>app.quit(),err=>{console.error(err);app.exit(1)});
 setTimeout(()=>app.exit(2),270000);

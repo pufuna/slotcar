@@ -14,6 +14,21 @@ import {classes} from './classes.js';
 import {coast,rearSlip,releaseGuide,traction} from './motion.js';
 import {circuit,lane} from './track.js';
 export const dt=1/240;
+// Travel is integrated as a trapezoid. For fraction f of the distance
+// v(f)^2 = (1-f) v0^2 + f v1^2. The mean speed over that portion gives
+// elapsed time even on the last tick of braking, when v1 is zero.
+export function travelTime(from,to,fraction){
+ if(fraction<=0)return 0;
+ if(fraction>=1)return dt;
+ const speed=Math.sqrt((1-fraction)*from*from+fraction*to*to);
+ return from+speed?dt*fraction*(from+to)/(from+speed):0;
+}
+function gateTime(s,previous,advance){
+ // Keep the established SC54 time for a mixed-version grid whenever
+ // that estimate actually falls inside the tick.
+ if(!s.preciseGate&&s.v>0&&s.s<=dt*s.v)return s.clock-s.s/s.v;
+ return s.clock-(advance?travelTime(s.v,previous,s.s/advance):0);
+}
 const ambient=22;
 export const cooled=(temp=ambient,seconds=0)=>ambient+(temp-ambient)*Math.exp(-seconds/70);
 // Initial drive model. SI units, effective forces referred to the drive wheels.
@@ -31,7 +46,7 @@ export class Session{
   // Integrate rotation at the instantaneous radius. Recomputing it from
   // total distance would make every earlier lap spin faster as tyres wear.
   this.driveTravel=0;
-  this.axleScrub=true;
+  this.axleScrub=true;this.preciseGate=true;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
@@ -249,11 +264,11 @@ export class Session{
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;
   if(!this.started&&this.s>=0){
-   this.started=true;this.lapStart=this.clock-this.s/this.v;this.lapOffs=0;
+   this.started=true;this.lapStart=gateTime(this,previous,advance);this.lapOffs=0;
   }
   if(this.s>=this.track.length){
    this.s-=this.track.length;this.gateOffset=0;
-   const t=this.clock-this.s/this.v;
+   const t=gateTime(this,previous,advance);
    this.laps.push({time:t-this.lapStart,offs:this.lapOffs});
    this.lapStart=t;this.lapOffs=0;
   }

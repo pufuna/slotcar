@@ -3550,21 +3550,6 @@ test('Quick race CSV counts every lap, protects nicknames and keeps the unfinish
  assert.ok(lines[8].includes('"3";"";"Не завершён";"16,780";"2";"3,000"'));
  assert.ok(lines[1].includes('Mack Genesis')&&lines[1].includes('Спортсмен'));
 });
-function penetration(a,b){
- const pos=s=>{
-  const b=s.loose??guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload);
-  const [, ,shift]=bodyBox(s.car);
-  return shift?{...b,x:b.x+shift*Math.cos(b.yaw),z:b.z+shift*Math.sin(b.yaw)}:b;
- };
- const p=pos(a),q=pos(b);
- if(Math.abs(p.y-q.y)>.03||[a,b].some(s=>s.loose?.rest&&s.out<s.loose.rest.duration))return 0;
- const r=(body,angle,car)=>{
-  const [l,w]=bodyBox(car);
-  return l*Math.abs(Math.cos(body.yaw-angle))+w*Math.abs(Math.sin(body.yaw-angle));
- };
- return Math.min(...[p.yaw,q.yaw,p.yaw+Math.PI/2,q.yaw+Math.PI/2].map(angle=>
-  r(p,angle,a.car)+r(q,angle,b.car)-Math.abs((q.x-p.x)*Math.cos(angle)+(q.z-p.z)*Math.sin(angle))));
-}
 test('A runner clears a light clipping hit, but a direct blockage or a heavy hit takes the guide out, in either array order',()=>{
  let count=0;
  for(const {id} of venues)for(const car of classes)for(const reverse of [false,true]){
@@ -3766,7 +3751,7 @@ test('14,400 approaches to a stranded car across all lanes, five venues and eigh
  assert.equal(count,14400);
 });
 
-import {bendObstacle} from './contact-bend.js';
+import {bendObstacle,penetration} from './contact-bend.js';
 test('The guide cannot clear a blocked slot at a tight apex just because the impact normal is oblique',()=>{
  for(const course of venues.map(v=>circuit(v.id)))for(const {id} of classes){
   const car=tunedProfile(id);
@@ -11843,8 +11828,8 @@ test('Solid axle resistance costs speed and rubber on a bend but leaves matched 
  }
 });
 
-test('The SC54 grid enables axle scrub only with unanimous support, also after changing lanes',()=>{
- for(const legacy of [false,true]){
+test('The SC54 grid negotiates gate timing and axle scrub independently, also after changing lanes',()=>{
+ for(const legacy of [false,true])for(const oldGate of [false,true]){
   const slots=[1,4,6],host=new RaceStart(true,1,slots);
   const guests=slots.slice(1).map(i=>new RaceStart(false,i,slots));
   host.loaded(0);
@@ -11852,6 +11837,7 @@ test('The SC54 grid enables axle scrub only with unanimous support, also after c
   for(const g of guests){
    const ready=g.loaded(0)[0][1];
    if(legacy&&g.local===6)delete ready.scrub;
+   if(oldGate&&g.local===4)delete ready.gate;
    jobs.push(...host.receive(g.local,ready,10));
   }
   let now=20;
@@ -11861,13 +11847,15 @@ test('The SC54 grid enables axle scrub only with unanimous support, also after c
   }
   for(const peer of [host,...guests]){
    assert.ok(peer.green&&peer.archDrag&&peer.splitHeat);
-   assert.equal(peer.axleScrub,!legacy);
+   assert.equal(peer.axleScrub,!legacy);assert.equal(peer.preciseGate,!oldGate);
   }
   const s=new Session(0,tunedProfile('es32'));s.axleScrub=host.axleScrub;
-  assert.equal(changePracticeLane(s,1,[null,new RubberLane()]).axleScrub,!legacy);
+  s.preciseGate=host.preciseGate;
+  const next=changePracticeLane(s,1,[null,new RubberLane()]);
+  assert.equal(next.axleScrub,!legacy);assert.equal(next.preciseGate,!oldGate);
  }
  const g=new RaceStart(false,1,[0,1]);g.loaded(0);g.receive(0,{t:'start'},5);
- assert.equal(g.axleScrub,false);
+ assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);
 });
 
 test('Pair truing selects the least cut available on both sides and bench pickup follows the selected set',()=>{
@@ -11933,4 +11921,103 @@ test('Paint bottles on both doors and the wooden shelf match their printed colou
    }
   }
  }finally{delete globalThis.document}
+});
+
+test('The gate remains in its physics tick even on the last micron of braking or at rest',()=>{
+ for(const precise of [true,false])for(const start of [true,false]){
+  for(const speed of [0,.001,.003,.02,3]){
+   const s=new Session(3,tunedProfile('es24'),circuit('orsk'));
+   s.preciseGate=precise;s.started=!start;
+   s.v=speed;s.clock=10;s.s=(start?0:s.track.length)-(speed?1e-6:0);
+   s.tick(0,1,0);
+   assert.ok(s.started&&s.lapStart>=10-1e-12&&s.lapStart<=s.clock);
+   assert.equal(s.laps.length,Number(!start));
+   if(!start)assert.equal(s.laps[0].time,s.lapStart);
+   if(!speed)assert.equal(s.lapStart,s.clock);
+   if(speed===.001){
+    assert.equal(s.v,0);
+    const expected=10+dt*(1-Math.sqrt(1-2e-6/(speed*dt)));
+    assert.ok(Math.abs(s.lapStart-expected)<1e-9);
+   }
+   for(let i=0;i<30;i++)s.tick(.1);
+   assert.ok(Number.isFinite(s.lapTime)&&s.lapTime>0);
+  }
+ }
+});
+
+test('The gate integrates the same linear change in velocity as distance, including launch from zero',()=>{
+ for(const speed of [0,2,11])for(const throttle of [0,.25,1]){
+  if(!speed&&!throttle)continue;
+  const s=new Session(3,tunedProfile('es24'),circuit('orsk'));
+  s.started=true;s.clock=7;s.v=speed;
+  const distance=1e-5;
+  s.s=s.track.length-distance;s.tick(throttle);
+  const t=s.lapStart-7;
+  assert.ok(t>0&&t<dt);
+  assert.ok(Math.abs(speed*t+(s.v-speed)*t*t/(2*dt)-distance)<1e-11);
+ }
+});
+
+import {intervals,traceFor,referenceLap,traceCSV} from './practice-trace.js';
+function traceDrive(s,count=1,mixed=false){
+ const target=s.laps.length+count,gas=autoDriver(s,1.5,()=>.5);
+ for(let i=0;i<240*50*count&&s.laps.length<target;i++)practiceTick(s,gas(i),.55,0,mixed);
+ assert.equal(s.laps.length,target);
+ return traceFor(s.laps.at(-1));
+}
+test('Practice samples follow the actual gate, including both sides of a crossing tick on all five tracks',()=>{
+ for(const venue of venues.filter(v=>!v.plan)){
+  const s=new Session(3,tunedProfile('es32'),circuit(venue.id));
+  const a=traceDrive(s),b=traceDrive(s);
+  for(const [i,t] of [a,b].entries()){
+   assert.equal(t.length,s.track.length);assert.equal(t.time[0],0);
+   assert.equal(t.time[intervals],s.laps[i].time);
+   for(let j=1;j<=intervals;j++){
+    assert.ok(t.time[j]>t.time[j-1]&&t.speed[j]>=0);
+    assert.ok(t.gas[j]>=0&&t.gas[j]<=100);
+   }
+  }
+  assert.equal(a.speed[intervals],b.speed[0]);
+  assert.equal(a.gas[intervals],b.gas[0]);
+  assert.ok(!JSON.stringify(s.laps).includes('speed'));
+ }
+});
+test('Practice analysis charges a marshal delay to the right part of the lap and ignores partial and mixed runs',()=>{
+ const bank=freshLanes(),car=tunedProfile('prod24'),course=circuit('orsk');
+ let s=new Session(0,car,course,bank[0]);
+ traceDrive(s);const ready=s.laps[0];
+ while(s.s<1)practiceTick(s,.13,.55,0,false);
+ const at=Math.ceil(s.s/s.track.length*intervals);
+ s.deslot();finishPracticeDeslot(s);
+ const t=traceDrive(s);
+ assert.ok(t.time[at]-t.time[at-1]>=1.5);
+ assert.equal(traceDrive(s,1,true),undefined);
+ s=changePracticeLane(s,1,bank);traceDrive(s);
+ s=changePracticeLane(s,0,bank);
+ const book=practiceJournal(s,'Гость'),rows=journalRows(book,book.selected);
+ assert.equal(rows.length,3);assert.equal(rows[2].trace,traceFor(ready));
+ assert.equal(rows[0].trace,undefined);
+ const ref=referenceLap(book.entries.flatMap(e=>e.rows),rows[1]);
+ assert.equal(ref.index,1);assert.equal(ref.lane,rows[1].lane);
+ const lines=traceCSV(rows[1],ref).split('\r\n');
+ assert.equal(lines.length,intervals+2);
+ assert.ok(lines.at(-1).includes('"'+(rows[1].time/1000).toFixed(3).replace('.',',')+'"'));
+ const changed=tunedProfile('prod24',null,{pinion:10});
+ assert.notEqual(changed.setupKey,car.setupKey);
+ s=refitPractice(s,changed);assert.ok(s);traceDrive(s,1,true);
+ traceDrive(s);
+ const after=journalRows(practiceJournal(s,'Гость'),book.selected);
+ assert.equal(referenceLap(after,after[0]),undefined);
+ assert.ok(!after[1].trace);
+});
+test('Practice traces stay bounded, retaining the best alongside recent laps without losing any times',()=>{
+ const s=new Session(0,tunedProfile('prod32'),circuit('orsk'));
+ traceDrive(s,28);
+ const b=practiceJournal(s,'Пилот'),rows=b.entries[0].rows;
+ assert.equal(rows.length,28);
+ const quickest=rows.reduce((best,row)=>row.time<best.time?row:best);
+ assert.ok(quickest.trace||rows.some(l=>l.time===quickest.time&&l.trace));
+ assert.ok(rows.slice(-24).every(r=>r.trace));
+ assert.ok(rows.filter(r=>r.trace).length<=25);
+ assert.equal(journalCSV(b).split('\r\n').length,29);
 });

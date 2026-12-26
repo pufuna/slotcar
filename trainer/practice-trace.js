@@ -1,0 +1,101 @@
+import {dt,travelTime} from './simulation.js';
+import {csvRows} from './results.js';
+
+// Keep samples out of savegames, race packets and the permanent lap log.
+// A lane change keeps the log, but discards the incomplete pass.
+export const intervals=384;
+const pending=new WeakMap(),finished=new WeakMap(),history=new WeakMap();
+const keep=24;
+
+function begin(s){
+ const points=intervals+1;
+ const trace={
+  length:s.track.length,setup:JSON.stringify([s.car.id,s.car.tyres,s.car.setupKey]),
+  time:new Float64Array(points),speed:new Float32Array(points),gas:new Uint8Array(points)
+ };
+ const state={trace,next:0};
+ pending.set(s,state);
+ return state;
+}
+function save(laps,lap,trace){
+ let log=history.get(laps);
+ if(!log){log={recent:[],best:null};history.set(laps,log)}
+ finished.set(lap,trace);
+ const old=log.best;
+ if(!old||lap.time<old.time){
+  if(old&&!log.recent.includes(old))finished.delete(old);
+  log.best=lap;
+ }
+ log.recent.push(lap);
+ if(log.recent.length>keep){
+  const first=log.recent.shift();
+  if(first!==log.best)finished.delete(first);
+ }
+}
+export const traceFor=lap=>finished.get(lap);
+
+// Equal distance rather than equal time lets the two cars reach each
+// sample at different instants. Use the same trapezoid as the lap timer.
+// A stop adds elapsed time to the next sample without fabricating travel.
+function sample(state,s,gas,from,v,advance,origin,last){
+ const {trace}=state;
+ const spacing=trace.length/intervals;
+ while(state.next<=last){
+  const i=state.next,distance=i*spacing;
+  if(distance>from+advance+1e-10)return;
+  const f=Math.max(0,Math.min(1,(distance-from)/advance));
+  trace.time[i]=i?s.clock-dt-origin+travelTime(v,s.v,f):0;
+  trace.speed[i]=3.6*Math.sqrt((1-f)*v*v+f*s.v*s.v);
+  trace.gas[i]=Math.round(100*gas);
+  state.next++;
+ }
+}
+export function traceTick(s,from,v,started,origin,gas,lap){
+ if(!s.started)return;
+ const length=s.track.length,advance=s.s-from+(lap?length:0);
+ if(advance<=0){
+  if(!started&&s.s===0){
+   const current=begin(s);
+   current.trace.gas[0]=Math.round(100*gas);
+   current.trace.speed[0]=3.6*s.v;
+   current.next=1;
+  }
+  return;
+ }
+ if(lap){
+  const state=pending.get(s);
+  if(state&&!lap.mixed){
+   sample(state,s,gas,from,v,advance,origin,intervals);
+   if(state.next===intervals+1){
+    state.trace.time[intervals]=lap.time;
+    save(s.laps,lap,state.trace);
+   }
+  }
+  from-=length;
+ }
+ const current=lap||!started?begin(s):pending.get(s);
+ if(current)sample(current,s,gas,from,v,advance,s.lapStart,intervals-1);
+}
+
+export function referenceLap(rows,lap){
+ let best;
+ for(const other of rows){
+  if(other===lap||!other.trace||other.lane!==lap.lane||other.trace.setup!==lap.trace.setup)continue;
+  if(!best||other.time<best.time||other.time===best.time&&other.index<best.index)best=other;
+ }
+ return best;
+}
+export function traceCSV(lap,ref){
+ const header=['Дорожка','Круг','От старта, м','Время, с','Скорость, км/ч','Газ, %'];
+ if(ref)header.push('Сравнение с кругом','Время сравнения, с','Скорость сравнения, км/ч','Газ сравнения, %','Разница, с');
+ const rows=[header];
+ const num=(x,n=3)=>x.toFixed(n).replace('.',',');
+ const data=(t,i)=>[num(t.time[i]),num(t.speed[i],1),t.gas[i]];
+ for(let i=0;i<=intervals;i++){
+  const t=lap.trace;
+  const row=[lap.lane,lap.index,num(i*t.length/intervals),...data(t,i)];
+  if(ref)row.push(ref.index,...data(ref.trace,i),num((Math.round(t.time[i]*1000)-Math.round(ref.trace.time[i]*1000))/1000));
+  rows.push(row);
+ }
+ return csvRows(rows);
+}

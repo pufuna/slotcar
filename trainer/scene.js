@@ -1451,7 +1451,7 @@ function laneControl(number){
  const locked=!canSwitchLane();
  $('badge').disabled=locked;$('laneHelp').hidden=locked;
  $('lapJournal').disabled=locked;
- $('lapJournal').title=locked?'Текущий круг':'Время кругов · J';
+ $('lapJournal').title=locked?'Текущий круг':'Круги и графики · J';
  $('badge').setAttribute('aria-label','Дорожка '+number+(locked?'':' · Сменить дорожку'));
  $('badge').title=locked?'':'Сменить дорожку · L или цифра 1–'+course.lanes;
 }

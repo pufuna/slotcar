@@ -12,10 +12,14 @@ if(process.argv.includes('--g7'))classes.push('g7');
 for(const id of classes){
  for(const rotor of choices(id).rotor[1]){
   const opts=choices(id,{rotor});
-  for(const motor of opts.motor[1].slice(0,-2)){
+  // The legacy SC54 profiles have no physical coil. Their indices must
+  // stay fixed even when a new winding is appended or a rotor is locked.
+  for(const motor of opts.motor[1]){
+   if(motor==='torque'||motor==='rpm')continue;
    for(const shaft of opts.shaft[1])for(const timing of opts.timing[1]){
     const p=tunedProfile(id,null,{rotor,motor,shaft,timing});
     const {armature,coil,noLoad}=p.kit;
+    assert.ok(coil&&p.setup.motor===motor&&p.setup.rotor===rotor,[id,rotor,motor].join(' '));
     const peer=readCar({model:id,format:'club',limit:'dc'},packCar(p,'mint')).profile;
     assert.deepEqual(peer.setup,p.setup);
     assert.deepEqual(peer.kit.coil,coil);

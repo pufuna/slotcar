@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import {classes} from './classes.js';
 import {frameList} from './equipment.js';
 import {tunedProfile} from './setup.js';
-import {bendObstacle} from './contact-bend.js';
+import {bendObstacle,penetration} from './contact-bend.js';
 import {Session} from './simulation.js';
 import {template,design} from './layout.js';
 import {venues,circuit} from './track.js';
 import {Contacts} from './collisions.js';
 import {guided} from './motion.js';
-import {footprint} from './drive.js';
+import {bodyBox} from './drive.js';
 import {pressTool} from './obj-mould.js';
 import {points} from './mould-profile.js';
 
@@ -29,21 +29,11 @@ const catalog=process.argv.includes('--club')?[104,108,110,120,130].map((spacing
 const tracks=catalog.map(v=>circuit(v.id));
 const position=s=>s.loose??guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload);
 
-// Check residual overlap on the deck after resolution, excluding the lift
-// by the marshal, independently of the continuous impact detector.
-function penetration(a,b){
- const p=position(a),q=position(b);
- if(Math.abs(p.y-q.y)>.03||[a,b].some(s=>s.loose?.rest&&s.out<s.loose.rest.duration))return 0;
- const [l,w]=footprint[a.car.id];
- const r=(body,angle)=>l*Math.abs(Math.cos(body.yaw-angle))+w*Math.abs(Math.sin(body.yaw-angle));
- return Math.min(...[p.yaw,q.yaw,p.yaw+Math.PI/2,q.yaw+Math.PI/2].map(angle=>
-  r(p,angle)+r(q,angle)-Math.abs((q.x-p.x)*Math.cos(angle)+(q.z-p.z)*Math.sin(angle))));
-}
 const towardsRail=process.argv.includes('--rail');
 function trial(course,lane,car,angle,offset,speed){
  const a=new Session(lane,car,course),b=new Session(lane===course.lanes-1?lane-1:lane+1,car,course);
  a.s=b.s=0;a.v=speed;b.deslot();b.tick(0);
- const frame=position(a),[l,w]=footprint[car.id],d=.22*car.scale,c=Math.cos(frame.yaw),s=Math.sin(frame.yaw);
+ const frame=position(a),[l,w]=bodyBox(car),d=.22*car.scale,c=Math.cos(frame.yaw),s=Math.sin(frame.yaw);
  // Zero centres the wreck on the slot. Otherwise its closest edge sits
  // at a fraction of the incoming car's half-width from the centreline.
  const radius=Math.abs(l*Math.sin(angle))+Math.abs(w*Math.cos(angle));

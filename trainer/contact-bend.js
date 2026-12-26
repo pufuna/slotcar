@@ -2,7 +2,7 @@
 // right turn, angled relative to the local path of the first car.
 import {Session} from './simulation.js';
 import {guided} from './motion.js';
-import {footprint} from './drive.js';
+import {bodyBox} from './drive.js';
 const peaks=new WeakMap();
 
 function peak(course,lane,track,sign){
@@ -24,8 +24,27 @@ export function bendObstacle(course,lane,car,sign,angle,speed){
  const at=peak(course,lane,a.track,sign);
  const frame=guided(a.track.pose(at),0,car,0,a.track,at);
  const section=Math.floor(a.track.roadUV(at)*course.road.length);
- a.s=at-2.44*footprint[car.id][0];a.v=speed;
+ a.s=at-2.44*bodyBox(car)[0];a.v=speed;
  b.s=at;b.deslot();b.tick(0);
  Object.assign(b.loose,{...frame,section,yaw:frame.yaw-angle*sign});
  return [a,b];
+}
+
+// Independent overlap check after the last solver pass, excluding the
+// marshal lift. The chassis origin of a G-7 is aft of its shell centre.
+// Rotate its offset with the car, including after an oblique impact.
+export function penetration(a,b){
+ const pos=s=>{
+  const b=s.loose??guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload);
+  const [,,shift]=bodyBox(s.car);
+  return shift?{...b,x:b.x+shift*Math.cos(b.yaw),z:b.z+shift*Math.sin(b.yaw)}:b;
+ };
+ const p=pos(a),q=pos(b);
+ if(Math.abs(p.y-q.y)>.03||[a,b].some(s=>s.loose?.rest&&s.out<s.loose.rest.duration))return 0;
+ const r=(body,angle,car)=>{
+  const [l,w]=bodyBox(car);
+  return l*Math.abs(Math.cos(body.yaw-angle))+w*Math.abs(Math.sin(body.yaw-angle));
+ };
+ return Math.min(...[p.yaw,q.yaw,p.yaw+Math.PI/2,q.yaw+Math.PI/2].map(angle=>
+  r(p,angle,a.car)+r(q,angle,b.car)-Math.abs((q.x-p.x)*Math.cos(angle)+(q.z-p.z)*Math.sin(angle))));
 }

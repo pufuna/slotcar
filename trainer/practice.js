@@ -1,15 +1,17 @@
 import {Session} from './simulation.js';
+import {traceTick} from './practice-trace.js';
 
 // Store a sample on the fixed tick crossing the gate. Rendering may
 // run several simulation steps later, especially on slower machines.
 export function practiceTick(s,gas,stop,step,mixed){
- const before=s.laps.length;
+ const before=s.laps.length,{s:from,v,started,lapStart}=s;
  s.tick(gas,stop,step);
- if(before===s.laps.length)return;
  const lap=s.laps[before];
+ if(lap&&mixed)lap.mixed=true;
+ traceTick(s,from,v,started,lapStart,gas,lap);
+ if(!lap)return;
  lap.temperature=s.motorTemp;
  lap.clearance=s.tyres.clearance;
- if(mixed)lap.mixed=true;
 }
 
 // The desk pauses solo practice, including the marshal countdown. Finish
@@ -27,7 +29,7 @@ export function changePracticeLane(current,index,surfaces){
  if(!surfaces[index])throw RangeError('Нет такой дорожки');
  const next=new Session(index,current.car,current.course,surfaces[index]);
  for(const key of ['clock','tyres','mechanics','damage','motorTemp','offs','impacts',
-  'wheelTravel','driveTravel','rollTravel','axleScrub'])next[key]=current[key];
+  'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate'])next[key]=current[key];
  const history=new Map(current.otherLanes);
  history.set(current.index,current.laps);
  next.laps=history.get(index)??[];

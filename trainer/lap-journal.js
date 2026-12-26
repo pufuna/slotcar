@@ -1,3 +1,4 @@
+import {traceFor} from './practice-trace.js';
 import {laneNumber} from './track.js';
 import {csvRows,safeName} from './results.js';
 import {stageName} from './competition.js';
@@ -21,7 +22,12 @@ export function practiceJournal(s,name,group=false){
  lanes.set(s.index,s.laps);
  const entries=Array.from(lanes,([i,laps])=>{
   const n=laneNumber(i,course);
-  return stint(n,'Дорожка '+n,laps);
+  const entry=stint(n,'Дорожка '+n,laps);
+  for(const [j,row] of entry.rows.entries()){
+   const trace=traceFor(laps[j]);
+   if(trace)row.trace=trace;
+  }
+  return entry;
  }).sort((a,b)=>a.lane-b.lane);
  return {course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
   selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};

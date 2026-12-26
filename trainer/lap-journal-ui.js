@@ -1,4 +1,5 @@
 import {stripeColor} from './lanes.js';
+import {openTrace,closeTrace} from './trace-ui.js';
 import {saveCSV} from './results.js';
 import {lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
 
@@ -57,7 +58,15 @@ export function openJournal(book){
    const tr=body.insertRow(),delta=lap.time-best;
    if(!delta)tr.className='quickest';
    tr.insertCell().textContent=lap.round==null?'':qual?lap.round:lap.round+' · дор. '+lap.lane;
-   tr.insertCell().textContent=lap.index+(lap.mixed?' *':'');
+   const number=tr.insertCell();
+   if(lap.trace){
+    const show=make('button',lap.index);
+    show.className='openTrace';
+    show.title='Разбор круга '+lap.index;
+    show.setAttribute('aria-label',show.title);
+    show.onclick=()=>openTrace(course,rows,lap,show);
+    number.append(show);
+   }else number.textContent=lap.index+(lap.mixed?' *':'');
    tr.insertCell().textContent=journalTime(lap.time);
    tr.insertCell().textContent=delta?'+'+journalTime(delta):'Лучший';
    if(practice){
@@ -79,6 +88,10 @@ export function openJournal(book){
   set('bookTotal',stats.count?journalDuration(stats.total):'—');
   set('bookSort',fastest?'Сначала лучшие':'Сначала новые');
   $('bookSort').disabled=rows.length<2;
+  const first=rows.find(l=>l.trace);
+  const trace=$('bookTrace');
+  trace.hidden=!first;
+  trace.onclick=first?()=>openTrace(course,rows,first,trace):null;
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);
@@ -97,8 +110,8 @@ export function openJournal(book){
  dialog.onclose=()=>{
   if(dialog.open)return;
   // Drop the detached snapshot and handlers, including long practices.
-  lanes.replaceChildren();body.replaceChildren();
-  for(const id of ['bookPrev','bookNext','bookCSV','bookSort'])$(id).onclick=null;
+  closeTrace();lanes.replaceChildren();body.replaceChildren();
+  for(const id of ['bookPrev','bookNext','bookCSV','bookSort','bookTrace'])$(id).onclick=null;
  };
  draw();dialog.showModal();
  buttons.get(selected)?.scrollIntoView({block:'nearest'});

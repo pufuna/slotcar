@@ -43,7 +43,7 @@ const dialog=()=>$('lapBook').open?$('lapBook'):$('dispatch').open?$('dispatch')
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
- if(root===$('lapBook'))return $('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
+ if(root===$('lapBook'))return available($('tracePosition'))?$('tracePosition'):$('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
  if(root===$('dispatch'))return $('callStart');
  if(root===$('modal')&&!$('statsPanel').hidden)return $('statsVenue');
  if(root===$('modal')&&available($('pitCancel')))return $('pitCancel');
@@ -188,6 +188,11 @@ export function padUI(ui){
     }
    }
    if(menu===$('lapBook')){
+    if(action==='inspect'&&available($('bookTrace'))){activate($('bookTrace'));return}
+    if(available($('tracePosition'))){
+     if(action==='back'){activate($('traceBack'));return}
+     if(action==='prev'||action==='next'){adjust($('traceLap'),action==='next'?1:-1);return}
+    }
     if(action==='back'||action==='start'){
      menu.close();
      const active=document.activeElement;
