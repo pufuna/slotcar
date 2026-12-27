@@ -41,6 +41,7 @@ import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
+import {drawDeck} from './deck-view.js';
 import {raceDetail} from './race-detail.js';
 import {profiles,qualityFor,pixelScale,configureScene,releaseContext} from './graphics.js';
 import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
@@ -1510,7 +1511,8 @@ function render(delta,now){
     if(detail)distantCars.push(detail);
    }
   }
-  optics.draw(scene,camera,quality.level,focusDistance.value);
+  const draw=()=>optics.draw(scene,camera,quality.level,focusDistance.value);
+  if(inspect)draw();else drawDeck(room,camera,renderer.shadowMap,draw);
  }finally{
   for(const detail of distantCars)detail.restore();
   distantCars.length=0;

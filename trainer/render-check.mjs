@@ -8,6 +8,7 @@ import {pilotStation} from './lanes.js';
 import {makeOptics} from './optics.js';
 import {configureScene,profiles,pixelScale} from './graphics.js';
 import {detailLevel} from './light.js';
+import {drawDeck} from './deck-view.js';
 import {raceDetail} from './race-detail.js';
 import {buildModel,liveries} from './model.js';
 import {guided} from './motion.js';
@@ -72,16 +73,39 @@ window.checkViews=async (id,fullHD=false)=>{
   const active=cars.map(car=>raceDetail(car,c,height,level)).filter(Boolean);
   try{
    renderer.shadowMap.needsUpdate=true;
-   optics.draw(scene,c,level,0);
+   drawDeck(scene,c,renderer.shadowMap,()=>optics.draw(scene,c,level,0));
+   // Compare the same cars and materials after warming the shadow map.
+   // Keep the uncut count so a reduced deck cannot mask missing hardware.
    renderer.info.reset();
    optics.draw(scene,c,level,0);
+   const whole=renderer.info.render.triangles,gl=renderer.getContext();
+   const capture=()=>{
+    const pixels=new Uint8Array(width*height*4);
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    return new Uint32Array(pixels.buffer);
+   };
+   const reference=capture();
+   renderer.info.reset();
+   let omitted=0;
+   drawDeck(scene,c,renderer.shadowMap,()=>{
+    scene.traverse(m=>{
+     if(!m.isMesh||!Array.isArray(m.material)||!m.geometry.index)return;
+     const {index,groups}=m.geometry;
+     const used=groups.reduce((n,g)=>n+g.count,0);
+     if(used<index.count)omitted+=(index.count-used)/3;
+    });
+    optics.draw(scene,c,level,0);
+   });
    // Finish this view before disposing the target or navigating away.
    // Software WebGL can otherwise queue multiple whole venues at once.
-   const gl=renderer.getContext();
-   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+   const actual=capture();
+   let changed=0;
+   for(let i=0;i<actual.length;i++)if(actual[i]!==reference[i])changed++;
+   if(changed)throw Error(id+' '+key+' changed pixels '+changed);
    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw new Error(id+' '+key+' WebGL failure');
    const {calls,triangles}=renderer.info.render;
-   rows.push([id,model,key,level,width,height,calls,triangles]);
+   if(whole-triangles!==omitted)throw Error(id+' '+key+' unexpected geometry change '+[whole,triangles,omitted]);
+   rows.push([id,model,key,level,width,height,calls,triangles,whole]);
   }finally{for(const entry of active)entry.restore()}
  }
  // Start at the highest resolution so the first decision is independent

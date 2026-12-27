@@ -14060,3 +14060,86 @@ test('SC54 foreground samples keep actual edges and never consume a late green o
   assert.equal(gas,t>=.05&&t<.125?1:t>=.16&&t<.21?.55:0);
  }
 });
+
+import {drawDeck} from './deck-view.js';
+import {Frustum,Matrix4} from 'three';
+test('All omitted deck triangles lie outside the lens including bridges, slot walls, the lap seam and Orsk signs',()=>{
+ const camera=new PerspectiveCamera(38,16/9,.013,50);
+ const clips=new Frustum(),point=new Vector3();
+ const courses=venues.map(v=>circuit(v.id)).concat(buildCircuit(design(template(1,4))));
+ for(const course of courses){
+  const room=new Group();
+  hall(room,null,course,null,true);
+  room.rotation.y=.27;room.position.set(.9,-.6,.24);room.updateMatrixWorld(true);
+  const surface=room.getObjectByName('running-surface'),lining=room.getObjectByName('slot-lining');
+  const originals=groovedDeck(course.road,new MeshBasicMaterial(),course).children;
+  for(const [i,m] of [surface,lining].entries()){
+   const triples=mesh=>{
+    const a=mesh.geometry.index.array,faces=[];
+    for(let k=0;k<a.length;k+=3)faces.push((a[k]*65536+a[k+1])*65536+a[k+2]);
+    return faces.sort((x,y)=>x-y);
+   };
+   assert.deepEqual(triples(m),triples(originals[i]));
+  }
+  let cut=0;
+  const path=lane(0,course),station=pilotStation(course,0);
+  for(const fraction of [0,.17,.42,.8,.999]){
+   const at=fraction*path.length;
+   camera.position.copy(room.localToWorld(new Vector3(station.x,.92,station.eyeZ)));
+   if(fraction===.42)camera.position.copy(room.localToWorld(new Vector3(...path.at(at-.38)).add(new Vector3(0,.07,0))));
+   camera.lookAt(room.localToWorld(new Vector3(...path.at(at))));
+   camera.updateMatrixWorld();
+   clips.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   drawDeck(room,camera,{enabled:false,needsUpdate:true},()=>{
+    let strips=0;
+    room.traverse(mesh=>{
+     if(!Array.isArray(mesh.material))return;
+     strips++;
+     const {groups,index,attributes:{position}}=mesh.geometry;
+     assert.ok(groups.length>=1&&groups.length<=4);
+     // A skipped triangle must have all three vertices beyond a common
+     // clipping plane, even if none of its corners is inside the view.
+     const mask=new Uint8Array(position.count);
+     for(let i=0;i<position.count;i++){
+      point.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+      for(let j=0;j<6;j++)if(clips.planes[j].distanceToPoint(point)<0)mask[i]|=1<<j;
+     }
+     let k=0;
+     const a=index.array;
+     for(const g of [...groups,{start:index.count,count:0}]){
+      assert.ok(g.start>=k&&g.start%3===0&&g.count%3===0);
+      for(;k<g.start;k+=3){
+       if(!(mask[a[k]]&mask[a[k+1]]&mask[a[k+2]]))assert.fail(course.id+' visible face '+k);
+      }
+      k+=g.count;
+     }
+    });
+    if(strips){assert.equal(strips,course.id==='orsk'?9:7);cut++}
+   });
+  }
+  assert.ok(cut>0,course.id);
+ }
+});
+test('Shadow refresh and all-table views retain the complete track and failed draws restore materials and buffers',()=>{
+ const room=new Group(),camera=new PerspectiveCamera(25,16/9,.025,50);
+ hall(room,null,circuit('orsk'),null,true);
+ const originals=[];
+ room.traverse(m=>{if(m.isMesh)originals.push([m,m.material,m.geometry.groups,m.geometry.index,m.geometry.index?.version])});
+ const full=()=>{
+  for(const [mesh,material,groups,index,version] of originals){
+   assert.equal(mesh.material,material);assert.equal(mesh.geometry.groups,groups);
+   assert.equal(mesh.geometry.index,index);assert.equal(index?.version,version);
+  }
+  return 42;
+ };
+ const aim=(x,y,z)=>{camera.position.set(x,y,z);camera.lookAt(0,0,0);camera.updateMatrixWorld()};
+ aim(0,23,.001);
+ assert.equal(drawDeck(room,camera,{enabled:false},full),42);
+ aim(.2,1.3,1.7);
+ for(const map of [{enabled:true,autoUpdate:true},{enabled:true,needsUpdate:true}])drawDeck(room,camera,map,full);
+ assert.throws(()=>drawDeck(room,camera,{enabled:true,autoUpdate:false},()=>{
+  assert.ok(Array.isArray(room.getObjectByName('running-surface').material));
+  throw Error('aborted frame');
+ }),/aborted frame/);
+ full();
+});

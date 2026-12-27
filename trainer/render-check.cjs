@@ -38,21 +38,22 @@ app.whenReady().then(async()=>{
    }
    console.log('PASS');return;
   }
-  console.log('track,model,camera,level,width,height,calls,triangles');
+  console.log('track,model,camera,level,width,height,calls,triangles,whole');
   for(const id of ['orsk','ufa','kuznetsk','umelets','anaconda']){
    await w.loadFile(page);
    const rows=await w.webContents.executeJavaScript(code+'\nwindow.checkViews('+JSON.stringify(id)+','+fullHD+')');
    assert.equal(failure,undefined);
    assert.equal(rows.length,fullHD?2:6);
    for(const row of rows){
-    const [,,view,level,width,height,calls,triangles]=row;
+    const [,,view,level,width,height,calls,triangles,whole]=row;
     assert.ok(calls>0&&triangles>0);
     if(fullHD)assert.deepEqual([width,height],level===3?[2400,1350]:[1440,810]);
     if(view==='pilot'){
+     assert.ok(whole-triangles>20000,id+' offscreen table');
      const ultra=fullHD&&level===3;
      assert.ok(calls<(ultra?640:320)&&triangles<(ultra?1000000:650000),id+' start grid');
     }
-    if(view==='close')assert.ok(triangles>650000,id+' close hardware');
+    if(view==='close')assert.ok(whole>650000,id+' close hardware');
     console.log(row.join(','));
    }
   }

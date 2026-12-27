@@ -2,6 +2,7 @@ import {benchLayer} from './graphics.js';
 import {paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw,hallDoors,hallWindows,wallPlane,jambHalf,trimHalf,doorHead} from './hall-plan.js';
 import {stopPaint} from './stop-paint.js';
+import {indexDeck} from './deck-view.js';
 import {groovedDeck,deckStations,deckStrip} from './groove.js';
 import {footShadows,ceilingLights} from './hall-lighting.js';
 import {installWindows} from './daylight.js';
@@ -24,12 +25,13 @@ function canvasMap(w,h,paint){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;
  return tex;
 }
-function ribbon(scene,road,stations,profile,material){
+function ribbon(scene,strips,road,stations,profile,material){
  // Independent faces keep the rail cap flat and its vertical sides sharp,
  // including the joins between long straight runs and short bend segments.
  const faces=profile.slice(1).map((end,i)=>[profile[i],end]);
  const part=new T.Mesh(deckStrip(road,stations,faces),material);
  part.castShadow=part.receiveShadow=true;scene.add(part);
+ strips.push([part,faces.length]);
 }
 export function paintOrskNumbers(c,w,h){
  // Each 120 mm lane gets 1/8 of the texture. Offset the centre 37.5 mm
@@ -131,12 +133,14 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
  if(!tableOnly){grainFinish(wood,'plywood',detailLevel);grainFinish(rail,'rail',detailLevel)}
  const track=baked(mat(0xffffff,{map:surface(course.surface,course),roughness:.48,metalness:.08}),'road');
  const stations=deckStations(road);
- scene.add(groovedDeck(road,track,course,stations),stopPaint(course));
+ const deck=groovedDeck(road,track,course,stations);
+ scene.add(deck,stopPaint(course));
+ const strips=[[deck.children[0],lanes+1],[deck.children[1],lanes]];
  for(const sign of [-1,1]){
-  ribbon(scene,road,stations,[[sign*edgeWidth,-deckThickness],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
-  ribbon(scene,road,stations,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
+  ribbon(scene,strips,road,stations,[[sign*edgeWidth,-deckThickness],[sign*edgeWidth,.032],[sign*wall,.032],[sign*wall,0]],rail);
+  ribbon(scene,strips,road,stations,[[sign*(edgeWidth+.001),-.037],[sign*(edgeWidth+.001),-.026]],metal);
  }
- ribbon(scene,road,stations,[[edgeWidth,-deckThickness],[-edgeWidth,-deckThickness]],rail);
+ ribbon(scene,strips,road,stations,[[edgeWidth,-deckThickness],[-edgeWidth,-deckThickness]],rail);
  // Underpass shadows are included in the road illumination texture.
  const support=id==='orsk'?mat(0xb5b6be):wood;
  const feet=tableOnly?null:footShadows(canvasMap);
@@ -201,7 +205,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
    g.setAttribute('position',new T.Float32BufferAttribute(v,3));
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    g.setIndex(faces);g.computeVertexNormals();
-   const side=new T.Mesh(g,letters);side.receiveShadow=true;scene.add(side);
+   const side=new T.Mesh(g,letters);side.receiveShadow=true;scene.add(side);strips.push([side,1]);
   }
   const numbers=canvasMap(128,2048,paintOrskNumbers);
   const stencil=new T.MeshBasicMaterial({map:numbers,transparent:true,depthWrite:false,opacity:.91});
@@ -210,6 +214,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
    label.rotation.x=-pi/2;label.position.set(x,.00045,road[0].z);scene.add(label);
   }
  }
+ indexDeck(scene,stations.length-1,strips);
  // Start and the eight driver stations.
  // Recessed banana sockets on the station panels. Batch the rings by
  // material with the other fixtures so each station adds no draw calls.
