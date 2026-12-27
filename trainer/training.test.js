@@ -14332,3 +14332,71 @@ test('Rival menu includes recorded laps by lane and speed, excluding self, mixed
  assert.deepEqual(now.rows.map(r=>r.time),guest.laps.slice(0,3).map(l=>Math.round(l.time*1000)).sort((a,b)=>a-b));
  assert.equal(now.rows[0].trace,traceFor(guest.laps[now.rows[0].index-1]));
 });
+
+test('Indexed workbench parts keep materials, normals and both detail levels within the buffer budget',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,p] of presets.entries())for(const active of [true,false]){
+   const b=workbench(checkDesk(p),'Пилот',2,'blue',active);
+   let bytes=0,triangles=0,grips=0;
+   b.traverse(m=>{
+    if(!m.isMesh)return;
+    const {index,attributes:a}=m.geometry,levels=m.userData.rings;
+    for(const attr of Object.values(a))bytes+=attr.array.byteLength;
+    bytes+=index?.array.byteLength??0;
+    triangles+=(levels?.wide??index?.count??a.position.count)/3;
+    if(m.material.name!=='bench-fittings')return;
+    assert.ok(a.normal.normalized&&a.normal.array instanceof Int16Array);
+    assert.ok(index.array instanceof Uint16Array);
+    assert.ok(index.array.every(i=>i<a.position.count));
+    if(levels){
+     assert.equal(index.count,levels.count+levels.wide);
+     assert.equal(levels.wide%3,0);
+     assert.ok(levels.count>levels.wide);
+     assert.deepEqual(m.geometry.drawRange,{start:0,count:levels.count});
+    }
+    let grip=false;
+    for(let i=0;i<a.normal.count;i++){
+     const n=a.normal.getX(i)**2+a.normal.getY(i)**2+a.normal.getZ(i)**2;
+     assert.ok(n===0||Math.abs(n-1)<.00006,'Invalid packed direction '+n);
+     if(a.uv.getY(i)<-1.5)grip=true;
+    }
+    if(grip)grips++;
+   });
+   assert.equal(grips,active&&id!==2?10:0);
+   assert.equal(b.fittings.length>0,active);
+   // Include the second range of indices in the cap. No textures or cars.
+   assert.ok(bytes<=(active?[3500000,3400000,1350000,4200000]:[1000000,920000,460000,1170000])[id]);
+   assert.ok(triangles<=(active?[57848,57130,21574,66354]:[21352,19232,8690,24254])[id]);
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Close-ups and gauges retain the full workbench surface after distant views and render errors',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const b=workbench(checkDesk(presets[1]),'Пилот',2,'blue',true);
+  b.scale.setScalar(.001);b.updateMatrixWorld(true);
+  const seat={bench:b},seats=new Map([[0,seat]]);
+  const c=new PerspectiveCamera(55,16/9,.014,60);
+  const check=wide=>{
+   for(const mesh of b.fittings){
+    const g=mesh.geometry,l=mesh.userData.rings;
+    assert.equal(g.drawRange.start,wide?l.count:0);
+    assert.equal(g.drawRange.count,wide?l.wide:l.count);
+   }
+  };
+  c.position.z=3;c.updateMatrixWorld();
+  assert.throws(()=>benchPass(seats,null,c,1080,seat,()=>{check(true);throw Error('interrupted pass')}),/interrupted pass/);
+  check(false);
+  c.position.z=.2;c.updateMatrixWorld();
+  benchPass(seats,null,c,2160,seat,()=>check(false));
+  const gauge=new OrthographicCamera(-.04,.04,.025,-.025,.002,.25);
+  benchPass(seats,null,gauge,768,seat,()=>check(false));
+  c.position.z=3;c.updateMatrixWorld();
+  benchPass(seats,null,c,720,seat,()=>check(true));
+  check(false);
+ }finally{delete globalThis.document}
+});

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {wideFittings} from './bench-rings.js';
 import {benchDetail} from './race-detail.js';
 
 // Only limit rendering to the row and its illumination if
@@ -28,7 +29,7 @@ export function benchPixels(model,camera,height){
 // A pilot's active model always keeps its complete workings. The drawer
 // and covered cars in other seats use the size of the actual render target.
 export function benchPass(seats,drawer,camera,height,focus,draw){
- const active=[];
+ const active=[],wide=[];
  function show(model,open=false){
   if(!model?.visible||!model.setWear)return;
   const px=benchPixels(model,camera,height);
@@ -37,10 +38,14 @@ export function benchPass(seats,drawer,camera,height,focus,draw){
  }
  try{
   for(const seat of seats.values()){
+   wideFittings(seat.bench,camera,height,wide);
    if(seat!==focus||drawer)show(seat.main,seat.main?.getObjectByName('frame-contact')?.visible);
    show(seat.spare);
   }
   if(drawer)for(const model of drawer.children)if(model.userData.well)show(model,true);
   return draw();
- }finally{for(const state of active)state.restore()}
+ }finally{
+  for(const mesh of wide)mesh.geometry.setDrawRange(0,mesh.userData.rings.count);
+  for(const state of active)state.restore();
+ }
 }

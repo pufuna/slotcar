@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {fittingRanges} from './bench-rings.js';
 import {finishVertices,toolFinish} from './bench-finish.js';
 import {solderStation,cutters} from './bench-tools.js';
 import {serviceSupplies,tyreRack,driver,partsDish,paintPot,supplyPrints,cabinetDriver} from './bench-supplies.js';
@@ -90,10 +91,15 @@ function woodTone(g,x,z,width){
 // batched as a whole, including the seven other pilots' workstations.
 export function bench(o,name,number,color,interactive=false){
  const group=new T.Group(),fixed=new Map(),hardware=toolFinish();
+ group.fittings=[];
  let parts=fixed,door=0;
  function batch(parent){
   for(const [m,gs] of parts){
    const mesh=new T.Mesh(mergeGeometries(gs),m);
+   if(interactive&&m===hardware){
+    fittingRanges(mesh,gs);
+    if(mesh.userData.rings)group.fittings.push(mesh);
+   }
    mesh.castShadow=!m.isMeshBasicMaterial;mesh.receiveShadow=true;parent.add(mesh);
   }
  }
@@ -119,10 +125,9 @@ export function bench(o,name,number,color,interactive=false){
  if(paint.map)paint.vertexColors=true;
  function add(m,g,x,y,z){
   if(m===paint&&paint.map)woodTone(g,x,z,W);
-  if(g.index)g=g.toNonIndexed();
   if(m.isMeshStandardMaterial&&!m.map){
    finishVertices(g,m);m=hardware;
-  }
+  }else if(g.index)g=g.toNonIndexed();
   if(!parts.has(m))parts.set(m,[]);
   parts.get(m).push(g.translate(x,y,z));
  }
@@ -141,6 +146,11 @@ export function bench(o,name,number,color,interactive=false){
  }
  function turn(m,x,y,z,profile,segments=24){
   const g=new T.LatheGeometry(profile.map(([h,r])=>new T.Vector2(r,h)),interactive?segments:Math.min(segments,10));
+  if(profile.some(p=>p.length>2)){
+   const ao=new Float32Array(g.attributes.position.count);
+   for(let i=0;i<ao.length;i++)ao[i]=profile[i%profile.length][2]??1;
+   g.setAttribute('occlusion',new T.BufferAttribute(ao,1));
+  }
   add(m,g,x,y,z);
  }
  function line(m,r,...points){
@@ -285,7 +295,11 @@ export function bench(o,name,number,color,interactive=false){
   block(trim,x,10,-137,150,4,38);
   block(trim,x,H*.59,-137,150,3,38);
   // Contact belongs to the moving support, not to the lifted prop.
-  for(let i=0;i<5;i++)shade(x-54+i*27,12.21,-136,36,35);
+  for(let i=0;i<5;i++){
+   const u=x-54+i*27;
+   shade(u,12.21,-136,36,35);
+   shade(u,H*.59+1.69,-136,23,22);
+  }
   end(s<0?'body':'repair',0,s*W/2);
   door=s*W/2;
   for(let i=0;i<5;i++){

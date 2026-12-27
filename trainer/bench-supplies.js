@@ -46,11 +46,17 @@ export function supplyPrints({print,finish,add,live},hardware){
    swash(-11,'#ffb635');swash(-17,'#f8e5be');swash(-22,'#142542');
    c.fillStyle='#ffae2c';c.fillRect(-154,-120,308,4);
    c.textAlign='center';c.fillStyle='#fffef4';c.font='italic 900 68px sans-serif';
-   c.fillText('КРАСКА',0,-44,214);
-   c.font='italic bold 27px sans-serif';c.fillText('ДЛЯ ЛЕКСАНА',0,33,197);
+   c.fillText('КРАСКА',0,-44,201);
+   c.font='bold 14px sans-serif';c.fillStyle='#ffcb58';
+   c.fillText('ЦВЕТ № '+String(i+1).padStart(2,'0'),0,-99);
+   c.fillStyle='#fffef4';
+   c.font='italic bold 27px sans-serif';c.fillText('ДЛЯ ЛЕКСАНА',0,33,186);
    c.fillStyle='#fff5db';c.fillRect(-154,51,308,47);
    c.fillStyle='#172030';c.font='bold 30px sans-serif';c.fillText(name.toUpperCase(),0,85,206);
    c.fillStyle='#'+tint.toString(16).padStart(6,'0');c.fillRect(-154,99,308,30);
+   c.fillStyle='#172030';c.fillRect(-154,104,308,24);
+   c.font='bold 14px sans-serif';c.fillStyle='#f8eed9';
+   c.fillText('ВОДНАЯ ОСНОВА',0,119);
    c.restore();
   }
  });
@@ -61,6 +67,14 @@ export function supplyPrints({print,finish,add,live},hardware){
   const left=paint?id%5/5:i/3,top=paint?.5-.25*Math.floor(id/5):1;
   for(let j=0;j<uv.count;j++){
    uv.setXY(j,left+(.02+.96*uv.getX(j))/(paint?5:3),top-(.98-.96*uv.getY(j))/(paint?4:2));
+  }
+  if(live&&paint){
+   const p=g.attributes.position,ao=new Float32Array(p.count);
+   for(let j=0;j<p.count;j++){
+    const front=p.getZ(j)/g.parameters.radiusTop;
+    ao[j]=(.73+.24*front)*(y>80?.79:1);
+   }
+   g.setAttribute('occlusion',new T.BufferAttribute(ao,1));
   }
   add(ink,g,x,y,z);
  }
@@ -77,35 +91,43 @@ export function supplyPrints({print,finish,add,live},hardware){
 // Fluted moulded caps. A single scalloped wall avoids dozens of overlapping
 // ribs, and the smooth top bevel catches the lamp even from the pilot seat.
 function cap(kit,m,x,y,z,r,h){
- const n=kit.live?80:32;
+ if(!kit.live){
+  kit.turn(m,x,y,z,[[0,r],[h,r],[h+.9,r-.94],[h+.9,0]]);
+  return;
+ }
+ const n=80;
  const side=new T.CylinderGeometry(r,r,h,n,1,true),p=side.attributes.position;
  for(let i=0;i<p.count;i++){
   const t=i%(n+1)%2?1-.48/r:1;
   p.setXYZ(i,t*p.getX(i),p.getY(i),t*p.getZ(i));
  }
  side.computeVertexNormals();
+ // The narrow valleys catch less light. Smooth the top independently so
+ // the mould parting line doesn't show as a bright slit against the cap.
+ const ao=new Float32Array(p.count);
+ for(let i=0;i<ao.length;i++)ao[i]=(i%(n+1)%2?.68:1)*(i>n?.79:1);
+ side.setAttribute('occlusion',new T.BufferAttribute(ao,1));
  kit.add(m,side,x,y+h*.5,z);
- kit.tube(m,x,y+h+.42,z,r-.26,.93,'y',r-.98);
+ kit.turn(m,x,y+h,z,[[-.36,r-.51,.48],[.08,r-.12,.78],[.83,r-.95],[1,r-2.7],[.71,r-3,.6],[.7,0,.5]],32);
 }
 
 export function serviceSupplies(kit){
- const {turn,tube,finish,shade,begin,end,light,silver,black}=kit;
- const label=kit.decal,red=finish(0xd51b14,0,.26),milk=finish(0xebece7,0,.35);
- const n=kit.live?32:16;
+ const {turn,tube,finish,shade,begin,end,silver,black}=kit;
+ const label=kit.decal,red=finish(0xb51610,0,.27),milk=finish(0xb5b7b1,0,.36);
+ const n=kit.live?32:10;
  // Needle oiler, red oil up to the shoulder. The friction cap protects
  // the fine steel needle and is a different part from the neck collar.
  const x=92,z=-41;
  shade(x,3.98,z,45,46);
  begin();
- const oil=finish(0x9e2619,.04,.22);
- turn(oil,x,3.8,z,[[0,0],[0,11],[.7,12.4],[2,13],[27,13],[29,12.5],[30,12],[30,0]],n);
- turn(finish(0xe4b69c,0,.31),x,33.75,z,[[0,12],[1.7,10.5],[3.5,7.3],[6,7.3],[6,0]],n);
- tube(milk,x,39,z,8.35,1.2);
+ const oil=finish(0x8c1c18,.04,.21);
+ turn(oil,x,3.8,z,[[0,0,.3],[0,11,.42],[.7,12.4,.58],[2,13,.83],[6,13],[27,13],[28.6,12.85],
+  [30.4,12.13],[31.83,10.84],[33,8.48,.84],[33.5,6.88,.5],[34.1,6.88,.35],[34.1,0]],n);
+ turn(milk,x,37,z,[[0,6.86,.42],[.4,8.34,.69],[1.96,8.34],[2.28,7.84,.48],[3.25,7.84,.49]],24);
  cap(kit,milk,x,40,z,9,10);
- turn(light,x,50.9,z,[[0,6],[1.3,4],[5,2.8],[5,0]],16);
+ turn(finish(0xd0aa82,0,.29),x,50.76,z,[[0,5.6,.72],[1.3,4],[4.3,2.8],[5,2.1],[5,0,.5]],20);
  tube(silver,x,68,z,.58,25);
- tube(red,x,83,z,1.9,12,'y',1.45);
- tube(red,x,77,z,2.08,1.3);
+ turn(red,x,76,z,[[0,0,.4],[0,2.08,.64],[1.3,2.08],[1.5,1.83,.56],[12.35,1.48],[13,1.03],[13,0]],16);
  label(0,x,19,z,13.13,22);
  end('service',12,0,'Масло');
  // Wider amber squeeze bottle, white threaded collar, conical dispenser.
@@ -113,23 +135,26 @@ export function serviceSupplies(kit){
  shade(a,3.98,b,56,57);
  begin();
  const honey=finish(0xb36517,.02,.23);
- turn(honey,a,3.8,b,[[0,0],[0,14.4],[.7,16],[2.1,16.75],[37,16.75],[37.6,16.6],[37.6,0]],n);
- turn(finish(0xe7d1b4,0,.35),a,41.32,b,[[0,16.65],[3.4,16.6],[5.5,16],[8,14],[10,10],[13,10],[13,0]],n);
- tube(light,a,53.8,b,12.3,2);
+ turn(honey,a,3.8,b,[[0,0,.3],[0,14.4,.42],[.7,16,.6],[2.1,16.75,.83],[7,16.75],
+  [36.8,16.75],[37.4,16.63],[37.6,16.55],[37.6,0]],n);
+ turn(finish(0xa78870,0,.22),a,41.32,b,[[0,16.63],[3.4,16.6],[5.5,16],[7.6,14.5,.9],
+  [9.4,12.2,.72],[10.05,10,.5],[13.2,10,.41],[13.2,0]],n);
+ turn(milk,a,52.4,b,[[0,10,.51],[.23,12.3,.83],[2.1,12.3],[2.37,11.8,.49],[3.32,11.8,.55]],28);
  cap(kit,milk,a,55.3,b,13.1,14);
- turn(milk,a,70.2,b,[[0,7.4],[2,6.6],[5,4.7],[15,3.3],[15,0]],18);
- tube(red,a,88.6,b,4,10.3,'y',2.45);
- tube(red,a,84.6,b,4.2,1.55);
+ turn(milk,a,69.9,b,[[0,8.75,.54],[.6,8.55,.81],[.95,6.4],[2,6],[4.75,4.94],[15,3.3,.63],[15,0]],24);
+ turn(red,a,83.5,b,[[0,0,.36],[0,4,.78],[.4,4.25],[1.5,4.21],[1.74,3.93,.62],[9.2,3.18],[10,2.76],[10.28,1.8],[10.28,0]],24);
  label(1,a,23.5,b,16.9,29);
  end('wheels',12,0,'Намазка');
  // Open flux tin and the matching printed lid laid beside it.
  const tx=194,tz=-58;
  shade(tx,3.98,tz,67,65);shade(tx+6,3.98,-8,66,63);
  begin();
- turn(silver,tx,3.8,tz,[[0,0],[0,19],[.65,21],[14,21],[15,21.5],[16,21.1],[16,19.5],[10,19.5],[10,0]],n);
+ turn(silver,tx,3.8,tz,[[0,0,.22],[0,19,.4],[.65,21,.58],[1.2,21.3],[1.85,21.3],[2.18,20.9,.63],
+  [11.8,20.9],[12.1,21.24],[12.73,21.24],[13,20.8,.56],[13.75,20.8],[14.5,21.5],[15.4,21.5],
+  [16,21.1],[16,19.5],[15.45,19.4],[12,19.4,.34],[10,19.5,.25],[10,0,.12]],n);
  tube(black,tx,15,tz,19.6,1);
- const wax=finish(0x411e12,.06,.36);
- turn(wax,tx,15.4,tz,[[1.65,19.55],[1,17.4],[.95,15],[.4,11],[.88,9],[.25,4],[.25,0]],n);
+ const wax=finish(0x542512,.06,.21);
+ turn(wax,tx,15.4,tz,[[1.65,19.48,.36],[1,17.4,.71],[.95,15],[.4,11],[.88,9],[.25,4],[.25,0]],n);
  turn(silver,tx+6,3.8,-8,[[0,0],[0,21.4],[1,21.9],[5,21.9],[6.1,21.2],[6.15,0]],n);
  tube(black,tx+6,5.1,-8,22,.55);
  label(2,tx+6,10.08,-8,20.2);
@@ -189,9 +214,9 @@ function spareGear(kit,m,x,y,z,teeth){
 // the pivoting bars. Keep a few pins bare so the hubs can be seen.
 export function tyreRack(kit,o){
  const {block,tube,turn,silver,brushed,black,accent,gold,trim,shade,finish,begin,end,live}=kit;
- const foam=finish(0x1d1e22,0,.92),green=finish(0x98bfa4,0,.88);
+ const foam=finish(0x161a20,0,.92),green=finish(0x699e80,0,.88);
  foam.pattern=green.pattern='sponge';
- const n=live?20:10;
+ const n=live?24:10;
  if(o.rack!==1){
   begin();
   const z=-48;
@@ -211,7 +236,8 @@ export function tyreRack(kit,o){
     // The thin recessed web continues all the way to the bore.
     for(let k=0;k<count;k++){
      const y=14+k*(h+.2);
-     turn(foam,x,y,at,[[0,5.1],[0,r-.45],[.42,r],[h-.45,r],[h,r-.45],[h,5.1],[0,5.1]],n);
+     turn(foam,x,y,at,live?[[0,5.1,.38],[0,r-.45,.47],[.42,r,.6],[2.5,r],[h-2,r],[h-.45,r,k+1<count?.65:1],
+      [h,r-.45,k+1<count?.5:1],[h,5.1,.75],[0,5.1,.35]]:[[0,5.1],[0,r],[h,r],[h,5.1]],n);
      if(k+1<count)continue;
      turn(i%2?black:brushed,x,y,at,[[h-3,1],[h-3,2],[h-5,2.3],[h-1,4.5],[h,4.9],[h,5.16],[0,5.16]],n);
      tube(silver,x,y+h-3,at,1.61,.64);
@@ -241,7 +267,8 @@ export function tyreRack(kit,o){
   shade(x0,3.98,z0,33,34);shade(x0+25,3.98,z0+3,33,34);
   begin();
   for(let i=0;i<2;i++){
-   turn(mat,x0+25*i,3.82,z0+3*i,[[0,b],[0,r-.2],[.38,r],[h-.26,r],[h,r-.24],[h,b+.15],[h-.18,b],[0,b]],n);
+   turn(mat,x0+25*i,3.82,z0+3*i,live?[[0,b,.22],[0,r-.2,.28],[.38,r,.56],[3.3,r],[h-.26,r],[h,r-.24],[h,b+.15,.85],[h-.18,b,.66],[h-3,b,.38],[0,b,.1]]:
+    [[0,b,.2],[0,r,.63],[h,r],[h,b,.8],[0,b,.1]],n);
   }
   end('tyres',7);
  }
@@ -280,7 +307,7 @@ export function partsDish(kit){
 export function paintPot(kit,i,x,y,z,shelf=false){
  const {turn,finish,live,begin,end,add,decal}=kit;
  const r=shelf?10.9:12.15,k=r/12,h=53*k,neck=8.35*k;
- const pigment=finish(pigments[i][0],0,.31),milk=finish(0xd6d9d4,0,.47);
+ const pigment=finish(pigments[i][0],0,.28),milk=finish(0xb7bbb8,0,.4);
  begin();
  if(!live){
   turn(pigment,x,y,z,[[0,0],[0,r],[h-2,r],[h,neck],[h,0]],10);
@@ -294,7 +321,10 @@ export function paintPot(kit,i,x,y,z,shelf=false){
     const [,,light=1,dip=0]=profile[j%profile.length];
     const d=p.getZ(j)>0?Math.max(0,1-(p.getX(j)/(k*4.8))**2)*dip:0;
     if(d)p.setZ(j,p.getZ(j)-d*k);
-    occlusion[j]=light*(1-.47*d);
+    // Close neighbours and the wall of the case shade the sides. Keep
+    // this contact term local to the bottle when its door swings open.
+    const facing=p.getZ(j)/(k*(material===milk?8.35:12));
+    occlusion[j]=light*(1-.47*d)*(.72+.28*facing)*(shelf?.79:1);
    }
    if(material===milk){
     g.computeVertexNormals();
@@ -310,22 +340,59 @@ export function paintPot(kit,i,x,y,z,shelf=false){
    add(material,g,x,y,z);
   };
   part(pigment,[[0,0,.32],[0,10.75,.45],[.45,11.57,.58],[1.35,12,.73],
-   [8,12],[50.3,12],[51.65,11.57],[52.5,9.85,.88],[52.7,7,.38],[54,7,.38]],16);
-  part(milk,[[53,0,.32],[53,7.77,.5],[53.5,8.35,.73],
-   [58.8,8.35],[60.1,8.35,1,.27],[62.7,8.35,1,1.31],[64.55,8.35,.55,1.6],[64.74,7.93,.26,1.4],[64.91,8.35,.72],
-   [65.22,8.39],[67.42,8.39],[68,7.9],[68,0]],18);
+   [8,12],[50.3,12],[51.65,11.57],[52.5,9.85,.88],[52.7,7,.38],[54,7,.38]],20);
+  part(milk,[[53,7,.36],[53,7.77,.5],[53.5,8.35,.73],
+   [58.8,8.35],[60.1,8.35,1,.27],[62.7,8.35,1,1.31],[64.4,8.35,.55,1.6],
+   [64.65,7.92,.17,1.4],[64.95,7.99,.38],[65.13,8.41,.84],
+   [67.11,8.41],[67.69,8.17],[68,7.42],[68,0]],24);
+  // Raised catch over the thumb recess of the hinged cap.
+  kit.block(milk,x,y+65.72*k,z+8.29*k,5.1*k,1.27*k,1.11*k,.36*k);
  }
  decal(3+i,x,y+30.75*k,z,r+(live?.12:.21),32*k);
  end(inkAction(i),shelf?5:10,0,pigments[i][1]);
 }
 
 export function cabinetDriver(kit,x,seat,z,dark){
- const {tube,black,silver,finish,accent,turn}=kit;
- const grip=dark?black:finish(accent.color,.51,.34);
- tube(silver,x,seat-26,z,1.26,58);
- tube(black,x,seat-55,z,.76,9);
- turn(grip,x,seat,z,[[0,0],[0,5],[4,8.5],[63,8.5],[65,6],[65,0]],14);
- for(const h of [6,54,57])tube(silver,x,seat+h,z,8.59,.91);
- tube(silver,x,seat+67,z,7,6);
- tube(black,x,seat+70,z,4.76,.5);
+ const {tube,black,silver,brushed,finish,accent,turn,add,live}=kit;
+ const grip=finish((dark?black:accent).color,dark?.38:.54,dark?.43:.34);
+ if(!live){
+  tube(silver,x,seat-28,z,1.24,62);
+  turn(grip,x,seat,z,[[0,0],[0,5],[4,8.5],[63,8.5],[65,6],[65,0]],12);
+  for(const h of [6,56])turn(silver,x,seat,z,[[h,8.59],[h+1,8.59]]);
+  turn(silver,x,seat,z,[[64.6,7],[70,7],[70,4.7],[68,4.7,.3],[68,0,.2]]);
+  return;
+ }
+ // Bit holder, replaceable hex bit and the recessed retaining screw.
+ tube(brushed,x,seat-21,z,1.2,45);
+ add(silver,new T.CylinderGeometry(.733,.733,16,6),x,seat-51.5,z);
+ turn(grip,x,seat,z,[[0,0,.24],[0,5,.3],[1,6,.45],[3,7.8,.65],[4.4,8.5,.84],
+  [6,8.5],[12,8.5],[12.35,8.14,.48]],24);
+ add(black,new T.CylinderGeometry(1.63,1.63,.37,16).rotateX(Math.PI/2),x,seat+9.2,z+8.41);
+ add(silver,new T.CylinderGeometry(1.33,1.33,.16,16).rotateX(Math.PI/2),x,seat+9.2,z+8.58);
+ add(black,new T.CylinderGeometry(.78,.78,.15,6).rotateX(Math.PI/2),x,seat+9.2,z+8.66);
+ const knurled=grip.clone();knurled.pattern='upright';
+ turn(knurled,x,seat,z,[[12.35,8.14,.45],[12.73,8.5],[54,8.5],[54.35,8.14,.52]],24);
+ turn(grip,x,seat,z,[[54.35,8.14,.52],[54.7,8.5],[62,8.5],[63.2,8.25],
+  [64.55,7.12],[64.66,6.45,.43]],24);
+ for(const h of [56,59])turn(silver,x,seat,z,[[h,8.56],[h+.82,8.56]],24);
+ // Turned lip around a six-sided nut socket. Both the depth and the
+ // dark lower face stay visible from above, even with no shadow map.
+ turn(silver,x,seat,z,[[64.6,6.45,.42],[65.1,7],[65.5,7.32],[69.15,7.32],
+  [69.84,6.68],[69.87,5.5]],24);
+ // Match the circular rim to the hexagon without burying the corners
+ // of a second cylinder inside the lip. The inside faces point inward.
+ const lip=new T.RingGeometry(5.1,5.5,24).rotateX(-Math.PI/2);
+ const p=lip.attributes.position;
+ for(let j=0;j<=24;j++){
+  const t=(j%4-2)*Math.PI/12,r=Math.cos(Math.PI/6)/Math.cos(t);
+  p.setXYZ(j,p.getX(j)*r,-.32,p.getZ(j)*r);
+ }
+ lip.computeVertexNormals();
+ add(brushed,lip,x,seat+69.87,z);
+ const socket=new T.CylinderGeometry(5.1,5.1,4,6,1,true,Math.PI/2);
+ const index=socket.index.array;
+ for(let j=0;j<index.length;j+=3)[index[j],index[j+2]]=[index[j+2],index[j]];
+ socket.computeVertexNormals();
+ add(brushed,socket,x,seat+67.55,z);
+ add(black,new T.CircleGeometry(5.1,6).rotateX(-Math.PI/2),x,seat+65.55,z);
 }

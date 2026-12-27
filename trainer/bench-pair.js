@@ -10,8 +10,7 @@ export function pairTray({tyres,profile}){
  const h=rim.width,b=rim.diameter/2,s=axle/2,depth=h*(rim.offset?.48:.28);
  const metal=['magnesium','dural'].includes(rim.material);
  const parts=[];
- function add(shape,x,y,z,color,roughness,metalness=0,pattern){
-  const g=shape.index?shape.toNonIndexed():shape;
+ function add(g,x,y,z,color,roughness,metalness=0,pattern){
   finishVertices(g,{color:new T.Color(color),roughness,metalness,pattern});
   parts.push(g.translate(x,y,z));
  }
