@@ -22,7 +22,7 @@ app.whenReady().then(async()=>{
  const scenario=`export default (async()=>{
   const {Session}=await import('./simulation.js');
   const {tunedProfile}=await import('./setup.js');
-  const {driver}=await import('./racing.js');
+  const {driver,BotHeat}=await import('./racing.js');
   const {GroupPractice}=await import('./group-practice.js');
   const {requestPit}=await import('./pit-service.js');
   const {circuit,laneIndex}=await import('./track.js');
@@ -52,6 +52,14 @@ app.whenReady().then(async()=>{
   window.read=id=>el(id).textContent;
   window.showLog=()=>openJournal(practiceJournal(session,'Пилот'));
   window.showRace=()=>openJournal(sprintJournal(session,'Пилот'));
+  window.showLong=()=>{
+   const car=new Session(first,tunedProfile('prod24'),course);
+   const heat=new BotHeat(car,[],20,1),go=driver(car,1.5,()=>.5);
+   heat.tick=0;
+   while(heat.tick<180000&&car.finish==null)heat.step(go(heat.tick),.55,0);
+   if(car.finish==null)throw Error('Missing sprint finish');
+   openJournal(sprintJournal(car,'Пилот'));
+  };
   window.checkPanel=()=>{
    const saved=['liveOrder','liveState','carTags'].map(el);
    const copies=saved.map(e=>e.cloneNode(false));
@@ -158,6 +166,35 @@ app.whenReady().then(async()=>{
  assert.match(await value('bookCondition'),/продолжение/);
  await shot('visit-detail');
  console.log('Nine visits, one revisit, X for wear and Y for trace OK');
- console.log('Passed journal filter, timing, page, gamepad, trace, lane, race and reopening checks.');
+ await js("click('bookClose');0");await sleep(250);
+ win.setContentSize(910,540);await sleep(550);
+ await js("showLong();0");await sleep(350);
+ assert.equal(await value('bookCount'),'20');
+ const points=await js("el('heatLine').getAttribute('points')");
+ assert.equal(points.split(' ').length,21);
+ const chartFits=()=>js(`(()=>{
+  const chart=el('bookHeat'),times=el('bookTimes'),side=el('bookStart').parentElement;
+  return !chart.hidden&&chart.getBoundingClientRect().bottom<=side.getBoundingClientRect().bottom+1
+   &&times.scrollWidth<=times.clientWidth+1&&side.scrollWidth<=side.clientWidth+1;
+ })()`);
+ assert.ok(await chartFits());
+ await shot('sprint-compact');
+ await js("click('bookNext');0");
+ for(const action of ['','bookSort']){
+  if(action)await js("click('bookSort');0");
+  assert.equal(await js("el('heatLine').getAttribute('points')"),points);
+  const [lap,temp,label,last]=await js(`(()=>{
+   const row=el('bookRows').rows[0];
+   row.dispatchEvent(new PointerEvent('pointerenter'));
+   const label=read('heatAt');
+   row.dispatchEvent(new PointerEvent('pointerleave'));
+   return [row.cells[1].textContent,row.cells[5].textContent,label,read('heatAt')];
+  })()`);
+  assert.equal(label,'Круг '+lap+' · '+temp+' °C');
+  assert.match(last,/^Круг 20 · /);
+ }
+ win.setContentSize(1280,790);await sleep(500);
+ assert.ok(await chartFits());await shot('long');
+ console.log('Passed journal filter, timing, page, gamepad, trace, lane, race, 20-lap motor chart and reopening checks.');
  app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});

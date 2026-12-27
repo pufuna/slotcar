@@ -4,7 +4,8 @@ import {dt} from './simulation.js';
 import {damageGrip} from './damage.js';
 import {servicing} from './ru-race.js';
 import {Contacts} from './collisions.js';
-import {startRun} from './run-readings.js';
+import {motorTenths,startRun} from './run-readings.js';
+import {tunedProfile} from './setup.js';
 import {validInput} from './heat.js';
 
 function advance(car,gas,brake,choke,laps){
@@ -12,7 +13,14 @@ function advance(car,gas,brake,choke,laps){
  // from green, even when an ESC takes longer to move the car.
  const approaching=laps&&!car.started;
  if(approaching&&gas>0&&car.firstGas==null)car.firstGas=car.clock;
+ const before=car.laps.length;
  car.tick(gas,brake,choke);
+ if(car.laps.length>before){
+  const lap=car.laps[before];
+  const temp=motorTenths(car);
+  lap.temperature=temp==null?null:temp/10;
+  lap.clearance=Math.round(car.tyres.clearance*1000)/1000;
+ }
  if(approaching&&car.started)car.firstLine=car.lapStart;
  if(laps&&car.laps.length>=laps)car.finish=car.lapStart;
 }
@@ -27,6 +35,27 @@ export class HeatQueue{
   for(const s of cars)startRun(s);
   this.streams=new Map(cars.map(car=>[car.index,{sent:0,received:0,packets:[],car}]));
   this.tick=0;
+ }
+ // Apply the host's decision before any inputs are consumed. Stock grids
+ // keep their original chassis, grip and drive curves. Never mutate the
+ // shared car catalogue or read a pilot's saved workshop preferences.
+ configure(start){
+  if(this.configured||this.tick||!start.green)throw Error('Invalid race start');
+  this.configured=true;
+  this.contacts.orderedHits=start.orderedHits;
+  const motors=new Map();
+  for(const s of this.cars){
+   s.archDrag=start.archDrag;
+   s.splitHeat=start.splitHeat;
+   s.axleScrub=start.axleScrub;
+   s.preciseGate=start.preciseGate;
+   if(!s.car.kit&&start.stockHeat){
+    const {id}=s.car;
+    if(!motors.has(id))motors.set(id,tunedProfile(id).kit);
+    s.stockMotor=motors.get(id);
+    startRun(s);
+   }
+  }
  }
  sent(lane){return this.streams.get(lane).sent}
  enqueue(lane,data,elapsed){

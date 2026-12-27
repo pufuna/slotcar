@@ -17,6 +17,7 @@ export class RaceStart{
   // entire heat to the last common model for each physical effect.
   this.archDrag=host;
   this.splitHeat=host;
+  this.stockHeat=host;
   this.axleScrub=host;
   this.preciseGate=host;
   this.orderedHits=host;
@@ -36,7 +37,7 @@ export class RaceStart{
  loaded(now){
   if(this.ready.has(this.local))throw Error('already loaded');
   this.ready.add(this.local);
-  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1,scrub:1,gate:1,hits:1}]];
+  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1,stockHeat:1,scrub:1,gate:1,hits:1}]];
   return this.begin(now);
  }
  begin(now){
@@ -57,6 +58,7 @@ export class RaceStart{
    this.ready.add(lane);
    if(packet.arch!==1)this.archDrag=false;
    if(packet.heat!==1)this.splitHeat=false;
+   if(packet.stockHeat!==1)this.stockHeat=false;
    if(packet.scrub!==1)this.axleScrub=false;
    if(packet.gate!==1)this.preciseGate=false;
    if(packet.hits!==1)this.orderedHits=false;
@@ -86,6 +88,7 @@ export class RaceStart{
    const packet={t:'start'};
    if(this.archDrag)packet.arch=1;
    if(this.splitHeat)packet.heat=1;
+   if(this.stockHeat)packet.stockHeat=1;
    if(this.axleScrub)packet.scrub=1;
    if(this.preciseGate)packet.gate=1;
    if(this.orderedHits)packet.hits=1;
@@ -117,6 +120,7 @@ export class RaceStart{
   if(green>now+countdown+maxRoundTrip/2||green<now-9000)throw Error('clock timeout');
   this.archDrag=packet.arch===1;
   this.splitHeat=packet.heat===1;
+  this.stockHeat=packet.stockHeat===1;
   this.axleScrub=packet.scrub===1;
   this.preciseGate=packet.gate===1;
   this.orderedHits=packet.hits===1;

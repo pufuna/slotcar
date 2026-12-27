@@ -3,6 +3,7 @@ import {standings} from './heat.js';
 import {lapSetup,setupAtLine,setupBest} from './lap-setup.js';
 import {laneNumber} from './track.js';
 import {paletteIndex,stripeColor} from './lanes.js';
+import {motorTenths} from './run-readings.js';
 import {applicable} from './mechanics.js';
 
 const fixed=(x,n=3)=>x.toFixed(n).replace('.',',');
@@ -54,6 +55,7 @@ export function timingRows({own,watch=own,course,opponents=[],heat,name,network,
 }
 
 export function conditionData(s){
+ const temp=motorTenths(s);
  const t=s.tyres,m=s.mechanics,d=s.damage;
  const wear=[['Шины',t.initial>0?1-t.clearance/t.initial:1],['Опоры оси',m.support],
   ['Трибка и ведомая',m.gear],['Подшипники мотора',m.bearing]];
@@ -62,7 +64,7 @@ export function conditionData(s){
  if(t.gearGap!=null)dims.push(['Под шестернёй',fixed(t.gearGap,2)+' мм',t.gearGap<=0]);
  const diameter=loss=>fixed(2*(t.freshRadius-loss),2);
  dims.push(['Ø Л / П',diameter(t.leftLoss)+' / '+diameter(t.rightLoss)+' мм'],
-  ['Мотор','≈ '+Math.round(s.motorTemp)+' °C'],['Остаток смазки',Math.round(100*(1-m.dry))+'%',m.dry>=.8]);
+  ['Мотор',temp==null?'—':'≈ '+(temp/10).toFixed(1).replace('.',',')+' °C'],['Остаток смазки',Math.round(100*(1-m.dry))+'%',m.dry>=.8]);
  if(d.body&&s.archDrag!==false&&(d.foldL||d.foldR)){
   const l=archFit(s.car.id,d,t,-1).compression,r=archFit(s.car.id,d,t,1).compression;
   if(l||r)dims.push(['Трёт шину',l&&r?'Обе арки':l?'Левая арка':'Правая арка',true]);

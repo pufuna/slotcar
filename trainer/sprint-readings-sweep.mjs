@@ -1,5 +1,5 @@
 // node sprint-readings-sweep.mjs > paired.csv
-// Add --stock for equal cars without an individual motor model.
+// --stock enables heating with the class motor. --mixed adds an older guest.
 // Two separate packet queues, one field of eight cars, no signalling server.
 // The second client receives the same inputs in reverse lane order, with
 // each frame broken into smaller ordered packets on its own channel.
@@ -8,17 +8,40 @@ import {Session,dt} from './simulation.js';
 import {classes,raceProfile} from './classes.js';
 import {circuit,venues,laneNumber} from './track.js';
 import {tunedProfile} from './setup.js';
+import {RaceStart} from './race-start.js';
 import {HeatQueue,driver} from './racing.js';
 import {sprintJournal,journalCSV} from './lap-journal.js';
 import {conditionCSV,measurements} from './stint-condition.js';
 
-const stock=process.argv.includes('--stock'),profile=stock?raceProfile:tunedProfile;
+const mixed=process.argv.includes('--mixed');
+const stock=mixed||process.argv.includes('--stock'),profile=stock?raceProfile:tunedProfile;
+
+function ready(host,guest){
+ const seats=host.cars.map(s=>s.index);
+ const peers=seats.map(id=>new RaceStart(id===0,id,seats));
+ const leader=peers[0],messages=[];
+ leader.loaded(0);
+ let now=0;
+ for(const peer of peers.slice(1)){
+  const request=peer.loaded(0)[0][1];
+  if(mixed&&peer===peers.at(-1))delete request.stockHeat;
+  messages.push(...leader.receive(peer.local,request,now+=3));
+ }
+ while(messages.length){
+  const [id,packet]=messages.shift();
+  for(const [,echo] of peers[id].receive(0,packet,now+=5))
+   messages.push(...leader.receive(id,echo,now+=5));
+ }
+ assert.ok(peers.every(p=>p.green&&p.stockHeat===!mixed));
+ host.configure(leader);guest.configure(peers[1]);
+}
 console.log('course,class,lane,laps,finish_ms,start_um,end_um,start_temp_tenths,end_temp_tenths');
 for(const v of venues)for(const {id} of classes){
  const course=circuit(v.id);
  const make=()=>new HeatQueue(Array.from({length:course.lanes},(_,i)=>
   new Session(i,profile(id,id==='prod32'&&i%2?'colour':'black'),course)),5);
  const host=make(),guest=make();
+ ready(host,guest);
  const commands=host.cars.map(s=>driver(s,1.5,()=>.5));
  const initial=host.cars.map(measurements);
  while(host.tick<120/dt&&host.cars.some(s=>s.finish==null)){
@@ -50,8 +73,15 @@ for(const v of venues)for(const {id} of classes){
   assert.deepEqual(start,initial[s.index]);
   assert.deepEqual(end,measurements(s));
   assert.ok(end.clearance<start.clearance);
-  if(stock)assert.ok(start.temp===null&&end.temp===null);
-  else assert.ok(end.temp>start.temp);
+  const laps=own.entries[0].rows;
+  assert.ok(laps.every(r=>Number.isFinite(r.clearance)));
+  assert.equal(laps.at(-1).clearance,end.clearance/1000);
+  assert.ok(laps.every(r=>mixed?r.temperature==null:r.temperature>=22));
+  if(mixed)assert.ok(start.temp===null&&end.temp===null);
+  else{
+   assert.ok(end.temp>start.temp);
+   assert.equal(laps.at(-1).temperature,end.temp/10);
+  }
   console.log([v.id,id,laneNumber(s.index,course),s.laps.length,own.split.elapsed,
    start.clearance,end.clearance,start.temp,end.temp].join(','));
  }

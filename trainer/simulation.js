@@ -114,12 +114,13 @@ export class Session{
  }
  // One lumped winding. Current is estimated from requested axle torque
  // before saturation. Time constants, current scale and winding share of
- // circuit resistance are provisional. Network stock sessions have no kit.
+ // circuit resistance are provisional. Equal cars use the class motor
+ // for thermal losses only, once all peers have agreed on this model.
  thermal(current=0){
-  if(!this.car.kit)return;
+  const motor=this.car.kit??this.stockMotor;
+  if(!motor)return;
   // Copper loss I²R plus speed-dependent iron loss. Dissipation and
   // heating coefficients are club estimates, not measured temperatures.
-  const motor=this.car.kit;
   const copper=1+.0039*(this.motorTemp-ambient);
   // The input is normalised to the selected motor's stall torque.
   // Refer I²R back to the class reference circuit for thermal comparison.

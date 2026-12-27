@@ -255,7 +255,7 @@ function journalData(book){
  const distances=!!book.entries[0]?.distance;
  if(distances)header.push('За заезд, кр.','Неполный круг на старте','Неполный круг в конце','С начала этапа, кр.');
  if(book.practice)header.push('Мотор, °C','Клиренс, мм','Настройка или обслуживание на круге');
- if(book.split)header.push('От сигнала до первого газа, с','От сигнала до линии старта, с','От сигнала до конца круга, с');
+ if(book.split)header.push('От сигнала до первого газа, с','От сигнала до линии старта, с','От сигнала до конца круга, с','Мотор, °C','Клиренс, мм');
  const several=book.builds?.length>0;
  if(several)header.push('Сборка на финише','Оснащение','К лучшему на этой сборке и дорожке, с');
  const data=[header],info=[safeName(course.city+' · '+course.name),model,safeName(name),mode];
@@ -276,7 +276,10 @@ function journalData(book){
    if(combined)row.push(journalTime(lap.time-stageBest));
    if(distances)row.push(...(lap.index===1?summary:['','','','']));
    if(book.practice)row.push(number(lap.temperature,1),number(lap.clearance,2),lap.mixed?'Да':'');
-   if(book.split)for(const t of [book.split.gas,book.split.line,lap.elapsed])row.push(t==null?'':journalTime(t));
+   if(book.split){
+    for(const t of [book.split.gas,book.split.line,lap.elapsed])row.push(t==null?'':journalTime(t));
+    row.push(number(lap.temperature,1),number(lap.clearance,3));
+   }
    if(several)row.push(lap.build.number,safeName(lap.build.description),
     lap.mixed?'':journalTime(lap.time-fastest.get(lap.build)));
    data.push(row);

@@ -7,6 +7,7 @@ import {forgetLayout} from './track.js';
 import {roomGarage} from './room-garage.js';
 import {formats,limits,readCar,checkedGrid,sameGrid,details} from './grid.js';
 import {HeatQueue} from './racing.js';
+import {motorTenths} from './run-readings.js';
 import {sprintJournal,journalTime} from './lap-journal.js';
 import {pilotTimes} from './lap-journal-ui.js';
 import {RaceStart} from './race-start.js';
@@ -88,6 +89,10 @@ export function friends(ui){
    }
    el.append(chip,label,b);
    b.textContent=heat?car.laps.length+' кр.'+(car.finish!=null?'　·　'+journalTime(Math.round(car.finish*1000))+' с':''):'В комнате';
+   if(heat&&started){
+    const temp=motorTenths(car);
+    if(temp!=null)b.textContent+='　·　'+(temp/10).toFixed(1).replace('.',',')+' °C';
+   }
    if(heat&&!started){
     b.textContent=staging.ready.has(car.index)||staging.checking?'Готов':
      host||car.index===local?'Загрузка трассы':'В комнате';
@@ -154,7 +159,7 @@ export function friends(ui){
   if(room.open&&!ended)list();
   if(!ended&&order.every(car=>car.finish!=null)){
    clearInterval(backup);ended=true;
-   $('roomTitle').textContent='Финиш';say('Нажмите на имя пилота, чтобы открыть его круги и время старта.');
+   $('roomTitle').textContent='Финиш';say('Нажмите на имя пилота, чтобы увидеть время кругов, старт и замеры.');
    buttons();list();if(!room.open)room.showModal();
   }
  }
@@ -185,13 +190,9 @@ export function friends(ui){
  function deliver(outbox){
   started=staging.green;
   if(started){
-   queue.contacts.orderedHits=staging.orderedHits;
-   for(const s of heat){
-    s.archDrag=staging.archDrag;
-    s.splitHeat=staging.splitHeat;
-    s.axleScrub=staging.axleScrub;
-    s.preciseGate=staging.preciseGate;
-   }
+   queue.configure(staging);
+   if(config.format==='stock'&&!staging.stockHeat)
+    $('roomConfig').textContent=formatText(config)+' · Без нагрева для совместимости';
    clearTimeout(timeout);
    const active=queue;
    backup=setInterval(()=>{

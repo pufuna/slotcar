@@ -1,19 +1,25 @@
 // Run with electron room-smoke.cjs after npm run build.
 // Two isolated profiles, manual LAN, no signalling service or STUN.
+// To test mixed versions pass --old-host or --old-guest followed by
+// the trainer directory of a trusted local build of v0.112.0.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 
+const oldHost=process.argv.indexOf('--old-host'),oldGuest=process.argv.indexOf('--old-guest');
+const mixed=oldHost>0||oldGuest>0;
 async function player(name,guest=false){
+ const previous=guest?oldGuest:oldHost;
+ const dir=previous>0?process.argv[previous+1]:__dirname;
  const window=new BrowserWindow({width:980,height:638,webPreferences:{
   partition:'test-room-'+name,contextIsolation:true,sandbox:true,backgroundThrottling:false
  }});
- await window.loadFile(join(__dirname,'index.html'));
+ await window.loadFile(join(dir,'index.html'));
  const js=script=>window.webContents.executeJavaScript(script);
  if(guest){
   // Join a different venue, class and lane with a serviced solo car at home.
   await js("Object.assign(localStorage,{course:'orsk',lane:3,model:'prod32',graphicsQuality:'low'});0");
-  await window.loadFile(join(__dirname,'index.html'));
+  await window.loadFile(join(dir,'index.html'));
  }
  const until=async (condition,tries=240)=>{
   for(let i=0;i<tries;i++){
@@ -35,7 +41,7 @@ async function player(name,guest=false){
  const prefs=await js('prefs()'),bench=await js('bench()');
  await js(`click('friends');el('nickname').value='${name}';
   el('connectionMode').value='lan';el('connectionMode').onchange();0`);
- return {js,until,prefs,bench,capture:()=>window.webContents.capturePage()};
+ return {legacy:previous>0,js,until,prefs,bench,capture:()=>window.webContents.capturePage()};
 }
 async function finishRace(players){
  // Simulate two foreground keyboards. Keep the 3D view small on CPU-only
@@ -66,6 +72,25 @@ async function finishRace(players){
    assert.equal(r[0],true);assert.equal(r[1],'5');assert.ok(button.includes(r[2]));
    assert.equal(r[2],r[5]+' с');assert.notEqual(r[3],'—');assert.notEqual(r[4],'—');
    rows.push(r);
+   if(!p.legacy){
+    const sample=await p.js(`(()=>{
+     const chart=el('bookHeat'),times=el('bookTimes');
+     const values=[...el('bookRows').rows].map(row=>[row.cells[5].textContent,row.cells[6].textContent]);
+     // The virtual display may have parked the mouse over a lap.
+     el('bookRows').rows[0].dispatchEvent(new PointerEvent('pointerleave'));
+     return [chart.hidden,values,times.scrollWidth-times.clientWidth,
+      el('heatLine').getAttribute('points'),el('heatAt').textContent];
+    })()`);
+    const [hidden,values,overflow,points,final]=sample;
+    assert.equal(hidden,mixed);assert.ok(overflow<=1,'timing columns clipped');
+    assert.ok(values.every(([temp,gap])=>(mixed?temp==='—':!!temp.match(/^\d+,\d$/))&&gap.match(/^\d+,\d{3}$/)));
+    if(!mixed){
+     assert.equal(points.split(' ').length,6);
+     assert.equal(final,'Круг 5 · '+values[0][0]+' °C');
+     assert.ok(button.endsWith(values[0][0]+' °C'));
+     rows.push(values);
+    }else assert.ok(!button.includes('°C'));
+   }
    if(name==='Вираж'&&!index&&process.argv.includes('--shots')){
     const dir=process.argv[process.argv.indexOf('--shots')+1];
     await p.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(0))))");
@@ -78,8 +103,15 @@ async function finishRace(players){
     return [...el('bookCondition').querySelectorAll('tbody tr')].map(row=>Array.from(row.cells,c=>c.textContent))
    })()`);
    assert.equal(wear.length,8);
-   assert.deepEqual(wear[4].slice(1),['—','—','—']);
-   assert.match(await p.js("el('bookNote').textContent"),/Равные машины/);
+   if(mixed){
+    assert.deepEqual(wear[4].slice(1),['—','—','—']);
+    if(!p.legacy)assert.match(await p.js("el('bookNote').textContent"),/совместимости/);
+   }else{
+    assert.equal(wear[4][1],'22,0');
+    assert.ok(parseFloat(wear[4][2].replace(',','.'))>22);
+    assert.equal(wear[4][2],rows.at(-1)[0][0]);
+    assert.equal(wear[0][2],rows.at(-1)[0][1]);
+   }
    assert.ok(parseFloat(wear[0][2].replace(',','.'))<parseFloat(wear[0][1].replace(',','.')));
    rows.push(wear);
    if(name==='Вираж'&&!index&&process.argv.includes('--shots')){

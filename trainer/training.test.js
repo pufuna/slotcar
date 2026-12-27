@@ -9559,7 +9559,7 @@ test('Live panel reads independent tyre sizes, pickup damage and DC-only items w
   s.damage.brush=.3;s.mechanics.dry=.91;s.mechanics.gear=.4;s.motorTemp=53.49;
   const before=JSON.stringify([t,s.damage,s.mechanics]);
   const {dims,wear,damage}=conditionData(s);
-  assert.equal(dims.find(([k])=>k==='Мотор')[1],'≈ 53 °C');
+  assert.equal(dims.find(([k])=>k==='Мотор')[1],'≈ 53,5 °C');
   assert.deepEqual(dims.at(-1),['Остаток смазки','9%',true]);
   const [l,r]=dims.find(([k])=>k==='Ø Л / П')[1].split(' / ');
   assert.notEqual(l,r.split(' ')[0]);
@@ -13249,7 +13249,10 @@ test('Lap race journals account for the start approach and every crossing on eve
    assert.equal(journalRows(b,0)[0].elapsed,split.elapsed);
    const csv=journalCSV(b).split('\r\n'),finish=sprintProtocol(heat,'Гость').split('\r\n').at(-1);
    assert.equal(csv.length,4);assert.ok(finish.includes('"Финиш";"'+fmt(split.elapsed)+'";"3"'));
-   assert.ok(csv.at(-1).endsWith('"'+[split.gas,split.line,split.elapsed].map(fmt).join('";"')+'"'));
+   const last=csv.at(-1).split('";"');
+   assert.deepEqual(last.slice(-5,-2),[split.gas,split.line,split.elapsed].map(fmt));
+   assert.equal(last.at(-2),s.motorTemp.toFixed(1).replace('.',','));
+   assert.equal(last.at(-1),s.tyres.clearance.toFixed(3).replace('.',',')+'"');
   }
  }
 });
@@ -13713,7 +13716,7 @@ test('A group service log names each operation once and stops adding time when d
  assert.deepEqual(fieldService(s),{paid:total,left:0});
 });
 
-test('Equal online cars leave both motor readings blank, individual motors report their actual heat',()=>{
+test('Unnegotiated equal cars leave both motor readings blank, individual motors report their actual heat',()=>{
  for(const profile of [raceProfile('es24'),tunedProfile('es24')]){
   const cars=[new Session(3,profile),new Session(4,profile)],q=new HeatQueue(cars,5);
   // Use 8 seconds of steady trigger so the temperature change exceeds
@@ -13735,6 +13738,140 @@ test('Equal online cars leave both motor readings blank, individual motors repor
   }else{
    assert.equal(c.start.temp,null);assert.equal(c.end.temp,null);
    assert.deepEqual(row.slice(n,n+2),['""','""']);
+  }
+ }
+});
+
+function stockRoom(seats,older=-1){
+ const all=seats.map((id,i)=>new RaceStart(i===0,id,seats));
+ const [leader,...guests]=all;
+ const messages=[];
+ let now=0;
+ leader.loaded(0);
+ for(const peer of guests){
+  const packet=peer.loaded(now)[0][1];
+  if(peer.local===older)delete packet.stockHeat;
+  messages.push(...leader.receive(peer.local,packet,now+=3));
+ }
+ while(messages.length){
+  const [id,packet]=messages.shift(),guest=all[seats.indexOf(id)];
+  for(const [,echo] of guest.receive(leader.local,packet,now+=5))
+   messages.push(...leader.receive(id,echo,now+=5));
+ }
+ return all;
+}
+
+test('Equal cars require unanimous support for heat even if the last seat is the only older client',()=>{
+ for(let n=2;n<=8;n++){
+  const seats=[3,6,0,7,5,4,2,1].slice(0,n);
+  for(const old of [-1,...seats.slice(1)]){
+   for(const stage of stockRoom(seats,old)){
+    assert.equal(stage.stockHeat,old<0);
+    assert.ok(stage.green&&stage.preciseGate&&stage.orderedHits&&stage.splitHeat);
+    const q=new HeatQueue(seats.map(i=>new Session(i)),0);
+    q.configure(stage);
+    assert.throws(()=>q.configure(stage));
+    for(const s of q.cars){
+     assert.equal(!!s.stockMotor,old<0);
+     assert.equal(s.runStart.values.temp,old<0?220:null);
+     assert.equal(s.car.kit,undefined);
+    }
+   }
+  }
+ }
+ const older=new RaceStart(false,3,[4,3]);
+ const q=new HeatQueue([new Session(3),new Session(4)],0);
+ assert.throws(()=>q.configure(older));
+ older.loaded(0);older.receive(4,{t:'start'},5);q.configure(older);
+ assert.equal(older.stockHeat,false);assert.ok(q.cars.every(s=>!s.stockMotor));
+});
+
+test('The class motor in a stock room follows the same heat and motion as the reference setup',()=>{
+ const course=circuit('orsk'),[a,b]=stockRoom([1,4]);
+ for(const {id} of classes)for(const colour of id==='prod32'?['colour','black']:['black']){
+  const stock=raceProfile(id,colour),kit=tunedProfile(id,colour);
+  const equal=new Session(1,stock,course),custom=new Session(1,kit,course);
+  const queue=new HeatQueue([equal,new Session(4,stock,course)],0);
+  queue.configure(a);
+  const own=new HeatQueue([custom,new Session(4,kit,course)],0);
+  own.configure(b);
+  assert.equal(own.cars[0].stockMotor,undefined);
+  assert.equal(stock.kit,undefined);
+  assert.equal(equal.car,stock);
+  assert.equal(equal.stockMotor.name,kit.kit.name);
+  const gas=autoDriver(custom,1,()=>.5);
+  for(let i=0;i<2400;i++){
+   const input=gas(i);
+   for(const s of [equal,custom])s.tick(input,.55,0);
+   if(i%120===119){
+    assert.equal(equal.motorTemp,custom.motorTemp,id+' heat');
+    assert.equal(equal.v,custom.v,id+' velocity');
+    assert.equal(equal.s,custom.s,id+' position');
+   }
+  }
+  assert.ok(equal.motorTemp>22.1);
+  assert.deepEqual(measurements(equal),measurements(custom));
+  assert.equal(new Session(1,stock,course).stockMotor,undefined);
+ }
+});
+
+test('Temperature in a negotiated stock room reduces pull and dynamic braking, then falls during a stop',()=>{
+ const [rules]=stockRoom([1,3]);
+ for(const car of classes){
+  const hot=new Session(1,car),cold=new Session(1,car);
+  const q=new HeatQueue([hot,cold],0);q.configure(rules);
+  for(let i=0;i<30/dt;i++)hot.thermal(.72);
+  const peak=hot.motorTemp;
+  assert.ok(peak>32&&peak<100);
+  hot.tick(.12,.55,0);cold.tick(.12,.55,0);
+  assert.ok(hot.v<cold.v,car.id+' pull');
+  for(const s of [hot,cold]){
+   s.v=s.wheelSpeed=4;
+   s.tick(0,.55,0);
+  }
+  assert.ok(hot.v>cold.v,car.id+' braking');
+  const before=hot.motorTemp;hot.v=hot.wheelSpeed=0;
+  for(let i=0;i<15/dt;i++)hot.thermal();
+  assert.ok(hot.motorTemp>22&&hot.motorTemp<before);
+  assert.equal(conditionData(hot).dims.find(([k])=>k==='Мотор')[1],
+   '≈ '+(measurements(hot).temp/10).toFixed(1).replace('.',',')+' °C');
+ }
+});
+
+test('The negotiated clock samples lap temperatures once and leaves earlier SC54 rooms blank',()=>{
+ const course=circuit('ufa');
+ for(const older of [-1,4]){
+  const stages=stockRoom([3,4],older);
+  const copies=stages.map(stage=>{
+   const queue=new HeatQueue([3,4].map(i=>new Session(i,raceProfile('es24'),course)),2);
+   queue.configure(stage);return queue;
+  });
+  const first=[];
+  for(let n=1;n<280;n++){
+   for(const q of copies){
+    for(const car of q.cars)assert.ok(q.enqueue(car.index,[30,.24,.55,0],n/8));
+    q.drain();
+   }
+   const s=copies[0].cars[0];
+   if(s.laps.length&&!first.length)first.push(s.laps[0].temperature,s.laps[0].clearance);
+   if(copies.every(q=>q.cars.every(s=>s.finish!=null)))break;
+  }
+  for(const i of [0,1]){
+   const s=copies[0].cars[i],read=car=>sprintJournal(car,'Тест',true);
+   const book=read(s),laps=book.entries[0].rows;
+   assert.equal(laps.length,2);
+   if(!i)assert.deepEqual([laps[0].temperature,laps[0].clearance],first);
+   assert.equal(journalCSV(book),journalCSV(read(copies[1].cars[i])));
+   assert.equal(laps.at(-1).clearance,measurements(s).clearance/1000);
+   if(older<0){
+    assert.ok(laps[0].temperature>=22&&laps[1].temperature>=laps[0].temperature);
+    assert.equal(measurements(s).temp/10,laps[1].temperature);
+   }else{
+    assert.equal(s.motorTemp,22);
+    assert.ok(laps.every(r=>r.temperature===null));
+    assert.deepEqual(conditionData(s).dims.find(([k])=>k==='Мотор'),['Мотор','—']);
+    assert.ok(journalCSV(book).split('\r\n').slice(1).every(row=>row.split(';').at(-2)==='""'));
+   }
   }
  }
 });

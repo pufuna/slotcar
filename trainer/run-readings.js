@@ -1,14 +1,16 @@
 import {serviceMs} from './pit-service.js';
 
 // Measurements only. Never feed these rounded values back into the physics.
-// µm for chassis / spur gaps and both diameters, tenths for °C and %.
 const milli=x=>Math.round(x*1000);
+// A mixed-version stock room can have a default ambient value but no
+// thermal simulation. Leave it unavailable in both the HUD and exports.
+export const motorTenths=s=>s.car.kit||s.stockMotor?Math.round(s.motorTemp*10):null;
+// µm for chassis / spur gaps and both diameters, tenths for °C and %.
 export function measurements(s){
  const t=s.tyres,d=s.damage;
  return {clearance:milli(t.clearance),gear:t.gearGap==null?null:milli(t.gearGap),
   left:milli(2*(t.freshRadius-t.leftLoss)),right:milli(2*(t.freshRadius-t.rightLoss)),
-  // Equal online cars have no thermal kit. Ambient isn't a measurement.
-  temp:s.car.kit?Math.round(s.motorTemp*10):null,brush:milli(d.brush),axle:milli(d.axle),body:milli(d.body)};
+  temp:motorTenths(s),brush:milli(d.brush),axle:milli(d.axle),body:milli(d.body)};
 }
 
 // Quick races and shared practice use one service clock per car, even

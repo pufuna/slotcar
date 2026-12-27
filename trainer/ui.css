@@ -1795,6 +1795,17 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookStart dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0 0}
 #bookStart dt{color:var(--muted)}
 #bookStart dd{margin:0;text-align:right;font-weight:800}
+#bookHeat{margin-top:18px;border-top:var(--line);padding-top:14px}
+#bookHeat svg{display:block;color:var(--red);width:100%;height:auto;margin:8px 0}
+#heatDot{stroke:var(--tile);stroke-width:1.5}
+#bookHeat>div{display:flex;justify-content:space-between;align-items:baseline;color:var(--muted);font-size:12px}
+#heatAt{color:var(--primary);font-weight:750}
+#lapBook.sprintBook #bookTimes tbody tr:hover{background:#d8301910}
+@media(max-height:700px),(max-width:980px){
+ #bookHeat{margin-top:9px;padding-top:7px}
+ #bookHeat svg{height:44px;margin:4px 0}
+ #bookHeat>div{font-size:11px}
+}
 @media(max-height:610px){
  #bookStart{margin-top:8px;padding-top:7px}
  #bookRaceTime{font-size:26px}
@@ -1841,14 +1852,14 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookTimes table{width:100%;text-align:right;border-collapse:separate;border-spacing:0;font-size:14px}
 #bookTimes th,#bookTimes td{line-height:19px;padding:6px 11px;border-bottom:var(--line);white-space:nowrap}
 @media(max-width:900px){
- #lapBook.practiceBook.multiBook #bookTimes :is(td,th){padding-inline:4px;font-size:12px}
+ #lapBook.practiceBook.multiBook #bookTimes :is(td,th),#lapBook.sprintBook #bookTimes :is(td,th){padding-inline:4px;font-size:12px}
 }
 #bookTimes th{position:sticky;top:0;background:var(--paper);font-size:12px;color:var(--muted)}
 #bookTimes td:nth-child(3){font-weight:800}
 #bookTimes td:nth-child(4){color:var(--muted);font-size:13px}
 #bookTimes .quickest{background:#08735f10}
 #bookTimes .quickest td:is(:nth-child(3),:nth-child(4)){color:var(--good);font-weight:800}
-#lapBook:not(.multiBook) #bookTimes tr>:first-child,#lapBook:not(.practiceBook) .bookData{display:none}
+#lapBook:not(.multiBook) #bookTimes tr>:first-child,#lapBook:not(.practiceBook):not(.sprintBook) .bookData{display:none}
 #bookEmpty{margin:26px 8px}
 #bookPages{justify-content:center;height:47px;font-size:12px}
 #bookPages button{height:30px;font-size:18px}

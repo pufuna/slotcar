@@ -61,6 +61,31 @@ function selectJournal(options,index,first,second,read){
  select();
 }
 
+// Draw in crossing order even when the time sheet is sorted by pace.
+// The first point is the grid reading, then one point per full lap.
+function motorChart(entry){
+ const panel=$('bookHeat'),initial=entry?.condition?.start.temp;
+ panel.hidden=true;
+ if(initial==null||!entry.rows.length||!entry.rows.every(row=>Number.isFinite(row.temperature)))return;
+ panel.hidden=false;
+ const values=[initial/10,...entry.rows.map(row=>row.temperature)];
+ const last=values.length-1,low=Math.min(...values),range=Math.max(1,Math.max(...values)-low);
+ const points=values.map((v,i)=>[4+228*i/last,55-50*(v-low)/range]);
+ const degrees=i=>values[i].toFixed(1).replace('.',',')+' °C';
+ const line=points.map(p=>p.join(',')).join(' ');
+ $('heatLine').setAttribute('points',line);
+ $('heatArea').setAttribute('d','M'+line+' L232 55 H4 Z');
+ set('heatFrom','Старт '+degrees(0));
+ set('heatTitle','Температура мотора по кругам. Старт '+degrees(0)+', последний круг '+degrees(last));
+ function show(i=last){
+  const [x,y]=points[i],dot=$('heatDot');
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+  set('heatAt','Круг '+i+' · '+degrees(i));
+ }
+ show();
+ return show;
+}
+
 export function openJournal(book,showWear=false){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
  const {name,model,mode,course,practice,entries,qual,split}=book;
@@ -73,6 +98,8 @@ export function openJournal(book,showWear=false){
  $('bookDistance').hidden=!distance;
  set('bookCountLabel',distance?'Засечки':'Круги');
  $('bookStart').hidden=$('bookElapsed').hidden=!split;
+ dialog.classList.toggle('sprintBook',!!split);
+ const highlight=motorChart(split?entries[0]:null);
  if(split){
   const seconds=t=>t==null?'—':journalTime(t)+' с';
   set('bookStartTitle',split.finished?'Финиш':'Время заезда');
@@ -155,6 +182,7 @@ export function openJournal(book,showWear=false){
  function renderPage(){
   const start=page*perPage;
   body.replaceChildren();
+  highlight?.();
   for(const lap of rows.slice(start,start+perPage)){
    const tr=body.insertRow(),delta=best===null?null:lap.time-best;
    const quickest=!lap.mixed&&delta===0;
@@ -175,8 +203,12 @@ export function openJournal(book,showWear=false){
    tr.insertCell().textContent=journalTime(lap.time);
    tr.insertCell().textContent=quickest?'Лучший':(delta>0?'+':'')+journalTime(delta);
    if(split)tr.insertCell().textContent=journalTime(lap.elapsed);
-   if(practice){
-    for(const [metric,n] of [[lap.temperature,1],[lap.clearance,2]]){
+   if(highlight){
+    tr.onpointerenter=()=>highlight(lap.index);
+    tr.onpointerleave=()=>highlight();
+   }
+   if(practice||split){
+    for(const [metric,n] of [[lap.temperature,1],[lap.clearance,split?3:2]]){
      tr.insertCell().textContent=Number.isFinite(metric)?metric.toFixed(n).replace('.',','):'—';
     }
    }
@@ -194,6 +226,7 @@ export function openJournal(book,showWear=false){
   wear.textContent=inspect?'Круги':'Износ и сервис';
   wear.title=(inspect?'Время кругов':'Износ и сервис')+' · X на геймпаде';
   $('bookCSV').disabled=!inspect&&!session.count&&!distance;
+  highlight?.();
   if(inspect){
    $('bookTrace').hidden=true;
    const list=currentList();
@@ -202,7 +235,7 @@ export function openJournal(book,showWear=false){
    });
    set('bookNote',selected<0?
     (list.some(e=>e.live)?'Последняя строка показывает состояние на паузе.':'Показаны замеры на финише каждого заезда.'):
-    split&&list[selected].condition?.start.temp==null?'В режиме «Равные машины» нагрев мотора не рассчитывается.':
+    split&&list[selected].condition?.start.temp==null?'В комнате есть старая версия. Для совместимости нагрев выключен у всех.':
     list[selected].status?'Состояние соперника на момент вашего финиша.':
     visits?'Повторный выезд на ту же дорожку показан отдельно. Температура расчётная.':
     split?'Показаны замеры этой модели. Температура мотора расчётная.':
@@ -223,7 +256,9 @@ export function openJournal(book,showWear=false){
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',filter?'На этой дорожке ещё нет кругов с выбранной сборкой.':practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);
-  const note=split?'Отсчёт идёт от сигнала старта. Первый круг начинается при пересечении линии.':practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
+  const note=split?entries[0].condition?.start.temp===null?
+   'В комнате есть старая версия. Для совместимости нагрев выключен у всех.':
+   'Время от старта считается с сигнала. Температура и клиренс записаны на линии.':practice?'Вся тренировка · '+session.count+' кр. · '+journalDuration(session.total)+(mixed?'　* Настройка или обслуживание. Круг вне зачёта лучшего времени.':'　CSV по всем дорожкам.'):
    qual?'При равном времени сравниваются следующие лучшие круги.':
     multi?'Круг указан в том заезде, где модель пересекла линию счёта.':'Показано время полных кругов.';
   if(distance){

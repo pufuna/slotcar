@@ -280,6 +280,17 @@
      <dt>Первый газ</dt><dd id="bookGas"></dd>
      <dt>Линия старта</dt><dd id="bookLine"></dd>
     </dl>
+    <div id="bookHeat" hidden>
+     <small>Температура мотора</small>
+     <svg viewBox="0 0 236 60" role="img" aria-labelledby="heatTitle">
+      <title id="heatTitle"></title>
+      <path d="M4 5H232 M4 30H232 M4 55H232" stroke="currentColor" opacity=".16" fill="none"/>
+      <path id="heatArea" fill="currentColor" opacity=".09"/>
+      <polyline id="heatLine" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle id="heatDot" r="4" fill="currentColor"/>
+     </svg>
+     <div><span id="heatFrom"></span><strong id="heatAt"></strong></div>
+    </div>
    </div>
   </section>
   <section id="bookCondition" hidden aria-live="polite"></section>
