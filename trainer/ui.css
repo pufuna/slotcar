@@ -218,6 +218,8 @@ body.driving.clearRoad #raceBar.lagging{visibility:visible!important}
 #room button{padding:0 15px}
 #room button:disabled{opacity:.55}
 #roomNotice{color:var(--good)}
+#roomInput{font-size:13px;line-height:1.4;padding:7px 10px;background:var(--tile);border-left:3px solid var(--good);border-radius:3px}
+#roomInput.cut{color:#7a2e16;background:#fff0dd;border-color:#de7753}
 #room textarea{resize:none;width:100%;border:var(--line);border-radius:8px;background:var(--paper);color:var(--muted);padding:9px 12px;display:block;margin-bottom:8px;font:13px monospace;word-break:break-all}
 #standings div{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:var(--line);font-size:14px}
 #standings div b{margin-left:auto;font-variant-numeric:tabular-nums}

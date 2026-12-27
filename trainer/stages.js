@@ -23,6 +23,8 @@ export class StagedThrottle{
  set(i,value){this.values[i]=value;this.save()}
  setRise(ms){this.rise=ms;this.save()}
  clear(){
+  // A new list also ends the foreground input history. The network
+  // queue must never bridge a blur, menu visit or controller reset.
   this.held.clear();this.level=0;this.current=0;this.changes=[];
  }
  // Keep both edges of a tap, including one entirely between two frames.

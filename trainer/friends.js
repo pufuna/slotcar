@@ -73,6 +73,15 @@ export function friends(ui){
  }
  function list(){
   const table=$('standings');table.replaceChildren();
+  const delay=queue?.inputDelay;
+  show('roomInput',!!delay);
+  if(delay){
+   const note=$('roomInput');
+   const message='При удержании газа кадр задерживался до '+Math.round(delay.peak*1000)+' мс. '+
+    (delay.neutral?'Защита сбросила газ суммарно на '+Math.round(delay.neutral*dt*1000)+' мс.':'Удержание учтено.');
+   if(note.textContent!==message)note.textContent=message;
+   note.classList.toggle('cut',delay.neutral>0);
+  }
   if(!net)return;
   refreshDesks();
   const rows=heat?standings(heat):members.map(index=>({index}));
@@ -220,7 +229,8 @@ export function friends(ui){
  }
  function exchange(now,gas,brake,choke,background=false){
   const elapsed=Math.max(0,(now-started)/1000);
-  const ok=queue.exchange(local,elapsed,gas,brake,choke,sendInput,staging.late,background);
+  const keys=ui.foregroundKeys();
+  const ok=queue.exchange(local,elapsed,gas,brake,choke,sendInput,staging.late,background,keys);
   if(!heat)return 0;
   if(!ok){
    close('Нет данных от пилота «'+label(queue.waiting.lane)+'» более 25 секунд. Создайте новый заезд.',true);
@@ -487,9 +497,8 @@ export function friends(ui){
   menu:()=>$('raceBar').click(),display,
   step(car,gas,brake,choke,now=performance.now()){
    if(!this.driving)return 0;
-   // Count the race from green, independent of frame rate. A stalled
-   // renderer catches up with the trigger released, never on full power.
-   // Keep the local view on the same animation timestamp as the camera.
+   // Keep timestamped keys, the local camera and the race clock on
+   // the same animation timestamp, even if a frame was delayed.
    lastBrake=brake;lastChoke=choke;
    return exchange(now,gas,brake,choke);
   }

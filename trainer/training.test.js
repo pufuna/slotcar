@@ -14143,3 +14143,119 @@ test('Shadow refresh and all-table views retain the complete track and failed dr
  }),/aborted frame/);
  full();
 });
+
+test('SC54 replays foreground keyboard and pointer edges on both peers through a 750 ms frame gap',()=>{
+ const keys=new StagedThrottle({});
+ keys.select('ufa',4);
+ const left=new HeatQueue([new Session(3)],0),right=new HeatQueue([new Session(3)],0);
+ const sent=[];
+ let time=0;
+ const send=data=>{
+  assert.ok(right.enqueue(3,data,time/1000));
+  for(let i=0;i<data[0];i++)sent.push(data[1]);
+ };
+ function frame(ms){
+  time=ms;
+  const command=keys.changes.length||keys.level!==keys.gas?
+   (limit,age)=>keys.packet(ms-age*1000,limit,dt,0):keys.gas;
+  assert.ok(left.exchange(3,ms/1000,command,.55,0,send,0,false,keys));
+  right.drain();
+  assert.equal(left.tick,right.tick);
+  assert.equal(left.tick,Math.floor(ms/1000/dt));
+ }
+ frame(0);
+ keys.press('KeyZ',10);
+ keys.press('Pointer',70);keys.release('Pointer',105);
+ keys.press('KeyX',145);keys.release('KeyX',180);
+ frame(400);
+ time=500;left.sampleKeys(3,.5,500,keys,.55,0,send);
+ keys.press('Space',575);keys.release('Space',630);
+ keys.release('KeyZ',920);frame(1150);
+ keys.press('KeyV',1230);frame(1660);frame(2260);
+ for(const [i,v] of sent.entries()){
+  const t=(i+.5)*dt*1000;
+  const expected=t<10?0:t<70?.3:t<105?1:t<145?.3:t<180?.55:t<575?.3:
+   t<630?1:t<920?.3:t<1230?0:.8;
+  assert.equal(v,expected,'tick '+i);
+ }
+ for(const k of ['s','clock','v','motorTemp','laps','offs','driveTravel'])
+  assert.deepEqual(left.cars[0][k],right.cars[0][k]);
+});
+
+test('SC54 only extends digital history for two uninterrupted focused frames with unchanged controls',()=>{
+ function run(kind){
+  const q=new HeatQueue([new Session(3)],0),keys=new StagedThrottle({}),samples=[];
+  keys.select('orsk',4);
+  const emit=p=>{for(let i=0;i<p[0];i++)samples.push(p[1])};
+  q.exchange(3,0,0,.55,0,emit,0,false,kind==='first'?null:keys);
+  if(kind==='blur')keys.clear();
+  keys.press('Space',0);
+  const interval=kind==='freeze'?.8:.5;
+  const gas=kind==='menu'?0:kind==='analogue'?.7:(limit,age)=>keys.packet((interval-age)*1000,limit,dt,0);
+  q.exchange(3,interval,gas,kind==='brake'?.6:.55,kind==='choke'?1:0,emit,
+   kind==='late'?.3:0,false,['analogue','menu'].includes(kind)?null:keys);
+  return samples;
+ }
+ assert.deepEqual(run('held'),Array(120).fill(1));
+ assert.deepEqual(run('late'),[...Array(72).fill(0),...Array(48).fill(1)]);
+ for(const kind of ['first','blur','menu','analogue','brake','choke','freeze']){
+  const values=run(kind);
+  assert.equal(values.length,kind==='freeze'?192:120,kind);
+  assert.ok(values.slice(0,-60).every(v=>v===0),kind);
+  assert.ok(values.slice(-60).every(v=>v===(kind==='menu'?0:kind==='analogue'?.7:1)),kind);
+ }
+});
+
+test('Long keyboard travel fits a single slow frame and a background exchange cannot extend it',()=>{
+ const q=new HeatQueue([new Session(3)],0),keys=new StagedThrottle({}),sent=[];
+ keys.select('orsk',4);keys.setRise(1000);
+ const emit=p=>sent.push(p);
+ q.exchange(3,0,0,.55,0,emit,0,false,keys);
+ keys.press('Space',0);
+ q.exchange(3,.75,(n,age)=>keys.packet(750-age*1000,n,dt,0),.55,0,emit,0,false,keys);
+ assert.equal(q.sent(3),180);assert.equal(sent.length,45);
+ for(const [i,p] of sent.entries()){
+  assert.equal(p[0],4);assert.ok(Math.abs(p[1]-(i+1)/60)<1e-10);
+ }
+ sent.length=0;
+ q.exchange(3,1.8,1,.55,0,emit,0,true,keys);
+ assert.ok(sent.length&&sent.every(p=>p[1]===0));
+ assert.equal(q.lastFrame,.75);
+});
+
+test('The local room report counts only held digital input and neutral ticks really sent before recovery',()=>{
+ const q=new HeatQueue([new Session(3)],0),keys=new StagedThrottle({});
+ const sent=[];
+ keys.select('ufa',4);keys.press('KeyZ',0);
+ function frame(t){
+  const read=(n,age)=>keys.packet((t-age)*1000,n,dt,0);
+  q.exchange(3,t,read,.55,0,data=>sent.push(data),0,false,keys);
+ }
+ frame(.05);frame(.2);assert.equal(q.inputDelay,undefined);
+ frame(.7);assert.equal(q.inputDelay.neutral,0);
+ assert.ok(Math.abs(q.inputDelay.peak-.5)<1e-8);
+ frame(1.5);
+ assert.equal(q.inputDelay.neutral,132);
+ assert.equal(q.inputDelay.neutral,sent.reduce((n,[k,v])=>v?n:n+k,0));
+ keys.release('KeyZ',1530);frame(2.4);
+ keys.clear();frame(3.35);
+ assert.deepEqual(q.inputDelay,{peak:.8,neutral:132});
+ assert.equal(new HeatQueue([new Session(3)],0).inputDelay,undefined);
+});
+
+test('The input report includes background protection while the same key remains down, without counting focus loss',()=>{
+ const keys=new StagedThrottle({}),q=new HeatQueue([new Session(3)],0),out=[];
+ keys.select('ufa',4);keys.press('KeyZ',0);
+ function drive(t,background=false){
+  const read=(n,age)=>keys.packet((t-age)*1000,n,dt,0);
+  q.exchange(3,t,read,.55,0,data=>out.push(data),0,background,keys);
+ }
+ drive(.1);drive(.6);
+ assert.equal(q.inputDelay.neutral,0);
+ drive(1.7,true);drive(2.1,true);drive(2.45);
+ const cut=out.reduce((sum,[n,v])=>sum+(v?0:n),0);
+ assert.ok(cut>300);
+ assert.equal(q.inputDelay.neutral,cut);
+ keys.clear();drive(4,true);drive(4.5);
+ assert.equal(q.inputDelay.neutral,cut);
+});

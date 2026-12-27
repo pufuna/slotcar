@@ -1,13 +1,13 @@
 // Run with electron room-smoke.cjs after npm run build.
 // Two isolated profiles, manual LAN, no signalling service or STUN.
+// Use --held-input to check delayed frames, room feedback and blur.
 // To test mixed versions pass --old-host or --old-guest followed by
-// the trainer directory of a trusted local build of v0.112.0.
+// the trainer directory of a trusted local build from v0.112.0 onwards.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 
 const oldHost=process.argv.indexOf('--old-host'),oldGuest=process.argv.indexOf('--old-guest');
-const mixed=oldHost>0||oldGuest>0;
 async function player(name,guest=false){
  const previous=guest?oldGuest:oldHost;
  const dir=previous>0?process.argv[previous+1]:__dirname;
@@ -41,9 +41,14 @@ async function player(name,guest=false){
  const prefs=await js('prefs()'),bench=await js('bench()');
  await js(`click('friends');el('nickname').value='${name}';
   el('connectionMode').value='lan';el('connectionMode').onchange();0`);
- return {legacy:previous>0,js,until,prefs,bench,capture:()=>window.webContents.capturePage()};
+ // Previous clients may already support the temperature and trace
+ // columns. Always require both from the build under test.
+ const legacy=previous>0&&!await js("!!el('bookHeat')");
+ const trace=previous<0||await js("!!el('traceLater')");
+ return {legacy,trace,js,until,prefs,bench,capture:()=>window.webContents.capturePage()};
 }
 async function finishRace(players){
+ const stockHeat=players.every(p=>!p.legacy);
  // Simulate two foreground keyboards. Keep the 3D view small on CPU-only
  // hosts so the 250 ms stale-input guard does not continually cut power.
  for(const p of players){
@@ -82,9 +87,9 @@ async function finishRace(players){
       el('heatLine').getAttribute('points'),el('heatAt').textContent];
     })()`);
     const [hidden,values,overflow,points,final]=sample;
-    assert.equal(hidden,mixed);assert.ok(overflow<=1,'timing columns clipped');
-    assert.ok(values.every(([temp,gap])=>(mixed?temp==='—':!!temp.match(/^\d+,\d$/))&&gap.match(/^\d+,\d{3}$/)));
-    if(!mixed){
+    assert.equal(hidden,!stockHeat);assert.ok(overflow<=1,'timing columns clipped');
+    assert.ok(values.every(([temp,gap])=>(!stockHeat?temp==='—':!!temp.match(/^\d+,\d$/))&&gap.match(/^\d+,\d{3}$/)));
+    if(stockHeat){
      assert.equal(points.split(' ').length,6);
      assert.equal(final,'Круг 5 · '+values[0][0]+' °C');
      assert.ok(button.endsWith(values[0][0]+' °C'));
@@ -97,7 +102,7 @@ async function finishRace(players){
     await new Promise(resolve=>setTimeout(resolve,700));
     require('node:fs').writeFileSync(join(dir,'sprint.jpg'),(await p.capture()).toJPEG(94));
    }
-   if(!p.legacy){
+   if(p.trace){
     const trace=await p.js(`(()=>{
      if(el('bookTrace').hidden)throw Error('Missing sprint analysis');
      click('bookTrace');
@@ -126,7 +131,7 @@ async function finishRace(players){
     return [...el('bookCondition').querySelectorAll('tbody tr')].map(row=>Array.from(row.cells,c=>c.textContent))
    })()`);
    assert.equal(wear.length,8);
-   if(mixed){
+   if(!stockHeat){
     assert.deepEqual(wear[4].slice(1),['—','—','—']);
     if(!p.legacy)assert.match(await p.js("el('bookNote').textContent"),/совместимости/);
    }else{
@@ -149,7 +154,7 @@ async function finishRace(players){
   readings.push(rows);
  }
  assert.deepEqual(readings[0],readings[1]);
- if(!mixed){
+ if(players.every(p=>p.trace)){
   assert.equal(plots.length,4);
   assert.ok(JSON.stringify(plots.slice(0,2))===JSON.stringify(plots.slice(2)),'Pilot speed, throttle or lift markers differ');
   console.log('Five telemetry plots for both pilots agree on both computers');
@@ -175,6 +180,51 @@ async function finishRace(players){
   assert.deepEqual(await p.js('bench()'),p.bench);
  }
  console.log('Finish remains available until local exit and both benches restored');
+}
+// The guest renders at most two frames per second. Intervals still run
+// normally, as they do on a slow GPU. Inspect the actual SC54 payloads.
+async function heldInput(host,guest){
+ await guest.until("el('raceBar').getClientRects().length&&!el('room').open");
+ await guest.js(`{
+  window.localFocus=true;
+  Object.defineProperty(document,'hasFocus',{value:()=>localFocus});
+  window.heldTicks=0;window.afterBlur=[];window.zeroTicks=0;
+  const raf=window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame=cb=>{
+   const due=performance.now()+500;
+   return raf(function wait(t){if(t<due)return raf(wait);cb(t)});
+  };
+  const sender=RTCDataChannel.prototype.send;
+  RTCDataChannel.prototype.send=function(data){
+   const packet=JSON.parse(data);
+   if(packet.t==='input'){
+    const [n,gas]=packet.data;
+    if(!localFocus)afterBlur.push([n,gas]);
+    else if(gas===.3)heldTicks+=n;
+    else if(!gas&&heldTicks)zeroTicks+=n;
+   }
+   return sender.call(this,data);
+  };
+  dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ'}));
+ }0`);
+ await guest.until("heldTicks>=360");
+ const cut=await guest.js("localFocus=false;dispatchEvent(new Event('blur'));zeroTicks");
+ await guest.until("afterBlur.reduce((a,p)=>a+p[0],0)>=180");
+ assert.ok(await guest.js("afterBlur.every(p=>p[1]===0)"));
+ await guest.js("localFocus=true;dispatchEvent(new KeyboardEvent('keyup',{code:'KeyZ'}));click('raceBar');0");
+ await guest.until("el('room').open&&el('roomInput').getClientRects().length");
+ const message=await guest.js("el('roomInput').innerText");
+ assert.match(message,/При удержании газа/);
+ assert.ok(message.includes(cut?'на '+Math.round(cut*1000/240)+' мс.':'Удержание учтено.'),message+' vs '+cut);
+ assert.ok(await host.js("el('roomInput').hidden"));
+ console.log('Held, neutral, release OK',await guest.js('heldTicks'),cut,message);
+ if(process.argv.includes('--shots')){
+  const dir=process.argv[process.argv.indexOf('--shots')+1];
+  await new Promise(resolve=>setTimeout(resolve,1500));
+  require('node:fs').writeFileSync(join(dir,'input.jpg'),(await guest.capture()).toJPEG(94));
+ }
+ await guest.js("click('roomHome');0");
+ await guest.until("!el('room').open&&!el('desk').hidden&&el('roomInput').hidden");
 }
 async function test(){
  const a=await player('Вираж'),b=await player('Искра',true);
@@ -242,6 +292,7 @@ async function test(){
   };
  }0`);
  await a.js("click('launch')");
+ if(process.argv.includes('--held-input'))return heldInput(a,b);
  if(process.argv.includes('--finish'))return finishRace([a,b]);
  if(freeze){
   await a.until("el('raceBar').innerText.includes('Готовы')");

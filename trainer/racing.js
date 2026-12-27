@@ -101,34 +101,57 @@ export class HeatQueue{
  // A GPU stall can stop animation callbacks while the data channel is
  // still open. Only service old ticks here. Leave 250 ms of recent
  // input for the next frame and never re-use a held trigger in a timer.
- exchange(local,elapsed,gas,brake,choke,send,late=0,background=false){
+ exchange(local,elapsed,gas,brake,choke,send,late=0,background=false,keys=null){
+  if(background&&elapsed-(this.lastFrame??0)<1)return true;
+  const gap=elapsed-this.lastFrame,start=this.sent(local);
+  const continuous=keys&&keys.changes===this.keyHistory&&gap>.25&&
+   brake===this.keyBrake&&choke===this.keyChoke&&start>=Math.floor(this.lastFrame/dt);
+  // Only actual foreground frames can extend the keyboard/pointer
+  // window. Background timers may count cuts, but never send gas.
+  let recent=60;
   if(background){
-   if(elapsed-(this.lastFrame??0)<1)return true;
    gas=0;
-  }else this.lastFrame=elapsed;
+  }else{
+   if(continuous&&gap<=.75+1e-9){
+    recent=Math.min(180,Math.floor(elapsed/dt)-Math.floor(this.lastFrame/dt));
+   }
+   this.keyHistory=keys?.changes;
+   this.keyBrake=brake;this.keyChoke=choke;
+   this.lastFrame=elapsed;
+  }
   if(this.missing(local,elapsed)&&this.waiting.seconds>25)return false;
-  this.submit(local,background?elapsed-.25:elapsed,gas,brake,choke,send,late);
+  // A tap, deliberate lift, menu or late green is not a dropped hold.
+  const held=continuous&&keys.current>0&&!keys.changes.length&&start>=Math.floor(late/dt);
+  const neutral=this.submit(local,background?elapsed-.25:elapsed,gas,brake,choke,send,late,recent);
+  const sent=this.sent(local)-start;
+  if(held&&sent&&(background||Math.floor(elapsed/dt)-start>60)){
+   const report=this.inputDelay??={peak:0,neutral:0};
+   report.peak=Math.max(report.peak,gap);
+   report.neutral+=background?sent:neutral;
+  }
   this.drain();
   return true;
  }
- submit(local,elapsed,gas,brake,choke,send,late=0){
+ submit(local,elapsed,gas,brake,choke,send,late=0,recent=60){
   const s=this.streams.get(local);
-  if(s.car.finish!=null)return;
-  // Bound catch-up to four seconds. Keep room in every receiver's queue
-  // until the slowest pilot catches up. Older samples never repeat gas.
+  if(s.car.finish!=null)return 0;
+  let neutral=0;
+  // Bound catch-up by simulated time even when taps split packets.
+  // Leave room for a full ramp (45 four-tick packets) and key edges.
+  const stop=s.sent+4/dt;
   let due=Math.floor(elapsed/dt)-s.sent;
-  for(let j=0;j<16&&due>0&&s.sent-this.tick<leadLimit;j++){
+  for(let j=0;j<60&&due>0&&s.sent<stop&&s.sent-this.tick<leadLimit;j++){
    // During a keyboard ramp take at most four ticks per sample (60 Hz
    // or faster). Stale frames still send zero and consume no trigger travel.
    // Do not apply a newly pressed trigger to time before the local
    // client received the green signal, even at a packet boundary.
    const missed=Math.floor(late/dt)-s.sent;
-   // If a frame was just over 250 ms, only the expired prefix is
-   // neutral. The last 60 ticks can still contain a recent press.
-   const expired=Math.max(missed,due-60);
+   // Only the expired prefix is neutral. The recorded interval can
+   // still contain a recent tap, even if both edges were between frames.
+   const expired=Math.max(missed,due-recent);
    const silent=expired>0;
    const ramp=!silent&&typeof gas==='function';
-   const limit=Math.min(silent?expired:Infinity,ramp?4:60,due);
+   const limit=Math.min(silent?expired:Infinity,ramp?4:60,due,stop-s.sent);
    // Time from the midpoint of the first due tick to this frame. A
    // timestamped input may request fewer ticks to end at a key edge.
    const sample=silent?0:ramp?gas(limit,elapsed-(s.sent+.5)*dt):gas;
@@ -136,9 +159,11 @@ export class HeatQueue{
    if(n>limit)break;
    const data=[n,value,brake,choke];
    if(!this.enqueue(local,data,elapsed))break;
+   if(silent)neutral+=n;
    if(send(data)===false)break;
    due-=n;
   }
+  return neutral;
  }
  drain(){
   for(let i=0;i<4/dt;i++){
