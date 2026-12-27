@@ -1,5 +1,5 @@
 import {dt,travelTime} from './simulation.js';
-import {csvRows} from './results.js';
+import {csvRows,safeName} from './results.js';
 import {lapSetup} from './lap-setup.js';
 
 // Keep samples out of savegames, race packets and the permanent lap log.
@@ -119,6 +119,7 @@ export function releaseCSV(lap){
 export function traceCSV(lap,ref){
  const header=['Дорожка','Круг','От старта, м','Время, с','Скорость, км/ч','Газ, %'];
  if(ref)header.push('Сравнение с кругом','Время сравнения, с','Скорость сравнения, км/ч','Газ сравнения, %','Разница, с');
+ if(ref?.pilot)header.push('Пилот сравнения','Дорожка сравнения','От старта соперника, м','Сборка соперника');
  const rows=[header];
  const num=(x,n=3)=>x.toFixed(n).replace('.',',');
  const data=(t,i)=>[num(t.time[i]),num(t.speed[i],1),t.gas[i]];
@@ -126,6 +127,7 @@ export function traceCSV(lap,ref){
   const t=lap.trace;
   const row=[lap.lane,lap.index,num(i*t.length/intervals),...data(t,i)];
   if(ref)row.push(ref.index,...data(ref.trace,i),num((Math.round(t.time[i]*1000)-Math.round(ref.trace.time[i]*1000))/1000));
+  if(ref?.pilot)row.push(safeName(ref.pilot),ref.lane,num(ref.trace.metres?.[i]??i*t.length/intervals),ref.trace.setup===t.setup?'Та же':'Другая');
   rows.push(row);
  }
  return csvRows(rows);

@@ -332,18 +332,23 @@
    <strong id="traceLane"></strong>
    <select id="traceLap" aria-label="Выбрать круг"></select>
    <span id="traceRef"></span>
+   <label id="tracePair" hidden>Сравнение
+    <select id="traceCompare" aria-label="С чем сравнить круг"></select>
+   </label>
   </div>
   <div class="traceContent">
    <div class="tracePlan">
     <svg id="traceMap" role="img" aria-label="Точка на схеме дорожки"></svg>
     <div id="traceMark"></div>
+    <div id="traceKey"><span>Потеря</span> · <span>Выигрыш</span></div>
+    <button id="traceLoss" hidden></button>
    </div>
    <div class="traceDetail">
     <div class="traceStats">
-     <div><small>Скорость, км/ч</small><b id="traceSpeed"></b></div>
-     <div><small>Газ, %</small><b id="traceGas"></b></div>
-     <div><small>Время, с</small><b id="traceTime"></b></div>
-     <div><small>Разница, с</small><b id="traceDelta"></b></div>
+     <div><small>Скорость, км/ч</small><b id="traceSpeed"></b><span id="otherSpeed" class="traceOther"></span></div>
+     <div><small>Газ, %</small><b id="traceGas"></b><span id="otherGas" class="traceOther"></span></div>
+     <div><small>Время, с</small><b id="traceTime"></b><span id="otherTime" class="traceOther"></span></div>
+     <div><small>Разница, с</small><b id="traceDelta"></b><span id="otherDelta" class="traceOther"></span></div>
     </div>
     <div class="traceChart">
      <svg id="tracePlot" viewBox="0 0 640 200" preserveAspectRatio="none" aria-hidden="true"></svg>

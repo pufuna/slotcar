@@ -97,6 +97,35 @@ async function checkService(win,js,group){
   console.log('Sizing',sizes);
   assert.ok(sizes.every(([,w,h])=>w<=1&&h<=1));
  };
+ const compare=async()=>{
+  await js(`click('bookClose');click('botGo');sendKey('KeyZ');run(18000);
+   sendKey('KeyZ',false);click('pause');
+   document.querySelector('#botRows tr:not(.me) .pilotTimes').click();0`);
+  if(group)await js("pick(1);0");
+  assert.ok(await js("!el('bookTrace').hidden"));
+  const state=await js(`(()=>{
+   click('bookTrace');
+   const pair=el('traceCompare'),option=pair.querySelector('[data-best]');
+   if(!option)throw Error('Missing matching driver on the other lane');
+   pair.value=option.value;pair.onchange();
+   const laps=el('traceLap');
+   if(laps.options.length>1){laps.selectedIndex=1;laps.onchange()}
+   const segments=el('traceMap').querySelectorAll('.tracePart');
+   segments[10].dispatchEvent(new MouseEvent('click'));
+   click('traceCSV');
+   const fits=['analysis','lapBook','tracePair','traceSectors'].every(id=>{
+    const d=el(id);return d.scrollWidth-d.clientWidth<=1&&d.scrollHeight-d.clientHeight<=1;
+   });
+   return [option.text,option.value===pair.value,segments.length,+el('tracePosition').value,fits,el('traceMark').textContent];
+  })()`);
+  console.log('Comparison',state);
+  await shot(group?'group-pair':'sprint-pair');
+  assert.deepEqual(state.slice(1,5),[true,24,176,true]);
+  assert.match(state[5],/Д\d.+Д\d/);
+  const csv=await js('csv');
+  assert.match(csv,/Пилот сравнения/);assert.equal(csv.split('\r\n').length,386);
+  await js("click('traceBack');0");
+ };
  await js(`window.table=()=>document.querySelector('#botRows tr.me').lastChild.innerText;
   window.log=()=>document.querySelector('#botRows tr.me .pilotTimes').click();
   window.total=()=>document.querySelector('#bookCondition .wearHeading b').textContent;
@@ -140,6 +169,7 @@ async function checkService(win,js,group){
   await js("document.querySelector('#botRows tr:not(.me) .pilotTimes').click();click('bookWear');0");
   assert.ok(await js("!el('bookCondition').hidden"));
   assert.equal(await js('total()'),'0,000 с');
+  await compare();
   console.log('Sprint, pause, pilot selection, CSV and exact completion OK');
   return;
  }
@@ -159,5 +189,6 @@ async function checkService(win,js,group){
  assert.equal(await js("el('bookLanes').children.length"),2);
  await js("click('bookWear');0");
  assert.equal(await js("total()"),'1,125 с');
+ await compare();
  console.log('Grid countdown during service, both visits, CSV and return OK');
 }

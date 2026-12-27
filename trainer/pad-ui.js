@@ -217,11 +217,18 @@ export function padUI(ui){
     if(action==='inspect'&&available($('bookWear'))){activate($('bookWear'));return}
     if((action==='inspect'||action==='camera')&&available($('bookTrace'))){activate($('bookTrace'));return}
     if(available($('tracePosition'))){
+     if(action==='view'&&available($('traceCompare'))){
+      mark(focus===$('traceCompare')?$('tracePosition'):$('traceCompare'));return;
+     }
+     if(action==='accept'&&focus===$('traceCompare')){mark($('tracePosition'));return}
+     if(action==='chassis'&&available($('traceLoss'))){
+      activate($('traceLoss'));mark($('tracePosition'));return;
+     }
      if((action==='inspect'||action==='camera')&&available($('traceLater'))){
       activate($(action==='inspect'?'traceEarlier':'traceLater'));return;
      }
      if(action==='back'){activate($('traceBack'));return}
-     if(action==='prev'||action==='next'){adjust($('traceLap'),action==='next'?1:-1);return}
+     if(action==='prev'||action==='next'){adjust(focus===$('traceCompare')?focus:$('traceLap'),action==='next'?1:-1);return}
     }
     if(action==='back'||action==='start'){
      menu.close();

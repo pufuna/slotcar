@@ -3,6 +3,7 @@ import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
 import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
 import {saveCSV} from './results.js';
+import {alignLap,sampleTrace,splitGaps} from './compare-trace.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,label)=>$(id).textContent=label;
@@ -19,7 +20,7 @@ function svg(parent,tag,attributes){
  parent.append(node);
  return node;
 }
-function plan(track){
+function plan(track,gaps,jump){
  const map=$('traceMap');
  map.replaceChildren();
  const points=Array.from({length:intervals+1},(_,i)=>track.at(track.length*i/intervals));
@@ -29,12 +30,21 @@ function plan(track){
  map.setAttribute('viewBox',[x-2*r,z-2*r,w+4*r,h+4*r].join(' '));
  const d=points.map(([x,,z],i)=>(i?'L':'M')+x+' '+z).join('');
  svg(map,'path',{d,fill:'none',stroke:'#c5bab0','stroke-width':r*1.35,'stroke-linejoin':'round'});
- const progress=svg(map,'path',{d,fill:'none',stroke:'#cc3927','stroke-width':r*.7,
+ const progress=!gaps&&svg(map,'path',{d,fill:'none',stroke:'#cc3927','stroke-width':r*.7,
   'stroke-linecap':'round','stroke-linejoin':'round',pathLength:intervals});
+ if(gaps)for(const {start,end,gap} of gaps){
+  const seg=points.slice(start,end+1).map(([x,,z],i)=>(i?'L':'M')+x+' '+z).join('');
+  const path=svg(map,'path',{d:seg,fill:'none',stroke:gap>0?'#cc3927':gap<0?'#08735f':'#9f9489',
+   'stroke-width':r*1.1,'stroke-linejoin':'round',class:'tracePart'});
+  svg(path,'title',{}).textContent=decimal(start*track.length/intervals)+'–'+decimal(end*track.length/intervals)+
+   ' м · '+(gap>0?'+':'')+journalTime(gap)+' с';
+  path.onclick=()=>jump(end);
+ }
+ map.setAttribute('aria-label',gaps?'Потери времени красным, выигрыш зелёным. Выберите отрезок на трассе.':'Точка на схеме дорожки');
  svg(map,'circle',{r:r*.85,cx:xs[0],cy:zs[0],fill:'#282322'});
  const car=svg(map,'circle',{r,stroke:'#fffaf4','stroke-width':r*.45,fill:'#cc3927'});
  return i=>{
-  progress.setAttribute('stroke-dasharray',i+' '+intervals);
+  if(progress)progress.setAttribute('stroke-dasharray',i+' '+intervals);
   const [x,,z]=track.at(i*track.length/intervals);
   car.setAttribute('cx',x);car.setAttribute('cy',z);
  };
@@ -77,20 +87,22 @@ export function closeTrace(){
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=true;
  $('analysis').onkeydown=null;
- for(const id of ['tracePosition','traceLap','traceBack','traceCSV','traceEarlier','traceLater','traceLiftCSV']){
+ $('analysis').classList.remove('comparing');
+ for(const id of ['tracePosition','traceLap','traceCompare','traceLoss','traceBack','traceCSV','traceEarlier','traceLater','traceLiftCSV']){
   const el=$(id);
   el.oninput=el.onchange=el.onpointermove=el.onpointerdown=el.onclick=null;
  }
- for(const id of ['traceLap','traceMap','tracePlot','traceSectors'])$(id).replaceChildren();
+ for(const id of ['traceLap','traceCompare','traceMap','tracePlot','traceSectors'])$(id).replaceChildren();
  $('lapBook').oncancel=null;
 }
 
-export function openTrace(course,rows,first,button){
+export function openTrace(course,rows,first,button,rivals=[]){
  const options=rows.filter(l=>l.trace).sort((a,b)=>b.index-a.index);
  const road=lane(laneIndex(first.lane,course),course);
- const move=plan(road),select=$('traceLap'),position=$('tracePosition');
+ const select=$('traceLap'),position=$('tracePosition'),compare=$('traceCompare');
  const dialog=$('lapBook');
- let lap,ref,follow,selected=-1;
+ let lap,ref,follow,move,selected=-1;
+ const comparisons=new Map();
  const goBack=()=>{closeTrace();button.focus({preventScroll:true})};
  $('traceBack').onclick=goBack;
  dialog.oncancel=e=>{e.preventDefault();goBack()};
@@ -112,22 +124,78 @@ export function openTrace(course,rows,first,button){
   set('traceSpeed',decimal(speed));
   set('traceGas',throttle);
   set('traceTime',journalTime(time));
-  set('traceMark',mark+' от старта');
   // A release can fall between two spatial samples on the comparison lap.
-  const j=Math.floor(i),k=Math.min(intervals,j+1);
-  const other=ref?Math.round(1000*((1-i+j)*ref.trace.time[j]+(i-j)*ref.trace.time[k])):null;
+  const sample=ref&&(ref.at?ref.at(i):sampleTrace(ref.trace,i));
+  set('traceMark',sample?.distance==null?mark+' от старта':
+   'Д'+lap.lane+' · '+mark+'  /  Д'+ref.lane+' · '+decimal(sample.distance)+' м');
+  const other=sample?Math.round(1000*sample.time):null;
   delta($('traceDelta'),ref?time-other:null);
+  if(sample){
+   set('otherSpeed',decimal(sample.speed));
+   set('otherGas',sample.gas);
+   set('otherTime',journalTime(other));
+   set('otherDelta',ref.trace.setup===t.setup?'Та же сборка':'Другая сборка');
+  }
   position.setAttribute('aria-valuetext',mark+', '+journalTime(time)+' с, '+decimal(speed)+' км/ч, газ '+throttle+'%');
   move(i);follow(i,speed,throttle);
   const sector=Math.max(0,Math.ceil(3*i/intervals)-1);
   [...$('traceSectors').children].forEach((el,j)=>el.setAttribute('aria-pressed',j===sector));
  }
+ function jump(i){
+  position.value=i;show();position.focus({preventScroll:true});
+ }
  function choose(){
-  lap=options[select.selectedIndex];ref=referenceLap(options,lap);
+  const previous=compare.value;
+  lap=options[select.selectedIndex];
+  const auto=referenceLap(options,lap);
   const label=$('traceRef');
-  label.classList.toggle('hasRef',!!ref);
-  label.textContent=ref?'Лучший из остальных · круг '+ref.index+' · '+journalTime(ref.time)+' с':
+  label.classList.toggle('hasRef',!!auto);
+  label.textContent=auto?'Лучший из остальных · круг '+auto.index+' · '+journalTime(auto.time)+' с':
    'Для сравнения нужен ещё круг с этой настройкой';
+  comparisons.clear();
+  compare.replaceChildren(new Option(auto?'Авто · круг '+auto.index+' · '+journalTime(auto.time)+' с':'Без сравнения','auto'));
+  if(auto)compare.add(new Option('Без сравнения','none'));
+  function group(title,key,lines,pilot){
+   if(!lines.length)return;
+   const section=document.createElement('optgroup');section.label=title;
+   for(const [i,row] of lines.entries()){
+    const id=key+'-'+row.index;
+    const prefix=pilot?pilot+' · Д'+row.lane+' · ':'';
+    const item=new Option(prefix+'Круг '+row.index+' · '+journalTime(row.time)+' с',id);
+    if(pilot&&!i)item.dataset.best='true';
+    section.append(item);
+    comparisons.set(id,pilot?{...row,pilot}:row);
+   }
+   compare.append(section);
+  }
+  for(const [i,r] of rivals.entries())group(r.name+' · дорожка '+r.lane+' · по времени','pilot-'+i,r.rows,r.name);
+  group('Эта сборка · дорожка '+lap.lane,'own',
+   options.filter(other=>other!==lap&&other.trace.setup===lap.trace.setup&&other.lane===lap.lane));
+  label.hidden=!!comparisons.size;$('tracePair').hidden=!comparisons.size;
+  if(comparisons.has(previous)||previous==='none'&&auto)compare.value=previous;
+  compare.onchange=()=>draw(auto);
+  draw(auto);
+ }
+ function draw(auto){
+  const choice=comparisons.get(compare.value);
+  ref=choice?alignLap(course,lap,choice):compare.value==='auto'?auto:null;
+  compare.title=compare.selectedOptions[0].textContent;
+  $('analysis').classList.toggle('comparing',!!choice);
+  const gaps=choice?splitGaps(lap.trace,ref.trace):null;
+  move=plan(road,gaps,jump);
+  const loss=$('traceLoss');
+  loss.hidden=true;loss.onclick=null;
+  if(gaps){
+   const worst=gaps.reduce((a,b)=>a.gap>=b.gap?a:b);
+   const main=worst.gap>0?worst:gaps.reduce((a,b)=>a.gap<=b.gap?a:b);
+   if(main.gap){
+    loss.hidden=false;
+    loss.textContent=(main.gap>0?'Потеря +':'Выигрыш ')+journalTime(main.gap)+' с →';
+    loss.title='Перейти к концу отрезка '+decimal(road.length*main.start/intervals)+'–'+decimal(road.length*main.end/intervals)+' м';
+    loss.classList.toggle('gain',main.gap<0);
+    loss.onclick=()=>jump(main.end);
+   }
+  }
   const empty=!lap.trace.lifts.length;
   $('traceHint').hidden=!empty;
   $('traceReleases').hidden=$('traceLiftCSV').hidden=empty;
@@ -142,7 +210,7 @@ export function openTrace(course,rows,first,button){
    time.textContent=journalTime(value)+' с';
    delta(diff,ref?value-duration(ref.trace,i,j):null);
    item.append(title,time,diff);
-   item.onclick=()=>{position.value=j;show();position.focus()};
+   item.onclick=()=>jump(j);
    sectors.append(item);
   }
   show();
@@ -172,7 +240,8 @@ export function openTrace(course,rows,first,button){
   show();
  };
  select.onchange=choose;
- $('traceCSV').onclick=()=>saveCSV(traceCSV(lap,ref),'Slotcar-'+course.id+'-'+lap.lane+'-'+lap.index+'.csv');
+ $('traceCSV').onclick=()=>saveCSV(traceCSV(lap,ref),'Slotcar-'+course.id+'-'+lap.lane+'-'+lap.index+
+  (ref?.pilot?'-vs-'+ref.lane+'-'+ref.index:'')+'.csv');
  select.value=first.index;
  choose();
  dialog.classList.add('analysing');$('analysis').hidden=false;

@@ -134,6 +134,26 @@ export function sprintJournal(s,name,online=false,stopped=false){
   selected:0,split,entries:[entry]};
 }
 
+// Snapshot the same heat when a pilot opens the journal. Training may
+// include earlier lanes. Do not retain another car or put it in a save.
+export function withRivals(book,subject,field,name){
+ const rivals=[];
+ for(const s of field){
+  if(s===subject||s.course!==book.course||s.car.id!==subject.car.id)continue;
+  const lanes=new Map(book.practice?s.otherLanes:[]);
+  lanes.set(s.index,s.laps);
+  for(const [index,laps] of lanes){
+   const lane=laneNumber(index,book.course),rows=[];
+   for(let j=0;j<laps.length;j++){
+    const trace=traceFor(laps[j]);
+    if(trace&&!laps[j].mixed)rows.push({lane,index:j+1,time:ms(laps[j].time),trace});
+   }
+   if(rows.length)rivals.push({lane,name:name(s),rows:rows.sort((a,b)=>a.time-b.time||a.index-b.index)});
+  }
+ }
+ return {...book,rivals:rivals.sort((a,b)=>a.lane-b.lane)};
+}
+
 // A crossing belongs to the lane where it ends, while the distance
 // earned on that lane excludes the fraction brought from the previous one.
 function stageEntry(run,qual,before){

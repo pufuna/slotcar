@@ -14259,3 +14259,76 @@ test('The input report includes background protection while the same key remains
  keys.clear();drive(4,true);drive(4.5);
  assert.equal(q.inputDelay.neutral,cut);
 });
+
+import {matchDistance,alignLap,splitGaps,sampleTrace} from './compare-trace.js';
+import {withRivals} from './lap-journal.js';
+
+test('Cross-lane matching follows the same deck section through bridges, reversed tracks and custom grids',()=>{
+ const tracks=venues.filter(v=>!v.plan).map(v=>circuit(v.id));
+ for(const n of [4,6])for(const reverse of [true,false])tracks.push(buildCircuit(design({...template(1,n),reverse})));
+ let largest=0;
+ for(const course of tracks){
+  const paths=Array.from({length:course.lanes},(_,i)=>lane(laneIndex(i+1,course),course));
+  for(const [a,source] of paths.entries())for(const [b,target] of paths.entries()){
+   const to=matchDistance(course,a+1,b+1),back=matchDistance(course,b+1,a+1);
+   assert.equal(to(0),0);assert.equal(to(source.length),target.length);
+   let last=-1;
+   for(let i=0;i<intervals;i+=4){
+    const s=source.length*i/intervals,t=to(s);
+    assert.ok(t>last&&Math.abs(back(t)-s)<1e-8);
+    const p=source.groove(s),q=target.groove(t);
+    const width=Math.hypot(...p.map((x,j)=>x-q[j]));
+    assert.ok(Math.abs(width-course.pitch*Math.abs(a-b))<.002);
+    largest=Math.max(largest,Math.abs(t-target.length*i/intervals));last=t;
+   }
+  }
+ }
+ assert.ok(largest>1);
+});
+
+test('Comparison samples keep measured throttle steps and sum to the finish delta without touching either log',()=>{
+ const course=circuit('umelets');
+ const read=(n,count)=>{
+  const s=new Session(laneIndex(n,course),tunedProfile('prod24'),course);
+  traceDrive(s,count);
+  return practiceJournal(s,'Гость').entries[0].rows;
+ };
+ const [lap,next]=read(1,2),[other]=read(8,1);
+ const originals=structuredClone([lap,next,other]);
+ const ref=alignLap(course,lap,{...other,pilot:'=Гость'});
+ assert.equal(alignLap(course,lap,next),next);
+ assert.equal(ref.trace.metres[0],0);
+ assert.equal(ref.trace.metres[intervals],other.trace.length);
+ const gaps=splitGaps(lap.trace,ref.trace);
+ assert.equal(gaps.length,24);
+ assert.equal(gaps.reduce((s,p)=>s+p.gap,0),lap.time-other.time);
+ const point=ref.at(71.37);
+ const raw=sampleTrace(other.trace,point.distance*intervals/other.trace.length);
+ assert.equal(point.time,raw.time);assert.equal(point.speed,raw.speed);
+ assert.equal(point.gas,other.trace.gas[Math.round(point.distance*intervals/other.trace.length)]);
+ const csv=traceCSV(lap,ref).split('\r\n');
+ assert.equal(csv.length,386);
+ assert.match(csv[0],/Дорожка сравнения/);
+ assert.ok(csv.at(-1).includes('"\'=Гость";"8";"'+other.trace.length.toFixed(3).replace('.',',')+'"'));
+ assert.deepEqual([lap,next,other],originals);
+});
+
+test('Rival menu includes recorded laps by lane and speed, excluding self, mixed laps and other venues or classes',()=>{
+ const course=circuit('orsk');
+ const main=new Session(0,tunedProfile('es32'),course),guest=new Session(2,main.car,course);
+ const different=new Session(1,tunedProfile('prod32'),course),away=new Session(3,main.car,circuit('umelets'));
+ const old=new Session(4,main.car,course);
+ for(const s of [main,different,away,old])traceDrive(s);
+ traceDrive(guest,3);traceDrive(guest,1,true);
+ guest.otherLanes=new Map([[old.index,old.laps]]);
+ const field=[main,different,guest,away];
+ const find=book=>withRivals(book,main,field,s=>s===guest?'Вираж':'Нет').rivals;
+ const match=find(practiceJournal(main,'Пилот',true));
+ assert.equal(match.length,2);
+ assert.ok(match.every(p=>p.name==='Вираж'));
+ assert.deepEqual(match.find(r=>r.lane===laneNumber(4,course)).rows.map(r=>r.index),[1]);
+ const [now]=find(sprintJournal(main,'Пилот'));
+ assert.equal(now.lane,laneNumber(2,course));
+ assert.deepEqual(now.rows.map(r=>r.time),guest.laps.slice(0,3).map(l=>Math.round(l.time*1000)).sort((a,b)=>a-b));
+ assert.equal(now.rows[0].trace,traceFor(guest.laps[now.rows[0].index-1]));
+});

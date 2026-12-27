@@ -197,7 +197,7 @@ export function openJournal(book,showWear=false){
     show.className='openTrace';
     show.title='Разбор круга '+lap.index;
     show.setAttribute('aria-label',show.title);
-    show.onclick=()=>openTrace(course,rows,lap,show);
+    show.onclick=()=>openTrace(course,rows,lap,show,book.rivals);
     number.append(show);
    }else number.textContent=lap.index+(lap.mixed?' *':'');
    tr.insertCell().textContent=journalTime(lap.time);
@@ -252,7 +252,7 @@ export function openJournal(book,showWear=false){
   const trace=$('bookTrace');
   trace.hidden=!first;
   trace.title='Разбор круга · '+(wear.hidden?'X':'Y')+' на геймпаде';
-  trace.onclick=first?()=>openTrace(course,rows,first,trace):null;
+  trace.onclick=first?()=>openTrace(course,rows,first,trace,book.rivals):null;
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',filter?'На этой дорожке ещё нет кругов с выбранной сборкой.':practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
   const mixed=rows.some(l=>l.mixed);

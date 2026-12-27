@@ -19,7 +19,7 @@ import {BrakeKeys} from './lane-brake.js';
 import {StagedThrottle,stageCodes} from './stages.js';
 import {sealBodies,createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
-import {practiceJournal,sprintJournal,groupPracticeCSV} from './lap-journal.js';
+import {practiceJournal,sprintJournal,groupPracticeCSV,withRivals} from './lap-journal.js';
 import {openJournal,pilotTimes} from './lap-journal-ui.js';
 import {fieldService} from './run-readings.js';
 import {sprintProtocol,saveCSV} from './results.js';
@@ -782,7 +782,9 @@ function botSetup(){
    dot.style.background=laneColor(r.index,course.id);
    dot.title='Дорожка '+laneNumber(r.index,course.id);
    cell.append(dot);
-   pilotTimes(row,cell,sprintName(r),()=>group?practiceJournal(r,sprintName(r),true):sprintJournal(r,sprintName(r),false,finished));
+   pilotTimes(row,cell,sprintName(r),()=>withRivals(
+    group?practiceJournal(r,sprintName(r),true):sprintJournal(r,sprintName(r),false,finished),
+    r,botRace.cars,sprintName));
    const kit=document.createElement('span');
    if(r.partSummary)kit.className='partSummary';
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
@@ -1146,7 +1148,8 @@ $('pause').onclick=change;
 $('lapJournal').onclick=()=>{
  if(desk.active||!canSwitchLane())return;
  if(running)change();
- openJournal(practiceJournal(game,nickname(localStorage.pilotName)||'Вы',!!botRace?.groupPractice));
+ const book=practiceJournal(game,nickname(localStorage.pilotName)||'Вы',!!botRace?.groupPractice);
+ openJournal(botRace?.groupPractice?withRivals(book,game,botRace.cars,sprintName):book);
 };
 $('run').onclick=change;$('reset').onclick=()=>cup?(running?change():cupSetup()):botRace?startBots():reset();
 function viewName(s){

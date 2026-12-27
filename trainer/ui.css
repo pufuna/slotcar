@@ -2070,6 +2070,32 @@ body:not(.gamepad) .gridPadHint{display:none}
 .traceBar,.traceStats,#traceSectors,.traceAxis{display:flex;align-items:center}
 .traceBar{padding:15px 22px;gap:20px;font-size:14px}
 #traceLane{white-space:nowrap}
+#tracePair{display:flex;align-items:center;gap:10px;justify-content:flex-end;min-width:0;margin:0 0 0 auto;white-space:nowrap;color:var(--muted);font-size:13px;font-weight:600}
+#tracePair:before,.traceOther:before{content:'';display:inline-block;width:19px;border-top:2px dashed #716559;vertical-align:middle}
+#traceCompare{font-weight:700;color:var(--primary);min-width:0;width:clamp(240px,36vw,350px);text-overflow:ellipsis}
+.traceOther{display:none;align-items:center;gap:6px;color:var(--muted);margin-top:5px;font:600 16px Barlow}
+#otherDelta{font:600 11px Manrope}
+#otherDelta:before{display:none}
+#analysis.comparing .traceOther{display:flex}
+#analysis.comparing #traceMark{padding-top:2px;font-size:12px}
+#analysis.comparing #traceMap{height:clamp(100px,19vh,185px)}
+#analysis.comparing #traceMap .tracePart{cursor:pointer}
+#traceKey{display:none;margin-top:3px;font-size:12px;font-weight:600}
+#analysis.comparing #traceKey{display:block}
+#traceKey span:first-child{color:var(--red)}
+#traceKey span:last-child{color:var(--good)}
+#traceLoss{height:27px;font-size:12px;margin:6px 0;padding:0 9px;border:0;background:#fffaf4e0;color:var(--red)}
+#traceLoss.gain{color:var(--good)}
+#traceLoss:hover{box-shadow:inset 0 0 0 1px currentColor}
+@media(max-width:835px){
+ .traceBar{gap:9px}
+ #tracePair:before{display:none}
+ #traceCompare{width:30vw}
+ #tracePair{gap:6px}
+}
+@media(max-height:620px){
+ #analysis.comparing .traceChart{height:clamp(94px,19vh,118px)}
+}
 #traceLane:before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:var(--swatch);box-shadow:inset 0 0 0 1px #0002}
 #traceLap{font-weight:800;min-width:195px}
 #traceRef{color:var(--muted);font-size:13px;margin-left:auto}

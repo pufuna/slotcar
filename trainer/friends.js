@@ -8,7 +8,7 @@ import {roomGarage} from './room-garage.js';
 import {formats,limits,readCar,checkedGrid,sameGrid,details} from './grid.js';
 import {HeatQueue} from './racing.js';
 import {motorTenths} from './run-readings.js';
-import {sprintJournal,journalTime} from './lap-journal.js';
+import {sprintJournal,journalTime,withRivals} from './lap-journal.js';
 import {pilotTimes} from './lap-journal-ui.js';
 import {RaceStart} from './race-start.js';
 import {dt} from './simulation.js';
@@ -94,7 +94,8 @@ export function friends(ui){
    label.title=label.textContent;
    if(heat&&ended){
     label.replaceChildren();
-    pilotTimes(el,label,label.title,()=>sprintJournal(car,name||'Дорожка '+number,true));
+    pilotTimes(el,label,label.title,()=>withRivals(sprintJournal(car,name||'Дорожка '+number,true),
+     car,heat,s=>names.get(s.index)||'Дорожка '+laneNumber(s.index,config.course)));
    }
    el.append(chip,label,b);
    b.textContent=heat?car.laps.length+' кр.'+(car.finish!=null?'　·　'+journalTime(Math.round(car.finish*1000))+' с':''):'В комнате';

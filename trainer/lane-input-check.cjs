@@ -124,6 +124,18 @@ app.whenReady().then(async()=>{
  const end=await js("Number(el('tracePosition').max)");
  await button(14);
  assert.equal(await js("Number(el('tracePosition').value)"),end-1);
+ await button(8);
+ assert.equal(await js("document.activeElement.id"),'traceCompare');
+ await button(5);
+ assert.equal(await js("el('traceCompare').value"),'none');
+ await button(5);
+ assert.equal(await js("document.querySelectorAll('#traceMap .tracePart').length"),24);
+ assert.equal(await js("el('traceLap').selectedIndex"),1);
+ await button(0);
+ assert.equal(await js("document.activeElement.id"),'tracePosition');
+ if(await js("!el('traceLoss').hidden")){
+  await button(10);assert.equal(await js("+el('tracePosition').value%16"),0);
+ }
  await button(1);await until("el('analysis').hidden&&el('lapBook').open");
  await mouse('#bookTrace');await until("!el('analysis').hidden");
  press('Escape');await until("el('analysis').hidden&&el('lapBook').open");

@@ -123,6 +123,28 @@ async function finishRace(players){
      await new Promise(resolve=>setTimeout(resolve,700));
      require('node:fs').writeFileSync(join(dir,'rival.jpg'),(await p.capture()).toJPEG(94));
     }
+    if((index?oldGuest:oldHost)<0||await p.js("!!el('traceCompare')")){
+     const [caption,delta,ms,parts,fits]=await p.js(`(()=>{
+      const pair=el('traceCompare'),option=pair.querySelector('[data-best]');
+      if(!option)throw Error('Missing second driver');
+      pair.value=option.value;pair.onchange();
+      const ms=s=>Math.round(Number(s.replace(',','.'))*1000);
+      const delta=ms(el('traceTime').textContent)-ms(el('otherTime').textContent);
+      if(ms(el('traceDelta').textContent)!==delta)throw Error('Wrong finish delta');
+      const parts=el('traceMap').querySelectorAll('.tracePart');
+      const fits=el('lapBook').scrollWidth<=el('lapBook').clientWidth+1;
+      if(!el('traceLoss').hidden)click('traceLoss');
+      return [option.text,ms(el('traceDelta').textContent),ms(el('traceTime').textContent)-ms(el('otherTime').textContent),parts.length,fits];
+     })()`);
+     assert.ok(caption.startsWith(name==='Вираж'?'Искра':'Вираж'));
+     assert.equal(delta,ms);assert.equal(parts,24);assert.ok(fits);
+     console.log('Matched across lanes',name,caption,delta);
+     if(!index&&name==='Вираж'&&process.argv.includes('--shots')){
+      const dir=process.argv[process.argv.indexOf('--shots')+1];
+      await new Promise(resolve=>setTimeout(resolve,700));
+      require('node:fs').writeFileSync(join(dir,'comparison.jpg'),(await p.capture()).toJPEG(94));
+     }
+    }
     await p.js("click('traceBack');0");
    }
    const wear=await p.js(`(()=>{
