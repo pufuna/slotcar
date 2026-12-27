@@ -8,6 +8,8 @@ import {contactResistance,meshEfficiency} from './mechanics.js';
 // Apply only the change while driving, and the complete drag when coasting.
 export const brushDrag=(car,v)=>v*.255*((car.kit?.brushes?.rub??1)-1);
 export const overrun=(car,v)=>v*(car.kit?.brushless ? .095 : .35)+brushDrag(car,v);
+// Both supply and dynamic brake current pass through the pickup braids.
+export const pickupEfficiency=damage=>1-.32*damage;
 export function conductance(car,temp,mechanics){
  const k=car.kit;
  return 1/(1+.0039*(k?.coil?.copperShare??k?.can?.copperShare??.65)*(temp-22)+(k?.brushes?brushResistance(k.brushes,mechanics):contactResistance(mechanics)));

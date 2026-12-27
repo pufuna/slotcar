@@ -594,7 +594,13 @@ const {admission:technical,verifyFinish}=checkView(renderer,pits),dispatch=callB
 const raceLivery=s=>(s===game?car:opponents.find(o=>o.rival===s).body).userData.livery;
 const stats=pilotStats(localStorage);
 $('statistics').onclick=statisticsPanel(stats,()=>({course,model}),()=>panel('statsPanel'));
+let keyboardOnly=false;
 const multiplayer=friends({pits,
+ foregroundKeys(){
+  if(!keyboardOnly||!running||graphicsLost||inspect||desk.active||game.finish!=null||
+     document.hidden||!document.hasFocus()||document.querySelector('dialog[open]'))return null;
+  return staged;
+ },
  progress(s,cars,racing){
   if(racing)stats.sprint(s,cars,true);
   else stats.drive(s,'practice');
@@ -615,6 +621,7 @@ const multiplayer=friends({pits,
  },
  closeGarage(){if($('modal').open&&!$('tunePanel').hidden)$('modal').close()},
  setup(options,local,grid){
+  keyboardOnly=false;
   parkPractice();
   mode(viewMode);selectCourse(options.course);
   const own=grid[options.lanes.indexOf(local)];
@@ -1660,6 +1667,7 @@ function frame(now){
     const sample=staged.packet(now-age*1000,limit,dt,trigger);
     gas=sample[1];return sample;
    }:gas;
+   keyboardOnly=!blocked&&!trigger&&!physical&&!port;
    acc=multiplayer.step(game,command,stop,step,now);
    networkLaps=game.laps.length;
    multiplayer.display();

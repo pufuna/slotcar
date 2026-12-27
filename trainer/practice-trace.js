@@ -11,7 +11,7 @@ const keep=24;
 function begin(s){
  const points=intervals+1;
  const trace={
-  length:s.track.length,setup:lapSetup(s.car).key,
+  length:s.track.length,setup:lapSetup(s.car).key,lifts:[],
   time:new Float64Array(points),speed:new Float32Array(points),gas:new Uint8Array(points)
  };
  const state={trace,next:0};
@@ -51,8 +51,27 @@ function sample(state,s,gas,from,v,advance,origin,last){
   state.next++;
  }
 }
-export function traceTick(s,from,v,started,origin,gas,lap){
+// Record the actual edge of the trigger, before the integration step.
+// Count one deceleration when the pilot feathers the trigger several times
+// on entry. End it on acceleration or after 60 ms continuously on power.
+// A marshal, contact, or a gap for service must not create a braking point.
+function watchRelease(state,s,from,v,origin,gas,brake){
+ const continuous=s.clock-state.at<dt*1.5&&!s.out&&s.impacts===state.impacts;
+ if(!continuous||v===0||gas>0&&(s.v>v||s.clock-state.closed>.06)){
+  state.release=null;
+ }else if(!gas&&state.gas>0&&!state.release){
+  state.release={distance:from,time:s.clock-dt-origin,speed:3.6*v,brake:Math.round(brake*100)};
+ }
+ const {lifts}=state.trace,p=state.release;
+ if(p&&p!==lifts.at(-1)&&p.speed-3.6*s.v>=3)lifts.push(p);
+ if(!gas)state.closed=s.clock;
+ state.at=s.clock;state.impacts=s.impacts;state.gas=s.out?0:gas;
+}
+
+export function traceTick(s,from,v,started,origin,gas,lap,brake=.55){
  if(!s.started)return;
+ const prior=started&&pending.get(s);
+ if(prior)watchRelease(prior,s,from,v,origin,gas,brake);
  const length=s.track.length,advance=s.s-from+(lap?length:0);
  if(advance<=0){
   if(!started&&s.s===0){
@@ -64,7 +83,7 @@ export function traceTick(s,from,v,started,origin,gas,lap){
   return;
  }
  if(lap){
-  const state=pending.get(s);
+  const state=prior;
   if(state&&!lap.mixed){
    sample(state,s,gas,from,v,advance,origin,intervals);
    if(state.next===intervals+1){
@@ -74,8 +93,11 @@ export function traceTick(s,from,v,started,origin,gas,lap){
   }
   from-=length;
  }
- const current=lap||!started?begin(s):pending.get(s);
- if(current)sample(current,s,gas,from,v,advance,s.lapStart,intervals-1);
+ const current=lap||!started?begin(s):prior;
+ if(current){
+  if(current!==prior)watchRelease(current,s,from,v,s.lapStart,gas,brake);
+  sample(current,s,gas,from,v,advance,s.lapStart,intervals-1);
+ }
 }
 
 export function referenceLap(rows,lap){
@@ -86,6 +108,14 @@ export function referenceLap(rows,lap){
  }
  return best;
 }
+export function releaseCSV(lap){
+ const rows=[['Дорожка','Круг','Сброс','От старта, м','Время, с','Скорость, км/ч','Тормоз, %']];
+ const num=(x,n=3)=>x.toFixed(n).replace('.',',');
+ for(const [i,p] of lap.trace.lifts.entries())
+  rows.push([lap.lane,lap.index,i+1,num(p.distance),num(p.time),num(p.speed,1),p.brake]);
+ return csvRows(rows);
+}
+
 export function traceCSV(lap,ref){
  const header=['Дорожка','Круг','От старта, м','Время, с','Скорость, км/ч','Газ, %'];
  if(ref)header.push('Сравнение с кругом','Время сравнения, с','Скорость сравнения, км/ч','Газ сравнения, %','Разница, с');

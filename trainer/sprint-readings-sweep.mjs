@@ -74,6 +74,15 @@ for(const v of venues)for(const {id} of classes){
   assert.deepEqual(end,measurements(s));
   assert.ok(end.clearance<start.clearance);
   const laps=own.entries[0].rows;
+  for(const [i,row] of laps.entries()){
+   assert.ok(row.trace);
+   assert.deepEqual(row.trace,remote.entries[0].rows[i].trace);
+   assert.equal(Math.round(row.trace.time.at(-1)*1000),row.time);
+   for(const p of row.trace.lifts){
+    assert.ok(p.distance>=0&&p.distance<row.trace.length);
+    assert.ok(p.speed>=3&&p.brake===55&&p.time>=0&&p.time<row.trace.time.at(-1));
+   }
+  }
   assert.ok(laps.every(r=>Number.isFinite(r.clearance)));
   assert.equal(laps.at(-1).clearance,end.clearance/1000);
   assert.ok(laps.every(r=>mixed?r.temperature==null:r.temperature>=22));

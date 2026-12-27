@@ -12209,7 +12209,7 @@ test('The gate integrates the same linear change in velocity as distance, includ
  }
 });
 
-import {intervals,traceFor,referenceLap,traceCSV} from './practice-trace.js';
+import {intervals,traceFor,referenceLap,traceCSV,traceTick,releaseCSV} from './practice-trace.js';
 function traceDrive(s,count=1,mixed=false){
  const target=s.laps.length+count,gas=autoDriver(s,1.5,()=>.5);
  for(let i=0;i<240*50*count&&s.laps.length<target;i++)practiceTick(s,gas(i),.55,0,mixed);
@@ -13873,5 +13873,190 @@ test('The negotiated clock samples lap temperatures once and leaves earlier SC54
     assert.ok(journalCSV(book).split('\r\n').slice(1).every(row=>row.split(';').at(-2)==='""'));
    }
   }
+ }
+});
+
+test('The bot revises its braking point for temperature, worn contacts and damaged braids before the next lap',()=>{
+ for(const {id} of classes){
+  const s=new Session(1,tunedProfile(id));
+  s.track={length:60,pose:x=>({slope:0,k:x>=20&&x<22?1/.35:0})};
+  s.clock=4;s.v=s.wheelSpeed=10;s.jobs=[];
+  const go=autoDriver(s,2,cleanRun);
+  let tick=960;
+  function where(){
+   for(let j=0;j<=180;j++){
+    s.s=14+j/30;
+    tick+=4;
+    if(!go(tick))return 20-s.s;
+   }
+   assert.fail('No braking point for '+id);
+  }
+  const fresh=where();
+  s.motorTemp=45;
+  const warm=where();
+  s.damage.brush=.35;
+  const pickup=where();
+  Object.assign(s.mechanics,{carbon:.74,collector:.67,gear:.7});
+  const worn=where();
+  assert.ok(worn>pickup&&pickup>warm&&warm>fresh,id);
+  s.damage.brush=0;
+  for(const job of ['brushes','collector','mesh']){
+   assert.ok(overhaul(s.mechanics,s.car,job));s.jobs.push(job);
+  }
+  assert.equal(where(),warm);
+  s.motorTemp=22;assert.equal(where(),fresh);
+  assert.equal(s.laps.length,0);
+ }
+});
+
+test('The release log keeps the first zero edge despite quick trigger corrections and excludes service gaps, marshals and contacts',()=>{
+ const s=new Session(1,tunedProfile('es24'));
+ let gas=.55;
+ s.started=true;s.lapStart=0;s.clock=0;s.v=10;s.s=0;
+ function step(next,dv=0,passed=true){
+  const {s:from,v}=s;
+  s.clock+=dt;s.v+=dv;s.s+=dt*(s.v+v)/2;
+  traceTick(s,from,v,passed,0,next,null,.61);
+  gas=next;
+ }
+ step(gas,0,false);
+ const start=s.s;
+ step(0,-.3);step(.1,-.15);step(0,-.45);step(.1,-.15);step(0,-.7);
+ step(.8,.3);step(0,-.1);step(.7,.1);
+ s.clock+=3;step(0,-1);
+ step(.8,.1);s.out=1;step(0,-1);s.out=0;
+ step(.8,.1);s.impacts++;step(0,-1);
+ step(.8,.1);
+ const second=s.s;
+ step(0,-.85);
+ while(s.s+.01<s.track.length)step(.5,.001);
+ const lap={time:s.clock+dt};
+ const from=s.s;s.clock+=dt;s.s=.01;
+ traceTick(s,from,s.v,true,0,.4,lap,.61);
+ const trace=traceFor(lap);
+ assert.deepEqual(trace.lifts.map(p=>p.distance),[start,second]);
+ assert.equal(trace.lifts[0].speed,36);
+ assert.equal(trace.lifts[0].time,dt);
+ assert.ok(trace.lifts.every(p=>p.brake===61));
+ const lines=releaseCSV({lane:2,index:7,trace}).split('\r\n');
+ assert.equal(lines.length,3);assert.ok(lines[1].endsWith('"36,0";"61"'));
+});
+
+test('A sprint replay retains each pilot’s last 24 complete laps plus the fastest, without changing the race',()=>{
+ const car=tunedProfile('prod24'),course=circuit('umelets');
+ const s=new Session(2,car,course),copy=new Session(2,car,course);
+ const h=new BotHeat(s,[],30,2,cleanRun),go=autoDriver(s,1.5,cleanRun);
+ h.tick=0;
+ while(s.finish==null&&h.tick<80000){
+  const gas=go(h.tick);
+  copy.tick(gas,.55,0);h.step(gas,.55,0);
+ }
+ assert.equal(s.laps.length,30);
+ assert.equal(copy.lapStart,s.finish);
+ assert.equal(s.motorTemp,copy.motorTemp);
+ assert.deepEqual(s.tyres,copy.tyres);
+ const laps=sprintJournal(s,'Проверка').entries[0].rows;
+ const best=s.laps.reduce((b,l)=>l.time<b.time?l:b);
+ assert.ok(traceFor(best));
+ assert.ok(laps.filter(l=>l.trace).length<=25);
+ for(const l of laps.slice(-24)){
+  assert.equal(l.trace.time.length,385);
+  assert.equal(Math.round(l.trace.time.at(-1)*1000),l.time);
+  assert.ok(l.trace.lifts.length>0);
+ }
+ assert.equal(JSON.stringify(s.laps).includes('lifts'),false);
+});
+
+test('Race and practice record identical lift distances, times and speeds on all five courses',()=>{
+ for(const venue of venues.filter(v=>!v.plan)){
+  const car=tunedProfile('es32'),course=circuit(venue.id);
+  const a=new Session(3,car,course),b=new Session(3,car,course);
+  const h=new BotHeat(a,[],2,2,cleanRun),go=autoDriver(a,1.5,cleanRun);
+  h.tick=0;
+  const releases=[];
+  let last=0;
+  while(h.tick<30000&&!a.finish){
+   const gas=go(h.tick);
+   if(a.started&&last>0&&!gas)releases.push([a.s,3.6*a.v,a.clock-a.lapStart]);
+   practiceTick(b,gas,.55,0,false);h.step(gas,.55,0);
+   last=gas;
+  }
+  assert.equal(a.laps.length,2);
+  for(const [i,l] of a.laps.entries()){
+   const t=traceFor(l);
+   assert.deepEqual(t,traceFor(b.laps[i]));
+   assert.ok(t.lifts.length);
+   for(const p of t.lifts){
+    assert.ok(releases.some(([x,v,time])=>x===p.distance&&v===p.speed&&Math.abs(time-p.time)<1e-10));
+    assert.equal(p.brake,55);
+   }
+  }
+ }
+});
+
+test('SC54 foreground polling keeps held keys during 300 ms frames without inventing input after focus loss or a freeze',()=>{
+ const run=(period,poll,phase=0)=>{
+  const a=new HeatQueue([new Session(3)],0),b=new HeatQueue([new Session(3)],0);
+  const keys=new StagedThrottle({});
+  keys.select('ufa',4);keys.press('KeyZ',0);
+  const values=[];
+  let now=0;
+  function send(data){
+   assert.ok(b.enqueue(3,data,now/1000));
+   for(let j=0;j<data[0];j++)values.push(data[1]);
+  }
+  for(;now<=1800;now++){
+   if(!(now%period)){
+    const command=(limit,age)=>keys.packet(now-age*1000,limit,dt,0);
+    assert.ok(a.exchange(3,now/1000,command,.55,0,send));
+    b.drain();
+    assert.equal(a.tick,b.tick);
+   }else if(poll&&now%50===phase){
+    const tick=a.tick,last=a.lastFrame;
+    a.sampleKeys(3,now/1000,now,keys,.55,0,send);
+    assert.equal(a.tick,tick);assert.equal(a.lastFrame,last);
+   }
+  }
+  for(const k of ['s','clock','v','motorTemp','laps'])assert.deepEqual(a.cars[0][k],b.cars[0][k]);
+  return values;
+ };
+ const fast=run(20,false);
+ assert.equal(fast.length,432);assert.ok(fast.every(v=>v===.3));
+ assert.ok(run(300,false).includes(0));
+ for(const phase of [0,1,13,31,49])assert.deepEqual(run(300,true,phase),fast);
+
+ const q=new HeatQueue([new Session(1)],0),k=new StagedThrottle({});
+ k.select('orsk',4);k.press('Pointer',0);
+ const sent=[],send=data=>{for(let i=0;i<data[0];i++)sent.push(data[1])};
+ q.sampleKeys(1,.12,120,k,.55,0,send);
+ assert.equal(sent.length,0);
+ q.exchange(1,0,0,.55,0,send);
+ for(let i=50;i<1000;i+=50)q.sampleKeys(1,i/1000,i,k,.55,0,send);
+ assert.equal(q.lastFrame,0);assert.equal(q.tick,0);
+ assert.equal(sent.length,60);assert.ok(sent.every(v=>v===1));
+ assert.ok(q.exchange(1,1,1,.55,0,send,0,true));
+ assert.ok(sent.slice(60).every(v=>v===0));
+ k.clear();
+ q.exchange(1,1.05,0,.55,0,send);
+ q.sampleKeys(1,1.2,1200,k,.55,0,send);
+ q.exchange(1,1.35,0,.55,0,send);
+ assert.equal(sent.length,324);
+ assert.ok(sent.slice(60).every(v=>v===0));
+});
+
+test('SC54 foreground samples keep actual edges and never consume a late green or released trigger twice',()=>{
+ const q=new HeatQueue([new Session(1)],0),k=new StagedThrottle({});
+ const sent=[],send=data=>{for(let i=0;i<data[0];i++)sent.push(data[1])};
+ k.select('orsk',1);
+ q.exchange(1,0,0,.55,0,send);
+ k.press('Space',1010);k.release('Space',1125);
+ q.sampleKeys(1,.15,1150,k,.55,0,send,.05);
+ k.press('KeyX',1160);k.release('KeyX',1210);
+ q.sampleKeys(1,.23,1230,k,.55,0,send,.05);
+ q.exchange(1,.30,0,.55,0,send,.05);
+ assert.equal(sent.length,72);
+ for(const [i,gas] of sent.entries()){
+  const t=(i+.5)*dt;
+  assert.equal(gas,t>=.05&&t<.125?1:t>=.16&&t<.21?.55:0);
  }
 });

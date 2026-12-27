@@ -54,7 +54,7 @@ async function finishRace(players){
    dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ'}));0`);
  }
  for(const p of players)await p.until("el('room').open&&el('roomTitle').textContent==='Финиш'",720);
- const readings=[];
+ const readings=[],plots=[];
  for(const [index,p] of players.entries()){
   await p.js("dispatchEvent(new KeyboardEvent('keyup',{code:'KeyZ'}));0");
   assert.equal(await p.js("document.querySelectorAll('#standings .pilotTimes').length"),2);
@@ -97,6 +97,29 @@ async function finishRace(players){
     await new Promise(resolve=>setTimeout(resolve,700));
     require('node:fs').writeFileSync(join(dir,'sprint.jpg'),(await p.capture()).toJPEG(94));
    }
+   if(!p.legacy){
+    const trace=await p.js(`(()=>{
+     if(el('bookTrace').hidden)throw Error('Missing sprint analysis');
+     click('bookTrace');
+     if(el('analysis').hidden||el('traceLap').options.length!==5)throw Error('Missing sprint laps');
+     const lines=[];
+     for(let i=0;i<5;i++){
+      el('traceLap').selectedIndex=i;el('traceLap').onchange();
+      el('tracePosition').value=el('tracePosition').max;el('tracePosition').oninput();
+      lines.push([el('traceTime').textContent,el('tracePlot').innerHTML]);
+     }
+     return lines;
+    })()`);
+    assert.equal(trace[0][0],await p.js("el('bookRows').rows[0].cells[2].textContent"));
+    plots.push(trace);
+    if(!index&&name==='Искра'&&process.argv.includes('--shots')){
+     const dir=process.argv[process.argv.indexOf('--shots')+1];
+     await p.js("if(!el('traceReleases').hidden)click('traceLater');0");
+     await new Promise(resolve=>setTimeout(resolve,700));
+     require('node:fs').writeFileSync(join(dir,'rival.jpg'),(await p.capture()).toJPEG(94));
+    }
+    await p.js("click('traceBack');0");
+   }
    const wear=await p.js(`(()=>{
     if(el('bookWear').hidden)throw Error('Missing race measurements');
     click('bookWear');
@@ -126,6 +149,11 @@ async function finishRace(players){
   readings.push(rows);
  }
  assert.deepEqual(readings[0],readings[1]);
+ if(!mixed){
+  assert.equal(plots.length,4);
+  assert.ok(JSON.stringify(plots.slice(0,2))===JSON.stringify(plots.slice(2)),'Pilot speed, throttle or lift markers differ');
+  console.log('Five telemetry plots for both pilots agree on both computers');
+ }
  console.log('Both finish boards and both pilot journals agree');
  const [host,guest]=players;
  await guest.js("document.querySelector('#standings .pilotTimes').click();0");

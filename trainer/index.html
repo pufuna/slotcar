@@ -353,7 +353,13 @@
   </div>
   <div id="traceSectors" aria-label="Три равные части круга"></div>
   <div class="bookBottom">
-   <p>Проведи по графику или выбери участок. Стрелки ← → двигают метку.</p>
+   <p id="traceHint">Проведи по графику или выбери участок. Стрелки ← → двигают метку.</p>
+   <div id="traceReleases" hidden>
+    <button id="traceEarlier" title="Предыдущий сброс газа · [ или X" aria-label="Предыдущий сброс газа">‹</button>
+    <div><strong id="traceLift" aria-live="polite"></strong><small id="traceBrake"></small></div>
+    <button id="traceLater" title="Следующий сброс газа · ] или Y" aria-label="Следующий сброс газа">›</button>
+   </div>
+   <button id="traceLiftCSV" hidden>Сбросы CSV</button>
    <button id="traceCSV">Данные CSV</button><button id="traceBack" class="hot">К кругам</button>
   </div>
  </section>

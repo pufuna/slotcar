@@ -195,9 +195,19 @@ export function friends(ui){
     $('roomConfig').textContent=formatText(config)+' · Без нагрева для совместимости';
    clearTimeout(timeout);
    const active=queue;
+   let neutralAt=0;
    backup=setInterval(()=>{
-    if(active===queue&&!ended)exchange(performance.now(),0,lastBrake,lastChoke,true);
-   },250);
+    if(active!==queue||ended)return;
+    const now=performance.now(),elapsed=(now-started)/1000;
+    const gap=elapsed-(queue.lastFrame??0);
+    if(gap>=1&&now>=neutralAt){
+     neutralAt=now+250;
+     exchange(now,0,lastBrake,lastChoke,true);
+    }else if(gap>=.08&&gap<=.25&&!room.open){
+     const keys=ui.foregroundKeys();
+     if(keys)queue.sampleKeys(local,elapsed,now,keys,lastBrake,lastChoke,sendInput,staging.late);
+    }
+   },50);
   }
   for(const [lane,packet] of outbox){
    if(!heat)return;
@@ -205,11 +215,12 @@ export function friends(ui){
    peer.pipe.send(packet);
   }
  }
+ function sendInput(data){
+  send({t:'input',lane:local,data});return !!heat;
+ }
  function exchange(now,gas,brake,choke,background=false){
   const elapsed=Math.max(0,(now-started)/1000);
-  const ok=queue.exchange(local,elapsed,gas,brake,choke,data=>{
-   send({t:'input',lane:local,data});return !!heat;
-  },staging.late,background);
+  const ok=queue.exchange(local,elapsed,gas,brake,choke,sendInput,staging.late,background);
   if(!heat)return 0;
   if(!ok){
    close('Нет данных от пилота «'+label(queue.waiting.lane)+'» более 25 секунд. Создайте новый заезд.',true);

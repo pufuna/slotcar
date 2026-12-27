@@ -175,10 +175,32 @@ app.whenReady().then(async()=>{
  const chartFits=()=>js(`(()=>{
   const chart=el('bookHeat'),times=el('bookTimes'),side=el('bookStart').parentElement;
   return !chart.hidden&&chart.getBoundingClientRect().bottom<=side.getBoundingClientRect().bottom+1
-   &&times.scrollWidth<=times.clientWidth+1&&side.scrollWidth<=side.clientWidth+1;
+   &&times.scrollWidth<=times.clientWidth+1&&times.scrollHeight<=times.clientHeight+1
+   &&side.scrollWidth<=side.clientWidth+1;
  })()`);
  assert.ok(await chartFits());
  await shot('sprint-compact');
+ const traceFits=()=>js(`['analysis','traceReleases','traceSectors','traceBack'].every(id=>{
+  const e=el(id),b=e.getBoundingClientRect();
+  return b.width>0&&b.right<=innerWidth&&b.bottom<=innerHeight+1&&e.scrollWidth<=e.clientWidth+1;
+ })`);
+ await js("testPad();testPad(3);testPad();0");
+ assert.equal(await js("el('traceLap').options.length"),20);
+ const count=await js("document.querySelectorAll('#tracePlot .liftPoint').length");
+ assert.ok(count>=2,'missing releases');
+ await js("testPad(3);testPad();0");
+ assert.equal(await value('traceLift'),'Сброс 1 из '+count);
+ assert.match(await value('traceBrake'),/Тормоз 55 %/);
+ assert.equal(await value('traceGas'),'0');
+ assert.ok(await traceFits());
+ await shot('brake-compact');
+ await js("testPad(2);testPad();0");
+ assert.equal(await value('traceLift'),'Сброс '+count+' из '+count);
+ await js("el('tracePosition').dispatchEvent(new KeyboardEvent('keydown',{code:'BracketRight',bubbles:true}));0");
+ assert.equal(await value('traceLift'),'Сброс 1 из '+count);
+ await js("click('traceLater');0");
+ assert.equal(await value('traceLift'),'Сброс 2 из '+count);
+ await js("click('traceBack');0");
  await js("click('bookNext');0");
  for(const action of ['','bookSort']){
   if(action)await js("click('bookSort');0");
@@ -195,6 +217,10 @@ app.whenReady().then(async()=>{
  }
  win.setContentSize(1280,790);await sleep(500);
  assert.ok(await chartFits());await shot('long');
- console.log('Passed journal filter, timing, page, gamepad, trace, lane, race, 20-lap motor chart and reopening checks.');
+ await js("el('bookRows').rows[0].querySelector('button').click();click('traceLater');click('traceLater');0");
+ assert.ok(await traceFits());
+ await shot('brake');
+ await js("click('traceBack');0");
+ console.log('Passed journal filter, timing, page, pad, trace, lane, race, motor chart and trigger release navigation.');
  app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});

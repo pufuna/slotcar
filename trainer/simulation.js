@@ -1,7 +1,7 @@
 import {supply,chokeResistance,trackVolts} from './instruments.js';
 import {driveMoments,supportReaction} from './reaction.js';
 import {bearingDrag} from './axial.js';
-import {dynamicBrake,overrun,conductance,brushDrag} from './brake.js';
+import {dynamicBrake,overrun,conductance,brushDrag,pickupEfficiency} from './brake.js';
 import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
 import {shellDrag} from './shell-fit.js';
@@ -173,10 +173,10 @@ export class Session{
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
   // road speed and increases tractive force per unit of motor torque.
   const {ratio,grip,drag}=this.tyres;
-  const board=this.car.kit?.board;
+  const board=this.car.kit?.board,pickup=pickupEfficiency(this.damage.brush);
   // The E-Com minimum is a start voltage. A moving car can still coast
   // or trim its speed below it. A release always clears the ESC command.
-  if(board&&this.v<.01&&throttle*supply*(1-.32*this.damage.brush)<board.minV)throttle=0;
+  if(board&&this.v<.01&&throttle*supply*pickup<board.minV)throttle=0;
   const ramp=this.car.kit?.ramp;
   if(ramp){
    // ESC current rise under load. A released trigger goes straight to
@@ -184,10 +184,10 @@ export class Session{
    this.command=throttle<=this.command?throttle:this.command+(throttle-this.command)*(-Math.expm1(-dt/ramp));
    throttle=this.command;
   }
-  const {brush,axle}=this.damage;
+  const {axle}=this.damage;
   // A poor pickup limits motor voltage. A bent axle binds under load,
   // while a displaced shell loses more stability as speed increases.
-  throttle*=1-.32*brush;
+  throttle*=pickup;
   this.throttle=throttle;
   // During wheelspin the armature follows the tyres. Use the last
   // slip estimate but never inherit stale wheel speed on a re-slot.
@@ -198,7 +198,7 @@ export class Session{
   const winding=conductance(this.car,this.motorTemp,mech);
   const series=chokeResistance(choke);
   const driveCurrent=throttle>0?pull*ratio/(1+series):0;
-  const electric=(throttle>0?driveCurrent:-brake*dynamicBrake(this.car,this.v,ratio)*(1-.32*brush))*winding;
+  const electric=(throttle>0?driveCurrent:-brake*dynamicBrake(this.car,this.v,ratio)*pickup)*winding;
   const current=electric/(power*ratio);
   this.volts=trackVolts(trigger,series,driveCurrent/(power*ratio));
   this.thermal(current);

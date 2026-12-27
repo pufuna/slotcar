@@ -110,6 +110,10 @@ export function practiceJournal(s,name,group=false){
 // lap one. Round each crossing only after adding the unrounded lap times.
 export function sprintJournal(s,name,online=false,stopped=false){
  const lane=laneNumber(s.index,s.course),entry=stint(lane,'Дорожка '+lane,s.laps);
+ for(const [i,row] of entry.rows.entries()){
+  const trace=traceFor(s.laps[i]);
+  if(trace)row.trace=trace;
+ }
  if(s.runStart){
   entry.condition=runCondition(s);
   entry.live=s.finish==null&&!stopped;

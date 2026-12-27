@@ -2060,7 +2060,9 @@ body:not(.gamepad) .gridPadHint{display:none}
 #bookTrace:hover{background:var(--hover)}
 .gamepad #bookWear::before,.gamepad #bookTrace::before{content:'X · '}
 .gamepad #bookWear:not([hidden])+#bookTrace::before{content:'Y · '}
-#bookRows .openTrace{margin-left:auto;height:auto;line-height:inherit;padding:0 3px;font-size:inherit;color:var(--red);text-decoration:underline;text-underline-offset:3px}
+#bookRows .openTrace{margin-left:auto;height:auto;line-height:inherit;border:0;padding:0 4px;box-shadow:inset 0 0 0 1px #77645729;font-size:inherit;color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.sprintBook #bookTimes,.practiceBook #bookTimes{container-type:size}
+#lapBook:is(.sprintBook,.practiceBook) #bookTimes :is(th,td){line-height:18px;padding-block:clamp(0px,calc(5.55cqh - 10px),6px)}
 #lapBook.analysing #bookBuildPicker,#lapBook.analysing>.bookBody,#lapBook.analysing>.bookBottom{display:none}
 #analysis{overflow:auto}
 .traceBar,.traceStats,#traceSectors,.traceAxis{display:flex;align-items:center}
@@ -2073,7 +2075,16 @@ body:not(.gamepad) .gridPadHint{display:none}
 .traceContent{display:grid;grid-template-columns:32% 1fr;padding:0 22px;gap:26px}
 .tracePlan{display:flex;flex-direction:column;justify-content:center;align-items:center;border:var(--line);border-radius:11px;background:linear-gradient(90deg,#75604909 1px,transparent 1px),linear-gradient(#75604909 1px,transparent 1px),var(--tile);background-size:18px 18px;font-size:13px}
 #traceMap{width:93%;height:clamp(115px,23vh,220px)}
-#traceMark{padding-top:12px}
+#traceMark{padding-top:12px;font-variant-numeric:tabular-nums}
+#traceReleases{display:flex;align-items:center;gap:12px;margin-right:auto;font-size:14px}
+#traceReleases button{width:39px;height:39px;font-size:22px;padding:0}
+#traceReleases div{min-width:175px}
+#traceLift:before{content:'';display:inline-block;border:5px solid transparent;border-top:8px solid var(--red);margin:0 6px -3px 0}
+#traceBrake{font-size:12px;font-weight:500;line-height:1.35;display:block;margin:2px 0 0;text-transform:none;letter-spacing:normal;color:var(--muted)}
+#analysis .bookBottom button{white-space:nowrap}
+.gamepad #traceReleases button{font-size:0}
+.gamepad #traceEarlier:before{content:'X';font-size:14px}
+.gamepad #traceLater:before{content:'Y';font-size:14px}
 .traceDetail{min-width:0}
 .traceStats{justify-content:space-between}
 .traceStats small,#traceSectors small{font-size:10px;margin-bottom:2px;letter-spacing:.07em}

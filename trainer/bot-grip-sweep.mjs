@@ -8,7 +8,7 @@ import {classes} from './classes.js';
 import {laneNumber,venues,circuit} from './track.js';
 import {tunedProfile} from './setup.js';
 
-const modes=['normal','sticky','dry','used','worn','thin','end','film','hot','bent','rub'];
+const modes=['normal','sticky','dry','used','worn','thin','end','film','hot','bent','rub','pickup','contact','combined'];
 const exposure={used:600,worn:2700,thin:3300,rub:3600,end:2750};
 function run(mode,course,id,index){
  const treatment=['dry','sticky'].includes(mode)?mode:'normal';
@@ -16,6 +16,11 @@ function run(mode,course,id,index){
  const s=new Session(index,car,course);
  if(mode==='bent'||mode==='end'){s.damage.axle=.33;s.damage.body=.25}
  if(mode==='hot'||mode==='end')s.motorTemp=86;
+ if(mode==='pickup'||mode==='combined')s.damage.brush=.35;
+ if(mode==='contact'||mode==='combined'){
+  s.motorTemp=45;
+  Object.assign(s.mechanics,{carbon:.74,collector:.67,gear:.7});
+ }
  if(mode==='film'){
   s.contact.lane.film.fill(1);
   s.contact.lane.warmth.fill(.88);

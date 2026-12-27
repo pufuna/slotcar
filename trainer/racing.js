@@ -1,11 +1,13 @@
 import {bearingDrag} from './axial.js';
-import {dynamicBrake,overrun} from './brake.js';
+import {conductance,dynamicBrake,overrun,pickupEfficiency} from './brake.js';
+import {meshEfficiency} from './mechanics.js';
 import {dt} from './simulation.js';
 import {damageGrip} from './damage.js';
 import {servicing} from './ru-race.js';
 import {Contacts} from './collisions.js';
 import {motorTenths,startRun} from './run-readings.js';
 import {tunedProfile} from './setup.js';
+import {traceTick} from './practice-trace.js';
 import {validInput} from './heat.js';
 
 function advance(car,gas,brake,choke,laps){
@@ -13,8 +15,9 @@ function advance(car,gas,brake,choke,laps){
  // from green, even when an ESC takes longer to move the car.
  const approaching=laps&&!car.started;
  if(approaching&&gas>0&&car.firstGas==null)car.firstGas=car.clock;
- const before=car.laps.length;
+ const before=car.laps.length,{s:from,v,started,lapStart}=car;
  car.tick(gas,brake,choke);
+ if(laps)traceTick(car,from,v,started,lapStart,gas,car.laps[before],brake);
  if(car.laps.length>before){
   const lap=car.laps[before];
   const temp=motorTenths(car);
@@ -81,6 +84,19 @@ export class HeatQueue{
    if(seconds>1&&seconds>(this.waiting?.seconds??0))this.waiting={lane,seconds};
   }
   return (this.waiting?.seconds??0)>9;
+ }
+ // Sample timestamped key/pointer events while the foreground render
+ // is slow but the event loop still responds. Do not advance the grid
+ // or reset the render watchdog. Never use a cached analogue reading.
+ sampleKeys(local,elapsed,now,keys,brake,choke,send,late=0){
+  if(this.lastFrame==null)return;
+  const gap=elapsed-this.lastFrame;
+  if(gap<.08||gap>.25||elapsed-this.sent(local)*dt>.25)return;
+  const target=keys.gas;
+  if(!target&&!keys.changes.length)return;
+  const gas=keys.changes.length||keys.level!==target?
+   (limit,age)=>keys.packet(now-age*1000,limit,dt,0):target;
+  this.submit(local,elapsed,gas,brake,choke,send,late);
  }
  // A GPU stall can stop animation callbacks while the data channel is
  // still open. Only service old ticks here. Leave 250 ms of recent
@@ -169,9 +185,16 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
  // A cautious pilot already enters slower and has more to spare.
  const reserve=(1-margin*margin)*.75;
  const allowed=v=>Math.min(1,damageGrip(session,v)/(1-reserve));
- let limit;
+ // Transient contact pressure limits are still resolved by Session.tick.
+ // Plan only the sustained electrical braking available at the wheels.
+ const transmission=()=>conductance(car,session.motorTemp,session.mechanics)*meshEfficiency(session.mechanics);
+ let limit,delivery,pickup,jobs;
  const plan=()=>{
   limit=allowed(Infinity);
+  delivery=transmission();
+  pickup=pickupEfficiency(session.damage.brush);
+  jobs=session.jobs?.length;
+  const effectiveBrake=brake*pickup*delivery;
   const t=session.tyres;
   // v² |k| / margin² = (base grip + aero v²) × tyre and track factor.
   for(let i=0;i<n;i++){
@@ -188,7 +211,7 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
   }
   for(let j=2*n-1;j>=0;j--){
    const i=j%n,v=speed[(i+1)%n];
-   const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v,t.ratio)*brake+drag*v*v+.6+t.drag+9.81*grade[i];
+   const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v,t.ratio)*effectiveBrake+drag*v*v+.6+t.drag+9.81*grade[i];
    speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
   }
  };
@@ -197,7 +220,11 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
   const t=session.tyres;
   const crossed=session.laps.length!==lap;
   if(crossed)learn();
-  if(crossed||age>t.seconds||limit!==allowed(Infinity)){
+  // Refresh within a lap on an impact or service. For gradual temperature
+  // and wear changes let a 1.5 percentage point drift trigger an early
+  // refresh, rather than rebuilding 1800 points at every trigger sample.
+  if(crossed||age>t.seconds||limit!==allowed(Infinity)||jobs!==session.jobs?.length||
+   pickup!==pickupEfficiency(session.damage.brush)||Math.abs(transmission()-delivery)>=.015){
    lap=session.laps.length;
    plan();
   }

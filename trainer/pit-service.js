@@ -1,5 +1,6 @@
 import {exchangeBody,issuedPair,tear} from './body-entry.js';
 import {productionFrameClass} from './frame-family.js';
+import {pickupEfficiency} from './brake.js';
 import {dt,motorPull} from './simulation.js';
 import {referenceSpeed} from './wear.js';
 import {worst,intact,adjust,reinforce,straighten} from './damage.js';
@@ -155,7 +156,7 @@ function lapSeconds(s){
 // steady road speed using the same pickup loss and axle drag as a tick.
 // This estimate never changes the forces on the car.
 function straightSpeed(s,brush,axle){
- const {car,tyres:t}=s,r=t.ratio,gas=1-.32*brush;
+ const {car,tyres:t}=s,r=t.ratio,gas=pickupEfficiency(brush);
  const start=motorPull(car,gas,0)*r;
  const linear=start-motorPull(car,gas,r)*r+.28*axle;
  const wind=car.wind?.drag??car.drag??.027;

@@ -1,7 +1,7 @@
 import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
-import {intervals,referenceLap,traceCSV} from './practice-trace.js';
+import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
 import {saveCSV} from './results.js';
 
 const $=id=>document.getElementById(id);
@@ -35,7 +35,8 @@ function plan(track){
  const car=svg(map,'circle',{r,stroke:'#fffaf4','stroke-width':r*.45,fill:'#cc3927'});
  return i=>{
   progress.setAttribute('stroke-dasharray',i+' '+intervals);
-  car.setAttribute('cx',xs[i]);car.setAttribute('cy',zs[i]);
+  const [x,,z]=track.at(i*track.length/intervals);
+  car.setAttribute('cx',x);car.setAttribute('cy',z);
  };
 }
 function plot(trace,ref){
@@ -58,20 +59,25 @@ function plot(trace,ref){
   line(t.speed,115,110/peak,'#cc3927',t===ref);
   line(t.gas,195,.58,'#08735f',t===ref);
  }
+ for(const p of trace.lifts){
+  const at=x(p.distance*intervals/trace.length);
+  svg(chart,'path',{d:'M'+at+' 132 l-5 -9 h10 Z',fill:'#cc3927','class':'liftPoint'});
+ }
  const cursor=svg(chart,'g',{stroke:'#282322'});
  svg(cursor,'line',{x1:0,x2:0,y1:0,y2:200,'stroke-width':1.5});
  const rpm=svg(cursor,'circle',{r:5,fill:'#cc3927',stroke:'white','stroke-width':2});
  const gas=svg(cursor,'circle',{r:5,fill:'#08735f',stroke:'white','stroke-width':2});
- return i=>{
+ return (i,speed,throttle)=>{
   cursor.setAttribute('transform','translate('+x(i)+' 0)');
-  rpm.setAttribute('cy',115-110*trace.speed[i]/peak);gas.setAttribute('cy',195-.58*trace.gas[i]);
+  rpm.setAttribute('cy',115-110*speed/peak);gas.setAttribute('cy',195-.58*throttle);
  };
 }
 
 export function closeTrace(){
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=true;
- for(const id of ['tracePosition','traceLap','traceBack','traceCSV']){
+ $('analysis').onkeydown=null;
+ for(const id of ['tracePosition','traceLap','traceBack','traceCSV','traceEarlier','traceLater','traceLiftCSV']){
   const el=$(id);
   el.oninput=el.onchange=el.onpointermove=el.onpointerdown=el.onclick=null;
  }
@@ -84,7 +90,7 @@ export function openTrace(course,rows,first,button){
  const road=lane(laneIndex(first.lane,course),course);
  const move=plan(road),select=$('traceLap'),position=$('tracePosition');
  const dialog=$('lapBook');
- let lap,ref,follow;
+ let lap,ref,follow,selected=-1;
  const goBack=()=>{closeTrace();button.focus({preventScroll:true})};
  $('traceBack').onclick=goBack;
  dialog.oncancel=e=>{e.preventDefault();goBack()};
@@ -93,16 +99,26 @@ export function openTrace(course,rows,first,button){
  set('traceEnd',decimal(road.length)+' м');
  select.replaceChildren(...options.map(l=>new Option('Круг '+l.index+'  ·  '+journalTime(l.time)+' с',l.index)));
  position.max=intervals;position.value=intervals;
- function show(){
-  const i=+position.value,t=lap.trace;
-  const time=at(t,i),mark=decimal(i*road.length/intervals)+' м';
-  set('traceSpeed',decimal(t.speed[i]));
-  set('traceGas',t.gas[i]);
+ function show(index=-1){
+  selected=index;
+  const t=lap.trace,p=t.lifts[index];
+  const i=p?p.distance*intervals/t.length:+position.value;
+  const time=p?Math.round(p.time*1000):at(t,i);
+  const mark=p?p.distance.toFixed(2).replace('.',',')+' м':decimal(i*road.length/intervals)+' м';
+  const speed=p?p.speed:t.speed[i],throttle=p?0:t.gas[i];
+  if(p)position.value=Math.round(i);
+  set('traceLift',p?'Сброс '+(index+1)+' из '+t.lifts.length:'Сбросы газа · '+t.lifts.length);
+  set('traceBrake',p?'Тормоз '+p.brake+' % · '+journalTime(time)+' с':'Потеря скорости от 3 км/ч');
+  set('traceSpeed',decimal(speed));
+  set('traceGas',throttle);
   set('traceTime',journalTime(time));
   set('traceMark',mark+' от старта');
-  delta($('traceDelta'),ref?time-at(ref.trace,i):null);
-  position.setAttribute('aria-valuetext',mark+', '+journalTime(time)+' с, '+decimal(t.speed[i])+' км/ч, газ '+t.gas[i]+'%');
-  move(i);follow(i);
+  // A release can fall between two spatial samples on the comparison lap.
+  const j=Math.floor(i),k=Math.min(intervals,j+1);
+  const other=ref?Math.round(1000*((1-i+j)*ref.trace.time[j]+(i-j)*ref.trace.time[k])):null;
+  delta($('traceDelta'),ref?time-other:null);
+  position.setAttribute('aria-valuetext',mark+', '+journalTime(time)+' с, '+decimal(speed)+' км/ч, газ '+throttle+'%');
+  move(i);follow(i,speed,throttle);
   const sector=Math.max(0,Math.ceil(3*i/intervals)-1);
   [...$('traceSectors').children].forEach((el,j)=>el.setAttribute('aria-pressed',j===sector));
  }
@@ -112,6 +128,9 @@ export function openTrace(course,rows,first,button){
   label.classList.toggle('hasRef',!!ref);
   label.textContent=ref?'Лучший из остальных · круг '+ref.index+' · '+journalTime(ref.time)+' с':
    'Для сравнения нужен ещё круг с этой настройкой';
+  const empty=!lap.trace.lifts.length;
+  $('traceHint').hidden=!empty;
+  $('traceReleases').hidden=$('traceLiftCSV').hidden=empty;
   follow=plot(lap.trace,ref?.trace);
   const sectors=$('traceSectors');
   sectors.replaceChildren();
@@ -128,7 +147,24 @@ export function openTrace(course,rows,first,button){
   }
   show();
  }
- position.oninput=show;
+ function step(direction){
+  const {lifts,length}=lap.trace,n=lifts.length;
+  if(!n)return;
+  const at=+position.value*length/intervals;
+  const next=selected!==-1?selected+direction:direction>0?
+   lifts.findIndex(p=>p.distance>at):lifts.findLastIndex(p=>p.distance<at);
+  show(next===-1&&direction>0?0:(next+n)%n);
+ }
+ $('traceEarlier').onclick=()=>step(-1);
+ $('traceLater').onclick=()=>step(1);
+ $('analysis').onkeydown=e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='BracketLeft'||e.code==='BracketRight'){
+   e.preventDefault();step(e.code==='BracketLeft'?-1:1);
+  }
+ };
+ $('traceLiftCSV').onclick=()=>saveCSV(releaseCSV(lap),'Slotcar-lift-'+course.id+'-'+lap.lane+'-'+lap.index+'.csv');
+ position.oninput=()=>show();
  position.onpointermove=e=>{
   if(e.pointerType!=='mouse'||e.buttons)return;
   const box=position.getBoundingClientRect();
