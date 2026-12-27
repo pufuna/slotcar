@@ -68,11 +68,15 @@ export function raceOverlay(){
    (more?'LB / RB — выбор пилота, R3 — возврат. ':'')+(running?'F1 или X на геймпаде — закрыть':'F1 — закрыть'));
  }
  return {flash,close,toggleHelp,closeHelp:()=>help.hidden=true,
-  show(){until=performance.now()+2800;last=null},
+  // A camera command may arrive before the first frame after a stall.
+  // Start the label timer only once that frame is actually drawn.
+  show(){until=null;last=null},
   draw(own,watch,course,mode,alt,name,options){
    if(!help.hidden)shortcuts({...options,mode,alt,lanes:course.lanes});
    const guest=watch!==own,live=guest||options.spectator;
-   const hidden=!live&&performance.now()>until;
+   const now=performance.now();
+   if(until===null)until=now+2800;
+   const hidden=!live&&now>=until;
    if(strip.hidden!==hidden)strip.hidden=hidden;
    if(hidden)return;
    if(watch!==last){

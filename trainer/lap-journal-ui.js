@@ -3,7 +3,7 @@ import {openTrace,closeTrace} from './trace-ui.js';
 import {saveCSV} from './results.js';
 import {entryNumber} from './ru-race.js';
 import {finalRows} from './competition.js';
-import {savedCupJournal,lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
+import {careerJournal,savedCupJournal,lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,t)=>$(id).textContent=t;
@@ -23,7 +23,6 @@ export function pilotTimes(row,cell,name,read){
 // The same lap table, sorting and export serve live heats and saved
 // stages. Keep the two selectors mounted when only their data changes.
 export function openCupHistory(series){
- const pilot=$('bookPilot'),stage=$('bookStage');
  // Show the finishing order after a completed cup, including pilots
  // eliminated at earlier stages. Keep the local pilot selected on open.
  const entrants=series.pilots.filter(p=>p.history.length);
@@ -32,14 +31,24 @@ export function openCupHistory(series){
   const place=id=>{const i=order.indexOf(id);return i<0?Infinity:i+1};
   entrants.sort((a,b)=>place(a.id)-place(b.id));
  }
- pilot.replaceChildren(...entrants.map((p,i)=>{
+ const options=entrants.map((p,i)=>{
   const no=entryNumber(series.config,p.id);
   const position=series.done?(p.dsq?'ДСК · ':(i+1)+' место · '):'';
   return new Option(position+(no?'№ '+no+' · ':'')+p.name,p.id);
- }));
- if(entrants.some(p=>!p.id))pilot.value='0';
+ });
+ selectJournal(options,0,'Пилот','Этап',(id,phase)=>savedCupJournal(series,id,phase));
+}
+export function openCareerHistory(state,events,index){
+ const options=events.map(e=>new Option(e.title,e.index));
+ selectJournal(options,index,'Этап сезона','Заезды',(id,phase)=>careerJournal(state,id,phase));
+}
+function selectJournal(options,index,first,second,read){
+ const pilot=$('bookPilot'),stage=$('bookStage');
+ set('bookPilotLabel',first);set('bookStageLabel',second);
+ pilot.replaceChildren(...options);
+ if(options.some(o=>+o.value===index))pilot.value=String(index);
  function select(){
-  const book=savedCupJournal(series,+pilot.value,stage.value);
+  const book=read(+pilot.value,stage.value);
   if(!book)return;
   stage.replaceChildren(...book.saved.choices.map(o=>new Option(o.title,o.value)));
   stage.value=book.saved.phase;
@@ -92,8 +101,9 @@ export function openJournal(book){
   picker.title='';
  }
  $('bookPicker').hidden=!book.saved;
- set('bookMode',book.saved?model:mode+'  /  '+model);
- set('bookTitle',book.saved?'Круги кубка':'Круги · '+name);
+ const career=book.saved?.career;
+ set('bookMode',career?career.caption:book.saved?model:mode+'  /  '+model);
+ set('bookTitle',career?name:book.saved?'Круги кубка':'Круги · '+name);
  set('bookVenue',course.city+' · '+course.name);
  set('bookBy',practice?'Дорожка':qual?'Попытка':'Заезд');
  set('bookRun',many?'Сборка':qual?'Попытка':'Заезд');
@@ -203,7 +213,9 @@ export function openJournal(book){
  $('bookNext').onclick=()=>{if((page+1)*perPage<rows.length){page++;renderPage()}};
  $('bookSort').onclick=()=>{fastest=!fastest;draw()};
  $('bookCSV').disabled=!session.count&&!distance;
- $('bookCSV').onclick=()=>saveCSV(journalCSV(book),'Slotcar-laps-'+course.id+'.csv');
+ const category=career?.category?career.category+'-':'';
+ const file=career?'Slotcar-'+category+'season-'+career.season+'-round-'+(career.index+1)+'-'+book.saved.phase:'Slotcar-laps-'+course.id;
+ $('bookCSV').onclick=()=>saveCSV(journalCSV(book),file+'.csv');
  $('bookClose').onclick=$('bookBack').onclick=()=>dialog.close();
  dialog.onclose=()=>{
   if(dialog.open)return;

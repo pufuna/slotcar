@@ -1,3 +1,4 @@
+import {personalRuns,scheduleFor} from './career.js';
 import {countedPart} from './pit-service.js';
 import {choices} from './setup.js';
 import {lapSetup,setupAtLine,crossingOrder} from './lap-setup.js';
@@ -135,22 +136,44 @@ function recordedTitle(series,pilot,phase){
  return stageName(phase,group,groups.size);
 }
 
+function recordedJournal(config,lanes,name,history,choices,wanted){
+ if(!choices.length)return null;
+ const choice=choices.find(o=>o.value===wanted)??choices.at(-1),phase=choice.value;
+ const venue=venues.find(v=>v.id===config.course),model=classes.find(c=>c.id===config.model);
+ if(!venue||!model)return null;
+ const course={city:venue.city,name:venue.name,id:venue.id,lanes};
+ const qual=phase==='qual',runs=history.filter(h=>h.phase===phase);
+ const entries=stageEntries(runs,qual);
+ return {course,name,model:model.name,mode:choice.title,qual,entries,selected:entries.length===1?0:-1,
+  saved:{phase,choices,distance:qual?null:entries.map(e=>e.distance.gained),score:runs.at(-1).score}};
+}
+
 // Reopen a stage from a checkpoint without building a live heat or
 // borrowing the current workbench's track, car or lane numbering.
 export function savedCupJournal(series,id=0,wanted){
- const pilot=series.pilots[id],{config}=series;
+ const pilot=series.pilots[id];
  if(!pilot?.history?.length)return null;
  const stages=[...new Set(pilot.history.map(h=>h.phase))];
- const phase=stages.includes(wanted)?wanted:stages.at(-1);
- const venue=venues.find(v=>v.id===config.course),model=classes.find(c=>c.id===config.model);
- if(!venue||!model)return null;
- const course={city:venue.city,name:venue.name,id:venue.id,lanes:widthOf(series)};
- const qual=phase==='qual',runs=pilot.history.filter(h=>h.phase===phase);
- const entries=stageEntries(runs,qual);
  const choices=stages.map(value=>({value,title:recordedTitle(series,pilot,value)}));
- const mode=choices.find(o=>o.value===phase).title;
- return {course,name:pilot.name,model:model.name,mode,qual,entries,selected:entries.length===1?0:-1,
-  saved:{phase,choices,distance:qual?null:entries.map(e=>e.distance.gained),score:runs.at(-1).score}};
+ return recordedJournal(series.config,widthOf(series),pilot.name,pilot.history,choices,wanted);
+}
+
+export function careerJournal(state,index,wanted){
+ const round=scheduleFor(state)[index];
+ if(!round)return null;
+ const series=state.active?.series;
+ const active=series?.config.career.index===index;
+ const history=active?personalRuns(series):state.results[index]?.runs;
+ if(!history?.length)return null;
+ const choices=history.filter(h=>h.round===0)
+  .map(({phase:value,group,groups})=>({value,title:stageName(value,group,groups)}));
+ const book=recordedJournal(round,8,state.name,history,choices,wanted);
+ if(!book)return null;
+ const {season,category}=state;
+ const caption=(category==='u14'?'6–13 лет':category==='u18'?'6–17 лет':'Карьера')+' · Сезон '+season;
+ book.saved.career={caption,index,season,category};
+ book.mode=caption+' · '+round.date+' · '+book.mode;
+ return book;
 }
 
 export function tourJournal(heat,id){

@@ -1,10 +1,13 @@
+import {openCareerHistory} from './lap-journal-ui.js';
+import {journalTime} from './lap-journal.js';
+import {saveCSV} from './results.js';
 import {gearLabel} from './gearing.js';
 import {classes} from './classes.js';
 import {circuit} from './track.js';
 import {youthEvent,youthSeries} from './youth.js';
 import {sealBodies,stageName} from './competition.js';
 import {nickname} from './heat.js';
-import {defaultOmission,careerProtocol,finishFinal,appointment,careerCar,checkpointCareer,loadCareer,lockFor,nextEvent,nextSeason,
+import {personalRuns,eventTimes,defaultOmission,careerProtocol,finishFinal,appointment,careerCar,checkpointCareer,loadCareer,lockFor,nextEvent,nextSeason,
  purchase,rankOf,ranks,resumeCareer,saveCareer,scheduleFor,careerNames,meetingsFor,junior,startCareer,teamClasses,teams,teamTable,titles,upgrades} from './career.js';
 
 const $=id=>document.getElementById(id);
@@ -45,14 +48,14 @@ function row(t,values,selected=false){
 }
 export function careerMenu(ui){
  const root=$('seasonBody'),note=$('seasonNote');
- let state,tab='race',entry='prod24',omit='f132',event='april',message='',dirty=false;
+ let state,past=false,tab='race',entry='prod24',omit='f132',event='april',message='',dirty=false;
  const selected='slotcar-career-selected';
  function selectSeries(category){
   if(dirty&&!save()){draw();return false}
   try{
    const next=loadCareer(localStorage,category);
    next.name ||= nickname(localStorage.pilotName);
-   state=next;
+   state=next;past=false;
   }catch{
    const text='Не удалось прочитать сохранение. Файл оставлен без изменений.';
    if(state){message=text;draw()}else root.textContent=text;
@@ -92,6 +95,8 @@ export function careerMenu(ui){
   if(last){
    const prev=schedule[last.index];
    root.append(tag('p',label(prev.model)+' · '+circuit(prev.course).city+'　 /　'+(last.place?last.place+' место　 +'+last.xp+' XP　 +'+last.prize+' кр.':'Дисквалификация'),last.place?'earned':'blocked'));
+   if(last.runs?.length)root.append(action('lastLaps','Круги этапа',()=>openCareerHistory(state,
+    state.results.filter(r=>r.runs?.length).map(r=>({index:r.index,title:schedule[r.index].date+' · '+label(schedule[r.index].model)})),last.index)));
    if(last.inspection)root.append(action('lastCheck','Итоговый Техком',()=>ui.verifyFinish(last.inspection)));
    if(last.podium)root.append(action('lastPodium','Подиум этапа',()=>ui.podium(last.podium)));
   }
@@ -100,7 +105,7 @@ export function careerMenu(ui){
     '. «Вираж» · '+meetingsFor(state).map(e=>titles[e]+' — '+teamTable(state,e).find(t=>t.name===teams[0]).rank+' место').join(', ')+
     '. Новый сезон сохраняет опыт, бюджет и все приобретённые детали.'));
    const next=action('seasonAgain','Новый сезон',()=>{
-    if(next.dataset.confirm){nextSeason(state);entry='prod24';omit=defaultOmission(state,entry);event=youth?state.category:'april';message='';save();draw()}
+    if(next.dataset.confirm){nextSeason(state);past=false;entry='prod24';omit=defaultOmission(state,entry);event=youth?state.category:'april';message='';save();draw()}
     else {next.dataset.confirm='1';next.textContent='Подтвердить новый сезон'}
    },'hot');
    root.append(next);return;
@@ -222,26 +227,67 @@ export function careerMenu(ui){
   controls.append(go);root.append(controls);
  }
  function calendar(){
-  const t=table(['Дата','Трасса','Класс','Место','Лучший, с','Круги']);
-  scheduleFor(state).forEach(({date,course,model},i)=>{
-   const r=state.results[i];
-   row(t,[date,circuit(course).name,label(model),r?r.place||'ДСК':i===state.results.length?'Старт':'—',
-    r?r.best.toFixed(3).replace('.',','):'—',r?.laps??'—'],i===state.results.length);
-  });
-  for(const [i,r] of state.results.entries()){
-   if(r.inspection)t.rows[i+1].cells[2].append(action('seasonCheck'+i,'Техком',()=>ui.verifyFinish(r.inspection)));
-   if(!r.podium)continue;
-   const cell=t.rows[i+1].cells[3];
-   const button=action('seasonPodium'+i,(r.place||'ДСК')+' · Подиум',()=>ui.podium(r.podium));
-   cell.replaceChildren(button);
-  }
-  root.append(t,tag('p',junior(state)?'Санкт-Петербург · 2–5 апреля 2026 года. По 8 дорожек в каждом классе.':'Петербург · расписание 2026 года. Четыре клубных этапа добавлены для игры.'));
-  if(state.results.length)root.append(action('seasonExport','Протокол сезона · CSV',()=>{
-   const a=document.createElement('a');
-   a.href=URL.createObjectURL(new Blob([careerProtocol(state)],{type:'text/csv;charset=utf-8'}));
-   a.download=(junior(state)?'Slotcar-'+state.category.toUpperCase()+'-':'Slotcar-Season-')+state.season+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  const view=past&&state.previous?state.previous:state;
+  const list=scheduleFor(view),events=[];
+  const controls=tag('div','','calendarTools');
+  if(state.previous){
+   controls.append(field('Календарь','seasonArchive',
+    [[state.season,'Сезон '+state.season],[state.previous.season,'Сезон '+state.previous.season+' · архив']],
+    view.season,v=>{past=+v!==state.season;draw();$('seasonArchive').focus()}));
+  }else controls.append(tag('h3','Сезон '+view.season));
+  if(view.results.length)controls.append(action('seasonExport','Протокол сезона · CSV',()=>{
+   saveCSV(careerProtocol(view),(junior(view)?'Slotcar-'+view.category.toUpperCase()+'-':'Slotcar-Season-')+view.season+'.csv');
   }));
-  for(const a of state.archives)root.append(tag('p','Сезон '+a.season+' · Побед '+a.wins+' · Места команды '+a.teamPlaces.join(' / ')));
+  const totals=tag('div','','seasonTotals');
+  const sum=key=>view.results.reduce((n,r)=>n+(r[key]??0),0);
+  for(const [text,value] of [['Завершено',view.results.length+' из '+list.length],
+   ['Победы',view.results.filter(r=>r.place===1).length],['Опыт','+'+sum('xp')+' XP'],['Призовые',sum('prize')+' кр.']]){
+   const item=tag('div');item.append(tag('small',text),tag('b',value));totals.append(item);
+  }
+  const time=t=>t==null?'—':journalTime(Math.round(t*1000));
+  const t=table(['Дата','Трасса','Класс','Место','Квалиф., с','Гонка, с','Круги']);
+  t.id='seasonCalendar';
+  const live=view.active?.series;
+  let legacy=false;
+  list.forEach(({date,course,model},i)=>{
+   const r=view.results[i],current=i===view.results.length;
+   const history=r?.runs??(current&&live?personalRuns(live):null);
+   const detail=!!history?.length;
+   const timing=detail?eventTimes(history):null;
+   const venue=circuit(course);
+   const location=course==='ufa'?'Уфа · СЮТ':course==='umelets'?'Умелец':course==='anaconda'?'Анаконда':venue.city;
+   row(t,[date,location,label(model),r?r.place||'ДСК':current?(live?'Идёт':'Старт'):'—',
+    time(timing?.qualifying),time(timing?.racing),timing?.laps??r?.laps??'—'],current);
+   const cells=t.rows[i+1].cells;
+   if(timing?.racing!=null)cells[5].className='raceBest';
+   cells[1].title=venue.city+' · '+venue.name;
+   if(r?.inspection)cells[2].append(action('seasonCheck'+i,'Техком',()=>ui.verifyFinish(r.inspection)));
+   if(r?.podium){
+    const podium=action('seasonPodium'+i,String(r.place||'ДСК'),()=>ui.podium(r.podium),'seasonPlace');
+    podium.title='Подиум этапа';podium.setAttribute('aria-label',date+' · '+label(model)+' · '+podium.textContent+' · Подиум');
+    cells[3].replaceChildren(podium);
+   }
+   if(detail){
+    events.push({index:i,title:date+' · '+label(model)});
+    const laps=action('seasonLaps'+i,String(timing.laps),()=>openCareerHistory(view,events,i),'seasonLaps');
+    laps.title='Открыть журнал кругов';
+    laps.setAttribute('aria-label',date+' · '+label(model)+' · Круги · '+timing.laps);
+    cells[6].replaceChildren(laps);
+   }else if(r){
+    // Versions before 0.110 saved one best lap across every phase.
+    cells[4].colSpan=2;cells[4].textContent=time(r.best)+' за этап';cells[5].remove();
+    legacy=true;
+   }
+  });
+  const scroller=tag('div','','seasonTable');scroller.append(t);
+  root.append(controls,totals);
+  if(events.length)root.append(tag('p','Время лучшего круга указано в секундах. Нажмите на место для просмотра подиума, на круги — для журнала.','calendarNote'));
+  root.append(scroller);
+  if(legacy)root.append(tag('p','Для старых этапов сохранено только общее лучшее время.','calendarNote'));
+  if(past)root.append(tag('p','Архив прошлого сезона. Баланс и уровень вверху относятся к текущей карьере.','calendarNote'));
+  else if(live)root.append(tag('p','В текущем этапе показаны завершённые заезды.','calendarNote'));
+  root.append(tag('p',junior(state)?'Санкт-Петербург · 2–5 апреля 2026 года. По 8 дорожек в каждом классе.':'Петербург · расписание 2026 года. Четыре клубных этапа добавлены для игры.','calendarNote'));
+  for(const a of state.archives)if(!past||a.season===view.season)root.append(tag('p','Сезон '+a.season+' · Побед '+a.wins+' · Места команды '+a.teamPlaces.join(' / '),'calendarNote'));
  }
  function standings(){
   const youth=junior(state);
@@ -291,7 +337,7 @@ export function careerMenu(ui){
     try{const saved=localStorage.getItem(selected);if(youthEvent(saved))category=saved}catch{}
     if(!selectSeries(category)){ui.show();return}
    }
-   tab='race';draw();ui.show();
+   past=false;tab='race';draw();ui.show();
   },
   checkpoint(series,banks){
    const result=checkpointCareer(state,series,banks);

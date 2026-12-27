@@ -16,7 +16,8 @@ async function test(){
    if(await js(condition))return;
    await sleep(100);
   }
-  throw Error('Timed out waiting for '+condition);
+  const status=await js("['badge','watchLane','watchPilot','watchTitle'].map(id=>el(id)?.textContent).join(' / ')");
+  throw Error('Timed out waiting for '+condition+' · '+status);
  };
  const esc=async()=>{
   win.focus();page.focus();
@@ -112,12 +113,21 @@ async function test(){
   await until('!padKeys.length');
  };
  const own=await js("el('badge').textContent");
- const watching="visible('viewStrip')&&el('watchLane').textContent";
+ // The home chip auto-hides after 2.8 seconds. Observe the actual
+ // visible frame, even when a software renderer takes longer to poll.
+ await js(`window.seen=[];
+  new MutationObserver(()=>{
+   if(visible('viewStrip'))seen.push(el('watchLane').textContent);
+  }).observe(el('watchLane'),{childList:true})`);
+ const watching="seen.length&&seen.at(-1)";
  await press(5);await until(watching+"!==el('badge').textContent");
  assert.equal(await js("el('badge').textContent"),own);
  await press(4);await until(watching+"===el('badge').textContent");
  await press(5);await until(watching+"!==el('badge').textContent");
  await press(11);await until(watching+"===el('badge').textContent");
+ const observed=await js("seen");
+ assert.deepEqual(observed,[observed[0],own,observed[0],own]);
+ assert.notEqual(observed[0],own);
  await press(2);await until("visible('cameraHelp')&&el('viewContext').textContent");
  assert.ok(await js("document.body.classList.contains('driving')"));
  await press(2);await until("!visible('cameraHelp')");

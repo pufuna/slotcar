@@ -13359,3 +13359,128 @@ test('Cup distance and group labels follow an eliminated pilot after the next st
  assert.equal(b.entries[0].distance.from,0);
  assert.equal(b.entries[0].distance.total,0);
 });
+
+import {careerJournal} from './lap-journal.js';
+
+test('Career calendar separates qualifying from racing and retains the carried lap after a reload',()=>{
+ const state=career.newCareer(),storage=layoutStorage();
+ state.name='Искра';
+ const {series,banks}=career.startCareer(state,'prod24',undefined,cleanRun);
+ const course=circuit('ufa'),profile=career.careerCar(state,'prod32');
+ const q=new TimedHeat(series,course,profile,banks,cleanRun);
+ q.player.laps=[{time:4.0006},{time:4.6}];q.complete();
+ const roads=series.groups.map(freshLanes);
+ for(let i=0;i<8;i++){
+  const h=new TimedHeat(series,course,profile,roads,cleanRun);
+  h.player.laps=[{time:5.25+i/100}];h.player.started=true;
+  h.player.s=(i===0?.75:.25)*h.player.track.length;
+  h.complete();
+  const result=career.checkpointCareer(state,series,roads);
+  if(i<7)assert.equal(result,undefined);
+  career.saveCareer(state,storage);
+  const loaded=career.loadCareer(storage);
+  const book=careerJournal(loaded,0,'final');
+  assert.equal(book.saved.phase,'final');
+  assert.equal(book.entries.length,i+1);
+  assert.deepEqual(book.entries.map(e=>e.distance),tourJournal(h,0).entries.map(e=>e.distance));
+  assert.equal(journalRows(book,-1).length,i+1);
+  if(i===1)assert.equal(book.entries[1].distance.gained,.5);
+  assert.equal(careerJournal(loaded,0,'qual').entries[0].rows[0].time,4001);
+ }
+ const result=state.results[0];
+ assert.deepEqual(career.eventTimes(result.runs),{qualifying:4.001,racing:5.25,laps:8});
+ assert.equal(result.laps,8);assert.equal(result.best,4.0006);
+ assert.equal(careerJournal(state,1),null);
+ assert.equal(careerJournal(state,55),null);
+ const csv=career.careerProtocol(state).split('\r\n'),row=csv.find(s=>s.includes('"Искра"'));
+ assert.ok(row.endsWith('"4,001";"5,250";"8";"4,001";"125";"395"'));
+ assert.ok(csv.filter(s=>s.endsWith('"";"";"";"";"";""')).length===15);
+ delete result.runs;
+ assert.equal(careerJournal(state,0),null);
+ assert.ok(career.careerProtocol(state).includes('"";"";"8";"4,001"'));
+});
+
+test('Eliminated career drivers keep just their own groups even when auto-completing the final',async()=>{
+ const state=career.newCareer(),store=layoutStorage();
+ state.results=[0,1,2].map(index=>({index,order:[],laps:4,best:5}));
+ state.entries.april='es32';state.name='Пилот';
+ const {series,banks}=career.startCareer(state,'es32',undefined,cleanRun);
+ const course=circuit('anaconda'),car=career.careerCar(state,'es32');
+ const q=new TimedHeat(series,course,car,banks,cleanRun);
+ for(const [i,s] of q.sessions.entries())s.laps=[{time:!i?6:5}];
+ q.complete();
+ for(let i=0;i<8;i++){
+  const semi=new TimedHeat(series,course,car,series.groups.map(freshLanes),cleanRun);
+  for(const [id,s] of semi.sessions.entries())s.laps=id?[{time:5},{time:6}]:[{time:8}];
+  semi.complete();
+ }
+ assert.ok(series.eliminated.includes(0));
+ career.checkpointCareer(state,series,[freshLanes()]);
+ const before=JSON.stringify(state);
+ assert.equal(await career.finishFinal(state,course,()=>false,cleanRun),undefined);
+ assert.equal(JSON.stringify(state),before);
+ const final=await career.finishFinal(state,course,()=>true,cleanRun);
+ const result=career.checkpointCareer(state,final,[]);
+ assert.equal(result.place,16);
+ assert.equal(career.checkpointCareer(state,final,[]),undefined);
+ career.saveCareer(state,store);
+ const copy=career.loadCareer(store),b=careerJournal(copy,3,'final');
+ assert.equal(copy.balance,485);assert.equal(copy.xp,65);
+ assert.deepEqual(b.saved.choices.map(o=>o.title),['Квалификация','Полуфинал Б']);
+ assert.equal(b.saved.phase,'semi');assert.equal(b.entries.length,8);
+ assert.deepEqual(journalRows(b,-1).map(l=>l.time),Array(8).fill(8000));
+ assert.deepEqual(career.eventTimes(result.runs),{qualifying:6,racing:8,laps:8});
+});
+
+test('Exactly one previous season retains the original team sheet, journal and driver across each career',()=>{
+ for(const category of ['adult','u14','u18']){
+  const state=career.newCareer(category),store=layoutStorage();
+  const fill=()=>{
+   for(const event of career.meetingsFor(state))state.entries[event]='prod24';
+   if(category!=='adult')state.omit='f132';
+   state.results=career.scheduleFor(state).map(({count},index)=>({
+    index,order:Array.from({length:count??16},(_,i)=>i),place:1,short:true,best:5,laps:1,
+    xp:125,prize:395,runs:[{phase:'final',group:1,groups:2,round:0,lane:2,times:[5],score:{laps:1,part:.25}}]
+   }));
+  };
+  state.name='Искра';fill();
+  const protocol=career.careerProtocol(state),book=journalCSV(careerJournal(state,0));
+  const rows=career.meetingsFor(state).map(event=>career.teamTable(state,event));
+  assert.ok(career.nextSeason(state));
+  state.name='Волна';
+  career.saveCareer(state,store);
+  const saved=career.loadCareer(store,category),archive=saved.previous;
+  assert.equal(archive.name,'Искра');assert.equal(saved.results.length,0);
+  assert.equal(career.careerProtocol(archive),protocol);
+  assert.equal(journalCSV(careerJournal(archive,0)),book);
+  assert.deepEqual(career.meetingsFor(archive).map(event=>career.teamTable(archive,event)),rows);
+  assert.equal(careerJournal(saved,0),null);
+  fill();assert.ok(career.nextSeason(state));
+  assert.equal(state.previous.season,2);
+  assert.equal(state.previous.previous,undefined);
+  assert.equal(state.archives.length,2);
+ }
+});
+
+import {raceOverlay} from './race-overlay.js';
+
+test('The home camera label gets its full display time from the first rendered frame',t=>{
+ const course=circuit('orsk');
+ const pilot=n=>({index:laneIndex(n,course),laps:[],lapTime:0,car:{name:'ES-32'}});
+ const own=pilot(8),rival=pilot(1);
+ const fields={},el=id=>fields[id]??={hidden:true,style:{}};
+ globalThis.document={getElementById:el,body:{classList:{remove(){}}}};
+ let clock=30;
+ t.mock.method(performance,'now',()=>clock);
+ try{
+  const overlay=raceOverlay(),draw=p=>overlay.draw(own,p,course,'pilot',false,()=>'',{});
+  draw(own);assert.ok(el('viewStrip').hidden);
+  overlay.show();draw(rival);clock+=5000;draw(rival);
+  assert.ok(!el('viewStrip').hidden);assert.equal(el('watchLane').textContent,1);
+  overlay.show();clock+=3500;draw(own);
+  assert.ok(!el('viewStrip').hidden);assert.equal(el('watchLane').textContent,8);
+  clock+=2799;draw(own);assert.ok(!el('viewStrip').hidden);
+  clock+=2;draw(own);assert.ok(el('viewStrip').hidden);
+  overlay.show();overlay.close();draw(own);assert.ok(el('viewStrip').hidden);
+ }finally{delete globalThis.document}
+});

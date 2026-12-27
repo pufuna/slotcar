@@ -161,17 +161,42 @@ function currentRound(state,series){
  return !!career&&career.category===state.category&&career.season===state.season&&
   career.index===state.results.length&&round?.model===model&&round?.course===course;
 }
+// Keep only the local driver's timing data once a championship round
+// ends. Session clocks, opponents' histories, and the surface banks can
+// then be discarded. Round at the same resolution as the timing board.
+export function personalRuns(series){
+ const groups=new Map();
+ for(const pilot of series.pilots)for(const h of pilot.history)
+  groups.set(h.phase,Math.max(groups.get(h.phase)??1,h.group+1));
+ return series.pilots[0].history.map(h=>({
+  phase:h.phase,group:h.group,groups:groups.get(h.phase),round:h.round,lane:h.lane,
+  times:h.times.map(t=>Math.round(t*1000)/1000),
+  score:{laps:h.score.laps,part:h.score.part}
+ }));
+}
+export function eventTimes(runs){
+ let qualifying=null,racing=null,laps=0;
+ for(const run of runs){
+  const qual=run.phase==='qual';
+  if(!qual)laps+=run.times.length;
+  for(const time of run.times){
+   if(qual)qualifying=Math.min(qualifying??Infinity,time);
+   else racing=Math.min(racing??Infinity,time);
+  }
+ }
+ return {qualifying,racing,laps};
+}
 export function conclude(state,series){
  if(!series.done||!currentRound(state,series))return;
  const {career}=series.config;
  const order=classification(series);
  const p=series.pilots[0],place=order.indexOf(0)+1;
- const laps=p.history.filter(h=>h.phase!=='qual').reduce((n,h)=>n+h.times.length,0);
+ const runs=personalRuns(series),{laps}=eventTimes(runs);
  if(!laps)return;
  const merit=order.length>1?Math.round(15*(order.length-place)/(order.length-1)):15;
  const xp=place?65+3*merit+(place<=3?15:0):0;
  const prize=place?135+12*merit+(place===1?80:0):0;
- const result={index:career.index,order,place,xp,prize,short:career.short,laps,podium:cupPodium(series),
+ const result={index:career.index,order,place,xp,prize,short:career.short,laps,runs,podium:cupPodium(series),
   best:Math.min(...p.history.filter(h=>h.score.best!=null).map(h=>h.score.best))};
  if(series.inspection)result.inspection=series.inspection;
  result.offs=p.history.filter((h,i,list)=>h.phase!==list[i+1]?.phase).reduce((n,h)=>n+h.score.offs,0);
@@ -182,6 +207,10 @@ export function nextSeason(state){
  if(nextEvent(state)||state.active)return false;
  const teamPlaces=meetingsFor(state).map(e=>teamTable(state,e).find(t=>t.name===teams[0]).rank);
  state.archives.push({season:state.season,wins:state.results.filter(r=>r.place===1).length,teamPlaces});
+ // Keep one detailed season. Earlier seasons retain the compact summary.
+ // Store the original identity and nominations for later team exports.
+ const {season,name,category,entries,omit,results}=state;
+ state.previous={season,name,category,entries,omit,results};
  state.season++;state.results=[];state.entries={};delete state.omit;return true;
 }
 
@@ -232,7 +261,9 @@ export async function finishFinal(state,course,progress,random=Math.random){
 export function careerProtocol(state){
  const isYouth=junior(state);
  const rows=[['Сезон','Дата','Событие','Трасса','Класс','Секунд на дорожке','Место','Пилот','Команда в классе',
-  ...(isYouth?['Место среди заявленных']:[]),'Очки команды']];
+  ...(isYouth?['Место среди заявленных']:[]),'Очки команды',
+  'Моя квалификация, с','Мой лучший в гонке, с','Мои круги в гонке','Мой лучший за этап, с','Опыт за этап','Приз за этап, кр.']];
+ const fmt=n=>Number.isFinite(n)?(Math.round(n*1000)/1000).toFixed(3).replace('.',','):'';
  for(const r of state.results){
   const {date,event,course,model,minutes}=scheduleFor(state)[r.index];
   const names=careerNames(state,model);
@@ -243,8 +274,10 @@ export function careerProtocol(state){
   }
   function add(id,place){
    const c=scores.get(id);
+   const timing=id===0&&r.runs?eventTimes(r.runs):null;
+   const personal=id===0?[fmt(timing?.qualifying),fmt(timing?.racing),r.laps??'',fmt(r.best),r.xp??'',r.prize??'']:['','','','','',''];
    rows.push([state.season,date,titles[event],circuit(course).name,model,r.short?15:minutes*60,place,
-    names[id],c?.name??'',...(isYouth?[c?.scoringPlace||'']:[]),c?.pts??'']);
+    names[id],c?.name??'',...(isYouth?[c?.scoringPlace||'']:[]),c?.pts??'',...personal]);
   }
   r.order.forEach((id,j)=>add(id,j+1));
   for(const r0 of r.inspection?.records??[])if(r0.dsq)add(r0.id,'ДСК');

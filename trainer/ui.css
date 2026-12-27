@@ -657,6 +657,39 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
  #seasonBody :is(th,td){padding:5px}
  .pack{padding:8px 0}
 }
+#modal:has(#careerPanel:not([hidden]) #seasonCalendar){width:min(896px,96vw)}
+#seasonBody .calendarTools{display:flex;align-items:center;justify-content:space-between;margin:10px 0 14px;gap:10px}
+#seasonBody .calendarTools :is(label,h3){margin:0}
+#seasonBody .calendarTools label{display:flex;align-items:center;gap:12px}
+#seasonBody .calendarTools :is(button,select){height:34px;font-size:13px}
+.seasonTotals{display:grid;grid-template-columns:repeat(4,1fr);background:var(--tile);border-left:3px solid var(--red);padding:11px 0;border-radius:4px 10px 10px 4px}
+.seasonTotals>div{padding-inline:clamp(10px,1.8vw,22px)}
+.seasonTotals>div+div{border-left:var(--line)}
+.seasonTotals small{font-size:10px;color:var(--muted);letter-spacing:.04em}
+.seasonTotals b{font:600 24px/1.15 Barlow}
+.seasonTotals>div:nth-child(2) b{color:var(--good)}
+.seasonTable{margin-top:6px}
+#seasonCalendar button{scroll-margin-top:40px}
+#seasonBody #seasonCalendar :is(td,th){white-space:nowrap;padding-block:5px}
+#seasonBody #seasonCalendar th{position:sticky;top:0;padding-block:9px;background:var(--paper);z-index:1}
+#seasonCalendar td:nth-child(3),#seasonCalendar th:nth-child(3){text-align:left}
+#seasonCalendar td:nth-child(3){font-weight:750}
+#seasonCalendar td.raceBest{color:var(--good);font-weight:750}
+#seasonCalendar tr:not(.chosen):hover{background:var(--tile)}
+#seasonCalendar .seasonPlace,#seasonCalendar .seasonLaps{display:inline-flex;font-size:13px;gap:6px;min-width:50px;height:29px;padding-inline:8px;color:var(--primary)}
+#seasonCalendar :is(.seasonPlace,.seasonLaps):after{content:'›';font-size:17px;color:var(--red)}
+#seasonBody .calendarNote{font-size:12px;color:var(--muted);margin:9px 0}
+#seasonBody :is(#lastCheck,#lastLaps,#lastPodium){display:inline-flex;height:33px;padding:0 12px;font-size:13px;margin:0 7px 10px 0}
+@media(max-width:850px){
+ .seasonTable{overflow-x:auto}
+ #modal:has(#careerPanel:not([hidden]) #seasonCalendar){padding-inline:16px}
+ #seasonBody #seasonCalendar :is(td,th){font-size:12px;padding-inline:4px}
+}
+@media(max-height:705px){
+ .seasonTotals{padding:7px 0}
+ .seasonTotals b{font-size:20px}
+ #seasonBody .calendarTools{margin-bottom:8px}
+}
 #seasonBody progress{display:block;width:100%;margin:12px 0 20px;accent-color:var(--good)}
 #seasonBody .buttons:has(#seasonAuto) button{padding-inline:12px;font-size:13px}
 
@@ -1551,7 +1584,7 @@ body:not(.driving) :is(#caution,#telemetry){display:none}
 #tcAudit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin:10px 0 0;padding:10px 12px;border-radius:7px;background:var(--tile);font-variant-numeric:tabular-nums;font-size:14px}
 #scrutineering:has(#tcAudit:not([hidden])) #tcSheet :is(th,td){padding-block:clamp(4px,.8vh,9px)}
 #tourRows .disqualified td:first-child{color:var(--red);font-weight:800}
-#seasonBody button[id^=seasonCheck]{height:28px;padding:0 8px;margin-left:8px;font-size:12px}
+#seasonBody button[id^=seasonCheck]{display:inline-flex;vertical-align:middle;height:28px;padding:0 8px;margin-left:8px;font-size:12px}
 
 /* In-race reference and independent camera selection */
 #cameraHelp,#viewStrip,#viewFeedback{position:absolute;z-index:5;background:#fffaf4fa;border:var(--line);box-shadow:0 6px 24px #28190626;border-radius:12px;pointer-events:none;color:var(--primary);font-variant-numeric:tabular-nums}
