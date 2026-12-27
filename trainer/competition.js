@@ -1,6 +1,6 @@
 import {bodyCard,inspectBodies,copyBodies,shellName,mountLabel} from './body-entry.js';
 import {racePaint} from './paint.js';
-import {countedPart,interruptPit,resumePit,jobName} from './pit-service.js';
+import {countedPart,interruptPit,resumePit,jobName,serviceMs} from './pit-service.js';
 import {postRace,childEntry} from './post-race.js';
 import {callPlan,handover,readmit} from './custody.js';
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate';
@@ -12,6 +12,7 @@ import {canPrepare,preparationLimit,entryNumber,qualifyingRuns,compareRU,splitRU
 import {sequence,centreOut,slots} from './lanes.js';
 import {laneIndex,laneNumber,venues} from './track.js';
 import {Session,dt,cooled} from './simulation.js';
+import {measurements,stintCondition} from './stint-condition.js';
 import {RubberLane} from './rubber.js';
 import {driver} from './racing.js';
 import {intact,worst,adjust} from './damage.js';
@@ -206,6 +207,8 @@ export class TimedHeat{
     s.s=distance+s.gateOffset;s.started=true;
     s.lapStart=-p.score.seconds;s.lapOffs=p.score.lapOffs;
    }
+   s.startReadings=measurements(s);
+   s.clubService=!!p.pit;
    resumePit(this,s,p);
    return s;
   });
@@ -269,7 +272,8 @@ export class TimedHeat{
   for(const [i,s] of this.sessions.entries()){
    if(!s)continue;
    const p=series.pilots[i],score=result(p,s),group=series.groups.findIndex(g=>g.includes(i));
-   p.history.push({phase:series.phase,round:this.round,group,stops:this.stops[group],
+   const condition=stintCondition(this,s);
+   p.history.push({phase:series.phase,round:this.round,group,stops:this.stops[group],condition,
     lane:laneNumber(s.index,s.course.id),score,stint:score.laps+score.part-p.score.laps-p.score.part,
     ...(s.shells?{fitted:s.shells.active}:{}),
     jobs:s.jobs.slice(),...(s.pitLog?{pitLog:s.pitLog}:{}),mechanics:{...s.mechanics},brushless:!!s.car.kit?.brushless,
@@ -280,7 +284,10 @@ export class TimedHeat{
    if(series.config.russian){
     // Permitted free work at lane changes (§2.5.11). Never replace the
     // rear axle or tyres in this break. Preserve pre-service results.
-    if(!p.pendingRepair&&!this.qual&&this.round<widthOf(series)-1)adjust(p.damage);
+    if(!p.pendingRepair&&!this.qual&&this.round<widthOf(series)-1){
+     if(p.damage.body||p.damage.brush)condition.free=true;
+     adjust(p.damage);
+    }
    }else if(i&&(worst(p.damage)>.38||s.tyres.clearance<.2)&&!(series.phase==='final'&&this.round===widthOf(series)-1))service(p);
    s.finish=s.clock;
   }
@@ -368,12 +375,12 @@ export function protocol(series){
     const at=fmt(v.at)+' с · '+jobName(v.job,p.phase==='qual',series.config.model);
     const swap=v.target?' → '+shellName(v.target).toLowerCase():'';
     const origin=v.continued?'продолжение':(v.bench?'стол':'на месте')+' с '+fmt(v.from)+' м';
-    const end=v.left?'снята до конца заезда, остаток '+fmt(v.left*dt)+' с':
+    const end=v.left?'снята до конца заезда, остаток '+fmt(serviceMs(v.left*dt)/1000)+' с':
      (v.bench||v.continued?'за датчиками':'на месте')+' '+fmt(v.to)+' м';
     return at+swap+' · '+origin+' → '+end;
    }):(p.jobs??[]).map(job=>jobName(job,russian&&p.phase==='qual'));
    rows.push([stageName(p.phase,p.group,Math.ceil(sorted.length/n)),p.round+1,p.dsq?'ДСК':position,
-    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.stintTimes.map(fmt).join(' '),
+    name,p.lane,fmt(p.stint),fmt(p.laps+p.part),p.best?fmt(p.best):'',p.condition?fmt(p.condition.paid/1000):p.pit,...['brush','axle','body'].map(k=>fmt(100*p.damage[k])),p.motorTemp==null?'':fmt(p.motorTemp),p.stintTimes.map(fmt).join(' '),
     jobs.join(' / '),m?Math.round(m.axleTurns):'',m?Math.round(m.motorTurns):'',
     ...['dry','support','gear','bearing','carbon','collector'].map(key=>
      !m||p.brushless&&['carbon','collector'].includes(key)?'':fmt(m[key]*100)),

@@ -1788,6 +1788,7 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 .bookHead{height:36px;flex-shrink:0}
 .bookHead small{font-size:10px;letter-spacing:.05em;margin:0}
 #bookLanes{overflow:auto;min-height:0}
+#bookLanes button.padFocus{scroll-margin:0;box-shadow:inset 0 0 0 2px var(--good)}
 #bookStart{margin:18px 10px 0;padding-top:16px;border-top:var(--line);font-size:13px;font-variant-numeric:tabular-nums}
 #bookStart small{font-size:10px}
 #bookRaceTime{display:block;color:var(--red);font:600 32px/1.3 Barlow}
@@ -1853,6 +1854,40 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 #bookPages button{height:30px;font-size:18px}
 #lapBook button:disabled{opacity:.55;cursor:default}
 .bookBottom{padding:13px 22px;border-top:var(--line)}
+#bookCondition:not([hidden])+.bookDetail{display:none}
+#bookCondition{min-width:0;min-height:0;overflow:auto;container-type:size;padding:0 22px;
+ display:flex;flex-direction:column;justify-content:safe center}
+#bookCondition .wearHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;
+ font-size:13px;color:var(--muted)}
+.wearHeading h3{font-size:clamp(16px,4.2cqh,20px);color:var(--primary);margin:0}
+.wearHeading b{font:600 clamp(19px,5.5cqh,26px) Barlow;color:var(--red);margin-left:5px}
+#bookCondition table{font-variant-numeric:tabular-nums;width:100%;border-spacing:0;font-size:13px}
+#bookCondition :is(th,td){text-align:right;padding:0 7px;border-bottom:var(--line);
+ height:clamp(25px,8cqh,40px);white-space:nowrap}
+#bookCondition :is(th,td):first-child{text-align:left}
+#bookCondition th{color:var(--muted);background:var(--tile);font-size:12px}
+#bookCondition th:first-child{border-radius:7px 0 0 7px}
+#bookCondition th:last-child{border-radius:0 7px 7px 0}
+#bookCondition td{font-weight:650}
+#bookCondition td:first-child{font-weight:500}
+#bookCondition .wearRisk{color:var(--red)}
+#bookCondition .wearGain{color:var(--good)}
+#bookCondition button{font-size:13px;background:transparent;height:clamp(23px,7cqh,36px);
+ padding:0 4px;gap:7px;border:0}
+#bookCondition i{display:block;width:11px;height:11px;border:1px solid #2223;border-radius:3px}
+#bookCondition tr:has(button:hover){background:var(--tile)}
+#bookCondition .wearWork{font-size:12px;color:var(--muted);border-left:3px solid var(--red);
+ padding:4px 10px;line-height:1.4;margin:0;overflow:auto;max-height:15cqh}
+#bookWear{white-space:nowrap}
+#bookCondition:not([hidden]){gap:12px}
+#lapBook:has(#bookCondition:not([hidden])) #bookWear{color:var(--good);background:var(--hover)}
+@media(max-height:740px),(max-width:980px){
+ #bookCondition{padding:0 14px}
+ #bookCondition:not([hidden]){gap:5px}
+ #bookCondition :is(td,th,button){padding-inline:4px;font-size:12px}
+ #bookCondition .wearWork{font-size:11px}
+ #lapBook .bookBottom :is(#bookCSV,#bookWear){padding-inline:11px;font-size:13px}
+}
 #bookCSV{white-space:nowrap}
 .bookBottom p{font-size:12px;margin:0 auto 0 0}
 #bookBack{background:var(--red);color:white;min-width:102px}
@@ -1869,7 +1904,8 @@ body:not(.driving) :is(.racePanel,#carTags){display:none!important}
 }
 @media(max-height:655px){
  .bookHead{height:28px}
- #bookLanes button{height:30px}
+ #bookLanes button{height:29px}
+ #bookLanes strong{font-size:17px}
  #bookTimes th,#bookTimes td{padding-block:3px}
 }
 

@@ -13484,3 +13484,107 @@ test('The home camera label gets its full display time from the first rendered f
   overlay.show();overlay.close();draw(own);assert.ok(el('viewStrip').hidden);
  }finally{delete globalThis.document}
 });
+
+import {conditionCSV,measurements,serviceText,stintCondition} from './stint-condition.js';
+
+test('Stint readings keep both worn diameters and the hot finish before the free interval work',()=>{
+ const {series,next}=ruFixture('prod24'),h=next(),s=h.player;
+ s.tyres.advance(420,425,.32);s.motorTemp=60;
+ Object.assign(s.damage,{brush:.38,body:.49,axle:.15});
+ const before=measurements(s);
+ assert.ok(before.left<before.right&&before.clearance<800);
+ const live=tourJournal(h,0).entries.at(-1);
+ assert.ok(live.live);assert.deepEqual(live.condition.end,before);
+ h.complete();
+ const entry=tourJournal(h,0).entries.at(-1);
+ assert.deepEqual(entry.condition.end,before);
+ assert.equal(entry.condition.start.temp,220);
+ assert.match(serviceText(entry.condition),/правка щёток/);
+ const n=next(),after=n.player.startReadings;
+ assert.equal(after.left,before.left);assert.equal(after.right,before.right);
+ assert.equal(after.gear,before.gear);assert.equal(after.axle,150);
+ assert.equal(after.temp,381);assert.equal(after.body,0);assert.equal(after.brush,0);
+ n.player.replaceTyres();n.complete();
+ assert.deepEqual(entry.condition.end,before);
+ const b=savedCupJournal(JSON.parse(JSON.stringify(series)));
+ assert.deepEqual(b.entries[0].condition,entry.condition);
+ assert.equal(conditionCSV(b),conditionCSV(tourJournal(n,0)));
+ const csv=conditionCSV(b).split('\r\n');
+ assert.equal(csv.length,3);assert.ok(csv.every(row=>row.split(';').length===csv[0].split(';').length));
+ assert.ok(!/NaN|undefined/.test(conditionCSV(b)));
+});
+
+test('Tyre work bills only elapsed time, carries to the new lane and records replacement on the final tick',()=>{
+ const {series,next}=ruFixture(),h=next(),s=h.player;
+ s.tyres.advance(1560);s.damage.axle=.2;
+ h.tick=h.limit-270;assert.ok(requestPit(h,s,'tyres',true));
+ for(let i=0;i<120;i++)h.step(0,.55,0);
+ const live=stintCondition(h,s);
+ assert.equal(live.paid,500);assert.equal(live.left,2500);
+ while(!h.results)h.step(0,.55,0);
+ const a=series.pilots[0].history.at(-1).condition;
+ assert.equal(a.paid,1125);assert.equal(a.left,1875);
+ assert.equal(a.pending,'tyres');assert.deepEqual(a.end,live.end);
+ const store=layoutStorage();
+ assert.ok(saveCup(series,series.groups.map(freshLanes),store));
+ const saved=loadCup(store);
+ const second=new TimedHeat(saved.series,circuit(),s.car,saved.banks,cleanRun);
+ const b=second.player;
+ assert.equal(stintCondition(second,b).paid,0);
+ second.tick=0;
+ for(let i=0;i<449;i++)second.step(0,.55,0);
+ assert.equal(measurements(b).clearance,a.end.clearance);
+ second.step(0,.55,0);
+ const paid=stintCondition(second,b);
+ assert.equal(a.paid+paid.paid,3000);assert.equal(paid.left,undefined);
+ assert.equal(paid.end.axle,200);assert.equal(paid.end.clearance,800);
+ assert.equal(paid.continued,'tyres');
+ assert.match(serviceText(paid),/Замена задних шин \(продолжение\)/);
+ second.complete();
+ assert.deepEqual(savedCupJournal(saved.series).entries.at(-1).condition,paid);
+ const charges=protocol(saved.series).split('\r\n').map(s=>s.slice(1,-1).split('";"'))
+  .filter(row=>row[3]===saved.series.pilots[0].name).map(row=>row[8]);
+ assert.deepEqual(charges.slice(-2),['1,125','1,875']);
+});
+
+test('A club grid stop is not billed in advance and missing old readings are not filled from another run',()=>{
+ const series=createSeries({course:'orsk',model:'f132',lane:2,count:8,level:1,qual:20,duration:20});
+ const next=()=>new TimedHeat(series,circuit('orsk'),tunedProfile('f132'),[freshLanes()],cleanRun);
+ next().complete();next().complete();
+ const p=series.pilots[0];
+ delete p.history.at(-1).condition;
+ service(p);
+ const h=next(),s=h.player;
+ assert.equal(stintCondition(h,s).paid,0);assert.equal(stintCondition(h,s).left,3000);
+ h.tick=0;
+ for(let i=0;i<360;i++)h.step(0,.55,0);
+ assert.equal(stintCondition(h,s).paid,1500);
+ for(let i=0;i<360;i++)h.step(0,.55,0);
+ h.complete();
+ const b=savedCupJournal(series),rows=conditionCSV(b).split('\r\n');
+ assert.equal(b.entries[0].condition,undefined);assert.equal(b.entries[1].condition.paid,3000);
+ assert.match(rows[1],/Нет замеров/);assert.match(rows[2],/перед стартом/);
+ assert.equal(rows[1].split(';').length,rows[2].split(';').length);
+ assert.ok(!/NaN|undefined/.test(rows.join('')));
+});
+
+test('Every tyre-change split reconciles to 3000 ms, including half-millisecond boundaries',()=>{
+ const {next}=ruFixture('prod24'),h=next(),s=h.player;
+ s.tyres.advance(60);
+ h.tick=0;
+ const completed={...s,pitLog:[{job:'tyres',continued:true}],jobs:['tyres']};
+ for(let ticks=1;ticks<3/dt;ticks++){
+  const left=ticks*dt,charged=3-left;
+  Object.assign(s,{clock:60,pitTime:60+left,servicing:'tyres',serviced:0,
+   pitLog:[{job:'tyres',at:60-charged}]});
+  const pause=stintCondition(h,s);
+  s.serviced=charged;
+  s.pitLog[0].billed=charged;
+  const first=stintCondition(h,s);
+  completed.serviced=left;
+  const second=stintCondition(h,completed);
+  assert.equal(first.paid,pause.paid);
+  assert.equal(first.left,second.paid);
+  assert.equal(first.paid+second.paid,3000);
+ }
+});

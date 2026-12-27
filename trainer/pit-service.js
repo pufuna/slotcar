@@ -10,6 +10,9 @@ import {sensorRadius} from './stop-zones.js';
 // §2.5.15 specifies the return point, not the tools or the durations.
 // None of the represented venues has a documented separate pit lane.
 export const afterGate=sensorRadius+.01;
+// Project clock differences back to whole ticks before rounding. This
+// gives the same residual at order time, on transfer and on resumption.
+export const serviceMs=seconds=>Math.round(Math.round(seconds/dt)*1000/(1/dt));
 const russian=heat=>!!heat?.series?.config.russian;
 export const trackside=job=>job==='adjust'||job==='tyres'||job==='oil';
 export function jobName(job,qual,model){

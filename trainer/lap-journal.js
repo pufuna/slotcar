@@ -1,5 +1,6 @@
 import {personalRuns,scheduleFor} from './career.js';
 import {countedPart} from './pit-service.js';
+import {stintCondition} from './stint-condition.js';
 import {choices} from './setup.js';
 import {lapSetup,setupAtLine,crossingOrder} from './lap-setup.js';
 import {traceFor} from './practice-trace.js';
@@ -119,6 +120,7 @@ export function sprintJournal(s,name,online=false){
 function stageEntry(run,qual,before){
  const {lane,round,times,score}=run;
  const entry=stint(lane,(qual?'Попытка ':'Заезд ')+(round+1),times??[],round+1);
+ if(run.condition)entry.condition=run.condition;
  if(!qual&&score){
   const total=score.laps+score.part;
   const gained=run.stint??total-(before?.laps??0)-(before?.part??0);
@@ -197,6 +199,10 @@ export function tourJournal(heat,id){
   entries.push(stageEntry({lane:laneNumber(s.index,course),round:heat.round,times:s.laps,score},qual,before));
   mode=stageName(phase,heat.grids.findIndex(grid=>grid.includes(s)),heat.grids.length);
  }else mode=recordedTitle(heat.series,pilot,phase);
+ if(s?.startReadings&&(heat.trial||!heat.results)){
+  entries.at(-1).condition=stintCondition(heat,s);
+  entries.at(-1).live=!heat.results;
+ }
  return {course,name:pilot.name,model:car.name,mode,
   qual,selected:entries.length===1?0:-1,entries};
 }

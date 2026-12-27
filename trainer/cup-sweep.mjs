@@ -5,6 +5,7 @@ import {createSeries,finalRows,freeLanes,pickLane,TimedHeat,freshLanes,protocol}
 import {saveCup,loadCup} from './tour-ui.js';
 import {savedCupJournal,tourJournal,journalCSV,journalRows,lapStats} from './lap-journal.js';
 import {classification} from './career.js';
+import {conditionCSV,measurements} from './stint-condition.js';
 import {template,design} from './layout.js';
 import {circuit,venues,forgetLayout} from './track.js';
 import {qualifyingRuns} from './ru-race.js';
@@ -54,6 +55,8 @@ for(const [track,model,count,cut] of mixed?production:process.argv.includes('--g
   for(const s of heat.sessions)if(s){
    const live=tourJournal(heat,s.pilotId),saved=savedCupJournal(read.series,s.pilotId,heat.phase);
    assert.equal(journalCSV(live),journalCSV(saved));
+   assert.equal(conditionCSV(live),conditionCSV(saved));
+   assert.deepEqual(saved.entries.at(-1).condition.end,measurements(s));
    if(!live.qual){
     const d=live.entries.at(-1).distance;
     assert.ok(Math.abs(d.gained+d.from-s.laps.length-d.to)<1e-8);

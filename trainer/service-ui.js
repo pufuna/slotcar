@@ -5,7 +5,7 @@ import {axialLabel} from './axial.js';
 import {brushLabel,brushResistance} from './contacts.js';
 import {gearLabel} from './gearing.js';
 import {applicable,binding,contactResistance,maintenanceDue,meshEfficiency,operations,overhaul} from './mechanics.js';
-import {canPit,requestPit,jobName,pitPlan,pitSeconds,afterGate,trackside,willTransfer} from './pit-service.js';
+import {canPit,requestPit,jobName,pitPlan,pitSeconds,serviceMs,afterGate,trackside,willTransfer} from './pit-service.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
@@ -39,7 +39,7 @@ export function serviceMenu(car,heat,back,resume,serviced){
  };
  function review(job,source){
   const {seconds,carry,part:progress,from}=pitPlan(heat,car,job);
-  const reset=bench||carry>0;
+  const reset=bench||carry>0,remaining=serviceMs(carry)/1000;
   display(true);
   $('pitKindLabel').textContent=(bench?'На столе':'У трассы')+' · '+seconds+' с';
   $('pitOperation').textContent=job==='swap'?shellName(car.shells.active)+' → '+shellName(3-car.shells.active).toLowerCase()+' кузов':
@@ -47,7 +47,7 @@ export function serviceMenu(car,heat,back,resume,serviced){
   $('pitFrom').textContent=car.started?fmt(from,2)+' м от старта':'До старта круга';
   $('pitTo').textContent=reset?'За датчиками · '+Math.round(afterGate*100)+' см':'На то же место';
   $('pitPlan').textContent=carry>0?
-   'До смены дорожки — '+fmt(seconds-carry,3)+' с. На следующей дорожке останется '+fmt(carry,3)+' с работы. В перерыве таймер остановится.':
+   'До смены дорожки — '+fmt(seconds-remaining,3)+' с. На следующей дорожке останется '+fmt(remaining,3)+' с работы. В перерыве таймер остановится.':
    'После подтверждения гонка продолжится. Время ремонта входит во время круга.';
   $('pitEffect').textContent=reset?
    'Зачтутся полные круги. Потеря дистанции — '+fmt(progress,3)+' круга.':

@@ -44,6 +44,7 @@ export function readmit(heat){
   const tyres=heat.sessions[id].tyres;
   if(tyres.clearance+1e-8>=freshClearance)continue;
   (note.newPair??={})[id]=tyres.clearance;
+  if(!heat.practice&&last.condition)last.condition.newPair=true;
   Object.assign(pilot,{wear:0,exposure:0,split:0});
  }
 }

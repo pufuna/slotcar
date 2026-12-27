@@ -282,6 +282,7 @@
     </dl>
    </div>
   </section>
+  <section id="bookCondition" hidden aria-live="polite"></section>
   <section class="bookDetail">
    <div id="bookStats" aria-live="polite">
     <div><small id="bookCountLabel">Круги</small><b id="bookCount"></b></div>
@@ -310,6 +311,7 @@
  </div>
  <div class="bookBottom">
   <p id="bookNote"></p>
+  <button id="bookWear" hidden title="Износ и сервис · X на геймпаде">Износ и сервис</button>
   <button id="bookTrace" hidden>Разбор круга</button>
   <button id="bookCSV">Сохранить CSV</button><button id="bookBack" class="hot">Назад</button>
  </div>
@@ -762,7 +764,7 @@
   <div class="tableScroll"><table><thead><tr><th>Место</th><th>Пилот</th><th>Дор.</th><th id="tourPrimary"></th><th id="tourSecondary"></th><th id="tourGap">Отставание, с</th></tr></thead><tbody id="tourRows"></tbody></table></div>
   <p id="tourNext"></p>
   <label id="lanePick" class="tourMode" hidden>Старт в финале<select id="finalLane"></select></label>
-  <div id="tourService"><span id="tourCondition"></span><button id="raceService">Привод</button><button id="tourRepair">Ремонт и шины · 3 с</button></div>
+  <div id="tourService"><span id="tourCondition"></span><button id="tourWear">Замеры</button><button id="raceService">Привод</button><button id="tourRepair">Ремонт и шины · 3 с</button></div>
  </div>
  <div id="tourRoute"></div>
  <p id="tourStatus"></p>

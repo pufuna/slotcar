@@ -8,6 +8,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 app.whenReady().then(async()=>{
  const {careerProtocol,eventTimes}=await import('./career.js');
  const {journalCSV,careerJournal}=await import('./lap-journal.js');
+ const {conditionCSV}=await import('./stint-condition.js');
  const dir=process.argv[process.argv.findIndex(a=>a.endsWith('career-check.cjs'))+1];
  const read=id=>JSON.parse(readFileSync(join(dir,id+'.json')));
  const adult=read('adult-done'),u14=read('u14-partial'),u18=read(process.argv.includes('--long-youth')?'long-u18-done':'u18-done');
@@ -79,6 +80,18 @@ app.whenReady().then(async()=>{
  assert.equal(await js('load().results.length'),0);
  assert.ok(await js("checkFit()"));
  await shot('archive');
+ await js("click('seasonLaps3');0");
+ if(adult.results[3].runs[0].condition){
+  await js("click('bookWear');click('bookCSV');0");
+  assert.equal(await js("fileName"),'Slotcar-season-1-round-4-semi-service.csv');
+  assert.equal(await js('csv'),conditionCSV(careerJournal(adult,3,'semi')));
+  await js("choose('bookStage','qual');0");
+  assert.ok(await js("visible('bookCondition')&&!visible('bookTimes')"));
+  await js("choose('bookPilot','2');choose('bookStage','final');0");
+  assert.ok(await js("visible('bookCondition')"));
+  await shot('season-wear');
+ }else assert.ok(!await js("visible('bookWear')"));
+ await js("click('bookClose');0");
  console.log('All 14 events, elimination, season rollover, archive and both CSV files OK');
  await js("category('u18');0");
  assert.equal(await js("visible('seasonLaps0')"),false);

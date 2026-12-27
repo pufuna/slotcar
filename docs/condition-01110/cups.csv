@@ -1,0 +1,11 @@
+track,slots,class,entrants,heats,laps,max_save_bytes,stops,protocol_rows
+ufa,8,prod32,2,9,214,275029,2,18
+umelets,8,prod32,8,9,742,364189,2,72
+anaconda,8,prod32,17,9,1094,847709,3,153
+kuznetsk,8,prod32,24,9,2106,1017908,14,216
+orsk,8,prod32,40,9,3074,1476816,10,360
+ufa,8,g7,8,10,1245,467012,33,80
+umelets,8,g7,10,18,2437,691295,18,164
+kuznetsk,8,g7,17,26,5024,1058637,61,362
+anaconda,8,g7,9,18,1571,615515,26,154
+orsk,8,g7,40,34,10380,1687314,160,848

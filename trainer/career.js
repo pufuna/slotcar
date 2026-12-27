@@ -170,7 +170,7 @@ export function personalRuns(series){
   groups.set(h.phase,Math.max(groups.get(h.phase)??1,h.group+1));
  return series.pilots[0].history.map(h=>({
   phase:h.phase,group:h.group,groups:groups.get(h.phase),round:h.round,lane:h.lane,
-  times:h.times.map(t=>Math.round(t*1000)/1000),
+  ...(h.condition?{condition:h.condition}:{}),times:h.times.map(t=>Math.round(t*1000)/1000),
   score:{laps:h.score.laps,part:h.score.part}
  }));
 }

@@ -1,6 +1,8 @@
 import {stripeColor} from './lanes.js';
 import {openTrace,closeTrace} from './trace-ui.js';
 import {saveCSV} from './results.js';
+import {conditionCSV} from './stint-condition.js';
+import {drawCondition} from './stint-condition-ui.js';
 import {entryNumber} from './ru-race.js';
 import {finalRows} from './competition.js';
 import {careerJournal,savedCupJournal,lapStats,journalRows,journalCSV,journalTime,journalDuration} from './lap-journal.js';
@@ -59,9 +61,12 @@ function selectJournal(options,index,first,second,read){
  select();
 }
 
-export function openJournal(book){
+export function openJournal(book,showWear=false){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
  const {name,model,mode,course,practice,entries,qual,split}=book;
+ const wear=$('bookWear'),panel=$('bookCondition');
+ wear.hidden=!entries.some(e=>e.condition);
+ let inspect=!wear.hidden&&(showWear||dialog.open&&!panel.hidden);
  const distance=!!entries[0]?.distance;
  const laps=n=>journalTime(Math.round(n*1000));
  dialog.classList.toggle('distanceBook',distance);
@@ -177,6 +182,20 @@ export function openJournal(book){
  }
  function draw(){
   for(const [i,b] of buttons)b.setAttribute('aria-pressed',selected===i);
+  panel.hidden=!inspect;
+  wear.textContent=inspect?'Круги':'Износ и сервис';
+  wear.title=(inspect?'Время кругов':'Износ и сервис')+' · X на геймпаде';
+  $('bookCSV').disabled=!inspect&&!session.count&&!distance;
+  if(inspect){
+   $('bookTrace').hidden=true;
+   drawCondition(panel,book,selected,index=>{
+    selected=index;draw();buttons.get(index).focus();
+   });
+   set('bookNote',selected<0?
+    (entries.some(e=>e.live)?'Последняя строка показывает состояние на паузе.':'Показаны замеры на финише каждого заезда.'):
+    'Температура расчётная. Повреждения показаны до правки в перерыве.');
+   return;
+  }
   rows=journalRows(book,selected,fastest,filter);
   const stats=lapStats(rows);best=stats.best;
   set('bookCount',stats.count);set('bookBest',journalTime(best));set('bookMean',journalTime(stats.average));
@@ -212,15 +231,18 @@ export function openJournal(book){
  $('bookPrev').onclick=()=>{if(page>0){page--;renderPage()}};
  $('bookNext').onclick=()=>{if((page+1)*perPage<rows.length){page++;renderPage()}};
  $('bookSort').onclick=()=>{fastest=!fastest;draw()};
- $('bookCSV').disabled=!session.count&&!distance;
+ wear.onclick=()=>{inspect=!inspect;draw()};
  const category=career?.category?career.category+'-':'';
  const file=career?'Slotcar-'+category+'season-'+career.season+'-round-'+(career.index+1)+'-'+book.saved.phase:'Slotcar-laps-'+course.id;
- $('bookCSV').onclick=()=>saveCSV(journalCSV(book),file+'.csv');
+ $('bookCSV').onclick=()=>inspect?
+  saveCSV(conditionCSV(book),file.replace('Slotcar-laps-','Slotcar-')+'-service.csv'):
+  saveCSV(journalCSV(book),file+'.csv');
  $('bookClose').onclick=$('bookBack').onclick=()=>dialog.close();
  dialog.onclose=()=>{
   if(dialog.open)return;
   // Drop the detached snapshot and handlers, including long practices.
   closeTrace();lanes.replaceChildren();body.replaceChildren();
+  panel.replaceChildren();panel.hidden=wear.hidden=true;wear.onclick=null;
   for(const id of ['bookPilot','bookStage','bookBuild']){
    $(id).onchange=null;$(id).replaceChildren();
   }

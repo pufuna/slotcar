@@ -214,6 +214,7 @@ export function padUI(ui){
      if(action==='accept'&&focus===$('bookPilot')){mark($('bookStage'));return}
      if(action==='accept'&&focus===$('bookStage')){mark(initial(menu));return}
     }
+    if(action==='inspect'&&available($('bookWear'))){activate($('bookWear'));return}
     if(action==='inspect'&&available($('bookTrace'))){activate($('bookTrace'));return}
     if(available($('tracePosition'))){
      if(action==='back'){activate($('traceBack'));return}
