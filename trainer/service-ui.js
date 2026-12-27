@@ -21,7 +21,7 @@ function restriction(heat,car){
  if(heat?.results)return 'Заезд окончен. Работы с приводом доступны во время следующего заезда.';
  if(heat?.countdown)return 'Обслуживание доступно после старта.';
  if(car.out)return 'Дождись возвращения модели в паз.';
- if(car.clock+1e-8<car.pitTime)return 'Сервис уже идёт. Осталось '+Math.ceil(car.pitTime-car.clock)+' с.';
+ if(car.clock+1e-8<car.pitTime)return 'Сервис уже идёт. Осталось '+fmt(serviceMs(car.pitTime-car.clock)/1000,3)+' с.';
  return '';
 }
 export function serviceMenu(car,heat,back,resume,serviced){

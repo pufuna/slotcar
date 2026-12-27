@@ -2047,6 +2047,8 @@ body:not(.gamepad) .gridPadHint{display:none}
 /* Practice telemetry lives inside the paused lap journal. */
 #bookTrace{background:var(--tile);white-space:nowrap}
 #bookTrace:hover{background:var(--hover)}
+.gamepad #bookWear::before,.gamepad #bookTrace::before{content:'X · '}
+.gamepad #bookWear:not([hidden])+#bookTrace::before{content:'Y · '}
 #bookRows .openTrace{margin-left:auto;height:auto;line-height:inherit;padding:0 3px;font-size:inherit;color:var(--red);text-decoration:underline;text-underline-offset:3px}
 #lapBook.analysing #bookBuildPicker,#lapBook.analysing>.bookBody,#lapBook.analysing>.bookBottom{display:none}
 #analysis{overflow:auto}

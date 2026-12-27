@@ -4,6 +4,7 @@ import {dt} from './simulation.js';
 import {damageGrip} from './damage.js';
 import {servicing} from './ru-race.js';
 import {Contacts} from './collisions.js';
+import {startRun} from './run-readings.js';
 import {validInput} from './heat.js';
 
 function advance(car,gas,brake,choke,laps){
@@ -23,6 +24,7 @@ const receiveLimit=2*(leadLimit+60);
 export class HeatQueue{
  constructor(cars,laps){
   this.cars=cars;this.laps=laps;this.contacts=new Contacts();
+  for(const s of cars)startRun(s);
   this.streams=new Map(cars.map(car=>[car.index,{sent:0,received:0,packets:[],car}]));
   this.tick=0;
  }
@@ -249,7 +251,7 @@ export class BotHeat{
  constructor(player,rivals,laps,level,random=Math.random){
   this.player=player;this.cars=[player,...rivals];this.laps=laps;
   this.lapRace=true;this.pitDuration=3;
-  for(const s of this.cars){s.jobs=[];s.serviced=s.pitTime=0;s.servicing=false}
+  for(const s of this.cars){s.jobs=[];s.serviced=s.pitTime=0;s.servicing=false;startRun(s)}
   this.drivers=rivals.map((rival,i)=>{
    rival.level=Array.isArray(level)?level[i]:level;
    return driver(rival,rival.level,random);

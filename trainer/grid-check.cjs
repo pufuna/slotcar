@@ -1,4 +1,5 @@
 // Run with electron grid-check.cjs after npm run build.
+// Add --service [--group] [--shots <folder>] to inspect quick-race work.
 // Test actual bundled UI on its own isolated clock, independent of GPU speed.
 const {app,BrowserWindow}=require('electron'),assert=require('node:assert/strict');
 const path=require('node:path');
@@ -36,6 +37,9 @@ app.whenReady().then(async()=>{
    resolve(true);
   });
  })`);
+ if(process.argv.includes('--service')){
+  await checkService(win,js,process.argv.includes('--group'));app.exit(0);return;
+ }
  const start=await js(`(()=>{
   window.tones=[];
   const on=OscillatorNode.prototype.start;
@@ -78,3 +82,82 @@ app.whenReady().then(async()=>{
  app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});
 setTimeout(()=>app.exit(2),240000);
+
+async function checkService(win,js,group){
+ const shot=async label=>{
+  if(!process.argv.includes('--shots'))return;
+  const dir=process.argv[process.argv.indexOf('--shots')+1];
+  await new Promise(resolve=>setTimeout(resolve,450));
+  require('node:fs').writeFileSync(path.join(dir,label+'.jpg'),(await win.webContents.capturePage()).toJPEG(94));
+ };
+ const fit=async()=>{
+  const sizes=await js(`['bookLanes','bookCondition','lapBook'].map(id=>{
+   const d=el(id);return [id,d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]
+  })`);
+  console.log('Sizing',sizes);
+  assert.ok(sizes.every(([,w,h])=>w<=1&&h<=1));
+ };
+ await js(`window.table=()=>document.querySelector('#botRows tr.me').lastChild.innerText;
+  window.log=()=>document.querySelector('#botRows tr.me .pilotTimes').click();
+  window.total=()=>document.querySelector('#bookCondition .wearHeading b').textContent;
+  window.work=()=>document.querySelector('#bookCondition .wearWork').textContent;
+  window.pick=i=>el('bookLanes').children[i].click();
+  const create=URL.createObjectURL;
+  URL.createObjectURL=b=>{if(b.type.startsWith('text/csv'))window.csv=b.text();return create.call(URL,b)};
+  HTMLAnchorElement.prototype.click=function(){window.fileName=this.download};
+  window.run=ms=>{while(ms>250){frameFor(250);ms-=250}if(ms)frameFor(ms)};
+  window.grid=()=>{
+   frameFor(35);frameFor(35);
+   if(!el('botBar').textContent.includes('Старт через 3'))throw Error(el('botBar').textContent);
+   run(3000);
+  };
+  frameFor(30);click('bots');click('${group?'practiceMode':'sprintMode'}');el('botCount').value=2;
+  el('botMinutes').value=0;el('botLaps').value=5;click('botGo');
+  grid();run(125);click('pause');
+  if(el('quickRepair').disabled)throw Error('Repair still locked');
+  click('quickRepair');run(1125);0`);
+ const bar=await js("el('botBar').textContent");
+ console.log('Live',bar);
+ assert.match(bar,/До выезда 1,9 с/);
+ const progress=await js("click('pause');table()");
+ console.log('Pause',progress);
+ assert.match(progress,/1,125\s*Ещё 1,875 с/);
+ if(!group){
+  await js("click('botCSV');0");
+  assert.match(await js('csv'),/"Сервис";"1,250";"0";"1,125"/);
+ }
+ await js("log();click('bookWear');0");
+ await fit();
+ assert.equal(await js("total()"),'1,125 с');
+ assert.match(await js("work()"),/осталось 1,875 с/);
+ if(!group){
+  await shot('sprint-stop');
+  const summary=await js("click('bookCSV');csv");
+  assert.match(summary,/"1,125";"1,875"/);
+  assert.match(await js('fileName'),/-service.csv/);
+  const completed=await js("click('bookClose');pass(90000);click('botGo');run(1875);click('pause');table()");
+  assert.equal(completed,'3,000');
+  await js("document.querySelector('#botRows tr:not(.me) .pilotTimes').click();click('bookWear');0");
+  assert.ok(await js("!el('bookCondition').hidden"));
+  assert.equal(await js('total()'),'0,000 с');
+  console.log('Sprint, pause, pilot selection, CSV and exact completion OK');
+  return;
+ }
+ await js("click('bookClose');click('groupNext');grid();run(1875);click('pause');log();click('bookWear');0");
+ assert.equal(await js("total()"),'1,875 с');
+ assert.match(await js("work()"),/продолжение/);
+ await shot('continuation');
+ assert.equal(await js("pick(0);total()"),'3,000 с');
+ await fit();
+ await shot('visits');
+ await js("click('bookCSV');0");
+ const csv=await js("csv");
+ assert.equal(csv.split('\r\n').length,3);
+ assert.match(csv,/"1,125";"1,875"/);
+ assert.match(csv,/"1,875";"";"Ремонт и шины \(продолжение\)"/);
+ await js("pick(1);click('bookWear');0");
+ assert.equal(await js("el('bookLanes').children.length"),2);
+ await js("click('bookWear');0");
+ assert.equal(await js("total()"),'1,125 с');
+ console.log('Grid countdown during service, both visits, CSV and return OK');
+}

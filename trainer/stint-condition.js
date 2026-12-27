@@ -1,15 +1,8 @@
 import {jobName,pitSeconds,serviceMs} from './pit-service.js';
 import {csvRows,safeName} from './results.js';
 
-// Measurements only. Never feed these rounded values back into the physics.
-// µm for chassis / spur gaps and both diameters, tenths for °C and %.
-const milli=x=>Math.round(x*1000);
-export function measurements(s){
- const t=s.tyres,d=s.damage;
- return {clearance:milli(t.clearance),gear:t.gearGap==null?null:milli(t.gearGap),
-  left:milli(2*(t.freshRadius-t.leftLoss)),right:milli(2*(t.freshRadius-t.rightLoss)),
-  temp:Math.round(s.motorTemp*10),brush:milli(d.brush),axle:milli(d.axle),body:milli(d.body)};
-}
+import {measurements} from './run-readings.js';
+export {measurements};
 
 // A club interval job is fitted before the grid and charged on departure.
 // A transferred Russian job is fitted on the last tick of paid time.
@@ -62,10 +55,10 @@ export function conditionCSV(book){
  const header=['Трасса','Класс','Пилот','Режим','Заезд','Дорожка','Статус'];
  for(const [,name,unit] of dimensions)header.push(name+' на старте, '+unit,name+' в конце, '+unit);
  const data=[[...header,'Сервис, с','Осталось, с','Работы']];
- for(const e of book.entries){
+ for(const e of book.visits??book.entries){
   const c=e.condition;
   const row=[safeName(book.course.city+' · '+book.course.name),book.model,safeName(book.name),book.mode,
-   e.round??'',e.lane,!c?'Нет замеров':e.live?'Пауза':'Финиш'];
+   e.round??'',e.lane,!c?'Нет замеров':e.status??(e.live?'Пауза':'Финиш')];
   for(const [key,,unit] of dimensions)for(const state of [c?.start,c?.end]){
    row.push(state?.[key]==null?'':reading(state[key],unit));
   }

@@ -12549,8 +12549,17 @@ test('Rotating shared practice settles the rail impact without adding race time 
   for(let i=0;i<Math.round(a.clock/dt);i++)servicing(h,b,true);
   const clock=a.clock,due=b.pitTime-b.clock;
   assert.ok(due>0);
-  if(finish)h.stop(false);
+  if(finish){
+   h.stop(false);
+   const report=practiceJournal(a,'Пилот',true).visits[0];
+   assert.ok(!report.live);
+   assert.equal(report.condition.end.body,measurements(normal).body);
+   assert.equal(report.condition.end.axle,measurements(normal).axle);
+   assert.equal(a.clock,clock);assert.equal(b.pitTime-b.clock,due);
+  }
   assert.ok(h.rotate(h.next));
+  const history=practiceJournal(h.cars[slot],'Пилот',true).visits;
+  assert.deepEqual(history[0].condition.end,history[1].condition.start);
   assert.deepEqual(h.cars[slot].damage,normal.damage);
   assert.ok(h.cars.every(s=>s.clock===clock&&!s.out&&!s.loose&&!s.started));
   const other=h.cars[1-slot];
@@ -13278,6 +13287,8 @@ test('Race packets preserve a delayed first gas and every gate on both pilot jou
   assert.ok(own.split.finished);assert.equal(own.split.gas,i?500:0);
   assert.equal(own.mode,'Гонка с друзьями');
   assert.deepEqual(own.split,guest.split);assert.equal(journalCSV(own),journalCSV(guest));
+  assert.deepEqual(own.entries[0].condition.end,measurements(a.cars[i]));
+  assert.equal(conditionCSV(own),conditionCSV(guest));
  }
 });
 
@@ -13586,5 +13597,144 @@ test('Every tyre-change split reconciles to 3000 ms, including half-millisecond 
   assert.equal(first.paid,pause.paid);
   assert.equal(first.left,second.paid);
   assert.equal(first.paid+second.paid,3000);
+ }
+});
+
+import {fieldService} from './run-readings.js';
+test('The sprint clock, pit report and CSV count an unfinished job at the player finish',()=>{
+ const c=circuit('orsk'),p=tunedProfile('prod24');
+ const me=new Session(3,p,c),bot=new Session(6,p,c);
+ bot.damage.axle=.2;bot.motorTemp=55;bot.tyres.advance(420);
+ const start=measurements(bot),h=new BotHeat(me,[bot],5,1,cleanRun);
+ h.tick=Math.round(25.325/dt);me.clock=bot.clock=25.325;
+ assert.ok(requestPit(h,bot));
+ for(let i=0;i<270;i++)h.step(0,.55,0);
+ const paused=sprintJournal(bot,'Бот'),reading=paused.entries[0].condition;
+ assert.equal(reading.paid,1125);assert.equal(reading.left,1875);
+ assert.equal(reading.pending,'repair');
+ assert.deepEqual(reading.start,start);
+ assert.equal(reading.end.axle,200);assert.ok(reading.end.temp<start.temp);
+ assert.match(conditionCSV(paused),/"Пауза"/);
+ me.laps=Array.from({length:5},()=>({time:5.25}));me.finish=me.clock;
+ const snap=sprintJournal(bot,'Бот',false,true);
+ assert.match(conditionCSV(snap),/"На финише игрока"/);
+ assert.ok(sprintProtocol(h,'Я').split('\r\n').some(r=>r.endsWith('"Сервис";"26,450";"0";"1,125"')));
+ const held=conditionCSV(snap);
+ for(let i=0;i<480;i++)h.step(0,.55,0);
+ assert.equal(conditionCSV(sprintJournal(bot,'Бот',false,true)),held);
+ assert.equal(bot.damage.axle,.2);assert.equal(bot.serviced,0);
+});
+
+test('Shared practice logs chronological visits separately from lap totals on a revisited lane',()=>{
+ const h=practiceGroup(circuit('umelets'),0,2);
+ const initial=h.player.index;
+ const play=n=>{
+  while(h.countdown)h.step(1,.55,0);
+  for(let i=0;i<n;i++)h.step(0,.55,0);
+ };
+ const lap=time=>h.player.laps.push({time,offs:0});
+ play(0);lap(5.5);
+ h.player.damage.axle=.4;h.player.tyres.advance(400);h.player.motorTemp=65;
+ assert.ok(requestPit(h,h.player));
+ play(270);
+ const first=practiceJournal(h.player,'Клуб',true),old=conditionCSV(first);
+ assert.ok(h.rotate(h.next));
+ const second=h.player.index;
+ assert.equal(fieldService(h.player).paid,1125);
+ play(3);
+ assert.ok(h.rotate(initial));play(446);
+ assert.equal(h.player.damage.axle,.4);
+ const book=()=>practiceJournal(h.player,'Клуб',true);
+ const visits=book().visits;
+ assert.deepEqual(visits.map(v=>v.lane),[1,3,1]);
+ assert.equal(visits[1].condition.left,1863);
+ assert.equal(visits[2].condition.left,4);
+ assert.equal(visits[2].condition.continued,'repair');
+ assert.match(serviceText(visits[1].condition),/продолжение/);
+ play(1);lap(4.5);
+ assert.equal(h.player.damage.axle,0);assert.equal(h.player.tyres.seconds,0);
+ assert.equal(visits[2].condition.end.axle,400);
+ assert.ok(h.rotate(second));play(1);h.stop();
+ const last=book();
+ assert.deepEqual(last.entries.map(e=>e.rows.length),[2,0]);
+ assert.deepEqual(last.visits.map(v=>v.rows.map(r=>r.time)),[[5500],[],[4500],[]]);
+ assert.equal(last.visits[2].rows[0].index,2);
+ const records=last.visits.map(v=>v.condition);
+ assert.equal(records.reduce((n,c)=>n+c.paid,0),3000);
+ assert.deepEqual(records.map(c=>c.jobs),[[],[],['repair'],[]]);
+ for(const [i,c] of records.entries())if(i)assert.deepEqual(c.start,records[i-1].end);
+ assert.equal(conditionCSV(first),old);
+ assert.equal(conditionCSV(last).split('\r\n').length,5);
+ assert.equal(journalCSV(last).split('\r\n').length,3);
+ assert.ok(!conditionCSV(last).includes('Пауза'));
+ assert.equal(book().visits.length,4);
+});
+
+test('Repeated lane changes never convert a pending repair into free work or extra milliseconds',()=>{
+ const h=practiceGroup(circuit('ufa'),0,1);
+ h.tick=0;h.player.damage.body=.12;
+ assert.ok(requestPit(h,h.player));
+ let cumulative=0;
+ for(let i=1;i<=720;i++){
+  h.step(0,.55,0);
+  const c=fieldService(h.player);
+  assert.equal(c.paid+c.left,3000);
+  assert.equal(c.left,Math.round((720-i)*1000/240));
+  if(i<720){
+   assert.equal(h.player.damage.body,.12);
+   assert.ok(h.rotate(h.next));h.tick=0;
+   cumulative+=h.player.visits.at(-1).condition.paid;
+   assert.equal(cumulative,c.paid);
+  }
+ }
+ assert.equal(h.player.damage.body,0);
+ const b=practiceJournal(h.player,'Тест',true);
+ assert.equal(b.visits.length,720);
+ assert.equal(b.visits.reduce((n,v)=>n+v.condition.paid,0),3000);
+ assert.match(serviceText(b.visits.at(-1).condition),/продолжение/);
+ assert.doesNotMatch(conditionCSV(b),/undefined|NaN|Infinity/);
+});
+
+test('A group service log names each operation once and stops adding time when driving resumes',()=>{
+ const h=practiceGroup(circuit('kuznetsk'),0,1);
+ const s=h.player;h.tick=0;
+ let total=0;
+ for(const [job,op] of Object.entries(operations)){
+  if(!applicable(s.car,job))continue;
+  s.mechanics[op.keys[0]]=.7;
+  assert.ok(requestPit(h,s,job));
+  for(let i=0;i<op.seconds*240;i++)h.step(0,.55,0);
+  total+=1000*op.seconds;
+  const c=practiceJournal(s,'Гость',true).visits[0].condition;
+  assert.equal(c.paid,total);assert.ok(!c.pending);assert.equal(c.jobs.at(-1),job);
+  assert.equal(c.jobs.filter(j=>j===job).length,1);
+ }
+ for(let i=0;i<120;i++)h.step(.3,.55,0);
+ assert.deepEqual(fieldService(s),{paid:total,left:0});
+});
+
+test('Equal online cars leave both motor readings blank, individual motors report their actual heat',()=>{
+ for(const profile of [raceProfile('es24'),tunedProfile('es24')]){
+  const cars=[new Session(3,profile),new Session(4,profile)],q=new HeatQueue(cars,5);
+  // Use 8 seconds of steady trigger so the temperature change exceeds
+  // the journal's 0.1 °C resolution.
+  for(let i=1;i<=64;i++){
+   for(const s of cars)assert.ok(q.enqueue(s.index,[30,.24,.55,0],i/8));
+   q.drain();
+  }
+  const b=sprintJournal(cars[0],'Пилот',true);
+  const c=b.entries[0].condition;
+  const [header,row]=conditionCSV(b).split('\r\n').map(l=>l.split(';'));
+  const n=header.findIndex(k=>k.includes('Температура мотора'));
+  assert.ok(n>0);
+  if(profile.kit){
+   assert.equal(c.end.temp,Math.round(cars[0].motorTemp*10));
+   assert.ok(c.end.temp>c.start.temp);
+   assert.equal(row[n],'"22,0"');
+   assert.notEqual(row[n+1],row[n]);
+  }else{
+   assert.equal(c.start.temp,null);assert.equal(c.end.temp,null);
+   assert.deepEqual(row.slice(n,n+2),['""','""']);
+  }
  }
 });

@@ -215,7 +215,7 @@ export function padUI(ui){
      if(action==='accept'&&focus===$('bookStage')){mark(initial(menu));return}
     }
     if(action==='inspect'&&available($('bookWear'))){activate($('bookWear'));return}
-    if(action==='inspect'&&available($('bookTrace'))){activate($('bookTrace'));return}
+    if((action==='inspect'||action==='camera')&&available($('bookTrace'))){activate($('bookTrace'));return}
     if(available($('tracePosition'))){
      if(action==='back'){activate($('traceBack'));return}
      if(action==='prev'||action==='next'){adjust($('traceLap'),action==='next'?1:-1);return}

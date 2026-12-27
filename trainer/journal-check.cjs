@@ -23,6 +23,8 @@ app.whenReady().then(async()=>{
   const {Session}=await import('./simulation.js');
   const {tunedProfile}=await import('./setup.js');
   const {driver}=await import('./racing.js');
+  const {GroupPractice}=await import('./group-practice.js');
+  const {requestPit}=await import('./pit-service.js');
   const {circuit,laneIndex}=await import('./track.js');
   const {freshLanes}=await import('./competition.js');
   const {refitPractice}=await import('./refit.js');
@@ -63,6 +65,23 @@ app.whenReady().then(async()=>{
      sizes:rows.map(r=>[...r.cells].map(c=>c.clientWidth+'/'+c.scrollWidth)),
      fits:copies[0].offsetWidth>0&&rows.every(r=>[...r.cells].every(c=>c.scrollWidth<=c.clientWidth+1))};
    }finally{document.body.classList.replace('driving','atDesk');copies.forEach((e,i)=>e.replaceWith(saved[i]))}
+  };
+  window.showGroup=()=>{
+   const rub=freshLanes(),car=new Session(first,original,course,rub[first]);
+   const other=new Session(first+1,original,course,rub[first+1]);
+   const h=new GroupPractice(car,[other],0,1.5,rub,()=>.5);
+   for(let i=0;i<9;i++){
+    const s=h.player,gas=driver(s,1.5,()=>.5),end=s.laps.length+2;
+    h.tick=0;
+    for(let n=0;n<24000&&s.laps.length<end;n++)h.step(gas(h.tick),.55,0);
+    if(s.laps.length!==end)throw Error('Missing practice laps');
+    if(i===2){
+     if(!requestPit(h,s))throw Error('Repair unavailable');
+     for(let t=0;t<270;t++)h.step(0,.55,0);
+    }
+    if(i<8)h.rotate(h.next);
+   }
+   openJournal(practiceJournal(h.player,'Вираж',true));
   };
   window.choose=index=>{el('bookBuild').focus();el('bookBuild').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
    el('bookBuild').selectedIndex=index;el('bookBuild').dispatchEvent(new Event('change'))};
@@ -119,6 +138,26 @@ app.whenReady().then(async()=>{
  await js("showLog();0");
  assert.equal(await js("el('bookBuild').selectedIndex"),0);
  assert.equal(await value('bookCount'),'11');
+ await js("click('bookClose');0");await sleep(300);
+ await js("showGroup();testPad();testPad(3);testPad();0");
+ assert.equal(await js("el('traceLap').options.length"),4);
+ await js("testPad(1);testPad();testPad(2);testPad();0");
+ assert.equal(await js("el('bookCondition').hidden"),false);
+ assert.equal(await js("el('bookLanes').children.length"),10);
+ assert.match(await value('bookCondition'),/Заезд 9/);
+ await js("testPad(5);testPad();0");
+ assert.equal(await js("el('bookCondition').querySelectorAll('tbody tr').length"),9);
+ assert.match(await value('bookCondition'),/3,000 с/);
+ await js('testPad(5);testPad();testPad(2);testPad();0');
+ assert.equal(await value('bookCount'),'4');
+ assert.ok(await js("['bookBack','bookTrace','bookWear','bookCSV'].every(id=>el(id).getBoundingClientRect().right<=innerWidth)"));
+ win.setContentSize(1280,790);await sleep(500);
+ await js("testPad(2);testPad();testPad(4);testPad();0");
+ await shot('visits-long');
+ await js("testPad(5);testPad();testPad(5);testPad();testPad(5);testPad();testPad(5);testPad();0");
+ assert.match(await value('bookCondition'),/продолжение/);
+ await shot('visit-detail');
+ console.log('Nine visits, one revisit, X for wear and Y for trace OK');
  console.log('Passed journal filter, timing, page, gamepad, trace, lane, race and reopening checks.');
  app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});

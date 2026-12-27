@@ -8,7 +8,8 @@ import {freshLanes} from './competition.js';
 import {tunedProfile} from './setup.js';
 import {driver} from './racing.js';
 import {GroupPractice,lapsDriven} from './group-practice.js';
-import {groupPracticeCSV} from './lap-journal.js';
+import {measurements,conditionCSV} from './stint-condition.js';
+import {practiceJournal,groupPracticeCSV} from './lap-journal.js';
 
 let seed=480;
 const random=()=> (seed=seed*16807%2147483647)/2147483647;
@@ -34,6 +35,18 @@ for(const v of venues.filter(v=>!v.plan)){
    assert.ok(p.finish!=null&&Math.abs(p.clock-(j+1)*15)<1e-6);
    const laps=group.cars.reduce((sum,s)=>sum+s.laps.length,0);
    console.log([v.id,id,j+1,n,p.laps.length,laps,p.motorTemp.toFixed(2),p.tyres.clearance.toFixed(4)].join(','));
+   for(const s of group.cars){
+    const book=practiceJournal(s,'Тест',true),runs=book.visits;
+    assert.equal(runs.length,j+1);
+    assert.deepEqual(runs.at(-1).condition.end,measurements(s));
+    assert.deepEqual(runs.at(-1).rows.map(r=>r.time),s.laps.map(l=>Math.round(l.time*1000)));
+    if(j)assert.deepEqual(runs[j-1].condition.end,runs[j].condition.start);
+    assert.equal(runs.reduce((n,r)=>n+r.rows.length,0),lapsDriven(s));
+    assert.equal(runs.reduce((n,r)=>n+r.condition.paid,0),Math.round(s.serviced*1000));
+    const csv=conditionCSV(book);
+    assert.equal(csv.split('\r\n').length,j+2);
+    assert.doesNotMatch(csv,/undefined|NaN|Infinity/);
+   }
    if(!group.ended)assert.ok(group.rotate(group.next));
   }
   assert.ok(group.ended);

@@ -1,5 +1,6 @@
 import {personalRuns,scheduleFor} from './career.js';
 import {countedPart} from './pit-service.js';
+import {runCondition,visit} from './run-readings.js';
 import {stintCondition} from './stint-condition.js';
 import {choices} from './setup.js';
 import {lapSetup,setupAtLine,crossingOrder} from './lap-setup.js';
@@ -89,17 +90,31 @@ export function practiceJournal(s,name,group=false){
   }
   return entry;
  }).sort((a,b)=>a.lane-b.lane);
+ let visits;
+ if(group&&s.runStart){
+  const lanes=new Map(entries.map(e=>[e.lane,e.rows]));
+  visits=[...(s.visits??[]),visit(s)].map(({index,first,last,condition},i,all)=>{
+   const lane=laneNumber(index,course),round=i+1;
+   return {lane,round,condition,title:'Заезд '+round,rows:lanes.get(lane).slice(first,last),
+    live:i===all.length-1&&s.finish==null};
+  });
+ }
  const current=group?null:tag(lapSetup(s.car),Infinity);
  const builds=profiles.size>1?describeBuilds([...profiles.values()].sort((a,b)=>a.order-b.order)):[];
  builds.forEach((build,i)=>build.number=i+1);
- return {builds,current:current?.number,course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
+ return {builds,visits,current:current?.number,course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
   selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};
 }
 
 // In a lap race the clock runs from green. The first 24 cm precede
 // lap one. Round each crossing only after adding the unrounded lap times.
-export function sprintJournal(s,name,online=false){
+export function sprintJournal(s,name,online=false,stopped=false){
  const lane=laneNumber(s.index,s.course),entry=stint(lane,'Дорожка '+lane,s.laps);
+ if(s.runStart){
+  entry.condition=runCondition(s);
+  entry.live=s.finish==null&&!stopped;
+  if(s.finish==null&&stopped)entry.status='На финише игрока';
+ }
  const split={elapsed:ms(s.finish??s.clock),finished:s.finish!=null,
   gas:s.firstGas==null?null:ms(s.firstGas),line:null,full:null};
  if(s.firstLine!=null){

@@ -1,3 +1,4 @@
+import {fieldService} from './run-readings.js';
 import {standings,nickname} from './heat.js';
 import {laneNumber} from './track.js';
 import {pilotNames,abilityName,equipmentLine} from './opponents.js';
@@ -24,7 +25,7 @@ export function sprintProtocol(heat,playerName){
    s.finish!=null&&j===s.laps.length-1?'Финиш':'Завершён']));
   if(s.finish==null)rows.push([...base,s.laps.length+1,'',
    s.servicing?'Сервис':s.started?'Не завершён':'До старта круга']);
-  rows.at(-1).push(fmt(s.finish??s.clock),s.laps.length,fmt(s.serviced));
+  rows.at(-1).push(fmt(s.finish??s.clock),s.laps.length,fmt(fieldService(s).paid/1000));
  }
  for(const row of rows)while(row.length<rows[0].length)row.push('');
  return csvRows(rows);

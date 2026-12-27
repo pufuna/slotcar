@@ -68,8 +68,25 @@ async function finishRace(players){
    rows.push(r);
    if(name==='Вираж'&&!index&&process.argv.includes('--shots')){
     const dir=process.argv[process.argv.indexOf('--shots')+1];
-    await new Promise(resolve=>setTimeout(resolve,300));
+    await p.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(0))))");
+    await new Promise(resolve=>setTimeout(resolve,700));
     require('node:fs').writeFileSync(join(dir,'sprint.jpg'),(await p.capture()).toJPEG(94));
+   }
+   const wear=await p.js(`(()=>{
+    if(el('bookWear').hidden)throw Error('Missing race measurements');
+    click('bookWear');
+    return [...el('bookCondition').querySelectorAll('tbody tr')].map(row=>Array.from(row.cells,c=>c.textContent))
+   })()`);
+   assert.equal(wear.length,8);
+   assert.deepEqual(wear[4].slice(1),['—','—','—']);
+   assert.match(await p.js("el('bookNote').textContent"),/Равные машины/);
+   assert.ok(parseFloat(wear[0][2].replace(',','.'))<parseFloat(wear[0][1].replace(',','.')));
+   rows.push(wear);
+   if(name==='Вираж'&&!index&&process.argv.includes('--shots')){
+    const dir=process.argv[process.argv.indexOf('--shots')+1];
+    await p.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(0))))");
+    await new Promise(resolve=>setTimeout(resolve,700));
+    require('node:fs').writeFileSync(join(dir,'friends.jpg'),(await p.capture()).toJPEG(94));
    }
    await p.js("click('bookClose');0");
    await p.until("!el('lapBook').open&&el('room').open");
@@ -81,12 +98,14 @@ async function finishRace(players){
  const [host,guest]=players;
  await guest.js("document.querySelector('#standings .pilotTimes').click();0");
  const times=await guest.js("el('bookRows').textContent");
+ const last=await guest.js("click('bookWear');el('bookCondition').textContent");
  await host.js("click('roomHome');0");
  await host.until("!el('room').open&&!el('desk').hidden");
  await new Promise(resolve=>setTimeout(resolve,1300));
  const retained=await guest.js("[el('roomTitle').textContent,el('lapBook').open,el('bookRows').textContent]");
  console.log('After host left',retained.slice(0,2));
  assert.deepEqual(retained,['Финиш',true,times]);
+ assert.equal(await guest.js("el('bookCondition').textContent"),last);
  await guest.js("click('bookClose');click('roomPodium');0");
  await guest.until("el('podium').open");
  await guest.js("click('podiumBack');click('roomHome');0");

@@ -12,12 +12,12 @@ const size=v=>v==null?'—':reading(v,'мм');
 const warning=(key,value)=>value!=null&&(key==='gear'&&value<=0||key==='clearance'&&value<180);
 
 export function drawCondition(root,book,selected,choose){
- const {entries,qual,course}=book,all=selected<0;
+ const {qual,course}=book,entries=book.visits??book.entries,all=selected<0;
  const entry=entries[selected],c=entry?.condition;
  const logs=all?entries.map(e=>e.condition).filter(Boolean):c?[c]:[];
  root.replaceChildren();
  const header=tag('div','','wearHeading');
- const title=all?'Износ по дорожкам':entry.title+' · Дорожка '+entry.lane;
+ const title=all?'Износ по дорожкам':entry.round?entry.title+' · Дорожка '+entry.lane:entry.title;
  header.append(tag('h3',title));
  root.append(header);
  if(!logs.length){
@@ -30,7 +30,7 @@ export function drawCondition(root,book,selected,choose){
  const table=document.createElement('table');
  const heading=table.createTHead().insertRow(),body=table.createTBody();
  const columns=all?[qual?'Попытка':'Заезд','Клиренс, мм','Ø Л, мм','Ø П, мм','Мотор','Сервис, с']:
-  ['Параметр','Старт',entry.live?'Сейчас':'Финиш','Изменение'];
+  ['Параметр','Старт',entry.live?'Сейчас':entry.status?'К остановке':'Финиш','Изменение'];
  for(const text of columns)heading.append(tag('th',text));
  if(all){
   for(const [index,e] of entries.entries()){
@@ -48,7 +48,7 @@ export function drawCondition(root,book,selected,choose){
    if(warning('gear',end.gear)||warning('clearance',end.clearance))gap.className='wearRisk';
    row.insertCell().textContent=size(end.left);
    row.insertCell().textContent=size(end.right);
-   row.insertCell().textContent=reading(end.temp,'°C')+'°';
+   row.insertCell().textContent=end.temp==null?'—':reading(end.temp,'°C')+'°';
    const work=row.insertCell();
    work.textContent=r.paid||r.left?reading(r.paid,'с'):'—';
    if(r.left)work.append(' →');

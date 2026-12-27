@@ -21,6 +21,7 @@ import {sealBodies,createSeries,TimedHeat,freshLanes} from './competition.js';
 import {cupMenu,raceLabel,saveCup} from './tour-ui.js';
 import {practiceJournal,sprintJournal,groupPracticeCSV} from './lap-journal.js';
 import {openJournal,pilotTimes} from './lap-journal-ui.js';
+import {fieldService} from './run-readings.js';
 import {sprintProtocol,saveCSV} from './results.js';
 import {canPit,requestPit} from './ru-race.js';
 import {pilotNames as botNames,fieldEntries,abilityName,equipmentLine} from './opponents.js';
@@ -773,7 +774,7 @@ function botSetup(){
    dot.style.background=laneColor(r.index,course.id);
    dot.title='Дорожка '+laneNumber(r.index,course.id);
    cell.append(dot);
-   pilotTimes(row,cell,sprintName(r),()=>group?practiceJournal(r,sprintName(r),true):sprintJournal(r,sprintName(r)));
+   pilotTimes(row,cell,sprintName(r),()=>group?practiceJournal(r,sprintName(r),true):sprintJournal(r,sprintName(r),false,finished));
    const kit=document.createElement('span');
    if(r.partSummary)kit.className='partSummary';
    kit.title=(me?'':abilityName(r.level)+' · ')+equipmentLine(r.car);
@@ -782,15 +783,21 @@ function botSetup(){
    row.insertCell().textContent=lapsDriven(r);
    row.insertCell().textContent=group?r.laps.length:r.finish!=null?fmt(r.finish):'—';
    row.insertCell().textContent=r.laps.length?fmt(Math.min(...r.laps.map(l=>l.time))):'—';
-   row.insertCell().textContent=r.servicing?'Ещё '+Math.ceil(r.pitTime-r.clock)+' с':r.serviced?String(r.serviced).replace('.',','):'—';
+   const work=row.insertCell(),{paid,left}=fieldService(r);
+   work.textContent=paid||left?fmt(paid/1000):'—';
+   if(left){
+    const due=document.createElement('span');
+    due.textContent='Ещё '+fmt(left/1000)+' с';
+    work.append(due);
+   }
   });
   $('botJobs').hidden=finished;
   $('quickRepair').disabled=!canPit(botRace,game);
   text('botHealth',assessment(game.damage)+'　·　Клиренс '+mm(game.tyres.clearance));
   text('botNote',group?
-   'Дорожки · '+group.visited.size+' из '+course.lanes+'　/　Лучший круг на этой дорожке. Выбери пилота для просмотра кругов.':
-   finished?'Завершено кругов — '+game.laps.length+' из '+botRace.laps+'. Места на момент твоего финиша.':
-    'Круг '+(game.laps.length+1)+' из '+botRace.laps+'　·　Пилоты остановлены');
+   'Дорожки · '+group.visited.size+' из '+course.lanes+'　/　Выбери пилота для просмотра кругов и замеров.':
+   finished?'Завершено кругов — '+game.laps.length+' из '+botRace.laps+'. Места на момент твоего финиша. Нажми на пилота для замеров.':
+    'Круг '+(game.laps.length+1)+' из '+botRace.laps+'　·　Выбери пилота для просмотра кругов и замеров.');
  }
  panel('botPanel');
 }
@@ -1525,6 +1532,10 @@ function render(delta,now){
  if(!lensMesh.visible)return;
  map.beginPath();map.arc(205+body.x*scale,101+body.z*scale,11,0,Math.PI*2);map.fillStyle='#ff3928';map.fill();map.strokeStyle='white';map.stroke();
 }
+function serviceCountdown(s){
+ const tenths=Math.ceil(fieldService(s).left/100);
+ return 'Сервис · До выезда '+(tenths/10).toFixed(1).replace('.',',')+' с';
+}
 function fmt(t){return (Math.round(t*1000)/1000).toFixed(3).replace('.',',')}
 function text(id,str){const el=$(id);if(el.textContent!==String(str))el.textContent=str}
 function laneControl(number){
@@ -1582,12 +1593,12 @@ function hud(throttle,game){
   const group=botRace;
   const clock=(group.timed?'Осталось ':'Время ')+practiceTime(group.seconds);
   const title=group.ended?'Итоги тренировки':game.finish!=null?'Смена дорожки':
-   game.servicing?'Сервис · До выезда '+Math.ceil(game.pitTime-game.clock)+' с':
-   group.countdown?'Старт через '+group.countdown:'Тренировка · '+clock;
+   group.countdown?'Старт через '+group.countdown:
+   game.servicing?serviceCountdown(game):'Тренировка · '+clock;
   text('botBar',title+'　·　Дорожка '+laneNumber(game.index,course)+'　·　Esc');
  }else if(botRace){
   const place=standings(botRace.cars).indexOf(game)+1;
-  text('botBar',game.servicing?'Сервис · До выезда '+Math.ceil(game.pitTime-game.clock)+' с':botRace.countdown?'Старт через '+botRace.countdown:
+  text('botBar',game.servicing?serviceCountdown(game):botRace.countdown?'Старт через '+botRace.countdown:
    (game.finish!=null?'Финиш':'Круг '+(game.laps.length+1)+' / '+botRace.laps)+'　·　'+place+' из '+botRace.cars.length+'　·　Esc');
  }
  text('run',botRace&&game.finish!=null?'Итоги':running?'Ⅱ Пауза':paused?'Продолжить':'Старт');

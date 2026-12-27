@@ -15,7 +15,7 @@ const make=(tag,label)=>{const el=document.createElement(tag);el.textContent=lab
 // opened from a touchscreen or a controller while the race stays paused.
 export function pilotTimes(row,cell,name,read){
  const button=make('button',name);
- button.className='pilotTimes';button.title='Время кругов';
+ button.className='pilotTimes';button.title='Круги и замеры';
  button.setAttribute('aria-haspopup','dialog');
  button.setAttribute('aria-label','Время кругов · '+name);
  cell.append(button);
@@ -65,7 +65,7 @@ export function openJournal(book,showWear=false){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
  const {name,model,mode,course,practice,entries,qual,split}=book;
  const wear=$('bookWear'),panel=$('bookCondition');
- wear.hidden=!entries.some(e=>e.condition);
+ wear.hidden=!book.visits?.length&&!entries.some(e=>e.condition);
  let inspect=!wear.hidden&&(showWear||dialog.open&&!panel.hidden);
  const distance=!!entries[0]?.distance;
  const laps=n=>journalTime(Math.round(n*1000));
@@ -108,13 +108,12 @@ export function openJournal(book,showWear=false){
  $('bookPicker').hidden=!book.saved;
  const career=book.saved?.career;
  set('bookMode',career?career.caption:book.saved?model:mode+'  /  '+model);
- set('bookTitle',career?name:book.saved?'Круги кубка':'Круги · '+name);
  set('bookVenue',course.city+' · '+course.name);
- set('bookBy',practice?'Дорожка':qual?'Попытка':'Заезд');
  set('bookRun',many?'Сборка':qual?'Попытка':'Заезд');
  dialog.classList.toggle('practiceBook',!!practice);
  dialog.classList.toggle('multiBook',multi||many);
- lanes.replaceChildren();
+ const visits=book.visits;
+ const currentList=()=>inspect&&visits?visits:entries;
  function add(index,title,lane,round){
   const button=make('button','');
   const label=make('span','');
@@ -132,7 +131,7 @@ export function openJournal(book,showWear=false){
   const count=make('span',''),time=make('strong','');
   button.append(label,count,time);
   function update(){
-   const stats=index<0?session:lapStats(entries[index].rows.filter(r=>!filter||r.build.number===filter));
+   const stats=index<0?session:lapStats(currentList()[index].rows.filter(r=>!filter||r.build.number===filter));
    count.textContent=distance?laps(index<0?entries.at(-1).distance.total:entries[index].distance.gained):stats.count;
    time.textContent=journalTime(stats.best);
    button.setAttribute('aria-label',title+' · кругов '+count.textContent+' · лучший '+time.textContent);
@@ -141,11 +140,18 @@ export function openJournal(book,showWear=false){
   button.onclick=()=>{selected=index;draw()};
   lanes.append(button);buttons.set(index,button);
  }
- if(multi)add(-1,qual?'Обе попытки':'Все заезды',null);
- for(const [i,e] of entries.entries()){
-  const title=e.round?e.title+' · дор. '+e.lane:e.title;
-  add(i,title,e.lane,e.round);
+ // Lap times remain grouped by lane. Wear follows the real visit
+ // order, so returning to a lane doesn't fold two services together.
+ let lastVisit=visits?visits.length-1:0;
+ function navigation(){
+  const list=currentList();
+  lanes.replaceChildren();buttons.clear();summaries.length=0;
+  set('bookBy',practice&&list===entries?'Дорожка':qual?'Попытка':'Заезд');
+  if(multi||list===visits&&list.length>1)add(-1,qual?'Обе попытки':'Все заезды',null);
+  for(const [i,e] of list.entries())add(i,e.title,e.lane,e.round);
  }
+ if(inspect&&visits)selected=lastVisit;
+ navigation();
  function renderPage(){
   const start=page*perPage;
   body.replaceChildren();
@@ -183,16 +189,23 @@ export function openJournal(book,showWear=false){
  function draw(){
   for(const [i,b] of buttons)b.setAttribute('aria-pressed',selected===i);
   panel.hidden=!inspect;
+  const section=inspect?'Замеры':'Круги';
+  set('bookTitle',career?name:section+(book.saved?' кубка':' · '+name));
   wear.textContent=inspect?'Круги':'Износ и сервис';
   wear.title=(inspect?'Время кругов':'Износ и сервис')+' · X на геймпаде';
   $('bookCSV').disabled=!inspect&&!session.count&&!distance;
   if(inspect){
    $('bookTrace').hidden=true;
+   const list=currentList();
    drawCondition(panel,book,selected,index=>{
     selected=index;draw();buttons.get(index).focus();
    });
    set('bookNote',selected<0?
-    (entries.some(e=>e.live)?'Последняя строка показывает состояние на паузе.':'Показаны замеры на финише каждого заезда.'):
+    (list.some(e=>e.live)?'Последняя строка показывает состояние на паузе.':'Показаны замеры на финише каждого заезда.'):
+    split&&list[selected].condition?.start.temp==null?'В режиме «Равные машины» нагрев мотора не рассчитывается.':
+    list[selected].status?'Состояние соперника на момент вашего финиша.':
+    visits?'Повторный выезд на ту же дорожку показан отдельно. Температура расчётная.':
+    split?'Показаны замеры этой модели. Температура мотора расчётная.':
     'Температура расчётная. Повреждения показаны до правки в перерыве.');
    return;
   }
@@ -205,6 +218,7 @@ export function openJournal(book,showWear=false){
   const first=rows.find(l=>l.trace);
   const trace=$('bookTrace');
   trace.hidden=!first;
+  trace.title='Разбор круга · '+(wear.hidden?'X':'Y')+' на геймпаде';
   trace.onclick=first?()=>openTrace(course,rows,first,trace):null;
   $('bookEmpty').hidden=!!rows.length;
   set('bookEmpty',filter?'На этой дорожке ещё нет кругов с выбранной сборкой.':practice?'Заверши первый круг на этой дорожке.':'Нет завершённых кругов.');
@@ -231,7 +245,21 @@ export function openJournal(book,showWear=false){
  $('bookPrev').onclick=()=>{if(page>0){page--;renderPage()}};
  $('bookNext').onclick=()=>{if((page+1)*perPage<rows.length){page++;renderPage()}};
  $('bookSort').onclick=()=>{fastest=!fastest;draw()};
- wear.onclick=()=>{inspect=!inspect;draw()};
+ wear.onclick=()=>{
+  if(visits){
+   if(inspect){
+    lastVisit=selected;
+    selected=selected<0?book.selected:entries.findIndex(e=>e.lane===visits[lastVisit].lane);
+   }else{
+    const lane=entries[selected].lane;
+    const sameLane=lastVisit<0?selected===book.selected:visits[lastVisit].lane===lane;
+    selected=sameLane?lastVisit:visits.findLastIndex(e=>e.lane===lane);
+   }
+  }
+  inspect=!inspect;
+  if(visits)navigation();
+  draw();buttons.get(selected)?.scrollIntoView({block:'nearest'});
+ };
  const category=career?.category?career.category+'-':'';
  const file=career?'Slotcar-'+category+'season-'+career.season+'-round-'+(career.index+1)+'-'+book.saved.phase:'Slotcar-laps-'+course.id;
  $('bookCSV').onclick=()=>inspect?

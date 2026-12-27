@@ -2,6 +2,8 @@
 // Stagger wheel ages so the seven pilots reach 0.2 mm at different
 // points in the first two laps. Use a five-lap sprint so even the last
 // stop is due before the closing three laps. The eighth car waits at start.
+import {sprintJournal} from './lap-journal.js';
+import {conditionCSV,measurements} from './stint-condition.js';
 import {BotHeat} from './racing.js';
 import {Session} from './simulation.js';
 import {classes} from './classes.js';
@@ -19,6 +21,7 @@ for(const {id:track} of venues)for(const {id} of classes){
   t.advance(limit-.4-.7*i);
   assert(t.clearance>.2);
  }
+ const before=rivals.map(measurements);
  const race=new BotHeat(cars[0],rivals,5,2,()=>.999);
  const services=new Map();
  for(let i=0;i<240*75&&rivals.some(s=>s.finish==null);i++){
@@ -33,6 +36,11 @@ for(const {id:track} of venues)for(const {id} of classes){
   assert.deepEqual(s.jobs,['repair'],where.join(' '));
   assert(s.tyres.clearance>.78);
   assert.equal(s.serviced,3);
+  const book=sprintJournal(s,'Проверка'),log=book.entries[0].condition;
+  assert.deepEqual(log.start,before[rivals.indexOf(s)]);
+  assert.deepEqual(log.end,measurements(s));
+  assert.equal(log.paid,3000);assert.deepEqual(log.jobs,['repair']);
+  assert.match(conditionCSV(book),/"3,000";"";"Ремонт и шины"/);
   assert(s.tyres.surfaceAge<60);
   assert(s.tyres.seconds<60);
   const stop=services.get(s);

@@ -1,6 +1,7 @@
 import {BotHeat,driver} from './racing.js';
 import {Contacts} from './collisions.js';
 import {dt} from './simulation.js';
+import {startRun,visit} from './run-readings.js';
 import {sequence} from './lanes.js';
 import {laneIndex,laneNumber} from './track.js';
 import {changePracticeLane,practiceTick} from './practice.js';
@@ -40,7 +41,7 @@ export class GroupPractice extends BotHeat{
   if(this.tick>=this.limit)this.stop(this.next===null);
  }
  stop(end=true){
-  for(const s of this.cars)s.finish=s.clock;
+  for(const s of this.cars){s.finishSlide();s.finish=s.clock}
   this.ended=end;
  }
  // Rotate in physical number order 1,3,...,8,6,...,2 even where the track
@@ -52,7 +53,10 @@ export class GroupPractice extends BotHeat{
   this.cars=this.cars.map(s=>{
    const target=this.order[(this.order.indexOf(s.index)+shift+n)%n];
    const next=changePracticeLane(s,target,this.surfaces,true);
-   for(const k of ['level','testMotor','partSummary','servicing','serviced','pitTime','jobs'])next[k]=s[k];
+   for(const k of ['level','testMotor','partSummary','servicing','serviced','pitTime','jobs','workSeconds'])next[k]=s[k];
+   next.visits=s.visits??[];
+   next.visits.push(visit(s));
+   startRun(next);
    next.restart=true;
    return next;
   });
