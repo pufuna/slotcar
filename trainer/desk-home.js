@@ -196,7 +196,8 @@ export function workplace(ui){
   hint:key=>key.startsWith('ink-')?'Примерить краску':key.startsWith('frame-')?
    'Примерить '+($('frameCards').querySelector('[data-frame="'+key.slice(6)+'"] strong')?.textContent??key.slice(6)):
    key==='body'&&page==='body'?(bare?'Поставить кузов':'Снять кузов'):titles[key]||buttons.get(key)?.title||'Шасси · '+label(key),get active(){return home},get styling(){return style},
-  back:()=>{if(page)show()},
+  back:()=>{if(page)show();else if(!style)ui.pits.magnify('reset')},
+  magnify:command=>!page&&!style&&ui.pits.magnify(command),
   camera:()=>{if(!page)$('pitHall').ariaPressed==='true'?$('pitHome').click():$('pitHall').click()},
   orbit:(...args)=>ui.pits.orbit(...args)
  };

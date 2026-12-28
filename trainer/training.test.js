@@ -14400,3 +14400,116 @@ test('Close-ups and gauges retain the full workbench surface after distant views
   check(false);
  }finally{delete globalThis.document}
 });
+
+import {BenchZoom} from './bench-zoom.js';
+test('Workbench zoom preserves the full cursor ray through every detent and restores the original frustum',()=>{
+ const lens=new BenchZoom(),caster=new Raycaster();
+ for(const [w,h] of [[810,920],[1260,720],[2160,910]]){
+  const c=new PerspectiveCamera(55,w/h,.014,60);
+  c.position.set(-.42,.51,1.08);c.lookAt(0,.203,0);c.updateMatrixWorld();
+  const original=c.projectionMatrix.clone();
+  for(const [u,v] of [[0,0],[1,1],[.051,.91],[.75,.41],[.5,.5]]){
+   const pixel={x:2*u-1,y:1-2*v};
+   caster.setFromCamera(pixel,c);
+   const from=caster.ray.clone();
+   for(const ratio of [1.01,1.6,2.1,100,1/1.5,.7,.01]){
+    lens.scale(ratio,u,v);lens.apply(c,w,h);
+    caster.setFromCamera(pixel,c);
+    assert.ok(from.direction.distanceTo(caster.ray.direction)<1e-10);
+    assert.ok(from.origin.equals(caster.ray.origin));
+    assert.ok(lens.factor>=1&&lens.factor<=8);
+   }
+   assert.equal(lens.active,false);
+   assert.ok(c.projectionMatrix.equals(original));
+  }
+ }
+});
+
+test('Moving an enlarged workbench respects the image boundaries and clears the offset on return',()=>{
+ const lens=new BenchZoom(),c=new PerspectiveCamera(55,1,.014,60);
+ lens.scale(5,.25,.6,true);
+ assert.ok(Math.abs(lens.left-.15)<1e-12&&Math.abs(lens.top-.5)<1e-12);
+ lens.pan(-50,30);
+ assert.equal(lens.left,0);assert.equal(lens.top,.8);
+ lens.scale(.5,1,0);
+ assert.equal(lens.left,0);assert.equal(lens.top,.6);
+ lens.pan(.5,-.5);
+ assert.equal(lens.left,.2);assert.ok(Math.abs(lens.top-.4)<1e-12);
+ for(const [w,h] of [[1000,800],[1680,708],[690,802]]){
+  c.aspect=w/h;
+  lens.apply(c,w,h);
+  assert.ok(c.projectionMatrix.elements.every(Number.isFinite));
+  assert.equal(c.view.enabled,true);assert.equal(c.view.width,w*lens.span);
+ }
+ lens.reset();lens.apply(c,690,802);
+ assert.equal(c.view.enabled,false);
+ assert.equal(lens.left+lens.top,0);
+ assert.deepEqual(c.projectionMatrix,new PerspectiveCamera(55,690/802,.014,60).projectionMatrix);
+});
+
+test('Focusing a paint, supply or drawer on the desk keeps its exact selectable mesh in the close-up',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const c=new PerspectiveCamera(55,1,14,10000),ray=new Raycaster(),lens=new BenchZoom();
+  for(const data of presets){
+   const o=checkDesk(data),bench=workbench(o,'Пилот',2,'blue',true);
+   bench.updateMatrixWorld(true);
+   const group=benchTargets({bench,main:new Group(),spare:new Group()},null,o);
+   const tools=group.items.filter(a=>a.lift<0||a.mesh.userData.tool?.label||a.mesh.userData.tool?.anchor);
+   assert.equal(tools.length,[28,30,9,34][o.box]);
+   const tall=o.box===3,look=new Vector3(0,tall?251:203,0);
+   for(const w of [740,1260,1890]){
+    const h=740;c.aspect=w/h;
+    c.position.setFromSphericalCoords(Math.max(tall?1090:1000,300+1070/c.aspect)*.91,
+     Math.PI/2-.35,-.22).add(look);
+    c.lookAt(look);c.updateMatrixWorld();
+    for(const a of tools){
+     lens.reset();lens.apply(c,w,h);
+     const original=a.pos.clone().project(c);
+     lens.scale(5,(1+original.x)/2,(1-original.y)/2,true);lens.apply(c,w,h);
+     const target=a.pos.clone().project(c);
+     assert.ok(Math.abs(target.x)<.98&&Math.abs(target.y)<.96,a.action);
+     ray.setFromCamera(target,c);
+     assert.ok(group.pick(ray.ray)===a,a.action);
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Only a magnified bench uses cursor depth and a failed pass cannot leave a render target bound',()=>{
+ const lens=new BenchZoom(),scene={},camera={near:.014,far:60};
+ let active,pass,calls=0,broken=false;
+ const renderer={
+  capabilities:{maxSamples:4},extensions:{has:()=>true},
+  getDrawingBufferSize:v=>v.set(1620,915),
+  setRenderTarget:rt=>{active=rt},
+  render:obj=>{
+   calls++;
+   if(broken)throw Error('interrupted draw');
+   if(obj!==scene){assert.equal(active,null);pass=obj.material.uniforms}
+  }
+ };
+ const optics=makeOptics(renderer);
+ lens.scale(6,.25,.8);
+ for(const level of [0,1])optics.draw(scene,camera,level,0,lens);
+ assert.equal(calls,2);assert.equal(pass,undefined);
+ optics.draw(scene,camera,3,0,lens);
+ assert.ok(pass.macro.value.distanceTo(new Vector3(.25,.2,1))<1e-10);
+ assert.equal(pass.focus.value,0);
+ lens.pan(-.3,.1);
+ optics.draw(scene,camera,2,0,lens);
+ assert.deepEqual(pass.macro.value.toArray(),[.5,.5,1]);
+ assert.equal(pass.diffusion.value,false);
+ lens.scale(.35,.25,.7);
+ optics.draw(scene,camera,2,0,lens);
+ assert.ok(pass.macro.value.z>0&&pass.macro.value.z<1);
+ broken=true;
+ assert.throws(()=>optics.draw(scene,camera,2,0,lens),/interrupted draw/);
+ assert.equal(active,null);
+ broken=false;
+ optics.draw(scene,camera,3,.54);
+ assert.equal(pass.macro.value.length(),0);assert.equal(pass.focus.value,.54);
+ optics.dispose();
+});

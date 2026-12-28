@@ -2,11 +2,11 @@ import * as T from 'three';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 // Single-frame processing. No previous-frame blending or extra latency on
-// rapid trigger releases. Only inspection uses the shallow focus lens.
+// rapid trigger releases. Shallow focus is limited to inspection and bench close-ups.
 export function makeOptics(renderer){
  const uniforms={
   colour:{value:null},depth:{value:null},pixel:{value:new T.Vector2()},
-  ortho:{value:false},diffusion:{value:false},clip:{value:new T.Vector2()},focus:{value:0},quality:{value:2}
+  macro:{value:new T.Vector3()},ortho:{value:false},diffusion:{value:false},clip:{value:new T.Vector2()},focus:{value:0},quality:{value:2}
  };
  const quad=new FullScreenQuad(new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,
@@ -19,6 +19,7 @@ export function makeOptics(renderer){
     uniform vec2 pixel,clip;
     uniform bool ortho,diffusion;
     uniform float focus,quality;
+    uniform vec3 macro;
     varying vec2 coord;
     float metres(vec2 uv){
      if(ortho)return mix(clip.x,clip.y,texture2D(depth,uv).r);
@@ -41,9 +42,15 @@ export function makeOptics(renderer){
      float occlusion=crease(stride*vec2(4.,0.),z)+crease(stride*vec2(0.,4.),z)
       +crease(stride*vec2(7.,7.),z)+crease(stride*vec2(-7.,7.),z);
      if(quality>2.5)occlusion+=.65*(crease(stride*vec2(16.,4.),z)+crease(stride*vec2(4.,-16.),z));
-     if(focus>0.){
+     bool bench=macro.z>0.;
+     // Read focus directly from this rendered depth image. No GPU readback,
+     // CPU raycast or track camera state. Keep a sharp band around the part
+     // and suppress foreground bleed at the silhouette of the subject.
+     float plane=bench?metres(macro.xy):focus;
+     if(plane>0.){
       // A sharp zone covers the complete wheelbase, including close side views.
-      float blur=smoothstep(.26,.94,abs(1.-z/focus))*10.;
+      float blur=bench?macro.z*7.*smoothstep(.105,.5,abs(1.-plane/z))
+                      :smoothstep(.26,.94,abs(1.-z/plane))*10.;
       if(blur>.1){
        vec2 p=vec2(1.,0.);
        float total=1.;
@@ -51,12 +58,14 @@ export function makeOptics(renderer){
         p=mat2(-.73737,.67549,-.67549,-.73737)*p;
         vec2 uv=coord+p*stride*blur*sqrt((float(i)+.5)/18.);
         float d=metres(uv);
-        float w=smoothstep(.18,.33,abs(1.-d/focus));
+        float w=bench?smoothstep(.08,.15,abs(1.-plane/d))*(1.-smoothstep(.08,.32,abs(1.-z/d)))
+                     :smoothstep(.18,.33,abs(1.-d/plane));
         col+=w*textureLod(colour,uv,0.).rgb;total+=w;
        }
        col/=total;
       }
      }
+     vec3 sharpColour=col;
      col*=1.-.106*occlusion;
      // A small fraction of bright window and panel light spreads beyond
      // its geometric edge. Use only this frame's linear HDR buffer. Keep
@@ -82,6 +91,8 @@ export function makeOptics(renderer){
      float excess=max(peak-.66,0.);
      col*=(min(peak,.66)+.34*excess/(excess+.34))/max(.00001,peak);
      col=mix(col,vec3(1.,.988,.97),.33*smoothstep(.22,2.4,excess));
+     // Avoid a sudden exposure change on the first wheel notch.
+     if(bench)col=mix(sharpColour,col,.72*macro.z);
      gl_FragColor=vec4(col,1.);
      #include <colorspace_fragment>
     }
@@ -93,7 +104,7 @@ export function makeOptics(renderer){
   target?.dispose();target=null;uniforms.diffusion.value=false;
   uniforms.colour.value=uniforms.depth.value=null;
  }
- function draw(scene,camera,level,focus){
+ function draw(scene,camera,level,focus,macro){
   if(level<2){
    if(target)dispose();
    renderer.render(scene,camera);return;
@@ -115,9 +126,11 @@ export function makeOptics(renderer){
   uniforms.pixel.value.set(1/w,1/h);uniforms.clip.value.set(camera.near,camera.far);
   uniforms.ortho.value=!!camera.isOrthographicCamera;
   uniforms.quality.value=level;uniforms.focus.value=focus;
+  if(macro)uniforms.macro.value.set(macro.u,1-macro.v,T.MathUtils.smoothstep(macro.factor,1,4));
+  else uniforms.macro.value.set(0,0,0);
   renderer.setRenderTarget(target);
-  renderer.render(scene,camera);
-  renderer.setRenderTarget(null);
+  try{renderer.render(scene,camera)}
+  finally{renderer.setRenderTarget(null)}
   quad.render(renderer);
  }
  return {draw,dispose};

@@ -16,6 +16,24 @@ export function pitMenu(world){
  if(!Number.isInteger(variant)||!presets[variant])variant=0;
  const view=$('pitView'),box=$('pitFields');
  const active=(btn,ok)=>btn.setAttribute('aria-pressed',String(ok));
+ const lens=$('homeLoupe');
+ function showLens(available,factor){
+  const active=factor>1;
+  $('benchLens').hidden=!available;
+  $('lensTools').hidden=!active;
+  if(lens.ariaPressed!==String(active)){
+   lens.ariaPressed=String(active);
+   lens.ariaLabel=active?'Весь стол':'Приблизить';
+   lens.title=active?'Весь стол · Esc или F':'Приблизить · колесо мыши или F';
+   lens.querySelector('path').setAttribute('d','m15 15 6 6M7 10h6'+(active?'':'M10 7v6'));
+  }
+  const scale=factor.toFixed(1).replace('.',',')+'×';
+  if($('lensScale').textContent!==scale)$('lensScale').textContent=scale;
+  $('lensMore').disabled=factor>=8;
+ }
+ lens.onclick=()=>scene?.magnify('toggle');
+ $('lensLess').onclick=()=>scene?.magnify(1/1.5);
+ $('lensMore').onclick=()=>scene?.magnify(1.5);
  const selects=fittings.map(([key,title,values],i)=>{
   const label=document.createElement('label'),select=document.createElement('select');
   select.id='pit-'+key;
@@ -69,7 +87,7 @@ export function pitMenu(world){
   selects.forEach((el,i)=>el.lastChild.value=me.data[i]);
   selects[10].lastChild.disabled=me.data[9]===5;
   selects[6].lastChild.disabled=me.data[5]===3;
-  scene??=pitScene($('pitCanvas'),world);
+  scene??=pitScene($('pitCanvas'),world,showLens);
   if(!trial)scene.set(members,focus,close,wide,reset,venue);
  }
  // A temporary view reuses the workbench, even in a friend's room.
@@ -88,12 +106,12 @@ export function pitMenu(world){
   $('fitView').append(view);
   const reset=force||trial!==task;
   trial=task;
-  scene??=pitScene($('pitCanvas'),world);
+  scene??=pitScene($('pitCanvas'),world,showLens);
   scene.set([entry],entry.lane,!variants,false,reset,venue??world.course());
  }
  function park(){
   if(!racing&&!members.length){
-   scene??=pitScene($('pitCanvas'),world);
+   scene??=pitScene($('pitCanvas'),world,showLens);
    scene.park([world.entry()],world.course());
   }
  }
@@ -112,6 +130,7 @@ export function pitMenu(world){
   restoreContext:()=>scene?.restoreContext(),
   hide,park,fit,restore,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
+  magnify:command=>scene?.magnify(command),
   atTable(entry,style,reset=false){
    const dest=$(entry.fitting?'formView':style?'stationPage':'deskStage');
    const entering=view.parentNode!==dest;

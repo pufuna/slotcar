@@ -130,7 +130,7 @@ function nameKeys(input){
 }
 export function padUI(ui){
  const read=padReader();
- let focus,using=false,present=false;
+ let focus,using=false,present=false,deskTrigger;
  function mark(el){
   focus?.classList.remove('padFocus');
   focus=available(el)?el:null;
@@ -147,7 +147,7 @@ export function padUI(ui){
  }
  for(const event of ['pointerdown','keydown','blur'])window.addEventListener(event,()=>hints(false));
  // A complete blur/focus cycle can happen between polls.
- window.addEventListener('blur',()=>read(null,null,0));
+ window.addEventListener('blur',()=>{deskTrigger=null;read(null,null,0)});
  $('room').addEventListener('close',()=>{$('nameKeys').hidden=true});
  function activate(el){
   if(el===$('nickname')||el===$('owner')){
@@ -168,9 +168,15 @@ export function padUI(ui){
   const ready=!!pad&&document.hasFocus();
   if(present&&!ready)hints(false);
   present=ready;
-  const {action,panel,x,y,zoom}=read(ready?pad:null,ui.inspect()&&!dialog()&&channel==='b7'?'':channel,now);
-  if(!ready)return;
+  if(!ready){deskTrigger=null;read(null,null,now);return}
   const menu=dialog(),inspecting=ui.inspect();
+  // Never carry held throttle into the workbench on return from a run.
+  // Only release the standard RT binding here, not a custom USB channel.
+  const deskPad=!menu&&ui.desk?.active&&pad.mapping==='standard'&&channel==='b7';
+  if(!deskPad)deskTrigger=null;
+  else if(pad.buttons[7]?.value<=.18)deskTrigger=pad.index+':'+pad.id;
+  const freeRT=deskPad&&deskTrigger===pad.index+':'+pad.id;
+  const {action,panel,x,y,zoom}=read(pad,freeRT||inspecting&&!menu&&channel==='b7'?'':channel,now);
   if(menu===$('layoutView')&&(x||y||zoom))ui.layoutViewer.move(x,y,zoom,Math.min(delta,.06));
   if((menu===$('studio')||menu===$('mould')||menu===$('modal')&&(!$('tunePanel').hidden||menu.classList.contains('serviceDesk')))&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
   if(!menu){

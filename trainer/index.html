@@ -19,7 +19,7 @@
  <div id="deskStage"><div id="pitView">
   <div class="pitHead"><h2 id="pitTitle">Рабочее место</h2><span id="pitCaption"></span></div>
   <div id="pitStage">
-   <canvas id="pitCanvas" aria-label="Столы моделистов. Перетаскивай для поворота камеры, крути колесо для приближения."></canvas>
+   <canvas id="pitCanvas" aria-label="Столы моделистов. Колесо мыши приближает предмет под курсором. Вблизи перетаскивай кадр, с Shift поворачивай камеру. F приближает выбранный предмет, Esc возвращает весь стол."></canvas>
    <div id="pitAngles"><button id="pitHall">В зале</button><button id="pitAll">Общий вид</button><button id="pitHome">Моё место</button><button id="pitCloseup">Крупно</button></div>
    <div id="pitSeats"></div>
   </div>
@@ -51,6 +51,14 @@
  <div id="deskPills">
   <button id="homePlace" title="Настроить рабочее место"><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Рабочее место</button>
   <button id="homeCamera" aria-controls="pitAngles" aria-expanded="false" title="Ракурс" aria-label="Ракурс"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  <div id="benchLens" hidden>
+   <button id="homeLoupe" aria-label="Приблизить" aria-pressed="false" aria-keyshortcuts="F" title="Приблизить · колесо мыши или F"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button>
+   <div id="lensTools" hidden>
+    <button id="lensLess" aria-label="Отдалить" title="Отдалить (−)">−</button>
+    <output id="lensScale" aria-live="off"></output>
+    <button id="lensMore" aria-label="Приблизить сильнее" title="Приблизить (+)">+</button>
+   </div>
+  </div>
   <button id="toolHints" aria-pressed="false" title="Показать все точки взаимодействия" aria-label="Подсказки">?</button>
   <button id="homePilot" title="Профиль пилота и карьера"><b></b><span></span></button>
  </div>
@@ -858,7 +866,7 @@
 <label>Масштаб рендера<input id="renderScale" type="range" min="60" max="150" step="5"><output></output></label>
 <label>Тени<select id="shadowSize"><option value="-1">По профилю</option><option value="0">Выключены</option><option>1024</option><option>2048</option><option>4096</option></select></label>
 <label>Фильтрация текстур<select id="filterLevel"><option value="0">По профилю</option><option value="1">1×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
-<label><input type="checkbox" id="lens">Размытие фона при осмотре</label>
+<label><input type="checkbox" id="lens">Размытие фона при осмотре и приближении за столом</label>
 <label><input type="checkbox" id="mirrors">Отражения модели на трассе при осмотре</label>
 <p class="note">Оптика доступна на высоком и ультра. Итоговое разрешение зависит от профиля и видеокарты.</p>
 </section>
@@ -976,7 +984,7 @@
 <p id="padNote" role="status"></p><div id="picoStatus" hidden><b>Slotcar Pico</b><p id="picoValues"></p><small>Регуляторы пульта действуют вместо экранных настроек скорости, чока и тормоза.</small></div>
 <label><input id="padMenus" type="checkbox">Управлять меню с геймпада</label>
 <p class="note">Крестовина или левый стик — выбор, A — подтвердить, B — назад. Влево и вправо меняют значения. Menu / Start — старт и пауза. Y — камера, X — осмотр модели. На тренировке View открывает выбор дорожки, нажатие левого стика открывает журнал кругов. В журнале X показывает графики, LB и RB выбирают дорожку или круг. В таблице гонки View выделяет «Главное меню», A подтверждает выход.</p>
-<p class="note">В осмотре правый стик вращает модель, LT и RT меняют масштаб. LB / RB — класс, нажатие стиков — шасси и вид сзади. View запускает проезд. Раскладка Xbox, для нестандартных устройств кнопки могут отличаться.</p></div>
+<p class="note">За столом RT приближает, LT отдаляет, правый стик перемещает крупный план, B возвращает весь стол. В осмотре правый стик вращает модель, LT и RT меняют масштаб. LB / RB — класс, нажатие стиков — шасси и вид сзади. View запускает проезд. Раскладка Xbox, для нестандартных устройств кнопки могут отличаться.</p></div>
 <h3>Адаптер USB · VSC</h3>
 <p>VSC принимает управление после записи ноля и максимума при наличии сигнала. К USB подключайте только адаптер или цифровой пульт.</p>
 <button id="serial">Выбрать COM-порт</button>

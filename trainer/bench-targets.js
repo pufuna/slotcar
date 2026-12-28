@@ -182,5 +182,8 @@ export function pointers(canvas,world,invalidate){
    selectedInk.tabIndex=-1;selectedInk=next;next.tabIndex=0;
   }
  }
- return {set,clear,tick,hover,hit:ray=>list?.pick(ray)};
+ function aim(){
+  return current?.pos??buttons.find(({b})=>!b.hidden&&b===document.activeElement)?.item.pos;
+ }
+ return {set,clear,tick,hover,aim,hit:ray=>list?.pick(ray)};
 }

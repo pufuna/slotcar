@@ -548,7 +548,7 @@ let fitFrame;
 const pits=pitMenu({
  scene,renderer,course:()=>course,entry:pilotEntry,
  paint:id=>schemeFor(id).id,tool:item=>item.startsWith('frame-')?fitFrame?.(item.slice(6)):desk.tool(item),hint:item=>desk.hint(item),profile:preferredProfile,
- render(lens,venue){
+ render(lens,venue,macro){
   if(graphicsLost)return;
   if(venue.id!==course.id&&!hostHall){
    hostHall=new T.Group();hostSurface=new RubberMap();hostSurface.texture.needsUpdate=true;
@@ -561,8 +561,10 @@ const pits=pitMenu({
   const visible=car.visible;car.visible=false;
   modelExposure.value=1;focusDistance.value=0;
   contact.release();reflection.release();probe.release();
-  try{renderer.render(scene,lens)}
-  finally{car.visible=visible;room.visible=true}
+  try{
+   if(macro&&prefs.lens&&quality.level>=2)optics.draw(scene,lens,quality.level,0,macro);
+   else renderer.render(scene,lens);
+  }finally{car.visible=visible;room.visible=true}
  },
  end(){
   if(hostHall){
@@ -1238,6 +1240,10 @@ window.onkeydown=e=>{
  }
  if($('modal').open)return;
  if(desk.active){
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey){
+   const zoomKey={KeyF:'toggle',Equal:1.5,NumpadAdd:1.5,Minus:1/1.5,NumpadSubtract:1/1.5}[e.code];
+   if(zoomKey&&desk.magnify(zoomKey))e.preventDefault();
+  }
   if(e.code==='Escape')desk.back();
   if(e.code==='KeyC')desk.camera();
   return;

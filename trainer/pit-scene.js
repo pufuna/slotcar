@@ -1,3 +1,4 @@
+import {BenchZoom} from './bench-zoom.js';
 import {benchDetail} from './race-detail.js';
 import {restFrame} from './setup-block.js';
 import {benchLayer} from './graphics.js';
@@ -129,7 +130,7 @@ function updateSeat(root,entry,display){
  // entry to the workbench, including after a seat or colour change.
  if(!display&&spare.setWear)root.parked=benchDetail(spare,2);
 }
-export function pitScene(canvas,world){
+export function pitScene(canvas,world,onLens=()=>{}){
  const {scene,renderer}=world;
  const ctx=canvas.getContext('2d',{alpha:false});
  const perspective=new T.PerspectiveCamera(36,1,.005,60);
@@ -146,6 +147,35 @@ export function pitScene(canvas,world){
  let drawer,tools,editing=false,task,bar,focusSeat,covered=false;
  const points=pointers(canvas,world,invalidate);
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
+ const lens=new BenchZoom(),anchor=new T.Vector3();
+ const canZoom=()=>count===1&&!!tools&&!editing&&!detail&&!drawer&&!task&&!wide;
+ function lensChanged(){
+  onLens(canZoom(),lens.factor);
+  invalidate();
+ }
+ // Keep the existing wide pullback. Stop at the seated position when
+ // changing between moving the camera and cropping its projection.
+ function magnify(command,u,v){
+  if(!canZoom())return false;
+  const toggle=command==='toggle';
+  if(command==='reset'||toggle&&lens.active){
+   if(!lens.active&&zoom===1)return false;
+   lens.reset();zoom=1;
+  }else if(!toggle&&!lens.active&&(zoom>1||command<1)){
+   zoom=T.MathUtils.clamp(zoom/command,1,1.48);
+  }else{
+   if(u==null){
+    const pos=points.aim();
+    if(pos){
+     anchor.copy(pos).applyMatrix4(row.matrixWorld).project(camera);
+     u=(1+anchor.x)/2;v=(1-anchor.y)/2;
+    }
+   }
+   lens.scale(toggle?5:command,u,v,toggle);
+  }
+  lensChanged();
+  return true;
+ }
  function draw(){
   frame=null;
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -169,7 +199,7 @@ export function pitScene(canvas,world){
   let distance;
   if(wide){
    const view=hallView(venue,count,camera.aspect,0);
-   camera.clearViewOffset();camera.fov=view.fov;
+   camera.fov=view.fov;
    distance=view.distance*zoom;
    target.set(view.x,view.y,view.z).applyQuaternion(row.quaternion);
   }else{
@@ -198,7 +228,6 @@ export function pitScene(canvas,world){
     camera.right=extent*camera.aspect;camera.left=-camera.right;
     distance=.052;
    }
-   camera.clearViewOffset();
    const axlePos=arch&&model.getObjectByName('rear-axle').position;
    const height=arch?(model.position.y+(axlePos.y+2)*model.scale.y)*.001:display?(display.group.position.y+(bell||spindle?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(pin?pin.mesh.userData.mounts.y*model.scale.y:front?frontAxle.radius:bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
@@ -210,14 +239,15 @@ export function pitScene(canvas,world){
   camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
   camera.near=detail ? .002 : .014;
   if(camera.position.y<2.63)camera.layers.enable(1);else camera.layers.disable(1);
-  camera.lookAt(target);camera.updateProjectionMatrix();
+  camera.lookAt(target);
+  lens.apply(camera,w,h);
   camera.updateMatrixWorld();
   row.updateMatrixWorld();
   points.tick(row.matrixWorld,camera,w,h);
   const near=!!focusSeat&&coversView(camera,row,focusSeat.position.x);
   if(near!==covered){renderer.shadowMap.needsUpdate=true;covered=near}
   if(near){camera.layers.set(benchLayer);camera.layers.enable(4)}
-  const render=()=>world.render(camera,venue);
+  const render=()=>world.render(camera,venue,lens.active?lens:null);
   benchPass(seats,drawer,camera,renderer.domElement.height,focusSeat,()=>{
    if(bar)withBareFrame(seats.values().next().value.main,render,task);
    else render();
@@ -241,7 +271,7 @@ export function pitScene(canvas,world){
  canvas.onpointerdown=e=>{
   if(e.button)return;
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,yaw,angle};
+  drag={x:e.clientX,y:e.clientY,yaw,angle,pan:lens.active&&!e.shiftKey};
  };
  canvas.onpointerup=e=>{
   if(drag&&!drag.moved){
@@ -260,13 +290,25 @@ export function pitScene(canvas,world){
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
   points.clear();drag.moved=true;
+  if(drag.pan){
+   lens.pan((drag.x-e.clientX)/canvas.clientWidth,(drag.y-e.clientY)/canvas.clientHeight);
+   drag.x=e.clientX;drag.y=e.clientY;
+   invalidate();return;
+  }
   const limit=bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
   angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
  };
- canvas.onwheel=e=>{
-  points.clear();e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.53,1.48);invalidate();
- };
+ // Interaction dots share the canvas coordinates and may intercept wheel
+ // events when hints or the controller are active.
+ canvas.parentElement.addEventListener('wheel',e=>{
+  if(e.target!==canvas&&!e.target.closest('.toolPoints')||!e.deltaY||!count)return;
+  points.clear();e.preventDefault();
+  const rect=canvas.getBoundingClientRect();
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?rect.height:1);
+  if(magnify(Math.exp(-delta*.002),(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))return;
+  zoom=T.MathUtils.clamp(zoom*Math.exp(delta*.001),.53,1.48);invalidate();
+ },{passive:false});
  function arrange(entries,course,display){
    venue=course;
    const desk=display&&entries[0].desk?entries[0]:null;
@@ -312,7 +354,7 @@ export function pitScene(canvas,world){
    renderer.shadowMap.needsUpdate=true;
  }
  return {
-  invalidate,get environment(){return env.texture},
+  invalidate,magnify,get environment(){return env.texture},
   loseContext(){env.dispose()},
   restoreContext(){
    const previous=env.texture;
@@ -326,20 +368,30 @@ export function pitScene(canvas,world){
    const car=seats.values().next().value.main;
    const before=[angle,yaw,zoom];
    editing=true;angle=1.03;yaw=0;zoom=.88;
+   lens.reset();lensChanged();
    return (scheme,exit=false)=>{
-    if(exit){[angle,yaw,zoom]=before;editing=false}
+    if(exit){[angle,yaw,zoom]=before;editing=false;lensChanged()}
     const image=previewCoat(car,id,scheme);invalidate();
     return image;
    };
   },
   orbit(x,y,scale,step){
+   if(canZoom()){
+    if(scale)magnify(Math.exp(1.8*scale*step));
+    if(lens.active){
+     if(x||y){points.clear();lens.pan(x*step,y*step);invalidate()}
+     return;
+    }
+    scale=0;
+    if(!x&&!y)return;
+   }
    points.clear();const edge=bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
    angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
   },
   park(entries,course){
-   count=0;arrange(entries,course,false);
+   count=0;arrange(entries,course,false);lens.reset();drag=null;onLens(false,1);
   },
   set(entries,focus,close,overview,reset,course){
    arrange(entries,course,true);
@@ -347,6 +399,8 @@ export function pitScene(canvas,world){
    detail=close;wide=overview;count=focus===null?entries.length:1;
    focusSeat=seats.get(focus)??(entries.length===1?seats.get(entries[0].lane):null);
    x=(focusSeat?.position.x??0)*.001;
+   if(reset||!canZoom()){lens.reset();drag=null}
+   onLens(canZoom(),lens.factor);
    if(reset){
     zoom=1;
     if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
