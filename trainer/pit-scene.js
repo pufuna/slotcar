@@ -1,3 +1,4 @@
+import {placeRoll,rollCamera} from './bench-roll.js';
 import {BenchZoom} from './bench-zoom.js';
 import {benchDetail} from './race-detail.js';
 import {restFrame} from './setup-block.js';
@@ -80,6 +81,9 @@ function updateSeat(root,entry,display){
   }
   return root[key];
  }
+ const rolling=display&&entry.task==='roll';
+ // Borrow a slotted block when the pilot normally works on the mat.
+ if(rolling&&o.plate===3)o.plate=0;
  const {extra,body,paint:second,...items}=o;
  part('bench',[items,name,number,color,!!entry.desk],()=>bench(o,name,number,color,entry.desk));
  if(display&&entry.removed&&!entry.task){
@@ -120,12 +124,16 @@ function updateSeat(root,entry,display){
    root.add(group);
   }
   main.setWear(entry.wear??0);
+  if(rolling)placeRoll(main,entry.reading);
+  else if(root.rolling)main.setWheelTravel(0);
+  root.rolling=rolling;
   main.setDamage(entry.damage??{axle:0,body:0,brush:0});
  }else if(root.main){
   release(root.main);root.main=null;
  }
  const spare=part('spare',[extra,second],()=>spareClass(extra)?car({id:spareClass(extra)},liveries[second].id,true):new T.Group());
  spare.position.set(-228,4,126);spare.rotation.y=.39;
+ spare.visible=!rolling;
  // During a race these are distant static props. Restore the spare on
  // entry to the workbench, including after a seat or colour change.
  if(!display&&spare.setWear)root.parked=benchDetail(spare,2);
@@ -144,7 +152,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
  }
  let env=environment();
  const seats=new Map(),target=new T.Vector3();
- let drawer,tools,editing=false,task,bar,focusSeat,covered=false;
+ let drawer,tools,editing=false,task,bar,focusSeat,covered=false,gearView=false;
  const points=pointers(canvas,world,invalidate);
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  const lens=new BenchZoom(),anchor=new T.Vector3();
@@ -197,7 +205,9 @@ export function pitScene(canvas,world,onLens=()=>{}){
   const bell=bellViews.includes(task);
   const display=(bell||bushes||axle||brush||rotor)&&seats.values().next().value.displayPart;
   let distance;
-  if(wide){
+  if(task==='roll'){
+   distance=rollCamera(camera,focusSeat.main,row,zoom,yaw,angle,gearView);
+  }else if(wide){
    const view=hallView(venue,count,camera.aspect,0);
    camera.fov=view.fov;
    distance=view.distance*zoom;
@@ -236,18 +246,20 @@ export function pitScene(canvas,world,onLens=()=>{}){
    const frontZ=task==='frontMount'?0:task==='frontSplit'?31:28;
    target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:play?(model.position.z-juniorPost.seat)*.001:drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
-  camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
-  camera.near=detail ? .002 : .014;
+  if(task!=='roll'){
+   camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
+   camera.near=detail ? .002 : .014;
+   camera.lookAt(target);
+   lens.apply(camera,w,h);
+   camera.updateMatrixWorld();
+  }
   if(camera.position.y<2.63)camera.layers.enable(1);else camera.layers.disable(1);
-  camera.lookAt(target);
-  lens.apply(camera,w,h);
-  camera.updateMatrixWorld();
   row.updateMatrixWorld();
   points.tick(row.matrixWorld,camera,w,h);
   const near=!!focusSeat&&coversView(camera,row,focusSeat.position.x);
   if(near!==covered){renderer.shadowMap.needsUpdate=true;covered=near}
   if(near){camera.layers.set(benchLayer);camera.layers.enable(4)}
-  const render=()=>world.render(camera,venue,lens.active?lens:null);
+  const render=()=>world.render(camera,venue,lens.active?lens:null,task==='roll'?distance:0);
   benchPass(seats,drawer,camera,renderer.domElement.height,focusSeat,()=>{
    if(bar)withBareFrame(seats.values().next().value.main,render,task);
    else render();
@@ -295,9 +307,9 @@ export function pitScene(canvas,world,onLens=()=>{}){
    drag.x=e.clientX;drag.y=e.clientY;
    invalidate();return;
   }
-  const limit=bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
+  const limit=task==='roll'?1.48:bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
-  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
+  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
  };
  // Interaction dots share the canvas coordinates and may intercept wheel
  // events when hints or the controller are active.
@@ -314,6 +326,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    const desk=display&&entries[0].desk?entries[0]:null;
    points.set(null);
    task=desk?.task;
+   gearView=!!desk?.gearView;
    bar=[...pinViews,...frontViews,...playViews,'solder','bridge','posts','frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
    tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
    const frames=desk?.variants;
@@ -354,6 +367,11 @@ export function pitScene(canvas,world,onLens=()=>{}){
    renderer.shadowMap.needsUpdate=true;
  }
  return {
+  moveRoll(reading){
+   if(task!=='roll'||!count)return;
+   placeRoll(focusSeat.main,reading);
+   invalidate();
+  },
   invalidate,magnify,get environment(){return env.texture},
   loseContext(){env.dispose()},
   restoreContext(){
@@ -385,9 +403,9 @@ export function pitScene(canvas,world,onLens=()=>{}){
     scale=0;
     if(!x&&!y)return;
    }
-   points.clear();const edge=bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
+   points.clear();const edge=task==='roll'?1.48:bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
-   angle=T.MathUtils.clamp(angle+y*step*2,drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
+   angle=T.MathUtils.clamp(angle+y*step*2,task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
   },
   park(entries,course){
@@ -403,7 +421,10 @@ export function pitScene(canvas,world,onLens=()=>{}){
    onLens(canZoom(),lens.factor);
    if(reset){
     zoom=1;
-    if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
+    if(task==='roll'){
+     angle=gearView?1.13:.072;
+     yaw=gearView?1.26:.115;
+    }else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
     else{
      angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;
      yaw=drawer ? 0 : task ? (task==='gear'?-.45:task==='wheels'?-.24:.27) : detail ? .48 : count===1 ? -.22 : 0;

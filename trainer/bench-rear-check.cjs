@@ -1,0 +1,104 @@
+// Run electron bench-rear-check.cjs [--shots DIRECTORY] [--small] after npm run build.
+const {app,BrowserWindow}=require('electron');
+const {join}=require('node:path');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+app.whenReady().then(async()=>{
+ const small=process.argv.includes('--small'),at=process.argv.indexOf('--shots');
+ const win=new BrowserWindow({width:small?950:1440,height:small?580:870,useContentSize:true,frame:false,
+  webPreferences:{partition:'roll-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+ const page=win.webContents,js=code=>page.executeJavaScript(code);
+ const file=join(__dirname,'index.html');
+ page.on('console-message',event=>{
+  if(/Uncaught|CONTEXT_LOST|Shader Error/.test(event.message)){
+   console.error(event.message);app.exit(1);
+  }
+ });
+ async function until(code){
+  const limit=Date.now()+90000;
+  while(Date.now()<limit){
+   if(await js('Boolean('+code+')'))return;
+   await sleep(120);
+  }
+  console.error(await js("[el('desk').dataset.page,el('rollAngle').value,el('rollPath').textContent,document.activeElement?.id,document.querySelector('dialog[open]')?.id]"));
+  throw Error('Timed out waiting for '+code);
+ }
+ const frames=()=>js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
+ const key=keyCode=>{
+  for(const type of ['keyDown','keyUp'])page.sendInputEvent({type,keyCode});
+ };
+ async function shot(name){
+  if(at<0)return;
+  await frames();
+  fs.writeFileSync(join(process.argv[at+1],(small?'small-':'')+name+'.jpg'),(await page.capturePage()).toJPEG(95));
+ }
+ const {presets}=await import('./pit-parts.js');
+ const data=[...presets[small?1:0]];
+ if(small)data[3]=3;
+ await win.loadFile(file);
+ await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'"+(small?'low':'ultra')+"',model:'"+(small?'prod24':'es32')+"','pit-desk-v1':"+
+  JSON.stringify(JSON.stringify(data))+"});0");
+ await win.loadFile(file);
+ win.focus();page.focus();
+ await js(`window.el=id=>document.getElementById(id);
+  window.visible=id=>el(id).getClientRects().length>0;
+  window.stats=()=>['rollLength','rollPath','rollDiameter','rollDegrees'].map(id=>el(id).textContent);
+  window.click=id=>el(id).click();0`);
+ const ready="document.hasFocus()&&visible('practice')&&!el('modal').open&&document.querySelector('[data-tool=body]')?.style.top";
+ await until(ready);
+ const saved=await js("localStorage.getItem('pit-desk-v1')");
+ await js("click('homeCamera');0");await until("visible('pitRoll')");
+ await js("click('pitRoll');0");await until("visible('rollBar')&&!visible('pitAngles')&&!visible('practice')");
+ const initial=await js("stats()");
+ console.log('Initial',initial);
+ assert.equal(initial[1],'0,00 мм');
+ assert.equal(initial[3],'0°');
+ await shot('rear');
+ key('End');await until("el('rollAngle').value==='360'");
+ assert.equal((await js('stats()'))[1],initial[0]);
+ key('Home');await until("el('rollAngle').value==='0'");
+ key('X');await until("el('rollBody').textContent==='Поставить кузов'");
+ await shot('bare');
+ key('X');await until("el('rollBody').textContent==='Снять кузов'");
+ key('C');await until("el('rollGear').ariaPressed==='true'&&!visible('rollBody')");
+ await js("el('rollAngle').value=180;el('rollAngle').dispatchEvent(new Event('input'));0");
+ assert.equal((await js('stats()'))[3],'180°');
+ console.log('Half turn',await js('stats()'));
+ await shot('gear');
+ key('C');await until("el('rollRear').ariaPressed==='true'&&visible('rollBody')");
+ assert.equal(await js("el('rollBody').textContent"),'Снять кузов');
+ await js("click('rollPlay');0");
+ await until("el('rollAngle').value==='360'&&el('rollPlay').textContent==='Повторить'");
+ key('Escape');await until(ready);
+ assert.equal(await js("localStorage.getItem('pit-desk-v1')"),saved);
+ key('V');await until("visible('rollBar')");
+ assert.deepEqual(await js('stats()'),initial);
+ await js("click('rollPlay');0");
+ key('Escape');await until(ready);await frames();
+ assert.equal(await js("el('rollAngle').value"),'0');
+ assert.equal(await js("el('desk').dataset.page"),'');
+ console.log('Angles, cover, mesh, manual stroke, automatic stroke and return OK');
+ await js(`window.pad={connected:true,index:0,id:'Desk',mapping:'standard',axes:[0,0,0,0],
+   buttons:Array.from({length:17},()=>({value:0}))};
+  window.ticks=0;navigator.getGamepads=()=>{ticks++;return [pad]};0`);
+ await until("ticks>6&&el('noPad').hidden&&el('padMenus').checked");
+ async function press(n){
+  for(const down of [1,0]){
+   await js("ticks=0;pad.buttons["+n+"].value="+down);
+   await until("ticks>=2");
+  }
+ }
+ key('V');await until("visible('rollBar')");
+ await press(15);assert.ok(+await js("el('rollAngle').value")>=5);
+ await press(2);assert.equal(await js("el('rollBody').textContent"),'Поставить кузов');
+ await press(3);assert.equal(await js("el('rollGear').ariaPressed"),'true');
+ await press(5);assert.equal((await js('stats()'))[1],initial[0]);
+ await press(4);assert.deepEqual(await js('stats()'),initial);
+ await press(0);await until("el('rollAngle').value>0");
+ await press(1);await until(ready);await frames();
+ assert.equal(await js("el('rollAngle').value"),'0');
+ assert.equal(await js("localStorage.getItem('pit-desk-v1')"),saved);
+ console.log('Controller step, body, camera, stops, play and exit OK');
+ app.exit(0);
+}).catch(error=>{console.error(error);app.exit(1)});

@@ -20,7 +20,7 @@
   <div class="pitHead"><h2 id="pitTitle">Рабочее место</h2><span id="pitCaption"></span></div>
   <div id="pitStage">
    <canvas id="pitCanvas" aria-label="Столы моделистов. Колесо мыши приближает предмет под курсором. Вблизи перетаскивай кадр, с Shift поворачивай камеру. F приближает выбранный предмет, Esc возвращает весь стол."></canvas>
-   <div id="pitAngles"><button id="pitHall">В зале</button><button id="pitAll">Общий вид</button><button id="pitHome">Моё место</button><button id="pitCloseup">Крупно</button></div>
+   <div id="pitAngles"><button id="pitHall">В зале</button><button id="pitAll">Общий вид</button><button id="pitHome">Моё место</button><button id="pitCloseup">Крупно</button><button id="pitRoll" title="Проверить передачу на стапеле · V" aria-keyshortcuts="V">Прокатка</button></div>
    <div id="pitSeats"></div>
   </div>
   <div id="pitControls">
@@ -68,6 +68,25 @@
   <button id="homePair"><small>Передача</small><b></b></button>
   <button id="benchStatus"><small>Клиренс</small><b></b></button>
   <button id="homeInspect">Осмотр</button>
+ </div>
+ <div id="rollHead" hidden>
+  <button class="toDesk">← На стол</button>
+  <div id="rollModel"><b></b><small></small></div>
+  <div id="rollViews" role="group" aria-label="Ракурс передачи">
+   <button id="rollRear" aria-pressed="true">Сзади</button>
+   <button id="rollGear" aria-pressed="false">Зацепление</button>
+  </div>
+  <button id="rollBody">Снять кузов</button>
+ </div>
+ <div id="rollBar" hidden>
+  <div><small>За оборот вала</small><b id="rollLength"></b></div>
+  <div><small>Задние шины</small><b id="rollDiameter"></b></div>
+  <label for="rollAngle"><span>Вал мотора <b id="rollDegrees"></b></span>
+   <input type="range" id="rollAngle" min="0" max="360" step="1" value="0">
+  </label>
+  <div><small>Путь модели</small><b id="rollPath"></b></div>
+  <button id="rollHome" title="Вернуть в начало · Home" aria-label="Вернуть в начало">↺</button>
+  <button id="rollPlay" title="Медленно прокатить модель вручную · Пробел">Прокатить</button>
  </div>
  <div id="caseBar" hidden>
   <button class="toDesk">← На стол</button><span>Выберите класс</span><div id="rackList"></div>

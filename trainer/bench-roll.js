@@ -1,0 +1,40 @@
+import {Vector3} from 'three';
+
+// One hand-driven motor revolution. Use the same effective diameter as
+// the chassis setup page, including a cut or unevenly worn rear pair.
+// Position and angles always come from the absolute slider value.
+export function rollReading(profile,wear,degrees){
+ const {pinion,spur}=profile.setup;
+ const turn=Math.min(360,Math.max(0,degrees))/360;
+ const diameter=wear.diameter;
+ const travel=Math.PI*diameter*pinion/spur;
+ return {diameter,travel,mm:turn*travel,axle:turn*2*Math.PI*pinion/spur};
+}
+export function placeRoll(model,reading){
+ const rotor=model.getObjectByName('rear-wheels');
+ // Keep the flag in the slot even on the short Production-32. Wheel
+ // travel uses the original rolling radius in metres. Only the free
+ // front axle on Formula follows the real translation.
+ model.position.x=reading.mm-Math.min(5,reading.travel/2);
+ model.setWheelTravel(reading.axle*rotor.userData.radius,reading.mm*.001);
+}
+
+// Find the fitted gear, including the reflected anglewinder and the
+// inline crown, in the bench's millimetres. Follow the wear pivot too.
+const centre=new Vector3(),pinion=new Vector3();
+export function rollCamera(camera,model,row,zoom,yaw,pitch,mesh){
+ const part=model.getObjectByName(mesh?'driven-gear':'rear-axle');
+ part.getWorldPosition(centre);
+ // Aim between the two axes so the tooth contact stays in view on zoom.
+ if(mesh)centre.lerp(model.getObjectByName('drive-pinion').getWorldPosition(pinion),.62);
+ camera.fov=32;
+ const wide=model.scale.z>.9&&!model.getObjectByName('front-axle');
+ const span=mesh?.054:wide?.136:.111;
+ const gap=mesh?.010:.036;
+ const distance=gap+Math.max(span/camera.aspect,span*.48)*zoom/(2*Math.tan(Math.PI*camera.fov/360));
+ if(!mesh)centre.y+=.003;
+ camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,row.rotation.y-Math.PI/2+yaw).add(centre);
+ camera.lookAt(centre);camera.near=.002;camera.clearViewOffset();
+ camera.updateMatrixWorld();
+ return distance;
+}

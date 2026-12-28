@@ -131,13 +131,14 @@ export function pitMenu(world){
   hide,park,fit,restore,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   magnify:command=>scene?.magnify(command),
+  moveRoll:reading=>scene?.moveRoll(reading),
   atTable(entry,style,reset=false){
    const dest=$(entry.fitting?'formView':style?'stationPage':'deskStage');
    const entering=view.parentNode!==dest;
    if(entering&&!trial)dest.append(view);
    venue=world.course();members=[entry];own=entry.lane;onchange=null;
    if(entering||reset||focus!==null&&focus!==own){
-    focus=own;wide=false;close=!!entry.preview;
+    focus=own;wide=false;close=!!entry.preview||entry.task==='roll';
    }
    $('pitTitle').textContent='Рабочее место';
    update(entering||reset);

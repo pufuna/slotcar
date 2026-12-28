@@ -66,6 +66,7 @@ function initial(root){
  if(root===$('modal'))return root.querySelector('section:not([hidden]) [aria-pressed=true]')||items(root).find(el=>el.id!=='close'&&el.id!=='raceHome')||$('raceHome');
  if(root===$('room'))return available($('backRace'))?$('backRace'):items(root)[0];
  if(!$('desk').hidden){
+  if(!$('rollBar').hidden)return $('rollPlay');
   if(!$('caseBar').hidden)return $('rackList').querySelector('[aria-pressed=true]');
   if(!$('bodyBar').hidden)return $('shellShape');
   return $('practice');
@@ -289,6 +290,11 @@ export function padUI(ui){
    if(action==='start'&&menu===$('modal')){menu.close();mark(initial(document));return}
   }else{
    if(ui.desk.active){
+    if(ui.desk.rolling){
+     ui.desk.rollPad(action);
+     if(!ui.desk.rolling)mark(initial(document));
+     return;
+    }
     // The D-pad must be able to cross a row of paint pots to reach
     // adjacent drawers and bottles. Bumpers cycle just the colours.
     if(focus?.dataset.ink&&available(focus)&&(action==='prev'||action==='next')){

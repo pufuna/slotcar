@@ -14513,3 +14513,86 @@ test('Only a magnified bench uses cursor depth and a failed pass cannot leave a 
  assert.equal(pass.macro.value.length(),0);assert.equal(pass.focus.value,.54);
  optics.dispose();
 });
+
+import {rollReading,placeRoll,rollCamera} from './bench-roll.js';
+
+test('Bench roll turns the fitted gear pair without tyre wear and keeps every guide in the slot',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const plate=setupBlock(0,()=>null);plate.updateMatrixWorld(true);
+  for(const id of slots)for(const [frame] of frameList(id)){
+   const fixed=frameDrive(id,frame);
+   for(const drive of fixed?[fixed]:['dc','bldc']){
+    const p=tunedProfile(id,'black',{frame,drive}),wear=new TyreSet(id,p.setup);
+    const model=displayCar(p,undefined,true),get=name=>model.getObjectByName(name);
+    model.position.set(0,18.1,121);
+    const label=[id,frame,drive].join(' ');
+    const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,label+' '+a+' vs '+b);
+    const angle=(a,b)=>{near(Math.sin(a),Math.sin(b));near(Math.cos(a),Math.cos(b))};
+    const fresh=rollReading(p,wear,360).mm;
+    for(const seconds of [0,1200]){
+     wear.advance(seconds,seconds,.35);
+     model.setWear(wear);
+     const before=JSON.stringify(wear);
+     const start=rollReading(p,wear,0);
+     if(seconds)assert.ok(start.travel<fresh);
+     near(start.travel,p.rollout/wear.ratio);
+     placeRoll(model,start);
+     const x0=model.position.x;
+     for(const degrees of [137,360,0]){
+      const r=rollReading(p,wear,degrees);
+      placeRoll(model,r);
+      near(model.position.x-x0,start.travel*degrees/360);
+      const motor=degrees*Math.PI/180,axle=-motor/p.ratio;
+      angle(get('rear-wheels').rotation.z,axle);
+      angle(get('driven-gear').rotation.z,axle);
+      for(const name of ['drive-pinion','armature'])angle(get(name).rotation.z,id==='f132'?-motor:motor);
+      if(id==='f132')angle(get('front-wheels').rotation.z,-.001*r.mm/get('front-wheels').userData.radius);
+      model.updateMatrixWorld(true);
+      const blade=new Box3().setFromObject(get('guide-blade'),true);
+      for(const x of [blade.min.x,blade.max.x])for(const z of [blade.min.z,blade.max.z]){
+       const ray=new Raycaster(new Vector3(x,30,z),new Vector3(0,-1,0));
+       assert.equal(ray.intersectObject(plate).length,0,label+' '+x+' '+z);
+      }
+     }
+     assert.equal(JSON.stringify(wear),before);
+    }
+    releaseDisplay(model);
+   }
+  }
+  releaseDisplay(plate);
+ }finally{delete globalThis.document}
+});
+
+test('Bench roll tracks the moving axle and both gear centres on a rotated desk',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const row=new Group();
+  row.scale.setScalar(.001);row.rotation.y=1.7;row.position.set(-2,.75,3);
+  const camera=new PerspectiveCamera(32,16/9,.002,60);
+  for(const id of slots){
+   const p=tunedProfile(id),model=displayCar(p,undefined,false,undefined,true);
+   const wear=new TyreSet(id,p.setup);
+   wear.advance(1400,1400,-.55);model.setWear(wear);
+   row.add(model);model.position.set(0,18.1,121);
+   for(const degrees of [0,360]){
+    placeRoll(model,rollReading(p,wear,degrees));
+    for(const mesh of [false,true]){
+     model.showChassis(mesh);
+     const d=rollCamera(camera,model,row,1,mesh?1.26:.115,mesh?1.13:.072,mesh);
+     camera.updateProjectionMatrix();
+     const parts=mesh?['driven-gear','drive-pinion']:['rear-axle'];
+     for(const name of parts){
+      const point=model.getObjectByName(name).getWorldPosition(new Vector3());
+      assert.ok(Math.abs(camera.position.distanceTo(point)-d)<.009);
+      point.project(camera);
+      assert.ok(Math.abs(point.x)<.4&&Math.abs(point.y)<.55&&Math.abs(point.z)<1,id+' '+name);
+     }
+    }
+   }
+   releaseDisplay(model);
+  }
+ }finally{delete globalThis.document}
+});

@@ -548,7 +548,7 @@ let fitFrame;
 const pits=pitMenu({
  scene,renderer,course:()=>course,entry:pilotEntry,
  paint:id=>schemeFor(id).id,tool:item=>item.startsWith('frame-')?fitFrame?.(item.slice(6)):desk.tool(item),hint:item=>desk.hint(item),profile:preferredProfile,
- render(lens,venue,macro){
+ render(lens,venue,macro,focus){
   if(graphicsLost)return;
   if(venue.id!==course.id&&!hostHall){
    hostHall=new T.Group();hostSurface=new RubberMap();hostSurface.texture.needsUpdate=true;
@@ -562,7 +562,7 @@ const pits=pitMenu({
   modelExposure.value=1;focusDistance.value=0;
   contact.release();reflection.release();probe.release();
   try{
-   if(macro&&prefs.lens&&quality.level>=2)optics.draw(scene,lens,quality.level,0,macro);
+   if((macro||focus)&&prefs.lens&&quality.level>=2)optics.draw(scene,lens,quality.level,focus||0,macro);
    else renderer.render(scene,lens);
   }finally{car.visible=visible;room.visible=true}
  },
@@ -1228,7 +1228,7 @@ window.onkeydown=e=>{
  if(e.repeat){
   // Chromium arms a focused button on a repeated Space keydown and
   // clicks it on keyup, even when the first keydown was prevented.
-  if(e.code==='Space'&&!desk.active&&!document.querySelector('dialog[open]'))e.preventDefault();
+  if(e.code==='Space'&&(!desk.active||desk.rolling)&&!document.querySelector('dialog[open]'))e.preventDefault();
   return;
  }
  if($('dispatch').open||$('scrutineering').open||$('layoutView').open||$('podium').open||$('mould').open||$('studio').open||multiplayer.open)return;
@@ -1241,6 +1241,7 @@ window.onkeydown=e=>{
  if($('modal').open)return;
  if(desk.active){
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey){
+   if(desk.rollKey(e)){e.preventDefault();return}
    const zoomKey={KeyF:'toggle',Equal:1.5,NumpadAdd:1.5,Minus:1/1.5,NumpadSubtract:1/1.5}[e.code];
    if(zoomKey&&desk.magnify(zoomKey))e.preventDefault();
   }

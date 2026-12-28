@@ -1,3 +1,4 @@
+import {rollControls} from './roll-controls.js';
 import {editMould,shapeOptions} from './forming.js';
 import {editCoat} from './studio.js';
 import {encodeArt} from './stencils.js';
@@ -22,7 +23,7 @@ function serviceNote(car){
 const clearance=car=>car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
 export function workplace(ui){
  let home=false,style=false,page='',bare=false;
- const table=$('desk'),buttons=new Map();
+ const table=$('desk'),buttons=new Map(),roll=rollControls(ui.pits,refresh);
  function refresh(reset=false){
   if(!style&&!home)return;
   const entry=ui.entry(),{id,kit}=entry.profile;
@@ -32,6 +33,7 @@ export function workplace(ui){
    Object.assign(entry,{desk:true,tray,preview,bare:preview?bare:!!entry.data[11]});
    $('deskModes').hidden=$('deskBar').hidden=!!page;
    $('caseBar').hidden=!tray;$('bodyBar').hidden=!preview;
+   $('rollHead').hidden=$('rollBar').hidden=page!=='roll';
    table.dataset.page=page;
    $('practice').lastChild.textContent=ui.resume()?'Продолжить':'Тренировка';
    $('modelCard').querySelector('b').textContent=entry.profile.name;
@@ -43,6 +45,7 @@ export function workplace(ui){
    $('homePilot').querySelector('span').textContent=entry.name;
    $('homePilot').querySelector('b').textContent=String(entry.number).padStart(2,'0');
    $('modelCard').style.setProperty('--body',paint.base);
+   if(page==='roll')roll.set(entry);
    const car=ui.session();
    if(!page&&car.sparePair)entry.removed=spareFit(car);
    const needs=serviceNote(car);
@@ -81,6 +84,8 @@ export function workplace(ui){
  }
  function show(next=''){
   if(!home)return;
+  if(next==='roll'||page==='roll')roll.reset();
+  if(table.classList.contains('showAngles'))$('homeCamera').click();
   if(page==='body'&&next!=='body'){
    $('finish').insertBefore($('paints'),$('previewControls'));
    $('finish').insertBefore($('paintMix'),$('previewControls'));
@@ -156,6 +161,7 @@ export function workplace(ui){
   $('tabs').querySelector('[data-page="stationPage"]').click();
  };
  $('practice').onclick=()=>{leave();$('run').click()};
+ $('pitRoll').onclick=()=>show('roll');
  $('homeCamera').onclick=()=>{
   const visible=table.classList.toggle('showAngles');
   $('homeCamera').setAttribute('aria-expanded',visible);
@@ -197,6 +203,17 @@ export function workplace(ui){
    'Примерить '+($('frameCards').querySelector('[data-frame="'+key.slice(6)+'"] strong')?.textContent??key.slice(6)):
    key==='body'&&page==='body'?(bare?'Поставить кузов':'Снять кузов'):titles[key]||buttons.get(key)?.title||'Шасси · '+label(key),get active(){return home},get styling(){return style},
   back:()=>{if(page)show();else if(!style)ui.pits.magnify('reset')},
+  get rolling(){return home&&!style&&page==='roll'},
+  rollPad:roll.handle,
+  rollKey(e){
+   if(style)return;
+   if(e.code==='KeyV'&&(!page||page==='roll')){show(page?'':'roll');return true}
+   if(page!=='roll')return false;
+   if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
+   const action={KeyC:'camera',KeyX:'inspect',Space:'accept',Home:'prev',End:'next',ArrowLeft:'left',ArrowRight:'right'}[e.code];
+   if(!action)return false;
+   roll.handle(action);return true;
+  },
   magnify:command=>!page&&!style&&ui.pits.magnify(command),
   camera:()=>{if(!page)$('pitHall').ariaPressed==='true'?$('pitHome').click():$('pitHall').click()},
   orbit:(...args)=>ui.pits.orbit(...args)

@@ -2146,3 +2146,42 @@ body:not(.gamepad) .gridPadHint{display:none}
  #traceMap{height:clamp(110px,22vh,165px)}
  #analysis .bookBottom{padding:8px 16px}
 }
+
+/* Bench roll check. The track HUD and the other workbench tools are idle. */
+#pitRoll{display:none}
+#desk[data-page=""] #deskStage #pitRoll{display:inline-flex}
+body.atDesk:has(#desk[data-page=roll]) header,#desk[data-page=roll] #pitAngles{display:none}
+body.atDesk:has(#desk[data-page=roll]) main{height:100vh}
+#rollHead,#rollBar{display:flex;align-items:center;color:var(--primary);font-variant-numeric:tabular-nums}
+#rollHead{grid-area:1/1;align-self:start;margin:3vh 2.4vw;gap:12px;pointer-events:none;position:relative}
+#rollHead button,#rollViews,#rollModel{pointer-events:auto;background:var(--paper);border:0;border-radius:22px;box-shadow:0 2px 8px #23191322}
+#rollHead button{padding:0 18px;font-size:clamp(13px,1vw,17px);height:44px}
+#rollModel{border-radius:14px;padding:8px 18px}
+#rollModel b,#rollModel small,#rollBar small,#rollBar div b{display:block}
+#rollModel b{font-size:clamp(14px,1.3vw,23px)}
+#rollModel small{color:var(--muted);font-size:clamp(12px,.9vw,16px)}
+#rollViews{display:flex;margin-left:auto;padding:3px}
+#rollViews button{height:38px;box-shadow:none;background:transparent}
+#rollHead button:hover,#rollViews [aria-pressed=true]{color:white;background:var(--red)}
+#rollBar{grid-area:2/1;background:var(--paper);padding:0 2.4vw;gap:2vw;border-top:var(--line)}
+#rollBar div{min-width:7.4em}
+#rollBar small,#rollBar label span{font-size:clamp(12px,1vw,18px);color:var(--muted);font-weight:600}
+#rollBar div b{font-size:clamp(17px,1.35vw,25px);padding-top:2px}
+#rollBar label{flex:1;display:grid;gap:5px}
+#rollBar label span{display:flex;justify-content:space-between}
+#rollBar input{width:100%;margin:0;cursor:ew-resize;accent-color:var(--red)}
+#rollBar #rollPath,#rollDegrees{color:var(--red)}
+#rollPlay{background:var(--red);color:white;min-width:9em}
+#rollHome{font-size:23px;width:44px;padding:0}
+#rollBar button{height:46px}
+@media(max-width:1050px){
+ #rollBar{font-size:13px;gap:1.1vw;padding-inline:1.4vw}
+ #rollBar button{font-size:14px}
+ #rollHead{gap:6px;margin:2vh 1.4vw}
+ #rollHead button{padding:0 12px}
+}
+@media(max-width:800px){
+ #rollBar div:nth-child(2),#rollModel small{display:none}
+ #rollModel{padding:6px 10px}
+ #rollPlay{min-width:7em;padding-inline:7px}
+}
