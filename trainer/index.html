@@ -1044,6 +1044,17 @@
 <section id="sound" hidden><h2>Звук</h2><label>Громкость <input id="volume" type="range" min="0" max="100" value="65"><output id="vol">65%</output></label>
 
 <label>Сигналы старта<input type="range" id="startGain"><output></output></label>
+<div id="judgeControls">
+ <label>Голос судьи<input type="range" id="judgeGain"><output></output></label>
+ <label>Объявления<select id="judgeMode"><option value="basic">Основные команды</option><option value="race">Ход заезда</option><option value="marshal">С вызовом маршалов</option></select></label>
+ <p class="note" id="judgeHelp"></p>
+ <div id="judgeAudition"><select id="judgeExample" aria-label="Пример объявления">
+  <option value="under">Стоп, под мостом!</option>
+  <option value="ready">Внимание!</option><option value="start">Старт!</option>
+  <option value="last">Последний круг!</option><option value="marshal3">Зелёная!</option>
+  <option value="lane5">Смена. Пятая дорожка.</option>
+ </select><button id="judgePlay" aria-pressed="false">Прослушать</button></div>
+</div>
 <label>Двигатель<input type="range" id="motorGain"><output></output></label>
 <label>Трибка и шестерня<input type="range" id="gearGain"><output></output></label>
 <label>Писк коллектора<input type="range" id="brushWhine"><output></output></label>

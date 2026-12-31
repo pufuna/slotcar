@@ -52,6 +52,7 @@ import {RaceView,raceViews as views,raceKey,lensFor,onTrack} from './race-view.j
 import {racePanels} from './race-panel-ui.js';
 import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
+import {referee} from './referee.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart,TriggerGate} from './joystick.js';
 import {classes,recordKey} from './classes.js';
@@ -72,7 +73,7 @@ import {showPair,drawerControls} from './pair-view.js';
 import {PracticeCase,changePracticeLane,finishPracticeDeslot,practiceTick,afterService,setMotorSeat} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
-const engine=motor();
+const announcer=referee(),engine=motor(announcer.connect);
 let volume=Math.min(100,Math.max(0,Number(localStorage.volume??65)));
 $('volume').value=volume;$('vol').textContent=volume+'%';
 $('volume').oninput=e=>{
@@ -349,6 +350,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
+ announcer.cancel();
  releaseControls();graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
  releaseContext(scene);
  rubber.texture.dispose();hostSurface?.texture.dispose();pits.loseContext();
@@ -413,6 +415,25 @@ const settingsPage=settings({
  redraw:()=>{snap=true},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
+const audioLevel=()=>muted||prefs.muteBackground&&(!document.hasFocus()||document.hidden)?0:volume/100;
+$('judgePlay').onclick=()=>{
+ engine.unlock();
+ announcer.demo($('judgeExample').value,audioLevel(),prefs);
+};
+$('judgeExample').onchange=()=>announcer.cancel();
+function judgePanel(){
+ const button=$('judgePlay');
+ button.disabled=announcer.failed||!volume||muted||!prefs.judgeGain;
+ const pressed=String(announcer.testing);
+ if(button.ariaPressed!==pressed)button.ariaPressed=pressed;
+ text('judgePlay',announcer.testing?'Остановить':'Прослушать');
+ text('judgeHelp',announcer.failed?'Не удалось загрузить голос. Сигналы старта работают отдельно.':
+  !volume||muted?'Включите общий звук для прослушивания.':
+  !prefs.judgeGain?'Голос выключен. Сигналы старта регулируются отдельно.':
+  prefs.judgeMode==='basic'?'Старт, остановка, возобновление, смена дорожек и финиш.':
+  prefs.judgeMode==='race'?'К основным командам добавлены последний круг и предупреждение за 10 секунд до конца.':
+  'При одиночном сходе судья также называет цвет дорожки для маршала.');
+}
 text('buildID','v'+version);
 new ResizeObserver(resize).observe(screen);applyQuality();
 // The inspection run has its own distance. It never advances the driver's
@@ -1335,6 +1356,7 @@ screen.onlostpointercapture=window.onpointerup=window.onpointercancel=e=>{
  if(inspect)screen.style.cursor='grab';
 };
 function loseFocus(){
+ if(prefs.muteBackground||!multiplayer.active)announcer.cancel();
  releaseControls();brakeKeys.clear();
  if(desk.rolling)engine(game,false,0,0);
  if(inspect)screen.style.cursor='grab';
@@ -1741,11 +1763,11 @@ function frame(now){
     const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
     gas=Math.max(trigger,staged.sample(waiting||blocked?0:demand,dt));
     if(botRace){
-     const green=botRace.tick===-1;
+     const green=botRace.tick===-1||botRace.stoppage?.left===1;
      botRace.step(gas,stop,step);
      // A late frame can span the last red light and part of the race.
      // Show green and sound the signal before advancing ANY driver.
-     if(green&&botRace.tick===0){
+     if(green&&!botRace.stoppage){
       acc=0;driveSince=performance.now();break;
      }
     }else{
@@ -1786,9 +1808,13 @@ function frame(now){
  }
  const watch=director.current(game);
  const {listener,field}=director.audio(game,opponents,botRace?.spectator);
+ const heat=multiplayer.active?multiplayer:preparing?null:botRace;
+ const sound=audioLevel();
  engine(listener,running&&!preparing&&!botRace?.stoppage,listener===game?gas:listener.throttle,
-  muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,field,
-  multiplayer.active?multiplayer:preparing?null:botRace,desk.spindle);
+  sound,prefs,field,heat,desk.spindle);
+ const testing=$('modal').open&&!$('settings').hidden&&!$('sound').hidden;
+ announcer.frame(heat,game,running&&!preparing,sound,prefs,testing);
+ if(testing)judgePanel();
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){

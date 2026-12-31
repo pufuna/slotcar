@@ -2469,3 +2469,16 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
  #rollHead button{padding-inline:7px}
  #ironBar button{padding-inline:10px}
 }
+
+#judgeControls{border-bottom:var(--line);padding-bottom:14px}
+#settingsPage #judgeControls label{border-bottom:0}
+#settingsPage #judgeControls .note{margin:0 0 12px;font-size:13px;line-height:1.38}
+#judgeAudition{display:flex;align-items:center;gap:12px}
+#settingsPage #judgeExample{margin:0;min-width:0;max-width:none;flex:1}
+#judgePlay{background:var(--wash);color:var(--red);font-size:14px;min-width:134px;height:36px;border-radius:8px}
+#judgePlay:is([aria-pressed=true],:enabled:hover){color:white;background:var(--red)}
+#judgePlay:disabled{opacity:.55}
+@media(max-width:1100px){
+ #settingsPage #judgeControls select{font-size:13px;padding:7px}
+ #judgePlay{min-width:112px;padding-inline:8px;font-size:13px}
+}

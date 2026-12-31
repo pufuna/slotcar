@@ -103,11 +103,13 @@ export function spectrum(a,rate=44100,whine=65){
 // Read the actual starting clock once per frame. A pause freezes the
 // count. A slow frame or a late network join must never replay old tones.
 export function startSignals(c,master){
- let previous,last=null,voice;
+ let previous,last=null,voice,cut=false;
  return (heat,running,level,t)=>{
   const left=heat?.countdown??null;
-  const changed=heat!==previous||last!==left;
-  const green=left===0&&previous===heat&&last>0;
+  const restart=cut&&!heat?.stoppage&&previous===heat;
+  const changed=heat!==previous||last!==left||restart;
+  const green=left===0&&previous===heat&&(last>0||restart);
+  cut=!!heat?.stoppage;
   if(voice&&(changed||!running||!level)){
    voice.gain.cancelScheduledValues(t);
    voice.gain.setTargetAtTime(0,t,.003);
@@ -128,7 +130,7 @@ export function startSignals(c,master){
   tone.start(t);tone.stop(end);
  };
 }
-export function audioGraph(c){
+export function audioGraph(c,connect){
  const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
  bus.gain.value=master.gain.value=0;
  const damp=c.createBiquadFilter();damp.type='lowpass';damp.Q.value=-3;
@@ -149,6 +151,7 @@ export function audioGraph(c){
  room.connect(center).connect(master);
  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
  master.connect(limiter).connect(c.destination);
+ connect?.(c,limiter);
  const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=noise.getChannelData(0);
  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
  const brush=c.createBufferSource();brush.buffer=noise;brush.loop=true;brush.start();
@@ -299,20 +302,22 @@ export function audioGraph(c){
   pan.pan.setTargetAtTime(balance*width,t,.022);
  };
 }
-export function motor(){
+export function motor(connect){
  let context,update,active=false;
  function unlock(){
   if(!context){
    context=new AudioContext({latencyHint:'interactive'});
-   update=audioGraph(context);
+   update=audioGraph(context,connect);
   }
   if(context.state==='suspended')context.resume().catch(()=>{});
  }
  for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
- return (game,running,gas,volume,mix,opponents,heat,pass)=>{
+ function play(game,running,gas,volume,mix,opponents,heat,pass){
   const audible=running||!!pass;
   if(audible&&!active)unlock();
   if(update&&(audible||active))update(game,running,gas,volume,undefined,mix,opponents,heat,pass);
   active=audible;
- };
+ }
+ play.unlock=unlock;
+ return play;
 }

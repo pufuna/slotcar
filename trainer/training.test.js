@@ -15779,3 +15779,122 @@ test('Solder iron sits on the two real feet, clears the disconnected leads and r
   }
  }finally{delete globalThis.document}
 });
+
+import {RaceCalls} from './race-calls.js';
+import {phrases} from './referee.js';
+import {holdGrid} from './marshal.js';
+
+test('Referee has a non-overlapping local speech cue for every lane and colour',()=>{
+ let until=0;
+ for(const [offset,duration,line] of Object.values(phrases)){
+  assert.ok(offset>until&&duration>.38&&line.length>2,line);
+  until=offset+duration;
+ }
+ for(let i=1;i<=8;i++){
+  assert.match(phrases['lane'+i][2],/дорожка/);
+  assert.ok(phrases['marshal'+i]);
+ }
+});
+test('Referee waits for green and never repeats a paused, missed or finished network call',()=>{
+ const h={countdown:null,laps:3},p={laps:[],clock:0};
+ for(const mode of ['race','basic']){
+  const calls=new RaceCalls(),next=(on=true)=>calls.next(h,p,on,mode);
+  h.countdown=null;p.laps=[];p.finish=null;
+  assert.equal(next(),undefined);
+  h.countdown=3;assert.equal(next(),'ready');assert.equal(next(false),undefined);
+  assert.equal(next(),undefined);
+  h.countdown=0;assert.equal(next(),'start');assert.equal(next(),undefined);
+  p.laps.push({},{});assert.equal(next(),mode==='race'?'last':undefined);
+  assert.equal(next(),undefined);
+  p.finish=24;assert.equal(next(false),'finish');assert.equal(next(false),undefined);
+  assert.equal(calls.next(null,p,true,mode),undefined);
+  p.finish=null;p.laps=[];assert.equal(next(),undefined);
+ }
+});
+test('Referee reads the next actual assignment after qualifying, every heat and timed practice',()=>{
+ const course=circuit('orsk'),calls=new RaceCalls(),banks=[freshLanes()];
+ const series=createSeries({count:8,lane:1,qual:15,duration:20,level:1},cleanRun);
+ for(let i=0;i<=8;i++){
+  const h=new TimedHeat(series,course,classes[0],banks,cleanRun);
+  const next=on=>calls.next(h,h.player,on,'race');
+  assert.equal(next(true),i?'ready':'quali');
+  h.tick=0;assert.equal(next(true),'start');
+  h.tick=h.limit-10/dt;assert.equal(next(true),'ten');
+  assert.equal(next(true),undefined);
+  for(const s of h.sessions){s.started=true;s.clock=14;s.laps.push({time:6,offs:0})}
+  h.complete();
+  const cue=i===0?'qualEnd':i<8?'lane'+assignedLane(series,0):'finish';
+  assert.equal(next(false),cue);
+  assert.equal(next(false),undefined);
+ }
+ const h=practiceGroup(course,15,2);
+ for(const lane of [...sequence(8).slice(1),null]){
+  const next=on=>calls.next(h,h.player,on,'basic');
+  assert.equal(next(true),'practice');h.tick=0;assert.equal(next(true),'start');
+  h.tick=h.limit-10/dt;assert.equal(next(true),undefined);
+  h.stop(!lane);assert.equal(next(false),lane?'lane'+lane:'practiceEnd');
+  if(lane)assert.ok(h.rotate(h.next));
+ }
+});
+test('Referee calls the painted stripe in the visible grid only and leaves a gap for the marshal',()=>{
+ const courses=venues.filter(v=>!v.plan).map(v=>circuit(v.id));
+ for(let n=4;n<=8;n++)for(const reverse of [true,false])courses.push(buildCircuit(design({...template(0,n),reverse})));
+ for(const course of courses){
+  const h=practiceGroup(course);h.tick=0;
+  for(const s of h.cars){
+   const calls=new RaceCalls(),next=(mode='marshal')=>calls.next(h,h.player,true,mode);
+   const number=laneNumber(s.index,course),stripe=1+colors.indexOf(laneColor(s.index,course));
+   s.out=1.4;assert.equal(next(),undefined);
+   s.out=1.2;assert.equal(next('race'),undefined);
+   h.qual=true;assert.equal(next(),undefined);h.qual=false;
+   assert.equal(next(),'marshal'+stripe,course.id+' '+number);
+   assert.equal(next(),undefined);
+   h.player.clock+=4.01;s.out=.42;assert.equal(next(),undefined);
+   s.out=0;
+  }
+ }
+});
+test('Referee and restart tone follow real marshal cuts at the sensors, consoles and both bridge levels in all 40 slots',()=>{
+ const places={'Датчики':'sensors','У пилотов':'pilots','На мосту':'over','Под мостом':'under'};
+ for(const v of venues.filter(v=>!v.plan)){
+  const c=circuit(v.id);
+  for(let i=0;i<c.lanes;i++){
+   const s=new Session(i,tunedProfile('prod24'),c);
+   const points=new Map();
+   for(s.s=0;s.s<s.track.length&&points.size<4;s.s+=.035){
+    const reason=stopZone(s);
+    if(reason)points.set(reason,s.s);
+   }
+   assert.equal(points.size,4,v.id+' '+i);
+   const h={cars:[s],grids:[[s]],contacts:[{touching:new Set()}],stops:[[]],active:0,tick:600,countdown:0};
+   const calls=new RaceCalls(),next=(on=true)=>calls.next(h,s,on,'marshal');
+   for(const [reason,pos] of points){
+    const {notes,play}=signalProbe();
+    play(h,true,.8,0);
+    s.s=pos;s.deslot();s.out=1.36;checkMarshal(h);
+    assert.equal(h.stoppage.reason,reason);
+    assert.equal(next(),places[reason]);assert.equal(next(false),undefined);
+    play(h,false,.8,.01);
+    const events=[];
+    for(let n=0;h.stoppage;n++){
+     const cue=next();
+     if(cue)events.push(cue);
+     holdGrid(h);
+    }
+    assert.equal(s.out,0);assert.deepEqual(events,['ready']);
+    assert.equal(next(),'start');assert.equal(next(),undefined);
+    play(h,true,.8,3);play(h,true,.8,3.01);
+    assert.deepEqual(notes,[[3,1320,360]]);
+   }
+  }
+ }
+});
+test('Referee interrupts an ordinary colour call on a pile-up, skipping stale warnings on a late frame',()=>{
+ const h=practiceGroup();h.tick=0;h.cars[1].out=1.2;
+ const calls=new RaceCalls(),next=()=>calls.next(h,h.player,true,'marshal');
+ assert.equal(next(),'marshal2');
+ h.stoppage={reason:'Завал',left:720};assert.equal(next(),'pile');
+ h.stoppage.left=26;assert.equal(next(),undefined);
+ h.stoppage=null;assert.equal(next(),'start');
+ assert.equal(next(),undefined);
+});

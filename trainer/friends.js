@@ -179,6 +179,7 @@ export function friends(ui){
   if(!host&&!sameGrid(config,opts))throw Error('changed grid');
   if(opts.format!=='stock'&&!garage.matches(opts.cars[opts.lanes.indexOf(lane)]))throw Error('entry');
   ui.pits.hide(true);garage.reset();config=opts;local=lane;members=opts.lanes;
+  remain=null;
   heat=ui.setup(opts,lane,cars);queue=new HeatQueue(heat,opts.laps);
   const line=staging=new RaceStart(host,local,members);
   lastBrake=.55;lastChoke=0;
@@ -492,6 +493,9 @@ export function friends(ui){
  return {
   get active(){return !!heat},
   get countdown(){return remain},
+  get laps(){return heat?config.laps:0},
+  get cars(){return heat},
+  get networkPractice(){return !config.laps},
   pilotName(index){return names.get(index)},
   get open(){return room.open},
   get driving(){return started>0&&performance.now()>=started&&!ended},
