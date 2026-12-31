@@ -50,17 +50,17 @@ function actorBuffers(size,old){
   weights:alloc(Float32Array,4,old?.weights)
  };
 }
-export function steward(index,driver=false){
- return person(index,driver,false);
+export function steward(index,driver=false,outfit){
+ return person(index,driver,false,outfit);
 }
 
 // The photograph ends above the wrists. Skip the lower body, controller,
 // hands and leads instead of hiding their triangles behind the podium.
-export function prizeWinner(index){
- return person(index,true,true);
+export function prizeWinner(index,outfit){
+ return person(index,true,true,outfit);
 }
 
-function person(index,driver,photo){
+function person(index,driver,photo,outfit){
  scratch??=actorBuffers(16384);
  const {triangles,reduced}=scratch;
  triangles.length=reduced.length=0;
@@ -123,7 +123,7 @@ function person(index,driver,photo){
  const dark=0x182233,shoe=0x161e2a;
  const tools=driver?{attach,loft,oval,patch,tube:cable(count,triangles,vertex,reduced),vertex,triangles,reduced,
   count,finish:(rough=.87,metal=0,light=0)=>{finish=[rough,metal,light]}}:null;
- const style=driver?driverStyle(index):null;
+ const style=driver?(outfit??driverStyle(index)):null;
  const {accent,jersey,face,hair:beard}=style??{
   accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4],face:skin[index%4],hair:hair[index%4]
  };
@@ -151,7 +151,7 @@ function person(index,driver,photo){
   }
  }
  attach('torso');
- if(driver)shirt(tools,index,style);
+ if(driver)shirt(tools,outfit?0:index,style);
  else{
   const width=1+(index%3-1)*.047;
   loft(jersey,[[-2,150,104,0,0,.73],[6,173,127,0,0,.89],[24,175,128],[34,172,125,2,0,.88],
@@ -176,7 +176,7 @@ function person(index,driver,photo){
   for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
  attach('head');
- if(driver)portrait(tools,index,style,photo);
+ if(driver)portrait(tools,outfit?0:index,style,photo);
  else{
   // Sculpt cheeks, sockets, nose bridge, jaw and a recessed hairline.
   const jaw=index%2?1:.91;

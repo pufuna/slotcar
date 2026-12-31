@@ -47,3 +47,28 @@ export function podiumFace({appearance,name}){
  if(Number.isInteger(appearance)&&profiles[appearance])return appearance;
  return rosterFace(name);
 }
+
+export const options=Object.freeze({
+ tone:shades,
+ tint:tints,
+ cut:['swept','short','crop','tied','bun','cap'],
+ kit:kits,
+ print:['Восходящая полоса','Шеврон','Нисходящая полоса','Боковые линии','Угол','Тонкая полоса'],
+ glasses:[false,true], beard:[false,true]
+});
+export const originalLook=Object.freeze({tone:0,tint:0,cut:0,kit:0,print:0,glasses:1,beard:0});
+export function normalizeLook(source){
+ const data={};
+ for(const [key,items] of Object.entries(options)){
+  const id=source?.[key];
+  data[key]=Number.isInteger(id)&&id>=0&&id<items.length?id:originalLook[key];
+ }
+ return data;
+}
+export function localStyle(source){
+ const data=normalizeLook(source);
+ const [jersey,accent,detail]=kits[data.kit];
+ return Object.freeze({jersey,accent,detail,design:data.print,
+  face:shades[data.tone],hair:tints[data.tint],
+  cut:options.cut[data.cut],glasses:!!data.glasses,beard:!!data.beard});
+}

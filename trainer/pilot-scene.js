@@ -2,6 +2,7 @@ import * as T from 'three';
 import {steward,contacts,statures,upper,lower,thigh,shin} from './marshal-model.js';
 import {bend,floor} from './marshal-pose.js';
 import {pilotStation} from './lanes.js';
+import {pilotOutfit,validOutfit} from './driver-outfit.js';
 import {driverId} from './driver-style.js';
 import {hold,panelDistance} from './pilot-model.js';
 import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
@@ -147,9 +148,11 @@ export function pilotTeam(scene){
    bounds.max.set(x+.255,1.085,standing+.28);
    if(!frustum.intersectsBox(bounds))return;
    const id=driverId(s,local);
+   const code=!s.pilotStyle?validOutfit(s.outfit):0;
    let rig=rigs.get(id);
+   if(rig&&rig.code!==code){discard(rig);rigs.delete(id);rig=null}
    if(!rig){
-    rig={...steward(id,true),...contacts(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+    rig={code,...steward(id,true,pilotOutfit(code)),...contacts(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
     group.add(rig.mesh,rig.base);rigs.set(id,rig);
    }
    rig.frame=frame;

@@ -172,7 +172,7 @@ function poster(canvas,photo,record,entries,venue,focus){
  for(const [j,i] of order.entries()){
   const entry=entries[i],span=w/order.length,x=span*(j+.5);
   if(j)fill(j*span,825,2,127,'#51413831');
-  const label=single?(i+1)+' место   /   '+entry.name:entry.name;
+  const label=single?(i+1)+' место   /   '+record.drivers[i].name:entry.name;
   type(label,x,853,48,800,ink,single?682:span-82);
   type(score(entry),x,912,40,800,i?ink:red,span-76);
   type(best(entry),x,962,31,650,muted,span-72);
@@ -237,7 +237,9 @@ export function awardsView(renderer,pits){
    const scheme=liveryFor(record.model,d.paint);
    const profile=tunedProfile(record.model,d.tyres,d.setup,scheme.shape);
    const mark=d.lane?{number:d.lane,entry:d.entry,color:stripeColor(d.lane,venue.lanes)}:undefined;
-   return {...d,profile,mark};
+   const duplicate=record.drivers.some(other=>other!==d&&other.name===d.name);
+   const name=duplicate&&d.lane?d.name+' · дорожка '+d.lane:d.name;
+   return {...d,name,profile,mark};
   });
   for(let i=winners;i<entries.length;i++){
    const button=document.createElement('button'),entry=entries[i];

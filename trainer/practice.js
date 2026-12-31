@@ -57,7 +57,7 @@ export function changePracticeLane(current,index,surfaces,shared=false){
  if(shared)current.finishSlide();
  else finishPracticeDeslot(current);
  const next=new Session(index,current.car,current.course,surfaces[index]);
- for(const key of ['clock','tyres','mechanics','damage','motorTemp','offs','impacts',
+ for(const key of ['clock','outfit','tyres','mechanics','damage','motorTemp','offs','impacts',
   'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate','splitBed'])next[key]=current[key];
  if(current.sparePair){
   next.sparePair=current.sparePair;

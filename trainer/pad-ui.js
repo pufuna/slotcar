@@ -44,10 +44,11 @@ export function padReader(){
 
 const $=id=>document.getElementById(id);
 const available=el=>el&&!el.disabled&&el.getClientRects().length;
-const dialog=()=>$('lapBook').open?$('lapBook'):$('dispatch').open?$('dispatch'):$('scrutineering').open?$('scrutineering'):$('layoutView').open?$('layoutView'):$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
+const dialog=()=>$('outfit').open?$('outfit'):$('lapBook').open?$('lapBook'):$('dispatch').open?$('dispatch'):$('scrutineering').open?$('scrutineering'):$('layoutView').open?$('layoutView'):$('podium').open?$('podium'):$('modal').open?$('modal'):document.querySelector('dialog[open]');
 const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
+ if(root===$('outfit'))return $('chooseCut');
  if(root===$('lapBook'))return available($('tracePosition'))?$('tracePosition'):$('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
  if(root===$('dispatch'))return $('callStart');
  if(root===$('modal')&&!$('tyrePanel').hidden)return $('setTabs').querySelector('[aria-pressed=true]');
@@ -284,6 +285,19 @@ export function padUI(ui){
      const n=keys.findIndex(b=>b.ariaPressed==='true');
      activate(keys[(n+keys.length+(action==='prev'?-1:1))%keys.length]);
      return;
+    }
+   }
+   if(menu===$('outfit')){
+    // Keep the two selectors reachable without having to leave their row.
+    // Left/right adjusts an option, A switches to the other selector.
+    if(action==='accept'&&(focus===$('chooseCut')||focus===$('choosePrint'))){
+     mark(focus===$('chooseCut')?$('choosePrint'):$('chooseCut'));return;
+    }
+    if(action==='back'||action==='start'){
+     activate($(action==='start'?'outfitSave':'outfitCancel'));return;
+    }
+    if(action==='prev'||action==='next'||action==='camera'){
+     $(action==='camera'?'outfitLens':action==='prev'?'outfitLeft':'outfitRight').click();return;
     }
    }
    if(menu===$('podium')){

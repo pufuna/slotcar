@@ -1,3 +1,4 @@
+import {validOutfit} from './driver-outfit.js';
 import {nickname} from './heat.js';
 
 // A temporary address for a live room, not authentication. Never use a
@@ -16,7 +17,7 @@ const messages={
  'socket-error':'Нет связи с PeerJS. Проверь интернет или выбери прямое соединение.',
  'webrtc':'Не удалось установить игровой канал. Проверь доступность WebRTC и повтори вход.'
 };
-export function online({host,mine,owner},ui,load=()=>import('peerjs')){
+export function online({host,mine,owner,outfit},ui,load=()=>import('peerjs')){
  let server,closed=false,opened=false;
  const peers=new Set();
  const fail=msg=>{if(!closed)ui.fail(msg)};
@@ -65,7 +66,7 @@ export function online({host,mine,owner},ui,load=()=>import('peerjs')){
    if(!peers.has(pipe)||host)return;
    clearTimeout(timeout);
    timeout=setTimeout(()=>lost('Хозяин не ответил на запрос. Повтори вход.'),70000);
-   ui.waiting();pipe.send({t:'knock',name:mine});
+   ui.waiting();pipe.send({t:'knock',name:mine,outfit:validOutfit(outfit)});
   });
   channel.on('data',data=>{
    if(!peers.has(pipe))return;
@@ -75,7 +76,7 @@ export function online({host,mine,owner},ui,load=()=>import('peerjs')){
     if(!joined){
      if(host){
       if(request||packet.t!=='knock'||!nickname(packet.name))throw Error('request');
-      pipe.name=nickname(packet.name);
+      pipe.name=nickname(packet.name);pipe.outfit=validOutfit(packet.outfit);
       clearTimeout(timeout);request=true;
       if(!ui.canJoin())return decide(false);
       timeout=setTimeout(()=>decide(false),60000);

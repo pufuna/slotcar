@@ -194,6 +194,7 @@ export function careerMenu(ui){
    const packet=active?resumeCareer(state):startCareer(state,entry,omit);
    if(!active){
     packet.series.config.paint=ui.paint(model);
+    packet.series.config.outfit=ui.outfit();
     if(!sealBodies(packet.series,car,second))throw Error('Техком · повторите заявку кузова');
     checkpointCareer(state,packet.series,packet.banks);
    }

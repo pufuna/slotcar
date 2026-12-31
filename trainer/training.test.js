@@ -1992,26 +1992,26 @@ test('Room requests require individual approval and expire safely on close',asyn
   constructor(){super();server=this;queueMicrotask(()=>this.emit('open'))}
   destroy(){this.emit('disconnected')}
  }
- const requests=new Map(),joined=[],received=[],left=[];
+ const requests=new Map(),joined=[],received=[],left=[],looks=[];
  const room=online({host:true,owner:'Пилот'},{
   ready:resolve,fail:assert.fail,canJoin:()=>true,
   ask:(p,accept)=>requests.set(p.name,accept),cancel:p=>requests.delete(p.name),
-  admit:(p,name)=>joined.push(name),left:p=>left.push(p.name),receive:(p,m)=>received.push(m)
+  admit:(p,name)=>{joined.push(name);looks.push(p.outfit)},left:p=>left.push(p.name),receive:(p,m)=>received.push(m)
  },async()=>({Peer}));
  t.after(()=>room.close());
  await ready;
- function knock(name){
+ function knock(name,outfit){
   const ch=Object.assign(new EventEmitter(),{open:true,label:'slotcar-54',serialization:'raw',
    dataChannel:{bufferedAmount:0},send(){},close(){this.open=false;this.emit('close')}});
   server.emit('connection',ch);ch.emit('open');
-  ch.emit('data',JSON.stringify({t:'knock',name}));return ch;
+  ch.emit('data',JSON.stringify({t:'knock',name,outfit}));return ch;
  }
- const a=knock('А'),b=knock('Б'),c=knock('В');
+ const a=knock('А'),b=knock('Б'),c=knock('В',138240);
  assert.equal(requests.size,3);assert.equal(joined.length,0);
  a.emit('data','{"t":"input"}');
  assert.equal(a.open,false);assert.equal(received.length,0);
  requests.get('Б')(false);assert.equal(b.open,false);
- requests.get('В')(true);assert.deepEqual(joined,['В']);
+ requests.get('В')(true);assert.deepEqual(joined,['В']);assert.deepEqual(looks,[138240]);
  c.emit('data','{"t":"ready"}');assert.deepEqual(received,[{t:'ready'}]);
  c.close();assert.deepEqual(left,['В']);
  knock('Г');const expired=requests.get('Г');
@@ -4193,7 +4193,7 @@ test('SC54 shares eight full paint jobs and custom forms within one lobby packet
   const code=sampleMould(id),paint=finishId(coat,code),profile=tunedProfile(id,null,{},code);
   const packet=packCar(profile,paint);
   const opts={...twoPilots,t:'lobby',lane:0,model:id,tyres:id==='prod32'?'black':undefined,lanes:[0,1,2,3,4,5,6,7],
-   names:Array(8).fill(name),desks:Array(8).fill(presets[0]),cars:Array(8).fill(packet)};
+   names:Array(8).fill(name),outfits:Array(8).fill(138240),desks:Array(8).fill(presets[0]),cars:Array(8).fill(packet)};
   const bytes=Buffer.byteLength(JSON.stringify({...opts,layout:{version:1,name:name+name,nodes:Array(28).fill([-1000,800,350]),start:95,upper:1,reverse:true}}));
   assert.ok(bytes<32768,id+' '+bytes);
   const copy=checkedGrid(JSON.parse(JSON.stringify(opts)));
@@ -16867,4 +16867,100 @@ test('Two online podiums agree on times, paints and places while each client see
   assert.ok(first.finish>0&&first.best>0);
   assert.deepEqual({...first,appearance:second.appearance},second);
  }
+});
+
+import {options as outfitOptions,localStyle,originalLook} from './driver-style.js';
+import {packOutfit,unpackOutfit,pilotOutfit,gridOutfits,readOutfit,saveOutfit} from './driver-outfit.js';
+
+test('Pilot outfits keep stable catalogue indices and survive persistence without loading foreign values',()=>{
+ const size=Object.values(outfitOptions).reduce((n,a)=>n*a.length,1);
+ assert.equal(size,138240);
+ assert.deepEqual(localStyle(originalLook),driverStyle(0));
+ assert.equal(packOutfit(originalLook),3);
+ for(let i=1;i<=size;i++)assert.equal(packOutfit(unpackOutfit(i)),i);
+ const store=layoutStorage(),broken={getItem(){throw Error()},setItem(){throw Error()}};
+ assert.deepEqual(readOutfit(broken),originalLook);
+ assert.equal(saveOutfit(originalLook,broken),false);
+ for(const code of [1,73419,256,1039,494,size]){
+  const data=unpackOutfit(code);
+  assert.ok(saveOutfit(data,store));assert.deepEqual(readOutfit(store),data);
+ }
+ for(const bad of [0,null,NaN,'2',-1,2.4,size+1,true,[],{},Infinity]){
+  assert.equal(unpackOutfit(bad),null);
+  assert.equal(gridOutfits([7,0,4],[12,bad,4]).get(0),0);
+  assert.deepEqual(readOutfit({getItem:()=>JSON.stringify(bad)}),originalLook);
+ }
+ assert.equal(gridOutfits([6,1],[9,27]).get(1),27);
+ assert.equal(gridOutfits([6,1],[9]).size,0);
+ assert.equal(gridOutfits([6,1],undefined).size,0);
+});
+
+test('Personalised pilots have identical face and kit geometry on the remote podium and at home',()=>{
+ for(let cut=0;cut<6;cut++)for(let beard=0;beard<=1;beard++)for(let glasses=0;glasses<=1;glasses++){
+  const look=pilotOutfit(packOutfit({cut,beard,glasses,print:cut,kit:cut+beard*6,tone:cut,tint:cut+glasses}));
+  const home=prizeWinner(0,look).mesh,guest=prizeWinner(41,look).mesh;
+  for(const key of ['color','position']){
+   const a=home.geometry.attributes[key].array,b=guest.geometry.attributes[key].array;
+   assert.ok(a.every(Number.isFinite));
+   assert.ok(a.length===b.length&&a.every((v,i)=>v===b[i]));
+  }
+  for(const mesh of [home,guest]){
+   mesh.material.dispose();mesh.skeleton.dispose();mesh.geometry.dispose();
+  }
+ }
+});
+
+test('Only a pilot with a changed outfit is rebuilt and saved podiums keep the original colours',()=>{
+ const team=pilotTeam(new Group()),course=circuit('orsk'),cam=overheadCamera();
+ const field=Array.from({length:8},(_,i)=>{
+  const s=new Session(i,tunedProfile('prod24'),course);
+  s.outfit=1107*(i+1);
+  return controlPost(s);
+ });
+ const [self,...others]=field;
+ const draw=()=>team.draw(course,self.rival,self.body,others,{},cam);
+ draw();assert.equal(team.rigs.size,8);
+ for(let i=0;i<8;i++)assert.equal(team.rigs.get(i?40+i:0).code,field[i].rival.outfit);
+ const old=team.rigs.get(0),remote=team.rigs.get(41);
+ self.rival.outfit=1456;
+ draw();
+ assert.notEqual(old,team.rigs.get(0));assert.equal(old.mesh.parent,null);
+ assert.equal(remote,team.rigs.get(41));
+ for(let i=0;i<8;i++){
+  const car=field[i].rival;car.finish=55+i;
+  car.laps.push({time:7+i});
+ }
+ const shots=field.map(user=>sprintPodium(field.map(d=>d.rival),()=>'Вираж',()=>'scarlet',true,user.rival));
+ for(const shot of shots)assert.deepEqual(shot.drivers.map(d=>d.outfit),[1456,2214,3321]);
+ self.rival.outfit=12001;
+ assert.equal(shots[0].drivers[0].outfit,1456);
+ team.release();assert.equal(team.group.children.length,0);
+});
+
+test('Outfit follows the pilot through every practice lane and is pinned to the event on save',()=>{
+ const code=packOutfit({cut:5,kit:11,print:3});
+ for(const venue of venues.filter(v=>!v.plan)){
+  const heat=practiceGroup(circuit(venue.id));
+  heat.player.outfit=code;
+  for(let turn=0;turn<8;turn++){
+   assert.ok(heat.rotate(heat.next));
+   assert.equal(heat.player.outfit,code);
+   for(const s of heat.cars.slice(1))assert.equal(s.outfit,undefined);
+  }
+ }
+ const store=layoutStorage(),course=circuit('umelets'),car=tunedProfile('es24');
+ const series=createSeries({course:course.id,model:car.id,lane:1,level:2,qual:30,duration:15,count:8,outfit:code});
+ assert.ok(saveCup(series,[freshLanes()],store));
+ const saved=loadCup(store);
+ const run=new TimedHeat(saved.series,course,car,saved.banks,cleanRun);
+ assert.equal(run.player.outfit,code);
+ assert.ok(run.sessions.slice(1).every(s=>!s?.outfit));
+ saved.series.phase='final';saved.series.done=true;
+ for(const p of saved.series.pilots)p.score.laps=90-p.id;
+ assert.ok(saveCup(saved.series,[],store));
+ assert.ok(saveOutfit(originalLook,store));
+ const shot=cupPodium(loadCup(store).series);
+ assert.deepEqual(shot.drivers.map(d=>d.outfit),[code,0,0]);
+ delete saved.series.config.outfit;
+ assert.equal(cupPodium(saved.series).drivers[0].outfit,0);
 });

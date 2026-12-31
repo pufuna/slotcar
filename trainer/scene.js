@@ -2,6 +2,8 @@ import {meters,cautionLanes,cautionLocation} from './instruments.js';
 import {sprintPodium,racePaint} from './podium.js';
 import {callBoard} from './call-ui.js';
 import {checkView} from './check-view.js';
+import {outfitEditor} from './outfit-ui.js';
+import {readOutfit,saveOutfit,packOutfit} from './driver-outfit.js';
 import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
 import {fitSolder} from './solder-job.js';
@@ -91,6 +93,7 @@ function createRenderer(){
  }
 }
 camera.layers.enable(3);
+let ownLook=readOutfit();
 const renderer=createRenderer(),officials=marshalTeam(scene),pilots=pilotTeam(scene);
 const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
@@ -503,6 +506,9 @@ function reset(index=game.index,session){
  director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
+ // Parked practice cars can predate an edit. Competition entries
+ // instead carry the outfit recorded at sign-up for the whole event.
+ if(game.pilotId==null&&!game.pilotStyle)game.outfit=packOutfit(ownLook);
  pits.park();
  acc=0;
  document.body.classList.remove('driving');
@@ -645,12 +651,23 @@ $('room').addEventListener('close',()=>{
  if(!$('room').open&&!multiplayer.active&&!botRace)myBench();
 });
 const awards=awardsView(renderer,pits);
+const editOutfit=outfitEditor(renderer,look=>{
+ if(!saveOutfit(look))return false;
+ ownLook=look;
+ game.outfit=packOutfit(look);
+ snap=true;
+ return true;
+});
+$('homePilot').onclick=$('outfitFromCareer').onclick=$('outfitFromSettings').onclick=()=>{
+ if(!cup&&!botRace&&!multiplayer.active&&!running)
+  editOutfit(ownLook,nickname(localStorage.pilotName)||'Пилот');
+};
 const {admission:technical,verifyFinish}=checkView(renderer,pits),dispatch=callBoard(renderer,pits);
 const raceLivery=s=>(s===game?car:opponents.find(o=>o.rival===s).body).userData.livery;
 const stats=pilotStats(localStorage);
 $('statistics').onclick=statisticsPanel(stats,()=>({course,model}),()=>panel('statsPanel'));
 let keyboardOnly=false;
-const multiplayer=friends({pits,
+const multiplayer=friends({pits,outfit:()=>packOutfit(ownLook),
  foregroundKeys(){
   if(!keyboardOnly||!running||graphicsLost||inspect||desk.active||game.finish!=null||
      document.hidden||!document.hasFocus()||document.querySelector('dialog[open]'))return null;
@@ -703,6 +720,7 @@ let botRace;
 initRivals();
 let cup,roads,saved=true;
 const career=careerMenu({
+ outfit:()=>packOutfit(ownLook),
  conclude:stats.conclude,
  paint:id=>schemeFor(id).id,technical,
  verifyFinish,
@@ -745,7 +763,7 @@ function cupSetup(){
     const c=cup.config;
     selectCourse(c.course);mount(tunedProfile(c.model,c.tyres,c.setup,c.shell));
    }else{
-    cup=createSeries({juniors,paint:car.userData.livery,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
+    cup=createSeries({juniors,outfit:packOutfit(ownLook),paint:car.userData.livery,entry:+$('tourNumber').value,russian:$('tourFormat').value==='ru',setup:model.setup,shell:model.shell,course:course.id,model:model.id,tyres:model.tyres,lane:laneNumber(game.index,course.id),
      name:nickname(localStorage.pilotName),level:+$('tourLevel').value,
      opponents:fieldEntries(model,+$('tourCount').value,+$('tourLevel').value,partsMode($('tourCars').value,'tourParts'),$('tourFormat').value==='ru',course,game.index),
      marshal:$('tourMarshal').value==='yes',cut:$('tourCut').value,
@@ -999,6 +1017,7 @@ const wheelDrawer=drawerControls(pair=>tyrePanel(pair,true));
 function applyBenchWork(session){
  if(!session){reset();return}
  game=session;
+ if(game.pilotId==null&&!game.pilotStyle)game.outfit=packOutfit(ownLook);
  afterService(game);
  mixedLap=game.started;
  loadRecords();acc=0;snap=true;
@@ -1130,6 +1149,7 @@ function panel(which){
  if(which==='lanes')showSurface();
  if(running)change();
  $('settings').hidden=!['graphics','controls','devicesPage'].includes(which);
+ $('outfitFromSettings').hidden=!!cup||!!botRace||multiplayer.active;
  if(!$('settings').hidden)settingsPage(which);
  $('careerPanel').hidden=which!=='careerPanel';
  $('statsPanel').hidden=which!=='statsPanel';
@@ -1273,6 +1293,7 @@ function viewAction(action){
 // still belongs to the track until keyup, even if a dialog gains focus.
 let drivingSpace=false;
 window.onkeydown=e=>{
+ if($('outfit').open)return;
  if(e.code==='Space'){
   if(e.repeat&&drivingSpace){e.preventDefault();return}
   if(!e.repeat)drivingSpace=false;

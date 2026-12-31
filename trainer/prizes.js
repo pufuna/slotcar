@@ -2,6 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {gaze} from './pilot-scene.js';
 import {prizeWinner,upper} from './marshal-model.js';
+import {pilotOutfit} from './driver-outfit.js';
 import {podiumFace} from './driver-style.js';
 
 const colors=[0xffc15a,0xd1dae5,0xe68c54];
@@ -87,13 +88,15 @@ function trophy(parent,x,y,z,place){
  const rim=solid(g,new T.TorusGeometry(22,2.4,8,36),0,148,57,metal,.8,.24);rim.rotation.x=.31;
 }
 
-function portrait(world,x,id,rank){
- const {mesh,joints:j}=prizeWinner(id);
+function portrait(world,x,id,rank,code){
+ // A player can have a different local rig ID on each peer.
+ const outfit=pilotOutfit(code),pose=outfit?code:id;
+ const {mesh,joints:j}=prizeWinner(id,outfit);
  mesh.material.envMap=world.environment;mesh.material.envMapIntensity=.075;
- mesh.position.set(x,rank?(-23+18*Math.sin(id)):0,-110);mesh.scale.setScalar(1000);
+ mesh.position.set(x,rank?(-23+18*Math.sin(pose)):0,-110);mesh.scale.setScalar(1000);
  mesh.rotation.y=-x*.00018;
  j.head.position.set(0,.569,.015);
- j.head.rotation.set(-.093,-mesh.rotation.y*.56,.045*Math.cos(id),'YXZ');
+ j.head.rotation.set(-.093,-mesh.rotation.y*.56,.045*Math.cos(pose),'YXZ');
  gaze(j,1,0);
  for(const side of [-1,1]){
   const arm=j['arm'+side],fore=j['fore'+side];
@@ -122,7 +125,7 @@ export function celebration(entries,cars,env){
  const places=[];
  for(const [i,e] of entries.entries()){
   const x=entries.length===2?(i?-516:516):[0,-762,762][i];
-  portrait(world,x,podiumFace(e),i);
+  portrait(world,x,podiumFace(e),i,e.outfit);
   const h=[143,107,93][i];
   shadow(world,x,164,300,1090,586,.72,.68);
   panel(world,x,164+h/2,284,717,h,368,7,0x132132);

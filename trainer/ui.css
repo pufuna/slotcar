@@ -2532,3 +2532,63 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
  #settingsPage #judgeControls select{font-size:13px;padding:7px}
  #judgePlay{min-width:112px;padding-inline:8px;font-size:13px}
 }
+#outfit{padding:24px;width:min(940px,96vw);max-width:96vw;max-height:96vh;overflow:auto;color:var(--primary);background:var(--paper);border:var(--line);border-radius:22px}
+#outfit::backdrop{background:#1b172053;backdrop-filter:blur(8px)}
+#outfit .driverTop,#outfit .driverCommands,#outfit .driverExtras{display:flex;align-items:center;gap:12px}
+#outfit .driverTop{justify-content:space-between;margin-bottom:20px}
+#outfit .driverTop small{font-size:11px;color:var(--red);font-weight:850;letter-spacing:1.55px;text-transform:uppercase}
+#outfit .driverTop h2{margin:2px 0 0;font:800 25px Manrope}
+#outfitClose{font-size:22px;width:38px;padding:0}
+#outfit .driverSplit{display:grid;grid-template-columns:42% 1fr;gap:26px}
+#outfit .driverShot{position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 42% 45%,#485976,#202c3e 75%)}
+#outfit .driverShot::before{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 58%,#ffffff0d 58% 64%,transparent 64% 66%,#ffffff0d 66% 72%,transparent 72% 74%,#ffffff0d 74% 80%,transparent 80%)}
+#outfit .driverShot>div:first-child{position:absolute;display:flex;justify-content:space-between;inset:18px 18px auto;color:#fffbf6;font:italic 900 19px Barlow}
+#outfitName{max-width:54%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:800 15px Manrope}
+#outfitError{color:var(--red)}
+#outfitFromCareer{padding:0 12px;font-size:13px}
+#outfitFromSettings{margin:8px 0}
+#outfit .driverShot>div:first-child{z-index:1;pointer-events:none}
+#outfit .driverShot>div:first-child>*{text-shadow:0 1px 5px #17263d}
+#driverPhoto{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+#outfit .driverTurn{position:absolute;bottom:0;left:0;width:100%;display:flex;justify-content:center;align-items:center;gap:7px;padding:20px 10px 14px;background:linear-gradient(transparent,#0b1225bb)}
+#outfit .driverTurn button{height:34px;background:#1a2131d9;border:1px solid #fff4;color:white;font-size:13px;border-radius:16px;padding:0 12px}
+#outfit .driverTurn button:not(#outfitLens){font-size:20px}
+#outfit .driverTurn button:hover,#outfit .driverTurn button[aria-pressed=true]{background:var(--paper);color:var(--primary)}
+#driverFields{display:grid;font-size:14px;gap:18px;align-content:space-between;padding:1px 3px}
+#outfit .driverPair{display:grid;grid-template-columns:1fr 1.15fr;gap:12px}
+#outfit .driverPair label{display:grid;gap:7px;font:inherit;min-width:0}
+#outfit .driverPair select{width:100%;min-width:0;height:39px;font:inherit;border:var(--line);background-color:var(--tile);border-radius:9px;padding-left:9px}
+#driverFields [data-pick]{display:flex;gap:10px;margin-top:10px}
+#driverFields [data-pick] button{width:clamp(23px,3vw,34px);height:auto;aspect-ratio:1;border:var(--line);border-radius:50%;padding:0}
+#driverFields [data-pick] button[aria-pressed=true]{outline:2.5px solid var(--red);outline-offset:3px}
+#driverFields [data-pick] button:hover{box-shadow:0 0 0 3px #8e796736}
+#driverFields [data-pick=kit]{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 12px}
+#driverFields [data-pick=kit] button{border-radius:8px;width:100%;height:38px;aspect-ratio:auto}
+#outfit .driverExtras button{padding:0 16px}
+#outfit .driverExtras button:before{content:"";width:13px;height:13px;border-radius:4px;box-shadow:inset 0 0 0 1px #7769619e;background:var(--paper)}
+#outfit .driverExtras button[aria-pressed=true]{background:var(--wash);color:var(--red)}
+#outfit .driverExtras button[aria-pressed=true]:before{background:var(--red);box-shadow:inset 0 0 0 2px var(--paper),0 0 0 1px var(--red)}
+#outfit .driverCommands{justify-content:flex-end;margin-top:24px}
+#outfitReset{margin-right:auto}
+#outfit #outfitSave{background:var(--red);color:white;padding:0 24px}
+@media(max-height:650px),(max-width:850px){
+ #outfit{padding:16px}
+ #outfit .driverTop{margin-bottom:12px}
+ #outfit .driverTop h2{font-size:20px}
+ #outfit .driverSplit{gap:18px}
+ #driverFields{gap:11px;font-size:12px}
+ #driverFields [data-pick]{gap:7px;margin-top:7px}
+ #driverFields [data-pick=kit] button{height:30px}
+ #outfit .driverCommands{margin-top:16px}
+}
+#outfit .driverShot>div:first-child>span{white-space:nowrap;letter-spacing:-.02em}
+#driverFields button:focus-visible{outline:2px solid #06785f;outline-offset:3px}
+#driverFields [data-pick] button[aria-pressed=true]:focus-visible{box-shadow:0 0 0 1.8px #08735f}
+#outfit #outfitSave:hover{filter:brightness(.93)}
+@media(max-width:850px){#outfit .driverShot>div:first-child>span{font-size:15px}}
+#driverPhoto{cursor:grab;touch-action:none}
+#driverPhoto:active{cursor:grabbing}
+#outfitKeys{display:none;margin-left:auto;color:var(--muted);font:700 12px Manrope}
+@media(min-width:780px){.gamepad #outfitKeys{display:block}}
+#outfit #driverFields button.padFocus{outline:2.5px solid var(--good);outline-offset:3px}
+#outfit #driverFields button.padFocus[aria-pressed=true]{box-shadow:0 0 0 2px var(--red)}

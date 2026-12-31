@@ -1,3 +1,4 @@
+import {validOutfit,gridOutfits} from './driver-outfit.js';
 import {brushlessInClubOnly} from './frame-family.js';
 import {checkDesk,assignDesks,localDesk,presets} from './pit-parts.js';
 import {tunedProfile} from './setup.js';
@@ -24,7 +25,7 @@ export function friends(ui){
  let guestTrack,queue,host=false,links=[],pending,config,heat,local,staging,started=0,ended=false,net=false;
  let desks=new Map(),members=[],serial=0,timeout,backup;
  let lastBrake=.55,lastChoke=0;
- const names=new Map(),entries=new Map();
+ const names=new Map(),entries=new Map(),outfits=new Map();
  const garage=roomGarage(ui,data=>{
   if(host){entries.set(local,data);broadcast();buttons()}
   else send({t:'car',data});
@@ -33,7 +34,7 @@ export function friends(ui){
  const complete=()=>config.format==='stock'||members.every(i=>entries.has(i));
  function grid(){
   const {course,model,tyres,laps,format,limit}=config;
-  return {course,layout:shareLayout(course),model,tyres,laps,format,limit,lanes:members,cars:members.map(i=>entries.get(i)??null)};
+  return {course,layout:shareLayout(course),model,tyres,laps,format,limit,lanes:members,outfits:members.map(i=>outfits.get(i)??0),cars:members.map(i=>entries.get(i)??null)};
  }
  function formatText(opts){
   return [ui.describe(opts),formats[opts.format],opts.limit!=='any'?limits[opts.limit]:''].filter(Boolean).join(' · ');
@@ -135,7 +136,7 @@ export function friends(ui){
   if(cloud)cloud.close(notify);
   else for(const p of links)p.pipe.close(notify&&p.online);
   cloud=null;$('requests').replaceChildren();
-  ui.pits.hide();desks.clear();garage.reset();entries.clear();names.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
+  ui.pits.hide();desks.clear();garage.reset();entries.clear();names.clear();outfits.clear();links=[];pending=null;host=net=false;started=0;ended=false;members=[];
   if(heat){queue=null;staging=null;heat=null;ui.exit()}
   if(guestTrack){forgetLayout(guestTrack);guestTrack=null}
   $('raceBar').hidden=true;$('reply').value=$('invite').value='';
@@ -180,7 +181,12 @@ export function friends(ui){
   if(opts.format!=='stock'&&!garage.matches(opts.cars[opts.lanes.indexOf(lane)]))throw Error('entry');
   ui.pits.hide(true);garage.reset();config=opts;local=lane;members=opts.lanes;
   remain=null;
-  heat=ui.setup(opts,lane,cars);queue=new HeatQueue(heat,opts.laps);
+  heat=ui.setup(opts,lane,cars);
+  // A cosmetic packet can never set a car parameter. All clients use the
+  // same start list, even if a seat was vacated and assigned again.
+  const outfitsByLane=gridOutfits(members,opts.outfits);
+  for(const s of heat)s.outfit=outfitsByLane.get(s.index)||(s.index===local?ui.outfit():0);
+  queue=new HeatQueue(heat,opts.laps);
   const line=staging=new RaceStart(host,local,members);
   lastBrake=.55;lastChoke=0;
   clearTimeout(timeout);
@@ -249,7 +255,7 @@ export function friends(ui){
   list();
  }
  function freeSeat(p){
-  desks.delete(p.index);entries.delete(p.index);names.delete(p.index);links=links.filter(link=>link!==p);
+  desks.delete(p.index);entries.delete(p.index);names.delete(p.index);outfits.delete(p.index);links=links.filter(link=>link!==p);
   broadcast();buttons();say('Пилот вышел. Дорожка снова свободна.');
  }
  function incoming(p,packet){
@@ -272,7 +278,7 @@ export function friends(ui){
   // allocate a second seat or reset a race for the same greeting.
   if(host&&!cloud&&t==='hello'&&p.online&&names.has(p.index)&&names.get(p.index)===nickname(packet.name))return;
   if(host&&t==='hello'&&!heat&&pending===p&&p.online&&!names.has(p.index)){
-   names.set(p.index,nickname(packet.name));
+   names.set(p.index,nickname(packet.name));outfits.set(p.index,validOutfit(packet.outfit));
    pending=null;clearTimeout(timeout);
    say('Друг подключился.');
    broadcast();buttons();return;
@@ -340,7 +346,7 @@ export function friends(ui){
     if(!links.includes(p)||config.format)return;
     if(attempt===8)return close('Хозяин не ответил. Создайте новую пару кодов.');
     timeout=setTimeout(()=>greet(attempt+1),Math.min(5000,800*2**attempt));
-    p.pipe.send({t:'hello',name:mine});
+    p.pipe.send({t:'hello',name:mine,outfit:ui.outfit()});
    };
    say('Подключено. Дождись старта у хозяина.');buttons();greet();
   },()=>disconnected('Связь прервалась. Создайте комнату заново. При строгом NAT прямое соединение может быть недоступно.'));
@@ -410,7 +416,7 @@ export function friends(ui){
   say('Соединяемся с PeerJS…');
   const asks=new Map();
   const byPipe=pipe=>links.find(p=>p.pipe===pipe);
-  cloud=online({host,mine,owner},{
+  cloud=online({host,mine,owner,outfit:ui.outfit()},{
    fail:disconnected,
    ready:()=>say('Комната открыта. Для входа друзья указывают твой ник «'+mine+'».'),
    connecting:()=>say('Ищем комнату «'+owner+'»…'),
@@ -430,7 +436,7 @@ export function friends(ui){
     const p={pipe,online:true,index:host?nextLane(members,capacity()):null};
     links.push(p);
     if(host){
-     names.set(p.index,name);broadcast();
+     names.set(p.index,name);outfits.set(p.index,pipe.outfit);broadcast();
      say('Пилот в комнате.');
     }else{
      $('roomTitle').textContent='Комната · '+owner;
@@ -453,7 +459,7 @@ export function friends(ui){
  };
  $('host').onclick=()=>{
   saveName();if(automatic()&&!mine){say('Введи свой ник.');$('nickname').focus();return}
-  desks.set(local,localDesk());names.set(local,mine);net=host=true;members=[local];config.laps=+$('raceLength').value;
+  desks.set(local,localDesk());names.set(local,mine);outfits.set(local,ui.outfit());net=host=true;members=[local];config.laps=+$('raceLength').value;
   config.format=$('netFormat').value;
   config.limit=config.format==='stock'?'any':$('motorLimit').value;
   garage.open(config);

@@ -194,6 +194,7 @@ export class TimedHeat{
    const spec=config.opponents?.[p.id];
    const profile=spec?tunedProfile(config.model,spec.tyres??'black',spec.setup,spec.shell):car;
    const s=new Session(lane,profile,course,surface);
+   if(!p.id)s.outfit=config.outfit;
    s.pilotId=p.id;s.entry=entryNumber(config,p.id);s.tyres.split=p.wear>0?p.split??0:0;
    s.tyres.advance(p.wear,p.wear>0?p.exposure:0);s.motorTemp=p.motorTemp??s.motorTemp;
    s.mechanics=newMechanics(p.mechanics);

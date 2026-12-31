@@ -60,7 +60,7 @@
    </div>
   </div>
   <button id="toolHints" aria-pressed="false" title="Показать все точки взаимодействия" aria-label="Подсказки">?</button>
-  <button id="homePilot" title="Профиль пилота и карьера"><b></b><span></span></button>
+  <button id="homePilot" title="Внешность и форма пилота" aria-haspopup="dialog" aria-controls="outfit"><b></b><span></span></button>
  </div>
  <div id="deskBar">
   <button id="modelCard"><small>На стапеле</small><b></b></button>
@@ -900,6 +900,7 @@
   <div><small class="eyebrow" id="seasonNo"></small><h2 id="careerRank"></h2></div>
   <div class="seasonMeter"><b id="careerXP"></b><progress id="xpMeter" max="1"></progress></div>
   <div><small>Бюджет</small><b id="credits"></b></div>
+  <button id="outfitFromCareer" aria-controls="outfit">Форма пилота</button>
  </div>
  <div id="careerSeries" role="group" aria-label="Серия соревнований">
   <button data-series="adult">Основной сезон</button>
@@ -1039,6 +1040,7 @@
 <label><input type="checkbox" id="lens">Размытие фона при осмотре и приближении за столом</label>
 <label>Маршалы у трассы<select id="marshals" aria-describedby="marshalHelp"><option value="auto">Авто</option><option value="race">В общих заездах</option><option value="all">Во всех заездах</option><option value="off">Выключены</option></select></label>
 <label>Пилоты с пультами<select id="drivers" aria-describedby="driverHelp"><option value="auto">Авто</option><option value="race">В общих заездах</option><option value="all">Во всех заездах</option><option value="off">Выключены</option></select></label>
+<button id="outfitFromSettings" aria-controls="outfit">Внешность и форма пилота</button>
 <p class="note" id="driverHelp">F7 — зона пилотов. F4 — весь ряд, пульт или выбранный пилот. В режиме «Авто» пилоты также видны в общих заездах при качестве от среднего. В виде с места пилота фигуры скрыты.</p>
 <p class="note" id="marshalHelp">В режиме «Авто» маршалы видны на соревнованиях, с ботами и друзьями при качестве от среднего. Настройка влияет только на изображение.</p>
 <label><input type="checkbox" id="shellMotion">Вибрация кузова на креплениях</label>
@@ -1276,6 +1278,31 @@
   </div>
  </div>
  <p id="tcNote"></p>
+</dialog>
+<dialog id="outfit" aria-labelledby="outfitTitle">
+ <div class="driverTop"><div><small>Профиль пилота</small><h2 id="outfitTitle">Внешность и форма</h2></div>
+ <span id="outfitKeys">LB / RB · Повернуть　 Y · Масштаб　 Start · Сохранить</span>
+ <button id="outfitClose" aria-label="Закрыть без сохранения">×</button></div>
+ <div class="driverSplit">
+  <div class="driverShot">
+   <div><span>/// SLOTCAR</span><b id="outfitName"></b></div>
+   <canvas width="720" height="800" id="driverPhoto" title="Перетащите для поворота, двойной щелчок меняет масштаб" role="img" aria-label="Пилот в выбранной форме"></canvas>
+   <div class="driverTurn"><button id="outfitLeft" aria-label="Повернуть влево" title="Повернуть влево · LB">↶</button>
+   <button id="outfitLens" title="Изменить масштаб · Y" aria-pressed="false">Крупный план</button><button id="outfitRight" aria-label="Повернуть вправо" title="Повернуть вправо · RB">↷</button></div>
+  </div>
+  <div id="driverFields">
+   <div class="driverPair"><label>Причёска<select id="chooseCut"></select></label>
+   <label>Рисунок формы<select id="choosePrint"></select></label></div>
+   <div><span>Цвет кожи</span><div data-pick="tone" role="group" aria-label="Цвет кожи"></div></div>
+   <div><span>Цвет волос</span><div data-pick="tint" role="group" aria-label="Цвет волос"></div></div>
+   <div class="driverExtras"><button id="chooseGlasses">Очки</button><button id="chooseBeard">Борода</button></div>
+   <div><span>Цвета команды</span><div data-pick="kit" role="group" aria-label="Цвета команды"></div></div>
+  </div>
+ </div>
+ <p id="outfitError" role="alert" hidden>Не удалось сохранить профиль. Проверьте свободное место и попробуйте ещё раз.</p>
+ <div class="driverCommands">
+  <button id="outfitReset">По умолчанию</button><button id="outfitCancel">Отмена</button><button id="outfitSave">Сохранить</button>
+ </div>
 </dialog>
 <dialog id="podium" aria-label="Подиум">
  <canvas id="awards" width="1920" height="1000" role="img"></canvas>

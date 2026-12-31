@@ -158,7 +158,6 @@ export function workplace(ui){
   if(key!=='inspect')$(id).onclick=()=>$(key).click();
  }
  $('homeTrack').onclick=()=>$('location').click();
- $('homePilot').onclick=()=>$('career').click();
  $('homePlace').onclick=()=>{
   $('display').click();
   $('tabs').querySelector('[data-page="stationPage"]').click();
