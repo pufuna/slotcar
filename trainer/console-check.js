@@ -11,7 +11,7 @@ import {tunedProfile} from './setup.js';
 import {BotHeat,driver} from "./racing.js";
 import {pilotTeam,stationCamera} from "./pilot-scene.js";
 import {triggerGas} from './trigger.js';
-window.capture=async(id,level,wide,movie=false,stroke=false)=>{
+window.capture=async(id,level,wide,movie=false,stroke=false,distance=false)=>{
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),optics=makeOptics(renderer);
  renderer.shadowMap.enabled=level>0;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;renderer.info.autoReset=false;
@@ -50,7 +50,10 @@ window.capture=async(id,level,wide,movie=false,stroke=false)=>{
    body.position.set(b.x,b.y+.0001,b.z);body.rotation.set(b.roll??0,-b.yaw,b.pitch,'YXZ');
    body.aimPickup(0);body.setLaneLight(course.laneLight,r.index,r.track.roadUV(r.s),r.loose);
   }
-  team.draw(course,s,car,opponents,heat,c,controls);
+  team.draw(course,s,car,opponents,heat,c,controls,h);
+  if(distance&&key.startsWith('full-')){
+   for(const {mesh,nearCount} of team.rigs.values())mesh.geometry.setDrawRange(0,nearCount);
+  }
   const n=team.group.children.filter(o=>o.isSkinnedMesh&&o.visible).length;
   if(rows.length)renderer.shadowMap.needsUpdate=false;
   renderer.info.reset();optics.draw(scene,c,level,0);
@@ -60,7 +63,15 @@ window.capture=async(id,level,wide,movie=false,stroke=false)=>{
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error(key+' WebGL error');
   rows.push({key,n,calls,triangles,pull:s.triggerInput,jpeg});
  }
- if(stroke){
+ if(distance){
+  // Warm up lights and programs once so the first frame's shadow pass
+  // is never counted against either of the two comparison frames.
+  view('warmup',3,true);
+  for(const name of ['row','post','rest']){
+   for(const prefix of ['full-',''])view(prefix+name,3,name==='row',name==='rest');
+  }
+  rows.shift();
+ }else if(stroke){
   // Compare identical poses and framing at known calibrated positions.
   // These are bench measurements, not a time series from a human lap.
   s.clock=1;

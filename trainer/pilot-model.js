@@ -53,16 +53,21 @@ export function leads({loft,tube,attach},scale,deckHeight,index){
  }
 }
 
-export function cable(points,triangles,vertex){
+export function cable(count,triangles,vertex,reduced){
  return (col,radius,curve,n,lead=false)=>{
   const path=new T.CatmullRomCurve3(curve.map(a=>new T.Vector3(...a)));
   const g=new T.TubeGeometry(path,n,radius,6);
-  const a=g.attributes.position,b=points.length/3;
+  const a=g.attributes.position,b=count();
   for(let i=0;i<a.count;i++){
    const h=a.getY(i);
    vertex(a.getX(i),h,a.getZ(i),col,1,lead?T.MathUtils.smoothstep(h,835,937):0,lead?'strainRelief':null);
   }
-  for(const i of g.index.array)triangles.push(b+i);
+  const ids=g.index.array;
+  for(const faces of [triangles,reduced]){
+   for(let i=0;i<ids.length;i+=6){
+    faces.push(b+ids[i],b+ids[i+1],b+ids[i+2],b+ids[i+3],b+ids[i+4],b+ids[i+5]);
+   }
+  }
   g.dispose();
  };
 }

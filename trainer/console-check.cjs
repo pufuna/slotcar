@@ -1,4 +1,4 @@
-// electron console-check.cjs [--out DIR] [--all] [--track orsk] [--movie] [--stroke]
+// electron console-check.cjs [--out DIR] [--all] [--track orsk] [--movie | --stroke | --distance] [--ultra]
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const fs=require('node:fs'),path=require('node:path');
@@ -12,6 +12,7 @@ app.whenReady().then(async()=>{
   const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
   const code=buildSync({entryPoints:[path.join(__dirname,'console-check.js')],bundle:true,write:false}).outputFiles[0].text;
   const movie=process.argv.includes('--movie'),stroke=process.argv.includes('--stroke');
+  const distance=process.argv.includes('--distance'),ultra=process.argv.includes('--ultra');
   const at=process.argv.indexOf('--out'),all=process.argv.includes('--all'),track=process.argv.indexOf('--track');
   let error;
   w.webContents.on('console-message',e=>{
@@ -19,8 +20,20 @@ app.whenReady().then(async()=>{
   });
   for(const id of all?['orsk','ufa','kuznetsk','anaconda','umelets']:[track>0?process.argv[track+1]:'orsk']){
    await w.loadFile(file);
-   const rows=await w.webContents.executeJavaScript(code+';window.capture('+JSON.stringify(id)+','+(all?0:2)+','+!all+','+movie+','+stroke+')');
+   const rows=await w.webContents.executeJavaScript(code+';window.capture('+JSON.stringify(id)+','+(ultra?3:all?0:2)+','+(!all||ultra)+','+movie+','+stroke+','+distance+')');
    assert.equal(error,undefined);
+   if(distance){
+    assert.equal(rows.length,6);
+    for(let i=0;i<rows.length;i+=2){
+     const full=rows[i],adaptive=rows[i+1];
+     assert.equal(full.key,'full-'+adaptive.key);
+     assert.equal(full.n,adaptive.n);
+     assert.equal(full.calls,adaptive.calls);
+     assert.ok(adaptive.triangles<=full.triangles);
+     if(adaptive.key==='row')assert.ok(adaptive.triangles<full.triangles);
+     if(adaptive.key==='rest')assert.ok(full.jpeg===adaptive.jpeg,'close-up changed');
+    }
+   }
    if(stroke){
     assert.equal(rows.length,11);
     for(let i=0;i<9;i++)assert.equal(rows[i].pull,(i/8)**2);

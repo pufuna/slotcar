@@ -1,4 +1,5 @@
 import {Vector3,Quaternion,MathUtils} from 'three';
+import {distanceRings} from './driver-distance.js';
 
 const {smoothstep}=MathUtils;
 const v=new Vector3(),u=new Vector3(),w=new Vector3(),q=new Quaternion();
@@ -75,6 +76,7 @@ function digit(tools,skin,rings,sign,articulated=false){
    }
   }
  }
+ distanceRings(tools.reduced,start,rings.length,n,6,2);
  const last=start+n*(rings.length-1);
  for(let m=2;m<n;m++)triangles.push(start,start+m,start+m-1,last,last+m-1,last+m);
 }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {distantPart,driverRanges} from './driver-distance.js';
 import {jerseyFor,driverHair,leads,cable} from './pilot-model.js';
 import {controller,driverMaterial} from './hand-controller.js';
 
@@ -12,10 +13,47 @@ export const statures=[1,.971,1.023,.993,1.038,.982,1.012,.962];
 export const floor=-.76;
 export const shoulders=.19,upper=.315,lower=.268,thigh=.432,shin=.418;
 
+// Each append writes a pair of triangles. Actors are assembled synchronously.
+// Reuse typed scratch space for the whole field. Each finished geometry
+// receives its own tightly sized attributes.
+class ActorFaces{
+ constructor(size){
+  this.data=new Uint32Array(size);
+  this.length=0;
+ }
+ push(a,b,c,d,e,f){
+  const i=this.length;
+  if(i+6>this.data.length){
+   const next=new Uint32Array(this.data.length*2);
+   next.set(this.data);this.data=next;
+  }
+  const arr=this.data;
+  arr[i]=a;arr[i+1]=b;arr[i+2]=c;arr[i+3]=d;arr[i+4]=e;arr[i+5]=f;
+  this.length=i+6;
+ }
+ view(){return this.data.subarray(0,this.length)}
+}
+let scratch;
+function actorBuffers(size,old){
+ const alloc=(Type,n,src)=>{
+  const array=new Type(size*n);
+  if(src)array.set(src);
+  return array;
+ };
+ return {
+  triangles:old?.triangles??new ActorFaces(81920),reduced:old?.reduced??new ActorFaces(40000),
+  size,points:alloc(Float32Array,3,old?.points),inks:alloc(Float32Array,3,old?.inks),
+  surfaces:alloc(Float32Array,3,old?.surfaces),indices:alloc(Uint16Array,4,old?.indices),
+  weights:alloc(Float32Array,4,old?.weights)
+ };
+}
 export function steward(index,driver=false){
- const points=[],inks=[],triangles=[],indices=[],weights=[],bones=[];
- const joints={},surfaces=[],slots={};
- let finish=[.87,0,0];
+ scratch??=actorBuffers(16384);
+ const {triangles,reduced}=scratch;
+ triangles.length=reduced.length=0;
+ const bones=[],joints={},slots={};
+ let finish=[.87,0,0],size=0,previous;
+ const count=()=>size;
  const shade=new T.Color(),v=new T.Vector3();
  let joint;
  function attach(key){
@@ -23,16 +61,21 @@ export function steward(index,driver=false){
   bone.name=key;joint=bones.length;slots[key]=joint;bones.push(bone);
  }
  function vertex(x,y,z,col,k,blend=0,other){
-  points.push(.001*x,.001*y,.001*z);
-  shade.setHex(col).multiplyScalar(k);
-  inks.push(shade.r,shade.g,shade.b);
-  if(driver)surfaces.push(...finish);
-  indices.push(joint,other?slots[other]:0,0,0);weights.push(1-blend,blend,0,0);
+  if(size===scratch.size)scratch=actorBuffers(size*2,scratch);
+  const {points,inks,surfaces,indices,weights}=scratch,p=size*3,b=size*4;
+  points[p]=.001*x;points[p+1]=.001*y;points[p+2]=.001*z;
+  if(col!==previous){shade.setHex(col);previous=col}
+  inks[p]=shade.r*k;inks[p+1]=shade.g*k;inks[p+2]=shade.b*k;
+  if(driver){surfaces[p]=finish[0];surfaces[p+1]=finish[1];surfaces[p+2]=finish[2]}
+  // Only two bones influence a vertex. The unused components stay zero.
+  indices[b]=joint;indices[b+1]=other?slots[other]:0;
+  weights[b]=1-blend;weights[b+1]=blend;
+  size++;
  }
  // Heights, lateral and fore/aft radii, forward and lateral offsets,
  // ambient occlusion. Adjacent bands share normals across the back seam.
  function loft(col,rings,n=12,fit){
-  const base=points.length/3;
+  const base=size;
   for(let j=0;j<rings.length;j++){
    const [y,w,d,z=0,x=0,k=1,tint=col]=rings[j];
    for(let i=0;i<n;i++){
@@ -46,6 +89,7 @@ export function steward(index,driver=false){
     }
    }
   }
+  if(driver)distantPart(reduced,bones[joint].name,base,rings,n);
   const last=base+(rings.length-1)*n;
   for(let i=2;i<n;i++)triangles.push(base,base+i,base+i-1,last,last+i-1,last+i);
  }
@@ -56,14 +100,15 @@ export function steward(index,driver=false){
   }),n);
  }
  function patch(col,origin,width,height,slant=0,tilt=0){
-  const [x,y,z]=origin,b=points.length/3;
+  const [x,y,z]=origin,b=size;
   for(const a of [-1,1])for(const t of [-1,1])
    vertex(x+t*width/2+a*slant,y+a*height/2,z+a*tilt,col,1);
   triangles.push(b,b+1,b+2,b+2,b+1,b+3);
+  if(driver)reduced.push(b,b+1,b+2,b+2,b+1,b+3);
  }
  const dark=0x182233,shoe=0x161e2a;
- const tools=driver?{attach,loft,oval,patch,tube:cable(points,triangles,vertex),vertex,triangles,
-  count:()=>points.length/3,finish:(rough=.87,metal=0,light=0)=>{finish=[rough,metal,light]}}:null;
+ const tools=driver?{attach,loft,oval,patch,tube:cable(count,triangles,vertex,reduced),vertex,triangles,reduced,
+  count,finish:(rough=.87,metal=0,light=0)=>{finish=[rough,metal,light]}}:null;
  const {accent,jersey}=driver?jerseyFor(index):{accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4]};
  const silver=0xd5dfe2,face=skin[index%4],beard=hair[index%4];
  const pants=index%2?0x253142:0x303843,glove=0x252c35;
@@ -216,18 +261,21 @@ export function steward(index,driver=false){
  }
  if(driver)leads(tools,statures[index%8],-floor,index);
  const geometry=new T.BufferGeometry();
- geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
- geometry.setAttribute('color',new T.Float32BufferAttribute(inks,3));
- geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
- geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
- geometry.setIndex(triangles);geometry.computeVertexNormals();
- if(driver)geometry.setAttribute('finish',new T.Float32BufferAttribute(surfaces,3));
+ const attribute=(name,src,n)=>geometry.setAttribute(name,new T.BufferAttribute(src.slice(0,n*size),n));
+ attribute('position',scratch.points,3);
+ attribute('color',scratch.inks,3);
+ attribute('skinIndex',scratch.indices,4);
+ attribute('skinWeight',scratch.weights,4);
+ let nearCount;
+ if(driver)nearCount=driverRanges(geometry,triangles.view(),reduced.view());
+ else{geometry.setIndex(new T.Uint16BufferAttribute(triangles.view(),1));geometry.computeVertexNormals()}
+ if(driver)attribute('finish',scratch.surfaces,3);
  const material=driver?driverMaterial():new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);
  mesh.name=driver?'track-pilot':'track-marshal';mesh.receiveShadow=true;
- return {mesh,joints};
+ return {mesh,joints,nearCount};
 }
 
 // Soft floor contact stays fixed because the feet never move from the post.

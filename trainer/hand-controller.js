@@ -52,6 +52,7 @@ function facePlate(tools,accent){
    tools.vertex(-depth,y+c*v-s*u,z+s*v+c*u,col,1);
   }
   tools.triangles.push(b,b+1,b+2,b+2,b+1,b+3);
+  if(depth>30)tools.reduced.push(b,b+1,b+2,b+2,b+1,b+3);
  }
  finish(.48);
  shell(polymer,40,60,8,-18,14,1.9);

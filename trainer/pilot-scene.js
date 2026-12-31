@@ -6,6 +6,7 @@ import {pilotNames} from './pilot-style.js';
 import {hold,panelDistance} from './pilot-model.js';
 import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
 import {panelPose} from './hand-controller.js';
+import {driverDetail} from './driver-distance.js';
 
 const {clamp}=T.MathUtils;
 const v=new T.Vector3(),pole=new T.Vector3(),sides=[-1,1];
@@ -122,7 +123,7 @@ export function pilotTeam(scene){
  scene.add(group);group.name='contestants';group.visible=false;
  const rigs=new Map();
  let frame=0;
- function draw(course,game,car,opponents,heat,camera,controls){
+ function draw(course,game,car,opponents,heat,camera,controls,height=1080){
   frame++;group.visible=true;
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   function display(s,body,local){
@@ -149,6 +150,8 @@ export function pilotTeam(scene){
     node.position.set(x,floor+(node===base?.0015:0),standing);
     node.scale.setScalar(statures[id%8]);
    }
+   const focus=poses[id].position,k=mesh.scale.x;
+   driverDetail(rig,camera,v.set(x-k*focus.x,floor+k*focus.y,standing-k*focus.z),height);
    drivePose(rig,s,body.position,heat?.stoppage||heat?.countdown||heat?.results,local&&!heat?.spectator?controls:null);
   }
   display(game,car,true);

@@ -16563,3 +16563,93 @@ test('Local trigger stroke survives a non-linear curve but is never assigned to 
  assert.equal(triggerPosition(s,settings),raw);
  assert.equal(triggerPosition(s),s.triggerInput);
 });
+
+import {driverDetail} from './driver-distance.js';
+
+test('Projected controller size responds to zoom, high DPI and depth without toggling near the threshold',()=>{
+ const r=steward(0,true),g=r.mesh.geometry,{index}=g,origin=new Vector3(),near=r.nearCount;
+ const camera=new PerspectiveCamera(50,16/9,.01,100);
+ function position(px,height=1080,zoom=1){
+  camera.zoom=zoom;camera.updateProjectionMatrix();
+  camera.position.z=.12*1080/(2*Math.tan(25*Math.PI/180)*px);
+  camera.updateMatrixWorld();
+  driverDetail(r,camera,origin,height);
+  assert.equal(g.index,index);
+  return g.drawRange.start;
+ }
+ assert.equal(position(92),0);
+ for(let i=0;i<80;i++)assert.equal(position(79+4.9*Math.sin(i)),0);
+ assert.equal(position(73),near);
+ assert.equal(g.drawRange.count,g.index.count-near);
+ for(let i=0;i<80;i++)assert.equal(position(79+4.9*Math.sin(i)),near);
+ assert.equal(position(85),0);
+ assert.equal(position(60),near);
+ assert.equal(position(60,2160),0);
+ assert.equal(position(60),near);
+ assert.equal(position(60,1080,2),0);
+ assert.equal(position(90,540),0);
+ const ortho=new OrthographicCamera(-3,3,2,-2,.05,30);
+ ortho.position.z=12;ortho.updateMatrixWorld();
+ driverDetail(r,ortho,origin,1080);assert.equal(g.drawRange.start,near);
+ ortho.zoom=4;ortho.updateProjectionMatrix();
+ driverDetail(r,ortho,origin,1080);assert.equal(g.drawRange.start,0);
+ assert.equal(g.drawRange.count,near);
+ assert.equal(index.version,0);
+ g.dispose();r.mesh.material.dispose();r.mesh.skeleton.dispose();
+});
+
+test('Distant drivers retain their faces, fingers, lead and live choke lamp without reusing mutable build buffers',()=>{
+ const first=steward(0,true),initial=first.mesh.geometry;
+ const saved=Object.values(initial.attributes).map(a=>a.array.slice());
+ const faces=initial.index.array.slice();
+ for(let id=0;id<48;id++){
+  const {mesh,nearCount}=id?steward(id,true):first;
+  const g=mesh.geometry,idx=g.index.array,far=idx.subarray(nearCount);
+  assert.ok(nearCount%3===0&&far.length%3===0&&far.length>0&&far.length<nearCount*.54);
+  const a=g.attributes,n=a.position.count;
+  const names=mesh.skeleton.bones.map(b=>b.name),active=new Set();
+  for(let i=0;i<far.length;i+=3){
+   const x=far[i],y=far[i+1],z=far[i+2];
+   assert.ok(x<n&&y<n&&z<n&&x!==y&&y!==z&&z!==x);
+   active.add(names[a.skinIndex.getX(x)]);
+  }
+  for(const name of ['head','eyes','indexBase','indexMid','indexEnd','lever','stepLight','loom','brakeKnob']){
+   assert.ok(active.has(name),name);
+  }
+  const face=names.indexOf('head'),eyes=names.indexOf('eyes');
+  const facial=vertex=>a.skinIndex.getX(vertex)===face||a.skinIndex.getX(vertex)===eyes;
+  assert.deepEqual(far.filter(facial),idx.subarray(0,nearCount).filter(facial));
+  if(id){g.dispose();mesh.skeleton.dispose();mesh.material.dispose()}
+ }
+ const official=steward(0);
+ assert.equal(official.nearCount,undefined);
+ assert.ok(official.mesh.geometry.index.count>0);
+ for(const [i,a] of Object.values(initial.attributes).entries())assert.deepEqual(a.array,saved[i]);
+ assert.deepEqual(initial.index.array,faces);
+ for(const {mesh} of [official,first]){mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose()}
+});
+
+test('Station detail keeps the watched pilot at full resolution and reduces all eight in the row at 1080p',()=>{
+ const team=pilotTeam(new Group()),cam=new PerspectiveCamera(35,16/9,.06,60),aim=new Vector3();
+ for(const {id,plan} of venues){
+  if(plan)continue;
+  const course=circuit(id);
+  const [first,...opponents]=Array.from({length:8},(_,i)=>controlPost(new Session(i,tunedProfile('prod24'),course)));
+  for(const lens of [1,2,0,1]){
+   const {rival:s,body}=first;
+   stationCamera(cam,aim,course,s,lens,true);
+   cam.lookAt(aim);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+   team.draw(course,s,body,opponents,{},cam,undefined,1080);
+   const live=[...team.rigs.values()].filter(r=>r.mesh.visible);
+   if(lens===1){
+    assert.equal(live.length,8);
+    for(const r of live)assert.equal(r.mesh.geometry.drawRange.start,r.nearCount);
+   }else{
+    const r=live.find(q=>q.owner===s);
+    assert.equal(r.mesh.geometry.drawRange.start,0);
+    assert.equal(r.mesh.geometry.drawRange.count,r.nearCount);
+   }
+  }
+ }
+ team.release();
+});
