@@ -15946,3 +15946,159 @@ test('Marshal carries tall wings lower under the bridge and keeps full lift on t
   }
  }
 });
+
+import {marshalTeam,pilotClear,showOfficials} from './marshal-scene.js';
+import {station as marshalStation} from './marshal-pose.js';
+
+test('Track crew defaults spare low graphics and solo practice without changing the rule for cutting power',()=>{
+ assert.equal(prefs.marshals,'auto');
+ for(const level of [0,1,2,3])for(const heat of [null,{}, {groupPractice:true},{networkPractice:true}]){
+  assert.equal(showOfficials('auto',level,heat),!!heat&&level>0);
+  assert.equal(showOfficials('all',level,heat),true);
+  assert.equal(showOfficials('race',level,heat),!!heat);
+  assert.equal(showOfficials('off',level,heat),false);
+ }
+});
+function overheadCamera(){
+ const camera=new PerspectiveCamera(78,16/9,.05,75);
+ camera.position.set(0,14,.02);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ return camera;
+}
+function postCar(course,post,slot){
+ const {nx,nz}=course.road[post.i];
+ const i=(post.nx*nx+post.nz*nz)>0?slot:7-slot;
+ const s=new Session(i,tunedProfile('prod24'),course);
+ s.s=course.distances[i][post.i];
+ if(course.reverse)s.s=s.track.length-s.s;
+ s.deslot();s.tick(0);
+ return s;
+}
+test('Track crew protects lines of sight at the pilot consoles and reuses one rig per post across all venues',()=>{
+ const team=marshalTeam(new Group()),camera=overheadCamera(),assets=new Set();
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const course=circuit(id),player=new Session(3,classes[0],course);
+  team.draw(course,player,null,player,'all',camera,1);
+  assert.equal(team.posts.length,8);
+  const rigs=team.group.children.filter(m=>m.isSkinnedMesh);
+  assert.equal(rigs.length,8);
+  for(const rig of rigs){
+   assert.ok(rig.visible);assets.add(rig.skeleton);
+   assert.ok(rig.geometry.index.count/3<11000);
+  }
+  for(let i=0;i<8;i++){
+   const origin=pilotStation(course,i);
+   const posts=marshalPosts(course).map(marshalStation).filter(p=>pilotClear(course,p,i));
+   assert.ok(posts.length>0);
+   for(const p of posts){
+    const dx=p.x-origin.x,dz=p.z-origin.eyeZ;
+    for(let j=0;j<course.road.length;j+=5)for(const side of [-1,1]){
+     const [x,,z]=edge(j,side*course.mid*course.pitch,0,course.road);
+     const a=x-origin.x,b=z-origin.eyeZ;
+     const f=(dx*a+dz*b)/(a*a+b*b);
+     if(f<=0||f>=1)continue;
+     assert.ok(Math.hypot(dx-a*f,dz-b*f)>.3,[id,p.i,i,j,side].join('/'));
+    }
+   }
+  }
+ }
+ assert.equal(assets.size,8);
+ team.clear();assert.equal(team.group.visible,false);
+ team.release();
+});
+test('Track crew grips the right model, respects pause and leaves physics and contact history untouched',()=>{
+ const team=marshalTeam(new Group()),camera=overheadCamera();
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const course=circuit(id);
+  for(const post of marshalPosts(course)){
+   const s=postCar(course,post,5),control=postCar(course,post,5);
+   const render=()=>team.draw(course,s,null,s,'all',camera,.5);
+   render();
+   const active=team.posts.filter(p=>p.job);
+   assert.equal(active.length,1,id+' '+post.number);
+   const [p]=active;
+   assert.equal(p.job.s,s);assert.equal(p.post,post);
+   while(s.out>.12){s.tick(0);control.tick(0)}
+   render();
+   const mesh=team.group.children.filter(m=>m.isSkinnedMesh)[p.i];
+   const hand=mesh.getObjectByName('hand'+p.job.side);
+   const before=hand.position.clone();
+   render();assert.deepEqual(hand.position,before);
+   assert.ok(hand.position.y>.5);
+   assert.equal(team.group.children.filter(m=>m.isMesh&&!m.isSkinnedMesh&&m.visible).length,1);
+   assert.deepEqual(s.loose,control.loose);
+   for(let n=0;n<1/dt;n++){s.tick(.03);control.tick(.03)}
+   render();
+   assert.ok(!team.posts.some(q=>q.job));
+   for(const key of ['clock','s','v','offs','damage','mechanics','laps','motorTemp'])assert.deepEqual(s[key],control[key]);
+  }
+ }
+ team.release();
+});
+test('Track crew never reaches through a bridge and signals a cut only until the restart warning',()=>{
+ const team=marshalTeam(new Group()),camera=overheadCamera();
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const course=circuit(id),s=new Session(3,tunedProfile('g7'),course);
+  const h={series:{},active:0,cars:[s],grids:[[s]],contacts:[{touching:new Set()}],stops:[[]],tick:240};
+  for(s.s=0;s.s<s.track.length;s.s+=.035)if(stopZone(s)==='Под мостом')break;
+  s.deslot();s.out=1.36;checkMarshal(h);
+  assert.equal(h.stoppage.reason,'Под мостом');
+  const render=()=>team.draw(course,s,h,s,'all',camera,1);
+  for(let j=0;j<180;j++)holdGrid(h);
+  render();
+  const raised=team.posts.filter(p=>p.signal);
+  assert.equal(raised.length,1);
+  assert.equal(raised[0].signal,1);
+  assert.ok(!team.posts.some(p=>p.job));
+  for(let j=0;j<350;j++)holdGrid(h);
+  render();assert.ok(!team.posts.some(p=>p.signal||p.job));
+  while(h.stoppage)holdGrid(h);
+  render();assert.ok(!team.posts.some(p=>p.signal||p.job));
+ }
+ team.release();
+});
+test('Track crew keeps one job per station and releases a model knocked away before pickup',()=>{
+ const c=circuit('orsk'),post=marshalPosts(c)[1],s=postCar(c,post,5),r=postCar(c,post,6);
+ const team=marshalTeam(new Group()),camera=overheadCamera(),h={cars:[s,r]};
+ const render=()=>team.draw(c,s,h,s,'all',camera,1);
+ render();
+ const active=team.posts.filter(p=>p.job);
+ assert.equal(active.length,1);
+ const [p]=active;assert.equal(p.job.s,s);
+ for(let i=0;i<.8/dt;i++){s.tick(0);r.tick(0)}
+ render();
+ s.loose.vx=2;delete s.loose.rest;s.out=.85;render();
+ assert.ok(p.job.cancelled);
+ for(let i=0;i<1/dt;i++){s.tick(0);r.tick(0)}
+ render();assert.ok(!team.posts.some(p=>p.job));
+ team.release();
+});
+
+import {steward,statures,shin as shinLength} from './marshal-model.js';
+import {animate as moveMarshal,floor as marshalFloor} from './marshal-pose.js';
+test('Track crew plants both shoes on the floor while leaning and signalling at every post',()=>{
+ const c=circuit('orsk');
+ for(const p of marshalPosts(c).map(marshalStation)){
+  const {mesh,joints}=steward(p.i);
+  mesh.scale.setScalar(statures[p.i]);mesh.position.y=marshalFloor;
+  const vertex=new Vector3(),ankle=new Vector3(),sole={};
+  for(const t of [0,.3,.6,1]){
+   moveMarshal(joints,p,t,null,null,t);
+   mesh.updateMatrixWorld(true);
+   for(const side of [-1,1]){
+    const foot=joints['shoe'+side],knee=joints['calf'+side];
+    sole[side]??=foot.position.clone();
+    assert.deepEqual(foot.position,sole[side]);
+    ankle.copy(foot.position);ankle.y+=.089;
+    assert.ok(Math.abs(ankle.distanceTo(knee.position)-shinLength)<1e-6);
+   }
+   let bottom=Infinity;
+   for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+    mesh.getVertexPosition(i,vertex);vertex.applyMatrix4(mesh.matrixWorld);
+    assert.ok(Number.isFinite(vertex.lengthSq()));
+    bottom=Math.min(vertex.y,bottom);
+   }
+   assert.ok(Math.abs(bottom-marshalFloor)<1e-6);
+  }
+  mesh.skeleton.dispose();
+ }
+});

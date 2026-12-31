@@ -53,6 +53,7 @@ import {racePanels} from './race-panel-ui.js';
 import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
 import {referee} from './referee.js';
+import {marshalTeam,showOfficials} from './marshal-scene.js';
 import {version} from './package.json';
 import {joystick,throttleSource,triggerStart,TriggerGate} from './joystick.js';
 import {classes,recordKey} from './classes.js';
@@ -89,7 +90,7 @@ function createRenderer(){
  }
 }
 camera.layers.enable(3);
-const renderer=createRenderer();
+const renderer=createRenderer(),officials=marshalTeam(scene);
 const contact=makeContact(renderer),optics=makeOptics(renderer),reflection=makeReflection(renderer),probe=makeProbe(renderer);
 let quality=qualityFor(localStorage.graphicsQuality);
 let chassisView=false,detailView='',stand;
@@ -350,7 +351,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
- announcer.cancel();
+ announcer.cancel();officials.release();
  releaseControls();graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
  releaseContext(scene);
  rubber.texture.dispose();hostSurface?.texture.dispose();pits.loseContext();
@@ -1579,6 +1580,10 @@ function render(delta,now){
  try{
   if(!inspect){
    camera.updateMatrixWorld();
+   const heat=multiplayer.active?multiplayer:botRace;
+   if(showOfficials(prefs.marshals,quality.level,heat)){
+    officials.draw(course,game,heat,watch,viewMode,camera,acc/dt);
+   }else officials.clear();
    const h=renderer.domElement.height;
    const ownDetail=raceDetail(car,camera,h,quality.level);
    if(ownDetail)distantCars.push(ownDetail);
@@ -1590,6 +1595,7 @@ function render(delta,now){
   const draw=()=>optics.draw(scene,camera,quality.level,focusDistance.value);
   if(inspect)draw();else drawDeck(room,camera,renderer.shadowMap,draw);
  }finally{
+  officials.group.visible=false;
   for(const detail of distantCars)detail.restore();
   distantCars.length=0;
  }
