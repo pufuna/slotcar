@@ -2,6 +2,7 @@ import * as T from 'three';
 import {distantPart,driverRanges} from './driver-distance.js';
 import {portrait} from './portrait-model.js';
 import {driverStyle} from './driver-style.js';
+import {footing} from './driver-stance.js';
 import {runningGear,bindCloth} from './driver-trousers.js';
 import {armSkin,wristwear} from './driver-arm.js';
 import {shirt} from './race-shirt.js';
@@ -283,7 +284,7 @@ function person(index,driver,photo,outfit,unplugged=false){
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  if(driver){
-  if(!photo)bindCloth(joints,thigh);
+  if(!photo)bindCloth(joints,thigh,shin);
   // The head is independently animated. Anchor the lower neck to the
   // jersey after binding so its local origin stays under the jaw.
   for(const s of [-1,1]){
@@ -304,18 +305,18 @@ function person(index,driver,photo,outfit,unplugged=false){
 
 // Soft floor contact stays fixed because the feet never move from the post.
 // A second, short-lived patch follows the hand across the lane.
-function shadePatch(lobes){
+function shadePatch(lobes,steps=24){
  const pos=[],color=[],indices=[];
  for(const [x,z,w,d,a,tilt] of lobes){
   for(const [r,k] of [[0,1],[.48,.78],[.8,.29],[1,0]]){
-   for(let i=0;i<24;i++){
-    const angle=i*Math.PI/12;
+   for(let i=0;i<steps;i++){
+    const angle=i*2*Math.PI/steps;
     const u=w*r*Math.cos(angle),v=d*r*Math.sin(angle);
     pos.push(x+u*Math.cos(tilt)+v*Math.sin(tilt),0,z-u*Math.sin(tilt)+v*Math.cos(tilt));
     color.push(.01,.008,.016,a*k);
     if(r){
-     const b=pos.length/3-1,c=i===23?b-23:b+1;
-     indices.push(b-24,c-24,b,b,c-24,c);
+     const b=pos.length/3-1,c=i===steps-1?b-steps+1:b+1;
+     indices.push(b-steps,c-steps,b,b,c-steps,c);
     }
    }
   }
@@ -328,10 +329,19 @@ function shadePatch(lobes){
 export function contacts(index,driver=false){
  const feet=[[0,-.06,.39,.34,.23,0]];
  for(const side of [-1,1]){
-  const x=side*(driver?.126:.155+.013*(index%3)),z=side*(index%2?.075:-.06);
+  if(driver){
+   // A narrow patch under the heel and another under the ball leave
+   // some light beneath the arch. The wider penumbra follows the toe.
+   const {x,z,yaw}=footing(index).feet[side];
+   const u=Math.sin(yaw),v=Math.cos(yaw);
+   for(const [d,w,h,a] of [[.056,.107,.196,.38],[-.026,.067,.083,.81],[.119,.081,.099,.79]])
+    feet.push([x+d*u,z+d*v,w,h,a,-yaw]);
+   continue;
+  }
+  const x=side*(.155+.013*(index%3)),z=side*(index%2?.075:-.06);
   feet.push([x,z,.097,.184,.54,.17*side],[x,z,.064,.14,.66,.17*side]);
  }
- const base=shadePatch(feet);
+ const base=shadePatch(feet,driver?16:24);
  base.position.y=.0015;
  if(driver)return {base};
  const hand=shadePatch([[0,0,.133,.103,.47,0]]);

@@ -25,7 +25,10 @@ function upperPoint(p,s,a,[z,w,h,offset,lift]){
  const rise=Math.max(0,v);
  const x=(w-arch)*.934*u*(1-.18*rise*bump((z-30)/55));
  const y=height-3+(h-height+3)*rise**.94;
- p.set(x+s*offset,y,z);
+ // At each pole inset the upper into the rubber. Matching end planes
+ // otherwise put the dark upper directly on the light midsole.
+ const seam=(1.03+1.78*(1-rise))*(bump((z+80)/8)-bump((z-198)/10));
+ p.set(x+s*offset,y,z+seam);
  return .8+.22*rise-.41*bump(z/52)*rise;
 }
 

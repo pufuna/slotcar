@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {options,normalizeLook,originalLook,localStyle} from './driver-style.js';
-import {fitting,prizeWinner,upper} from './marshal-model.js';
+import {contacts,fitting,prizeWinner,upper} from './marshal-model.js';
 import {drivePose,gaze} from './pilot-scene.js';
 import {hold} from './pilot-model.js';
 import {fingerFrame} from './trigger-hand.js';
@@ -27,6 +27,8 @@ export function outfitEditor(renderer,commit){
  function release(model){
   if(!model)return;
   model.skeleton.dispose();model.material.dispose();model.geometry.dispose();
+  const shadow=model.userData.contact;
+  if(shadow){shadow.geometry.dispose();shadow.material.dispose()}
  }
  function detach(){
   const old=mesh;
@@ -42,7 +44,9 @@ export function outfitEditor(renderer,commit){
    drivePose(rig,{clock:1,triggerInput:0,pilotBrake:.55,pilotStep:0},new T.Vector3(0,.64,-3),true);
    rig.joints.head.rotation.set(.035,-.08,-.021,'YXZ');
    gaze(rig.joints,1,0);
-   mesh=rig.mesh;world.add(mesh);
+   mesh=rig.mesh;
+   mesh.userData.contact=contacts(0,true).base;
+   mesh.add(mesh.userData.contact);world.add(mesh);
   }else if(!mesh){
    const rig=prizeWinner(0,localStyle(pick)),j=rig.joints;
    mesh=rig.mesh;
@@ -66,12 +70,6 @@ export function outfitEditor(renderer,commit){
   camera.lookAt(0,full?.734:zoom?.673:.533,0);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  if(full){
-   ctx.save();ctx.translate(canvas.width/2,canvas.height*.819);ctx.scale(1,.11);
-   const shade=ctx.createRadialGradient(0,0,19,0,0,161);
-   shade.addColorStop(0,'#0c1421ae');shade.addColorStop(1,'#0c142100');
-   ctx.fillStyle=shade;ctx.fillRect(-161,-161,322,322);ctx.restore();
-  }
   ctx.drawImage(photograph(renderer,{world,camera},canvas.width,canvas.height),0,0);
   $('outfitLens').setAttribute('aria-pressed',String(zoom));
   $('outfitLens').textContent=views[(lens+1)%views.length];

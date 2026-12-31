@@ -1,5 +1,5 @@
 import {groomMap,beardCoordinates,beardVolume,whiskers} from './driver-beard.js';
-import {fabricMaterial} from './driver-fabric.js';
+import {fabricMaterial,kneeFold} from './driver-fabric.js';
 import {haircut,hairMaterial} from './driver-hair.js';
 import {Color} from 'three';
 
@@ -25,6 +25,7 @@ export function driverSurface(shader,style,id){
    }
    #include <skinnormal_vertex>`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
   vPlate=nail;
+  ${kneeFold}
   vFinish=finish;
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);

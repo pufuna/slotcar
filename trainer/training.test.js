@@ -17572,3 +17572,139 @@ test('Scalp at both temples meets the roots before the locks rise above the ear'
   g.dispose();mesh.material.dispose();mesh.skeleton.dispose();
  }
 });
+
+import {contacts as floorContacts,thigh as thighLength} from './marshal-model.js';
+
+function standingRig(id){
+ const rig={...steward(id,true),id,grip:controllerGrip(id),finger:fingerFrame(),yaw:0,pitch:0};
+ rig.mesh.scale.setScalar(statures[id%8]);
+ return rig;
+}
+function releaseStanding({mesh}){
+ mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
+}
+
+test('Weight transfer lags the head, is stable at 30 to 144 Hz and holds on paused redraws',()=>{
+ const rig=standingRig(4),{joints:j}=rig;
+ const target=new Vector3(5,.4,-1.2);
+ const sample=()=>[rig.turn,rig.load,rig.lean,j.torso.rotation.z,...j.pelvis.position.toArray(),
+  ...j.calf1.position.toArray(),...j['calf-1'].position.toArray()];
+ function run(rate){
+  const s={clock:0,triggerInput:.8,pilotBrake:.55,pilotStep:0,v:8};
+  const frame=()=>drivePose(rig,s,target,false);
+  target.x=5;frame();
+  const original=sample(),log=[];
+  target.x=-5;frame();
+  assert.deepEqual(sample(),original);
+  for(let i=1;i<=rate*2;i++){
+   s.clock=i/rate;
+   s.out=i>rate?1:0;
+   frame();
+   if(i===Math.round(rate*.16)){
+    assert.ok(j.head.rotation.y>0&&j.pelvis.position.x<0);
+   }
+   if(i===rate)assert.ok(j.pelvis.position.x>.014&&j.torso.rotation.y>.11);
+   if((i*3)%rate===0)log.push(...sample());
+  }
+  assert.ok(rig.lean<-.5);
+  const end=sample();
+  target.x=5;s.out=0;frame();
+  assert.deepEqual(sample(),end);
+  s.clock=0;frame();
+  assert.deepEqual(sample(),original);
+  return log;
+ }
+ const baseline=run(30);
+ for(const rate of [60,75,120,144]){
+  const values=run(rate);
+  assert.equal(values.length,baseline.length);
+  assert.ok(values.every((v,i)=>Math.abs(v-baseline[i])<1e-10));
+ }
+ releaseStanding(rig);
+});
+
+test('Standing pilots transfer weight between planted feet without extending either leg beyond reach',()=>{
+ const widths=new Set(),stances=new Set(),goal=new Vector3(0,.35,-1.2);
+ for(let id=0;id<48;id++){
+  const rig=standingRig(id),{joints:j}=rig;
+  const s={clock:0,triggerInput:.9,pilotBrake:.55,pilotStep:0,v:9};
+  const feet=()=>[j.shoe1,j['shoe-1']].flatMap(b=>[...b.position.toArray(),b.rotation.y]);
+  drivePose(rig,s,goal.setX(6),false);
+  const rest=feet(),base=j.pelvis.position.x;
+  widths.add(Math.round(1000*(j.shoe1.position.x-j['shoe-1'].position.x)));
+  stances.add(Math.sign(j.shoe1.position.z-j['shoe-1'].position.z));
+  const ankle=new Vector3();
+  for(let i=1;i<=40;i++){
+   s.clock=i/20;
+   drivePose(rig,s,goal.setX(-6),false);
+   assert.deepEqual(feet(),rest);
+   for(const side of [-1,1]){
+    const hip=j['leg'+side].position,knee=j['calf'+side].position;
+    ankle.copy(j['shoe'+side].position);ankle.y+=.077;
+    assert.ok(ankle.distanceTo(hip)<thighLength+shinLength-.001);
+    assert.ok(Math.abs(knee.distanceTo(ankle)-shinLength)<1e-7);
+    assert.ok(Math.abs(knee.distanceTo(hip)-thighLength)<1e-7);
+    assert.ok(knee.z>(ankle.z+hip.z)/2);
+   }
+  }
+  assert.ok(base<-.014&&j.pelvis.position.x>.014);
+  releaseStanding(rig);
+ }
+ assert.equal(stances.size,2);
+ assert.ok(widths.size>15);
+});
+
+test('Balance at full lean clears both sleeves and fits within the 510 mm station pitch',()=>{
+ const p=new Vector3();
+ for(const id of [0,6,19,22,28,35,36,44]){
+  const rig=standingRig(id),{mesh,nearCount}=rig;
+  for(const x of [-6,6]){
+   const s={clock:1,v:8,triggerInput:.5,pilotBrake:.55,pilotStep:0};
+   drivePose(rig,s,new Vector3(x,.4,-1.2),false);
+   mesh.updateMatrixWorld(true);
+   assertSleevesClear(mesh,0,nearCount);
+   assertSleevesClear(mesh,nearCount,mesh.geometry.index.count);
+   for(let k=0;k<mesh.geometry.attributes.position.count;k++){
+    mesh.getVertexPosition(k,p);
+    assert.ok(Math.abs(p.x*mesh.scale.x)<.255&&p.y>=-1e-6);
+   }
+  }
+  releaseStanding(rig);
+ }
+});
+
+test('Heel and toe shadows track each shoe and planted cuffs stay outside the padded collar',()=>{
+ for(const id of [0,5,10,26,32,44,47]){
+  const rig=standingRig(id),{mesh,joints:j}=rig;
+  const {base}=floorContacts(id,true);
+  const {position,finish}=mesh.geometry.attributes;
+  const {position:points,color}=base.geometry.attributes;
+  const p=new Vector3(),q=new Vector3(),inverse=new Matrix4();
+  for(const x of [-5,0,5]){
+   const s={clock:1,v:8,triggerInput:.5,pilotBrake:.55,pilotStep:0};
+   drivePose(rig,s,new Vector3(x,.4,-1.2),false);mesh.updateMatrixWorld(true);
+   for(const side of [-1,1]){
+    const shoe=j['shoe'+side];
+    for(const z of [-.026,.119]){
+     q.set(0,0,z).applyQuaternion(shoe.quaternion).add(shoe.position);
+     let alpha=0;
+     for(let k=0;k<points.count;k++){
+      if(p.fromBufferAttribute(points,k).distanceTo(q)<.001)alpha=Math.max(alpha,color.getW(k));
+     }
+     assert.ok(alpha>.7);
+    }
+    inverse.copy(shoe.matrixWorld).invert().multiply(mesh.matrixWorld);
+    let sampled=0;
+    for(let i=0;i<position.count;i++){
+     if(finish.getZ(i)!==-15||position.getX(i)*side<0||position.getY(i)>-.748)continue;
+     mesh.getVertexPosition(i,p).applyMatrix4(inverse);
+     if(p.y<.084||p.y>.111)continue;
+     assert.ok(Math.hypot(p.x/.046,(p.z+.01)/.060)>1);
+     sampled++;
+    }
+    assert.ok(sampled>12);
+   }
+  }
+  base.material.dispose();base.geometry.dispose();releaseStanding(rig);
+ }
+});

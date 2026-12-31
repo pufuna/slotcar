@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {steward,contacts,statures,upper,lower,thigh,shin} from './marshal-model.js';
+import {balance,ankleHeight} from './driver-stance.js';
 import {bend,floor} from './marshal-pose.js';
 import {pilotStation} from './lanes.js';
 import {pilotOutfit,validOutfit} from './driver-outfit.js';
@@ -104,9 +105,7 @@ export function drivePose(rig,s,target,cut,settings){
  react(rig,s,elapsed,cut);
  rig.time=s.clock;rig.owner=s;
  const t=s.clock+id*1.17,breathe=Math.sin(t*(1.71+.128*(id%6)));
- pelvis.position.set(.004*Math.sin(1.36*t),.915+.002*breathe,-.021);
- torso.position.copy(pelvis.position);
- torso.rotation.set(.103+.024*(id%3)+.008*breathe,.036*Math.sin(.93*t),.005*Math.cos(t),'YXZ');
+ const stance=balance(rig,s,target,cut,elapsed,breathe,thigh+shin);
  head.position.set(0,.572,.012).applyQuaternion(torso.quaternion).add(pelvis.position);
  const k=mesh.scale.x,x=mesh.position.x-head.position.x*k-target.x;
  const z=Math.max(.24,mesh.position.z-head.position.z*k-target.z);
@@ -116,7 +115,7 @@ export function drivePose(rig,s,target,cut,settings){
  const track=elapsed<0?1:-Math.expm1(-elapsed*9);
  rig.yaw+=(yaw-rig.yaw)*track;
  rig.pitch+=(pitch-rig.pitch)*track;
- head.rotation.set(rig.pitch,rig.yaw,.025*Math.sin(t),'YXZ');
+ head.rotation.set(rig.pitch,rig.yaw,.23*torso.rotation.z+.009*Math.sin(t),'YXZ');
  // Blink by compressing the lids around the eye line. The first glance
  // toward a fast car is quicker than rotating the whole head.
  const cycle=3.12+.31*(id%6),phase=(t+1.67)%cycle;
@@ -126,22 +125,23 @@ export function drivePose(rig,s,target,cut,settings){
  // Move the wrists together with the breath, leaving all three plugs
  // untouched. Only the free end of the leads inherits this translation.
  const shift=j.strainRelief.position,tempo=1.27+.067*(id%7);
- shift.set(.0028*Math.sin(t*tempo)+.002*rig.yaw,.0028*breathe,.0022*Math.cos(t*tempo));
+ shift.set(.0028*Math.sin(t*tempo)+.011*rig.turn,
+  .0028*breathe-.005*rig.lean,.0022*Math.cos(t*tempo)+.006*rig.lean);
  grip.position.copy(poses[id].position).add(shift);
  for(const side of sides){
   const leg=j['leg'+side],shoe=j['shoe'+side];
-  leg.position.copy(pelvis.position);leg.position.x+=side*.084;
-  shoe.position.set(side*.126,0,side*(id%2?.075:-.06)-.048);
-  shoe.rotation.y=side*.17;
+  const foot=stance.feet[side];
   // Target the ankle inside the padded collar. The staggered stance
   // lets the rear knee straighten while the forward one stays soft.
-  v.copy(shoe.position);v.y=.077;
-  bend(leg,j['calf'+side],v,pole.set(.21*side,0,1),thigh,shin);
+  v.copy(shoe.position);v.y=ankleHeight;
+  bend(leg,j['calf'+side],v,pole.set(foot.knee,0,1),thigh,shin);
   const arm=j['arm'+side],fore=j['fore'+side],hand=j['hand'+side];
   arm.position.set(side*.17,.47,.005).applyQuaternion(torso.quaternion).add(torso.position);
   hand.position.copy(grip.position);hand.quaternion.copy(grip.rotation);
   v.set(side<0?-.043:.065,side<0?-.012:.028,-.043).applyQuaternion(grip.rotation).add(hand.position);
-  raceArm(arm,fore,v,side*(.015+.0025*Math.sin(.87*id)));
+  // Allow the leading elbow to open as the ribcage turns toward it.
+  const room=.010*Math.max(0,side*(.65*rig.turn+.35*rig.load));
+  raceArm(arm,fore,v,side*(.015+.0025*Math.sin(.87*id)+room));
  }
  lever.position.fromArray(pivot).applyQuaternion(grip.rotation).add(grip.position);
  const power=cut||s.out>0||s.finish!=null||s.servicing||s.clock<s.pitTime?0:triggerPosition(s,settings);

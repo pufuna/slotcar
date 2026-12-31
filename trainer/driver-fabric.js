@@ -1,5 +1,25 @@
 // Rest coordinates stay attached to each piece of fabric as the
 // driver bends. Suppress weave and stitches below their projected size.
+// The two skin matrices at the knee already contain the thigh and shin
+// rotations. Their relative angle drives both the silhouette of the fold
+// and its shading, with no additional uniform or per-frame mesh update.
+export const kneeFold=`
+ #ifdef USE_SKINNING
+ if(finish.z== -15.&&position.y<-.35&&position.y>-.521){
+  vec3 thighAxis=normalize(boneMatX[1].xyz);
+  vec3 shinAxis=normalize(boneMatY[1].xyz);
+  float flex=smoothstep(.008,.079,1.-dot(thighAxis,shinAxis));
+  vec3 p=position*1000.;
+  float behind=1.-smoothstep(-52.,18.,p.z);
+  float level=(p.y+432.)/72.;
+  float tuck=1.-smoothstep(.24,1.,abs(level));
+  float wave=sin(p.y*.117+abs(p.x)*.052+.035*p.z);
+  vPlate=flex*tuck;
+  transformed.z-=.0038*vPlate*behind*wave;
+ }
+ #endif
+`;
+
 export const fabricMaterial=`
  vec3 denim(vec3 col,vec3 p,float px){
   float x=abs(p.x),y=p.y,z=p.z;
@@ -8,7 +28,7 @@ export const fabricMaterial=`
   float hip=smoothstep(-250.,-80.,y);
   float outside=smoothstep(83.,126.,x);
   float line=z+8.+8.*sin(y*.012);
-  float hem=y+823.-11.*smoothstep(-52.,39.,z)+4.*sin(x*.066);
+  float hem=y+825.-13.*smoothstep(-4.,46.,z)-8.*smoothstep(12.,56.,-z)+2.4*sin(x*.066);
   float inner=seam(line+11.,1.4,edge)*(1.-outside);
   float side=seam(line,1.53,edge)*outside;
   float thread=seam(line+4.4,.74,edge)*outside;
@@ -20,9 +40,11 @@ export const fabricMaterial=`
   vec2 uv=vec2(p.x+sign(p.x)*z*.76,y);
   col*=1.+.22*fade+.13*grain(uv*.053)+.062*grain(uv*.24);
   // Shallow diagonal creases wrap the loaded knee and ankle.
-  float pull=spot(vec2((y+442.)/58.,(z+33.)/52.))+.83*spot(vec2((y+782.)/34.,z/64.));
-  float fold=y*.172+2.42*sin(x*.047+y*.024)+.039*z;
-  col*=1.+pull*(.16*sin(fold)+.068*sin(fold*1.88));
+  float crease=spot(vec2((y+442.)/58.,(z+33.)/52.));
+  float pull=crease*(.48+vPlate)+.83*spot(vec2((y+782.)/34.,z/64.));
+  float fold=y*.117+x*.052+.035*z;
+  col*=1.+pull*(.17*sin(fold)+.064*sin(fold*1.88));
+  col*=1.+vPlate*(.14*smoothstep(9.,53.,z)-.18*crease);
   // Welt and piping of the front pocket, patch pocket at the rear.
   if(hip>.0){
    float opening=y+49.+.94*(x-102.);

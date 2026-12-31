@@ -1,4 +1,5 @@
 import {MathUtils} from 'three';
+import {ankleHeight} from './driver-stance.js';
 import {trainers} from './driver-shoes.js';
 const {sin,cos,PI}=Math;
 const {smoothstep}=MathUtils;
@@ -8,8 +9,8 @@ const hump=x=>Math.exp(-x*x);
 // records the height, half-width, depth, then fore/aft and lateral bias.
 // The fabric is wider at the thigh, follows the tibia and gathers below it.
 const shape=[
- [-835,47,51,0,0],[-834,54,57,0,0],[-831,56,59,1,0],[-824,56,59,1,0],
- [-816,52,55,1,0],[-807,50,53,0,0],[-791,55,56,-2,0],[-774,51,53,-3,0],
+ [-835,53,68,-9,0],[-834,56,70,-9,0],[-831,57,72,-9,0],[-824,57,71,-9,0],
+ [-816,56,70,-9,0],[-807,54,66,-8,0],[-791,55,62,-4,0],[-774,51,56,-3,0],
  [-758,49,51,-3,0],[-725,49,53,-5,0],[-682,52,58,-7,0],
  [-638,56,64,-10,1],[-604,60,67,-11,2],[-558,62,69,-10,2],
  [-527,60,65,-7,2],[-497,58,61,-4,1],[-478,57,61,-2,0],
@@ -24,7 +25,7 @@ const hip=[
  [-23,157,101,-6],[-3,152,95,-3],[17,147,90,-1],[40,138,84,0]
 ];
 const sides=28,outer=18;
-const crotch=shape.length-1;
+const crotch=shape.length-1,calf=shape.findIndex(([y])=>y> -700);
 
 // The two halves share their centre front, centre back and inseam
 // vertices. The same join is used in the close and distant index sets.
@@ -55,7 +56,7 @@ export function runningGear(tools,id){
   attach('leg'+s);
   attach('calf'+s);
   attach('shinCloth'+s);
-  attach('thighCloth'+s);
+  attach('ankleCloth'+s);
   const rows=[];
   const phase=id*.81+s*2.35;
   finish(.89,0,-15);
@@ -67,6 +68,12 @@ export function runningGear(tools,id){
    }
    if(shared)centre.set(key,count());
    row.push(count());
+   // Blend the hem from the planted shoe into the rotating shin.
+   // Above the calf switch to the existing thigh/shin pair.
+   if(k<calf){
+    vertex(x*s,y,z,pants,tone,smoothstep(y,-814,-732),'shinCloth'+s);
+    return;
+   }
    const below=y< -300;
    const turn=smoothstep(x,0,66);
    const upper=smoothstep(y,-248,-104)*(1-turn)+turn*smoothstep(y,-192,-2);
@@ -74,6 +81,7 @@ export function runningGear(tools,id){
    vertex(x*s,y,z,pants,tone,weight,below?'shinCloth'+s:'pelvis');
   }
   for(const [k,[h,w,d,z0,offset]] of shape.entries()){
+   if(k===calf)attach('thighCloth'+s);
    const row=[];
    for(let j=0;j<sides;j++){
     const a=2*PI*(j-2.5)/sides,u=sin(a),v=cos(a);
@@ -84,7 +92,7 @@ export function runningGear(tools,id){
     const thigh=hump((h+174)/77);
     const tension=sin(2.6*a+phase+.039*h);
     const crease=sin(h*.155+2.7*u+phase)+.47*sin(h*.271-4.2*u+.8*phase);
-    const fold=crease*(knee*(1.6+3.3*back)+hem*3.86+thigh*front*1.41);
+    const fold=crease*(knee*(1.18+2.55*back)+hem*3.4*smoothstep(h,-831,-797)+thigh*front*1.41);
     const fabric=fold+1.55*sin(6*a+h*.012+phase)+tension;
     const quad=hump((h+298)/125)*front;
     const muscle=4.8*hump((h+576)/93)*back*hump((u+.32)/.46);
@@ -92,7 +100,7 @@ export function runningGear(tools,id){
     let z=z0+v*(size*d+fabric+muscle+quad*3.5);
     let y=h+(hem*5.4+knee*6.7+thigh*6.3)*sin(2*a+phase);
     // Raise the front hem over the tongue. The rear drapes over the heel.
-    y+=smoothstep(-h,749,819)*(14*front-9*back+2.8*sin(a*3+phase));
+    y+=smoothstep(-h,749,819)*(15*front+8*back+1.9*sin(a*3+phase));
     const join=smoothstep(h,-194,-126);
     if(j<=outer){
      const theta=j*PI/outer;
@@ -134,8 +142,10 @@ export function runningGear(tools,id){
 
 // Offsetting the auxiliary joints after binding lets both leg segments
 // use the same rest coordinates. Normals and cloth seams cross the bend.
-export function bindCloth(j,thigh){
+export function bindCloth(j,thigh,shin){
  for(const s of [-1,1]){
+  j['shoe'+s].add(j['ankleCloth'+s]);
+  j['ankleCloth'+s].position.set(-s*.084,thigh+shin+ankleHeight,0);
   j['leg'+s].add(j['thighCloth'+s]);
   j['thighCloth'+s].position.set(-s*.084,0,0);
   j['calf'+s].add(j['shinCloth'+s]);
