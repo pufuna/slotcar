@@ -1,3 +1,4 @@
+import {instruments,instrumentCamera,storedMicrometer} from './bench-instruments.js';
 import {placeRoll,rollCamera} from './bench-roll.js';
 import {BenchZoom} from './bench-zoom.js';
 import {benchDetail} from './race-detail.js';
@@ -84,12 +85,16 @@ function updateSeat(root,entry,display){
  const rolling=display&&entry.task==='roll';
  // Borrow a slotted block when the pilot normally works on the mat.
  if(rolling&&o.plate===3)o.plate=0;
+ const measurement=rolling&&entry.reading?.measurement;
+ if(root.tool&&!measurement){release(root.tool);root.tool=null}
  const {extra,body,paint:second,...items}=o;
  part('bench',[items,name,number,color,!!entry.desk],()=>bench(o,name,number,color,entry.desk));
  if(display&&entry.removed&&!entry.task){
   const {profile,tyres}=entry.removed;
   part('removed',[profile.tyres,tyres],()=>pairTray(entry.removed));
  }else if(root.removed){release(root.removed);root.removed=null}
+ if(display&&entry.desk&&!entry.task&&!entry.tray&&o.extras===0)part('micrometer',[],storedMicrometer);
+ else if(root.micrometer){release(root.micrometer);root.micrometer=null}
  if(root.contact&&(!display||entry.task!=='solder')){release(root.contact);root.contact=null}
  const jig=root.bench.getObjectByName('setup-block');
  if(jig)jig.rotation.x=display&&entry.task==='solder'?Math.PI:0;
@@ -125,7 +130,14 @@ function updateSeat(root,entry,display){
   }
   main.setWear(entry.wear??0);
   main.setDamage(entry.damage??{axle:0,body:0,brush:0});
-  if(rolling)placeRoll(main,entry.reading);
+  if(measurement){
+   main.setWheelTravel(0);
+   if(measurement.diameter)main.visible=false;
+   else main.position.y=level+.012;
+   const tool=part('tool',[main.uuid,measurement.station,measurement.side,measurement.diameter,main.userData.wear],
+    ()=>instruments(main,measurement));
+   tool.move(measurement);tool.reading=measurement;tool.turn=entry.turnGauge;
+  }else if(rolling)placeRoll(main,entry.reading);
   else if(root.rolling)main.setWheelTravel(0);
   root.rolling=rolling;
  }else if(root.main){
@@ -206,7 +218,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
   const display=(bell||bushes||axle||brush||rotor)&&seats.values().next().value.displayPart;
   let distance;
   if(task==='roll'){
-   distance=rollCamera(camera,focusSeat.main,row,zoom,yaw,angle,gearView);
+   distance=focusSeat.tool?instrumentCamera(camera,focusSeat.tool,row,zoom,yaw,angle):
+    rollCamera(camera,focusSeat.main,row,zoom,yaw,angle,gearView);
   }else if(wide){
    const view=hallView(venue,count,camera.aspect,0);
    camera.fov=view.fov;
@@ -280,14 +293,34 @@ export function pitScene(canvas,world,onLens=()=>{}){
   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
   return points.hit(picker.ray.applyMatrix4(inverse.copy(row.matrixWorld).invert()));
  }
+ function instrumentHit(e){
+  const tool=task==='roll'&&focusSeat?.tool;
+  if(!tool)return;
+  const rect=canvas.getBoundingClientRect();
+  picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
+  const point=picker.intersectObject(tool,true)[0]?.point;
+  if(!point)return;
+  // Project one millimetre of travel along the real spindle, even when
+  // the user has rotated, zoomed or turned the whole hall.
+  const projected=point.clone().add(new T.Vector3(.001,0,0).applyQuaternion(row.quaternion)).project(camera);
+  projected.sub(point.project(camera));
+  const dx=projected.x*rect.width*.5,dy=-projected.y*rect.height*.5;
+  const unit=Math.max(.08,dx*dx+dy*dy);
+  const m=tool.reading;
+  return {tool,slide:(x,y)=>{
+   const mm=(x*dx+y*dy)/unit;
+   tool.turn(m.diameter?m.value+mm*1000:mm,false);
+  }};
+ }
  canvas.onpointerdown=e=>{
   if(e.button)return;
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,yaw,angle,pan:lens.active&&!e.shiftKey};
+  drag={x:e.clientX,y:e.clientY,yaw,angle,pan:lens.active&&!e.shiftKey,instrument:instrumentHit(e)};
  };
  canvas.onpointerup=e=>{
   if(drag&&!drag.moved){
-   const item=hit(e);points.clear();if(item)world.tool(item.action);
+   if(drag.instrument)drag.instrument.tool.turn(0,true);
+   else{const item=hit(e);points.clear();if(item)world.tool(item.action)}
   }
   drag=null;
  };
@@ -296,12 +329,13 @@ export function pitScene(canvas,world,onLens=()=>{}){
  canvas.onpointermove=e=>{
   if(!drag){
    const item=hit(e);
-   canvas.style.cursor=item?'pointer':'grab';
+   canvas.style.cursor=instrumentHit(e)?'ew-resize':item?'pointer':'grab';
    points.hover(item);
    return;
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
   points.clear();drag.moved=true;
+  if(drag.instrument){drag.instrument.slide(e.clientX-drag.x,e.clientY-drag.y);return}
   if(drag.pan){
    lens.pan((drag.x-e.clientX)/canvas.clientWidth,(drag.y-e.clientY)/canvas.clientHeight);
    drag.x=e.clientX;drag.y=e.clientY;
@@ -369,7 +403,11 @@ export function pitScene(canvas,world,onLens=()=>{}){
  return {
   moveRoll(reading){
    if(task!=='roll'||!count)return;
-   placeRoll(focusSeat.main,reading);
+   if(reading.measurement){
+    if(!focusSeat.tool)return;
+    focusSeat.tool.move(reading.measurement);focusSeat.tool.reading=reading.measurement;
+    renderer.shadowMap.needsUpdate=true;
+   }else placeRoll(focusSeat.main,reading);
    invalidate();
   },
   invalidate,magnify,get environment(){return env.texture},
@@ -424,6 +462,11 @@ export function pitScene(canvas,world,onLens=()=>{}){
     if(task==='roll'){
      angle=gearView?1.13:entries[0].coastView?.49:.072;
      yaw=gearView?1.26:entries[0].coastView?-.16:.115;
+     if(focusSeat.tool){
+      const measure=entries[0].reading.measurement;
+      angle=measure.diameter?1.26:.36;
+      yaw=measure.diameter?0:measure.station==='gear'||measure.side===-1?-.54:.54;
+     }
     }else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
     else{
      angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;

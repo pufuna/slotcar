@@ -76,6 +76,7 @@
    <button id="rollRear" aria-pressed="true">Сзади</button>
    <button id="rollGear" aria-pressed="false">Зацепление</button>
    <button id="rollGauge" aria-pressed="false" title="Проверить зазор и положение мотора · M">Промер</button>
+   <button id="rollMeasure" aria-pressed="false" title="Микрометр и щуп · N · R3" aria-keyshortcuts="N">Замеры</button>
    <button id="rollCoast" aria-pressed="false" title="Проверить выбег и опоры · B" aria-keyshortcuts="B">Выбег</button>
   </div>
   <button id="rollBody">Снять кузов</button>
@@ -104,6 +105,26 @@
   <div id="meshActions"><button id="meshZero">В номинал</button><button id="meshApply">Закрепить</button></div>
   <small id="meshHint">↑ ↓ Сдвиг · X Трибка · Enter Закрепить</small>
  </section>
+ <section id="measurePanel" hidden aria-label="Замеры на стапеле">
+  <h2 id="measureTitle">Микрометр</h2>
+  <div id="measurePick" role="group" aria-label="Место замера">
+   <button data-station="left"><span>Ø левой шины</span><b></b></button>
+   <button data-station="right"><span>Ø правой шины</span><b></b></button>
+   <button data-station="frame"><span>Под шасси</span><b></b></button>
+   <button data-station="gear"><span>Под шестернёй</span><b></b></button>
+  </div>
+  <div id="measureDelta"></div>
+  <p id="measureNote" role="status"></p>
+  <small id="measureHint"><span>↑ ↓ Выбор · ← → Шаг · Пробел</span><span>Крестовина · A Проверить · X Подобрать · B Назад</span></small>
+ </section>
+ <div id="measureBar" hidden>
+  <div><small id="measureType">Раствор</small><b id="measureValue"></b></div>
+  <button id="measureLess" aria-label="Уменьшить">−</button>
+  <input id="measureRange" aria-labelledby="measureType" type="range">
+  <button id="measureMore" aria-label="Увеличить">+</button>
+  <button id="measureFit">Подобрать</button>
+  <button id="measureAction">Свести</button>
+ </div>
  <section id="coastPanel" hidden aria-label="Выбег с пяти метров в секунду">
   <div id="coastTitle">Выбег с 5 м/с <small>Тормоз 0%</small></div>
   <div id="coastRead">

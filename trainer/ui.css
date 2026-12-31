@@ -2289,3 +2289,46 @@ body.atDesk:has(#desk[data-page=roll]) main{height:100vh}
 @media(max-width:860px){
  #rollHead #rollModel,#coastBar>div:last-child{display:none}
 }
+
+/* Bench instruments. Keep the workpiece clear of the tool selector. */
+#desk:has(#measurePanel:not([hidden])){grid-template-columns:clamp(298px,25vw,408px) minmax(0,1fr)}
+#desk:has(#measurePanel:not([hidden])) #deskStage{grid-column:2}
+#measurePanel,#measureBar{background:var(--paper);color:var(--primary);font-variant-numeric:tabular-nums}
+#measurePanel{grid-area:1/1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;padding:clamp(84px,11vh,124px) 7% 14px;gap:clamp(10px,2vh,22px);font-size:clamp(14px,1vw,18px);overflow:auto}
+#measurePanel>*{flex-shrink:0}
+#measurePanel h2{margin:0;font-size:1.55em;letter-spacing:-.03em}
+#measurePick{display:grid;gap:6px}
+#measurePick button{background:var(--tile);border:1px solid transparent;color:inherit;justify-content:space-between;font-size:1em;padding:.6em .75em;min-height:3.2em;gap:.45em;height:auto}
+#measurePick span{font-weight:550}
+#measurePick button:hover,#measureBar button:hover:not(:disabled){background:var(--hover)}
+#measurePick button[aria-pressed=true]{color:var(--red);background:var(--wash);border-color:currentColor}
+#measureDelta{font-weight:650;border-top:var(--line);padding-top:.82em}
+#measureNote{margin:0;line-height:1.39;min-height:3em;font-weight:600}
+#measureNote.ok{color:var(--good)}
+#measureNote.warn{color:var(--red)}
+body:not(.gamepad) #measureHint span+span,.gamepad #measureHint span:first-child{display:none}
+#measureHint,#measureBar small{color:var(--muted);font-size:.88em}
+#measureBar{grid-area:2/1/3/-1;padding-inline:2.4vw;display:flex;align-items:center;border-top:var(--line);gap:1.2vw;font-size:clamp(14px,1.05vw,19px)}
+#measureBar b{display:block;font-size:1.35em}
+#measureBar>div{min-width:9em}
+#measureBar button{background:var(--tile);color:inherit;min-width:42px;font-size:1em;height:44px}
+#measureBar #measureAction{background:var(--red);color:white;min-width:9em}
+#measureRange{accent-color:var(--red);min-width:40px;flex:1;cursor:ew-resize}
+#measureBar #measureMore,#measureBar #measureLess{padding:0;font-size:1.5em}
+@media(max-height:700px){
+ #measurePanel{padding:67px 6% 6px;gap:8px;font-size:14px}
+ #measurePick button{min-height:2.65em;padding:.45em .68em}
+ #measurePanel h2{font-size:1.3em}
+}
+@media(max-width:1180px){
+ #rollHead button{padding-inline:10px}
+ #rollHead{gap:6px;margin-inline:1.4vw}
+}
+@media(max-width:1010px){
+ #rollHead #rollModel{display:none}
+}
+@media(max-width:800px){
+ #rollHead button{padding-inline:8px;font-size:12px}
+ #measureBar button{padding:0 10px}
+ #measureBar>div{min-width:7.7em}
+}

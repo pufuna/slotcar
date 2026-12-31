@@ -1,4 +1,5 @@
 import {TyreSet,bedGain} from './wear.js';
+import {diameters} from './bench-measure.js';
 import {materials,cuts} from './wheel-kit.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
@@ -50,12 +51,10 @@ export function lathe(profile,installed){
  const warning=gearWarning(t);
  const note=warning?{critical:true,text:warning}:forecastNote(t.firstContact,minutes);
  t.advance(minutes*60);
- const microns=loss=>Math.round(2000*(t.freshRadius-loss));
- const diam=loss=>fmt(microns(loss)/1000,3);
- $('wheelLeft').textContent=diam(t.leftLoss)+' мм';
- $('wheelRight').textContent=diam(t.rightLoss)+' мм';
- // Match the subtraction on the two displayed micrometre readings.
- $('wheelDiff').textContent=fmt(Math.abs(microns(t.leftLoss)-microns(t.rightLoss))/1000,3)+' мм';
+ const sizes=diameters(t);
+ $('wheelLeft').textContent=fmt(sizes.left/1000,3)+' мм';
+ $('wheelRight').textContent=fmt(sizes.right/1000,3)+' мм';
+ $('wheelDiff').textContent=fmt(sizes.delta/1000,3)+' мм';
  $('wheelBedL').textContent=fmt(100*t.bedLeft,1)+' %';
  $('wheelBedR').textContent=fmt(100*t.bedRight,1)+' %';
  $('wheelBedGain').textContent=signed(100*bedGain*t.bedAt())+' %';

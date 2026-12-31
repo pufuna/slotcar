@@ -11,7 +11,7 @@ import {displayCondition,maintenanceDue} from './mechanics.js';
 import {spareFit} from './refit.js';
 const $=id=>document.getElementById(id);
 const label=id=>classes.find(c=>c.id===id).name;
-const titles={case:'Ящик с моделями · Выбрать шасси',body:'Кузов и окраска',spare:'Вторая модель · Выбрать раму',
+const titles={measure:'Микрометр и щуп',case:'Ящик с моделями · Выбрать шасси',body:'Кузов и окраска',spare:'Вторая модель · Выбрать раму',
  tyres:'Заменить шины',removed:'Примерить снятую пару',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
  ride:'Настроить ходовую',paint:'Покраска и трафареты',gear:'Трибка и ведомая шестерня',wheels:'Диски и проточка шин',
  aero:'Настроить крыло',check:'Техком',bench:'Сравнить на стенде',motor:'Настроить мотор'};
@@ -82,9 +82,9 @@ export function workplace(ui){
   }
   ui.pits.atTable(entry,style,reset);
  }
- function show(next=''){
+ function show(next='',measure=false){
   if(!home)return;
-  if(next==='roll'||page==='roll')roll.reset();
+  if(next==='roll'||page==='roll')roll.reset(measure);
   if(table.classList.contains('showAngles'))$('homeCamera').click();
   if(page==='body'&&next!=='body'){
    $('finish').insertBefore($('paints'),$('previewControls'));
@@ -127,7 +127,8 @@ export function workplace(ui){
   else if(key==='body'||key==='case')show(key);
   else if(key==='paint'||key.startsWith('ink-')){
    show('body');studio(key==='paint'?null:'#'+key.slice(4));
-  }else if(key==='inspect')ui.inspect();
+  }else if(key==='measure')show('roll',true);
+  else if(key==='inspect')ui.inspect();
   else if(key==='removed')ui.removed();
   else if(key==='tyres')$('wearButton').click();
   else if(key==='service')ui.service();
@@ -211,6 +212,11 @@ export function workplace(ui){
    if(page!=='roll')return false;
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
    if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
+   if(e.code==='KeyN'){roll.handle('rear');return true}
+   if(!$('measurePanel').hidden){
+    if(e.code==='Space'&&e.repeat)return true;
+    if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}
+   }
    if(e.code==='KeyM'){roll.handle('view');return true}
    if(e.code==='KeyB'){roll.handle('chassis');return true}
    if(!$('coastPanel').hidden){

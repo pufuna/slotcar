@@ -15258,3 +15258,111 @@ test('Editor floor owns one reflection mask, releases it with the material and k
   paint.dispose();
  }finally{delete globalThis.document;forgetLayout(custom.id)}
 });
+
+import {diameters,measureAt,opening,leafStep} from './bench-measure.js';
+import {storedMicrometer,instruments,instrumentCamera} from './bench-instruments.js';
+
+test('Bench measurements use the installed pair, stop at contact and separate spur clearance from chassis clearance',()=>{
+ let samples=0;
+ for(const id of slots){
+  for(const clearance of [.4,.8,1.4])for(const load of [-.9,0,.9]){
+   const p=tunedProfile(id,null,{clearance});
+   const t=new TyreSet(id,p.setup);
+   for(const time of [0,640,1490,7200]){
+    t.advance(time,time,load);
+    const before=JSON.stringify(t),pair=diameters(t);
+    const a=measureAt(t,'left',0),b=measureAt(t,'right',0);
+    assert.ok(a.contact&&b.contact);
+    assert.equal(a.value,Math.round((t.freshRadius-t.leftLoss)*2000));
+    assert.equal(b.value,Math.round((t.freshRadius-t.rightLoss)*2000));
+    assert.equal(pair.delta,Math.abs(a.value-b.value));
+    assert.equal(measureAt(t,'right',30000).value,opening);
+    assert.equal(measureAt(t,'left',a.value+1).contact,false);
+    for(const station of ['frame','gear']){
+     const m=measureAt(t,station,null,true);
+     if(!m){assert.equal(station,'gear');assert.equal(id,'f132');continue}
+     samples++;
+     if(station==='frame'){
+      assert.equal(m.gap,t.clearance);
+      assert.equal(m.side,t.leftLoss>=t.rightLoss?-1:1);
+     }else assert.equal(m.gap,t.gearGap);
+     assert.equal(m.pass,m.gap>=.05-1e-9);
+     if(m.pass)assert.ok(m.value/1000<=m.gap+1e-9&&m.value===m.best);
+     if(m.value<5000)assert.equal(measureAt(t,station,m.value+leafStep,true).pass,false);
+    }
+    assert.equal(JSON.stringify(t),before);
+   }
+  }
+ }
+ assert.equal(samples,540);
+ // Rounding to 0.600 mm must not allow passage through a 0.5999 mm gap.
+ const t=new TyreSet('prod24');
+ t.clearance=.5999;
+ assert.equal(measureAt(t,'frame',600,true).pass,false);
+ assert.equal(measureAt(t,'frame').best,550);
+ t.gearGap=-.08;
+ assert.equal(measureAt(t,'gear').best,0);
+ assert.equal(measureAt(t,'gear',0,true).pass,false);
+});
+
+test('3D micrometer and feelers follow fitted wheels and real axle transforms on both scales without changing the model',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const close=(a,b,tol=.0011)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b);
+ function bounds(mesh){
+  mesh.updateWorldMatrix(true,false);
+  const box=new Box3(),g=mesh.geometry,v=new Vector3();
+  for(const i of g.index.array)box.expandByPoint(v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld));
+  return box;
+ }
+ try{
+  for(const id of slots){
+   const profile=tunedProfile(id),t=new TyreSet(id,profile.setup);
+   t.advance(1300,1300,-.7);
+   const main=displayCar(profile,'mint',false,undefined,true),root=new Group(),row=new Group();
+   row.add(root);root.add(main);root.main=main;
+   main.position.set(0,18.012,121);main.setWear(t);main.showChassis(true);
+   const axle=main.getObjectByName('rear-axle').getWorldPosition(new Vector3());
+   const vertices=main.getObjectByName('tyres').geometry.attributes.position;
+   const before=vertices.array.slice();
+   for(const station of ['left','right','frame','gear']){
+    const r=measureAt(t,station,null,true);
+    if(!r)continue;
+    const tool=instruments(main,r);root.add(tool);
+    const sample=tool.getObjectByName('measured-wheel'),leaf=tool.getObjectByName('feeler-leaf');
+    if(sample){
+     const tyre=bounds(sample),screw=tool.getObjectByName('micrometer-spindle');
+     close(tyre.min.x,-34);close(tyre.max.x,bounds(screw).min.x);
+     close(tyre.max.x-tyre.min.x,r.diameter/1000,.0016);
+     tool.move(measureAt(t,station,opening));
+     close(bounds(screw).min.x,-34+25);
+     close(bounds(sample).max.x,tyre.max.x);
+    }else{
+     const box=bounds(leaf);
+     close(box.min.y,18.012);close(box.max.y-box.min.y,r.value/1000);
+     assert.ok(box.max.x>axle.x&&box.min.x<axle.x);
+     if(station==='gear')close(tool.position.z,main.getObjectByName('driven-gear').getWorldPosition(new Vector3()).z);
+     tool.move(measureAt(t,station,5000,true));
+     assert.ok(bounds(leaf).max.x<axle.x);
+    }
+    row.scale.setScalar(.001);
+    for(const a of [0,Math.PI]){
+     row.rotation.y=a;
+     const c=new PerspectiveCamera(38,1.3,.01,8);
+     instrumentCamera(c,tool,row,1,r.diameter?0:.54,r.diameter?1.26:.36);
+     const centre=bounds(sample??leaf).getCenter(new Vector3()).project(c);
+     assert.ok(Math.max(Math.abs(centre.x),Math.abs(centre.y),Math.abs(centre.z))<1,id+' '+station);
+    }
+    row.rotation.y=0;row.scale.setScalar(1);
+    releaseDisplay(tool);
+   }
+   assert.deepEqual(vertices.array,before);releaseDisplay(main);
+  }
+  const resting=storedMicrometer(),o=checkDesk(presets[0]);
+  const list=benchTargets({bench:new Group(),micrometer:resting,main:new Group(),spare:new Group()},null,o);
+  const hit=list.pick(new Ray(new Vector3(55,180,200),new Vector3(0,-1,0)));
+  assert.equal(hit.action,'measure');
+  list.step(hit,150);assert.ok(resting.position.y>10);
+  list.reset();close(resting.position.y,3.82);releaseDisplay(resting);
+ }finally{delete globalThis.document}
+});
