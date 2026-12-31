@@ -22,7 +22,7 @@ export function driverSurface(shader,style,id){
   beardDensity:{value:.84+.16*Math.cos(1.97*id)},
   hasCap:{value:style.cut==='cap'?1:0}
  });
- shader.vertexShader=beardCoordinates+'uniform vec4 combStyle; varying vec3 vStrandAxis,vHeadX,vHeadZ; uniform float hasBeard; attribute float nail; varying float vPlate;\n'
+ shader.vertexShader=beardCoordinates+'uniform vec4 combStyle; varying vec3 vStrandAxis,vHeadX,vHeadZ; uniform float hasBeard; attribute vec4 nail; varying float vPlate;\n'
   +shader.vertexShader.replace('#include <skinnormal_vertex>',`
    if(finish.z== -3.&&(finish.y<=1.||finish.y>3.5)){
     vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
@@ -51,15 +51,18 @@ export function driverSurface(shader,style,id){
     vPanel=position*1000.;
     if(finish.z== -6.&&position.y>.087&&position.y<.122)vPanel.y+=displacement.y*1000.;
    `).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('/* driver finish */',`
-  vPlate=nail;
+  vPlate=nail.x;
   ${lidShadow}
   if(finish.z== -6.)vPlate=clamp((1.-length(boneMatY[1].xyz))/.915,0.,1.);
   ${kneeFold}
   vFinish=vec4(finish,0.);
+  if(finish.z< -19.5)vFinish.zw=vec2(0.,-finish.z);
   // On thin, multisampled finger triangles the pixel centre can be
   // outside the covered area. Never extrapolate dorsal coordinates into
   // an eye/metal material ID or interpret finger length as roughness.
   if(abs(finish.z+9.)<.5){
+   // Hands can reuse the head-axis varying for nail coordinates.
+   vHeadX=vec3((nail.yz-128.)/54.,nail.w/255.);
    vFinish.w=(finish.z+9.)/.35;
    vFinish.z=-9.;
   }
@@ -74,7 +77,7 @@ export function driverSurface(shader,style,id){
  .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
   // Skin has a lower normal-incidence reflectance than the generic
   // dielectric. Keep nail plates and other finishes independent.
-  material.specularColor*=1.-.32*skinMask;
+  material.specularColor*=1.-.32*skinMask-.41*nailGloss;
  `)
  .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+driverRelief+cornealReflection)
  .replace('void main() {',`
@@ -248,6 +251,7 @@ export function driverSurface(shader,style,id){
  // Finger-local coordinates are packed in the finish attribute because
  // the nail and finger share one animated surface. x is distance from
  // the tip, y crosses the nail, z encodes which side faces the palm.
+ float handHeight=0.;
  vec3 fingerTone(vec3 base,vec4 data,float px,float fine,out float varnish){
   float d=data.x,h=data.y*8.6,dorsal=data.w;
   float edge=max(.17,px*.52),zoom=1.-smoothstep(1.3,3.8,px);
@@ -263,18 +267,35 @@ export function driverSurface(shader,style,id){
   float folds=seam(arc,.29,edge)+.68*seam(arc+1.49,.18,edge)
    +.43*seam(arc-1.6,.24,edge)+.41*seam(arc-3.1,.19,edge);
   float shade=mix(.26*seam(q,.82,edge),.236*folds*zoom,smoothstep(-.48,.47,dorsal));
-  base*=1.-shade*(1.-smoothstep(4.,8.,abs(h)));
+  float band=1.-smoothstep(4.,8.,abs(h));
+  handHeight=-.47*shade*band*fine;
+  base*=1.-shade*band;
   varnish=0.;
-  // The actual nail fold bounds each plate on all ten digits. Only
-  // the terminal row has an ivory free edge, fading on distant views.
-  if(vPlate>.14){
-   float mask=smoothstep(.18,.9,vPlate);
-   float tip=smoothstep(1.37,1.93,vPlate)*zoom;
-   float cuticle=seam(vPlate-.49,.26,.23)*zoom;
-   vec3 plate=mix(base,vec3(.73,.385,.334),.35);
-   plate+=vec3(.16,.18,.158)*tip;
-   plate*=1.+.046*fine*grain(vec2(h*3.,d*.4));
-   base*=1.-.172*cuticle;
+  // Rounded root, straighter sides and a short pale crescent at the
+  // free edge. A signed distance keeps the contour continuous between
+  // the nail vertices and lets the fine relief fade below a pixel.
+  vec3 platePoint=vHeadX;
+  if(platePoint.z>.01&&d<21.){
+   vec2 q=platePoint.xy;
+   float t=q.y,u=abs(q.x);
+   float roundness=mix(.76,.54,smoothstep(-.4,.51,t));
+   vec2 corner=vec2(u+.082*t*t,abs(t))-1.+roundness;
+   float sd=length(max(corner,vec2(0.)))+min(max(corner.x,corner.y),0.)-roundness;
+   float detail=1.-smoothstep(.42,1.72,px);
+   float aa=.061+min(.46,.15*px);
+   float front=smoothstep(.15,.83,platePoint.z);
+   float mask=front*(1.-smoothstep(-aa,aa,sd));
+   float tip=smoothstep(.745-aa,.813+aa,t+.14*u*u);
+   float moon=1.-smoothstep(.05,.4,length(vec2(.73*q.x,t+1.052)));
+   float rim=seam(sd-.048,.042,aa)*detail*front;
+   float fold=seam(sd-.154,.062,aa)*detail*front;
+   float streak=grain(q*vec2(21.,1.4))*fine;
+   vec3 plate=mix(base*vec3(1.08,.94,.95),vec3(.69,.306,.287),.29);
+   plate+=vec3(.077,.086,.084)*moon;
+   plate=mix(plate,vec3(.81,.683,.534),tip*.57);
+   plate*=1.+.034*streak-.15*min(u*u,1.)+.035*t;
+   base*=1.-.24*rim+.055*fold;
+   handHeight+=detail*(mask*(.19-.11*u*u-.023*t*t+.004*streak)-.083*rim+.055*fold);
    varnish=mask;
    return mix(base,plate,mask);
   }

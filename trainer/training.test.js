@@ -18500,3 +18500,106 @@ test('Both ears join the cheek without seams or reversed folds on all 48 driver 
   releaseStanding(rig);
  }
 });
+
+import {Triangle} from 'three';
+
+// Measure the actual detailed meshes in the local coordinates of the
+// handle or lever. The ideal contact in fingerAt cannot see a gap in
+// the skin or a thumbnail turned towards the plastic.
+function gripFixture(){
+ const rig=standingRig(3);
+ const {mesh,nearCount}=rig,{position,finish,nail}=mesh.geometry.attributes;
+ const idx=mesh.geometry.index.array;
+ const point=i=>new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+ const owner=new Map(),digits=[],pads=new Map([[-20,[]],[-21,[]],[-22,[]]]);
+ const fingers=Array.from({length:10},()=>[]);
+ for(let i=0;i<finish.count;i++){
+  if(Math.abs(finish.getZ(i)+9)>.5||finish.getX(i)>80)continue;
+  if(!owner.has(i-1)||finish.getX(i)>finish.getX(i-1))digits.push([]);
+  owner.set(i,digits.length-1);
+  digits.at(-1).push(i);
+ }
+ assert.equal(digits.length,10);
+ for(let k=0;k<nearCount;k+=3){
+  const a=idx[k],b=idx[k+1],c=idx[k+2],key=finish.getZ(a);
+  const j=owner.get(a);
+  const faces=pads.get(key)??(j!==undefined&&owner.get(b)===j&&owner.get(c)===j?fingers[j]:null);
+  if(faces)faces.push(new Triangle(point(a),point(b),point(c)));
+ }
+ return {rig,point,finish,nail,digits,fingers,pads};
+}
+
+function gripClearance(p,faces){
+ const q=new Vector3(),normal=new Vector3();
+ let dist=Infinity,inside=false;
+ for(const face of faces){
+  face.closestPointToPoint(p,q);
+  const d=q.distanceToSquared(p);
+  if(d>=dist)continue;
+  dist=d;
+  inside=q.sub(p).dot(face.getNormal(normal))>0;
+ }
+ return Math.sqrt(dist)*(inside?-1:1);
+}
+
+test('Static grip keeps nine pads against the casing and handle, with the nails facing away',()=>{
+ const {rig,point,finish,nail,digits,fingers,pads}=gripFixture();
+ for(const [j,rows] of digits.entries()){
+  if(j===4)continue; // driving index follows the lever
+  const surface=pads.get(j<4?-21:-20);
+  let nearest=Infinity,hits=0;
+  for(const i of rows){
+   if(finish.getX(i)>35)continue;
+   const gap=gripClearance(point(i),surface);
+   if(nail.getX(i))assert.ok(gap>3,'nail facing inwards on digit '+j);
+   if(gap<.3)hits++;
+   nearest=Math.min(nearest,gap);
+  }
+  assert.ok(nearest>-.3&&nearest<.12&&hits>=2,'pad '+j+' gap '+nearest);
+ }
+ // Check the facing surfaces of neighbours, stopping before the shared web.
+ for(const [a,b] of [[1,2],[2,3],[9,6],[6,7],[7,8]]){
+  for(const i of digits[a])if(finish.getX(i)<58){
+   const d=gripClearance(point(i),fingers[b]);
+   if(Math.abs(d)<6)assert.ok(d>0,'overlap between fingers '+a+' and '+b);
+  }
+ }
+ releaseStanding(rig);
+});
+
+test('Trigger pad stays on the moving brass face at 65 positions through the full stroke',()=>{
+ const {rig,finish,nail,digits,pads}=gripFixture();
+ const {mesh,joints:j}=rig,lever=pads.get(-22);
+ const v=new Vector3(),inverse=new Quaternion(),target=new Vector3();
+ const s={v:8,pilotBrake:.55,pilotStep:0};
+ for(let k=0;k<=64;k++){
+  s.clock=2+k/60;s.triggerInput=k/64;
+  drivePose(rig,s,target.set(k/8-4,.3,-1.3),false);
+  mesh.updateMatrixWorld(true);
+  inverse.copy(j.lever.quaternion).invert();
+  let closest=Infinity,touched=0;
+  for(const i of digits[4]){
+   mesh.getVertexPosition(i,v).sub(j.lever.position).applyQuaternion(inverse).multiplyScalar(1000);
+   const gap=gripClearance(v,lever);
+   if(nail.getX(i))assert.ok(gap>6);
+   if(gap<.45&&finish.getX(i)<21)touched++;
+   closest=Math.min(closest,gap);
+  }
+  assert.ok(closest>-.35&&closest<.05&&touched>=2,'trigger step '+k+' gap '+closest);
+ }
+ releaseStanding(rig);
+});
+
+test('All ten nails have their own rounded local contour and the free edge points towards the tip',()=>{
+ const {rig,digits,nail}=gripFixture();
+ assert.equal(nail.itemSize,4);
+ for(const rows of digits){
+  const bed=rows.filter(i=>nail.getX(i)===1);
+  const free=rows.filter(i=>nail.getX(i)===2);
+  assert.ok(bed.some(i=>nail.getY(i)<100)&&bed.some(i=>nail.getY(i)>156));
+  assert.ok(bed.some(i=>nail.getZ(i)<93));
+  assert.ok(free.length>=2&&free.every(i=>nail.getZ(i)>159));
+  for(const i of [...bed,...free])assert.ok(nail.getW(i)>215);
+ }
+ releaseStanding(rig);
+});

@@ -182,7 +182,7 @@ export const driverRelief=`
  vec3 restX=dFdx(vPanel),restY=dFdy(vPanel);
  vec3 viewX=-dFdx(vViewPosition)*1000.,viewY=-dFdy(vViewPosition)*1000.;
  bool jersey=abs(surface+1.5)<.97;
- float fold=earHeight;
+ float fold=earHeight+handHeight;
  if(jersey&&pixelSize<6.)fold=drape(vPanel,vPlate)*(1.-smoothstep(2.,6.,pixelSize));
  vec2 crease=vec2(dFdx(fold),dFdy(fold));
  bool faceSkin=abs(surface+6.)<.5;
@@ -190,7 +190,7 @@ export const driverRelief=`
  if(faceSkin||fingerSkin||abs(surface+5.)<.5){
   float x=abs(vPanel.x),y=vPanel.y,z=vPanel.z;
   skinMask=1.-nailGloss;
-  if(earHeight!=0.)normal=surfaceBump(normal,crease,viewX,viewY,.74);
+  if(fold!=0.)normal=surfaceBump(normal,crease,viewX,viewY,.74);
   float oil=.0;
   if(faceSkin){
    faceDetail=1.-smoothstep(2.,6.,pixelSize);

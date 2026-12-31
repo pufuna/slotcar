@@ -1,5 +1,6 @@
 import {Vector3,Quaternion} from 'three';
 import {inflateSync} from 'fflate';
+import {fitGrip} from './driver-grip.js';
 import gripData from './driver-grip-data.js';
 
 const v=new Vector3(),u=new Vector3(),w=new Vector3(),q=new Quaternion();
@@ -65,7 +66,7 @@ function readGrips(){
  let p=0;
  const read=()=>{p+=2;return bytes.getUint16(p-2,true)};
  const indices=n=>Uint16Array.from({length:3*n},read);
- return [-1,1].map(()=>{
+ return [-1,1].map(side=>{
   const count=read(),full=read(),far=read(),ring=Uint16Array.from({length:read()},read),points=[];
   for(let i=0;i<count;i++,p+=10){
    const angle=bytes.getUint8(p+7)*2*Math.PI/255-Math.PI;
@@ -76,7 +77,9 @@ function readGrips(){
     weight:d===89?0:blend/85,wrist:d===89?blend/255:0
    });
   }
-  return {points,ring,near:indices(full),far:indices(far)};
+  const near=indices(full);
+  fitGrip(points,side,near);
+  return {points,ring,near,far:indices(far)};
  });
 }
 
@@ -99,10 +102,10 @@ export function sculptHand(tools,side,skin,forearm){
  const {points,ring,near,far}=grips[side<0?0:1];
  const base=tools.count();
  let joint=0;
- for(const {x,y,z,d,h,dorsal,weight,wrist,nail} of points){
+ for(const {x,y,z,d,h,dorsal,weight,wrist,nail,plate,shade=1} of points){
   while(joint<Math.ceil(weight))tools.attach(names[++joint]);
-  tools.finish(d,h,-9+dorsal*.35,nail);
-  const factor=d>75||nail?1:(.83+.17*dorsal)*(1-.13*h**8);
+  tools.finish(d,h,-9+dorsal*.35,nail,plate);
+  const factor=shade*(d>75||nail?1:(.83+.17*dorsal)*(1-.13*h**8));
   if(wrist)tools.vertex(x,y,z,skin,factor,wrist,'wrist'+side);
   else tools.vertex(x,y,z,skin,factor,joint-weight,names[joint-1]);
  }

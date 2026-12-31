@@ -37,6 +37,54 @@ window.sheet=(mode,group)=>{
   scene.add(base);
   return base;
  }
+ // Lock the lens to the controller rather than the wrist. The same
+ // framing now exposes gaps and collisions throughout a trigger stroke.
+ if(mode==='--nails'||mode==='--grasp'||mode==='--squeeze'){
+  const id=group*8+3;
+  const rig={...steward(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+  const {mesh,grip}=rig;
+  scene.add(mesh);
+  const target=new T.Vector3(-3,.3,-1.3);
+  const show=(power,pitch,yaw,x,y,z,d)=>{
+   mesh.position.set(0,0,0);
+   drivePose(rig,{clock:3,v:8,triggerInput:power,pilotBrake:.55,pilotStep:0},target,false);
+   mesh.quaternion.setFromEuler(new T.Euler(pitch,yaw,0,'XYZ')).multiply(grip.rotation.clone().invert());
+   mesh.position.set(x,y,z).applyQuaternion(grip.rotation).add(grip.position)
+    .applyQuaternion(mesh.quaternion).negate();
+   camera.position.set(0,0,d);
+   camera.lookAt(0,0,0);
+   camera.updateProjectionMatrix();
+   renderer.render(scene,camera);
+  };
+  if(mode==='--squeeze'){
+   renderer.setDrawingBufferSize(448,496,1);
+   camera.aspect=448/496;
+   window.frameAt=n=>{
+    const a=n*Math.PI/32;
+    show(.5-.5*Math.cos(a*2),-.15+.25*Math.sin(a),-.56+1.14*Math.sin(a),.006,.018,.036,.603);
+    return renderer.domElement.toDataURL();
+   };
+   return 64;
+  }
+  const views=mode==='--nails'?[
+   [0,.08,-1.41,.027,.059,.054,.323],
+   [.5,.14,-.94,.027,-.022,.013,.295],
+   [1,.24,-.12,.004,.004,.046,.273]
+  ]:[
+   [0,-.55,-.81,.013,.006,.003,.55],
+   [.5,-.05,-1.57,.026,.027,.027,.614],
+   [1,-.38,.73,.006,.005,.028,.48]
+  ];
+  renderer.setDrawingBufferSize(1440,640,1);
+  camera.aspect=480/640;
+  renderer.setScissorTest(true);
+  for(const [i,args] of views.entries()){
+   renderer.setViewport(480*i,0,480,640);
+   renderer.setScissor(480*i,0,480,640);
+   show(...args);
+  }
+  return renderer.domElement.toDataURL('image/jpeg',.974);
+ }
  // Rotate the rig as a whole, keeping the focus on one side of the
  // face. The path starts in three-quarter view and passes behind the
  // ear. This isolates the shape and lighting from the blink controller.
