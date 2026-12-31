@@ -1,4 +1,4 @@
-name: Slotcar lighting comparison
+name: Slotcar offline galleries
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +9,7 @@ on:
         options:
           - '0.91.0'
           - '0.126.0'
+          - '0.136.0'
 permissions:
   contents: read
 jobs:
@@ -37,6 +38,13 @@ jobs:
               echo "file=Slotcar-surfaces-0.126.0.html"
               echo "hash=3fa0115f12ef5e88c570c107af2d7534dddc0c922bdcee8795747b9a671677e1"
               ;;
+            0.136.0)
+              echo "ref=dfe680f885a5b58b788c07899d5039a919869267"
+              echo "dir=docs/grip-01360"
+              echo "file=Slotcar-Controller-0.136.0.html"
+              echo "generator=standalone.mjs"
+              echo "hash=2971a2e6f3db41c090efa170214478cd6aaf8e874e3af5d3df6eb36b5a73278e"
+              ;;
             *) exit 1 ;;
           esac >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
@@ -49,8 +57,9 @@ jobs:
           DIR: ${{ steps.gallery.outputs.dir }}
           FILE: ${{ steps.gallery.outputs.file }}
           HASH: ${{ steps.gallery.outputs.hash }}
+          GENERATOR: ${{ steps.gallery.outputs.generator }}
         run: |
-          node "$DIR/compare.mjs" "$FILE"
+          node "$DIR/${GENERATOR:-compare.mjs}" "$FILE"
           echo "$HASH  $FILE" | sha256sum --check
       - name: Attach the gallery without replacing existing downloads
         env:
