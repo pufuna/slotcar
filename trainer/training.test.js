@@ -18135,3 +18135,45 @@ test('Ponytail motion follows the same turn at 30, 60 and 144 Hz and settles aft
   slow.forEach((angle,k)=>assert.ok(Math.abs(angle-fast[k])<1e-10));
  }
 });
+
+import {MathUtils} from 'three';
+test('Shoelaces reach every eyelet on both shoes with two distinct layers at each crossing',()=>{
+ const rig=standingRig(0),{mesh,nearCount}=rig,g=mesh.geometry,idx=g.index.array;
+ const {position,skinIndex,finish}=g.attributes,points=[];
+ const vertex=i=>points[i]??=new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+ const hit=new Vector3(),ray=new Ray(new Vector3(),new Vector3(0,-1,0));
+ function heights(tris,x,z){
+  const values=[];
+  ray.origin.set(x,150,z);
+  for(const [a,b,c] of tris)if(ray.intersectTriangle(a,b,c,false,hit))values.push(hit.y);
+  return values.sort((a,b)=>a-b);
+ }
+ for(const s of [-1,1]){
+  const laces=[],upper=[];
+  for(let k=0;k<nearCount;k+=3){
+   const i=idx[k];
+   if(mesh.skeleton.bones[skinIndex.getX(i)].name!=='shoe'+s)continue;
+   const layer=finish.getZ(i);
+   if(layer!==-16&&layer!==-18)continue;
+   (layer===-16?upper:laces).push([vertex(i),vertex(idx[k+1]),vertex(idx[k+2])]);
+  }
+  for(let r=0;r<6;r++){
+   const z=62+14*r;
+   for(const side of [-1,1]){
+    // One millimetre inwards from the centre of the hole, within
+    // the metal ring. The braid emerges close to the upper.
+    const inset=side===-s?4.2*(1-MathUtils.smoothstep(z,54,107)):0;
+    const x=5*s+side*(24+1.4*r-inset-1),y=heights(upper,x,z).at(-1);
+    assert.ok(heights(laces,x,z).some(h=>h>y&&h<y+4));
+   }
+   if(r===5)continue;
+   // Offset the vertical ray just enough to avoid the centre vertices.
+   const x=5*s+.11,y=heights(upper,x,z+7).at(-1);
+   const contacts=heights(laces,x,z+7);
+   assert.equal(contacts.length,4);
+   assert.ok(contacts[0]>y&&contacts[0]<y+1);
+   assert.ok(contacts[2]-contacts[1]>.25&&contacts[3]<y+6);
+  }
+ }
+ releaseStanding(rig);
+});

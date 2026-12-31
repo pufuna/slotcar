@@ -10,8 +10,10 @@ const hump=x=>Math.exp(-x*x);
 // The fabric is wider at the thigh, follows the tibia and gathers below it.
 const shape=[
  [-835,53,68,-9,0],[-834,56,70,-9,0],[-831,57,72,-9,0],[-824,57,71,-9,0],
- [-816,56,70,-9,0],[-807,54,66,-8,0],[-791,55,62,-4,0],[-774,51,56,-3,0],
- [-758,49,51,-3,0],[-725,49,53,-5,0],[-682,52,58,-7,0],
+ [-816,56,70,-9,0],[-813,56,69,-9,0],[-807,54,66,-8,0],[-801,55,65,-7,0],
+ [-796,55,63,-5,0],[-791,55,62,-4,0],[-785,53,60,-4,0],[-779,52,58,-3,0],
+ [-774,51,56,-3,0],[-768,50,54,-3,0],[-758,49,51,-3,0],[-746,49,51,-4,0],
+ [-735,49,52,-4,0],[-725,49,53,-5,0],[-682,52,58,-7,0],
  [-638,56,64,-10,1],[-604,60,67,-11,2],[-558,62,69,-10,2],
  [-527,60,65,-7,2],[-497,58,61,-4,1],[-478,57,61,-2,0],
  [-465,59,62,-1,0],[-453,60,64,2,0],[-440,61,65,4,0],
@@ -93,7 +95,12 @@ export function runningGear(tools,id){
     const tension=sin(2.6*a+phase+.039*h);
     const crease=sin(h*.13+2.7*u+phase)+.36*sin(h*.186-4.2*u+.8*phase);
     const fold=crease*(knee*(1.18+2.55*back)+hem*3.4*smoothstep(h,-831,-797)+thigh*front*1.41);
-    const fabric=fold+1.55*sin(6*a+h*.012+phase)+tension;
+    // The tongue lifts the front of the cuff. A broader ridge rolls
+    // outwards on each side, then releases towards the rear seam.
+    const breakLine=h+797+11*u*s+7*sin(phase+2*a)-5*front;
+    const gather=(3.6*hump(breakLine/10.5)-2.5*hump((breakLine-11)/7.6)
+     +2.6*hump((h+765-16*u+8*v)/11))*smoothstep(h,-813,-798);
+    const fabric=gather+fold*(1-.18*hem)+1.55*sin(6*a+h*.012+phase)+tension;
     const quad=hump((h+298)/125)*front;
     const muscle=4.8*hump((h+576)/93)*back*hump((u+.32)/.46);
     // Slight inward taper below the kneecap, with extra fabric on
@@ -105,7 +112,7 @@ export function runningGear(tools,id){
     let z=z0+v*(size*d+fabric+muscle+quad*3.5+patella*4.6);
     let y=h+(hem*5.4+knee*6.7+thigh*6.3)*sin(2*a+phase);
     // Raise the front hem over the tongue. The rear drapes over the heel.
-    y+=smoothstep(-h,749,819)*(15*front+8*back+1.9*sin(a*3+phase));
+    y+=smoothstep(-h,749,819)*(19*front+6*back+1.9*sin(a*3+phase));
     // Ease the front and back of the trousers into a curved saddle.
     // The inseam needs lateral room below the rise, even when weight
     // moves onto the other leg. Both legs end on the same centre line.
@@ -128,7 +135,7 @@ export function runningGear(tools,id){
     x+=gap*inside*14;
     z-=gap*inside*(6+9*back)*v;
     y+=inside*(13-5*front)*hump((h+148)/17)*(1-smoothstep(h,-148,-126));
-    const ao=(.946+fold*.021+.047*tension-.26*join*(j>outer?1:0))
+    const ao=(.946+gather*.043+fold*.021+.047*tension-.26*join*(j>outer?1:0))
      *(k===0?.37:k===1?.71:1);
     put(row,k,j,Math.max(0,x),y,z,ao);
    }

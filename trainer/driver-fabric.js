@@ -36,7 +36,7 @@ export const fabricMaterial=`
   float outside=smoothstep(83.,126.,x);
   float front=smoothstep(12.,64.,z),back=smoothstep(28.,80.,-z);
   float line=z+8.+8.*sin(y*.012);
-  float hem=y+825.-13.*smoothstep(-4.,46.,z)-8.*smoothstep(12.,56.,-z)+2.4*sin(x*.066);
+  float hem=y+825.-18.*smoothstep(-4.,46.,z)-6.*smoothstep(12.,56.,-z)+2.4*sin(x*.066);
   float inner=seam(line+11.,1.4,edge)*(1.-outside)*(1.-hip);
   float side=seam(line,1.53,edge)*outside;
   float thread=seam(line+4.4,.74,edge)*outside;
@@ -63,7 +63,8 @@ export const fabricMaterial=`
    float tuck=ridge(q+.39*d-3.,6.)+.79*ridge(q-.44*d+23.,7.)
       +.58*ridge(q-.12*d-25.,8.);
    col*=1.+detail*bend*tuck*(.4*crease+.2*lap*outside);
-   col*=1.+.23*detail*ankle*ridge(y+777.+.32*d+.29*z+4.*cloud,5.6);
+   col*=1.+.3*detail*ankle*ridge(y+777.+.32*d+.29*z+4.*cloud,5.6);
+   col*=1.-.19*seam(hem+5.,3.,edge)*detail;
   }
   if(hip>.0){
    // A single asymmetric fly, curved front pockets, yoke and patch pockets.
@@ -121,27 +122,48 @@ export const fabricMaterial=`
    float inset=step(0.,-p.x*vPlate)*4.2*(1.-smoothstep(54.,107.,z));
    float rim=24.+1.4*row-inset;
    float ring=length(vec2((rise-rim)*1.25,z-62.-14.*row));
-   float eyelets=1.-smoothstep(3.,4.7,ring);
+   float tab=rise-rim;
+   float toeCap=seam(z-174.+.012*x*x,.82,edge)*smoothstep(34.,49.,y);
+   col*=1.-.54*toeCap;
+   col+=vec3(.11)*seam(z-177.+.012*x*x,.5,edge)*smoothstep(34.,49.,y)*(.51+.49*cos(x*1.65))*fine;
+   float strip=smoothstep(50.,61.,z)*(1.-smoothstep(134.,145.,z))*smoothstep(29.,47.,y);
+   float shadow=seam(z-62.-14.*row,6.,edge+2.)*smoothstep(14.,21.,rise)*strip;
+   col*=1.-.33*shadow-.41*seam(tab+8.,1.,edge)*strip;
+   float stitch=seam(abs(tab)-7.,.45,edge)*strip;
+   col+=vec3(.11)*stitch*(.6+.4*cos(1.6*z))*fine;
+   // Tongue under the crossing strands and the knot.
+   float line=abs(z-69.-14.*clamp(floor((z-62.)/14.),0.,4.));
+   float lacing=seam(line-rise*7./rim,3.,edge+1.);
+   col*=1.-.58*lacing*strip*(1.-smoothstep(-2.,4.,tab))
+          -.26*(1.-smoothstep(10.,32.,length(vec2(rise,z-62.))))*light;
+   float eyelets=1.-smoothstep(2.6,4.1,ring);
    float collar=smoothstep(29.,52.,y);
    col*=1.-.81*eyelets*collar;
-   col+=vec3(.21,.22,.24)*seam(ring-3.37,.68,edge)*collar*fine;
+   col+=vec3(.21,.22,.24)*seam(ring-3.21,.66,edge)*collar*fine;
    float tape=abs(y-42.-.126*z);
    float panelSide=smoothstep(-42.,-29.,z)*(1.-smoothstep(56.,97.,z))*quarter;
    float piping=seam(tape,3.8,edge)*panelSide;
-   float patchMask=seam(y-60.,4.,edge)*(1.-smoothstep(-72.,-57.,z));
+   float back=1.-smoothstep(-73.,-58.,z);
+   float patchMask=seam(y-60.,4.,edge)*back;
+   float tabEdge=seam(abs(p.x)-11.,.7,edge)*smoothstep(41.,56.,y)*back;
+   col*=1.-.49*tabEdge-.25*seam(y-77.,.91,edge)*back;
+   float rimLight=seam(abs(y-60.)-6.,.5,edge)*back;
+   col+=vec3(.085)*rimLight*fine;
    col=mix(col,teamAccent*.72,max(.83*piping,patchMask));
    float join=seam(facing+5.,.66,edge)*mesh*quarter
-     +seam(heel,.58,edge)+seam(toe,.65,edge)*smoothstep(137.,163.,z);
+     +seam(heel,.58,edge)+seam(toe,.65,edge)*smoothstep(137.,163.,z)*quarter;
    float seamBand=seam(tape-6.,.56,edge)*panelSide;
    col+=vec3(.097)*(join+seamBand)*(.5+.5*abs(sin(z*1.54+y*.7)))*fine;
   }else if(surface> -17.5){
    float grooves=seam(mod(z+8.,14.)-7.,1.05,edge);
    float heel=smoothstep(66.,76.,-z);
-   float stripe=seam(y-14.-.12*max(z-125.,0.),.86,edge);
+   float lift=5.*heel+13.*smoothstep(137.,210.,z);
+   float stripe=seam(y-14.-lift,.86,edge);
+   float lip=seam(y-(24.-7.*smoothstep(0.,128.,z))-lift,.61,edge);
    float flex=1.-smoothstep(7.,11.,y-heel*5.);
-   col*=1.-.29*stripe-.47*grooves*flex+.091*grain(p.zy*1.8)*fine;
+   col*=1.-.34*stripe-.25*lip-.49*grooves*flex+.091*grain(p.zy*1.8)*fine;
   }else{
-   col*=1.+.21*fine*sin(p.x*3.1)*cos(p.z*2.7);
+   col*=1.+.27*fine*sin(p.x*2.44+p.z*.7)*cos(p.z*2.5-p.x);
   }
   return col;
  }`;

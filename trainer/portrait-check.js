@@ -6,7 +6,8 @@ import {fingerFrame} from './trigger-hand.js';
 import {drivePose,gaze} from './pilot-scene.js';
 
 window.sheet=(mode,group)=>{
- const legs=mode==='--legs',shoe=mode==='--shoe',body=mode==='--body';
+ const instep=mode==='--instep';
+ const legs=mode==='--legs',shoe=instep||mode==='--shoe',body=mode==='--body';
  const smile=mode==='--smile',beard=mode==='--beard',temple=mode==='--temple';
  const tailoring=mode==='--tailoring',folds=mode==='--folds';
  const balance=mode==='--balance',full=legs||shoe||body||balance||tailoring||folds;
@@ -224,13 +225,20 @@ window.sheet=(mode,group)=>{
   }
   let shadow;
   if(full){
-   mesh.rotation.y=balance?-.12:tailoring?[-.03,1.9,-2.89][cell]:folds?[.33,1.47,2.77][cell]:[-.21,1.29,-2.61][cell];
+   mesh.rotation.y=instep?[0,.83,2.52][cell]:balance?-.12:tailoring?[-.03,1.9,-2.89][cell]:folds?[.33,1.47,2.77][cell]:[-.21,1.29,-2.61][cell];
    shadow=ground(id,mesh);
    camera.position.set(0,y+.28,distance);camera.lookAt(0,y,0);
    if(shoe){
     const foot=j.shoe1.position.clone().applyQuaternion(mesh.quaternion);
-    camera.position.set(foot.x,y+.32,distance+foot.z);
-    camera.lookAt(foot.x,y,foot.z);
+    if(instep){
+     const centre=new T.Vector3(0,.067,[.084,.055,.022][cell])
+      .applyQuaternion(j.shoe1.quaternion).applyQuaternion(mesh.quaternion).add(foot);
+     camera.position.copy(centre).add(new T.Vector3(0,[.66,.35,.13][cell],[.395,.984,1.005][cell]));
+     camera.lookAt(centre);
+    }else{
+     camera.position.set(foot.x,y+.32,distance+foot.z);
+     camera.lookAt(foot.x,y,foot.z);
+    }
    }
   }else if(tie||part||nape||comb||cuts||temple){
    // Turn the whole pilot for rear views so the neck stays neutral.
