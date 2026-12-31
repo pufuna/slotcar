@@ -1,5 +1,7 @@
 # Затылок и короткие стрижки · 0.159.0
 
+[Пилоты на всех пяти трассах · PDF, 8 страниц](Slotcar-Pilots-0.159.0.pdf)
+
 На рабочем месте нажмите на свой ник, выберите причёску **Под машинку** и включите **Крупный план**. Поверните портрет мышью. В заезде откройте зону пилотов клавишей **F7** и выберите соседнего участника клавишей **F5**.
 
 ## Как движется шея
@@ -58,6 +60,7 @@ npx electron portrait-check.cjs --temple --out temple.jpg
 npx electron portrait-check.cjs --pivot --out frames
 mkdir -p views
 npx electron console-check.cjs --track orsk --ultra --out views
+npx electron console-check.cjs --all --stance --out views
 ```
 
 [Свет на лицах](../lighting-01580/) · [Стойка](../stance-01570/) · [Источники](../pilots-01420/ASSETS.md) · [На главную](../../README.md)
