@@ -1,6 +1,14 @@
 name: Slotcar lighting comparison
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Verified gallery
+        type: choice
+        default: '0.91.0'
+        options:
+          - '0.91.0'
+          - '0.126.0'
 permissions:
   contents: read
 jobs:
@@ -11,20 +19,46 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Select a pinned release and its expected gallery
+        id: gallery
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            0.91.0)
+              echo "ref=75321836280cf250fb47e8356346a31a339d567d"
+              echo "dir=docs/daylight-0910"
+              echo "file=Slotcar-lighting-0.91.0.html"
+              echo "hash=ffcbc711b9d8431dc0d6cde1358ae01083ad8babfe9f6e421d4731be7c98d878"
+              ;;
+            0.126.0)
+              echo "ref=e5a3c384d8166d4a20219e731f494ed996b50486"
+              echo "dir=docs/surfaces-01260"
+              echo "file=Slotcar-surfaces-0.126.0.html"
+              echo "hash=3fa0115f12ef5e88c570c107af2d7534dddc0c922bdcee8795747b9a671677e1"
+              ;;
+            *) exit 1 ;;
+          esac >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
         with:
-          ref: 75321836280cf250fb47e8356346a31a339d567d
+          ref: ${{ steps.gallery.outputs.ref }}
           persist-credentials: false
-          sparse-checkout: docs/daylight-0910
+          sparse-checkout: ${{ steps.gallery.outputs.dir }}
       - name: Reproduce the offline gallery from the tested release
+        env:
+          DIR: ${{ steps.gallery.outputs.dir }}
+          FILE: ${{ steps.gallery.outputs.file }}
+          HASH: ${{ steps.gallery.outputs.hash }}
         run: |
-          node docs/daylight-0910/compare.mjs
-          echo "ffcbc711b9d8431dc0d6cde1358ae01083ad8babfe9f6e421d4731be7c98d878  Slotcar-lighting-0.91.0.html" | sha256sum --check
+          node "$DIR/compare.mjs" "$FILE"
+          echo "$HASH  $FILE" | sha256sum --check
       - name: Attach the gallery without replacing existing downloads
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          FILE: ${{ steps.gallery.outputs.file }}
         run: |
-          assets=$(gh release view v0.91.0 --json assets --jq '.assets[].name')
-          if ! grep -Fxq 'Slotcar-lighting-0.91.0.html' <<< "$assets"; then
-            gh release upload v0.91.0 Slotcar-lighting-0.91.0.html
+          assets=$(gh release view "v$VERSION" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$FILE" <<< "$assets"; then
+            gh release upload "v$VERSION" "$FILE"
           fi
