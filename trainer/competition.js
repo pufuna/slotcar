@@ -15,6 +15,7 @@ import {Session,dt,cooled} from './simulation.js';
 import {measurements,stintCondition} from './stint-condition.js';
 import {RubberLane} from './rubber.js';
 import {driver} from './racing.js';
+import {styleFor} from './pilot-style.js';
 import {intact,worst,adjust} from './damage.js';
 import {checkMarshal,holdGrid} from './marshal.js';
 import {Contacts} from './collisions.js';
@@ -218,7 +219,11 @@ export class TimedHeat{
   this.carsCount=this.qual?series.pilots.length:this.cars.length;
   this.drivers=this.sessions.map((s,i)=>{
    if(!s||!i)return null;
-   const opponent=config.opponents?.[i];
+   const opponent=config.opponents?.[i],pilot=series.pilots[i];
+   s.pilotStyle=styleFor(i,pilot.name);
+   const number=assignedLane(series,i);
+   s.knowsLane=pilot.history.some(run=>run.lane===number&&run.times?.length>0)||
+    (this.round===0&&!this.practice&&!!(series.prepared||series.tried));
    return driver(s,opponent?.level??config.level,random,this.qual?(opponent?.qualPace??1):opponent?.cornerPace);
   });
   this.judged=!!(config.russian&&config.marshal&&!this.qual&&!trial);

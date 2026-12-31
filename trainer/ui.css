@@ -366,6 +366,8 @@ button svg.chevron,#inspect svg.chevron{display:block;color:inherit;width:13px;h
 #botGrid select{font-size:13px;height:34px;padding:5px 8px;margin:0;width:100%;color:var(--muted)}
 #botGrid select.override{background:#deefe8;border-color:#47372b30;color:var(--good)}
 #botGrid>div>div{min-width:0}
+#botGrid em{font-size:12px;font-style:normal;color:var(--good);margin-left:9px;font-weight:700}
+#bookStyle{font-size:12px;line-height:1.45;color:var(--muted);margin-top:3px}
 #botGrid span,#botPanel td span{display:block;color:var(--muted);font-size:12px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #botPanel td span{white-space:normal;font-size:11px}
 #botPanel #botJobs button{font-size:13px;height:32px}

@@ -1,10 +1,12 @@
 // Run with electron grid-check.cjs after npm run build.
 // Add --service [--group] [--shots <folder>] to inspect quick-race work.
+// Add --pilots [--wide] [--shots <folder>] to check driver traits and reaction clocks.
 // Test actual bundled UI on its own isolated clock, independent of GPU speed.
 const {app,BrowserWindow}=require('electron'),assert=require('node:assert/strict');
 const path=require('node:path');
 app.whenReady().then(async()=>{
- const win=new BrowserWindow({width:900,height:556,frame:false,useContentSize:true,
+ const wide=process.argv.includes('--wide');
+ const win=new BrowserWindow({width:wide?1380:900,height:wide?884:556,frame:false,useContentSize:true,
   webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true,partition:'input-clock'}});
  const wc=win.webContents;
  wc.on('console-message',e=>{if(e.level==='error')console.error(e.message)});
@@ -15,6 +17,7 @@ app.whenReady().then(async()=>{
  await win.loadFile(file);win.focus();wc.focus();
  await js(`new Promise(resolve=>{
   const raf=window.requestAnimationFrame.bind(window);
+  window.painted=()=>new Promise(done=>raf(()=>raf(()=>raf(()=>done(true)))));
   let pending=[],clock=performance.now()+1000;
   window.requestAnimationFrame=cb=>pending.push(cb);
   raf(()=>{
@@ -37,6 +40,9 @@ app.whenReady().then(async()=>{
    resolve(true);
   });
  })`);
+ if(process.argv.includes('--pilots')){
+  await checkPilots(win,js,wide);app.exit(0);return;
+ }
  if(process.argv.includes('--service')){
   await checkService(win,js,process.argv.includes('--group'));app.exit(0);return;
  }
@@ -191,4 +197,58 @@ async function checkService(win,js,group){
  assert.equal(await js("total()"),'1,125 с');
  await compare();
  console.log('Grid countdown during service, both visits, CSV and return OK');
+}
+
+async function checkPilots(win,js,wide){
+ const capture=async name=>{
+  if(!process.argv.includes('--shots'))return;
+  const dir=process.argv[process.argv.indexOf('--shots')+1];
+  // Let Chromium composite the updated panel even with a software GPU.
+  // This uses the real RAF without advancing the simulated race clock.
+  for(let i=0;i<3;i++){
+   await js("painted()");
+   try{
+    const frame=await win.webContents.capturePage();
+    assert.ok(!frame.isEmpty());
+    require('node:fs').writeFileSync(path.join(dir,(wide?'':'small-')+name+'.jpg'),frame.toJPEG(94));
+    return;
+   }catch(error){
+    if(i===2||!error.message.includes('VizSentEmptyBitmap'))throw error;
+   }
+  }
+ };
+ await js(`window.change=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new Event('change'))};
+  window.see=id=>!!el(id).getClientRects().length;
+  window.list=()=>Array.from(document.querySelectorAll('#botGrid em'),e=>e.innerText);
+  window.openPilot=name=>Array.from(document.querySelectorAll('#botRows button')).find(e=>e.innerText===name).click();
+  frameFor(40);click('bots');click('sprintMode');change('botCount',7);change('botLevel',2);0`);
+ const grid=await js('list()');
+ console.log('Grid',grid);
+ assert.equal(grid.length,7);
+ assert.ok(new Set(grid).size>=4);
+ assert.ok(await js("el('botGrid').scrollWidth<=el('botGrid').clientWidth+1"));
+ await capture('grid');
+ await js("change('botCars','trials');0");
+ assert.ok(await js("Array.from(document.querySelectorAll('#botGrid em')).every(e=>e.hidden)&&see('botReference')"));
+ await js("change('botCars','match');0");
+ assert.deepEqual(await js('list()'),grid);
+ // Drive the real sprint from green, then inspect two named opponents
+ // and the player. No manually edited throttle records or UI fixtures.
+ await js("change('botCount',2);click('botGo');frameFor(35);frameFor(35);painted()");
+ // Drain each batch before submitting more draw calls to software WebGL.
+ for(let i=0;i<4;i++)await js("for(let i=0;i<4;i++)frameFor(250);painted()");
+ await js("frameFor(250);click('pause');openPilot('Илья');0");
+ for(const [i,name] of ['Илья','Ника'].entries()){
+  if(i)await js("click('bookClose');openPilot('Ника');0");
+  assert.ok(await js("see('bookStyle')&&el('lapBook').open"));
+  const [signal,description,w,h]=await js(`[el('bookGas').innerText,el('bookStyle').innerText,
+   el('lapBook').scrollWidth-el('lapBook').clientWidth,el('lapBook').scrollHeight-el('lapBook').clientHeight]`);
+  console.log(name,signal,description,w,h);
+  assert.ok(w<=1&&h<=1&&description.includes(grid[i]));
+  assert.equal(signal,i?'0,200 с':'0,117 с');
+  if(!i)await capture('journal');
+ }
+ await js("click('bookClose');document.querySelector('#botRows tr.me .pilotTimes').click();0");
+ assert.ok(await js("!see('bookStyle')&&el('bookStyle').textContent===''"));
+ console.log('PASS');
 }

@@ -5,6 +5,7 @@ import {armatureLabel} from './equipment.js';
 import {motorTrials,motorTrial} from './motor-trials.js';
 import {abilities,trialLap,opponent,pilotNames,equipmentLine,equipmentModes} from './opponents.js';
 import {sequence} from './lanes.js';
+import {styleFor} from './pilot-style.js';
 import {nextLane} from './heat.js';
 import {laneNumber,laneColor} from './track.js';
 const $=id=>document.getElementById(id);
@@ -80,7 +81,7 @@ export function quickGrid(player,lane,course){
   $('botChoice').textContent=custom?'Без отметок боты повторят твою сборку. Личный выбор для каждого бота важнее общего.':
    edits.slice(0,+$('botCount').value).some(e=>(e?.mode||cars.value)==='gears')?
    'При подборе передачи бот пробует до семи пар на своей дорожке и сравнивает вторые круги без схода. Остальные детали как у тебя.':
-   'Для каждого пилота можно выбрать уровень и машину. «Мой мотор» оставляет твой двигатель, а шасси и передачи могут отличаться.';
+   'У каждого пилота своя манера езды. Можно поменять уровень и машину. В заезде открой таблицу и выбери пилота, чтобы сравнить круги.';
   save();
  }
  function build(){
@@ -98,7 +99,9 @@ export function quickGrid(player,lane,course){
    result.className='motorResult';result.hidden=trial.hidden=true;
    trial.id='rivalTrial'+i;
    trial.setAttribute('aria-label',name+' · Вариант мотора');
-   label.append(name,result,info,trial);
+   const style=styleFor(i+1),trait=document.createElement('em');
+   trait.textContent=style.label;trait.title=style.description;
+   label.append(name,trait,result,info,trial);
    skill.id='rivalLevel'+i;kit.id='rivalCar'+i;
    skill.setAttribute('aria-label',name+' · Уровень');kit.setAttribute('aria-label',name+' · Модель');
    select(skill,[['','Общий'],...levels],edits[i]?.level??'');
@@ -117,7 +120,7 @@ export function quickGrid(player,lane,course){
      select(trial,[['',auto?auto.name:'Как у меня'],...variants.filter(t=>t!==auto).map(t=>[t.code,t.name])],code);
     }
     const {profile,testMotor,partSummary}=gridPilot(player,i,course,index);
-    trial.hidden=!test||!testMotor;result.hidden=!test;
+    trial.hidden=!test||!testMotor;result.hidden=!test;trait.hidden=test;
     info.hidden=!trial.hidden;
     edits[i]={level:skill.value,mode:kit.value,...(test&&trial.value?{base,trial:trial.value}:{})};
     info.title=equipmentLine(profile);

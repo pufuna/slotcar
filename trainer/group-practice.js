@@ -53,9 +53,10 @@ export class GroupPractice extends BotHeat{
   this.cars=this.cars.map(s=>{
    const target=this.order[(this.order.indexOf(s.index)+shift+n)%n];
    const next=changePracticeLane(s,target,this.surfaces,true);
-   for(const k of ['level','testMotor','partSummary','servicing','serviced','pitTime','jobs','workSeconds'])next[k]=s[k];
+   for(const k of ['level','pilotStyle','testMotor','partSummary','servicing','serviced','pitTime','jobs','workSeconds'])next[k]=s[k];
    next.visits=s.visits??[];
    next.visits.push(visit(s));
+   next.knowsLane=next.visits.some(v=>v.index===target&&v.last>v.first);
    startRun(next);
    next.restart=true;
    return next;

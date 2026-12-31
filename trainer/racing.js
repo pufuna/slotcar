@@ -9,6 +9,7 @@ import {motorTenths,startRun} from './run-readings.js';
 import {tunedProfile} from './setup.js';
 import {traceTick} from './practice-trace.js';
 import {validInput} from './heat.js';
+import {styleFor} from './pilot-style.js';
 
 function advance(car,gas,brake,choke,laps){
  // Lap races start 24 cm before the timing line. A held trigger counts
@@ -187,7 +188,7 @@ export class HeatQueue{
 
 // Keep the surveyed curvature and grade. Recompute the braking envelope
 // at the timing line and after service without re-sampling the whole lane.
-function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
+function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag,approach}){
  const {track,car}=session,dx=track.length/n;
  const speed=new Float64Array(n),turn=new Float64Array(n),grade=new Float64Array(n);
  for(let i=0;i<n;i++){
@@ -239,7 +240,7 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
   for(let j=2*n-1;j>=0;j--){
    const i=j%n,v=speed[(i+1)%n];
    const decel=overrun(car,v)+bearingDrag(car,v,session.motorTemp)+dynamicBrake(car,v,t.ratio)*effectiveBrake+drag*v*v+.6+t.drag+9.81*grade[i];
-   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level)*dx*decel));
+   speed[i]=Math.min(speed[i],Math.sqrt(v*v+2*(.76+.06*level+approach)*dx*decel));
   }
  };
  plan();
@@ -268,21 +269,30 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
 // The driver can only move the trigger, at 60 Hz.
 export function driver(session,level,random=Math.random,cornerPace=1){
  const {car,track,index}=session,n=1800,dx=track.length/n,brake=.55;
- const seed=(index*5+3)%8;
+ // Unnamed reference laps still use the same calibration as the gear
+ // and motor trials. Every named opponent brings a personal trigger style.
+ const style=session.pilotStyle;
+ const seed=style?0:(index*5+3)%8;
+ // Use ground travel. A spinning driven axle must not count towards
+ // the distance spent adapting to the slot.
+ const startTravel=session.rollTravel;
+ const settle=style&&!session.knowsLane?style.settling:0;
+ const bias=style?.lateBias??0;
  // Career entrants interpolate the three reference driver behaviours.
  const blend=(a,b,c)=>level<=1?a+(b-a)*level:b+(c-b)*(level-1);
- const margin=blend(.64,.79,.915)-.007*seed;
+ const margin=blend(.64,.79,.915)-(style?.reserve??.007*seed);
  const drag=car.wind?.drag??car.drag??.027;
- const observe=brakePlan(session,{n,brake,level,margin,cornerPace,confidence:blend(.45,.65,.82),drag});
- const step=dt*4,reaction=.11+(2-level)*.12+seed*.016;
+ const observe=brakePlan(session,{n,brake,level,margin,cornerPace,confidence:blend(.45,.65,.82),drag,approach:style?.approach??0});
+ const step=dt*4,reaction=.11+(2-level)*.12+(style?.startDelay??seed*.016);
  // Sample once per manoeuvre, not once per frame. A driver can hold the
  // trigger too long on entry or squeeze it early as the turn opens up.
  const chance=blend(.075,.034,.011),delaySteps=blend(17,12,6);
- let gas=0,holdUntil=0,ready=0,braking=false,opening=false,start=0;
+ let gas=0,holdUntil=0,ready=0,braking=false,opening=false,start=0,rejoin=-Infinity;
  return tick=>{
   const {s,v,clock,out,slide}=session;
   if(out){
    holdUntil=0;ready=tick+Math.round(.8/dt);
+   if(style)rejoin=session.rollTravel;
    braking=opening=false;
    return gas=0;
   }
@@ -294,7 +304,14 @@ export function driver(session,level,random=Math.random,cornerPace=1){
   if(tick%4!==0||tick<holdUntil)return gas;
   const t=session.tyres,speed=observe();
   const i=Math.round((s+v*step+.5*car.power*step*step)/dx);
-  const target=speed[(i+n)%n];
+  // A new lane calls for a small reserve over the first half lap. After
+  // a deslot build confidence back over the next five metres. Only the
+  // trigger target changes. Neither pauses nor waiting for a marshal
+  // count as time spent learning the lane.
+  const travel=session.rollTravel;
+  const learning=settle*Math.max(0,1-2*(travel-startTravel)/track.length);
+  const recovering=.035*Math.max(0,1-(travel-rejoin)/5);
+  const target=speed[(i+n)%n]*(1-Math.max(learning,recovering));
   const {slope,k}=track.pose(s);
   const loss=car.emf*v*t.ratio**2+drag*v*v+.6+t.drag+9.81*slope;
   let command=Math.min(.76+.12*level,Math.max(0,((target-v)/step+loss)/(car.power*t.ratio)));
@@ -312,13 +329,13 @@ export function driver(session,level,random=Math.random,cornerPace=1){
   }
   const slowing=target<v-.06;
   const exit=Math.abs(slide)>.24&&Math.abs(k)>.35&&command<.75&&
-   speed[(i+n+Math.ceil(.23/dx))%n]>target+.45;
+   speed[(i+n+Math.ceil(.23/dx))%n]>speed[(i+n)%n]+.45;
   const late=slowing&&!braking&&gas>.32;
   const early=exit&&!opening&&!slowing;
   braking=slowing;opening=exit;
   if(tick>=ready&&v>3&&(late||early)){
    ready=tick+Math.round(.19/dt);
-   if(random()<chance){
+   if(random()<chance*(late?1+bias:1-bias)){
     // Miss by a few 60 Hz trigger samples, then correct from the actual
     // speed. Only tyre forces and guide load decide whether the car stays in.
     holdUntil=tick+4*(2+Math.floor(random()*delaySteps));
@@ -337,6 +354,7 @@ export class BotHeat{
   for(const s of this.cars){s.jobs=[];s.serviced=s.pitTime=0;s.servicing=false;startRun(s)}
   this.drivers=rivals.map((rival,i)=>{
    rival.level=Array.isArray(level)?level[i]:level;
+   rival.pilotStyle=styleFor(i+1);
    return driver(rival,rival.level,random);
   });
   this.contacts=new Contacts();this.tick=-Math.round(3/dt);

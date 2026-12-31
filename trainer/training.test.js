@@ -16181,3 +16181,122 @@ test('Control desk retains unequal Production-32 tyres after a cup reload and ex
  record.dsq=true;
  assert.equal(controlCard(heat.player.car,{record}).ok,false);
 });
+
+import {pilotNames,styleFor} from './pilot-style.js';
+
+test('Pilot style follows one of 39 names through seeding, different youth rosters and a restored cup',()=>{
+ assert.equal(pilotNames.length,39);
+ const profiles=pilotNames.map((name,i)=>styleFor(i+1));
+ assert.equal(new Set(profiles.map(p=>p.reserve)).size,39);
+ for(const [i,p] of profiles.entries()){
+  assert.equal(p.name,pilotNames[i]);
+  assert.equal(styleFor(1,p.name),p);
+  assert.ok(p.reserve>=.007&&p.reserve<=.042&&Math.abs(p.approach)<=.011);
+  assert.ok(Math.abs(p.lateBias)<1&&Object.isFrozen(p));
+ }
+ assert.equal(styleFor(0,pilotNames[0]),undefined);
+ const model=tunedProfile('es32'),course=circuit('orsk');
+ const series=createSeries({model:model.id,count:8,name:pilotNames[0],course:course.id,lane:3,level:2,qual:10,duration:1});
+ const banks=[freshLanes()];
+ series.pilots[1].name=pilotNames[21];
+ const qual=new TimedHeat(series,course,model,banks,cleanRun);
+ assert.equal(qual.player.pilotStyle,undefined);
+ assert.equal(tourJournal(qual,0).style,undefined);
+ assert.equal(tourJournal(qual,1).style,profiles[21]);
+ while(!qual.results)qual.step(0,.55,0);
+ const first=new TimedHeat(series,course,model,banks,cleanRun);
+ while(!first.results)first.step(0,.55,0);
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ assert.ok(saveCup(series,banks,store));
+ const copy=loadCup(store);
+ const second=new TimedHeat(copy.series,course,model,copy.banks,cleanRun);
+ for(let i=1;i<8;i++){
+  const rival=second.sessions[i];
+  assert.notEqual(rival.index,first.sessions[i].index);
+  assert.equal(rival.pilotStyle,qual.sessions[i].pilotStyle);
+  assert.equal(rival.pilotStyle,first.sessions[i].pilotStyle);
+  assert.equal(rival.knowsLane,rival.index===qual.sessions[i].index);
+ }
+});
+
+test('Pilot style changes only trigger inputs on the same slot and the seven reactions follow every rotation',()=>{
+ const course=circuit('ufa'),profile=tunedProfile('es32');
+ const reactions=[],times=[];
+ for(const lane of [1,3,8]){
+  const series=createSeries({model:profile.id,count:8,course:course.id,lane,level:2,qual:15,duration:1});
+  const heat=new TimedHeat(series,course,profile,[freshLanes()],cleanRun);
+  const starts=[];
+  for(const [i,s] of heat.sessions.entries()){
+   if(!i)continue;
+   const replay=new Session(s.index,profile,course);
+   assert.equal(s.car,profile);
+   for(let j=0;j<12/dt&&s.laps.length<2;j++){
+    const gas=heat.drivers[i](j);
+    assert.ok(gas>=0&&gas<=1);
+    if(gas&&starts[i-1]==null)starts[i-1]=j;
+    s.tick(gas,.55);replay.tick(gas,.55);
+   }
+   assert.equal(s.offs,0);
+   assert.deepEqual(s.laps,replay.laps);
+   assert.equal(s.tyres.diameter,replay.tyres.diameter);
+   if(lane===3)times.push(s.laps[1].time);
+  }
+  assert.equal(new Set(starts).size,7);
+  reactions.push(starts);
+ }
+ assert.deepEqual(reactions[0],reactions[1]);
+ assert.deepEqual(reactions[0],reactions[2]);
+ assert.equal(new Set(times).size,7);
+});
+
+test('Pilot style remains visible in live journals and practice revisits but never in network or player rows',()=>{
+ const group=practiceGroup(circuit('umelets'),0,3);
+ const old=group.cars[1],place=group.player.index,style=old.pilotStyle;
+ assert.equal(style,styleFor(1));
+ assert.equal(practiceJournal(old,'Илья',true).style,style);
+ assert.equal(practiceJournal(group.player,'Илья',true).style,undefined);
+ assert.equal(sprintJournal(old,'Илья',true).style,undefined);
+ assert.equal(sprintJournal(old,'Илья').style,style);
+ for(let i=0;i<18/dt;i++)group.step(0,.55,0);
+ assert.ok(old.laps.length);
+ assert.ok(group.rotate(group.next));
+ assert.equal(group.cars[1].pilotStyle,style);
+ assert.equal(group.cars[1].knowsLane,false);
+ assert.ok(group.rotate(place));
+ assert.equal(group.cars[1].index,old.index);
+ assert.equal(group.cars[1].pilotStyle,style);
+ assert.equal(group.cars[1].knowsLane,true);
+});
+
+test('Pilot style changes lift points, eases into a new lane and recovers over distance after a deslot',()=>{
+ // Hold the speed probe at 10 m/s. The straight ends at 20 m.
+ // Advancing the clock on its own must not make a new slot familiar.
+ const car=tunedProfile('es32');
+ function lift({approach=0,lateBias=0,familiar=true,out=false,distance=0,abrupt=false}={}){
+  const s=new Session(1,car);
+  s.pilotStyle={...styleFor(1),approach,lateBias};
+  s.track={length:60,pose:x=>({slope:0,k:x>=20&&x<22?1/.35:0})};
+  s.v=s.wheelSpeed=10;
+  s.knowsLane=familiar;
+  const control=autoDriver(s,1,abrupt?()=>.034:cleanRun);
+  if(out){
+   s.out=1;
+   assert.equal(control(1),0);
+   s.out=0;
+  }
+  s.clock=4;s.rollTravel+=distance;s.driveTravel+=75;
+  for(let j=0;j<=180;j++){
+   s.s=abrupt&&j?19.9:14+j/30;
+   if(!control(960+j*4))return j;
+  }
+  assert.fail('No lift before bend');
+ }
+ const normal=lift();
+ assert.ok(lift({approach:-.011})<normal&&lift({approach:.011})>normal);
+ assert.ok(lift({familiar:false})<normal);
+ assert.equal(lift({familiar:false,distance:30}),normal);
+ assert.ok(lift({out:true})<normal);
+ assert.equal(lift({out:true,distance:5}),normal);
+ assert.equal(lift({abrupt:true,lateBias:-.26}),1);
+ assert.ok(lift({abrupt:true,lateBias:.26})>1);
+});

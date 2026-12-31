@@ -102,7 +102,7 @@ export function practiceJournal(s,name,group=false){
  const current=group?null:tag(lapSetup(s.car),Infinity);
  const builds=profiles.size>1?describeBuilds([...profiles.values()].sort((a,b)=>a.order-b.order)):[];
  builds.forEach((build,i)=>build.number=i+1);
- return {builds,visits,current:current?.number,course,name,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
+ return {builds,visits,current:current?.number,course,name,style:group?s.pilotStyle:undefined,model:s.car.name,mode:group?'Тренировка с ботами':'Тренировка',practice:true,
   selected:entries.findIndex(e=>e.lane===laneNumber(s.index,course)),entries};
 }
 
@@ -130,7 +130,7 @@ export function sprintJournal(s,name,online=false,stopped=false){
   }
   split.full=ms(at)-split.line;
  }
- return {course:s.course,name,model:s.car.name,mode:online?'Гонка с друзьями':'Гонка с ботами',
+ return {course:s.course,name,style:online?undefined:s.pilotStyle,model:s.car.name,mode:online?'Гонка с друзьями':'Гонка с ботами',
   selected:0,split,entries:[entry]};
 }
 
@@ -242,7 +242,7 @@ export function tourJournal(heat,id){
   entries.at(-1).condition=stintCondition(heat,s);
   entries.at(-1).live=!heat.results;
  }
- return {course,name:pilot.name,model:car.name,mode,
+ return {course,name:pilot.name,style:s?.pilotStyle,model:car.name,mode,
   qual,selected:entries.length===1?0:-1,entries};
 }
 

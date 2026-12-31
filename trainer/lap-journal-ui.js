@@ -136,6 +136,8 @@ export function openJournal(book,showWear=false){
  const career=book.saved?.career;
  set('bookMode',career?career.caption:book.saved?model:mode+'  /  '+model);
  set('bookVenue',course.city+' · '+course.name);
+ $('bookStyle').hidden=!book.style;
+ set('bookStyle',book.style?.description??'');
  set('bookRun',many?'Сборка':qual?'Попытка':'Заезд');
  dialog.classList.toggle('practiceBook',!!practice);
  dialog.classList.toggle('multiBook',multi||many);
