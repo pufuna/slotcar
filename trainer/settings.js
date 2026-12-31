@@ -1,6 +1,6 @@
 const defaults={
- frameCap:0,showFrameTime:false,renderScale:100,shadowSize:-1,filterLevel:0,lens:true,mirrors:true,
- startGain:80,motorGain:100,brushWhine:65,rivalGain:70,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
+ frameCap:0,showFrameTime:false,renderScale:100,shadowSize:-1,filterLevel:0,lens:true,mirrors:true,shellMotion:true,
+ startGain:80,motorGain:100,gearGain:100,brushWhine:65,rivalGain:70,roadGain:100,impacts:100,reverb:100,widthStereo:100,muteBackground:true,
  roadFov:64,chaseGap:29,chaseHeight:84,pilotScale:100,eyeHeight:102,followRate:100,anticipate:100,orbitRate:100,invertY:false,
  miniMap:true,marker:true,showMeters:true,showCaution:true,showOrder:false,showCondition:false,showNames:false,helpKeys:true,dashStyle:'full',dashTransparency:0,
  gasResume:true,deadZone:2.5,triggerCurve:'linear'
@@ -36,8 +36,12 @@ export function settings(ui){
  }
  for(const [id,value] of Object.entries(defaults)){
   const el=$(id);
+  // The old slider controlled both channels. Honour a previous mute.
   const stored=localStorage.getItem('prefs-'+id);
-  update(id,stored===null?value:typeof value==='boolean'?stored==='true':stored);
+  if(id==='gearGain'&&stored===null){
+   update(id,prefs.motorGain);
+   localStorage.setItem('prefs-gearGain',prefs.gearGain);
+  }else update(id,stored===null?value:typeof value==='boolean'?stored==='true':stored);
   el.oninput=()=>{
    update(id,el.type==='checkbox'?el.checked:el.value);
    localStorage.setItem('prefs-'+id,prefs[id]);

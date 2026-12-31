@@ -27,6 +27,13 @@ app.whenReady().then(async()=>{
  }
  for(const rate of [44100,48000,96000]){
   const level=key=>rows.find(r=>r.key===key&&r.rate===rate).rms;
+  assert.ok(level('wornPair')>1.3*level('pair'));
+  assert.ok(level('rivalWornPair')>1.3*level('rivalPair'));
+  // Float32 processing and convolution can round differently across
+  // offline contexts. Compare the RMS well below one PCM quantisation step.
+  assert.ok(Math.abs(level('motorOnlyWornPair')/level('motor')-1)<1e-6);
+  assert.ok(level('wornCommutator')>level('motor'));
+  assert.ok(level('lowCar')>level('highCar'));
   assert.notEqual(level('brushed'),level('brushless'));
   assert.ok(level('rivals')>level('one'));
   for(const key of ['parked','service','finished']){
@@ -41,11 +48,18 @@ app.whenReady().then(async()=>{
  const fs=require('node:fs');
  const out=process.argv.includes('--samples')&&fs.mkdtempSync(path.join(require('node:os').tmpdir(),'slotcar-motors-'));
  if(out)console.log('Audio directory',out);
- for(const key of ['dc','bldc','off','grid']){
+ let reference;
+ for(const key of ['dc','bldc','off','grid','gear','worn']){
   const {pcm,...r}=await win.webContents.executeJavaScript(`window.checkDrive('${key}',${!!out})`);
   console.log('Drive',JSON.stringify(r));
   assert.equal(r.drive,key==='bldc'?'bldc':'dc');
   assert.equal(r.opponents,key==='grid'?7:0);
+  if(key==='gear')reference=r;
+  if(key==='worn'){
+   assert.equal(r.peakRpm,reference.peakRpm);
+   assert.equal(r.max,reference.max);
+   assert.ok(r.peak>reference.peak);
+  }
   assert.ok(r.peak<1&&r.back>.01&&r.tail<.0005);
   if(key==='off'){
    assert.equal(r.offs,1);
@@ -54,4 +68,4 @@ app.whenReady().then(async()=>{
   if(out)fs.writeFileSync(path.join(out,key+'.pcm'),Buffer.from(pcm,'base64'));
  }
 }).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});
-setTimeout(()=>app.exit(2),150000);
+setTimeout(()=>app.exit(2),240000);

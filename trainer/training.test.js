@@ -14776,3 +14776,145 @@ test('Paint scuffs follow the hit side independently of tyre spray and mirrored 
   }
  }finally{delete globalThis.document}
 });
+
+import {panelAt,shellMotion} from './shell-motion.js';
+import {factoryRadius} from './wheel-kit.js';
+
+test('Shell motion uses the rear axle, closes at the gate and stays bounded across eight classes',()=>{
+ for(const v of venues){
+  const course=circuit(v.id);
+  for(const entry of classes){
+   const s=new Session(3,tunedProfile(entry.id),course);
+   const still=shellMotion(s,s);
+   assert.equal(still,0);
+   s.damage.body=.8;s.damage.axle=1;
+   let peak=0;
+   for(const speed of [.12,.4,1,6,13,22]){
+    s.v=s.wheelSpeed=speed;
+    for(let i=0;i<320;i++){
+     s.s=i/80;s.driveTravel=s.s;
+     const mm=shellMotion(s,s);
+     assert.ok(mm>=-.11&&mm<=.16,entry.id+' / '+v.id);
+     peak=Math.max(peak,mm);
+    }
+    s.s=-1e-8;
+    const before=shellMotion(s,s);s.s+=s.track.length;
+    assert.ok(Math.abs(before-shellMotion(s,s))<1e-8);
+   }
+   assert.ok(peak>.06,entry.id);
+   s.s=s.wheelbase+.08;
+   assert.ok(panelAt(s,s.s)<1);
+   const shown=shellMotion(s,s);
+   s.driveTravel+=.037;
+   assert.equal(shellMotion(s,s),shown);
+   s.out=1;
+   assert.equal(shellMotion(s,s),0);
+   s.out=0;s.finish=11;
+   assert.equal(shellMotion(s,s),0);
+  }
+ }
+});
+
+test('Slow preview follows actual wheel angle and normal race playback stays deterministic across refresh rates',()=>{
+ for(const {id} of classes){
+  const s=new Session(2,tunedProfile(id));
+  s.damage.axle=1;
+  const phase=Math.PI*factoryRadius(id)*.0005;
+  assert.ok(shellMotion(s,s,phase)>.065,id);
+  assert.ok(shellMotion(s,s,3*phase)<-.06,id);
+  const hits=[];
+  for(let n=0;n<960;n++){
+   s.tick(.14);
+   const before=[s.v,s.s,s.driveTravel,s.rollTravel,s.motorTemp,s.tyres.clearance];
+   const halfway=shellMotion(s,playback(s,.5));
+   if(n%7===0)for(const t of [0,.25,.5,.75,1])shellMotion(s,playback(s,t));
+   assert.equal(shellMotion(s,playback(s,.5)),halfway);
+   if(n%16===0)hits.push(halfway);
+   assert.deepEqual([s.v,s.s,s.driveTravel,s.rollTravel,s.motorTemp,s.tyres.clearance],before);
+  }
+  assert.ok(hits.some(n=>n>.005));
+ }
+});
+
+test('Moving the shell leaves the lens target, pickup, fixed pins and running gear untouched',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const profile=tunedProfile(id);
+   const car=buildModel(id,'mint',false,profile.tyres,false,profile.setup);
+   const get=k=>car.getObjectByName(k);
+   const fixed=[car,get('chassis'),get('sill-pins'),get('guide-pickup'),get('rear-axle'),get('shadow')];
+   if(get('front-axle'))fixed.push(get('front-axle'));
+   let skin;
+   car.traverse(o=>{
+    if(o.material?.customProgramCacheKey?.()==='paintedLexan'||o.material?.name==='f132-lexan')skin=o;
+   });
+   assert.ok(skin,id);
+   const m=newMechanics(),d=intact();
+   const pos=o=>o.getWorldPosition(new Vector3()).toArray();
+   car.setDamage(d,m);
+   const before=fixed.map(pos),initial=pos(skin)[1];
+   for(const height of [.09,-.02,.16,0]){
+    car.setDamage(d,m,height);
+    assert.ok(Math.abs(pos(skin)[1]-initial-height/1000)<1e-10,id);
+    assert.deepEqual(fixed.map(pos),before);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Gear wear adds a sideband at one axle revolution, independently of commutation and speaker mix',()=>{
+ for(const {id} of classes){
+  const s=new Session(1,tunedProfile(id));
+  s.v=s.wheelSpeed=6;s.throttle=.92;
+  const clean=carSound(s,s),a=spectrum(clean);
+  assert.ok(a.toothTone>0&&a.mesh>0&&a.sideband===0);
+  s.mechanics.gear=.95;
+  const worn=carSound(s,s),b=spectrum(worn);
+  assert.ok(b.mesh>a.mesh&&b.toothTone>a.toothTone&&b.sideband>0);
+  assert.equal(clean.base,worn.base);
+  assert.ok(Math.abs(worn.meshHz-b.sideHz-worn.base/s.car.ratio)<1e-8);
+  assert.equal(a.harmonic,b.harmonic);
+  const straight=spectrum({...clean,cut:0}),angle=spectrum({...clean,cut:16});
+  assert.ok(straight.toothTone>angle.toothTone);
+  assert.ok(spectrum({...clean,module:.3}).mesh<spectrum({...clean,module:.4}).mesh);
+  overhaul(s.mechanics,s.car,'mesh');
+  assert.deepEqual(spectrum(carSound(s,s)),a);
+  s.damage.axle=.5;
+  assert.ok(spectrum(carSound(s,s)).sideband>0);
+  s.damage.axle=0;s.mechanics.collector=1;s.mechanics.bearing=.9;
+  const wornMotor=spectrum(carSound(s,s));
+  assert.ok(wornMotor.casing>a.casing);
+  assert.equal(wornMotor.mesh,a.mesh);
+  if(!clean.brushless)assert.ok(wornMotor.ring>a.ring);
+  for(const rate of [22050,44100,48000,96000]){
+   const high=spectrum({...worn,base:4100},rate);
+   assert.equal(high.toothTone+high.sideband+high.mesh,0);
+  }
+ }
+});
+
+test('Chassis and spur scraping follow the mounted tyre and stop off slot',()=>{
+ const s=new Session(5,tunedProfile('prod24'));
+ s.v=s.wheelSpeed=8;
+ assert.equal(carSound(s,s).floor,0);
+ s.tyres.advance(4200);
+ const worn=carSound(s,s);
+ assert.equal(worn.floor,1);
+ assert.equal(worn.spurRub,s.tyres.rub);
+ s.deslot();
+ const off=carSound(s,s);
+ assert.equal(off.floor+off.spurRub,0);
+ s.replaceTyres();s.loose=null;s.out=0;
+ assert.equal(carSound(s,s).floor,0);
+ const old=usedCar('prod32');
+ old.tyres.advance(2820,2820,.15);
+ const big=refitPractice(old,proposed(old,{spur:36}));
+ big.v=big.wheelSpeed=6;
+ assert.ok(big.tyres.rub>0);
+ assert.equal(carSound(old,old).spurRub,0);
+ assert.equal(carSound(big,big).spurRub,big.tyres.rub);
+ big.replaceTyres();
+ assert.equal(carSound(big,big).spurRub,0);
+});

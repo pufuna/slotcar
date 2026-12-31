@@ -1,3 +1,4 @@
+import {panelAt} from './shell-motion.js';
 import {pilotStation} from './lanes.js';
 import {onTrack} from './race-view.js';
 import {bldc,usesFalcon} from './equipment.js';
@@ -25,7 +26,7 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
  const brushless=setup?.drive==='bldc';
  const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
- return {base,shaftHz:pitch*wheelSpeed,tooth,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
+ return {base,shaftHz:pitch*wheelSpeed,tooth,spur:setup?.spur??d.spur,cut:setup?.cut??0,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:motion(speed)*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -41,7 +42,14 @@ export function carSound(r,listener,trigger=0){
  // BLDC electrical frequency = pole pairs × shaft revolutions per
  // second. Three pulses per revolution approximate the brushed commutator.
  const electrical=tone.base*tone.events;
+ // Match the mechanical drag terms used by the tyre solver. A gear touching
+ // the road rasps higher than the chassis. Neither surface scrapes in flight.
+ const clearance=Math.max(0,1-r.tyres.clearance/.18);
+ const m=r.mechanics;
  return {...tone,speed,electrical,meshHz:tone.base*tone.tooth,
+  gearWear:m.gear,bent:r.damage.axle,supportWear:m.support,bearingWear:m.bearing,dry:m.dry,
+  contactWear:tone.brushless?0:Math.max(m.collector,m.carbon),
+  floor:detached?0:clearance**2,spurRub:detached?0:r.tyres.rub,
   powered,detached,slip:Math.min(1,Math.abs(r.drift)*6+.5*Math.abs(roll-speed)+(detached?.6:0))};
 }
 export {carSound as rivalSound};
@@ -67,15 +75,28 @@ export function spectrum(a,rate=44100,whine=65){
  // Reuse the two phase-continuous oscillators, including for opponents.
  const x=Math.min(1,Math.max(0,((a.shaftHz??f)-435)/425));
  const high=smooth?x*x*(3-2*x)*load*a.load*whine/100:0;
+ // Approximate spectral levels, not calibrated dB. More gradual overlap
+ // softens the mesh note of a tapered pair. Eccentricity and damaged
+ // teeth add a neighbouring line one axle revolution below the mesh.
+ const wear=(a.gearWear??0)**2,brush=(a.contactWear??0)**2;
+ const rough=Math.min(1,wear+.64*(a.bent??0)+.36*(a.supportWear??0)**2);
+ const axle=g/a.spur;
+ const pitch=Math.sqrt(a.module/.4);
+ const gear=load*pitch*rolloff(g,6800);
+ const note=gear*(1-.26*Math.min(1,a.cut/16));
+ const bearings=.5*(a.bearingWear??0)**2+.32*(a.dry??0)**2;
  return {
   shaft:(smooth?.021:.029)*a.load*rolloff(f,2600),
   rasp:smooth?0:.218*a.texture*(.32+.68*a.load),
   pulse:(smooth?.032:.019)*load*rolloff(e,smooth?4650:3500)+.025*high*rolloff(e,7000),
   harmonic:(smooth?.007:.014)*load*rolloff(2*e,3900)+.052*high*rolloff(2*e,7800),
-  casing:(smooth?.243:.19)*load,
-  ring:smooth?.14*load*rolloff(e,7000):0,
+  casing:(smooth?.243:.19)*load*(1+bearings),
+  ring:smooth?(.14+.24*brush)*load*rolloff(e,7000):0,
   resonance:smooth?650+1.25*f:1780+1.6*f,
-  mesh:.245*load*rolloff(g,6800)*Math.sqrt(a.module/.4)
+  mesh:.225*gear*(1+.82*wear+.31*rough),
+  toothTone:note*(.012+.022*wear),
+  sideband:note*.029*rough,
+  sideHz:g-axle
  };
 }
 // Read the actual starting clock once per frame. A pause freezes the
@@ -146,7 +167,9 @@ export function audioGraph(c){
   const contacts=voice('bandpass',2.1,target,texture),caseNoise=voice('bandpass',3.3,target,texture);
   const bell=voice('bandpass',10,target,texture);
   const gearNoise=voice('bandpass',4,target,texture);
-  return (a,gain,t,phase,whine)=>{
+  const tooth=voice('sine',0,target),side=voice('sine',0,target);
+  const scrape=voice('bandpass',1.8,target,texture);
+  return (a,gain,gears,road,t,phase,whine)=>{
    const s=spectrum(a,c.sampleRate,whine);
    const flutter=a.brushless?.0042:.0009;
    const f=a.base*(1+flutter*(Math.sin(91*t+phase)+.53*Math.sin(159*t+phase)));
@@ -162,7 +185,14 @@ export function audioGraph(c){
    contacts(960+2.35*f,body*s.rasp,t);
    caseNoise(s.resonance,body*s.casing,t);
    bell(125+f*a.events,body*s.ring,t);
-   gearNoise(a.tooth*f,mechanical*(rival?.62:1)*s.mesh,t);
+   const mesh=gears*(a.powered?1:coast)*(rival?.62:1);
+   // Both lines share the same shaft fluctuation, without a new phase
+   // at a frame boundary or an artificially fixed beat at high RPM.
+   gearNoise(a.tooth*f,mesh*s.mesh,t);
+   tooth(a.tooth*f,mesh*s.toothTone,t);
+   side(s.sideHz*f/a.base,mesh*s.sideband,t);
+   scrape(780+Math.min(1900,89*a.speed)+1460*a.spurRub,
+    road*(rival?.56:1)*a.hiss*(.29*a.floor+.35*a.spurRub),t);
   };
  }
  const playerDrive=driveVoices(bus,brush);
@@ -197,7 +227,8 @@ export function audioGraph(c){
    }
    const a=carSound(car,listener);
    const m=level*(mix.motorGain??100)/100,r=level*(mix.roadGain??100)/100;
-   drive(a,m,t,index*3.7,mix.brushWhine);
+   const gears=level*(mix.gearGain??mix.motorGain??100)/100;
+   drive(a,m,gears,r,t,index*3.7,mix.brushWhine);
    tyre(460+a.speed*97,.105*r*a.hiss*(1+.9*a.slip),t);
    filter.frequency.setTargetAtTime(7800/(1+.24*a.distance),t,.022);
    bus.gain.setTargetAtTime(a.level,t,.015);
@@ -238,12 +269,12 @@ export function audioGraph(c){
   contacts=game.impacts??0;
   hits=impacts;
   wasOut=!!game.out;
-  const nextJoint=game.out?null:Math.floor(game.s/1.82);
+  const nextJoint=game.out?null:Math.floor(panelAt(game,game.s));
   if(nextJoint!==null&&joint!==null&&nextJoint!==joint&&v>1&&t-lastClick>.065){
    click(t,.065*level*hiss,2300);lastClick=t;
   }
   joint=nextJoint;
-  playerDrive(tone,motor,t,0,mix.brushWhine);
+  playerDrive(tone,motor,(mix.gearGain??mix.motorGain??100)/100,road,t,0,mix.brushWhine);
   scrub(1050+90*v,.31*hiss*slip*road,t);
   rail(370+v*80,tone.detached?0:.27*hiss*road,t);
   damp.frequency.setTargetAtTime(11600/(1+distance*.21),t,.02);

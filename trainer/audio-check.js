@@ -83,7 +83,16 @@ function driveSample(kind,play){
 
 window.checkDrive=async(kind,capture)=>{
  const rate=48000,context=new OfflineAudioContext(2,rate*8,rate);
- const stats=driveSample(kind,testGraph(context));
+ const update=testGraph(context);
+ // Replay the very same healthy drive twice, routing only its mesh to
+ // the speakers. Override wear on a separate audio snapshot so neither
+ // pitch nor the 240 Hz driver's inputs change in the comparison.
+ const pair=kind==='gear'||kind==='worn';
+ const stats=driveSample(kind,pair?(s,running,gas,volume,t)=>{
+  const voice=Object.create(s);
+  voice.mechanics={...s.mechanics,gear:kind==='worn'?.9:0};
+  update(voice,running,gas,volume,t,{motorGain:0,gearGain:100,roadGain:0,impacts:0});
+ }:update);
  const buffer=await context.startRendering();
  const l=buffer.getChannelData(0),r=buffer.getChannelData(1);
  const pcm=capture?new Int16Array(buffer.length*2):null;
@@ -124,7 +133,21 @@ window.checkSound=async()=>{
  const slide=p=>{
   if(p.v){p.out=1;p.loose={x:1,y:0,z:0,vx:p.v,vz:0,yaw:0}}
  };
+ const onlyGear={...mixOff,gearGain:100},onlyMotor={...mixOff,motorGain:100,gearGain:0};
+ const steady=p=>{
+  if(p.v){p.v=p.wheelSpeed=5;p.s=1.7;p.throttle=.85}
+ };
+ const scuff=p=>{steady(p);p.tyres.advance(4200)};
  const checks={
+  pair:{solo:true,mix:onlyGear,frame:steady},
+  wornPair:{solo:true,mix:onlyGear,frame:p=>{steady(p);p.mechanics.gear=.9}},
+  motor:{solo:true,mix:onlyMotor,frame:steady},
+  motorOnlyWornPair:{solo:true,mix:onlyMotor,frame:p=>{steady(p);p.mechanics.gear=.9}},
+  wornCommutator:{solo:true,mix:onlyMotor,frame:p=>{steady(p);p.mechanics.collector=.95}},
+  lowCar:{solo:true,mix:{...mixOff,roadGain:100},frame:scuff},
+  highCar:{solo:true,mix:{...mixOff,roadGain:100},frame:steady},
+  rivalPair:{field:1,mix:{...onlyGear,rivalGain:100},frame:(p,r)=>{park(p);steady(r[0])}},
+  rivalWornPair:{field:1,mix:{...onlyGear,rivalGain:100},frame:(p,r)=>{park(p);steady(r[0]);r[0].mechanics.gear=.9}},
   muted:{muted:true},mixOff:{mix:mixOff},
   mono:{mix:{widthStereo:0}},monoDry:{mix:{widthStereo:0,reverb:0}},
   half:{mix:{widthStereo:50}},wide:{mix:{widthStereo:100}},dry:{mix:{reverb:0}},

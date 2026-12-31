@@ -105,17 +105,23 @@ export function fitMounts(car,id,setup){
  const brush=car.getObjectByName('brush-left'),height=brush.position.y;
  const flex=closedArch(id)&&archView(id,body,car);
  const finish=bindFinish(car);
- car.setDamage=(d,condition=d)=>{
+ const heights=body.map(m=>m.position.y),unit=1000*drives[id].scale;
+ let float=0,raised=0;
+ function lift(){
+  for(let i=0;i<body.length;i++){
+   // Pin heads stay on the tubes as the cut shell moves around them.
+   body[i].position.y=heights[i]+(raised+(body[i]===mesh?0:float))/unit;
+  }
+ }
+ car.setDamage=(d,condition=d,motion=0)=>{
+  if(float!==motion){float=motion;lift()}
   finish(d,condition);
   const offset=shellShift(id,d)/shellUnit(id);
   for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+offset;
   if(flex)flex(d);
   brush.position.y=height+d.brush*.6;
  };
- const heights=body.map(m=>m.position.y);
- car.liftCover=mm=>{
-  for(let i=0;i<body.length;i++)body[i].position.y=heights[i]+mm/(1000*drives[id].scale);
- };
+ car.liftCover=mm=>{raised=mm;lift()};
  car.showChassis=visible=>{
   car.getObjectByName('frame-contact').visible=visible;
   car.getObjectByName('shadow').visible=!visible;

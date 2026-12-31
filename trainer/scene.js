@@ -8,6 +8,7 @@ import {workplace} from './desk-home.js';
 import {pilotStats} from './pilot-stats.js';
 import {statisticsPanel} from './stats-ui.js';
 import {serviceMenu} from './service-ui.js';
+import {shellMotion} from './shell-motion.js';
 import {displayCondition,maintenanceDue,operations} from './mechanics.js';
 import {localDesk} from './pit-parts.js';
 import {pitMenu} from './pit-menu.js';
@@ -1408,7 +1409,9 @@ function render(delta,now){
   else mesh.aimPickup(body.heading,body.grade);
   mesh.setLaneLight(preview&&onMat()?null:course.laneLight,race.index,race.track.roadUV(distance),loose);
   mesh.setWear(race.tyres);
-  mesh.setDamage(race.damage,race.mechanics);
+  const float=prefs.shellMotion&&!(preview&&stationaryView())?
+   shellMotion(race,view,preview?distance:undefined):0;
+  mesh.setDamage(race.damage,race.mechanics,float);
   mesh.setWheelTravel(preview?previewTravel*race.tyres.ratio:view.driveTravel,preview?previewTravel:view.rollTravel);
   return {body,view,distance,yaw:pose.yaw};
  }
