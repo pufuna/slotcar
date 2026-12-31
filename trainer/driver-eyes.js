@@ -72,7 +72,7 @@ export const eyeSurface=`
   iris=mix(iris,vec3(.23,.115,.039),.38*collarette*fine);
   iris*=1.-.73*smoothstep(4.55,5.46,r);
   iris=mix(iris,vec3(.002,.003,.004),pupil);
-  float shade=1.-.73*smoothstep(-1.3,3.8,level);
+  float shade=1.-.83*smoothstep(-1.4,3.8,level);
   float lower=1.-smoothstep(-4.3,-1.85,level);
   return mix(sclera,iris,rim)*shade*(1.-.23*corner-.22*lower);
  }
@@ -80,17 +80,12 @@ export const eyeSurface=`
 
 export const cornealReflection=`
  if(abs(surface+8.)<.5){
-  // Reflect two broad sources only on the visible cornea. In the
-  // orthographic profile all viewing rays have the same direction.
+  // The key moves across the cornea as the eye or the light turns.
+  // Widen the lobe at a distance while preserving its integrated power.
   vec3 eyeView=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
-  vec3 ray=reflect(-eyeView,normal);
-  float spread=max(.025,.083*pixelSize);
-  vec2 panel=abs(ray.xy-vec2(-.25,.211));
-  float key=seam(panel.x,.108,spread)*seam(panel.y,.055,spread);
-  float fill=seam(length(ray.xy-vec2(.32,.147)),.061,spread);
-  float soft=spot((ray.xy-vec2(-.25,.22))/vec2(.46,.19));
-  float visible=smoothstep(.15,.55,ray.z)*(1.-smoothstep(2.8,4.35,vPlate));
-  float fade=1.-smoothstep(.89,2.82,pixelSize);
-  outgoingLight+=visible*fade*(key*vec3(1.,.98,.93)+fill*vec3(.38,.47,.56)+soft*vec3(.041,.045,.053));
+  eyeRay=reflect(-eyeView,normal);
+  eyeRadiusSq=.011+.043*pixelSize*pixelSize;
+  eyeGlint=(1.-smoothstep(2.6,4.2,vPlate))*(1.-smoothstep(.83,2.8,pixelSize));
+  eyeGlint*=smoothstep(-.1,.56,eyeRay.z);
  }
 `;

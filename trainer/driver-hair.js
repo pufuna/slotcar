@@ -119,19 +119,6 @@ export const strandAxis=`
  }
 `;
 
-export const strandReflection=`
- if(abs(surface+3.)<.5){
-  vec3 view=normalize(vViewPosition);
-  vec3 ceiling=mat3(viewMatrix)*vec3(-.31,.89,.34);
-  vec3 halfway=view+ceiling;
-  float span=length(vStrandAxis);
-  float ca=dot(halfway,vStrandAxis)/max(.002,span*length(halfway));
-  float shine=exp(-19.*ca*ca)*smoothstep(.0,.41,span);
-  float light=clamp(.19+.81*dot(normal,ceiling),0.,1.);
-  outgoingLight+=shine*light*(vec3(.008)+.145*sqrt(max(vec3(0.),diffuseColor.rgb)));
- }
-`;
-
 export const hairMaterial=`
  uniform vec4 combStyle;
  varying vec3 vStrandAxis;

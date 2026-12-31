@@ -35,6 +35,8 @@ app.whenReady().then(async()=>{
  const pixels=()=>js("el('driverPhoto').toDataURL()");
  await boot();
  await js("Object.assign(localStorage,{course:'orsk',lane:3,model:'es24',graphicsQuality:'low',view:'pilot',pilotName:'Вираж'});0");
+ // Capture both sides of reset with the same renderer settings.
+ await boot();
  await js("hit('homePilot');0");
  const original=await pixels();
  await js("field('chooseCut',5);field('choosePrint',1);hit('chooseGlasses');hit('chooseBeard');pick('kit',4);hit('outfitLeft');0");
@@ -58,7 +60,14 @@ app.whenReady().then(async()=>{
  await snap('standing');
  await js("hit('outfitLeft');hit('outfitLens');0");
  assert.equal(await pixels(),chosen);
- await js("hit('outfitReset');0");assert.equal(await pixels(),original);
+ await js("hit('outfitReset');0");
+ const reset=await pixels();
+ if(reset!==original&&out){
+  for(const [name,png] of [['original',original],['reset',reset]]){
+   fs.writeFileSync(join(out,name+'.png'),Buffer.from(png.split(',')[1],'base64'));
+  }
+ }
+ assert.ok(reset===original,'Reset did not reproduce the original portrait');
  tap('Escape');await frame();
  assert.equal(await js("el('outfit').open"),false);
  assert.equal(await current(),code);

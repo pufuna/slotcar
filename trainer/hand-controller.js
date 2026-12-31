@@ -172,16 +172,16 @@ export function driverMaterial(style,firstHead,id){
  const clock=m.userData.chronograph={value:0};
  const expression=m.userData.expression=expressionState(firstHead);
  m.onBeforeCompile=shader=>{
-  shader.vertexShader='attribute vec3 finish; varying vec3 vFinish;\n'+shader.vertexShader
-   .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;');
-  shader.fragmentShader='varying vec3 vFinish;\n'+shader.fragmentShader
+  shader.vertexShader='attribute vec3 finish; varying vec4 vFinish;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>','#include <begin_vertex>\n /* driver finish */');
+  shader.fragmentShader='varying vec4 vFinish;\n'+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=abs(surface+9.)<.5?mix(.62,.35,nailGloss):abs(surface+3.)<.5?max(.79,vFinish.x):vFinish.x;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=abs(surface+9.)<.5?0.:vFinish.y;')
    .replace('#include <opaque_fragment>',`
     vec3 bounced=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
     float strip=1.0-smoothstep(.03,.13+.35*roughnessFactor,abs(abs(bounced.x)-.36));
-    float spec=metalnessFactor*.76+pow(1.0-roughnessFactor,3.0)*.26;
-    outgoingLight+=spec*(.17+.77*strip*smoothstep(.08,.51,bounced.y))*mix(vec3(1.),diffuseColor.rgb,.47);
+    float spec=metalnessFactor*.76+pow(saturate(1.0-roughnessFactor),3.0)*.26;
+    if(vFinish.z>=0.||metalnessFactor>0.)outgoingLight+=spec*(.17+.77*strip*smoothstep(.08,.51,bounced.y))*mix(vec3(1.),diffuseColor.rgb,.47);
     outgoingLight+=max(vFinish.z,0.)*diffuseColor.rgb*1.6;
     #include <opaque_fragment>`);
   kitMaterial(shader,style);
@@ -189,6 +189,6 @@ export function driverMaterial(style,firstHead,id){
   expressionShader(shader,expression);
   wristMaterial(shader,clock);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-13';
+ m.customProgramCacheKey=()=> 'driver-finishes-15';
  return m;
 }

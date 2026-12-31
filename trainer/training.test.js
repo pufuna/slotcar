@@ -18348,3 +18348,62 @@ test('Rear station view frames the entire pilot from cap to soles across the fiv
   releaseStanding(rig);
  }
 });
+
+import {skinMap} from './driver-light.js';
+
+test('Skin relief tiles keep periodic height gradients, neutral far normals and independent roughness',()=>{
+ const map=skinMap(),{data,width,height}=map.image;
+ assert.equal(map.wrapS,RepeatWrapping);
+ assert.equal(map.wrapT,RepeatWrapping);
+ assert.equal(map.minFilter,LinearMipmapLinearFilter);
+ assert.ok(map.generateMipmaps);
+ assert.equal(data.length,width*height*4);
+ const read=(x,y,k)=>data[4*(((y+height)%height)*width+(x+width)%width)+k]-128;
+ let roughness=0;
+ for(const k of [0,1]){
+  const dx=1-k,dy=k;
+  let mean=0,power=0,error=0,edge=0;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const slope=read(x,y,k);
+   // Compare the signed RG slopes to the B height channel, including
+   // central differences that cross either edge of the repeating tile.
+   const expected=(read(x+dx,y+dy,2)-read(x-dx,y-dy,2))*121/127;
+   const delta=Math.abs(slope-expected);
+   mean+=slope;power+=slope*slope;error+=delta;
+   if(k?y===0||y===height-1:x===0||x===width-1)edge+=delta;
+   if(!k)roughness+=Math.abs(read(x,y,3)-read(x,y,2));
+  }
+  const n=width*height;
+  assert.ok(Math.abs(mean/n)<.05&&power/n>80);
+  assert.ok(error/n<1&&edge/(2*(k?width:height))<1);
+ }
+ assert.ok(roughness/(width*height)>6);
+});
+
+test('Pilot lighting shares one skin map across face, outfit and podium without extra material groups',()=>{
+ const texture=skinMap(),keys=new Set();
+ for(const cut of outfitOptions.cut.keys()){
+  const style=localStyle({tone:cut,tint:cut,cut,glasses:cut%2,beard:1-cut%2});
+  const actors=[steward(0,true,style),steward(45,true,style),prizeWinner(0,style)];
+  for(const rig of actors){
+   const {mesh}=rig;
+   const shader={...ShaderLib.standard,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);
+   keys.add(mesh.material.customProgramCacheKey());
+   assert.equal(shader.uniforms.skinTile.value,texture);
+   assert.equal(mesh.geometry.groups.length,0);
+   const fs=shader.fragmentShader;
+   assert.match(shader.vertexShader,/vFinish\.w=\(finish\.z\+9\.\)\/\.35;\s*vFinish\.z=-9\.;/);
+   assert.match(fs,/dorsal=data\.w;/);
+   const normal=fs.indexOf('normal=surfaceBump(');
+   const brdf=fs.indexOf('#include <lights_physical_fragment>');
+   assert.ok(normal>0&&normal<brdf);
+   assert.ok(fs.indexOf('#define RE_Direct driverDirect')>0);
+   assert.ok(fs.indexOf('eyeRay=reflect(')>normal&&fs.indexOf('eyeRay=reflect(')<brdf);
+   assert.ok(fs.indexOf('#include <lights_fragment_begin>')>brdf);
+   if(rig.lenses){rig.lenses.geometry.dispose();rig.lenses.material.dispose()}
+   releaseStanding(rig);
+  }
+ }
+ assert.equal(keys.size,1);
+});

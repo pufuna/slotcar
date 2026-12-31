@@ -58,8 +58,21 @@ window.capture=async(id,level,wide,movie=false,stroke=false,distance=false,stanc
   if(rows.length)renderer.shadowMap.needsUpdate=false;
   renderer.info.reset();optics.draw(scene,c,level,0);
   const {calls,triangles}=renderer.info.render;
-  const jpeg=renderer.domElement.toDataURL('image/jpeg',.965);
   const gl=renderer.getContext();
+  // In the fixed Orsk views a leaking finger material ID produces white
+  // HDR squares around the grip. Check the original pixels before JPEG.
+  if(id==='orsk'&&level===3&&w===1376&&(key==='post'||key==='pull')){
+   const hands=key==='post'?[[253,493,227,170],[618,485,232,163],[941,472,185,158]]:
+    [[431,375,365,221],[1027,294,135,106],[1292,286,84,66]];
+   for(const [x,y,width,height] of hands){
+    const rgba=new Uint8Array(4*width*height);
+    gl.readPixels(x,h-y-height,width,height,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+    let blown=0;
+    for(let i=0;i<rgba.length;i+=4)if(Math.min(rgba[i],rgba[i+1],rgba[i+2])>230)blown++;
+    if(blown>12)throw Error(key+' overexposed grip at '+x+','+y+' ('+blown+' pixels)');
+   }
+  }
+  const jpeg=renderer.domElement.toDataURL('image/jpeg',.965);
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error(key+' WebGL error');
   rows.push({key,n,calls,triangles,pull:s.triggerInput,jpeg});
  }

@@ -1,6 +1,7 @@
 import {groomMap,beardCoordinates,beardVolume,whiskers} from './driver-beard.js';
 import {fabricMaterial,kneeFold} from './driver-fabric.js';
-import {haircut,hairMaterial,strandAxis,strandReflection} from './driver-hair.js';
+import {skinMap,driverLight,driverRelief} from './driver-light.js';
+import {haircut,hairMaterial,strandAxis} from './driver-hair.js';
 import {strandMap} from './driver-strands.js';
 import {eyeSurface,cornealReflection,lidShadow} from './driver-eyes.js';
 import {Color} from 'three';
@@ -11,6 +12,7 @@ export function driverSurface(shader,style,id){
  Object.assign(shader.uniforms,{
   groom:{value:groomMap()},
   strandTile:{value:strandMap()},
+  skinTile:{value:skinMap()},
   combStyle:{value:haircut(style.cut,id)},
   hairTint:{value:new Color(style.hair)},
   scalp:{value:new Color(style.face)},
@@ -19,25 +21,44 @@ export function driverSurface(shader,style,id){
   beardDensity:{value:.84+.16*Math.cos(1.97*id)},
   hasCap:{value:style.cut==='cap'?1:0}
  });
- shader.vertexShader=beardCoordinates+'uniform vec4 combStyle; varying vec3 vStrandAxis; uniform float hasBeard; attribute float nail; varying float vPlate;\n'
+ shader.vertexShader=beardCoordinates+'uniform vec4 combStyle; varying vec3 vStrandAxis,vHeadX,vHeadZ; uniform float hasBeard; attribute float nail; varying float vPlate;\n'
   +shader.vertexShader.replace('#include <skinnormal_vertex>',`
    if(finish.z== -3.&&(finish.y<=1.||finish.y>3.5)){
     vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
     float soften=finish.y>3.5?.85:mix(.86,.64,smoothstep(.15,.43,finish.y));
     objectNormal=normalize(mix(objectNormal,n,soften));
    }
-   if(finish.z== -8.)objectNormal=normalize(position);
+   if(finish.z== -8.){
+    // A steeper optical dome over the iris (7.9 mm radius) keeps the
+    // catchlight below the upper eyelid. Ease back into the sclera.
+    float dome=smoothstep(.007,.012,position.z);
+    objectNormal=normalize(position-vec3(0.,0.,.0059*dome));
+   }
    vec3 scalpNormal=objectNormal;
    #include <skinnormal_vertex>
+   vHeadX=vHeadZ=vec3(0.);
+   if(finish.z== -6.||finish.z== -8.){
+    // Use the unscaled axes of the eye reference when the iris rotates.
+    mat3 head=mat3(modelViewMatrix)*mat3(finish.z== -6.?boneMatX:boneMatY);
+    vHeadX=normalize(head[0]);
+    vHeadZ=normalize(head[2]);
+   }
    ${strandAxis}`).replace('vPanel=position*1000.;',`
     vPanel=position*1000.;
     if(finish.z== -6.&&position.y>.087&&position.y<.122)vPanel.y+=displacement.y*1000.;
-   `).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
+   `).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('/* driver finish */',`
   vPlate=nail;
   ${lidShadow}
   if(finish.z== -6.)vPlate=clamp((1.-length(boneMatY[1].xyz))/.915,0.,1.);
   ${kneeFold}
-  vFinish=finish;
+  vFinish=vec4(finish,0.);
+  // On thin, multisampled finger triangles the pixel centre can be
+  // outside the covered area. Never extrapolate dorsal coordinates into
+  // an eye/metal material ID or interpret finger length as roughness.
+  if(abs(finish.z+9.)<.5){
+   vFinish.w=(finish.z+9.)/.35;
+   vFinish.z=-9.;
+  }
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   if(finish.z== -5.){
    vPlate=finish.y*(1.-dot(boneMatX[1].xyz,boneMatY[1].xyz));
@@ -46,7 +67,12 @@ export function driverSurface(shader,style,id){
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
   `);
  shader.fragmentShader=shader.fragmentShader
- .replace('#include <opaque_fragment>',strandReflection+cornealReflection+'\n#include <opaque_fragment>')
+ .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+  // Skin has a lower normal-incidence reflectance than the generic
+  // dielectric. Keep nail plates and other finishes independent.
+  material.specularColor*=1.-.32*skinMask;
+ `)
+ .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+driverRelief+cornealReflection)
  .replace('void main() {',`
  varying float vPlate;
  uniform vec3 hairTint,scalp,expression;
@@ -71,13 +97,14 @@ export function driverSurface(shader,style,id){
  ${whiskers}
  ${fabricMaterial}
  ${eyeSurface}
+ ${driverLight}
  vec3 complexion(vec3 base,vec2 q,float fine){
   if(fine==0.)return base;
   float fleck=grain(q*.32);
-  base*=1.+grain(q*.12)*vec3(.037,.067,.088)*fine+fleck*.052*fine;
+  base*=1.+grain(q*.12)*vec3(.029,.086,.117)*fine+fleck*.066*fine;
   float pores=grain(q*1.72);
-  base*=1.+pores*.145*fine;
-  base*=1.-.21*smoothstep(.35,.47,pores)*fine;
+  base*=1.+pores*.089*fine;
+  base*=1.-.13*smoothstep(.35,.47,pores)*fine;
   return base;
  }
 
@@ -115,7 +142,10 @@ export function driverSurface(shader,style,id){
    float arc=y-93.4-.018*(x-30.)*(x-30.)-.05*(x-30.);
    float lid=seam(arc,.53,edge+.44)*spot(vec2((x-30.)/14.,0.));
    float temple=seam(y-101.-.22*(x-46.),.43,edge+.41)*spot(vec2((x-48.)/5.,0.));
-   col*=1.+vec3(.026,-.09,-.08)*(cheek+nose);
+   float templeTone=spot((xy-vec2(56.,111.))/vec2(19.,23.));
+   float underEye=spot((xy-vec2(31.,94.))/vec2(17.,6.));
+   col*=1.+vec3(.046,-.104,-.083)*(cheek+nose)
+     -depth*(vec3(.079,.12,.038)*underEye+vec3(.052,.008,-.024)*templeTone);
    col*=1.-.22*socket-.34*nearby*depth*(lid+hollow*.42+temple*.45);
    // As the face compresses, darken the short folds around the eyes
    // and the grooves above the nose. Coordinates move with the skin.
@@ -127,7 +157,7 @@ export function driverSurface(shader,style,id){
       expression.x*frown*spot(vec2(0.,(y-117.)*.115))+
       expression.z*(smileLine*spot(vec2((x-48.)*.18,0.))+hollow*.82);
    col*=1.-.2*creaseDepth*nearby*depth;
-   col*=1.-hasCap*.38*smoothstep(88.,142.,y)*depth;
+   col*=1.-hasCap*.24*smoothstep(88.,142.,y)*depth;
    float freckles=smoothstep(.24,.43,grain(coord*.9));
    col*=1.-.23*freckles*(cheek+.7*nose)*fine;
    // Fine shadow from the upper lashes, warmer tear ducts and lower rim.
@@ -205,8 +235,8 @@ export function driverSurface(shader,style,id){
  // Finger-local coordinates are packed in the finish attribute because
  // the nail and finger share one animated surface. x is distance from
  // the tip, y crosses the nail, z encodes which side faces the palm.
- vec3 fingerTone(vec3 base,vec3 data,float px,float fine,out float varnish){
-  float d=data.x,h=data.y*8.6,dorsal=(data.z+9.)/.35;
+ vec3 fingerTone(vec3 base,vec4 data,float px,float fine,out float varnish){
+  float d=data.x,h=data.y*8.6,dorsal=data.w;
   float edge=max(.17,px*.52),zoom=1.-smoothstep(1.3,3.8,px);
   float q=d<32.?d-20.:d-44.;
   float red=exp(-q*q*.044)+.67*exp(-d*d*.009);

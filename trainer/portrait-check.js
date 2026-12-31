@@ -36,6 +36,44 @@ window.sheet=(mode,group)=>{
   scene.add(base);
   return base;
  }
+ // A stationary pose and a moving key isolate material changes from
+ // expression, camera and hairstyle. The two endpoints join seamlessly.
+ if(mode==='--studio'||mode==='--sweepkey'){
+  const strip=mode==='--studio',id=group*8;
+  const outfit=localStyle({cut:0,tint:2,tone:group||3,kit:4,glasses:0});
+  const rig={...steward(id,true,outfit),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+  const {mesh,joints:j}=rig;
+  drivePose(rig,{clock:1,v:0,triggerInput:0,pilotBrake:.55,pilotStep:0},
+    new T.Vector3(0,.35,-2),true);
+  j.head.rotation.set(.044,-.29,0,'YXZ');
+  gaze(j,1,-.0006);
+  mesh.position.copy(j.head.position).negate();
+  scene.clear();
+  const key=new T.DirectionalLight(0xfff0db,3.8);
+  scene.add(mesh,key,new T.HemisphereLight(0xe4efff,0xf5d8c6,1.08));
+  const [width,height]=strip?[480,640]:[384,480];
+  renderer.setDrawingBufferSize(width*(strip?3:1),height,1);
+  camera.aspect=width/height;
+  camera.position.set(0,.086,.934);camera.lookAt(0,.086,0);
+  camera.updateProjectionMatrix();
+  function light(a){
+   key.position.set(Math.sin(a),.46+.2*Math.cos(a),Math.cos(a));
+   renderer.render(scene,camera);
+  }
+  if(strip){
+   renderer.setScissorTest(true);
+   for(let i=0;i<3;i++){
+    renderer.setViewport(i*width,0,width,height);renderer.setScissor(i*width,0,width,height);
+    light([-1.38,.14,1.91][i]);
+   }
+   return renderer.domElement.toDataURL('image/jpeg',.98);
+  }
+  window.frameAt=n=>{
+   light(-1.48+2*Math.PI*n/96);
+   return renderer.domElement.toDataURL();
+  };
+  return 96;
+ }
  if(mode==='--sight'||mode==='--focus'){
   const id=group*8;
   const rig={...steward(id,true,localStyle({cut:1,tint:1,tone:2,glasses:0})),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
