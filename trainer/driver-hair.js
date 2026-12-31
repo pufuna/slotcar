@@ -15,13 +15,13 @@ export function haircut(cut,i){
 export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,photo){
  const {x:width,y:sweep,z:fringe,w:seed}=haircut(cut,i);
  const cap=cut==='cap',bound=cut==='bun'||cut==='tied',crop=cut==='crop';
- const height=({cap:0,tied:7,bun:9,swept:23,crop:4,short:13})[cut];
+ const height=({cap:0,tied:7,bun:9,swept:20,crop:4,short:11})[cut];
  const lines=cap?[0,.05,.12,.27,.54,.79,1]:[0,.051,.113,.19,.298,.42,.559,.7,.84,.943,1];
  function lock(p,a,t,lift=0){
   const s=sin(a),c=cos(a),front=smoothstep(c,.05,.84);
   const brim=60+55*smoothstep(c,-.75,-.12)+47*smoothstep(c,.27,.76)
-   -23*hump((c-.28)/.16)-fringe*front*hump((s+.2*sweep)/.69);
-  const edge=brim+2*sin(5*a+seed)+1.55*sin(11*a)+1.2*sin(23*a+2*seed);
+   -26*hump((c-.28)/.161)-fringe*front*hump((s+.2*sweep)/.69);
+  const edge=brim+1.6*sin(5*a+seed)+1.17*sin(11*a)+.85*sin(23*a+2*seed);
   const phi=acos(clamp((edge-110)/(95+height),-.97,.97))*(1-t);
   const flow=a+sweep*(1.4*t-.6*t*t)+.06*sin(4*a+5*t+seed);
   const part=front*hump((s-.55*sweep+.31*t*sweep)/.083);
@@ -32,7 +32,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   // forehead and keep the short hairs next to the ear close to the skin.
   const taper=cap?1-.145*smoothstep(edge+(227-edge)*t,89,137):1;
   const fullness=cap?.972+.048*front:
-   .892+(crop?0:bound?.041:.053)+front*(crop?.029:.056);
+   .892+(crop?0:bound?.041:.053)+front*(crop?.024:.036);
   const side=hump((c-.12)/.41);
   const thickness=fullness-(.172+.031*side)*(1-smoothstep(t,-.042,.26));
   const r=Math.max(.009,sin(phi))*thickness*taper;
@@ -40,6 +40,22 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   p.set((86*width+volume)*s*r-11*sweep*t*t,
    110+(95+height+volume)*cos(phi),
    -9+(114+volume)*r*c);
+  if(!cap){
+   // Measure the first few rings from the scalp, not from the high
+   // crown of the hairstyle. Taper the section beneath the longer locks.
+   const angle=acos(clamp((edge-110)/95,-.97,.97))*(1-t);
+   const level=110+95*cos(angle);
+   const scalp=.856+.031*hump((c-.70)/.237)-.026*hump((c-.37)/.18)
+     -.055*hump((c+.67)/.34)*(1-smoothstep(level,73,137));
+   const shell=scalp*sin(angle);
+   const growth=smoothstep(level-edge,1,front*14+22);
+   const reach=(crop?2.45:4.7)+front*(bound?1.9:crop?.91:3.61);
+   const depth=growth*(reach+.53*volume)+2.57*(growth-1.);
+   const blend=1-smoothstep(t,.07,.58);
+   p.x+=blend*((86*width*shell+depth*sin(angle))*s-p.x);
+   p.y+=blend*(level+depth*cos(angle)-p.y);
+   p.z+=blend*((114*shell+depth*sin(angle))*c-9-p.z);
+  }
   finish(.66+.18*(1-roots),t,-3);
   return (.89+.115*ridge+.18*t)*(.71+.29*roots);
  }
@@ -61,7 +77,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
    for(let j=0;j<=5;j++){
     const u=j/5,t=low+span*u,curve=sin(PI*u);
     const a=start-comb*(1.36*t-.6*t*t)+.079*sin(7*t+start+seed);
-    const lift=(crop?1.76:3.45+.81*jitter)*curve-1.96;
+    const lift=(crop?1.76:2.86+.73*jitter)*curve-2.22;
     const k=count();
     for(const sign of [-1,1]){
      const angle=a+width*(.16+.88*curve)*sign;
@@ -93,18 +109,21 @@ export const hairMaterial=`
   float a=atan(section.x,section.y+.00001),s=sin(a),c=cos(a);
   float front=smoothstep(.05,.84,c);
   float edge=60.+55.*smoothstep(-.75,-.12,c)+47.*smoothstep(.27,.76,c)
-    -23.*spot(vec2((c-.28)/.16,0.))-combStyle.z*front*spot(vec2((s+.2*combStyle.y)/.69,0.));
-  float d=p.y-edge-2.*sin(5.*a+combStyle.w)-1.55*sin(11.*a);
+    -26.*spot(vec2((c-.28)/.161,0.))-combStyle.z*front*spot(vec2((s+.2*combStyle.y)/.69,0.));
+  float d=p.y-edge-1.6*sin(5.*a+combStyle.w)-1.17*sin(11.*a);
   float side=smoothstep(0.,.26,c)*(1.-smoothstep(.33,.56,c));
   float sweep=combStyle.y*(.74+.28*sin(7.*a))-.46*sign(a)*(1.-front);
-  float wisp=grain(vec2(161.*a+sweep*d+.36*sin(a*22.+p.y*.16),p.y*.19));
+  float wisp=grain(vec2(182.*a+sweep*(p.y-136.)+.33*sin(a*22.+p.y*.16),p.y*.196));
   float fringe=grain(vec2(54.*a+.05*p.y,p.y*.064));
   float fibres=fine*wisp+.53*fringe;
   float ear=smoothstep(-.3,-.13,c)*(1.-smoothstep(.04,.22,c))*
     smoothstep(67.,83.,abs(p.x))*(1.-smoothstep(102.,121.,p.y));
-  float veil=smoothstep(-5.-6.*side+2.*front,8.,d+fibres*7.)*(1.-ear);
+  float low=1.-smoothstep(.19,.81,c);
+  float veil=smoothstep(-5.-8.*side+2.*front,7.+7.*low,d+fibres*(7.+low*4.))*(1.-ear);
+  float buzz=step(combStyle.z,-.5);
+  veil*=1.-(.26+.22*buzz)*low*(1.-smoothstep(0.,29.,d));
   col*=1.-.24*smoothstep(-11.,8.,d)*(1.-ear);
-  return mix(col,hairTint*(.83+fibres*.89),veil);
+  return mix(col,hairTint*(.82+fibres*1.04),veil);
  }
  vec3 locks(vec3 col,vec3 p,float t,float px){
   if(px>4.7)return col;
@@ -112,6 +131,8 @@ export const hairMaterial=`
   float a=atan(p.x/(86.*combStyle.x),(p.z+9.)/114.+.00001);
   float spread=max(.15,length(p.xz+vec2(0.,9.))/93.);
   float h=p.y*.04,seed=combStyle.w;
+  float sideCut=1.-smoothstep(.27,.85,cos(a));
+  float rootEnd=.22+.164*sideCut;
   if(t>3.5){
    float crossHair=mod(t-4.,2.);
    float along=(vFinish.x-.59)/.18;
@@ -122,11 +143,16 @@ export const hairMaterial=`
    float width=abs(2.*crossHair-1.);
    float tip=1.-smoothstep(.0,.36,along+.18*tuft);
    col*=1.+(.67*tuft+.11-.25*width)*fade+.69*fibre*fine;
-   return mix(col,hairTint*(.83+.73*tuft),.6*tip);
+   col=mix(col,hairTint*(.83+.73*tuft),.6*tip);
+   if(p.y<151.)col=mix(col,roots(scalp*.84,p,fine),sideCut*(1.-smoothstep(121.,151.,p.y)));
+   return col;
   }
   float bound=1.-step(.25,abs(combStyle.z));
   float crop=step(combStyle.z,-.5);
-  float flow=a+combStyle.y*(1.55*t-.7*t*t)+.048*sin(4.*a+5.*t+seed);
+  // Angle follows the scalp, so the slope of the hairline next to
+  // the ear cannot turn the grain sideways.
+  float rise=mix(t,smoothstep(104.,223.,p.y),sideCut*.86);
+  float flow=a+combStyle.y*(1.55*rise-.7*rise*rise)+.045*sin(4.*a+5.*rise+seed);
   if(bound>.5)flow=atan(p.x,p.y-144.+.147*p.z)+.0018*sin(a*5.+h);
   float shortSide=crop*(1.-smoothstep(127.,183.,p.y));
   if(t>1.5){
@@ -146,13 +172,12 @@ export const hairMaterial=`
   col*=1.+(.86*line+.54*strand)*fineFade;
   // Match the temples to the shorter hair underneath, breaking up the
   // edge with the same direction of growth instead of a hard contour.
-  float root=1.-smoothstep(.034,.256,t+.13*line*fineFade+.084*locks*fade);
-  col=mix(col,hairTint*(.83+line*.89*fineFade),root*.81);
   float stubble=grain(vec2(a*169.,p.y*1.83));
   col=mix(col,hairTint*(1.14+stubble*1.19)+scalp*.08,shortSide*.83);
-  float tips=grain(vec2(a*112.+p.y*.17,p.y*.06));
-  float sub=1.-smoothstep(.038,.165,t+.155*tips*fine);
-  // Keep a solid base under the finer raised locks.
-  return mix(col,scalp*.39,.27*sub);
+  if(t<rootEnd+.1){
+   float root=1.-smoothstep(.07,rootEnd,t+.083*line*fineFade+.048*locks*fade);
+   col=mix(col,roots(scalp*.84,p,fine),root);
+  }
+  return col;
  }
 `;

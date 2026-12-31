@@ -17476,3 +17476,99 @@ test('Hair layers follow each cut and the clothing shader preserves the wristwat
   g.dispose();mesh.skeleton.dispose();mesh.material.dispose();
  }
 });
+
+import {groomMap} from './driver-beard.js';
+
+test('Strand map keeps coverage away from the mouth, eyes, ears and atlas edges',()=>{
+ const map=groomMap(),{data,width,height}=map.image;
+ assert.equal(groomMap(),map);
+ assert.equal(map.generateMipmaps,true);
+ assert.equal(data.length,width*height*2);
+ assert.ok(data.subarray(0,width*2).every(v=>!v));
+ assert.ok(data.subarray(-width*2).every(v=>!v));
+ for(let k=0;k<data.length;k+=2){
+  // Premultiplied intensity must disappear with coverage at every LOD.
+  assert.ok(data[k+1]<=data[k]);
+  const x=(k/2)%width;
+  if(x===0||x===width-1)assert.equal(data[k],0);
+ }
+ function coverage(u,y){
+  let sum=0;
+  for(let j=-4;j<4;j++)for(let i=-4;i<4;i++){
+   const k=((y+16)*4+j)*width+(u+128)*4+i;
+   sum+=data[2*k];
+  }
+  return sum/(64*255);
+ }
+ for(const s of [-1,1]){
+  assert.ok(coverage(7*s,8)>.62);    // chin
+  assert.ok(coverage(7*s,47)>.38);   // moustache
+  assert.ok(coverage(100*s,76)>.53); // sideburn
+  assert.ok(coverage(23*s,90)>.24);  // brow, stored above the moustache
+  assert.equal(coverage(122*s,73),0);
+  assert.equal(coverage(26*s,66),0);
+  for(let y=33;y<41;y++)for(let x=0;x<=10;x++)assert.equal(coverage(x*s,y),0);
+ }
+});
+
+test('Facial groom follows the identity across lanes, editor, animation and podium',()=>{
+ function read({mesh}){
+  const shader={...ShaderLib.standard,uniforms:{}};
+  mesh.material.onBeforeCompile(shader);
+  const {hasBeard,beardDensity,groom}=shader.uniforms;
+  assert.equal(groom.value,groomMap());
+  assert.ok(shader.vertexShader.indexOf('transformed+=displacement')>=0);
+  assert.ok(shader.vertexShader.indexOf('transformed+=growth')>
+   shader.vertexShader.indexOf('transformed+=displacement'));
+  assert.ok(shader.fragmentShader.includes('textureLod(groom,uv,lod)'));
+  assert.equal(mesh.geometry.groups.length,0);
+  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
+  return [hasBeard.value,beardDensity.value];
+ }
+ const densities=new Set();
+ for(const id of [1,4,8,11,15,19]){
+  const live=read(steward(id,true));
+  assert.deepEqual(read(prizeWinner(id)),live);
+  assert.equal(live[0],1);assert.ok(live[1]>.67&&live[1]<=1);
+  densities.add(live[1]);
+ }
+ assert.ok(densities.size>3);
+ for(const beard of [0,1]){
+  const style=pilotOutfit(packOutfit({cut:2,tint:3,beard}));
+  for(const rig of [prizeWinner(0,style),steward(3,true,style),steward(47,true,style)])
+   assert.deepEqual(read(rig),[beard,1]);
+ }
+});
+
+test('Scalp at both temples meets the roots before the locks rise above the ear',()=>{
+ for(const id of [0,2,3,4,5,7,13,16,19,23,26,34,41,47]){
+  if(driverStyle(id).cut==='cap')continue;
+  const {mesh,nearCount}=steward(id,true);
+  const g=mesh.geometry,{finish,position}=g.attributes;
+  const v=i=>new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  const triangles=[],ray=new Ray(),hit=new Vector3(),sides=new Set();
+  for(let i=0;i<nearCount;i+=3){
+   const [a,b,c]=g.index.array.subarray(i,i+3);
+   if(finish.getZ(a)===-6)triangles.push([v(a),v(b),v(c)]);
+  }
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)!==-3||finish.getY(i)>.21)continue;
+   const p=v(i);
+   if(p.y<89||p.y>166||p.z<4||p.z>35||Math.abs(p.x)<53)continue;
+   ray.origin.set(0,p.y,-9);ray.direction.subVectors(p,ray.origin).normalize();
+   let skull=0;
+   for(const [a,b,c] of triangles){
+    if(ray.intersectTriangle(a,b,c,false,hit))skull=Math.max(skull,hit.distanceTo(ray.origin));
+   }
+   const reach=p.distanceTo(ray.origin)-skull;
+   assert.ok(reach> -6&&reach<12);
+   if(finish.getY(i)===0){
+    assert.ok(reach<0);
+    sides.add(Math.sign(p.x));
+   }
+   if(finish.getY(i)>.16)assert.ok(reach>0);
+  }
+  assert.equal(sides.size,2);
+  g.dispose();mesh.material.dispose();mesh.skeleton.dispose();
+ }
+});

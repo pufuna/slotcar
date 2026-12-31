@@ -1,3 +1,4 @@
+import {groomMap,beardCoordinates,beardVolume,whiskers} from './driver-beard.js';
 import {fabricMaterial} from './driver-fabric.js';
 import {haircut,hairMaterial} from './driver-hair.js';
 import {Color} from 'three';
@@ -6,13 +7,23 @@ import {Color} from 'three';
 // moves. Fade frequencies before they alias on the distant row of pilots.
 export function driverSurface(shader,style,id){
  Object.assign(shader.uniforms,{
+  groom:{value:groomMap()},
   combStyle:{value:haircut(style.cut,id)},
   hairTint:{value:new Color(style.hair)},
   scalp:{value:new Color(style.face)},
   hasBeard:{value:style.beard?1:0},
+  // The personal outfit uses seed zero in every lane, including guests.
+  beardDensity:{value:.84+.16*Math.cos(1.97*id)},
   hasCap:{value:style.cut==='cap'?1:0}
  });
- shader.vertexShader='attribute float nail; varying float vPlate;\n'+shader.vertexShader.replace('vFinish=finish;',`
+ shader.vertexShader=beardCoordinates+'uniform float hasBeard; attribute float nail; varying float vPlate;\n'
+  +shader.vertexShader.replace('#include <skinnormal_vertex>',`
+   if(finish.z== -3.&&(finish.y<=1.||finish.y>3.5)){
+    vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
+    float soften=finish.y>3.5?.71:mix(.82,.31,smoothstep(.15,.43,finish.y));
+    objectNormal=normalize(mix(objectNormal,n,soften));
+   }
+   #include <skinnormal_vertex>`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
   vPlate=nail;
   vFinish=finish;
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
@@ -37,7 +48,9 @@ export function driverSurface(shader,style,id){
  float spot(vec2 p){
   return exp(-dot(p,p));
  }
+ ${beardCoordinates}
  ${hairMaterial}
+ ${whiskers}
  ${fabricMaterial}
  vec3 complexion(vec3 base,vec2 q,float fine){
   if(fine==0.)return base;
@@ -82,16 +95,6 @@ export function driverSurface(shader,style,id){
    col*=1.-hasCap*.38*smoothstep(88.,142.,y)*depth;
    float freckles=smoothstep(.24,.43,grain(coord*.9));
    col*=1.-.23*freckles*(cheek+.7*nose)*fine;
-   // Tapered eyebrows follow the actual brow bone, including the temples.
-   float u=clamp((x-10.)/42.,0.,1.);
-   float character=sin(1.7*combStyle.w+1.6);
-   float arch=114.+(4.55+1.31*character)*sin(u*3.23)-2.4*u*u+.4*sign(p.x);
-   float thickness=(1.87+.38*character+.79*sin(4.5*u))*(1.-smoothstep(.53,1.,u));
-   float across=y-arch;
-   float strokes=grain(vec2(x-(.27+u)*across,.35*y)*1.78);
-   float brow=seam(across+strokes*1.6*fine,thickness,edge+.86)
-      *smoothstep(9.,14.,x)*(1.-smoothstep(47.,53.,x))*smoothstep(37.,53.,z);
-   col=mix(col,hairTint*(.66+.77*strokes*fine),brow*(.88+.23*strokes*fine));
    // Fine shadow from the upper lashes, warmer tear ducts and lower rim.
    float r=x-31.;
    float line=y-106.3+.017*r*r-.06*r;
@@ -113,22 +116,7 @@ export function driverSurface(shader,style,id){
    col*=1.-.55*throat;
   }
   if(y>47.)col=roots(col,p,fine);
-  if(hasBeard>.5&&y<117.){
-   // Jaw stubble, soul patch and moustache have different growth directions.
-   float line=26.+.58*x+14.*smoothstep(55.,72.,x)+13.*(1.-smoothstep(10.,50.,z));
-   line-=7.*spot(vec2((x-19.)/11.,0.));
-   float jaw=(1.-smoothstep(line-6.,line+2.,y-variation*5.))*smoothstep(-22.,12.,z);
-   float mouth=abs(y-46.7+.011*x*x-.55*sin(x*.32));
-   float top=(1.-smoothstep(1.7,7.4,mouth+variation*2.4))*(1.-smoothstep(22.,29.,x))*(.75+.25*smoothstep(0.,5.,x));
-   float goatee=spot((xy-vec2(0.,26.))/vec2(8.,4.6));
-   float blend=spot((xy-vec2(23.,37.))/vec2(4.,8.));
-   float beardLimit=smoothstep(-10.,-.5,y+.19*max(0.,z-49.))*smoothstep(-12.,14.,y+z*.44);
-   float mask=max(jaw,max(top,max(goatee,.89*blend))*depth)*beardLimit;
-   float tufts=grain(vec2(coord.x+sign(p.x)*(.17+.67*top)*y,y*.25)*1.37);
-   float cover=clamp(mask*(.94+variation*.08+tufts*.32*fine),0.,1.);
-   col=mix(col,hairTint*(1.26+.53*variation+1.29*tufts*fine),cover);
-  }
-  return col;
+  return facialHair(col,p,px);
  }
  // Flexor crease on the inside, subtler tendons and warm skin at
  // the point of the elbow. Both forearm bones share the same origin.

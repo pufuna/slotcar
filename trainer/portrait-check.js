@@ -7,16 +7,17 @@ import {drivePose,gaze} from './pilot-scene.js';
 
 window.sheet=(mode,group)=>{
  const legs=mode==='--legs',shoe=mode==='--shoe',body=mode==='--body';
+ const smile=mode==='--smile',beard=mode==='--beard',temple=mode==='--temple';
  const full=legs||shoe||body;
- const cap=mode==='--cap',mood=mode==='--mood',cuts=mode==='--cuts';
+ const cap=mode==='--cap',mood=smile||mode==='--mood',cuts=mode==='--cuts';
  const blink=mode==='--blink',motion=mode==='--motion';
- const kit=mode==='--kit',hands=mode==='--hands',detail=full||cap||mood||motion||blink||hands||mode==='--close';
+ const kit=mode==='--kit',hands=mode==='--hands',detail=beard||temple||full||cap||mood||motion||blink||hands||mode==='--close';
  const [w,h,rows]=detail?[480,640,1]:[360,410,2];
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene();
  renderer.setDrawingBufferSize(1440,h*rows,1);
  scene.background=new T.Color(0xa6afbb);
  const camera=new T.PerspectiveCamera(20,w/h,.01,6);
- const [y,distance]=body?[.85,5.51]:legs?[.48,3.39]:shoe?[.11,1.56]:cap?[.108,1.255]:motion?[1.284,2.95]:hands?[0,.77]:detail?[.1,.898]:kit?[-.162,2.59]:[.104,.94];
+ const [y,distance]=body?[.85,5.51]:legs?[.48,3.39]:shoe?[.11,1.56]:smile?[.084,.913]:beard?[.074,.789]:temple?[.126,.815]:cap?[.108,1.255]:motion?[1.284,2.95]:hands?[0,.77]:detail?[.1,.898]:kit?[-.162,2.59]:[.104,.94];
  camera.position.set(0,y,distance);camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
  scene.add(new T.HemisphereLight(0xfff9f4,0xeed4b9,1.48));
  for(const [x,y,z,k] of [[-.7,1,1,2.4],[1,.55,-1,2.6],[.7,0,1,.62]]){
@@ -53,12 +54,14 @@ window.sheet=(mode,group)=>{
  }
  renderer.setScissorTest(true);
  for(let cell=0;cell<(detail?3:8);cell++){
-  const id=group*8+(full?[0,5,4][cell]:cap?0:mood?3:cuts?[0,3,4,5,7,2,1,6][cell]:detail?2*cell+1:cell);
-  const outfit=cap?localStyle({cut:5,kit:4,print:1,beard:1,glasses:cell===1?1:0}):undefined;
+  const id=group*8+(full?[0,5,4][cell]:beard||temple?0:cap?0:mood?3:cuts?[0,3,4,5,7,2,1,6][cell]:detail?2*cell+1:cell);
+  const outfit=smile?localStyle({cut:0,tint:0,tone:3,kit:2,beard:1,glasses:0}):beard?localStyle({cut:[5,0,1][cell],tint:[1,5,3][cell],tone:[0,2,4][cell],kit:4,beard:1,glasses:0}):
+    temple?localStyle({cut:[0,2,1][cell],tint:[3,0,5][cell],tone:3,glasses:0}):
+    cap?localStyle({cut:5,kit:4,print:1,beard:1,glasses:cell===1?1:0}):undefined;
   const rig={...steward(id,true,outfit),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
   const {mesh,joints:j}=rig;
   scene.add(mesh);
-  const yaw=cap?[0,-.74,1.52][cell]:mood?-.16:cuts?[-.33,.16,.78,-1.03,1.96,-1.83,-.64,1.52][cell]:detail?[.18,-.63,.37][cell]:kit?.27:[.14,-.6,.88,-.28,-1.28,.42,1.46,0][cell];
+  const yaw=beard?[.025,-.76,1.28][cell]:temple?[-.71,.89,1.36][cell]:cap?[0,-.74,1.52][cell]:mood?-.16:cuts?[-.33,.16,.78,-1.03,1.96,-1.83,-.64,1.52][cell]:detail?[.18,-.63,.37][cell]:kit?.27:[.14,-.6,.88,-.28,-1.28,.42,1.46,0][cell];
   const s={triggerInput:detail?cell*.5:0,pilotBrake:.55,pilotStep:0,clock:1};
   if(mood)Object.assign(s,[{v:9,skew:.51,triggerInput:.96},{out:1.21},{finish:23.41}][cell]);
   drivePose(rig,s,new T.Vector3(-3*Math.tan(yaw),.4,-3),!detail);
