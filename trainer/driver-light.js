@@ -162,7 +162,8 @@ export const driverLight=`
    float soft=exp(-10.*(ca+.18)*(ca+.18));
    vec3 shade=sqrt(max(vec3(0.),mat.diffuseColor));
    vec3 shine=(.0028+.049*shade)*lobe+.036*shade*soft;
-   lit.directSpecular+=shine*light.color*smoothstep(.04,.44,span)*max(0.,.084+.916*nl);
+   float raised=smoothstep(.091,.32,vPlate);
+   lit.directSpecular+=raised*shine*light.color*smoothstep(.04,.44,span)*max(0.,.084+.916*nl);
   }else if(fibreSheen>0.){
    // Grazing light on cotton and denim catches the nap at the silhouette.
    float edge=1.-saturate(dot(viewDir,n));
@@ -203,6 +204,15 @@ export const driverRelief=`
    translucency=ear+.17*lip;
    oil=saturate(.63*nose+.55*brow+.91*lip+.42*lid);
    roughnessFactor=.602-.146*oil+.148*beard;
+   if(scalpMask>0.){
+    // Use the same normal and matte finish on both sides of the
+    // intersection. Only free strands above the roots catch the light.
+    vec3 n=(vPanel-vec3(0.,110.,-9.))*vec3(1.47,1.,.86);
+    vec3 root=mat3(vHeadX,cross(vHeadZ,vHeadX),vHeadZ)*n;
+    normal=normalize(mix(normal,normalize(root),scalpMask));
+    roughnessFactor=mix(roughnessFactor,.862,scalpMask);
+    skinMask*=1.-scalpMask;
+   }
   }else if(fingerSkin){
    translucency=.52*(1.-smoothstep(2.,16.,vFinish.x))*skinMask;
   }

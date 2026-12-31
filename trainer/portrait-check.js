@@ -36,6 +36,72 @@ window.sheet=(mode,group)=>{
   scene.add(base);
   return base;
  }
+ // Side and rear view check. Hold the lens relative to the shoulders so
+ // a rotation of the head cannot hide stretching at the collar.
+ if(mode==='--throat'||mode==='--pivot'||mode==='--line'){
+  const still=mode!=='--pivot',line=mode==='--line';
+  const w=still?480:416,h=still?600:480;
+  renderer.setDrawingBufferSize(still?3*w:w,h,1);
+  camera.aspect=w/h;
+  camera.position.set(0,.053,line?.718:still?1.13:1.04);
+  camera.lookAt(0,.053,0);
+  camera.updateProjectionMatrix();
+  function actor(cell){
+   const outfit=localStyle({cut:line?[5,1,2][cell]:[2,0,3][cell],tone:3,tint:cell?2:0,kit:4,glasses:0});
+   const rig={...steward(0,true,outfit),id:0,grip:hold(0),finger:fingerFrame(),yaw:0,pitch:0};
+   const {mesh,joints:j}=rig;
+   drivePose(rig,{clock:1,v:0,triggerInput:0,pilotBrake:.55,pilotStep:0},new T.Vector3(0,.45,-3),true);
+   mesh.rotation.y=still?(line?[2.1,-1.7,-2.62]:[1.46,1.12,-2.29])[cell]:1.57;
+   mesh.position.copy(j.head.position).applyQuaternion(mesh.quaternion).negate();
+   scene.add(mesh);
+   function draw(yaw,pitch){
+    j.head.rotation.set(pitch,yaw,0,'YXZ');
+    gaze(j,1,0);
+    renderer.render(scene,camera);
+   }
+   return {draw,mesh};
+  }
+  if(still){
+   renderer.setScissorTest(true);
+   for(let i=0;i<3;i++){
+    renderer.setViewport(i*w,0,w,h);renderer.setScissor(i*w,0,w,h);
+    const {draw,mesh}=actor(i);
+    draw(line?[0,.22,.77][i]:[.018,.88,.58][i],line?[.14,.36,.15][i]:[.05,.43,.69][i]);
+    if(line&&i===2){
+     // Rotate the camera, lights and pilot together. All three are
+     // stationary relative to one another, so the hairline, its
+     // lighting and the shadows should all stay put on screen.
+     const gl=renderer.getContext();
+     function sample(){
+      const pixels=new Uint8Array(4*w*h);
+      gl.readPixels(i*w,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      return pixels;
+     }
+     const before=sample();
+     scene.add(camera);
+     scene.rotation.y=Math.PI;
+     renderer.render(scene,camera);
+     const after=sample();
+     let error=0;
+     for(let k=0;k<before.length;k++)error+=Math.abs(before[k]-after[k]);
+     const mean=error/(3*w*h);
+     console.info('Head lighting mean difference',mean);
+     if(mean>.32)throw Error('World rotation changed head lighting by '+mean);
+     scene.rotation.y=0;
+     renderer.render(scene,camera);
+    }
+    scene.remove(mesh);
+   }
+   return renderer.domElement.toDataURL('image/jpeg',.98);
+  }
+  const {draw}=actor(0);
+  window.frameAt=n=>{
+   const t=n*Math.PI/48;
+   draw(.94*Math.sin(t),.4-.35*Math.cos(2*t));
+   return renderer.domElement.toDataURL();
+  };
+  return 96;
+ }
  // A stationary pose and a moving key isolate material changes from
  // expression, camera and hairstyle. The two endpoints join seamlessly.
  if(mode==='--studio'||mode==='--sweepkey'){

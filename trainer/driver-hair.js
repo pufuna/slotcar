@@ -24,7 +24,10 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   const s=sin(a),c=cos(a),front=smoothstep(c,.05,.84);
   const brim=60+55*smoothstep(c,-.75,-.12)+47*smoothstep(c,.27,.76)
    -26*hump((c-.28)/.161)-fringe*front*hump((s+.2*sweep)/.69);
-  const edge=brim+1.6*sin(5*a+seed)+1.17*sin(11*a)+.85*sin(23*a+2*seed);
+  // The clipped band above the ears is shaded directly on the skull.
+  // Keep the edge of the raised shell under the denser hair above it.
+  const cropped=crop?23*(1-smoothstep(c,.22,.85)):0;
+  const edge=brim+cropped+1.6*sin(5*a+seed)+1.17*sin(11*a)+.85*sin(23*a+2*seed);
   // Sample the neutral head in radial coordinates. Start inside the
   // skin and grow beyond it before laying in longer locks on the crown.
   const phi=acos(clamp((edge-110)/95,-.97,.97))*(1-t);
@@ -63,7 +66,8 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   // The tapered ends rest on the forehead. Start in the root of
   // a neighbouring lock, lift the middle, bury the opposite end.
   const p=new Vector3();
-  for(let n=0;n<(crop?49:72);n++){
+  const bangs=crop?0:72;
+  for(let n=0;n<bangs;n++){
    const bang=n<37,jitter=sin(21.33*n+seed);
    const start=bang?.052*(n-18)+.017*jitter:1.55*sin(n*2.39996+seed);
    const front=smoothstep(cos(start),.18,.88);
@@ -78,9 +82,9 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
     const k=count();
     for(const sign of [-1,1]){
      const angle=a+width*(.049+.93*curve)*sign;
-     const lift=(crop?.46:1.21+.53*jitter)*curve-4.1*u**4-.96;
+     const lift=(1.21+.53*jitter)*curve-4.1*u**4-.96;
      const shade=lock(p,angle,t,lift);
-     const length=bang?(crop?.81:1.54+2.05*Math.abs(comb))*(1-u)**2*front*(.76+.53*jitter):0;
+     const length=bang?(1.54+2.05*Math.abs(comb))*(1-u)**2*front*(.76+.53*jitter):0;
      const tail=length*(1+.37*jitter);
      p.y-=tail*.81;p.x+=tail*(1.29*comb+.28*jitter);
      // Keep the tip outside the skull even where the forehead slopes.
@@ -91,6 +95,30 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
     if(!j)continue;
     triangles.push(k-2,k-1,k,k,k-1,k+1);
     if(!photo)reduced.push(k-2,k-1,k,k,k-1,k+1);
+   }
+  }
+  // Taper both ends into the hair. The longer styles carry these
+  // locks behind the ears. A clipper cut has only short tufts on top.
+  for(let n=0;n<36;n++){
+   const k=count(),sign=n%2?-1:1;
+   const rand=sin(n*3.812+seed),wave=cos(n*1.479+seed);
+   const phi=crop?n*2.39996+seed:sign*(1.99+1.14*(Math.floor(n/2)+.5+.32*rand)/18);
+   const low=crop?.55+.156*wave:.060+.058*(1+wave);
+   const length=crop?.059+.015*rand:.21+.058*rand;
+   for(let j=0;j<=4;j++){
+    const u=j/4,t=low+length*u,h=sin(PI*u);
+    const bend=crop?.058*u*rand:.046*rand*h+sign*.109*u-.083*sweep*u;
+    for(const dir of [-1,1]){
+     const a=phi+bend+(.003+.007*h+.003*wave*h)*dir;
+     const lift=(crop?.37:1.31)*(.81+.24*wave)*h-3.1*(1-h)**2;
+     const shade=lock(p,a,t,lift);
+     finish(.59+.18*u,4+2*(n+bangs)+.5+.5*dir,-3);
+     vertex(p.x,p.y,p.z,hair,shade*(1+.14*rand+.081*dir));
+    }
+    if(!j)continue;
+    const b=k+2*j;
+    triangles.push(b-2,b-1,b,b,b-1,b+1);
+    if(!photo)reduced.push(b-2,b-1,b,b,b-1,b+1);
    }
   }
  }
@@ -123,6 +151,7 @@ export const hairMaterial=`
  uniform vec4 combStyle;
  varying vec3 vStrandAxis;
  uniform highp sampler2D strandTile;
+ float scalpMask=0.;
 
  // Distance across the part, measured in the plane of the sloping
  // forehead. Keep the two flows separate even under a grazing view.
@@ -220,11 +249,43 @@ export const hairMaterial=`
   float down=smoothstep(-6.-3.*low,2.,edge)*(1.-ear)*fine;
   veil=mix(veil,1.,.26*down*smoothstep(.02,.46,micro));
   veil*=1.-(.2+.29*buzz)*low*(1.-smoothstep(0.,28.,d));
-  skin*=1.-.2*smoothstep(-12.,9.,d)*(1.-ear);
-  return mix(skin,hairTint*max(.31,.82+.48*fibres+.46*threads.r),veil);
+  // Trace the short hairs downward in millimetres. Put the angular
+  // seam on the forehead where this layer has already faded to zero.
+  if(low>0.&&d<44.){
+   float path=-87.*atan(q.x,-q.z+.00001);
+   float bend=.15*sin(path*.38+combStyle.w)+.09*s;
+   float strip=path+.036*d+bend*d*.33+.11*sin(.29*d+combStyle.w);
+   float field=grain(vec2(path*.25,.052*p.y));
+   float cluster=grain(vec2(strip*.73,.032*p.y));
+   float roots=grain(vec2(strip*1.63,.081*p.y));
+   float soft=d+2.6*field+2.3*cluster+fine*(4.4*roots+3.8*threads.g);
+   float fall=smoothstep(-11.,18.+8.*buzz,soft);
+   float tips=smoothstep(-10.,6.,soft)*fine*smoothstep(.08,.51,roots+.4*cluster);
+   float gradual=mix(fall,1.,.22*tips)*(1.-ear);
+   float strength=low*(1.-smoothstep(20.,44.,d));
+   veil=mix(veil,gradual,strength*(.65+.21*buzz));
+  }
+  vec3 colour=hairTint*max(.31,.82+.48*fibres+.46*threads.r);
+  if(buzz>.5){
+   // A clipper taper leaves the scalp visible between cut ends.
+   // Use circumferential distance, avoiding lines when the temple
+   // faces the viewer. Crossfade between two charts at their seams.
+   float dots=mix(grain(vec2(132.*atan(q.x,-q.z+.00001),1.71*p.y)),
+                  grain(vec2(132.*a,1.71*p.y)),smoothstep(-.23,.33,c));
+   float frontCut=smoothstep(-6.,10.,d+2.7*fringe+fine*(6.1*dots+2.7*threads.r));
+   float fadeCut=smoothstep(-2.,46.,d+fine*(10.*dots+2.2*threads.r));
+   float density=mix(frontCut,fadeCut,.82*low);
+   veil=density*(1.-ear);
+   colour=mix(colour,hairTint*(.89+.83*dots*fine+.41*threads.r)
+     +scalp*(.059+.062*dots*fine),.87);
+  }
+  skin*=1.-(.2-.11*buzz)*smoothstep(-12.,9.,d)*(1.-ear);
+  scalpMask=smoothstep(-3.,12.,d)*(1.-ear);
+  skin=mix(skin,scalp*(.84+.16*buzz)*(1.-(.2-.11*buzz)*smoothstep(-12.,9.,d)),scalpMask);
+  return mix(skin,colour,veil);
  }
  vec3 roots(vec3 col,vec3 p,float px,float fine){
-  if(p.y<48.||p.y<117.&&p.z>54.)return col;
+  if(p.y<36.||p.y<117.&&p.z>54.)return col;
   float repeats,spread;
   vec2 flow=combField(p,0.,repeats,spread);
   return hairBase(col,p,fine,combTexture(flow,repeats,spread,px));
@@ -248,7 +309,7 @@ export const hairMaterial=`
   float wavy=grain(vec2(148.*a+1.3*sin(7.*a+4.*h),5.*h));
   float wrap=smoothstep(-1.,-.92,cos(a));
   light+=.45*wavy*fine*nearPole*wrap*(1.-smoothstep(.004,.012,fwidth(a)));
-  float shortSide=crop*(1.-smoothstep(120.,188.,p.y));
+  float shortSide=crop*(1.-smoothstep(148.,195.,p.y));
   col*=max(.25,1.+light+1.58*strand.r+.56*strand.g);
   if(t>1.5&&t<3.5)return col;
   if(abs(combStyle.z)<.25){
@@ -273,12 +334,13 @@ export const hairMaterial=`
    col=mix(col,scalp*.26,scalpLine*brow*fine*narrow*.66);
   }
   float stubble=grain(vec2(cos(a)*123.+p.y*1.7,sin(a)*123.-p.y*1.1));
-  col=mix(col,hairTint*(1.08+stubble*fine+.67*strand.r)+scalp*.047,shortSide*.46);
+  vec3 clipped=hairTint*(.89+stubble*fine+.41*strand.r)+scalp*(.06+.066*stubble*fine);
+  col=mix(col,clipped,crop*(.51+.35*shortSide));
   float low=1.-smoothstep(18.,84.,p.z);
-  float boundary=.27+.14*low;
+  float boundary=.27+.14*low+.16*crop*low;
   if(t<boundary+.1){
-   float root=1.-smoothstep(.061,boundary,t+.074*strand.g+.051*ribbon*fade);
-   col=mix(col,hairBase(scalp*.84,p,fine,strand),root);
+   float root=1.-smoothstep(.073+.029*crop,boundary,t+.074*strand.g+.051*ribbon*fade);
+   col=mix(col,hairBase(scalp*(.84+.16*crop),p,fine,strand),root);
   }
   return col;
  }

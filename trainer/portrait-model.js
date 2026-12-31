@@ -51,19 +51,33 @@ export function portrait(tools,i,style,photo=false){
   // The actual jaw and chin stay rigid. Blend only the nape and the
   // throat onto the collar, keeping the open ring below the shirt.
   const extension=offset>=points.byteLength-76*31;
-  const nape=1-smoothstep(z,-14,23);
-  const taper=(1-smoothstep(y,2,38+36*nape))*(1-smoothstep(z,14,39));
-  const tuck=extension?1:taper*(1-smoothstep(y,-7,34));
-  if(!extension){
-   const radius=Math.max(1,Math.hypot(x,z+19));
-   // The nape broadens gently towards the skull. Limit the effect
-   // of individual shape keys on this transition below the ears.
-   const ratio=clamp((40.5+2*nape)/radius,.4,1.12);
-   x*=1+taper*(ratio-1);
-   z+=taper*((z+19)*ratio-19-z);
-   const rear=1-smoothstep(z,-56,-29);
-   const depth=63+27*smoothstep(y,3,68);
-   z+=rear*(1-smoothstep(y,43,78))*(.006*x*x-depth-z);
+  // The axis of the neck runs 18 mm behind the face rig origin.
+  // Fit a continuous section from the collar to the occiput. Scaling
+  // depth alone on the back of the old circular section produced two
+  // high spots posterolateral to the ears.
+  const back=1-smoothstep(z,-47,0);
+  const throat=1-smoothstep(z,14,39);
+  // Spread the turn down to the inside rim. Ease in at the collar and
+  // out at the skull, keeping the jaw free to follow the head.
+  const t=clamp((34-y)/61,0,1);
+  const tuck=extension?1:throat*t*(.46+.54*t*(3-2*t));
+  if(!extension&&y<93&&throat>0){
+   const radius=Math.max(1,Math.hypot(x,z+18));
+   const u=x/radius,v=(z+18)/radius;
+   const lower=1-smoothstep(y,-35,7);
+   const upper=smoothstep(y,4,83);
+   const side=39.8+7.5*lower+23.8*upper;
+   const depth=44+3.1*lower+43*smoothstep(y,9,99);
+   // The sternomastoid runs obliquely from below the ear towards
+   // the clavicle. Leave a shallow valley between the neck extensors.
+   const muscle=3.45*bulb((v-.13+.011*y)/.25)*bulb((y-9)/49);
+   const ridge=1.45*bulb((Math.abs(u)-.31)/.22)*bulb((y-16)/38);
+   const blend=throat*(1-smoothstep(y,3+46*back,51+42*back));
+   const radial=clamp(side/radius,.52,1.15);
+   x+=blend*(x*(radial-1)+u*muscle);
+   const rear=1-smoothstep(v,-.55,.14);
+   const target=(z+18)*radial+v*(rear*(depth+ridge-side)+muscle)-18;
+   z+=blend*(target-z);
   }
   const ax=Math.abs(x),front=smoothstep(z,55,83);
   let ao=points.getUint8(offset+6)/255;

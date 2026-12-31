@@ -25,7 +25,7 @@ export function driverSurface(shader,style,id){
   +shader.vertexShader.replace('#include <skinnormal_vertex>',`
    if(finish.z== -3.&&(finish.y<=1.||finish.y>3.5)){
     vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
-    float soften=finish.y>3.5?.85:mix(.86,.64,smoothstep(.15,.43,finish.y));
+    float soften=finish.y>3.5?.85:mix(1.,.64,smoothstep(.15,.43,finish.y));
     objectNormal=normalize(mix(objectNormal,n,soften));
    }
    if(finish.z== -8.){
@@ -39,7 +39,10 @@ export function driverSurface(shader,style,id){
    vHeadX=vHeadZ=vec3(0.);
    if(finish.z== -6.||finish.z== -8.){
     // Use the unscaled axes of the eye reference when the iris rotates.
-    mat3 head=mat3(modelViewMatrix)*mat3(finish.z== -6.?boneMatX:boneMatY);
+    // Bones already include the pilot's world transform. Undo it
+    // before applying modelView, just as Three does for skinMatrix.
+    mat4 rigid=finish.z== -6.?boneMatX:boneMatY;
+    mat3 head=mat3(modelViewMatrix)*mat3(bindMatrixInverse*rigid*bindMatrix);
     vHeadX=normalize(head[0]);
     vHeadZ=normalize(head[2]);
    }
@@ -194,7 +197,20 @@ export function driverSurface(shader,style,id){
    float wingFold=spot(vec2((x-15.3+.16*(y-62.))/1.3,(y-63.)/4.2));
    col*=1.-.78*nostril-.21*wingFold*nearby*depth;
   }
-  if(y>47.)col=roots(col,p,px,fine);
+  // The line from the mastoid to the clavicle frames the underside of
+  // the jaw. Coordinates travel with the skin as the head turns.
+  if(y<75.&&z<50.){
+   float side=smoothstep(23.,41.,x);
+   float under=spot(vec2((y-28.)/31.,(z+8.+.42*y)/19.));
+   float tendon=z+12.+.47*y;
+   float relief=.083*spot(vec2(tendon*.115,0.))-.122*spot(vec2((tendon+11.)*.104,0.));
+   float hollow=spot(vec2((z-3.-.31*x)/16.,(y-14.+.18*z)/9.));
+   float lobule=spot(vec2((y-57.)*.083,(z+15.)*.084))*smoothstep(41.,62.,x);
+   float rear=(1.-smoothstep(-53.,-33.,z))*spot(vec2((y-18.)*.032,0.));
+   float groove=spot(vec2(x*.137,0.));
+   col*=1.+side*(under*relief-.21*hollow)-.31*lobule-.067*rear*groove;
+  }
+  if(y>35.)col=roots(col,p,px,fine);
   return facialHair(col,p,px);
  }
  // Shade the inside of the actual bend. vPlate carries the signed

@@ -18407,3 +18407,46 @@ test('Pilot lighting shares one skin map across face, outfit and podium without 
  }
  assert.equal(keys.size,1);
 });
+
+test('The nape bends without pinching or folding on all 48 pilots at both limits of head rotation',()=>{
+ const ab=new Vector3(),ac=new Vector3();
+ const cross=(a,b,c,n)=>n.crossVectors(ab.subVectors(b,a),ac.subVectors(c,a));
+ for(let id=0;id<48;id++){
+  const rig=steward(id,true),{mesh,joints:j,nearCount}=rig,g=mesh.geometry;
+  const {position,finish}=g.attributes,idx=g.index.array;
+  const points=new Map(),edges=new Map(),faces=[],pairs=[];
+  // The rear patch runs from just inside the collar to the hair roots.
+  // Leave the ears and the hidden inner surface of the mouth out.
+  const inside=i=>finish.getZ(i)===-6&&position.getZ(i)<=-.031&&
+    position.getY(i)>=-.03&&position.getY(i)<=.09;
+  for(let k=0;k<nearCount;k+=3){
+   const i=idx[k];
+   if(!inside(i)||!inside(idx[k+1])||!inside(idx[k+2]))continue;
+   const face=new Vector3();
+   for(let q=0;q<3;q++){
+    const u=idx[k+q],v=idx[k+(q+1)%3];
+    if(!points.has(u))points.set(u,new Vector3().fromBufferAttribute(position,u));
+    const other=edges.get(v*position.count+u);
+    if(other)pairs.push([face,other]);
+    else edges.set(u*position.count+v,face);
+   }
+   const a=points.get(i),b=points.get(idx[k+1]),c=points.get(idx[k+2]);
+   faces.push({a,b,c,face,rest:cross(a,b,c,face).length()});
+  }
+  assert.ok(faces.length>210&&pairs.length>290);
+  j.head.position.set(0,.572,.012);
+  for(const pitch of [.05,.4,.79])for(const yaw of [-1.09,0,1.09]){
+   j.head.rotation.set(pitch,yaw,0,'YXZ');
+   gaze(j,1,0);mesh.updateMatrixWorld(true);
+   for(const [i,p] of points)mesh.getVertexPosition(i,p);
+   for(const {a,b,c,face,rest} of faces){
+    const area=cross(a,b,c,face).length()/rest;
+    assert.ok(area>.75&&area<2.15,'stretched neck on pilot '+id+' at '+[pitch,yaw]);
+    face.normalize();
+   }
+   for(const [a,b] of pairs)assert.ok(a.dot(b)>.68,'sharp nape on pilot '+id+' at '+[pitch,yaw]);
+  }
+  if(rig.lenses){rig.lenses.geometry.dispose();rig.lenses.material.dispose()}
+  releaseStanding(rig);
+ }
+});
