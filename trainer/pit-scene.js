@@ -24,6 +24,7 @@ import {targets,pointers} from './bench-targets.js';
 import {tray,spareClass,slots as models} from './drawer.js';
 import {bench} from './pit-bench.js';
 import {pairTray} from './bench-pair.js';
+import {tyreDrawer} from './tyre-drawer.js';
 import {buildModel,liveries,previewCoat} from './model.js';
 import {checkDesk} from './pit-parts.js';
 
@@ -83,6 +84,8 @@ function updateSeat(root,entry,display){
   return root[key];
  }
  const rolling=display&&entry.task==='roll';
+ const wheelCase=display&&entry.wheelCase;
+ if(root.wheelCase&&!wheelCase){release(root.wheelCase);root.wheelCase=null}
  // Borrow a slotted block when the pilot normally works on the mat.
  if(rolling&&o.plate===3)o.plate=0;
  const measurement=rolling&&entry.reading?.measurement;
@@ -130,6 +133,13 @@ function updateSeat(root,entry,display){
   }
   main.setWear(entry.wear??0);
   main.setDamage(entry.damage??{axle:0,body:0,brush:0});
+  if(wheelCase){
+   main.visible=false;
+   const box=part('wheelCase',wheelCase.fits.map(f=>f.pair),()=>tyreDrawer(wheelCase.fits));
+   box.position.set(0,level+.05,121);
+   box.select(wheelCase.number);
+   box.choose=wheelCase.choose;
+  }
   if(measurement){
    main.setWheelTravel(0);
    if(measurement.diameter||measurement.station==='truer')main.visible=false;
@@ -145,7 +155,7 @@ function updateSeat(root,entry,display){
  }
  const spare=part('spare',[extra,second],()=>spareClass(extra)?car({id:spareClass(extra)},liveries[second].id,true):new T.Group());
  spare.position.set(-228,4,126);spare.rotation.y=.39;
- spare.visible=!rolling;
+ spare.visible=!rolling&&!wheelCase;
  // During a race these are distant static props. Restore the spare on
  // entry to the workbench, including after a seat or colour change.
  if(!display&&spare.setWear)root.parked=benchDetail(spare,2);
@@ -220,6 +230,10 @@ export function pitScene(canvas,world,onLens=()=>{}){
   if(task==='roll'){
    distance=focusSeat.tool?instrumentCamera(camera,focusSeat.tool,row,zoom,yaw,angle):
     rollCamera(camera,focusSeat.main,row,zoom,yaw,angle,gearView);
+  }else if(task==='tyreBox'){
+   camera.fov=36;
+   distance=Math.max(.254,.37/camera.aspect)*zoom;
+   target.set(x,(focusSeat.wheelCase.position.y+18)*.001,.122).applyQuaternion(row.quaternion).add(row.position);
   }else if(wide){
    const view=hallView(venue,count,camera.aspect,0);
    camera.fov=view.fov;
@@ -293,7 +307,21 @@ export function pitScene(canvas,world,onLens=()=>{}){
   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
   return points.hit(picker.ray.applyMatrix4(inverse.copy(row.matrixWorld).invert()));
  }
+ function hoverPair(number){
+  if(task==='tyreBox'&&focusSeat?.wheelCase?.hover(number)){
+   renderer.shadowMap.needsUpdate=true;
+   invalidate();
+  }
+ }
  function instrumentHit(e){
+  if(task==='tyreBox'){
+   const rect=canvas.getBoundingClientRect(),box=focusSeat.wheelCase;
+   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
+   const number=picker.intersectObject(box,true)[0]?.object.userData.pairNumber;
+   hoverPair(number);
+   if(number)return {cursor:'pointer',click:()=>box.choose(number)};
+   return;
+  }
   const tool=task==='roll'&&focusSeat?.tool;
   if(!tool)return;
   const rect=canvas.getBoundingClientRect();
@@ -331,7 +359,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
   drag=null;
  };
  canvas.onlostpointercapture=()=>drag=null;
- canvas.onpointerleave=canvas.onpointercancel=points.clear;
+ canvas.onpointerleave=canvas.onpointercancel=()=>{points.clear();hoverPair()};
  canvas.onpointermove=e=>{
   if(!drag){
    const item=hit(e);
@@ -341,7 +369,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
   }
   if(!drag.moved&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5)return;
   points.clear();drag.moved=true;
-  if(drag.instrument){drag.instrument.slide(e.clientX-drag.x,e.clientY-drag.y);return}
+  if(drag.instrument?.slide){drag.instrument.slide(e.clientX-drag.x,e.clientY-drag.y);return}
+  hoverPair();
   if(drag.pan){
    lens.pan((drag.x-e.clientX)/canvas.clientWidth,(drag.y-e.clientY)/canvas.clientHeight);
    drag.x=e.clientX;drag.y=e.clientY;
@@ -473,7 +502,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
       angle=measure.station==='truer'?.83:measure.diameter?1.26:.36;
       yaw=measure.station==='truer'?.29:measure.diameter?0:measure.station==='gear'||measure.side===-1?-.54:.54;
      }
-    }else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
+    }else if(task==='tyreBox'){angle=1.32;yaw=0}
+    else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
     else{
      angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;
      yaw=drawer ? 0 : task ? (task==='gear'?-.45:task==='wheels'?-.24:.27) : detail ? .48 : count===1 ? -.22 : 0;

@@ -15533,3 +15533,121 @@ test('3D tyre truer aligns the abrasive with both treads, keeps the bore and axl
   }
  }finally{delete globalThis.document}
 });
+
+import {storedPairs,sortedPairs,pairNumber,pageSize} from './refit.js';
+import {tyreDrawer} from './tyre-drawer.js';
+
+test('Tyre drawer retains numbered pairs across repeated swaps, truing and lane changes in all classes',()=>{
+ for(const id of slots){
+  let s=usedCar(id,{clearance:1.15});
+  const snapshots=new Map();
+  for(let i=1;i<=pageSize+2;i++){
+   s.wheelTravel=2213*i+.83;s.tyres.advance(i*21,i*30,i%2?-.88:.49);
+   assert.equal(pairNumber(s),i);
+   snapshots.set(i,[s.tyres,s.wheelTravel]);
+   s=changePair(s);
+  }
+  assert.equal(pairNumber(s),9);
+  const recent=storedPairs(s);
+  assert.deepEqual(recent.map(p=>p.number),[8,7,6,5,4,3,2,1]);
+  const check=state=>{
+   const live=pairNumber(state);
+   assert.deepEqual([live,...storedPairs(state).map(p=>p.number)].sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9]);
+   assert.deepEqual([state.tyres,state.wheelTravel],snapshots.get(live));
+   for(const p of storedPairs(state)){
+    const fit=spareFit(state,p);
+    assert.deepEqual([fit.tyres,fit.wheelTravel],snapshots.get(p.number));
+    assert.equal(p.wear,1-fit.tyres.clearance/fit.tyres.initial);
+    assert.equal(p.diameter,2*(fit.tyres.freshRadius-Math.max(fit.tyres.leftLoss,fit.tyres.rightLoss)));
+   }
+  };
+  snapshots.set(9,[s.tyres,0]);check(s);
+  const lanes=Array(8).fill(s.contact.lane);
+  for(const number of [2,5,9,8,3,1,7,2]){
+   const p=storedPairs(s).find(t=>t.number===number);
+   const preview=spareFit(s,p);
+   preview.tyres.advance(1);
+   const previous=s;
+   const moved=changePracticeLane(s,(s.index+1)%8,lanes);
+   s=changePair(moved,p);
+   assert.equal(pairNumber(s),number);
+   assert.equal(s.sparePair.number,pairNumber(previous));
+   assert.equal(changePair(s,p),null);
+   assert.equal(s.clock,previous.clock);
+   assert.equal(s.motorTemp,previous.motorTemp);
+   assert.deepEqual(s.damage,previous.damage);
+   assert.deepEqual(s.mechanics,previous.mechanics);
+   check(previous);check(s);
+  }
+  const pass=new TruingPass(s.tyres);
+  pass.motor(true);pass.request(1);pass.advance(14);
+  const cut=fitTruedPair(s,pass);
+  assert.equal(pairNumber(cut),pairNumber(s));
+  assert.deepEqual(storedPairs(cut),storedPairs(s));
+  snapshots.set(pairNumber(cut),[cut.tyres,cut.wheelTravel]);
+  const fresh=changePair(cut);
+  assert.equal(pairNumber(fresh),10);
+  assert.deepEqual(spareFit(fresh).tyres,cut.tyres);
+  assert.equal(spareFit(usedCar(id),s.sparePair),null);
+  assert.deepEqual(storedPairs(usedCar(id)),[]);
+ }
+});
+
+test('Tyre drawer sorting uses the smaller tyre, actual wear and grade, keeping a stable order for ties',()=>{
+ let s=usedCar('prod32',{compound:'hard'});
+ for(const [compound,treatment] of [['soft','dry'],['stock','sticky'],['hard','normal'],['soft','normal']]){
+  s=refitPractice(s,proposed(s,{compound,treatment}));
+  s.tyres.advance(100,100,compound==='stock'?.9:.05);
+ }
+ const original=storedPairs(s);
+ assert.deepEqual(sortedPairs(s,'compound').map(p=>p.number),[2,3,4,1]);
+ assert.deepEqual(sortedPairs(s,'compound',true).map(p=>p.number),[4,1,3,2]);
+ assert.deepEqual(sortedPairs(s,'recent',true),original.slice().reverse());
+ for(const key of ['diameter','wear']){
+  for(const reverse of [false,true]){
+   const result=sortedPairs(s,key,reverse);
+   for(let i=1;i<result.length;i++)assert.ok((result[i][key]-result[i-1][key])*(reverse?-1:1)>=0);
+  }
+ }
+ const picked=sortedPairs(s,'diameter')[1];
+ assert.deepEqual(storedPairs(s),original);
+ const b=changePair(s,picked);
+ assert.equal(pairNumber(b),picked.number);
+ assert.equal(b.car.setup.compound,picked.wheels.compound);
+ assert.equal(b.car.setup.treatment,picked.wheels.treatment);
+ assert.equal(b.tyres.surfaceAge,picked.surfaceAge);
+ assert.equal(changePair(b,picked),null);
+});
+
+test('Tyre drawer uses one liftable cassette per pair with no phantom labels on empty wells',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ const old=globalThis.document;
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  let s=usedCar('prod32');
+  for(let i=0;i<pageSize+1;i++)s=changePair(s);
+  const [first,second]=storedPairs(s);
+  for(const page of [storedPairs(s).slice(0,pageSize),storedPairs(s).slice(pageSize)]){
+   const box=tyreDrawer(page.map(p=>spareFit(s,p)));
+   assert.equal(box.children.length,page.length+1);
+   for(const [i,pair] of page.entries()){
+    const well=box.getObjectByName('pair-'+pair.number);
+    const start=well.position.y;
+    assert.equal(well.getObjectByName('pair-label').userData.pairNumber,pair.number);
+    box.hover(pair.number);
+    assert.ok(well.position.y>start);
+    assert.equal(box.hover(pair.number),false);
+    box.hover();assert.equal(well.position.y,start);
+    const bounds=new Box3().setFromObject(well);
+    assert.ok(bounds.min.x>=well.position.x-32&&bounds.max.x<=well.position.x+32);
+    assert.ok(bounds.min.z>=well.position.z-28&&bounds.max.z<=well.position.z+28);
+    assert.ok(bounds.min.y>=8.4);
+   }
+   if(page.length>1){
+    box.select(first.number);box.hover(second.number);
+    assert.ok(box.getObjectByName('pair-'+first.number).position.y<box.getObjectByName('pair-'+second.number).position.y);
+   }
+   releaseDisplay(box);
+  }
+ }finally{if(old)globalThis.document=old;else delete globalThis.document}
+});

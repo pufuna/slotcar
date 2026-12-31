@@ -47,6 +47,7 @@ const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filte
 function initial(root){
  if(root===$('lapBook'))return available($('tracePosition'))?$('tracePosition'):$('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
  if(root===$('dispatch'))return $('callStart');
+ if(root===$('modal')&&!$('tyrePanel').hidden)return $('setTabs').querySelector('[aria-pressed=true]');
  if(root===$('modal')&&!$('statsPanel').hidden)return $('statsVenue');
  if(root===$('modal')&&available($('pitCancel')))return $('pitCancel');
  if(root===$('modal')&&available($('pitLocal')))return $('pitKind').querySelector('[aria-pressed=true]');
@@ -204,6 +205,10 @@ export function padUI(ui){
    // In the grid several selects share a row. D-pad left/right edit
    // values, so the shoulders must also reach the neighbouring controls.
    if(menu===$('modal')&&(action==='prev'||action==='next')){
+    if(available($('boxSort'))){
+     $(action==='prev'?'boxPrev':'boxNext').click();
+     return;
+    }
     const form=available($('tunePanel'))?$('fitSide'):available($('statsVenue'))?$('statsPanel'):
      available($('botCars'))?$('botOptions'):available($('tourCars'))?$('tourConfig'):null;
     if(form){

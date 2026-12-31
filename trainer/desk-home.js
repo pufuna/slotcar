@@ -12,7 +12,7 @@ import {spareFit} from './refit.js';
 const $=id=>document.getElementById(id);
 const label=id=>classes.find(c=>c.id===id).name;
 const titles={measure:'Микрометр и щуп',case:'Ящик с моделями · Выбрать шасси',body:'Кузов и окраска',spare:'Вторая модель · Выбрать раму',
- tyres:'Заменить шины',removed:'Примерить снятую пару',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
+ tyres:'Шины и запасные пары',removed:'Примерить снятую пару',service:'Обслужить привод',repair:'Ремонт модели',inspect:'Осмотреть модель на трассе',
  ride:'Настроить ходовую',paint:'Покраска и трафареты',gear:'Трибка и ведомая шестерня',wheels:'Диски и проточка шин',
  aero:'Настроить крыло',check:'Техком',bench:'Сравнить на стенде',motor:'Настроить мотор'};
 function serviceNote(car){
@@ -130,7 +130,7 @@ export function workplace(ui){
   }else if(key==='measure'||key==='truer')show('roll',key);
   else if(key==='inspect')ui.inspect();
   else if(key==='removed')ui.removed();
-  else if(key==='tyres')$('wearButton').click();
+  else if(key==='tyres')ui.tyres();
   else if(key==='service')ui.service();
   else ui.tune(key);
  }

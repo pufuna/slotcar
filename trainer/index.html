@@ -565,6 +565,7 @@
 <div id="setTitle"><h2>Задние шины</h2><span>Мотор <b id="setTemp"></b></span></div>
 <div id="setTabs" role="group" aria-label="Пара колёс">
 <button id="setMounted" aria-pressed="true">На модели</button><button id="setSpare" aria-pressed="false" disabled>Снятая пара</button>
+<button id="setBox" aria-pressed="false" disabled>Ящик</button>
 </div>
 <p id="setLabel"></p>
 <div id="setGrid">
@@ -577,12 +578,30 @@
 </div>
 <div id="tyreSwitch"></div>
 <div id="setScale"><span title="Путь по вращению колёс с учётом пробуксовки">Пробег колёс <b id="setTravel"></b></span><span>Износ</span><progress id="setWear" max="1" value="0" aria-label="Износ шин"></progress><b id="setPercent"></b></div>
+<div id="pairCompare" hidden>
+ <small>Сравнение, мм</small><small id="pairFrom"></small><small id="pairTo"></small><small>Разница</small>
+ <span>Клиренс</span><b id="currentGap"></b><b id="previewGap"></b><b id="deltaGap"></b>
+ <span title="Путь модели за один оборот вала двигателя без пробуксовки">За оборот мотора</span><b id="currentTravel"></b><b id="previewTravel"></b><b id="deltaTravel"></b>
+</div>
 <p id="setHelp" role="status"></p>
 <div class="buttons"><button id="backTyres">Назад</button><button id="tyreLathe" title="Проточка задней пары на станке">Станок</button><button id="tyreService">Привод</button><button id="changeSet">Новая пара</button></div>
 </section>
 <section id="tunePanel" hidden>
  <div id="fitMain">
+  <div id="boxSort" role="group" aria-label="Сортировка пар. Повторное нажатие меняет порядок">
+   <button data-order="recent" title="По времени снятия">По снятию</button>
+   <button data-order="diameter" title="По меньшему из двух диаметров">Диаметр</button>
+   <button data-order="compound" title="От мягких к жёстким">Жёсткость</button>
+   <button data-order="wear" title="По доле израсходованного клиренса">Износ</button>
+  </div>
   <div id="fitView"></div>
+  <div id="boxFoot">
+   <button id="boxPrev" title="Предыдущая пара · LB" aria-label="Предыдущая пара">‹</button>
+   <b id="boxIndex" aria-live="polite"></b>
+   <button id="boxNext" title="Следующая пара · RB" aria-label="Следующая пара">›</button>
+   <button id="boxPage" title="Следующий лоток"></button>
+   <button id="boxReset" title="Вернуть вид ящика">Вернуть вид</button>
+  </div>
   <div class="fitHeader"><small id="fitLabel"></small><b id="fitName"></b></div>
   <div id="fitFoot"><span id="fitHint"></span><button id="fitReset">Вернуть вид</button></div>
  </div>

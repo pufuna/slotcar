@@ -99,9 +99,9 @@ export function pitMenu(world){
   if(members.length)update(true);
   else park();
  }
- function fit(profile,task,variants,damage,force=false,wear=0){
+ function fit(profile,task,variants,damage,force=false,wear=0,wheelCase=null){
   const next=members.find(p=>p.lane===own)??world.entry();
-  const entry={...next,profile,desk:true,task,variants,tray:!!variants,damage,
+  const entry={...next,profile,desk:true,task,variants,wheelCase,tray:!!variants,damage,
    bare:!['aero','repair','archLeft','archRight'].includes(task),wear,paint:world.paint(profile.id)};
   $('fitView').append(view);
   const reset=force||trial!==task;
