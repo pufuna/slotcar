@@ -1,5 +1,6 @@
 import {rollReading} from './bench-roll.js';
 import {meshMeter} from './mesh-meter.js';
+import {coastControls} from './coast-ui.js';
 
 const $=id=>document.getElementById(id);
 const mm=n=>n.toFixed(2).replace('.',',')+' мм';
@@ -7,7 +8,8 @@ const mm=n=>n.toFixed(2).replace('.',',')+' мм';
 // No simulation ticks here. Only an explicit motor adjustment changes the car.
 export function rollControls(pits,refresh,ui){
  const angle=$('rollAngle'),play=$('rollPlay'),body=$('rollBody');
- let profile,wear,frame,last,gear=false,bare=false,gauge=false;
+ let profile,wear,frame,last,gear=false,bare=false,gauge=false,coast=false;
+ const test=coastControls(ui);
  const meter=meshMeter(ui,()=>{stop();move(+angle.value)});
  function stop(){
   if(frame!=null)cancelAnimationFrame(frame);
@@ -44,18 +46,21 @@ export function rollControls(pits,refresh,ui){
   frame=requestAnimationFrame(tick);
  }
  function step(degrees){stop();move(+angle.value+degrees)}
- function view(next,measure=false){
+ function view(next,measure=false,trial=false){
   gear=next;
-  if(gauge!==measure){
-   gauge=measure;angle.value=0;stop();
+  if(gauge!==measure||coast!==trial){
+   gauge=measure;coast=trial;angle.value=0;stop();
   }
   refresh(true);
  }
  function set(entry){
   profile=entry.profile;wear=entry.wear;
   if(gauge)meter.open();else meter.close();
+  if(coast)test.open();else test.close();
+  $('rollBar').hidden=coast;
+  $('rollCoast').ariaPressed=String(coast);
   const reading=read(),s=profile.setup;
-  Object.assign(entry,{task:'roll',reading,gearView:gear,bare:gear||bare});
+  Object.assign(entry,{task:'roll',reading,gearView:gear,coastView:coast,bare:gear||bare||coast});
   $('rollModel').querySelector('b').textContent=profile.name+' · '+$('homeFrame').querySelector('b').textContent;
   $('rollModel').querySelector('small').textContent='Трибка '+s.pinion+'  /  Шестерня '+s.spur;
   $('rollAngleText').textContent=gauge?'Задняя ось':'Вал мотора';
@@ -64,17 +69,19 @@ export function rollControls(pits,refresh,ui){
   play.title=(gauge?'Повернуть заднюю ось':'Прокатить модель')+' · Пробел';
   if(!gauge)$('rollLength').textContent=mm(reading.travel);
   $('rollDiameter').textContent='Ø '+mm(reading.diameter);
-  $('rollRear').ariaPressed=String(!gear);$('rollGear').ariaPressed=String(gear&&!gauge);
+  $('rollRear').ariaPressed=String(!gear&&!coast);$('rollGear').ariaPressed=String(gear&&!gauge);
   $('rollGauge').ariaPressed=String(gauge);
-  body.hidden=gear;
+  body.hidden=gear||coast;
   body.textContent=bare?'Поставить кузов':'Снять кузов';
  }
  function reset(){
-  angle.value=0;gear=bare=gauge=false;meter.close();stop();
+  angle.value=0;gear=bare=gauge=coast=false;test.close();meter.close();stop();
   profile=wear=null;
  }
  function handle(action){
+  if(coast&&!['chassis','back','camera','view'].includes(action)){test.handle(action);return}
   switch(action){
+   case 'chassis':view(false,false,!coast);break;
    case 'back':$('rollHead').querySelector('.toDesk').click();break;
    case 'camera':view(!gear);break;
    case 'view':view(true,!gauge);break;
@@ -91,6 +98,7 @@ export function rollControls(pits,refresh,ui){
  play.onclick=toggle;
  angle.oninput=()=>{stop();move(+angle.value)};
  $('rollHome').onclick=()=>{stop();move(0)};
+ $('rollCoast').onclick=()=>view(false,false,true);
  $('rollGauge').onclick=()=>view(true,true);
  $('rollGear').onclick=()=>view(true);
  $('rollRear').onclick=()=>view(false);

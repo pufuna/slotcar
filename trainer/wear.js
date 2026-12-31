@@ -3,6 +3,10 @@ import {gearDimensions} from './gearing.js';
 import {factoryRadius,freshClearance,wheelKit} from './wheel-kit.js';
 export {freshClearance};
 export const tyreLife=3600;
+// Match the existing 1.2% run-in over the first 0.20 mm of radius.
+// Resolve the two shoulders before saturation, then weight by axle load.
+export const bedFraction=loss=>Math.min(1,Math.max(0,loss/.2));
+export const bedGain=.012;
 export const referenceSpeed=8;
 
 // Effective exposure in seconds at 8 m/s. Preserve the one-hour club
@@ -80,11 +84,24 @@ export class TyreSet{
   // the bench can display the same values the integrator actually uses.
   this.treatmentGrip=.035*surface;
   this.treatmentDrag=.36*Math.max(0,surface);
-  this.grip=(1+.012*Math.min(1,this.loss/.2)-.14*low**2)*(1+this.treatmentGrip);
+  this.bedLeft=bedFraction(this.leftLoss);
+  this.bedRight=bedFraction(this.rightLoss);
+  this.groundLoss=.14*low**2;
+  // Retain the former pair-averaged value for mixed SC54 sessions.
+  this.grip=(1+bedGain*bedFraction(this.loss)-this.groundLoss)*(1+this.treatmentGrip);
   const tilt=this.gearSide*(this.leftLoss-this.rightLoss)/2;
   this.gearGap=this.gearRadius===null?null:this.diameter/2+tilt-this.gearRadius;
   this.rub=this.gearGap===null?0:Math.min(1,Math.max(0,-this.gearGap/.25));
   this.drag=3*this.rub+4*Math.max(0,1-this.clearance/.18)**2+this.treatmentDrag;
+ }
+ // Positive skew loads the left wheel. A lifted wheel contributes
+ // no grip. The common chassis clearance and treatment act only once.
+ bedAt(skew=0){
+  return .5*((1+skew)*this.bedLeft+(1-skew)*this.bedRight);
+ }
+ contactGrip(skew=0){
+  if(this.bedLeft===this.bedRight)return this.grip;
+  return (1+bedGain*this.bedAt(skew)-this.groundLoss)*(1+this.treatmentGrip);
  }
  // At the reference pace both sponges lose the same squared radius per
  // second. With different starting diameters the short side loses height

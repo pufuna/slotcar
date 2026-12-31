@@ -2234,3 +2234,58 @@ body.atDesk:has(#desk[data-page=roll]) main{height:100vh}
  #rollModel small{display:none}
  #rollHead button{padding-inline:9px}
 }
+
+/* Side-by-side coast measurements on a copy of the active car. */
+#desk:has(#coastPanel:not([hidden])){grid-template-columns:clamp(314px,28vw,420px) minmax(0,1fr)}
+#desk:has(#coastPanel:not([hidden])) #deskStage{grid-column:2}
+#coastPanel,#coastBar,#wheelBed{background:var(--paper);color:var(--primary);font-variant-numeric:tabular-nums}
+#coastPanel{grid-area:1/1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:safe center;padding:clamp(86px,11vh,125px) 7% 14px;gap:clamp(8px,1.55vh,18px);font-size:clamp(14px,1.08vw,18px)}
+#coastPanel>*{flex-shrink:0}
+#coastTitle,#coastRead,#coastActions{display:flex;align-items:center;justify-content:space-between}
+#coastTitle{font-size:1.28em;padding-bottom:.6em;border-bottom:var(--line)}
+#coastTitle small{font-size:.64em;margin:0}
+#coastRead small{font-size:.82em;margin:0;color:inherit}
+#coastRead b{display:block;font-size:1.9em}
+#coastRead span{display:block;min-height:1.35em;font-size:.92em}
+#coastRead>div+div,#coastGain{color:var(--good)}
+#coastRead>div+div{text-align:right}
+#coastRead>div+div small{justify-content:end}
+#coastPlot{display:block;width:100%;height:clamp(61px,11vh,122px)}
+#coastPanel .meshAxis{padding:0}
+#coastJobs{display:grid;gap:.45em}
+#coastPanel button{font-size:.94em;min-height:2.55em;height:auto;padding:.42em .72em;background:var(--tile);color:var(--primary)}
+#coastPanel button:hover:not(:disabled){background:var(--hover)}
+#coastPanel #coastJobs button{gap:.62em;text-align:left;justify-content:flex-start;border:1px solid transparent}
+#coastJobs button:before{display:block;content:"";width:1.12em;height:1.12em;border:1px solid #918780;border-radius:4px;box-sizing:border-box}
+#coastJobs b{margin-left:auto;font-size:.95em}
+#coastJobs .worn b{color:var(--red)}
+#coastJobs button:disabled{opacity:.68}
+#coastPanel #coastJobs button[aria-pressed=true]{background:#e8f4ec;border-color:#08735f6e;color:var(--good);opacity:1}
+#coastJobs button[aria-pressed=true]:before{content:"✓";text-align:center;line-height:1.1em;background:var(--good);border:0;color:white}
+#coastActions{gap:.65em}
+#coastActions button{flex:1}
+#coastPanel #coastApply:enabled{color:white;background:var(--red)}
+#coastTip{margin:0;color:var(--muted);font-size:.92em;line-height:1.3;min-height:3.9em}
+#coastBar{grid-area:2/1/3/-1;padding-inline:2.5vw;display:flex;align-items:center;justify-content:space-between;border-top:var(--line)}
+#coastBar small{font-size:clamp(11px,.94vw,16px);letter-spacing:.04em}
+#coastBar b{font-size:clamp(16px,1.43vw,25px)}
+#coastGrip,#wheelBedGain{color:var(--good)}
+#wheelBed{padding:0 0 9px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;font-size:12px}
+#wheelBed span{display:block;color:var(--muted)}
+#wheelBed b{font-size:14px}
+@media(max-height:700px){
+ #coastPanel{gap:6px;padding:68px 6% 6px;font-size:14px}
+ #coastTitle{font-size:1.15em;padding-bottom:.38em}
+ #coastRead b{font-size:1.55em}
+ #coastPanel button{min-height:2.2em}
+ #coastTip{min-height:2.65em}
+ #coastPlot{height:60px}
+}
+@media(max-width:1020px){
+ #rollHead button{padding-inline:10px}
+ #coastBar small{font-size:10px}
+ #coastBar b{font-size:14px}
+}
+@media(max-width:860px){
+ #rollHead #rollModel,#coastBar>div:last-child{display:none}
+}

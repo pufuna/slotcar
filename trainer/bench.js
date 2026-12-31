@@ -21,22 +21,27 @@ function startTemperature(profile,course,warm,wear){
  return 22;
 }
 
-// Two independent free rolls from 5 m/s, on identical tyres. Use the
-// selected work for the second run, or just straighten the shell when
-// inspecting a sample impact.
-export function shellCoast(profile,game,damage,tyres,preview){
- function roll(condition){
-  const s=straight(profile,game.course);
-  Object.assign(s.tyres,tyres);
-  if(tyres===game.tyres){
-   Object.assign(s.mechanics,game.mechanics);
-   s.motorTemp=game.motorTemp;
-  }
-  s.damage={...condition};
-  s.v=s.wheelSpeed=5;
-  for(let i=0;i<12/dt&&s.v>=.01;i++)s.tick(0,0);
-  return s.s;
+// Match the existing repair trial exactly. Keep the clock, contact
+// patches, tyres, motor and axle of the measured car completely idle.
+export function coastTrial(game,mechanics=game.mechanics,{profile=game.car,damage=game.damage,tyres=game.tyres,trace=true}={}){
+ const s=straight(profile,game.course);
+ Object.assign(s.tyres,tyres);
+ if(tyres===game.tyres){
+  Object.assign(s.mechanics,mechanics);
+  s.motorTemp=game.motorTemp;
  }
+ s.damage={...damage};
+ s.v=s.wheelSpeed=5;
+ const curve=trace?[s.v]:null;
+ let ticks=0;
+ while(ticks<12/dt&&s.v>=.01){
+  s.tick(0,0);ticks++;
+  if(trace&&(ticks%12===0||s.v<.01))curve.push(s.v);
+ }
+ return {distance:s.s,time:ticks*dt,curve};
+}
+export function shellCoast(profile,game,damage,tyres,preview){
+ const roll=damage=>coastTrial(game,game.mechanics,{profile,damage,tyres,trace:false}).distance;
  if(!preview){preview={...damage};straighten(preview)}
  return {before:roll(damage),after:roll(preview)};
 }

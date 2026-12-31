@@ -26,6 +26,18 @@ export function overhaul(state,car,job){
  for(const key of operations[job].keys)state[key]=0;
  return true;
 }
+// Use the very same operations for a what-if coast test and service.
+// New supports already carry lubricant. Never double-count the oil.
+export function runningService(s,jobs){
+ if(s.out||s.loose||!Array.isArray(jobs)||!jobs.length)return null;
+ const next={...s.mechanics};
+ for(const job of jobs){
+  if(!['oil','supports','bearings'].includes(job))return null;
+  if(s.mechanics[operations[job].keys[0]]<=0)return null;
+  overhaul(next,s.car,job);
+ }
+ return next;
+}
 export function newMechanics(saved){
  const state={axleTurns:0,motorTurns:0,dry:0,support:0,gear:0,bearing:0,carbon:0,collector:0,dustL:0,dustR:0,motorSeat:0};
  if(saved)for(const key of Object.keys(state)){

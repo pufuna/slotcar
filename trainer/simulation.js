@@ -58,7 +58,7 @@ export class Session{
   // total distance would make every earlier lap spin faster as tyres wear.
   this.driveTravel=0;
   this.meshFace=this.meshFree=0;
-  this.axleScrub=true;this.preciseGate=true;
+  this.axleScrub=true;this.preciseGate=true;this.splitBed=true;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
@@ -175,7 +175,7 @@ export class Session{
   const {power}=this.car;
   // Same motor and gears. A smaller wheel raises shaft rpm for a given
   // road speed and increases tractive force per unit of motor torque.
-  const {ratio,grip,drag}=this.tyres;
+  const {ratio,drag}=this.tyres;
   const board=this.car.kit?.board,pickup=pickupEfficiency(this.damage.brush);
   // The E-Com minimum is a start voltage. A moving car can still coast
   // or trim its speed below it. A release always clears the ESC command.
@@ -210,6 +210,7 @@ export class Session{
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
   const loadGrip=this.updateLoad(k);
+  const grip=this.splitBed?this.tyres.contactGrip(this.skew):this.tyres.grip;
   this.gripFactor=this.contact.sample(this.s,this.slide,this.drift,k,this.skew)*loadGrip*grip*damageGrip(this,this.v);
   const available=traction(this.car,this.v)*this.gripFactor;
   const corner=Math.min(.92,Math.abs(this.slide)*.84);

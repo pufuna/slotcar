@@ -1,4 +1,4 @@
-import {TyreSet} from './wear.js';
+import {TyreSet,bedGain} from './wear.js';
 import {materials,cuts} from './wheel-kit.js';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
@@ -56,6 +56,9 @@ export function lathe(profile,installed){
  $('wheelRight').textContent=diam(t.rightLoss)+' мм';
  // Match the subtraction on the two displayed micrometre readings.
  $('wheelDiff').textContent=fmt(Math.abs(microns(t.leftLoss)-microns(t.rightLoss))/1000,3)+' мм';
+ $('wheelBedL').textContent=fmt(100*t.bedLeft,1)+' %';
+ $('wheelBedR').textContent=fmt(100*t.bedRight,1)+' %';
+ $('wheelBedGain').textContent=signed(100*bedGain*t.bedAt())+' %';
  $('wheelTimeValue').textContent=minutes?'+'+minutes+' мин':'Сейчас';
  $('wheelSpec').textContent=rim.name+' · '+materials[rim.material]+' · ширина '+fmt(rim.width,1)+
   ' мм · ось '+fmt(axle)+' мм · '+(rim.measured?'':'≈ ')+fmt(rim.grams)+' г за пару дисков';

@@ -58,7 +58,7 @@ export function changePracticeLane(current,index,surfaces,shared=false){
  else finishPracticeDeslot(current);
  const next=new Session(index,current.car,current.course,surfaces[index]);
  for(const key of ['clock','tyres','mechanics','damage','motorTemp','offs','impacts',
-  'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate'])next[key]=current[key];
+  'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate','splitBed'])next[key]=current[key];
  if(current.sparePair)next.sparePair=current.sparePair;
  const history=new Map(current.otherLanes);
  history.set(current.index,current.laps);

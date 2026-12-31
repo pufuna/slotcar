@@ -212,6 +212,11 @@ export function workplace(ui){
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
    if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
    if(e.code==='KeyM'){roll.handle('view');return true}
+   if(e.code==='KeyB'){roll.handle('chassis');return true}
+   if(!$('coastPanel').hidden){
+    if(e.code==='Space'&&e.target.tagName==='BUTTON')return false;
+    if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}
+   }
    if(!$('meshPanel').hidden){
     if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){roll.handle('start');return true}
     if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}

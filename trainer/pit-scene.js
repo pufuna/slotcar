@@ -422,8 +422,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
    if(reset){
     zoom=1;
     if(task==='roll'){
-     angle=gearView?1.13:.072;
-     yaw=gearView?1.26:.115;
+     angle=gearView?1.13:entries[0].coastView?.49:.072;
+     yaw=gearView?1.26:entries[0].coastView?-.16:.115;
     }else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
     else{
      angle=drawer ? 1.27 : task ? (task==='aero'?.33:task==='gear'?.92:1.13) : detail ? .47 : count===1 ? .35 : .49;

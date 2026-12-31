@@ -9,7 +9,7 @@ import {pilotStats} from './pilot-stats.js';
 import {statisticsPanel} from './stats-ui.js';
 import {serviceMenu} from './service-ui.js';
 import {shellMotion} from './shell-motion.js';
-import {displayCondition,maintenanceDue,operations} from './mechanics.js';
+import {displayCondition,maintenanceDue,operations,runningService} from './mechanics.js';
 import {localDesk} from './pit-parts.js';
 import {pitMenu} from './pit-menu.js';
 import {trackBuilder} from './builder.js';
@@ -578,6 +578,14 @@ const pits=pitMenu({
 });
 desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar,resume:()=>paused,
  stored:id=>practiceBox.stored(id),
+ serviceRoll(jobs){
+  if(!desk.rolling||multiplayer.active||botRace)return false;
+  const next=runningService(game,jobs);
+  if(!next)return false;
+  Object.assign(game.mechanics,next);
+  applyBenchWork(game);
+  return true;
+ },
  setSeat(mm){
   if(!desk.rolling||multiplayer.active||botRace||!setMotorSeat(game,mm))return false;
   applyBenchWork(game);

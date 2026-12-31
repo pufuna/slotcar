@@ -50,6 +50,7 @@ export class HeatQueue{
   for(const s of this.cars){
    s.archDrag=start.archDrag;
    s.splitHeat=start.splitHeat;
+   s.splitBed=start.splitBed;
    s.axleScrub=start.axleScrub;
    s.preciseGate=start.preciseGate;
    if(!s.car.kit&&start.stockHeat){
@@ -221,11 +222,12 @@ function brakePlan(session,{n,brake,level,margin,cornerPace,confidence,drag}){
   jobs=session.jobs?.length;
   const effectiveBrake=brake*pickup*delivery;
   const t=session.tyres;
+  const pairGrip=session.splitBed?t.contactGrip():t.grip;
   // v² |k| / margin² = (base grip + aero v²) × tyre and track factor.
   for(let i=0;i<n;i++){
    const x=(i+n-span/2)%n/span,j=Math.floor(x);
    const patch=known[j]+(x-j)*(known[(j+1)%sections]-known[j]);
-   const change=t.grip*(1+patch)-1;
+   const change=pairGrip*(1+patch)-1;
    // Back off for lost grip. Leave some reserve when grip improves.
    const grip=1+(change>0?change*confidence:change);
    const target=cornerPace*Math.sqrt(car.grip/Math.max(.01,turn[i]/grip-car.aero));

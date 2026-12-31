@@ -76,6 +76,7 @@
    <button id="rollRear" aria-pressed="true">Сзади</button>
    <button id="rollGear" aria-pressed="false">Зацепление</button>
    <button id="rollGauge" aria-pressed="false" title="Проверить зазор и положение мотора · M">Промер</button>
+   <button id="rollCoast" aria-pressed="false" title="Проверить выбег и опоры · B" aria-keyshortcuts="B">Выбег</button>
   </div>
   <button id="rollBody">Снять кузов</button>
  </div>
@@ -103,6 +104,35 @@
   <div id="meshActions"><button id="meshZero">В номинал</button><button id="meshApply">Закрепить</button></div>
   <small id="meshHint">↑ ↓ Сдвиг · X Трибка · Enter Закрепить</small>
  </section>
+ <section id="coastPanel" hidden aria-label="Выбег с пяти метров в секунду">
+  <div id="coastTitle">Выбег с 5 м/с <small>Тормоз 0%</small></div>
+  <div id="coastRead">
+   <div><small>Сейчас</small><b id="coastNow"></b><span id="coastTime"></span></div>
+   <div><small>После работ</small><b id="coastForecast"></b><span id="coastLater"></span></div>
+  </div>
+  <div>
+   <svg id="coastPlot" viewBox="0 0 300 94" preserveAspectRatio="none" role="img" aria-label="Скорость по времени">
+    <path d="M4 5H296M4 45H296M4 5V85H296M150 5V85M296 5V85" stroke="currentColor" opacity=".16" fill="none"/>
+    <path id="coastNext" fill="none" stroke="#08735f" stroke-width="2.8" stroke-linecap="round"/>
+    <path id="coastCurrent" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+   </svg>
+   <div class="meshAxis"><span>0 с</span><span id="coastGain"></span><span id="coastEnd"></span></div>
+  </div>
+  <div id="coastJobs" role="group" aria-label="Сравнить обслуживание">
+   <button id="checkOil" aria-pressed="false" data-service="oil"><span>Расход смазки оси</span><b></b></button>
+   <button id="checkAxle" aria-pressed="false" data-service="supports"><span></span><b></b></button>
+   <button id="checkMotor" aria-pressed="false" data-service="bearings"><span>Подшипники мотора</span><b></b></button>
+  </div>
+  <p id="coastTip" role="status"></p>
+  <div id="coastActions"><button id="coastClear">Снять выбор</button><button id="coastApply" disabled>Обслужить</button></div>
+ </section>
+ <div id="coastBar" hidden>
+  <div><small>Слева · приработка</small><b id="coastLeft"></b></div>
+  <div><small>Справа · приработка</small><b id="coastRight"></b></div>
+  <div><small>К зацепу пары</small><b id="coastGrip"></b></div>
+  <div><small>Клиренс</small><b id="coastGap"></b></div>
+  <div><small>Под шестернёй</small><b id="coastSpur"></b></div>
+ </div>
  <div id="rollBar" hidden>
   <div><small id="rollLengthText">За оборот вала</small><b id="rollLength"></b></div>
   <div><small id="rollDiameterText">Задние шины</small><b id="rollDiameter"></b></div>
@@ -646,6 +676,11 @@
   </div>
   <div id="wheelPair">
    <span>Ø левой<b id="wheelLeft"></b></span><span>Ø правой<b id="wheelRight"></b></span><span>Разница<b id="wheelDiff"></b></span>
+  </div>
+  <div id="wheelBed">
+   <div><span>Приработка слева</span><b id="wheelBedL"></b></div>
+   <div><span>Справа</span><b id="wheelBedR"></b></div>
+   <div><span>К зацепу пары</span><b id="wheelBedGain"></b></div>
   </div>
   <div id="wheelLimit"></div>
   <div id="wheelCoat">

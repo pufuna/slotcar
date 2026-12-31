@@ -35,7 +35,7 @@ export function dynamicBrake(car,v,ratio=1){
 export function detachedBrake(session,longitudinal){
  const {car,mechanics,tyres,motorTemp}=session;
  if(!car.kit?.board?.autoBrake)return 0;
- const grip=car.grip*(1-car.guideShare)*tyres.grip;
+ const grip=car.grip*(1-car.guideShare)*(session.splitBed?tyres.contactGrip():tyres.grip);
  return Math.min(grip,dynamicBrake(car,longitudinal,tyres.ratio)*
   conductance(car,motorTemp,mechanics)*meshEfficiency(mechanics));
 }

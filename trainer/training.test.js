@@ -12077,14 +12077,15 @@ test('Solid axle resistance costs speed and rubber on a bend but leaves matched 
  }
 });
 
-test('SC54 negotiates pile-ups, gate timing and axle scrub independently before green',()=>{
- for(const legacy of [false,true])for(const oldGate of [false,true])for(const oldHits of [false,true]){
+test('SC54 negotiates bedding, pile-ups, gate timing and axle scrub independently before green',()=>{
+ for(const oldBed of [false,true])for(const legacy of [false,true])for(const oldGate of [false,true])for(const oldHits of [false,true]){
   const slots=[1,4,6],host=new RaceStart(true,1,slots);
   const guests=slots.slice(1).map(i=>new RaceStart(false,i,slots));
   host.loaded(0);
   let jobs=[];
   for(const g of guests){
    const ready=g.loaded(0)[0][1];
+   if(oldBed&&g.local===4)delete ready.bed;
    if(legacy&&g.local===6)delete ready.scrub;
    if(oldGate&&g.local===4)delete ready.gate;
    if(oldHits&&g.local===6)delete ready.hits;
@@ -12097,15 +12098,18 @@ test('SC54 negotiates pile-ups, gate timing and axle scrub independently before 
   }
   for(const peer of [host,...guests]){
    assert.ok(peer.green&&peer.archDrag&&peer.splitHeat);
+   assert.equal(peer.splitBed,!oldBed);
    assert.equal(peer.axleScrub,!legacy);assert.equal(peer.preciseGate,!oldGate);assert.equal(peer.orderedHits,!oldHits);
   }
   const s=new Session(0,tunedProfile('es32'));s.axleScrub=host.axleScrub;
   s.preciseGate=host.preciseGate;
+  s.splitBed=host.splitBed;
   const next=changePracticeLane(s,1,[null,new RubberLane()]);
+  assert.equal(next.splitBed,!oldBed);
   assert.equal(next.axleScrub,!legacy);assert.equal(next.preciseGate,!oldGate);
  }
  const g=new RaceStart(false,1,[0,1]);g.loaded(0);g.receive(0,{t:'start'},5);
- assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);assert.equal(g.orderedHits,false);
+ assert.equal(g.splitBed,false);assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);assert.equal(g.orderedHits,false);
 });
 
 test('Pair truing selects the least cut available on both sides and bench pickup follows the selected set',()=>{
@@ -15055,4 +15059,135 @@ test('The shell coast trial reflects a tight motor setting and never wears the m
  assert.ok(tight>0&&tight<stock);
  assert.equal(stock,loose);
  assert.equal(stock,roll(0));
+});
+
+import {coastTrial} from './bench.js';
+import {runningService} from './mechanics.js';
+import {bedGain,bedFraction} from './wear.js';
+
+test('Bedding follows each sponge before and after saturation with mirrored axle loads',()=>{
+ assert.equal(bedFraction(0),0);assert.equal(bedFraction(.2),1);
+ for(const {id} of classes)for(const treatment of ['normal','sticky','dry']){
+  const p=tunedProfile(id,'black',{treatment});
+  const fresh=new TyreSet(id,p.setup);
+  assert.equal(fresh.bedAt(),0);
+  for(const time of [30,600,850,1220,2400,3600]){
+   const [a,b,level]=[1,-1,0].map(skew=>{
+    const t=new TyreSet(id,p.setup);t.advance(time,time,skew);return t;
+   });
+   assert.equal(a.bedLeft,b.bedRight);
+   assert.equal(a.bedRight,b.bedLeft);
+   for(const skew of [-1,-.7,0,.7,1]){
+    assert.equal(a.contactGrip(skew),b.contactGrip(-skew));
+    assert.equal(level.contactGrip(skew),level.grip);
+    const expected=(1+bedGain*a.bedAt(skew)-a.groundLoss)*(1+a.treatmentGrip);
+    assert.ok(Math.abs(a.contactGrip(skew)-expected)<1e-14);
+   }
+   if(time===850){
+    assert.equal(a.bedLeft,1);
+    assert.ok(a.bedRight<1&&a.bedRight>0);
+    assert.ok(a.contactGrip(1)>a.contactGrip(-1));
+    assert.equal(a.bedAt(-1),a.bedRight);
+   }
+   if(time===3600){
+    assert.equal(level.bedAt(),1);
+    assert.equal(level.clearance,0);
+   }
+  }
+ }
+});
+test('Bedding stays with a used pair through removal, treatment and lane change until truing exposes fresh rubber',()=>{
+ for(const {id} of classes){
+  const s=usedCar(id,{treatment:'sticky'}),snapshot=t=>[t.bedLeft,t.bedRight,t.leftLoss,t.rightLoss];
+  s.splitBed=false;
+  const a=snapshot(s.tyres);
+  assert.ok(a[0]>a[1]&&a[1]>0);
+  const renewed=refitPractice(s,s.car,{renew:true});
+  assert.equal(renewed.tyres.surfaceAge,0);
+  assert.equal(renewed.splitBed,false);
+  assert.deepEqual(snapshot(renewed.tyres),a);
+  const spare=changePair(renewed);
+  assert.deepEqual(snapshot(spare.tyres),[0,0,0,0]);
+  const lane=changePracticeLane(spare,1,freshLanes());
+  const back=changePair(lane,true);
+  assert.deepEqual(snapshot(back.tyres),a);
+  const cut=refitPractice(back,proposed(back,{clearance:matchCut(back.tyres)}));
+  assert.equal(cut.tyres.seconds,s.tyres.seconds);
+  assert.deepEqual(snapshot(cut.tyres),[0,0,0,0]);
+ }
+});
+test('Bedding shader preserves left and right running bands and clears on a fresh set',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const model=buildModel(id),s=usedCar(id),shader={...ShaderLib.standard,uniforms:{}};
+   model.getObjectByName('rear-wheels').getObjectByName('tyres').material.onBeforeCompile(shader);
+   const band=shader.uniforms.tyreBed.value;
+   model.setWear(s.tyres);
+   assert.equal(band.x,s.tyres.bedLeft);assert.equal(band.y,s.tyres.bedRight);
+   model.setWheelTravel(.003);
+   assert.equal(band.x,s.tyres.bedLeft);assert.equal(band.y,s.tyres.bedRight);
+   model.setWear(0);assert.equal(band.x,0);assert.equal(band.y,0);
+   releaseDisplay(model);
+  }
+ }finally{delete globalThis.document}
+});
+test('Coast diagnostics reproduce the 5 m/s repair trial and charge only the selected operations',()=>{
+ for(const {id} of classes){
+  const s=usedCar(id);
+  const original=JSON.stringify([s.mechanics,s.damage,s.tyres,s.s,s.clock,s.motorTemp,s.v,s.laps]);
+  const current=coastTrial(s);
+  assert.equal(current.distance,shellCoast(s.car,s,s.damage,s.tyres).before);
+  assert.equal(current.curve[0],5);
+  assert.ok(current.curve.at(-1)<.01&&current.time>0);
+  const oil=runningService(s,['oil']),supports=runningService(s,['supports']),motor=runningService(s,['bearings']);
+  const both=runningService(s,['supports','bearings']);
+  assert.deepEqual(oil,{...s.mechanics,dry:0});
+  assert.deepEqual(supports,{...oil,support:0});
+  assert.deepEqual(motor,{...s.mechanics,bearing:0});
+  assert.deepEqual(both,{...supports,bearing:0});
+  assert.deepEqual(runningService(s,['oil','supports','bearings']),both);
+  const work=coastTrial(s,both),lubed=coastTrial(s,oil);
+  assert.ok(current.distance<lubed.distance&&lubed.distance<work.distance);
+  assert.ok(current.time<=lubed.time&&lubed.time<=work.time);
+  assert.ok(work.curve.every((v,i)=>!i||work.curve[i-1]>=v));
+  assert.equal(JSON.stringify([s.mechanics,s.damage,s.tyres,s.s,s.clock,s.motorTemp,s.v,s.laps]),original);
+  Object.assign(s.mechanics,both);
+  afterService(s);
+  assert.deepEqual(coastTrial(s),work);
+  assert.equal(runningService(s,['oil']),null);
+ }
+});
+test('Coast diagnostics reject non-running repairs, empty plans and an off-slot car without partial work',()=>{
+ const s=usedCar(),state={...s.mechanics};
+ for(const jobs of [[],['oil','mesh'],['bearing'],['collector'],['oil','unknown'],undefined]){
+  assert.equal(runningService(s,jobs),null);
+ }
+ s.deslot();
+ assert.equal(runningService(s,['oil']),null);
+ assert.deepEqual(s.mechanics,state);
+});
+
+test('Bedding on the loaded shoulder changes corner grip at the fixed tick while legacy rooms retain the pair mean',()=>{
+ const p=tunedProfile('prod24'),result=[];
+ for(const k of [-2.5,0,2.5]){
+  const trial=split=>{
+   const s=new Session(3,p);
+   s.tyres.advance(690,690,.78);
+   s.track={...s.track,pose:()=>({k,slope:0})};
+   s.started=true;s.s=0;s.v=s.wheelSpeed=3;
+   s.contact.sample=()=>1;s.contact.deposit=()=>{};
+   s.splitBed=split;
+   const load=s.updateLoad(k);
+   const target=split?s.tyres.contactGrip(s.skew):s.tyres.grip;
+   s.tick(.2);
+   assert.ok(Math.abs(s.gripFactor-load*target)<1e-12);
+   return target;
+  };
+  result.push([trial(true),trial(false)]);
+ }
+ assert.ok(result[0][0]<result[1][0]&&result[1][0]<result[2][0]);
+ assert.equal(result[0][1],result[2][1]);
+ assert.ok(Math.abs(result[0][0]+result[2][0]-2*result[1][0])<1e-12);
 });

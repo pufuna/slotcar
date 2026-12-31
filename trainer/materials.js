@@ -20,14 +20,14 @@ export function grainMap(){
  return grain;
 }
 
-export function grainFinish(material,kind,detailLevel,wear={value:0}){
+export function grainFinish(material,kind,detailLevel,wear={value:0},bed){
  const wheel=kind==='foam'||kind==='rim';
  if(wheel)material.laneLight={value:new T.Color(1,1,1)};
  material.customProgramCacheKey=()=>kind;
  material.onBeforeCompile=shader=>{
   shader.uniforms.grainMap={value:grainMap()};
   shader.uniforms.detailLevel=detailLevel;
-  if(wheel)Object.assign(shader.uniforms,contactUniforms,{tyreWear:wear,laneLight:material.laneLight});
+  if(wheel)Object.assign(shader.uniforms,contactUniforms,{tyreWear:wear,tyreBed:bed??{value:new T.Vector2()},laneLight:material.laneLight});
   shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    localPos=position;`);
@@ -53,6 +53,11 @@ export function grainFinish(material,kind,detailLevel,wear={value:0}){
     float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.8);
     outgoingLight*=.74+dust.b*.53+crumb.r*.45-pores*.72;
     outgoingLight*=mix(.77+.22*cut+.1*trued+.12*grain,.9+.2*grain,wall);
+    // The polishing band follows each tyre on the common axle.
+    // The side wall and turned rim retain their original finish.
+    float bed=(localPos.z<0.?tyreBed.x:tyreBed.y)*(1.-wall);
+    outgoingLight*=1.+bed*(.34*pores-.055*trued);
+    outgoingLight+=vec3(.033,.035,.038)*bed*(.24+.55*cut+.4*grazing);
     float pickup=smoothstep(.54,.91,crumb.r)*tyreWear;
     outgoingLight+=vec3(.11,.085,.056)*pickup*(.65+.35*dust.b);
     outgoingLight+=vec3(.036,.037,.039)*tyreWear*(1.-wall)*(.28+cut);
@@ -85,7 +90,7 @@ export function grainFinish(material,kind,detailLevel,wear={value:0}){
     outgoingLight+=vec3(.68,.81,1.)*shine*(.04+fleck*.07);
    `
   };
-  shader.fragmentShader=(wheel?contactShader+'uniform float tyreWear;uniform vec3 laneLight;':'')+'varying vec3 localPos;uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader=(wheel?contactShader+'uniform float tyreWear;uniform vec2 tyreBed;uniform vec3 laneLight;':'')+'varying vec3 localPos;uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     if(detailLevel>1.5){${finishes[kind]}}
     ${wheel?'outgoingLight*=laneLight*localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));':''}
     #include <opaque_fragment>`);

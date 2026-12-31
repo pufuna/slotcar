@@ -1,7 +1,7 @@
 import {frontAxle,formulaRearX} from './formula-spec.js';
 import {formulaFront} from './formula-front.js';
 import {wheelKit, freshClearance} from './wheel-kit.js';
-import {referenceSpeed} from './wear.js';
+import {bedFraction,referenceSpeed} from './wear.js';
 import {drives,hubInset} from './drive.js';
 import {grainFinish} from './materials.js';
 import {detailLevel} from './light.js';
@@ -101,7 +101,7 @@ function rearWheels(car,x,stock,width,edge,kit){
  function mesh(parts,options,name){
   const geometry=mergeGeometries(parts);
   const part=new T.Mesh(geometry,new T.MeshStandardMaterial(options));
-  if(name==='tyres'||name==='rims')grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel,car.tyreUse);
+  if(name==='tyres'||name==='rims')grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel,car.tyreUse,car.tyreBed);
   part.name=name;rotor.add(part);
  }
  mesh(rubber,{color:0x292a2d,roughness:.81},'tyres');
@@ -114,6 +114,7 @@ function rearWheels(car,x,stock,width,edge,kit){
 
 export function fitWheels(car,id,tyres,setup){
  car.tyreUse={value:0};
+ car.tyreBed={value:new T.Vector2()};
  const kit=wheelKit(id,setup),width=kit.rim.width/(1000*car.scale.z),edge=kit.edge/(1000*car.scale.z);
  const wheels=[rearWheels(car,id==='f132'?formulaRearX:rearX,rearRadius(id),width,edge,kit)];
  wheels[0].userData.kit=kit;
@@ -164,6 +165,7 @@ export function fitWear(car){
   // changes, at the workbench and in a reversible forecast. A cut
   // exposes a fresh surface even if the pair retains its mileage.
   car.tyreUse.value=tyreUse((wear.exposure??0)*referenceSpeed);
+  car.tyreBed.value.set(bedFraction(wear.leftLoss??wear),bedFraction(wear.rightLoss??wear));
   // A scalar is still useful for a lathe preview with two identical cuts.
   const left=Math.round((wear.leftLoss??wear)*1000),right=Math.round((wear.rightLoss??wear)*1000);
   const key=left*10000+right;
