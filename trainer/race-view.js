@@ -1,10 +1,12 @@
 import {laneNumber} from './track.js';
 
 export const raceViews=['pilot','all','chase','hood'];
-export const viewTitle={pilot:'С места пилота',all:'Вся трасса',chase:'Погоня',hood:'С модели'};
-export const alternate={pilot:'Другой масштаб',all:'Вид сверху',chase:'Другая дистанция',hood:'Другой угол обзора'};
+export const viewTitle={stations:'Зона пилотов',pilot:'С места пилота',all:'Вся трасса',chase:'Погоня',hood:'С модели'};
+export const alternate={stations:'Весь ряд',pilot:'Другой масштаб',all:'Вид сверху',chase:'Другая дистанция',hood:'Другой угол обзора'};
 export const onTrack=s=>s.finish==null&&!(s.clock+1e-8<s.pitTime);
-export const viewLabel=(mode,alt)=>viewTitle[mode]+(alt?' · '+alternate[mode]:'');
+const stationLabels=['Зона пилотов','Весь ряд','Пульт крупно'];
+export const viewLabel=(mode,alt)=>mode==='stations'?stationLabels[+alt]:
+ viewTitle[mode]+(alt?' · '+alternate[mode]:'');
 export function lensFor(mode,alt,zoom,prefs){
  if(!alt)return {zoom,prefs};
  if(mode==='pilot')zoom=zoom<1.4?Math.min(2.1,zoom*1.5):Math.max(.8,zoom/1.5);
@@ -18,7 +20,14 @@ export function lensFor(mode,alt,zoom,prefs){
 export class RaceView{
  constructor(){this.reset()}
  reset(){
-  this.rival=null;this.alternate=false;
+  this.rival=null;this.alternate=false;this.stations=false;this.stationLens=0;
+ }
+ toggleStations(){
+  this.stations=!this.stations;this.stationLens=0;
+ }
+ changeLens(){
+  if(this.stations)this.stationLens=(this.stationLens+1)%stationLabels.length;
+  else this.alternate=!this.alternate;
  }
  current(own){return this.rival??own}
  // Pilots always listen from their own post. When spectating, swap
@@ -57,6 +66,7 @@ export function raceKey(e){
   case 'F5':return e.shiftKey?'prev':'next';
   case 'Home':return 'home';
   case 'F6':return 'mute';
+  case 'F7':return 'stations';
   case 'KeyT':return 'showOrder';
   case 'KeyI':return 'showCondition';
   case 'KeyN':return 'showNames';

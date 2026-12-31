@@ -1,7 +1,7 @@
 import {Vector3,Quaternion,Euler,MathUtils} from 'three';
 import {bodyBox} from './drive.js';
 import {unseated} from './motion.js';
-import {upper,lower,thigh,shin,shoulders,statures} from './marshal-model.js';
+import {upper,lower,thigh,shin,shoulders,statures,floor} from './marshal-model.js';
 import {wings} from './aero.js';
 
 const V=Vector3,Q=Quaternion;
@@ -10,7 +10,7 @@ const up=new V(0,1,0),ridge=new V(),sideways=new V();
 const down=new V(0,-1,0),rot=new Euler();
 const left=new V(),right=new V(),tip=new V(),hand=new V(),delta=new V(),pole=new V();
 const q=new Q(),wristRotation=new Q();
-export const floor=-.76;
+export {floor};
 const sides=[-1,1];
 
 export function station(post,i){
@@ -29,7 +29,7 @@ function orient(out,pitch,yaw,roll=0){
 
 // Intersect two spheres. The pole chooses the forward knee or backward
 // elbow, even when the hand turns around the guide. Never stretch a limb.
-function bend(a,b,end,dir,l,r,minimum=-Infinity,arm=0){
+export function bend(a,b,end,dir,l,r,minimum=-Infinity,arm=0){
  const origin=a.position;
  delta.subVectors(end,origin);
  const dist=delta.length();

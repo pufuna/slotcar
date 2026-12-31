@@ -98,24 +98,38 @@ function nameTags(layer){
   const line=el(layer,'div','nameLine'),tag=el(layer,'div','pilotTag');
   return {line,tag,badge:el(tag,'b','laneChip'),label:el(tag,'span')};
  }
- return ({own,watch,mode,car,opponents,name,course,camera,screen})=>{
+ return ({own,watch,mode,car,opponents,name,course,camera,screen,stations,stationLens})=>{
   const {width,height,left,top}=screen.getBoundingClientRect();
   const items=[],blocked=[];
   for(const id of ['liveOrder','liveState','viewStrip','botBar','raceBar','damageAlert','caution','message','viewFeedback']){
    const box=$(id);
    if(!box.hidden&&box.offsetWidth)blocked.push(box.getBoundingClientRect());
   }
-  function project(s,mesh){
-   if(!mesh.visible||!onTrack(s)||s===watch&&mode==='hood')return;
-   const anchor=mesh.position.clone();anchor.y+=.04;
+  function project(s,mesh,rig){
+   if(!mesh.visible)return;
+   const anchor=mesh.position.clone();
+   if(rig){
+    const close=stationLens===2;
+    if(close&&s!==watch)return;
+    const bone=close?rig.joints.lever:rig.joints.head;
+    bone.getWorldPosition(anchor);
+    anchor.y+=(close?.064:.226)*mesh.scale.y;
+   }else{
+    if(!onTrack(s)||s===watch&&mode==='hood')return;
+    anchor.y+=.04;
+   }
    const v=anchor.clone().project(camera);
-   if(Math.abs(v.x)>1||Math.abs(v.y)>1||Math.abs(v.z)>1||covered(anchor,camera.position,course))return;
+   if(Math.abs(v.x)>1||Math.abs(v.y)>1||Math.abs(v.z)>1||!rig&&covered(anchor,camera.position,course))return;
    const label=name(s),lane=laneNumber(s.index,course);
    items.push({label,lane,x:left+(1+v.x)*width/2,y:top+(1-v.y)*height/2,
     width:Math.min(147,Math.ceil(pen.measureText(label).width)+33),watch:s===watch});
   }
-  project(own,car);
-  for(const {rival,body} of opponents)project(rival,body);
+  if(stations){
+   for(const rig of stations.values())project(rig.owner,rig.mesh,rig);
+  }else{
+   project(own,car);
+   for(const {rival,body} of opponents)project(rival,body);
+  }
   items.sort((a,b)=>b.watch-a.watch||b.y-a.y||a.lane-b.lane);
   const positions=layoutTags(items,layer.clientWidth,layer.clientHeight,blocked);
   while(pool.length<positions.length)pool.push(add());

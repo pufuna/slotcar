@@ -46,9 +46,9 @@ export function raceOverlay(){
   }
   if((group||!quick)&&!cup&&!network)row('1–'+lanes+' L','Смена дорожки');
   if((group||!quick)&&!cup&&!network)row('J','Время и разбор кругов');
-  row('F2 C','Сменить камеру');
+  row('F2 C',mode==='stations'?'Вернуться на трассу':'Сменить камеру');
   row('F3','Кто в кадре');
-  row('F4',alt?'Обычный ракурс':alternate[mode]);
+  row('F4',(mode==='stations'?viewLabel(mode,(alt+1)%3):alt?'Обычный ракурс':alternate[mode])+' · LT + X');
   if(more){
    row('F5','Следующий пилот');
    row('Shift+F5','Предыдущий пилот');
@@ -62,6 +62,7 @@ export function raceOverlay(){
    row('N ↑','Имена пилотов');
    row('H','Скрыть или вернуть панели');
   }
+  row('F7',mode==='stations'?'На трассу · LT + Y':'Зона пилотов · LT + Y');
   if(window.raceSnapshot)row('F9','Снимок экрана в PNG');
   row('Esc',network?'Комната':running?'Пауза':'Назад или продолжить');
   text('viewNote',(running?'Заезд продолжается. Стрелки — крестовина. ':'')+

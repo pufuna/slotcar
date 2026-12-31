@@ -46,7 +46,7 @@ export const cooled=(temp=ambient,seconds=0)=>ambient+(temp-ambient)*Math.exp(-s
 // These coefficients are provisional until measured on a car.
 export class Session{
  constructor(index=3,car=classes[0],course=circuit(),surface=new RubberLane()){
-  this.volts=0;this.throttle=0;this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
+  this.volts=0;this.throttle=0;this.triggerInput=0;this.motorTemp=ambient;this.command=0;this.car=car;this.damage=intact();
   this.index=index;
   this.previous={};
   this.course=course;
@@ -166,6 +166,7 @@ export class Session{
   this.clock+=dt;
   this.contact.lane.advanceTime(dt);
   const trigger=throttle;
+  this.triggerInput=trigger;
   if(this.out>0){
    this.volts=trackVolts(trigger);
    this.offSlotStep();

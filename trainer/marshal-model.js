@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {jerseyFor,driverHair,controller,leads,cable} from './pilot-model.js';
 
 // One draw per official. Cross-sections are measured in millimetres in
 // the local frame of each joint. +Z is forward, +Y up. No external rigs,
@@ -7,9 +8,10 @@ const uniforms=[0x263951,0x465367,0x263f52,0x34455d];
 const skin=[0xcca084,0xb7866c,0xdbae90,0xc99070];
 const hair=[0x362c29,0x29251f,0x64554c,0x543a29];
 export const statures=[1,.971,1.023,.993,1.038,.982,1.012,.962];
+export const floor=-.76;
 export const shoulders=.19,upper=.315,lower=.268,thigh=.432,shin=.418;
 
-export function steward(index){
+export function steward(index,driver=false){
  const points=[],inks=[],triangles=[],indices=[],weights=[],bones=[];
  const joints={};
  const shade=new T.Color(),v=new T.Vector3();
@@ -56,8 +58,10 @@ export function steward(index){
    vertex(x+t*width/2+a*slant,y+a*height/2,z+a*tilt,col,1);
   triangles.push(b,b+1,b+2,b+2,b+1,b+3);
  }
- const dark=0x182233,shoe=0x161e2a,accent=index%3===1?0xe59435:0xd14632;
- const silver=0xd5dfe2,jersey=uniforms[index%4],face=skin[index%4],beard=hair[index%4];
+ const dark=0x182233,shoe=0x161e2a;
+ const tools=driver?{attach,loft,oval,patch,tube:cable(points,triangles,vertex)}:null;
+ const {accent,jersey}=driver?jerseyFor(index):{accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4]};
+ const silver=0xd5dfe2,face=skin[index%4],beard=hair[index%4];
  const pants=index%2?0x253142:0x303843,glove=0x252c35;
  const wrinkle=(p,a,j)=>{
   const q=2*Math.sin(11*a+j*.88)+2*Math.cos(7*a-j*.35);
@@ -79,28 +83,37 @@ export function steward(index){
    [-38,67,71],[-27,66,71,0,0,.87],[0,69,69],[26,61,58]],12,wrinkle);
  }
  attach('torso');
- const width=1+(index%3-1)*.047;
+ const width=(driver?.946:1)*(1+(index%3-1)*.047);
  loft(jersey,[[-2,150,104,0,0,.73],[6,173,127,0,0,.89],[24,175,128],[34,172,125,2,0,.88],
   [89,163,122,0,0,1],[101,167,124,0,0,.89],[126,162,120,4],[206,156,118,7],
   [277,169,122,5],[329,187,129,2],[388,201,132,2],[423,207,128,-2],[463,214,112,-8],
   [490,207,95,-10],[521,181,75,-15],[552,81,65,-12,0,.73]],24,(p,a,j)=>{
    p.x*=width;wrinkle(p,a,j);
   });
- loft(accent,[[322,191*width,134,3],[329,194*width,136,2],[356,200*width,136,1],[362,201*width,135,1,0,1,silver]],24);
+ if(driver){
+  loft(accent,[[301,184*width,134,3],[308,187*width,135,2],[332,194*width,137,1],[336,195*width,136,1,0,1,silver]],24);
+ }else loft(accent,[[322,191*width,134,3],[329,194*width,136,2],[356,200*width,136,1],[362,201*width,135,1,0,1,silver]],24);
  loft(face,[[518,67,66,-7,0,.6],[578,62,60,3,0,.8],[625,59,53,14]],12);
  loft(dark,[[518,94,88,-6],[549,85,76,-10],[564,77,72,-8]],16);
  // Zipped collar, paired woven chest chevrons and a laminated pass.
  patch(dark,[0,463,107],14,116,0,-26);
  for(let i=0;i<3;i++)patch(silver,[68+i*13,407,130],8,24,5,-1);
- for(const s of [-1,1]){
-  patch(0x171e2b,[s*20,377,137],10,112,s*10,-4);
-  patch(0x171e2b,[s*42,482,106],10,98,s*12,-27);
+ if(driver){
+  patch(dark,[-78,403,128],66,33,0,-1);
+  patch(accent,[-78,414,129],62,6);
+  for(let i=0;i<4;i++)patch(silver,[-98+i*13,400,129],7,11,3);
+  loft(accent,[[84,170*width,127,1],[94,170*width,127,1]],24);
+ }else{
+  for(const s of [-1,1]){
+   patch(0x171e2b,[s*20,377,137],10,112,s*10,-4);
+   patch(0x171e2b,[s*42,482,106],10,98,s*12,-27);
  }
  patch(0x101a28,[0,303,142],72,98);
  patch(silver,[0,300,143],64,81);
  patch(accent,[0,331,144],64,18);
  patch(dark,[-13,297,144],23,29);
  for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
+ }
  attach('head');
  // Sculpt cheeks, sockets, nose bridge, jaw and a recessed hairline.
  const jaw=index%2?1:.91;
@@ -127,26 +140,36 @@ export function steward(index){
  oval(0x8e5348,0,39,85,24,3.1,4.5);
  oval(0x633c32,0,41,87,23,1.6,3);
  oval(beard,0,113,-55,78,67,54,14);
- if(index%4===1||index%4===2){
+ if(driver?index%8===1||index%8===4:index%4===1||index%4===2){
   loft(beard,[[-6,32,24,60,0,.74],[6,55*jaw,52,38],[25,65*jaw,75,14],[32,67*jaw,74,12]],20);
   oval(beard,0,51,86,23,4,3);
  }
- // Six panel cap with a curved, stitched bill.
- loft(dark,[[125,82,101,-17,0,.72],[131,85,103,-15],[152,86,101,-13],
-  [188,79,89,-14],[209,57,69,-13],[221,28,35,-12],[225,4,4,-12]],18,(p,a)=>{p.y+=9*Math.cos(a)});
- oval(jersey,0,224,-12,7,4,7);
- loft(dark,[[133,79,58,92,0,.68],[136,84,64,92,0,1,accent],[141,84,64,92],[143,80,59,91,0,1,jersey]],20,
-  (p,a)=>{p.y-=17*Math.sin(a)**2+4*Math.cos(a)});
- for(let i=-1;i<2;i++)patch(silver,[11*i,169,88],7,18,4,-2);
+ if(driver&&index%4!==1)driverHair(tools,index,beard);
+ else{
+  // Six panel cap with a curved, stitched bill.
+  loft(dark,[[125,82,101,-17,0,.72],[131,85,103,-15],[152,86,101,-13],
+   [188,79,89,-14],[209,57,69,-13],[221,28,35,-12],[225,4,4,-12]],18,(p,a)=>{p.y+=9*Math.cos(a)});
+  oval(jersey,0,224,-12,7,4,7);
+  loft(dark,[[133,79,58,92,0,.68],[136,84,64,92,0,1,accent],[141,84,64,92],[143,80,59,91,0,1,jersey]],20,
+   (p,a)=>{p.y-=17*Math.sin(a)**2+4*Math.cos(a)});
+  for(let i=-1;i<2;i++)patch(silver,[11*i,169,88],7,18,4,-2);
+ }
  for(const side of [-1,1]){
   attach('arm'+side);
   loft(face,[[-348,23,25],[-337,38,36],[-320,44,42],[-296,47,49],[-235,51,55,5],[-130,55,60,3,0,.68]]);
   loft(jersey,[[-215,68,69,1,0,.72],[-211,70,71],[-196,71,72,1,0,1,accent],
    [-184,71,74,1,0,1,accent],[-181,71,75],[-135,70,75],[-98,74,78],
-   [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,wrinkle);
+   [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,driver?(p,a,j)=>{p.x*=.945;wrinkle(p,a,j)}:wrinkle);
   attach('fore'+side);
   loft(face,[[-279,29,26],[-250,30,29],[-209,31,30],[-141,39,34,2],[-91,47,42,5],[-45,45,43,3],
    [-16,42,41],[6,43,40],[27,33,31]]);
+  if(driver){
+   loft(side===1?dark:accent,[[-263,32,31],[-247,34,32],[-241,32,31]]);
+   if(side===1)oval(dark,0,-250,30,18,18,6);
+   attach('hand'+side);
+   controller(tools,side,face,accent);
+   continue;
+  }
   loft(glove,[[-287,21,22],[-277,29,28],[-267,32,31],[-249,33,32],[-241,33,32,0,0,1,accent],[-237,32,32]]);
   attach('hand'+side);
   oval(glove,0,0,-3,43,19,58,14);
@@ -162,6 +185,7 @@ export function steward(index){
   attach('thumb'+side);
   loft(glove,[[-57,7,7,-1,0],[-51,11,10,-6,side*2],[-25,12,13,-9,side*7],[-4,13,16,-5,side*6],[7,13,12,2]],9);
  }
+ if(driver)leads(tools,statures[index%8],-floor,index);
  const geometry=new T.BufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
  geometry.setAttribute('color',new T.Float32BufferAttribute(inks,3));
@@ -172,7 +196,7 @@ export function steward(index){
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);
- mesh.name='track-marshal';mesh.receiveShadow=true;
+ mesh.name=driver?'track-pilot':'track-marshal';mesh.receiveShadow=true;
  return {mesh,joints};
 }
 
@@ -199,14 +223,15 @@ function shadePatch(lobes){
  g.setAttribute('color',new T.Float32BufferAttribute(color,4));g.setIndex(indices);
  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
 }
-export function contacts(index){
+export function contacts(index,driver=false){
  const feet=[[0,-.06,.39,.34,.23,0]];
  for(const side of [-1,1]){
-  const x=side*(.155+.013*(index%3)),z=side*(index%2?.075:-.06);
+  const x=side*(driver?.126:.155+.013*(index%3)),z=side*(index%2?.075:-.06);
   feet.push([x,z,.097,.184,.54,.17*side],[x,z,.064,.14,.66,.17*side]);
  }
  const base=shadePatch(feet);
  base.position.y=.0015;
+ if(driver)return {base};
  const hand=shadePatch([[0,0,.133,.103,.47,0]]);
  hand.visible=false;
  return {base,hand};

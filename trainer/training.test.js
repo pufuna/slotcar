@@ -16300,3 +16300,184 @@ test('Pilot style changes lift points, eases into a new lane and recovers over d
  assert.equal(lift({abrupt:true,lateBias:-.26}),1);
  assert.ok(lift({abrupt:true,lateBias:.26})>1);
 });
+
+import {pilotTeam,stationCamera,showDrivers} from './pilot-scene.js';
+import {viewLabel as raceCameraLabel} from './race-view.js';
+import {upper as upperArm,lower as forearm} from './marshal-model.js';
+
+test('Driver view is a temporary spectator lens and never adds silhouettes to the pilot camera',()=>{
+ assert.equal(prefs.drivers,'auto');
+ for(const level of [0,1,2,3])for(const heat of [null,{}, {groupPractice:true},{networkPractice:true}]){
+  for(const pref of ['auto','race','all','off']){
+   assert.equal(showDrivers(pref,level,heat,'pilot'),false);
+   assert.equal(showDrivers(pref,level,heat,'stations'),pref!=='off');
+   for(const lens of ['hood','chase','all']){
+    assert.equal(showDrivers(pref,level,heat,lens),pref==='all'||!!heat&&(pref==='race'||pref==='auto'&&level>0));
+   }
+  }
+ }
+ assert.equal(raceKey({code:'F7'}),'stations');
+ assert.equal(raceKey({code:'F7',altKey:true}),undefined);
+ const viewer=new RaceView();
+ viewer.changeLens();viewer.toggleStations();
+ for(const label of ['Зона пилотов','Весь ряд','Пульт крупно','Зона пилотов']){
+  assert.equal(raceCameraLabel('stations',viewer.stationLens),label);
+  viewer.changeLens();
+ }
+ viewer.toggleStations();
+ assert.equal(viewer.stations,false);assert.equal(viewer.alternate,true);
+ viewer.toggleStations();viewer.reset();
+ assert.equal(viewer.stations,false);assert.equal(viewer.stationLens,0);
+});
+
+function controlPost(session){
+ const q=session.track.at(session.s);
+ const body=new Group();body.position.set(...q);
+ return {body,rival:session};
+}
+test('Real plugs align to three sockets in every room and stay fixed when the pilot rotates to a new lane',()=>{
+ const scene=new Group(),team=pilotTeam(scene),cam=overheadCamera();
+ const v=new Vector3(),p=new Vector3(),point=new Vector3();
+ for(const venue of venues.filter(v=>!v.plan)){
+  const course=circuit(venue.id);
+  const field=Array.from({length:course.lanes},(_,i)=>{
+   const s=new Session(i,tunedProfile('prod24'),course);
+   s.pilotStyle=styleFor(i);return controlPost(s);
+  });
+  const [own,...others]=field;
+  for(let turn=0;turn<2;turn++){
+   team.draw(course,own.rival,own.body,others,{},cam);
+   scene.updateMatrixWorld(true);
+   assert.equal(team.rigs.size,field.length);
+   for(const [id,r] of team.rigs){
+    const {mesh,joints:j,owner:s}=r;
+    assert.ok(mesh.visible&&mesh.isSkinnedMesh);
+    assert.equal(s,field[id].rival);
+    const {x,z}=pilotStation(course,s.index);
+    const a=mesh.geometry.attributes;
+    const k=mesh.skeleton.bones.indexOf(j.loom);
+    const hits=[0,0,0];
+    for(let i=0;i<a.position.count;i++){
+     if(a.skinIndex.getX(i)!==k)continue;
+     mesh.localToWorld(mesh.getVertexPosition(i,v));
+     if(Math.abs(v.y-.0074)<1e-6){
+      const offset=Math.round((v.x-x)/.04);
+      assert.ok(Math.abs(offset)<=1);
+      const radius=Math.hypot(v.x-x-.04*offset,v.z-z-.013);
+      assert.ok(radius>.005&&radius<.007);
+      hits[offset+1]++;
+     }
+     if(Math.abs(v.z-z)<.095)assert.ok(v.y>.007);
+    }
+    assert.deepEqual(hits,[10,10,10]);
+    for(const aspect of [4/3,16/9,21/9]){
+     const camera=new PerspectiveCamera(35,aspect,.06,50);
+     for(const lens of [0,1,2]){
+      stationCamera(camera,p,course,s,lens,id===0);
+      camera.lookAt(p);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      for(const check of lens===1?team.rigs.values():[r]){
+       for(const bone of lens===2?[check.joints.lever]:[check.joints.head,check.joints.lever]){
+        bone.getWorldPosition(point).project(camera);
+        assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1);
+       }
+      }
+     }
+    }
+   }
+   for(const {rival:s} of field)s.index=(s.index+1)%course.lanes;
+  }
+ }
+ team.release();assert.equal(team.group.children.length,0);
+});
+
+test('All 39 rivals and the player keep both hands on the controller and fit between the neighbouring posts',()=>{
+ const team=pilotTeam(new Group()),cam=overheadCamera(),s=new Session(3);
+ const {body}=controlPost(s),p=new Vector3(),v=new Vector3();
+ for(let id=0;id<=pilotNames.length;id++){
+  s.pilotStyle=styleFor(id);s.clock=1.77*id;
+  team.draw(s.course,s,body,[],{},cam);
+  const r=team.rigs.get(id),{joints:j,mesh,grip}=r;
+  mesh.updateMatrixWorld(true);
+  for(const side of [-1,1]){
+   const arm=j['arm'+side],fore=j['fore'+side];
+   assert.ok(Math.abs(arm.position.distanceTo(fore.position)-upperArm)<1e-6);
+   const end=p.set(0,-forearm,0).applyQuaternion(fore.quaternion).add(fore.position);
+   const wrist=v.set(side<0?-.043:.065,side<0?-.012:.028,-.043).applyQuaternion(grip.rotation).add(grip.position);
+   assert.ok(end.distanceTo(wrist)<1e-6);
+  }
+  for(let k=0;k<mesh.geometry.attributes.position.count;k++){
+   mesh.getVertexPosition(k,p);
+   assert.ok(Math.abs(p.x*mesh.scale.x)<.255&&p.y>=-1e-6&&Number.isFinite(p.z),'pilot '+id);
+  }
+  assert.ok(team.rigs.size<=8);
+ }
+ team.release();
+});
+
+test('The physical lever follows pre-ramp command, holds through pause and releases at a stoppage, deslot, service or finish',()=>{
+ const s=new Session(3),other=new Session(4),team=pilotTeam(new Group()),cam=overheadCamera();
+ other.pilotStyle=styleFor(7);
+ const {body}=controlPost(s),rival=controlPost(other);
+ const show=heat=>team.draw(s.course,s,body,[rival],heat,cam);
+ show({});
+ const rig=team.rigs.get(0),j=rig.joints;
+ const atRest=j.lever.quaternion.clone();
+ s.tick(.8);other.tick(.22);show({});
+ const deflection=()=>j.lever.quaternion.angleTo(atRest);
+ assert.ok(Math.abs(deflection()-.36)<1e-6);
+ const second=team.rigs.get(7);
+ assert.ok(Math.abs(second.joints.lever.quaternion.angleTo(second.grip.rotation)-.099)<1e-6);
+ const yaw=j.head.rotation.y;
+ body.position.x+=4;show({});assert.equal(j.head.rotation.y,yaw);
+ s.tick(.8);show({});assert.ok(j.head.rotation.y<yaw);
+ for(const heat of [{stoppage:{}},{countdown:1},{results:[]}]){
+  show(heat);assert.ok(deflection()<1e-6);
+ }
+ for(const change of [{out:1},{finish:6},{servicing:true},{pitTime:8}]){
+  Object.assign(s,change);show({});assert.ok(deflection()<1e-6);
+  Object.assign(s,{out:0,finish:null,servicing:false,pitTime:0});
+ }
+ show({});assert.ok(deflection()>.35);
+ team.release();
+});
+
+test('LT and a face button switch pilot lenses only on a fresh gamepad press, leaving throttle assignments alone',()=>{
+ for(const [key,expected] of [[3,'stations'],[2,'lens']]){
+  for(const channel of ['b7','b6','b'+key]){
+   const pad=mock518(),read=padReader();pad.mapping='standard';
+   pad.buttons[6].value=pad.buttons[key].value=1;
+   assert.equal(read(pad,channel,0).panel,undefined);
+   pad.buttons[key].value=0;read(pad,channel,10);
+   pad.buttons[key].value=1;
+   assert.equal(read(pad,channel,15).panel,channel==='b7'?expected:undefined);
+   assert.equal(read(pad,channel,1015).panel,undefined);
+  }
+ }
+});
+
+test('The row lens follows a custom start and never fills empty driver posts on four to eight lane layouts',()=>{
+ const scene=new Group(),team=pilotTeam(scene),cam=overheadCamera(),p=new Vector3(),aim=new Vector3();
+ for(let n=4;n<=8;n++)for(const reverse of [true,false]){
+  const storage=layoutStorage(),v=saveTrack({...template(1,n,112),reverse},storage);
+  try{
+   const course=circuit(v.id),positions=[laneIndex(1,course),laneIndex(n,course)];
+   const [local,remote]=positions.map(i=>controlPost(new Session(i,tunedProfile('junior32'),course)));
+   stationCamera(cam,aim,course,local.rival,1,true);
+   cam.lookAt(aim);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+   team.draw(course,local.rival,local.body,[remote],{},cam);
+   scene.updateMatrixWorld(true);
+   const live=[...team.rigs.values()].filter(r=>r.mesh.visible);
+   assert.equal(live.length,2);
+   for(const r of live){
+    const post=pilotStation(course,r.owner.index);
+    assert.ok(positions.includes(r.owner.index));
+    assert.equal(r.mesh.position.x,post.x);
+    r.joints.head.getWorldPosition(p).project(cam);
+    assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1);
+   }
+   team.draw(course,local.rival,local.body,[],null,cam);
+   assert.equal([...team.rigs.values()].filter(r=>r.mesh.visible).length,1);
+  }finally{removeTrack(v.id,storage)}
+ }
+ team.release();
+});
