@@ -2332,3 +2332,57 @@ body:not(.gamepad) #measureHint span+span,.gamepad #measureHint span:first-child
  #measureBar button{padding:0 10px}
  #measureBar>div{min-width:7.7em}
 }
+
+/* The stop and live readings stay visible next to the spindle. */
+#desk:has(#truerPanel:not([hidden])){grid-template-columns:clamp(314px,26vw,420px) minmax(0,1fr)}
+#desk:has(#truerPanel:not([hidden])) #deskStage{grid-column:2}
+#truerPanel,#truerBar{background:var(--paper);color:var(--primary);font-variant-numeric:tabular-nums}
+#truerPanel{grid-area:1/1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;padding:clamp(90px,11vh,124px) 7% 10px;overflow:auto;gap:clamp(10px,1.7vh,18px);font-size:clamp(14px,1.08vw,18px)}
+#truerPanel>*{flex-shrink:0}
+#truerPanel h2{margin:0;font-size:1.55em;letter-spacing:-.03em}
+#truerPanel #truerStock{width:auto;height:auto;align-self:start;background:none;color:var(--muted);margin-top:-.46em;font-size:.95em;font-weight:600;justify-content:start;gap:6px;border-radius:4px}
+#truerStock:not(:disabled)::after{content:'›';font-size:1.2em;line-height:1;color:var(--red)}
+#truerPanel #truerStock:enabled:hover{color:var(--red)}
+#truerPanel small,#truerBar label span{font-size:.82em;color:var(--muted)}
+#truerWheels{display:grid;grid-template-columns:auto 1fr 1fr;text-align:right;gap:.45em 4px;align-items:baseline}
+#truerWheels>:nth-child(3n+1){text-align:left}
+#truerWheels b{font-size:1.2em}
+#truerWheels span:nth-child(3n){font-weight:620;color:var(--good)}
+#truerSetting{display:grid;gap:.55em;border-block:var(--line);padding:.9em 0}
+#truerSetting>div{display:flex;align-items:center;justify-content:space-between}
+#truerTarget{font-size:1.48em}
+#truerPanel button,#truerBar button{background:var(--tile);color:inherit;height:44px;font-size:1em}
+#truerPanel button{width:44px;padding:0;font-size:1.38em}
+#truerNote{margin:0;line-height:1.34;min-height:3em;font-weight:600}
+#truerNote.ok{color:var(--good)}
+#truerPanel #truerLimit{color:#ab4f0e;font-size:.86em;letter-spacing:0;text-transform:none;font-weight:650}
+#truerNote.warn,#truerGap.warn{color:var(--red)}
+body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{display:none}
+#truerBar{grid-area:2/1/3/-1;padding-inline:2.4vw;display:flex;align-items:center;border-top:var(--line);gap:1.2vw;font-size:clamp(14px,1.05vw,19px)}
+#truerBar label{flex:1;display:grid;min-width:100px;gap:3px}
+#truerBar label span{display:flex;justify-content:space-between}
+#truerFeed{min-width:0;width:100%;margin:0;accent-color:var(--red);cursor:ew-resize}
+#truerBar #truerPower{min-width:7em}
+#truerBar #truerPower:not(:disabled),#truerBar #truerFit:not(:disabled){background:var(--red);color:white}
+#truerBar #truerPower[aria-pressed=true]{background:var(--primary)}
+#truerBar #truerAuto:not(:disabled){background:var(--wash);color:var(--red)}
+#truerBar button:disabled,#truerPanel button:disabled{opacity:.55}
+@media(max-height:754px){
+ #truerPanel{padding:76px 6% 6px;font-size:14px;gap:10px}
+ #truerSetting{padding:.68em 0;gap:.42em}
+ #truerNote{min-height:2.8em}
+ #truerPanel h2{font-size:1.3em}
+ #truerPanel button{height:36px;width:40px}
+}
+@media(max-width:1220px){
+ #rollHead button{padding-inline:10px}
+}
+@media(max-width:1080px){
+ #rollHead #rollModel{display:none}
+ #truerBar button{padding-inline:13px}
+}
+@media(max-width:800px){
+ #rollHead button{padding-inline:7px}
+ #truerBar button{padding-inline:9px}
+ #truerBar #truerPower{min-width:5.5em}
+}

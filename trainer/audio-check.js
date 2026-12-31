@@ -15,7 +15,7 @@ function testGraph(context){
   return audioGraph(context);
  }finally{Math.random=random}
 }
-async function render(venue,id,rate,{solo,muted,mix,profile,field=7,frame}={}){
+async function render(venue,id,rate,{solo,muted,mix,profile,field=7,frame,bench}={}){
  const context=new OfflineAudioContext(2,rate*2,rate),update=testGraph(context);
  const road=circuit(venue),car=tunedProfile(id,null,profile);
  if(profile&&car.setup.drive!==profile.drive)throw Error('Missing motor setup');
@@ -37,7 +37,10 @@ async function render(venue,id,rate,{solo,muted,mix,profile,field=7,frame}={}){
   }
   const trigger=pilot.throttle;
   frame?.(pilot,rivals,n);
-  update(pilot,n<72,trigger,muted?0:1,t,mix,opponents,heat);
+  if(bench!==undefined){
+   const pass=n<72?{spin:Math.min(1,n/18),touching:bench}:null;
+   update(pilot,false,0,muted?0:1,t,mix,[],null,pass);
+  }else update(pilot,n<72,trigger,muted?0:1,t,mix,opponents,heat);
  }
  const b=await context.startRendering(),l=b.getChannelData(0),r=b.getChannelData(1);
  let peak=0,loud=0,count=0,tail=0,diff=0,signal=0;
@@ -149,6 +152,8 @@ window.checkSound=async()=>{
   rivalPair:{field:1,mix:{...onlyGear,rivalGain:100},frame:(p,r)=>{park(p);steady(r[0])}},
   rivalWornPair:{field:1,mix:{...onlyGear,rivalGain:100},frame:(p,r)=>{park(p);steady(r[0]);r[0].mechanics.gear=.9}},
   muted:{muted:true},mixOff:{mix:mixOff},
+  spindle:{bench:0},oneTyre:{bench:1},twoTyres:{bench:2},
+  truerMuted:{bench:2,muted:true},truerOff:{bench:2,mix:mixOff},
   mono:{mix:{widthStereo:0}},monoDry:{mix:{widthStereo:0,reverb:0}},
   half:{mix:{widthStereo:50}},wide:{mix:{widthStereo:100}},dry:{mix:{reverb:0}},
   signal:{mix:{...mixOff,startGain:100}},

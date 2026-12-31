@@ -77,6 +77,7 @@
    <button id="rollGear" aria-pressed="false">Зацепление</button>
    <button id="rollGauge" aria-pressed="false" title="Проверить зазор и положение мотора · M">Промер</button>
    <button id="rollMeasure" aria-pressed="false" title="Микрометр и щуп · N · R3" aria-keyshortcuts="N">Замеры</button>
+   <button id="rollTruer" aria-pressed="false" title="Проточка задних шин · T" aria-keyshortcuts="T">Станок</button>
    <button id="rollCoast" aria-pressed="false" title="Проверить выбег и опоры · B" aria-keyshortcuts="B">Выбег</button>
   </div>
   <button id="rollBody">Снять кузов</button>
@@ -115,7 +116,7 @@
   </div>
   <div id="measureDelta"></div>
   <p id="measureNote" role="status"></p>
-  <small id="measureHint"><span>↑ ↓ Выбор · ← → Шаг · Пробел</span><span>Крестовина · A Проверить · X Подобрать · B Назад</span></small>
+  <small id="measureHint"><span>↑ ↓ Выбор · ← → Шаг · Пробел</span><span>Крестовина · A Проверить · X Подобрать · Y Станок · B Назад</span></small>
  </section>
  <div id="measureBar" hidden>
   <div><small id="measureType">Раствор</small><b id="measureValue"></b></div>
@@ -124,6 +125,33 @@
   <button id="measureMore" aria-label="Увеличить">+</button>
   <button id="measureFit">Подобрать</button>
   <button id="measureAction">Свести</button>
+ </div>
+ <section id="truerPanel" hidden aria-label="Станок для проточки задних шин">
+  <h2>Проточка пары</h2>
+  <button id="truerStock" title="Открыть диски, состав шин и прогноз износа"></button>
+  <div id="truerWheels">
+   <small>Шина</small><small>Ø сейчас</small><small>Снято с Ø</small>
+   <span>Левая</span><b id="truerLeft"></b><span id="truerCutL"></span>
+   <span>Правая</span><b id="truerRight"></b><span id="truerCutR"></span>
+  </div>
+  <div id="truerSetting">
+   <small>Диаметр после проточки</small>
+   <div><button id="truerLess" aria-label="Уменьшить диаметр на 0,1 мм">−</button>
+    <b id="truerTarget"></b>
+    <button id="truerMore" aria-label="Увеличить диаметр на 0,1 мм">+</button></div>
+   <div><span>Клиренс <small id="truerLimit"></small></span><b id="truerFloor"></b></div>
+   <div id="truerGearRow">Под шестернёй <b id="truerGap"></b></div>
+  </div>
+  <p id="truerNote" role="status"></p>
+  <small id="truerHint"><span>← → Ø · Пробел Пуск · X Подача</span><span>← → Ø · A Пуск · X Подача · Menu Установить · LB Сброс</span></small>
+ </section>
+ <div id="truerBar" hidden>
+  <button id="truerPower" aria-pressed="false">Пуск</button>
+  <label><span>Подача абразива <b id="truerPercent"></b></span>
+   <input type="range" min="0" max="1000" value="0" step="1" id="truerFeed"></label>
+  <button id="truerAuto">До упора</button>
+  <button id="truerReset">Сброс</button>
+  <button id="truerFit">Установить</button>
  </div>
  <section id="coastPanel" hidden aria-label="Выбег с пяти метров в секунду">
   <div id="coastTitle">Выбег с 5 м/с <small>Тормоз 0%</small></div>
@@ -550,7 +578,7 @@
 <div id="tyreSwitch"></div>
 <div id="setScale"><span title="Путь по вращению колёс с учётом пробуксовки">Пробег колёс <b id="setTravel"></b></span><span>Износ</span><progress id="setWear" max="1" value="0" aria-label="Износ шин"></progress><b id="setPercent"></b></div>
 <p id="setHelp" role="status"></p>
-<div class="buttons"><button id="backTyres">Назад</button><button id="tyreLathe">Проточка</button><button id="tyreService">Привод</button><button id="changeSet">Новая пара</button></div>
+<div class="buttons"><button id="backTyres">Назад</button><button id="tyreLathe" title="Проточка задней пары на станке">Станок</button><button id="tyreService">Привод</button><button id="changeSet">Новая пара</button></div>
 </section>
 <section id="tunePanel" hidden>
  <div id="fitMain">

@@ -1,15 +1,17 @@
 import {rollReading} from './bench-roll.js';
 import {meshMeter} from './mesh-meter.js';
+import {truerControls} from './truer-controls.js';
 import {measureControls} from './measure-controls.js';
 import {coastControls} from './coast-ui.js';
 
 const $=id=>document.getElementById(id);
 const mm=n=>n.toFixed(2).replace('.',',')+' мм';
 
-// No simulation ticks here. Only an explicit motor adjustment changes the car.
+// Bench tools never advance a lap. Only an explicit commit services the car.
 export function rollControls(pits,refresh,ui){
  const angle=$('rollAngle'),play=$('rollPlay'),body=$('rollBody');
- let profile,wear,frame,last,gear=false,bare=false,gauge=false,coast=false,measuring=false;
+ let profile,wear,frame,last,gear=false,bare=false,gauge=false,mode='rear';
+ const lathe=truerControls(pits,ui,()=>view('measure'));
  const tools=measureControls(pits,refresh);
  const test=coastControls(ui);
  const meter=meshMeter(ui,()=>{stop();move(+angle.value)});
@@ -48,24 +50,29 @@ export function rollControls(pits,refresh,ui){
   frame=requestAnimationFrame(tick);
  }
  function step(degrees){stop();move(+angle.value+degrees)}
- function view(next,measure=false,trial=false,instruments=false){
-  gear=next;
-  if(gauge!==measure||coast!==trial||measuring!==instruments){
-   measuring=instruments;
-   gauge=measure;coast=trial;angle.value=0;stop();
+ function view(next){
+  if(mode!==next){
+   if(!['rear','gear'].includes(mode)||!['rear','gear'].includes(next)){
+    gauge=next==='gauge';angle.value=0;stop();
+   }
+   mode=next;
   }
   refresh(true);
  }
  function set(entry){
+  const coast=mode==='coast',measuring=mode==='measure',truing=mode==='truer';
+  gauge=mode==='gauge';gear=mode==='gear'||gauge;
   profile=entry.profile;wear=entry.wear;
   if(gauge)meter.open();else meter.close();
   if(coast)test.open();else test.close();
-  $('rollBar').hidden=coast||measuring;
+  $('rollBar').hidden=coast||measuring||truing;
+  $('rollTruer').ariaPressed=String(truing);
   $('rollMeasure').ariaPressed=String(measuring);
   $('rollCoast').ariaPressed=String(coast);
   const reading=read(),s=profile.setup;
   if(measuring)reading.measurement=tools.open(entry);else tools.close();
-  Object.assign(entry,{task:'roll',reading,gearView:gear,coastView:coast,bare:gear||bare||coast||measuring});
+  if(truing)reading.measurement=lathe.open(entry);else lathe.close();
+  Object.assign(entry,{task:'roll',reading,gearView:gear,coastView:coast,bare:gear||bare||coast||measuring||truing});
   $('rollModel').querySelector('b').textContent=profile.name+' · '+$('homeFrame').querySelector('b').textContent;
   $('rollModel').querySelector('small').textContent='Трибка '+s.pinion+'  /  Шестерня '+s.spur;
   $('rollAngleText').textContent=gauge?'Задняя ось':'Вал мотора';
@@ -74,24 +81,26 @@ export function rollControls(pits,refresh,ui){
   play.title=(gauge?'Повернуть заднюю ось':'Прокатить модель')+' · Пробел';
   if(!gauge)$('rollLength').textContent=mm(reading.travel);
   $('rollDiameter').textContent='Ø '+mm(reading.diameter);
-  $('rollRear').ariaPressed=String(!gear&&!coast&&!measuring);$('rollGear').ariaPressed=String(gear&&!gauge);
+  $('rollRear').ariaPressed=String(mode==='rear');$('rollGear').ariaPressed=String(gear&&!gauge);
   $('rollGauge').ariaPressed=String(gauge);
-  body.hidden=gear||coast||measuring;
+  body.hidden=mode!=='rear';
   body.textContent=bare?'Поставить кузов':'Снять кузов';
  }
- function reset(measure=false){
-  angle.value=0;gear=bare=gauge=coast=false;measuring=measure;tools.close();test.close();meter.close();stop();
+ function reset(next='rear'){
+  angle.value=0;gear=bare=gauge=false;mode=next;lathe.close();tools.close();test.close();meter.close();stop();
   profile=wear=null;
  }
  function handle(action){
-  if(action==='rear'){view(false,false,false,!measuring);return}
-  if(measuring&&!['chassis','back','camera','view'].includes(action)){tools.handle(action);return}
-  if(coast&&!['chassis','back','camera','view'].includes(action)){test.handle(action);return}
+  if(action==='rear'){view(mode==='measure'?'rear':'measure');return}
+  if(action==='truer'||action==='camera'&&mode==='measure'){view(mode==='truer'?'measure':'truer');return}
+  if(action==='camera'&&mode==='truer'){view('measure');return}
+  const panel={measure:tools,coast:test,truer:lathe}[mode];
+  if(panel&&!['chassis','back','camera','view'].includes(action)){panel.handle(action);return}
   switch(action){
-   case 'chassis':view(false,false,!coast);break;
+   case 'chassis':view(mode==='coast'?'rear':'coast');break;
    case 'back':$('rollHead').querySelector('.toDesk').click();break;
-   case 'camera':view(!gear);break;
-   case 'view':view(true,!gauge);break;
+   case 'camera':view(gear?'rear':'gear');break;
+   case 'view':view(gauge?'gear':'gauge');break;
    case 'inspect':if(gauge)$('meshRock').click();else if(!gear)body.click();break;
    case 'up':case 'down':if(gauge)meter.adjust(action==='up'?1:-1);break;
    case 'prev':$('rollHome').click();break;
@@ -105,12 +114,13 @@ export function rollControls(pits,refresh,ui){
  play.onclick=toggle;
  angle.oninput=()=>{stop();move(+angle.value)};
  $('rollHome').onclick=()=>{stop();move(0)};
- $('rollMeasure').onclick=()=>view(false,false,false,true);
- $('rollCoast').onclick=()=>view(false,false,true);
- $('rollGauge').onclick=()=>view(true,true);
- $('rollGear').onclick=()=>view(true);
- $('rollRear').onclick=()=>view(false);
+ $('rollMeasure').onclick=()=>view('measure');
+ $('rollTruer').onclick=()=>view('truer');
+ $('rollCoast').onclick=()=>view('coast');
+ $('rollGauge').onclick=()=>view('gauge');
+ $('rollGear').onclick=()=>view('gear');
+ $('rollRear').onclick=()=>view('rear');
  body.onclick=()=>{bare=!bare;refresh()};
  window.addEventListener('blur',stop);
- return {reset,set,handle};
+ return {reset,set,handle,get spindle(){return lathe.spindle}};
 }

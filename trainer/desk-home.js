@@ -82,9 +82,9 @@ export function workplace(ui){
   }
   ui.pits.atTable(entry,style,reset);
  }
- function show(next='',measure=false){
+ function show(next='',benchMode='rear'){
   if(!home)return;
-  if(next==='roll'||page==='roll')roll.reset(measure);
+  if(next==='roll'||page==='roll')roll.reset(benchMode);
   if(table.classList.contains('showAngles'))$('homeCamera').click();
   if(page==='body'&&next!=='body'){
    $('finish').insertBefore($('paints'),$('previewControls'));
@@ -127,7 +127,7 @@ export function workplace(ui){
   else if(key==='body'||key==='case')show(key);
   else if(key==='paint'||key.startsWith('ink-')){
    show('body');studio(key==='paint'?null:'#'+key.slice(4));
-  }else if(key==='measure')show('roll',true);
+  }else if(key==='measure'||key==='truer')show('roll',key);
   else if(key==='inspect')ui.inspect();
   else if(key==='removed')ui.removed();
   else if(key==='tyres')$('wearButton').click();
@@ -206,13 +206,23 @@ export function workplace(ui){
   back:()=>{if(page)show();else if(!style)ui.pits.magnify('reset')},
   get rolling(){return home&&!style&&page==='roll'},
   rollPad:roll.handle,
+  get spindle(){return roll.spindle},
   rollKey(e){
    if(style)return;
+   if(e.code==='KeyT'&&(!page||page==='roll')){
+    if(!e.repeat){if(page)roll.handle('truer');else show('roll','truer')}
+    return true;
+   }
    if(e.code==='KeyV'&&(!page||page==='roll')){show(page?'':'roll');return true}
    if(page!=='roll')return false;
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
    if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
    if(e.code==='KeyN'){roll.handle('rear');return true}
+   if(!$('truerPanel').hidden){
+    if(e.repeat&&['Space','KeyX','Enter'].includes(e.code))return true;
+    if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){roll.handle('start');return true}
+    if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}
+   }
    if(!$('measurePanel').hidden){
     if(e.code==='Space'&&e.repeat)return true;
     if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}

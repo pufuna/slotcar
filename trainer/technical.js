@@ -14,6 +14,7 @@ const clause={g7:'4.11.2',junior24:'4.9.2',junior32:'4.8.2',prod32:'4.3.2',prod2
 const lengths={junior24:120,junior32:105,prod24:120,f132:110,es32:105,es24:125};
 const number=n=>Number(n.toFixed(2)).toString().replace('.',',');
 const mm=n=>number(n)+' мм';
+export const seriesClearance=.8;
 export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
  const rows=[],rule=clause[id],junior=id==='junior32';
  const mods=junior?'4.8.4':id==='prod24'?'4.4.5':'4.3.5';
@@ -29,7 +30,7 @@ export function technicalChecks(id,s,kit,wheels,wind,afterRace=false){
  }
  // §3.1.5. Do not judge mutable dimensions on a worn or damaged car.
  if(!afterRace){
-  min('Клиренс перед серией',s.clearance,.8,'4.2.12');
+  min('Клиренс перед серией',s.clearance,seriesClearance,'4.2.12');
   max('Ширина задней шины',wheels.rim.width,id.endsWith('32')?16:20.7);
  }
  if(id==='junior24'){

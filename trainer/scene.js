@@ -65,6 +65,7 @@ import {circuit,venues,colors,laneNumber,laneIndex,laneColor} from './track.js';
 import {tunedProfile} from './setup.js';
 import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
+import {fitTruedPair} from './truing.js';
 import {refitPractice,changePair,spareFit} from './refit.js';
 import {showPair} from './pair-view.js';
 import {PracticeCase,changePracticeLane,finishPracticeDeslot,practiceTick,afterService,setMotorSeat} from './practice.js';
@@ -578,6 +579,13 @@ const pits=pitMenu({
 });
 desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar,resume:()=>paused,
  stored:id=>practiceBox.stored(id),
+ fitTrued(pass){
+  if(!desk.rolling||multiplayer.active||botRace||running||$('modal').open)return false;
+  const next=fitTruedPair(game,pass);
+  if(!next)return false;
+  installPair(next);
+  return true;
+ },
  serviceRoll(jobs){
   if(!desk.rolling||multiplayer.active||botRace)return false;
   const next=runningService(game,jobs);
@@ -1055,7 +1063,12 @@ $('changeSet').onclick=()=>{
 $('setMounted').onclick=()=>tyrePanel(false);
 $('setSpare').onclick=()=>tyrePanel(true);
 $('backTyres').onclick=()=>$('modal').close();
-$('tyreLathe').onclick=()=>atBench('wheels');
+$('tyreLathe').onclick=()=>{
+ if(!desk.active||multiplayer.active||botRace||viewingSpare)return;
+ $('modal').close();
+ releaseFit();
+ desk.tool('truer');
+};
 $('driveGears').onclick=()=>atBench('gear');
 function serviceDesk(which){
  const wheels=which==='tyrePanel';
@@ -1309,6 +1322,7 @@ screen.onlostpointercapture=window.onpointerup=window.onpointercancel=e=>{
 };
 function loseFocus(){
  releaseControls();brakeKeys.clear();
+ if(desk.rolling)engine(game,false,0,0);
  if(inspect)screen.style.cursor='grab';
  if(running&&!multiplayer.active)change();
 }
@@ -1760,7 +1774,7 @@ function frame(now){
  const {listener,field}=director.audio(game,opponents,botRace?.spectator);
  engine(listener,running&&!preparing&&!botRace?.stoppage,listener===game?gas:listener.throttle,
   muted||prefs.muteBackground&&!document.hasFocus()?0:volume/100,prefs,field,
-  multiplayer.active?multiplayer:preparing?null:botRace);
+  multiplayer.active?multiplayer:preparing?null:botRace,desk.spindle);
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){

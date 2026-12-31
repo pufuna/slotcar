@@ -132,7 +132,7 @@ function updateSeat(root,entry,display){
   main.setDamage(entry.damage??{axle:0,body:0,brush:0});
   if(measurement){
    main.setWheelTravel(0);
-   if(measurement.diameter)main.visible=false;
+   if(measurement.diameter||measurement.station==='truer')main.visible=false;
    else main.position.y=level+.012;
    const tool=part('tool',[main.uuid,measurement.station,measurement.side,measurement.diameter,main.userData.wear],
     ()=>instruments(main,measurement));
@@ -298,18 +298,24 @@ export function pitScene(canvas,world,onLens=()=>{}){
   if(!tool)return;
   const rect=canvas.getBoundingClientRect();
   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
-  const point=picker.intersectObject(tool,true)[0]?.point;
-  if(!point)return;
+  const hit=picker.intersectObject(tool,true)[0];
+  if(!hit)return;
+  const {point}=hit,m=tool.reading,truer=m.station==='truer';
+  const power=hit.object.name==='truer-switch';
+  if(truer&&!power&&!['truer-abrasive','truer-feed','truer-handwheel'].includes(hit.object.name))return;
   // Project one millimetre of travel along the real spindle, even when
   // the user has rotated, zoomed or turned the whole hall.
-  const projected=point.clone().add(new T.Vector3(.001,0,0).applyQuaternion(row.quaternion)).project(camera);
+  const axis=truer?new T.Vector3(0,0,-.001):new T.Vector3(.001,0,0);
+  const projected=point.clone().add(axis.applyQuaternion(row.quaternion)).project(camera);
   projected.sub(point.project(camera));
   const dx=projected.x*rect.width*.5,dy=-projected.y*rect.height*.5;
   const unit=Math.max(.08,dx*dx+dy*dy);
-  const m=tool.reading;
-  return {tool,slide:(x,y)=>{
+  return {cursor:power?'pointer':truer?'ns-resize':'ew-resize',
+   click:()=>tool.turn(0,power?'motor':true),
+   slide:(x,y)=>{
+   if(power)return;
    const mm=(x*dx+y*dy)/unit;
-   tool.turn(m.diameter?m.value+mm*1000:mm,false);
+   tool.turn(truer?m.feed+mm/Math.max(.1,m.stroke):m.diameter?m.value+mm*1000:mm,false);
   }};
  }
  canvas.onpointerdown=e=>{
@@ -319,7 +325,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
  };
  canvas.onpointerup=e=>{
   if(drag&&!drag.moved){
-   if(drag.instrument)drag.instrument.tool.turn(0,true);
+   if(drag.instrument)drag.instrument.click();
    else{const item=hit(e);points.clear();if(item)world.tool(item.action)}
   }
   drag=null;
@@ -329,7 +335,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
  canvas.onpointermove=e=>{
   if(!drag){
    const item=hit(e);
-   canvas.style.cursor=instrumentHit(e)?'ew-resize':item?'pointer':'grab';
+   canvas.style.cursor=instrumentHit(e)?.cursor??(item?'pointer':'grab');
    points.hover(item);
    return;
   }
@@ -464,8 +470,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
      yaw=gearView?1.26:entries[0].coastView?-.16:.115;
      if(focusSeat.tool){
       const measure=entries[0].reading.measurement;
-      angle=measure.diameter?1.26:.36;
-      yaw=measure.diameter?0:measure.station==='gear'||measure.side===-1?-.54:.54;
+      angle=measure.station==='truer'?.83:measure.diameter?1.26:.36;
+      yaw=measure.station==='truer'?.29:measure.diameter?0:measure.station==='gear'||measure.side===-1?-.54:.54;
      }
     }else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));
     else{

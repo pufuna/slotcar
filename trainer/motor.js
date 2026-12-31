@@ -242,8 +242,24 @@ export function audioGraph(c){
    previous=car;hit=car.impacts;off=car.offs;wall=hits;
   };
  }
- return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat){
+ // Dedicated bench channels. Feed noise starts only when sponge meets
+ // the abrasive. A slow visual rotation represents a powered spindle.
+ let workshop;
+ function makeTruer(){
+  const motor=voice('triangle',0,master),caseNoise=voice('bandpass',4,master);
+  const rasp=voice('bandpass',1.25,master);
+  return (pass,motorGain,roadGain,t)=>{
+   const speed=pass?.spin??0,n=pass?.touching??0;
+   const rpm=speed*(1-.023*n)*(1+.003*Math.sin(29*t));
+   motor(52+167*rpm,.032*speed*motorGain,t);
+   caseNoise(180+1080*rpm,.19*speed*motorGain,t);
+   rasp(1900+1650*rpm,.25*speed*roadGain*Math.sqrt(n/2),t);
+  };
+ }
+ return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat,pass){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
+  if(pass&&!workshop)workshop=makeTruer();
+  if(workshop)workshop(running?null:pass,motor,road,t);
   const width=(mix.widthStereo??100)/100,reflections=.29*(mix.reverb??100)/100;
   wet.gain.setTargetAtTime(reflections*width,t,.022);
   center.gain.setTargetAtTime(reflections*(1-width),t,.022);
@@ -293,9 +309,10 @@ export function motor(){
   if(context.state==='suspended')context.resume().catch(()=>{});
  }
  for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
- return (game,running,gas,volume,mix,opponents,heat)=>{
-  if(running&&!active)unlock();
-  if(update&&(running||active))update(game,running,gas,volume,undefined,mix,opponents,heat);
-  active=running;
+ return (game,running,gas,volume,mix,opponents,heat,pass)=>{
+  const audible=running||!!pass;
+  if(audible&&!active)unlock();
+  if(update&&(audible||active))update(game,running,gas,volume,undefined,mix,opponents,heat,pass);
+  active=audible;
  };
 }

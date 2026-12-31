@@ -15366,3 +15366,144 @@ test('3D micrometer and feelers follow fitted wheels and real axle transforms on
   list.reset();close(resting.position.y,3.82);releaseDisplay(resting);
  }finally{delete globalThis.document}
 });
+
+import {TruingPass,fitTruedPair,stopsFor} from './truing.js';
+
+test('Tyre truer limits every stop to existing rubber and removes material on the larger side first',()=>{
+ let attempts=0;
+ for(const id of slots){
+  for(const clearance of cuts)for(const dose of [0,690,7200])for(const load of [-.78,.78]){
+   const t=new TyreSet(id,tunedProfile(id,null,{clearance}).setup);
+   t.advance(dose,dose,load);
+   const before=JSON.stringify(t),pass=new TruingPass(t);
+   for(const c of pass.stops){
+    assert.ok(c.clearance<t.initial&&c.clearance<=t.clearance+1e-9);
+    assert.ok(c.radius<=Math.min(...pass.original)+1e-9);
+    assert.equal(c.safe,c.gap===null||c.gap>1e-9);
+   }
+   if(!pass.target?.safe){
+    pass.motor(true);pass.request(1);pass.advance(2);
+    assert.equal(pass.turns,0);
+    assert.equal(pass.ready,false);
+    assert.deepEqual(pass.radii,pass.original);
+    continue;
+   }
+   attempts++;
+   assert.equal(pass.index,pass.stops.length-1);
+   if(dose){
+    const small=load<0?1:0,large=1-small;
+    pass.motor(true);pass.request((pass.park-t.diameter/2)/pass.stroke);
+    pass.advance(.3);assert.equal(pass.travel,0);
+    pass.advance(3);
+    assert.equal(pass.radii[small],pass.original[small]);
+    assert.ok(Math.abs(pass.radii[large]-t.diameter/2)<1e-8);
+    assert.equal(pass.ready,false);
+    assert.equal(pass.touching,1);
+    pass.pause();assert.equal(pass.touching,0);
+    const cut=pass.radii.slice();
+    pass.advance(2);assert.deepEqual(pass.radii,cut);
+    pass.select(0);
+    assert.equal(pass.index,pass.stops.length-1);
+   }
+   pass.motor(true);pass.request(1);
+   for(let i=0;i<80;i++)pass.advance(.1);
+   assert.ok(pass.ready);
+   assert.equal(pass.position,pass.park);
+   for(const r of pass.radii)assert.ok(Math.abs(r-pass.target.radius)<1e-8);
+   pass.reset();assert.deepEqual(pass.radii,pass.original);
+   assert.equal(JSON.stringify(t),before);
+  }
+ }
+ assert.ok(attempts>=500);
+ const t=new TyreSet('prod32');
+ t.gearRadius=t.freshRadius-.05;
+ const p=new TruingPass(t);
+ assert.ok(stopsFor(t).length>0&&!p.target.safe);
+ p.motor(true);p.request(1);p.advance(30);assert.ok(!p.ready&&!p.power&&!p.spin);
+});
+
+test('Tyre truer commits only a completed pass to this practice pair and preserves mileage, spare, service and laps',()=>{
+ for(const id of slots){
+  const profile=tunedProfile(id,id==='prod32'?'colour':null,{treatment:'sticky'});
+  const s=new Session(2,profile);
+  s.tyres.advance(690,690,.78);
+  s.sparePair={seconds:318};s.wheelTravel=482;s.clock=590;s.motorTemp=44;
+  s.mechanics.gear=.55;s.mechanics.motorSeat=-.03;s.damage.brush=.37;
+  const before=JSON.stringify(s.tyres),pass=new TruingPass(s.tyres);
+  pass.motor(true);pass.request(1);pass.advance(1.2);
+  assert.equal(fitTruedPair(s,pass),null);
+  pass.advance(4);
+  assert.ok(pass.ready);
+  s.out=1;assert.equal(fitTruedPair(s,pass),null);s.out=0;
+  assert.equal(fitTruedPair(new Session(2,profile),pass),null);
+  const next=fitTruedPair(s,pass);
+  assert.ok(next,id);
+  assert.equal(next.tyres.clearance,pass.target.clearance);
+  assert.equal(next.tyres.leftLoss+next.tyres.rightLoss,0);
+  assert.equal(next.tyres.seconds,s.tyres.seconds);
+  assert.equal(next.tyres.surfaceAge,s.tyres.surfaceAge);
+  assert.equal(next.car.tyres,profile.tyres);
+  assert.equal(next.car.setup.rim,profile.setup.rim);
+  assert.equal(next.car.setup.treatment,profile.setup.treatment);
+  assert.equal(next.car.setup.clearance,.6);
+  assert.ok(next.car.rollout<profile.rollout);
+  for(const k of ['laps','index','clock','motorTemp','wheelTravel','sparePair'])assert.equal(next[k],s[k]);
+  assert.deepEqual(next.mechanics,s.mechanics);
+  assert.deepEqual(next.damage,s.damage);
+  assert.equal(fitTruedPair(next,pass),null);
+  assert.equal(JSON.stringify(s.tyres),before);
+ }
+});
+
+test('3D tyre truer aligns the abrasive with both treads, keeps the bore and axle untouched and clears the carriage',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const close=(a,b)=>assert.ok(Math.abs(a-b)<.0002,a+' vs '+b);
+ try{
+  for(const id of slots){
+   const profile=tunedProfile(id,id==='prod32'?'colour':null);
+   const t=new TyreSet(id,profile.setup);t.advance(690,690,-.78);
+   const main=displayCar(profile,'mint',false,undefined,true),root=new Group(),row=new Group();
+   row.add(root);root.add(main);root.main=main;
+   main.setWear(t);
+   const source=main.getObjectByName('tyres').geometry.attributes.position;
+   const before=source.array.slice(),pass=new TruingPass(t);
+   const tool=instruments(main,pass.snapshot());root.add(tool);
+   const spindle=tool.getObjectByName('truer-arbor');
+   const drum=tool.getObjectByName('truer-abrasive');
+   function dimensions(mesh){
+    const g=mesh.geometry,v=new Vector3();
+    let min=Infinity,max=0,inner=Infinity,outer=0;
+    for(const i of new Set(g.index.array)){
+     v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld);
+     const r=Math.hypot(v.y-spindle.matrixWorld.elements[13],v.z-spindle.matrixWorld.elements[14]);
+     min=Math.min(min,r);max=Math.max(max,r);
+     inner=Math.min(inner,Math.abs(v.x-spindle.matrixWorld.elements[12]));
+     outer=Math.max(outer,Math.abs(v.x-spindle.matrixWorld.elements[12]));
+    }
+    return {min,max,width:outer-inner};
+   }
+   function check(){
+    tool.move(pass.snapshot());row.updateMatrixWorld(true);
+    const delta=drum.matrixWorld.elements[14]-spindle.matrixWorld.elements[14]-8;
+    close(delta,pass.position);
+    return ['truer-left','truer-right'].map((name,i)=>{
+     const dims=dimensions(tool.getObjectByName(name));
+     close(dims.max,pass.radii[i]);
+     // The raised paint witness is included in the axial bounds.
+     assert.ok(Math.abs(dims.width-profile.wheels.rim.width)<.009);
+     assert.ok(delta>=dims.max-.0002);
+     return [dims.min,dims.width];
+    });
+   }
+   const bore=check();
+   pass.motor(true);pass.request(1);pass.advance(1.39);
+   check().forEach(([min,width],i)=>{close(min,bore[i][0]);close(width,bore[i][1])});
+   assert.ok(Math.abs(spindle.rotation.x)>1);
+   pass.advance(4);assert.ok(pass.ready);
+   check().forEach(([min,width],i)=>{close(min,bore[i][0]);close(width,bore[i][1])});
+   assert.deepEqual(before,source.array);
+   releaseDisplay(tool);releaseDisplay(main);
+  }
+ }finally{delete globalThis.document}
+});

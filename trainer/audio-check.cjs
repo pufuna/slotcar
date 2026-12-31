@@ -18,7 +18,7 @@ app.whenReady().then(async()=>{
  for(const r of rows){
   const label=JSON.stringify(r);
   assert.ok(r.peak<1&&r.tail<.0005,label);
-  if(['muted','mixOff','ownPit','ownFinish','noRivals','locked'].includes(r.key)){assert.equal(r.peak,0,label);continue}
+  if(['truerMuted','truerOff','muted','mixOff','ownPit','ownFinish','noRivals','locked'].includes(r.key)){assert.equal(r.peak,0,label);continue}
   if(r.key==='signal'){assert.ok(r.signal>.01&&r.rms<.0001,label);continue}
   assert.ok(r.rms>.00001,label);
   if(r.key==='grid')assert.ok(r.signal>.01&&r.stereo>.0001,label);
@@ -27,6 +27,7 @@ app.whenReady().then(async()=>{
  }
  for(const rate of [44100,48000,96000]){
   const level=key=>rows.find(r=>r.key===key&&r.rate===rate).rms;
+  assert.ok(level('oneTyre')>level('spindle')&&level('twoTyres')>level('oneTyre'));
   assert.ok(level('wornPair')>1.3*level('pair'));
   assert.ok(level('rivalWornPair')>1.3*level('rivalPair'));
   // Float32 processing and convolution can round differently across
