@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {distantPart,driverRanges} from './driver-distance.js';
 import {portrait} from './portrait-model.js';
+import {fitLenses} from './driver-glasses.js';
 import {weightTail} from './driver-tail.js';
 import {driverStyle} from './driver-style.js';
 import {footing} from './driver-stance.js';
@@ -132,7 +133,7 @@ function person(index,driver,photo,outfit,unplugged=false){
  }
  const dark=0x182233,shoe=0x161e2a;
  const tools=driver?{attach,loft,oval,patch,tube:cable(count,triangles,vertex,reduced),vertex,triangles,reduced,
-  count,finish:(rough=.87,metal=0,light=0,nail=0)=>{finish=[rough,metal,light,nail]}}:null;
+  count,positions:()=>scratch.points,finish:(rough=.87,metal=0,light=0,nail=0)=>{finish=[rough,metal,light,nail]}}:null;
  const style=driver?(outfit??driverStyle(index)):null;
  const {accent,jersey,face,hair:beard}=style??{
   accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4],face:skin[index%4],hair:hair[index%4]
@@ -306,7 +307,8 @@ function person(index,driver,photo,outfit,unplugged=false){
  }
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);
  mesh.name=driver?'track-pilot':'track-marshal';mesh.receiveShadow=true;
- return {mesh,joints,nearCount};
+ const lenses=style?.glasses?fitLenses(joints.head,geometry,photo):null;
+ return {mesh,joints,nearCount,lenses};
 }
 
 // Soft floor contact stays fixed because the feet never move from the post.

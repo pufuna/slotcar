@@ -89,6 +89,22 @@ export function driverSurface(shader,style,id){
   col=complexion(col,coord,fine);
   float variation=grain(coord*.39);
   float depth=smoothstep(29.,74.,z);
+  if(x>63.&&z<4.&&z> -36.&&y>49.&&y<116.){
+   // The warmer pinna has a recessed concha and a thin, light helix.
+   float ear=smoothstep(64.,73.,x)*(1.-smoothstep(-6.,4.,z))*smoothstep(-37.,-28.,z);
+   vec2 local=vec2(z+13.,y-84.);
+   float hollow=spot((local-vec2(2.,0.))/vec2(6.6,8.));
+   float canal=spot((local-vec2(4.,2.))/vec2(3.55,3.7));
+   float rim=length((local-vec2(-4.,2.))/vec2(12.,20.));
+   float fold=seam(rim-.86,.055,.12+.03*px)*smoothstep(80.,101.,y);
+   // The antihelix divides above the bowl, with short soft shadows
+   // along either side and around the junction of lobe and neck.
+   float ridge=spot(vec2((local.x+5.+.14*local.y)/2.3,(local.y-5.)/10.3));
+   float fork=spot(vec2((local.x+1.-.33*(local.y-10.))/2.1,(local.y-11.)/6.));
+   float lobe=spot(vec2((z+13.)/8.,(y-64.)/5.6));
+   col*=1.+ear*(vec3(.027,-.058,-.055)+.18*fold-.31*hollow-.37*canal
+      +nearby*(.205*ridge+.142*fork+.11*lobe));
+  }
   if(z>24.){
    // Hollow beneath the cheekbone, nasolabial and lower eyelid folds.
    float cheek=spot((xy-vec2(39.,79.))/vec2(22.,14.));
@@ -130,15 +146,23 @@ export function driverSurface(shader,style,id){
    col*=1.-vec3(.11,.34,.31)*(duct+.66*rim)*nearby*depth;
    // Subtle chin hollow and oblique creases at the corners of the mouth.
    col*=1.-.18*spot((xy-vec2(22.,36.))/vec2(3.2,2.4))*depth;
-   float lips=spot((xy-vec2(0.,37.))/vec2(20.,4.7))*depth;
+   float lips=spot((xy-vec2(0.,38.))/vec2(20.,5.42))*depth;
    float cupid=.51*exp(-.12*(x-6.)*(x-6.));
-   float seamY=y-37.3-cupid-.003*x*x;
+   float seamY=y-39.18-cupid-.004*x*x;
+   // The crevice follows the lip surface as the facial keys move it.
+   // Shade the inside more strongly than the exposed lower lip.
+   float inset=smoothstep(1.35,5.2,94.4-.019*x*x-z);
+   float hollowLip=spot(vec2(seamY/2.5,x/21.))*depth*inset;
+   float philtrum=spot(vec2((y-51.)/5.3,x/4.7))*depth;
+   float chin=spot(vec2((y-27.)/3.,x/13.))*depth;
+   col*=1.-.84*hollowLip-.12*philtrum-.105*chin;
    float contact=seam(seamY,.64,edge+.43);
    float lower=seam(seamY+2.35,.8,edge+.8);
    col*=1.+lips*(fine*grain(vec2(p.x*1.3,p.y*.35))*.28
-     +nearby*(lower*.19-contact*.38+vec3(.029,-.158,-.123)));
-   float throat=spot((xy-vec2(10.,59.8))/vec2(5.2,1.9))*depth;
-   col*=1.-.55*throat;
+     +nearby*(lower*.137-contact*.58+vec3(.029,-.149,-.123)));
+   float nostril=spot(vec2((x-9.)/4.64,(y-60.2-.19*(x-9.))/1.86))*depth;
+   float wingFold=spot(vec2((x-15.3+.16*(y-62.))/1.3,(y-63.)/4.2));
+   col*=1.-.78*nostril-.21*wingFold*nearby*depth;
   }
   if(y>47.)col=roots(col,p,px,fine);
   return facialHair(col,p,px);

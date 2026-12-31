@@ -18177,3 +18177,81 @@ test('Shoelaces reach every eyelet on both shoes with two distinct layers at eac
  }
  releaseStanding(rig);
 });
+
+test('Spectacles touch the face at both pads and clear the cheeks and ears at each resolution',()=>{
+ const ray=new Ray(),hit=new Vector3(),line=new Box3();
+ let pairs=0;
+ for(let id=0;id<48;id++){
+  if(!driverStyle(id).glasses)continue;
+  pairs++;
+  for(const rig of [prizeWinner(id),steward(id,true)]){
+   const {mesh,nearCount}=rig,g=mesh.geometry,idx=g.index.array;
+   const {position,finish,skinIndex}=g.attributes,vs=[];
+   const v=i=>vs[i]??=new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+   const frame=i=>finish.getY(i)===.25&&mesh.skeleton.bones[skinIndex.getX(i)]===rig.joints.head;
+   for(const faces of nearCount?[idx.subarray(0,nearCount),idx.subarray(nearCount)]:[idx]){
+    const skin=[],edges=new Map();
+    for(let i=0;i<faces.length;i+=3){
+     const a=faces[i],b=faces[i+1],c=faces[i+2];
+     if(frame(a)){
+      for(const [x,y] of [[a,b],[b,c],[c,a]]){
+       edges.set(Math.min(x,y)*position.count+Math.max(x,y),[v(x),v(y)]);
+      }
+     }else if(finish.getZ(a)===-6){
+      const f=[v(a),v(b),v(c)],box=new Box3().setFromPoints(f);
+      if(box.max.y>78&&box.min.y<124)skin.push({f,box});
+     }
+    }
+    const pads=new Set();
+    for(const [a,b] of edges.values()){
+     line.makeEmpty().expandByPoint(a).expandByPoint(b);
+     ray.origin.copy(a);ray.direction.subVectors(b,a).normalize();
+     for(const {box,f} of skin){
+      if(!box.intersectsBox(line)||!ray.intersectTriangle(...f,false,hit))continue;
+      if(hit.distanceToSquared(a)>a.distanceToSquared(b))continue;
+      assert.ok(Math.abs(hit.x)<14&&hit.z>72&&hit.y<104,'frame intersects head '+id+' at '+hit.toArray());
+      pads.add(Math.sign(hit.x));
+     }
+    }
+    assert.deepEqual(pads,new Set([-1,1]));
+   }
+   releaseStanding(rig);
+  }
+ }
+ assert.ok(pairs>=13);
+});
+
+test('Spectacles keep clear lenses attached to the head, omit them at distance and release them with the rig',()=>{
+ const plain=steward(0,true,localStyle({glasses:0}));
+ assert.equal(plain.lenses,null);
+ releaseStanding(plain);
+ const camera=new OrthographicCamera(-1,1,1,-1,.1,10),origin=new Vector3();
+ for(const cut of outfitOptions.cut.keys()){
+  const look=localStyle({cut,glasses:1});
+  for(const rig of [steward(0,true,look),prizeWinner(0,look)]){
+   const {mesh,lenses,joints:j,nearCount}=rig;
+   assert.equal(lenses.parent,j.head);
+   assert.ok(lenses.material.transparent&&!lenses.material.depthWrite&&lenses.material.forceSinglePass);
+   for(const attr of Object.values(lenses.geometry.attributes))assert.ok(attr.array.every(Number.isFinite));
+   const {position,normal}=lenses.geometry.attributes;
+   for(let i=0;i<position.count;i++){
+    assert.ok(normal.getZ(i)>.9&&position.getZ(i)>.08);
+    assert.ok(Math.abs(position.getX(i))>.007&&Math.abs(position.getX(i))<.063);
+   }
+   if(nearCount){
+    for(const zoom of [1,4,1,4]){
+     camera.zoom=zoom;camera.updateProjectionMatrix();
+     driverDetail(rig,camera,origin,1080);
+     assert.equal(lenses.visible,zoom>1);
+    }
+   }else assert.ok(mesh.geometry.index.count+lenses.geometry.index.count<=12500*3);
+   j.head.rotation.set(.16,.61,-.14);gaze(j,1,0);mesh.updateMatrixWorld(true);
+   assert.deepEqual(lenses.matrixWorld.elements,j.head.matrixWorld.elements);
+   let released=0;
+   for(const asset of [lenses.geometry,lenses.material])asset.addEventListener('dispose',()=>released++);
+   releaseStanding(rig);
+   assert.equal(released,2);
+   assert.equal(lenses.parent,null);
+  }
+ }
+});

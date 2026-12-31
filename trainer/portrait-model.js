@@ -5,6 +5,8 @@ import {inflateSync} from 'fflate';
 import encoded from './driver-head-data.js';
 import {MathUtils as M} from 'three';
 const {smoothstep,clamp}=M;
+import {spectacles} from './driver-glasses.js';
+import {fitEar} from './driver-ear.js';
 import {eyes} from './driver-eyes.js';
 const bulb=x=>Math.exp(-x*x);
 const mix=(s,t,k)=>{
@@ -68,8 +70,8 @@ export function portrait(tools,i,style,photo=false){
   const eye=bulb((ax-30)/22)*bulb((y-102)/15)*front;
   const cheeks=bulb((ax-43)/22)*bulb((y-82)/19)*front;
   const nose=bulb(ax/15)*bulb((y-67)/11)*front;
-  const ear=smoothstep(ax,64,76)*(1-smoothstep(z,10,35));
-  let tone=mix(face,0xbe5746,.18*cheeks+.24*nose+.15*ear+.1*eye);
+  const pinna=smoothstep(ax,64,76)*(1-smoothstep(z,10,35));
+  let tone=mix(face,0xbe5746,.18*cheeks+.24*nose+.15*pinna+.1*eye);
   ao*=1-.16*eye-.24*(1-smoothstep(y,-5,20))-.21*tuck;
   const mouth=37.6+.8*bulb((ax-6)/5)+.011*ax*ax*weights[5]*2;
   const lips=(1-smoothstep(ax,19,26))*(1-smoothstep(Math.abs(y-mouth),4,7))*front;
@@ -102,25 +104,20 @@ export function portrait(tools,i,style,photo=false){
  }
 
  finish();
- groom(tools,i,style,photo);
+ // Behind the mouth there must be a dark cavity even when a smile
+ // separates the lips. The rear surface of the throat otherwise shows.
+ tools.patch(0x301716,[0,40,74],43,16);
+ const ear=fitEar(tools.positions(),start,template);
+ groom(tools,i,style,photo,width,ear);
  eyes(tools,i);
 }
 
-function groom(tools,i,{hair,jersey,accent,cut,glasses},photo){
- const {oval,tube,finish}=tools;
+function groom(tools,i,{hair,jersey,accent,cut,glasses},photo,width,ear){
  crown(tools,i,cut,hair,photo);
  if(cut==='cap'){
   baseballCap(tools,i,jersey,accent,photo);
  }else if(cut==='bun'||cut==='tied'){
   gatheredHair(tools,hair,accent,cut==='bun',photo);
  }
- if(!glasses)return;
- finish(.35,.25);
- for(const s of [-1,1]){
-  const frame=[[12,113,97],[32,114.3,94],[51,113,89],[55,109,88],[54,97,88],[50,92,89],[36,90,92],[19,91,95],[12,95,98],[10,107,98],[12,113,97]];
-  tube(0x252731,1.5,frame.map(([x,y,z])=>[s*x,y,z]),27);
-  tube(0x252731,1.6,[[s*55,110,88],[s*71,110,57],[s*80,111,-6],[s*79,104,-26]],7);
-  oval(0xa9aeb1,s*56,109,88,1.77,1.16,1.44,6);
- }
- oval(0x252731,0,109,98,13,2,2);
+ if(glasses)spectacles(tools,width,ear,photo);
 }

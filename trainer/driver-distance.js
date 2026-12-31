@@ -55,5 +55,6 @@ export function driverDetail(rig,camera,centre,height){
  const px=.12*mesh.scale.x*camera.projectionMatrix.elements[5]*Math.max(1080,height)/(2*Math.max(.01,depth));
  const far=g.drawRange.start!==0;
  const reduce=px<(far?84:74);
+ if(rig.lenses)rig.lenses.visible=!reduce;
  if(far!==reduce)g.setDrawRange(reduce?nearCount:0,reduce?g.index.count-nearCount:nearCount);
 }
