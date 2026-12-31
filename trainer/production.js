@@ -1,3 +1,4 @@
+import {solder} from './joint-finish.js';
 import {hawkClass} from './frame-family.js';
 import * as T from 'three';
 import {productionAxle} from './wheel-kit.js';
@@ -240,7 +241,7 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
    // Solder at the sides of each leg, not across the bearing or axle.
    const span=(height-base-bend)/scale;
    const bead=new T.SphereGeometry(1,20,12).scale(r*1.1,span*.48,r*.83);
-   add(steel,bead,x+.22,rear.y-span*.55,s*(half/scale+.68*r));
+   add(steel,solder(bead),x+.22,rear.y-span*.55,s*(half/scale+.68*r));
   }
  }
  if(!parma&&!champion&&!flexi){

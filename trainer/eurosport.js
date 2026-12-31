@@ -1,4 +1,5 @@
-import {archRadius,cutLip,rearStation} from './shell-fit.js';
+import {archRadius,rearStation} from './shell-fit.js';
+import {skirtCut} from './lexan.js';
 import {skirtEdge,shapedHeight} from './mould-profile.js';
 import {printArt,raceNumber} from './stencils.js';
 import * as T from 'three';
@@ -119,13 +120,7 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=fals
  }
  // The cut edge is exposed at the rear arch and the lip of the wing.
  for(const path of [...sides,Array.from({length:row},(_,j)=>positions.slice(j*3,j*3+3))]){
-  const p=[],idx=[];
-  for(const [x,y,z] of path){
-   const i=p.length/3;
-   p.push(x,y,z,x,y-cutLip,z-Math.sign(z)*cutLip);
-   if(i)idx.push(i-2,i-1,i,i-1,i+1,i);
-  }
-  add(trim,mesh(p,new Float32Array(p.length/3*2),idx));
+  add(trim,skirtCut(path,rival));
  }
  const sheet=mesh(positions,uv,indices);
  sheet.userData.loft={width:row,arch:rearStation};

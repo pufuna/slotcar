@@ -104,6 +104,10 @@ function prepare(car,units=1000){
  const frame=car.getObjectByName('chassis'),wheel=car.getObjectByName('rear-wheels');
  const full=[frame,car.getObjectByName('sill-pins'),car.getObjectByName('guide-pickup'),...wheel.children];
  const hidden=[],small=[],shell=shellParts(car);
+ // Below a pixel per millimetre the clear cut is narrower than a sample.
+ // Omit its entire transparent pass before it can sparkle in the distance.
+ const edge=car.getObjectByName('shell-liner');
+ if(edge){small.push(edge);full.push(edge)}
  frame.traverse(o=>{if(o.isMesh&&internal.has(o.name))small.push(o)});
  let drive,rolling;
  const state={level:0,show(open=false){

@@ -1,3 +1,4 @@
+import {solder} from './joint-finish.js';
 import * as T from 'three';
 import {stayFoot,frontAxle,formulaParts,axleStand} from './formula-spec.js';
 
@@ -9,7 +10,7 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
   const a=Math.PI*2*i/n;
   return [x+r*Math.cos(a),z+r*Math.sin(a)];
  });
- const fillet=(x,h,z,l=1.5)=>add(steel,new T.SphereGeometry(1,12,8).scale(l,.94,.98),x,h,z);
+ const fillet=(x,h,z,l=1.5)=>add(steel,solder(new T.SphereGeometry(1,12,8)).scale(l,.94,.98),x,h,z);
  const v=frontAxle,front=v.x,sideEnd=axleStand-.1;
  // Blade at the flag. Horky and Mack have a star-shaped rim, Dubick
  // uses an eye with triangular openings on either side of the neck.

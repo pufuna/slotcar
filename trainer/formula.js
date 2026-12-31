@@ -95,7 +95,8 @@ export function makeFormula(opts){
  for(const s of [-1,1]){
   hull([[-36,5,0,0],[-30,7,5,5],[-14,9,9.3,7.6],[7,9,9.6,8.2],[17,9,9,7],[21,9,0,0]],s*16,paint);
   // Thin outer skirt, shoulder and returns at both ends.
-  slab(paint,-6,8,25.5*s,54,12,.2);
+  slab(paint,-6,8.06,25.5*s,54,11.88,.2);
+  slab(opts.liner,-6,2.06,25.5*s,54,.12,.2);
   slab(paint,-6,13.89,22.95*s,54,.22,4.92);
   for(const x of [-32.91,20.91])slab(paint,x,8,22.95*s,.18,12,4.92);
   slab(black,-6,4.2,s*25.55,53,2.6,.25);
@@ -107,7 +108,8 @@ export function makeFormula(opts){
    link([43,y,26*s],[frontAxle.x,frontAxle.radius,26*s],.81);
   }
   link([28,12,8*s],[43,5.6,26*s],.53);
-  slab(accent,-6,14.4,s*25.55,53,1.3,.25);
+  slab(accent,-6,14.34,s*25.55,53,1.18,.25);
+  slab(opts.liner,-6,14.99,s*25.55,53,.12,.25);
   slab(accent,-55.5,21+h,s*(rw/2-.55),17,16,1);
   for(const x of [-61.5,-49.5])slab(black,x,14.5+h,16.9*s,1.3,.5,.16);
   slab(black,63,5,s*(fw/2-.5),22,7,.8);

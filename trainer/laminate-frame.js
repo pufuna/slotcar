@@ -1,3 +1,4 @@
+import {solder} from './joint-finish.js';
 import * as T from 'three';
 import {laminate,boardPlans,circle,juniorPost,juniorSpindle} from './fr4.js';
 export {boardPlans} from './fr4.js';
@@ -93,7 +94,7 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   screw(rear.x-2.6,s*10.4,bend);
   if(linked||riveted){
    const fillet=new T.SphereGeometry(1,22,10).scale(2.43,.42,.59);
-   add(steel,fillet,rear.x-1.15,bend+.05,s*(seat-thick-.22));
+   add(steel,solder(fillet),rear.x-1.15,bend+.05,s*(seat-thick-.22));
   }
   if(parts===3)for(const {x} of bridges){
    if(riveted){
@@ -116,7 +117,7 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
    add(ink,rod(.53,.19),x,y,s*(edge-.75));
    for(const a of [-1,1]){
     const bead=new T.SphereGeometry(1,14,8).scale(.76,.6,3.65);
-    add(steel,bead,x+a*.83,top+.62,centre);
+    add(steel,solder(bead),x+a*.83,top+.62,centre);
    }
   }
   if(riveted){

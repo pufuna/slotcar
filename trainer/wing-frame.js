@@ -1,3 +1,4 @@
+import {solder} from './joint-finish.js';
 import * as T from 'three';
 import {wingFrame,wingPivot,railAt,frontDisc} from './wing-spec.js';
 
@@ -32,7 +33,7 @@ export function wingChassis(key,{sheet,stamping,add,box,rod,metal,steel,brass,ti
    if(!omo)box(alu,x,top-.43,side*(a+37.8)/2,3.6,.86,37.8-a);
    add(brass,rod(.77,span),x,y,side*(edge-.68-span/2));
    add(ink,rod(.45,.16),x,y,side*(edge-.65));
-   for(const t of [-1,1])add(steel,new T.SphereGeometry(1,14,8).scale(.72,.42,2.27),
+   for(const t of [-1,1])add(steel,solder(new T.SphereGeometry(1,14,8)).scale(.72,.42,2.27),
     x+t*.79,top+.39,side*(a+2.28));
   }
   // G-7 §4.11.2 permits the two front discs in a horizontal plane.

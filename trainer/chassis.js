@@ -1,3 +1,4 @@
+import {solder} from './joint-finish.js';
 import {closedArch,shellShift,shellUnit} from './shell-fit.js';
 import {archView} from './arch-view.js';
 import {bodyPin,euroMounts} from './euro-mounts.js';
@@ -515,7 +516,7 @@ function assembly(car,id,setup){
   // Rounded fillets along the outer edges of the soldered motor feet.
   for(const s of [-1,1]){
    const bead=new T.SphereGeometry(1,16,10);
-   motor(steel,bead.scale(.71,.51,2.4),4.32,baseY-.05,s*12.6);
+   motor(steel,solder(bead).scale(.71,.51,2.4),4.32,baseY-.05,s*12.6);
   }
  }
  for(const [m,geos] of motorParts){
@@ -616,7 +617,7 @@ function assembly(car,id,setup){
   }
   add(!open&&s>0?metal(0xb7231c,.08):jacket,new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false),0,0,0);
   box(brass,guide,4.31,s*5,4.4,1.47,3.12);
-  add(steel,new T.SphereGeometry(1.22,10,7),guide,4.59,s*5);
+  add(steel,solder(new T.SphereGeometry(1.22,10,7)),guide,4.59,s*5);
  }
  for(const [material,geos] of batches){
   const finish=blanks.has(material)?metal(material.color,material.metalness,material.roughness,blanks.get(material)):material;

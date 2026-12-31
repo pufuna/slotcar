@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {solderTag,tubeTag} from './joint-finish.js';
 import {clubImage,clubReady} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
@@ -10,13 +11,18 @@ function surface(material,key,fragment,sheetVertices=0){
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
   Object.assign(shader.uniforms,{modelExposure,laneLight:material.laneLight,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
-  const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n';
+  const hardware=key==='hardware';
+  const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n'+
+   (hardware?'varying vec2 joint;\n':'');
   shader.vertexShader='uniform float sheetVertices;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    panelPos=position;
    P=(modelMatrix*vec4(position,1.)).xyz;
    along=normalize(modelMatrix[0].xyz);
-   brushed=float(gl_VertexID)<sheetVertices?1.:0.;`);
+   brushed=float(gl_VertexID)<sheetVertices?1.:0.;
+   ${hardware?`
+    joint=vec2(uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
+    if(joint.x!=0.)brushed=0.;`:''}`);
   shader.fragmentShader=varyings+specular+`
    uniform samplerCube clubImage;
    uniform bool clubReady;
@@ -80,6 +86,23 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     float pan=smoothstep(29.,38.,-panelPos.x)*smoothstep(24.,31.,abs(panelPos.z));
     outgoingLight*=1.-sheet*(.17*(1.-smoothstep(.2,3.8,panelPos.y))
                      +pan*(.44*smoothstep(.21,.39,fine.r)+.07));
+    // Rolled brass darkens locally after heating. Keep the centre of
+    // the bore bright and the plated steel pins free of oxide.
+    float brass=smoothstep(.15,.43,diffuseColor.r-diffuseColor.b)
+               *smoothstep(.10,.24,diffuseColor.g)*conductor;
+    float bloom=smoothstep(-.19,.28,patina+.37*tool.r+.13*fine.b);
+    outgoingLight*=mix(vec3(1.),vec3(.86,.74,.56),brass*bloom);
+    if(joint.x<-.5){
+     float heat=smoothstep(.07,.89,joint.y+joint.y*(.46*patina+.19*fine.g));
+     outgoingLight*=mix(vec3(1.),vec3(.55,.30,.21),heat);
+    }else if(joint.x>.5){
+     // Rosin is thickest near the foot of the meniscus. Let the crown
+     // pick up an untinted room highlight across its uneven surface.
+     float tin=smoothstep(.23,.44,joint.y+.18*patina+.093*fine.g);
+     vec3 silver=outgoingLight*.89+light*(.26+.26*rim)+.026;
+     vec3 flux=outgoingLight*vec3(.53,.235,.066)*(.75+.44*bloom);
+     outgoingLight=mix(flux,silver,tin);
+    }
     float knee=mix(.75,.36,sheet),roll=mix(1.12,2.4,sheet);
     ${shoulder}
    }`,sheetVertices);
@@ -90,7 +113,15 @@ export function lacquer(options,backing=false){
  return surface(material,backing?'paintedLexan':'gloss',`
    ${backing?`
    if(!gl_FrontFacing){
-    outgoingLight=vec3(.066,.058,.052)*(.4+.6*smoothstep(60.,85.,-panelPos.x));
+    // Pigment is sprayed inside the mould. Diffuse overspray and a soft
+    // opening-side reflection replace the uniform dark back face.
+    float opening=smoothstep(57.,85.,-panelPos.x);
+    vec3 primer=mix(vec3(.048,.043,.039),diffuseColor.rgb,.092);
+    outgoingLight=primer*(.44+.64*opening)+vec3(.015,.018,.021)*rim;
+    if(detailLevel>1.5){
+     vec2 uv=panelPos.xz+vec2(.46,.79)*panelPos.y;
+     outgoingLight*=.86+.28*texture2D(grainMap,uv*.009).b;
+    }
    }else{`:''}
    vec3 R=reflect(-V,N);
    if(detailLevel>1.5){
@@ -133,4 +164,25 @@ export function lacquer(options,backing=false){
     outgoingLight+=hallReflection(P,R,.055)*(.14+.53*rim)*(.65+.35*smoothstep(-.12,.32,R.y));
    }
    ${backing?'}':''}`);
+}
+
+// A cut polycarbonate edge is unpainted. Scatter increases towards a
+// grazing view. The clear perimeter never fills the opening or casts a slab.
+export function cutLexan(){
+ const material=new T.MeshStandardMaterial({color:0xb5c4c7,metalness:.035,roughness:.27,
+  transparent:true,opacity:.46,side:T.DoubleSide,depthWrite:false});
+ material.name='shell-liner';
+ material.forceSinglePass=true;
+ return surface(material,'cutLexan',`
+   float fresnel=.051+.949*rim;
+   vec3 reflected=hallReflection(P,reflect(-V,N),.11);
+   float frost=.0;
+   if(detailLevel>1.5){
+    vec2 uv=panelPos.xz+vec2(.64,1.)*panelPos.y;
+    frost=texture2D(grainMap,uv*.017).r-.5;
+   }
+   outgoingLight=outgoingLight*(.59+.26*frost)+vec3(.039,.046,.054)
+                +reflected*(.21+.53*fresnel);
+   diffuseColor.a=clamp(opacity+.39*fresnel+.13*frost,.24,.89);
+ `);
 }

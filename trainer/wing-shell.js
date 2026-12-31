@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {loftShell,profile} from './eurosport.js';
 import {shapedHeight} from './mould-profile.js';
+import {splitterCut} from './lexan.js';
 import {wingHeight} from './aero.js';
 import {wingOutline,lips,wingNose,wingTail} from './wing-spec.js';
 import {printArt,raceNumber} from './stencils.js';
@@ -141,6 +142,7 @@ export function wingBody({add,black,liner,macro,rival,scheme,setup,lacquer,red})
  }
  const edge=[[82,40.6],...round,...round.slice().reverse().map(([x,z])=>[x,-z]),[82,-40.6]];
  add(film,face(edge,(x,z)=>[x,1.18+(x-82)*.031,z]));
+ add(liner,splitterCut(edge));
  const inner=round.map(([x,z],i)=>[x-.48*Math.sin(i*Math.PI/24),z-.48*Math.cos(i*Math.PI/24)]);
  const band=[...round,...round.slice().reverse().map(([x,z])=>[x,-z]),
   ...inner.map(([x,z])=>[x,-z]),...inner.reverse()];

@@ -1,3 +1,4 @@
+import {solder,tubeFinish} from './joint-finish.js';
 import * as T from 'three';
 import {skirtEdge} from './mould-profile.js';
 
@@ -57,15 +58,17 @@ function fillet(k,sign){
   if(r)pos.setZ(i,pos.getZ(i)*(.34+.53*r)/r);
  }
  g.computeVertexNormals();
- return g.translate(.56,0,0).rotateY(sign<0?Math.PI:0).scale(1/k.sx,1/k.sy,1/k.sz);
+ return solder(g).translate(.56,0,0).rotateY(sign<0?Math.PI:0).scale(1/k.sx,1/k.sy,1/k.sz);
 }
 export function fitEuroMounts(k,{add,brass,steel,ink}){
  const {radius:r,bore:b}=k;
  for(const p of k.stations)for(const side of [-1,1]){
   const a=-p.length;
+  const rings=p.joints.flatMap(z=>[-1.42,-.75,-.29,0,.29,.75,1.42].map(d=>(z-k.end)*k.sz+d))
+   .filter(z=>z>a+.06&&z<-.06).sort((a,b)=>a-b).map(z=>[r,z]);
   const tube=turn(k,side,[[b,a+.05],[b+.05,a],[r-.06,a],[r,a+.06],
-   [r,-.06],[r-.06,0],[b+.05,0],[b,-.05]]);
-  add(brass,tube,p.x,k.y,side*k.end);
+   ...rings,[r,-.06],[r-.06,0],[b+.05,0],[b,-.05]]);
+  add(brass,tubeFinish(tube,k,p,side),p.x,k.y,side*k.end);
   // The inside of the bore receives very little room light.
   add(ink,turn(k,side,[[b,-.05],[b,a+.05]]),p.x,k.y,side*k.end);
   for(const z of p.joints)for(const sign of [-1,1])add(steel,fillet(k,sign),p.x,k.y,side*z);

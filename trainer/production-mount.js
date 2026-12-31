@@ -1,3 +1,4 @@
+import {solder} from './joint-finish.js';
 import * as T from 'three';
 
 // Approximate the fork, four slotted holes and round rear eye of the
@@ -83,7 +84,7 @@ export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,
   // A return bent out over the rail, with a fillet at each contact.
   const tab=new T.BoxGeometry(3,.46,edge-root.z+.36)
    .translate(root.x,root.y+.23,(edge+root.z-.36)/2);
-  const pool=(x,y,z,rx,ry,rz)=>new T.SphereGeometry(1,24,12).scale(rx,ry,rz).translate(x,y,z);
+  const pool=(x,y,z,rx,ry,rz)=>solder(new T.SphereGeometry(1,24,12)).scale(rx,ry,rz).translate(x,y,z);
   const fillet=pool(root.x,root.y+.14,13.8,1.77,.5,.65);
   const toe=pool(back.x,root.y+.16,back.z,.74,.5,1.01);
   const bend=pool(-4.2,foot+.42,z+.32,1.67,.43,.57);
@@ -92,13 +93,13 @@ export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,
   return;
  }
  for(const [x,w] of [[eye-1.25,1.13],[-3.63,1.8]]){
-  joints.push(new T.SphereGeometry(1,18,10).scale(w,.48,.71).translate(x,-6.93,z));
+  joints.push(solder(new T.SphereGeometry(1,18,10)).scale(w,.48,.71).translate(x,-6.93,z));
  }
  // The C95 centre strip runs at z ≈ 6.5 mm. A flat return reaches
  // from the foot of the fork across the window to the top of the strip.
  const origin=new T.Vector3(-3.8,-6.8,z).applyEuler(shaft.rotation).add(seat.position);
  const tab=new T.BoxGeometry(3,.45,origin.z-5.8).translate(origin.x,1.76,(origin.z+5.8)/2);
- const pool=new T.SphereGeometry(1,20,10).scale(1.7,.39,.85).translate(origin.x,1.89,6.45);
+ const pool=solder(new T.SphereGeometry(1,20,10)).scale(1.7,.39,.85).translate(origin.x,1.89,6.45);
  for(const g of [tab,pool])joints.push(g.translate(-seat.position.x,-seat.position.y,-seat.position.z).rotateY(-angle));
  part(shaft,'mount-solder',combine(joints),steel);
 }

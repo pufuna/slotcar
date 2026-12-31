@@ -14596,3 +14596,81 @@ test('Bench roll tracks the moving axle and both gear centres on a rotated desk'
   }
  }finally{delete globalThis.document}
 });
+
+import {solderTag,tubeTag} from './joint-finish.js';
+import {rearCut,skirtCut} from './lexan.js';
+import {cutLip} from './shell-fit.js';
+
+test('Rear cut leaves the drive visible and wraps a continuous stripe around both radiused corners',()=>{
+ for(const rival of [false,true]){
+  const paint=new MeshBasicMaterial({side:DoubleSide}),stripe=new MeshBasicMaterial({side:DoubleSide}),edge=new MeshBasicMaterial({side:DoubleSide});
+  const all=[];
+  rearCut((m,g)=>all.push(new Mesh(g,m)),paint,stripe,edge,rival);
+  const hits=(y,z)=>new Raycaster(new Vector3(-90,y,z),new Vector3(1,0,0)).intersectObjects(all);
+  assert.equal(hits(8,0).length,0);
+  assert.equal(hits(28,0).length,0);
+  for(const sign of [-1,1]){
+   assert.equal(hits(27.5,sign*34).length,0);
+   assert.equal(hits(27.5,sign*38)[0].object.material,stripe);
+   assert.equal(hits(12,sign*38.1).length,0);
+   assert.equal(hits(12,sign*39.4)[0].object.material,paint);
+   assert.equal(hits(12,sign*38.75)[0].object.material,stripe);
+   assert.equal(hits(29.24,sign*12)[0].object.material,stripe);
+  }
+  for(const mesh of all){
+   const {position,normal}=mesh.geometry.attributes;
+   for(let i=0;i<position.count;i++){
+    assert.ok(position.getX(i)>=-85&&Math.abs(position.getZ(i))<41);
+    assert.ok(new Vector3().fromBufferAttribute(normal,i).length()>.99);
+   }
+   mesh.geometry.dispose();
+  }
+  for(const m of [paint,stripe,edge])m.dispose();
+  const g=skirtCut([[-51,20,41],[-50,20,41]],rival);
+  g.computeBoundingBox();
+  assert.equal(g.boundingBox.min.y,20-cutLip);
+  assert.equal(g.boundingBox.min.z,41-cutLip);
+  g.dispose();
+ }
+});
+
+test('Solder masks remain in their metal batches, heated tubes match the joints and clear cuts drop out at distance',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of slots){
+   const p=tunedProfile(id),model=displayCar(p,undefined,false,undefined,true);
+   const get=k=>model.getObjectByName(k);
+   const edge=get('shell-liner'),material=edge.material;
+   assert.ok(material.transparent&&!material.depthWrite&&material.forceSinglePass);
+   assert.ok(material.opacity>0&&material.opacity<1);
+   const state=benchDetail(model,2);
+   assert.equal(edge.visible,false);
+   state.restore();
+   assert.equal(edge.visible,true);
+   model.showChassis(true);assert.equal(edge.visible,false);
+   const k=euroMounts(id,p.setup.frame);
+   let solder=0,hot=0,cold=0;
+   get('chassis').traverse(o=>{
+    if(!o.isMesh)return;
+    const {uv,position}=o.geometry.attributes;
+    if(!uv)return;
+    for(let i=0;i<uv.count;i++){
+     if(uv.getX(i)===solderTag)solder++;
+     if(uv.getX(i)!==tubeTag)continue;
+     const z=Math.abs(position.getZ(i));
+     const mask=uv.getY(i);
+     assert.ok(mask>=0&&mask<=1);
+     if(mask>.95){
+      assert.ok(k.stations.some(p=>p.joints.some(a=>Math.abs(a-z)<.001)));
+      hot++;
+     }else if(!mask)cold++;
+    }
+   });
+   assert.ok(solder>0,id);
+   if(k)assert.ok(hot>0&&cold>0,id);
+   else assert.equal(hot+cold,0);
+   releaseDisplay(model);
+  }
+ }finally{delete globalThis.document}
+});

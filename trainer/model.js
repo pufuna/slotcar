@@ -15,7 +15,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {clubShell,tailColour,paintTouring} from './bodies.js';
 import {fitWheels,fitWear} from './wheels.js';
-import {lacquer} from './model-finish.js';
+import {cutLexan,lacquer} from './model-finish.js';
+import {rearCut} from './lexan.js';
 import {liveryFor} from './paint.js';
 export {liveryFor,liveries} from './paint.js';
 
@@ -102,13 +103,11 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
  function slab(material,x,y,z,l,h,w){
   add(material,new T.BoxGeometry(l,h,w),x,y,z);
  }
- if(formula)makeFormula({add,slab,oval,red,black,scheme,macro,lacquer,rival,wing:setup?.wing});
+ const liner=cutLexan();
+ if(formula)makeFormula({add,slab,oval,red,black,liner,scheme,macro,lacquer,rival,wing:setup?.wing});
  else if(id==='g7'){
-  const liner=new T.MeshStandardMaterial({color:0x262531,side:T.DoubleSide});
   wingBody({add,black,liner,macro,rival,scheme,setup,lacquer,red});
  }else {
- const liner=new T.MeshStandardMaterial({color:0x352f35,side:T.DoubleSide,roughness:.48});
- liner.name='shell-liner';
  const stretch=car.scale.y/car.scale.x;
  if(euro){
   const skin=lacquer({map:euroPaint(scheme,macro),roughness:.19,metalness:.065},true);
@@ -122,10 +121,8 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
  const spoiler=id.startsWith('prod')?lacquer({color:tail}):red;
  if(spoiler!==red)spoiler.name='rear-coat';
  const rim=lacquer({color:scheme.accent});rim.name='trim-coat';
- slab(spoiler,-84.91,31.7,0,.24,5.25,81.9);
- slab(rim,-84.96,29,0,.26,.56,81.9);
+ rearCut(add,spoiler,rim,liner,rival);
  for(const side of [-1,1]){
-  slab(spoiler,-84.84,15.2,side*39.65,.21,27.7,2.45);
   slab(liner,-71,1.69,side*40,24,.57,.45);
   slab(spoiler,-77,28,side*40.81,15.8,11,.29);
  }
