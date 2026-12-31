@@ -68,7 +68,11 @@ export class TruingPass{
    if(asked<this.travel)this.travel=Math.max(asked,this.travel-8*dt);
    else if(this.power&&this.spin===1){
     const first=this.park-Math.max(...this.radii);
-    const limit=this.travel<first?Math.min(first,this.travel+4.5*dt):this.travel+.16*dt;
+    // Spend only the time to contact on rapid approach. Subtracting
+    // the current radius from park can leave a sub-ulp air gap even
+    // during a continuous cut. Never spend the whole frame on that gap.
+    const approach=Math.min(dt,Math.max(0,first-this.travel)/4.5);
+    const limit=this.travel+4.5*approach+.16*(dt-approach);
     this.travel=Math.min(asked,limit);
     const r=Math.max(this.target.radius,this.position);
     for(let i=0;i<2;i++)this.radii[i]=Math.min(this.radii[i],r);

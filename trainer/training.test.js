@@ -15422,6 +15422,32 @@ test('Tyre truer limits every stop to existing rubber and removes material on th
  p.motor(true);p.request(1);p.advance(30);assert.ok(!p.ready&&!p.power&&!p.spin);
 });
 
+test('Tyre truer rapid approach and cutting speed agree from 15 to 240 fps, also after a mid-cut pause',()=>{
+ for(const id of slots)for(const resume of [false,true]){
+  const t=new TyreSet(id,tunedProfile(id,null,{clearance:1.4}).setup);
+  t.advance(345,383,-.81);
+  const p=new TruingPass(t);
+  for(const fps of [15,30,60,75,90,120,144,165,240]){
+   p.reset(0);
+   assert.ok(p.target.safe);
+   if(resume){
+    p.motor(true);p.request(.95);p.advance(2.5);
+    assert.ok(p.radii[0]<p.original[0]);
+    p.pause();
+   }
+   const first=p.park-Math.max(...p.radii);
+   // Spin-up, approach, cutting, then retraction in parallel with braking.
+   const seconds=.4+first/4.5+(p.stroke-first)/.16+Math.max(p.stroke/8,1/3);
+   p.motor(true);p.request(1);
+   let frames=0;
+   while(!p.ready&&frames<fps*12){p.advance(1/fps);frames++}
+   assert.ok(p.ready);
+   assert.ok(Math.abs(frames/fps-seconds)<.022+1/fps,id+' '+fps+' fps');
+   for(const r of p.radii)assert.ok(Math.abs(r-p.target.radius)<1e-8);
+  }
+ }
+});
+
 test('Tyre truer commits only a completed pass to this practice pair and preserves mileage, spare, service and laps',()=>{
  for(const id of slots){
   const profile=tunedProfile(id,id==='prod32'?'colour':null,{treatment:'sticky'});
