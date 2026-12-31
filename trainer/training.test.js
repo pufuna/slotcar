@@ -18255,3 +18255,34 @@ test('Spectacles keep clear lenses attached to the head, omit them at distance a
   }
  }
 });
+
+test('Swept hair follows the part on either side while clearing the skull at both temples',()=>{
+ const directions=new Set();
+ const p=new Vector3(),skin=new Vector3();
+ for(let id=0;id<48;id++){
+  if(driverStyle(id).cut!=='swept')continue;
+  const {x:width,y:sweep}=haircut('swept',id);
+  const rig=steward(id,true),{finish,position}=rig.mesh.geometry.attributes;
+  const long=[],short=[];
+  directions.add(Math.sign(sweep));
+  // Sample matching sectors of the crown above the root fade. Measure
+  // radial volume against that pilot's skull rather than world height.
+  for(let i=0;i<finish.count;i++){
+   const level=finish.getY(i);
+   if(finish.getZ(i)!==-3||level<.24||level>.5)continue;
+   p.fromBufferAttribute(position,i).multiplyScalar(1000);
+   p.y-=110;p.z+=9;
+   const u=p.x/(86*width),v=p.y/95,w=p.z/114,a=Math.atan2(u,w);
+   if(Math.abs(a)<.485||Math.abs(a)>.89)continue;
+   const phi=Math.atan2(Math.hypot(u,w),v);
+   const volume=p.length()-scalpPoint(skin,id,a,phi,width).length();
+   assert.ok(volume>1&&volume<36);
+   (a*sweep<0?long:short).push(volume);
+  }
+  assert.ok(long.length>=9&&short.length>=9);
+  const mean=values=>values.reduce((sum,n)=>sum+n,0)/values.length;
+  assert.ok(mean(long)-mean(short)>9,'both sides puffed up on pilot '+id);
+  releaseStanding(rig);
+ }
+ assert.deepEqual(directions,new Set([-1,1]));
+});
