@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from fast_simplification import simplify
 from scipy.interpolate import CubicSpline, RBFInterpolator
+from scipy.optimize import linear_sum_assignment
+from scipy.spatial.distance import cdist
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
@@ -203,6 +205,13 @@ def bake(source, output_dir):
             )
         print(len(packed), ao.min(), ao.mean())
 
+    def wrist_edges(faces):
+        # Both index buffers must leave exactly one anatomically ordered ring.
+        edges = Counter((i, j) for row in faces for i, j in zip(row, np.roll(row, -1)))
+        if any(n != 1 for n in edges.values()):
+            raise ValueError("Non-manifold hand")
+        return {(i, j) for i, j in edges if (j, i) not in edges}
+
     def grips():
         def unit(a):
             return a / np.linalg.norm(a, axis=-1, keepdims=True)
@@ -358,6 +367,42 @@ def bake(source, output_dir):
                 if damp:
                     amount *= -0.61 if n < 10 else -0.55
                 P += np.asarray(M @ P - P) * amount[:, None]
+            # The last 25 mm disappear under the strap. Extend the cut ends of
+            # the anatomical mesh to a regular ring in the forearm frame.
+            # Smooth its correction into the palm, keeping fingers and nails
+            # rigid in their original grip and trigger coordinates.
+            border = np.array(sorted(i for i, _ in wrist_edges(tri)))
+            azimuth = np.arctan2(P[border, 0] - wrist[0], P[border, 1] - wrist[1])
+            roll = side * 0.60
+            n = len(border)
+            phase = np.arange(n) * (2 * np.pi / n) + roll
+            ring = border[np.argsort((azimuth - roll + np.pi / n) % (2 * np.pi))]
+            target = wrist + np.stack([24 * np.sin(phase), 24 * np.cos(phase), np.full(n, -25)], 1)
+            offset = np.zeros_like(P)
+            movable = (D == 89) & (weights == 0)
+            for _ in range(34):
+                offset = (M @ offset) * (movable * 0.93)[:, None]
+                offset[ring] = target - P[ring]
+            P += offset
+            # Relax creases caused by closing the fingers against the handle.
+            # Exclude the pads, nails and the attachment to the forearm.
+            smooth = step(48, 82, D) * step(-50, -9, P[:, 2])
+            for _ in range(10):
+                P += (M @ P - P) * (smooth * 0.39)[:, None]
+            # Keep the transition near the thumb gradual even where the
+            # folded thumb and the underside of the wrist share the same Z.
+            u = np.clip((-P[:, 2] - 6) / 62, 0, 1)
+            weight_goal = movable * (0.25 * step(0, 1, u) + 0.75 * u)
+            wrist_weight = weight_goal.copy()
+            for _ in range(24):
+                wrist_weight = movable * (0.88 * (M @ wrist_weight) + 0.12 * weight_goal)
+                wrist_weight[ring] = 1.0
+            # Ease into joints which are locked to the controller. A sharp
+            # switch here forms a spike at the base of the extended thumb.
+            fixed = (~movable).astype(float)
+            for _ in range(4):
+                fixed = np.maximum(fixed, M @ fixed)
+            wrist_weight *= (1 - step(-32, -4, P[:, 2])) * (1 - step(0, 0.79, fixed))
             print("max edge", np.linalg.norm(P[a] - P[b], axis=1).max())
             # Driver index vertices are last so the rig can append three bones.
             order = np.lexsort((-D, np.where(part == 2, 6, part)))
@@ -369,29 +414,33 @@ def bake(source, output_dir):
             t = remap[tri]
             if left:
                 t = t[:, ::-1]
-            # The far grip references a strict subset of the full vertices.
-            q, tt = simplify(P, t.astype("i4"), target_count=440, agg=7)
-            near = cKDTree(P).query(q)[1]
-            tt = near[tt]
-            tt = tt[(tt[:, 0] != tt[:, 1]) & (tt[:, 1] != tt[:, 2]) & (tt[:, 0] != tt[:, 2])]
-
-            def pairs(t):
-                return t[: len(t) // 2 * 2].astype("<u2")
-
-            t = pairs(t)
-            tt = pairs(tt)
+            # A one-to-one assignment avoids collapsing two simplified
+            # vertices onto the same source point and losing a triangle.
+            q, tt = simplify(P, t.astype("i4"), target_count=440, agg=7, preserve_border=True)
+            _, nearest = linear_sum_assignment(cdist(q, P))
+            tt = nearest[tt]
+            ring = remap[ring]
+            boundary = set(zip(np.roll(ring, -1), ring))
+            for faces in [t, tt]:
+                if len(faces) % 2 or wrist_edges(faces) != boundary:
+                    raise ValueError("Invalid wrist boundary or odd triangle count")
+            t, tt = t.astype("<u2"), tt.astype("<u2")
+            # In the palm (distance marker 89) the trigger weight byte
+            # is free for the blend towards the wrist.
+            packed_weights = np.where(D == 89, wrist_weight[order] * 255, weights * 85)
             # positions, longitudinal, angular and animation weight
             raw = np.column_stack(
                 [
                     np.rint(P * 128).astype("<i2").view("u1"),
                     np.rint(D * 2).astype("u1"),
                     np.rint((phi + np.pi) * 255 / (2 * np.pi)).astype("u1"),
-                    np.rint(weights * 85).astype("u1"),
+                    np.rint(packed_weights).astype("u1"),
                     nails[index[order]],
                 ]
             )
             output.extend(
-                struct.pack("<HHH", len(P), len(t), len(tt))
+                struct.pack("<HHHH", len(P), len(t), len(tt), len(ring))
+                + ring.astype("<u2").tobytes()
                 + raw.tobytes()
                 + t.tobytes()
                 + tt.tobytes()

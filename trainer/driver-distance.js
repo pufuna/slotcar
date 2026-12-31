@@ -1,8 +1,9 @@
 import {BufferAttribute} from 'three';
 
-// Index a coarser shell on the same rings, retaining the two end caps.
+// Index a coarser shell on the same rings. Leave the wrist open for the
+// anatomical hand. Both forearm resolutions have an even ring size.
 // All joints, weights, colours and normals still come from the original mesh.
-export function distanceRings(out,base,rows,n,around,step=1){
+export function distanceRings(out,base,rows,n,around,step=1,openBase=false){
  const last=rows-1;
  let prev=base;
  for(let row=1;row<=last;row++){
@@ -16,7 +17,8 @@ export function distanceRings(out,base,rows,n,around,step=1){
  }
  for(let i=2;i<around;i++){
   const j=Math.round(i*n/around),k=Math.round((i-1)*n/around);
-  out.push(base,base+j,base+k,prev,prev+k,prev+j);
+  if(!openBase)out.push(base,base+j,base+k,prev,prev+k,prev+j);
+  else if(i%2===0)out.push(prev,prev+k,prev+j,prev,prev+j,prev+Math.round((i+1)*n/around));
  }
 }
 

@@ -243,7 +243,7 @@ export function kitMaterial(shader,style){
    float rib=vPanel.y>0.?222.:88.;
    diffuseColor.rgb*=1.+thread*(.157*cos(rib*u)+.059*sin(4.5*vPanel.y));
    if(vPanel.y<0.){
-    float border=seam(abs(vPanel.y+258.)-9.,.73,max(.22,pixelSize*.63));
+    float border=seam(abs(vPanel.y+235.)-9.,.73,max(.22,pixelSize*.63));
     diffuseColor.rgb*=1.-.51*border;
    }
   }else if(vFinish.z> -4.5&&vFinish.z< -3.5){

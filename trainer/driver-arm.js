@@ -9,13 +9,13 @@ export function armSkin(tools,side,face,photo){
  const {count,finish,vertex,triangles,reduced}=tools;
  const n=photo?12:20,start=count();
  const rings=[
-  [-278,19,17],[-268,26,24],[-254,28,26],[-239,28,26],[-219,29,27],
+  [-232,27,25],[-223,28,26],[-207,30,27],
   [-190,32,29],[-150,38,34],[-116,42,38],[-93,44,40],[-77,44,41],
   [-62,43,41],[-47,42,40],[-34,41,39],[-23,40,39],[-12,39,39],
   [0,39,39],[12,39,40],[24,39,40],[36,40,41],[51,41,43],[67,42,45],
   [85,43,46],[102,43,47],[121,42,47],[139,41,45],[154,39,42]
  ];
- const rows=photo?rings.filter((_,k)=>k%2===1):rings;
+ const rows=photo?[[-268,26,24],[-239,28,26],...rings.filter((_,k)=>k>=3&&k%2===1)]:rings;
  finish(.62,0,-5);
  for(const [y,w,d] of rows){
   for(let k=0;k<n;k++){
@@ -37,8 +37,9 @@ export function armSkin(tools,side,face,photo){
    vertex(x,y,z,face,shade,blend,'elbow'+side);
   }
  }
- distanceRings(triangles,start,rows.length,n,n);
- if(!photo)distanceRings(reduced,start,rows.length,n,n/2,2);
+ distanceRings(triangles,start,rows.length,n,n,1,!photo);
+ if(!photo)distanceRings(reduced,start,rows.length,n,n/2,2,true);
+ return {start,n};
 }
 
 
@@ -49,12 +50,12 @@ const sx=sin(watchAngle),sz=cos(watchAngle);
 export function wristwear({loft,finish},side,accent){
  const watch=side===1,strap=watch?0x192132:accent;
  finish(watch?.73:.89,0,watch?-14:-12);
- loft(strap,[[-273,28,26,0,0,.59],[-271,31,29,0,0,.86],[-269,32,31],[-247,33,32],
-  [-245,32,31,0,0,.91],[-243,29,27,0,0,.64]],28);
+ loft(strap,[[-250,28,26,0,0,.59],[-248,31,29,0,0,.86],[-246,32,31],[-224,33,32],
+  [-222,32,31,0,0,.91],[-220,29,27,0,0,.64]],28);
  if(!watch)return;
  const caseFit=p=>{
   const x=p.x,y=p.y;
-  p.set(sz*x+sx*y,-258-p.z,sz*y-sx*x);
+  p.set(sz*x+sx*y,-235-p.z,sz*y-sx*x);
  };
  const rim=0x465163;
  finish(.37,.58);
@@ -77,7 +78,7 @@ export function wristMaterial(shader,clock){
   return seam(length(p-u*t),thickness,edge);
  }
  vec3 stopwatch(vec3 paint,vec3 p,float px){
-  vec2 q=vec2(p.x*${sz.toFixed(7)}-p.z*${sx.toFixed(7)},p.y+258.);
+  vec2 q=vec2(p.x*${sz.toFixed(7)}-p.z*${sx.toFixed(7)},p.y+235.);
   float r=length(q),edge=max(.16,px*.52),visible=1.-smoothstep(1.7,5.5,px);
   float a=atan(q.x,q.y+.0001);
   float ticks=seam(sin(6.*a)*2.5,.51,edge)*seam(r-14.4,1.36,edge);
@@ -93,7 +94,7 @@ export function wristMaterial(shader,clock){
  void main() {`).replace('/* wrist finish */',`if(vFinish.z< -13.5&&vFinish.z> -14.5){
    float edge=max(.21,.56*pixelSize);
    float a=atan(vPanel.x,vPanel.z)-.71;
-   float t=vPanel.y+258.;
+   float t=vPanel.y+235.;
    float stitch=seam(abs(t)-9.,.42,edge)*(.55+.45*cos(a*57.));
    float hole=seam(abs(sin(a*12.))*2.5,1.16,edge)*seam(t,1.3,edge)*smoothstep(1.,1.4,abs(a));
    diffuseColor.rgb*=1.+(.73*stitch-.68*hole)*(1.-smoothstep(1.2,3.8,pixelSize));

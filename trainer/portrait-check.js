@@ -11,13 +11,14 @@ window.sheet=(mode,group)=>{
  const balance=mode==='--balance',full=legs||shoe||body||balance;
  const cap=mode==='--cap',mood=smile||mode==='--mood',cuts=mode==='--cuts';
  const blink=mode==='--blink',motion=mode==='--motion';
- const kit=mode==='--kit',hands=mode==='--hands',detail=beard||temple||full||cap||mood||motion||blink||hands||mode==='--close';
+ const cuff=mode==='--cuff',watch=mode==='--watch',wrist=cuff||watch;
+ const kit=mode==='--kit',hands=wrist||mode==='--hands',detail=beard||temple||full||cap||mood||motion||blink||hands||mode==='--close';
  const [w,h,rows]=detail?[480,640,1]:[360,410,2];
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene();
  renderer.setDrawingBufferSize(1440,h*rows,1);
  scene.background=new T.Color(0xa6afbb);
  const camera=new T.PerspectiveCamera(20,w/h,.01,6);
- const [y,distance]=body||balance?[.85,5.51]:legs?[.48,3.39]:shoe?[.11,1.56]:smile?[.084,.913]:beard?[.074,.789]:temple?[.126,.815]:cap?[.108,1.255]:motion?[1.284,2.95]:hands?[0,.77]:detail?[.1,.898]:kit?[-.162,2.59]:[.104,.94];
+ const [y,distance]=body||balance?[.85,5.51]:legs?[.48,3.39]:shoe?[.11,1.56]:smile?[.084,.913]:beard?[.074,.789]:temple?[.126,.815]:cap?[.108,1.255]:motion?[1.284,2.95]:wrist?[0,.49]:hands?[0,.77]:detail?[.1,.898]:kit?[-.162,2.59]:[.104,.94];
  camera.position.set(0,y,distance);camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
  scene.add(new T.HemisphereLight(0xfff9f4,0xeed4b9,1.48));
  for(const [x,y,z,k] of [[-.7,1,1,2.4],[1,.55,-1,2.6],[.7,0,1,.62]]){
@@ -28,6 +29,30 @@ window.sheet=(mode,group)=>{
   base.rotation.copy(mesh.rotation);
   scene.add(base);
   return base;
+ }
+ if(mode==='--press'){
+  const id=group*8+6;
+  const rig={...steward(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+  scene.add(rig.mesh);
+  const target=new T.Vector3(),s={v:8,pilotBrake:.55,pilotStep:0};
+  renderer.setDrawingBufferSize(512,416,1);
+  camera.aspect=512/416;
+  camera.position.set(0,0,.68);
+  camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+  const centre=rig.grip.position.clone();
+  window.frameAt=n=>{
+   const t=n/20,cycle=Math.PI*2*t/4;
+   target.set(-5*Math.cos(cycle),.3,-1.3);
+   s.clock=3+t;s.triggerInput=.5-.5*Math.cos(2*cycle);
+   const {mesh}=rig;
+   mesh.position.set(0,0,0);
+   drivePose(rig,s,target,false);
+   mesh.quaternion.setFromEuler(new T.Euler(.18,1.35+.46*Math.sin(cycle),0,'XYZ'));
+   mesh.position.copy(centre).applyQuaternion(mesh.quaternion).negate();
+   renderer.render(scene,camera);
+   return renderer.domElement.toDataURL();
+  };
+  return 80;
  }
  if(mode==='--shift'){
   const id=group*8+4;
@@ -87,7 +112,7 @@ window.sheet=(mode,group)=>{
  }
  renderer.setScissorTest(true);
  for(let cell=0;cell<(detail?3:8);cell++){
-  const id=group*8+(balance?4:full?[0,5,4][cell]:beard||temple?0:cap?0:mood?3:cuts?[0,3,4,5,7,2,1,6][cell]:detail?2*cell+1:cell);
+  const id=wrist?[6,37,28][cell]:group*8+(balance?4:full?[0,5,4][cell]:beard||temple?0:cap?0:mood?3:cuts?[0,3,4,5,7,2,1,6][cell]:detail?2*cell+1:cell);
   const outfit=smile?localStyle({cut:0,tint:0,tone:3,kit:2,beard:1,glasses:0}):beard?localStyle({cut:[5,0,1][cell],tint:[1,5,3][cell],tone:[0,2,4][cell],kit:4,beard:1,glasses:0}):
     temple?localStyle({cut:[0,2,1][cell],tint:[3,0,5][cell],tone:3,glasses:0}):
     cap?localStyle({cut:5,kit:4,print:1,beard:1,glasses:cell===1?1:0}):undefined;
@@ -96,9 +121,10 @@ window.sheet=(mode,group)=>{
   scene.add(mesh);
   const yaw=balance?[-1,0,1][cell]:beard?[.025,-.76,1.28][cell]:temple?[-.71,.89,1.36][cell]:cap?[0,-.74,1.52][cell]:mood?-.16:cuts?[-.33,.16,.78,-1.03,1.96,-1.83,-.64,1.52][cell]:detail?[.18,-.63,.37][cell]:kit?.27:[.14,-.6,.88,-.28,-1.28,.42,1.46,0][cell];
   const s={triggerInput:detail?cell*.5:0,pilotBrake:.55,pilotStep:0,clock:1};
+  if(wrist)Object.assign(s,{v:8,clock:3});
   if(balance)Object.assign(s,{triggerInput:.8,v:8});
   if(mood)Object.assign(s,[{v:9,skew:.51,triggerInput:.96},{out:1.21},{finish:23.41}][cell]);
-  drivePose(rig,s,new T.Vector3(-3*Math.tan(yaw),.4,-3),!detail);
+  drivePose(rig,s,wrist?new T.Vector3([-6,6,6][cell],.3,-1):new T.Vector3(-3*Math.tan(yaw),.4,-3),!detail);
   if(!motion&&!full){
    j.head.rotation.set(.05,yaw,0,'YXZ');
    gaze(j,blink?[.085,.45,1][cell]:mood?j.eyes.scale.y:1,blink?.0026:0);
@@ -116,6 +142,13 @@ window.sheet=(mode,group)=>{
   }else if(motion){
    mesh.rotation.y=[-.61,.18,2.33][cell];
    mesh.position.x=-.114*Math.sin(mesh.rotation.y);
+  }else if(wrist){
+   const angles=(watch?[[-.04,-.95,.1],[.51,-1.27,.1],[-.32,-1.36,.06]]:
+    [[.06,1.28,-.05],[.45,1.61,.12],[-.31,1.2,-.08]])[cell];
+   mesh.quaternion.setFromEuler(new T.Euler(...angles,'XYZ'));
+   const joint=j[watch?'fore1':'fore-1'];
+   mesh.position.set(0,-.268,0).applyQuaternion(joint.quaternion)
+    .add(joint.position).applyQuaternion(mesh.quaternion).negate();
   }else if(hands){
    mesh.quaternion.setFromEuler(new T.Euler(.18,[1,-.38,-1.2][cell],0,'XYZ'));
    mesh.position.copy(rig.grip.position).applyQuaternion(mesh.quaternion).negate();

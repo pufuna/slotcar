@@ -6,7 +6,7 @@ import {pilotStation} from './lanes.js';
 import {pilotOutfit,validOutfit} from './driver-outfit.js';
 import {driverId} from './driver-style.js';
 import {hold,panelDistance} from './pilot-model.js';
-import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
+import {fingerFrame,flexIndex,pivot,travel,wristCentre} from './trigger-hand.js';
 import {panelPose} from './hand-controller.js';
 import {react} from './driver-expression.js';
 import {eyeLine,eyeSlope} from './portrait-model.js';
@@ -138,7 +138,7 @@ export function drivePose(rig,s,target,cut,settings){
   const arm=j['arm'+side],fore=j['fore'+side],hand=j['hand'+side];
   arm.position.set(side*.17,.47,.005).applyQuaternion(torso.quaternion).add(torso.position);
   hand.position.copy(grip.position);hand.quaternion.copy(grip.rotation);
-  v.set(side<0?-.043:.065,side<0?-.012:.028,-.043).applyQuaternion(grip.rotation).add(hand.position);
+  wristCentre(v,side).applyQuaternion(grip.rotation).add(hand.position);
   // Allow the leading elbow to open as the ribcage turns toward it.
   const room=.010*Math.max(0,side*(.65*rig.turn+.35*rig.load));
   raceArm(arm,fore,v,side*(.015+.0025*Math.sin(.87*id)+room));

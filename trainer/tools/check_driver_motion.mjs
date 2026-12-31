@@ -6,7 +6,7 @@ import {steward,statures,floor,thigh,shin} from '../marshal-model.js';
 import {ankleHeight} from '../driver-stance.js';
 import {drivePose} from '../pilot-scene.js';
 import {hold,panelDistance} from '../pilot-model.js';
-import {fingerFrame} from '../trigger-hand.js';
+import {fingerFrame,wristCentre} from '../trigger-hand.js';
 import {Session,dt} from '../simulation.js';
 import {venues,circuit} from '../track.js';
 import {driver} from '../racing.js';
@@ -15,6 +15,8 @@ import {pilotStation} from '../lanes.js';
 
 const period=Math.round(1/(dt*60)),rigs=new Map();
 const target=new Vector3(),ankle=new Vector3(),last=new Vector3();
+const atHand=new Vector3(),atArm=new Vector3(),contact=new Vector3(),pad=new Vector3();
+let maxWristError=0,maxFingerError=0;
 let samples=0,laps=0,offs=0,maxStep=0,minBend=180,maxBend=0;
 function lap(course,i,car,id){
  if(!rigs.has(id)){
@@ -32,9 +34,20 @@ function lap(course,i,car,id){
   if(k%period)continue;
   target.fromArray(s.track.at(s.s));
   drivePose(rig,s,target,false);
+  // Compare the moving contact in the lever frame with the pad centre
+  // in the trigger finger's own frame. The pad radius is 9 mm.
+  contact.set(0,-.035,-.002).applyQuaternion(j.lever.quaternion).add(j.lever.position);
+  pad.set(0,.007,.056).applyQuaternion(j.indexEnd.quaternion).add(j.indexEnd.position);
+  maxFingerError=Math.max(maxFingerError,Math.abs(contact.distanceTo(pad)-.009));
   if(k)maxStep=Math.max(maxStep,last.distanceTo(j.pelvis.position)*mesh.scale.x);
   last.copy(j.pelvis.position);
   for(const side of [-1,1]){
+   // Follow the same pivot through the forearm and grip hierarchies.
+   const fore=j['fore'+side],wrist=j['wrist'+side],hand=j['hand'+side];
+   wristCentre(atHand,side).applyQuaternion(hand.quaternion).add(hand.position);
+   wristCentre(atArm,side).applyQuaternion(wrist.quaternion).add(wrist.position)
+    .applyQuaternion(fore.quaternion).add(fore.position);
+   maxWristError=Math.max(maxWristError,atArm.distanceTo(atHand));
    const shoe=j['shoe'+side],hip=j['leg'+side].position,knee=j['calf'+side].position;
    if(!k)feet.set(side,{position:shoe.position.clone(),rotation:shoe.quaternion.clone()});
    const foot=feet.get(side);
@@ -63,4 +76,6 @@ for(const venue of venues.filter(v=>!v.plan)){
 for(const {mesh} of rigs.values()){
  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
 }
-console.log({samples,laps,offs,maxStepMm:maxStep*1000,minBend,maxBend});
+assert.ok(maxWristError<1e-6&&maxFingerError<1e-6);
+console.log({samples,laps,offs,maxStepMm:maxStep*1000,minBend,maxBend,
+ maxWristErrorMm:maxWristError*1000,maxFingerErrorMm:maxFingerError*1000});

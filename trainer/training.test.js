@@ -17708,3 +17708,96 @@ test('Heel and toe shadows track each shoe and planted cuffs stay outside the pa
   base.material.dispose();base.geometry.dispose();releaseStanding(rig);
  }
 });
+
+function wristLoops(mesh,from,to){
+ const g=mesh.geometry,{finish}=g.attributes,idx=g.index.array;
+ const skin=i=>finish.getZ(i)===-5||Math.abs(finish.getZ(i)+9)<.36;
+ const edges=new Set(),points=new Set(),arms=new Set(),palms=new Set();
+ let faces=0,joins=0;
+ for(let n=from;n<to;n+=3){
+  if(!skin(idx[n]))continue;
+  const tri=[idx[n],idx[n+1],idx[n+2]];
+  assert.ok(tri.every(skin));
+  const arm=i=>finish.getZ(i)===-5;
+  if(tri.some(arm)&&!tri.every(arm)){
+   joins++;
+   for(const i of tri)(arm(i)?arms:palms).add(i);
+  }
+  faces++;
+  for(let k=0;k<3;k++){
+   const a=tri[k],b=tri[(k+1)%3],edge=a*finish.count+b;
+   assert.ok(a!==b&&!edges.has(edge));
+   edges.add(edge);points.add(a);
+  }
+ }
+ for(const edge of edges){
+  const a=Math.floor(edge/finish.count),b=edge%finish.count;
+  assert.ok(edges.has(b*finish.count+a),'each directed edge must have exactly one reverse');
+ }
+ assert.equal(points.size-edges.size/2+faces,4);
+ assert.equal(joins,arms.size+palms.size);
+ return {arms,palms};
+}
+
+test('Both wrist loops connect the hands and forearms without holes, caps or duplicate triangles at either distance',()=>{
+ const rig=standingRig(6),{mesh,nearCount}=rig;
+ const near=wristLoops(mesh,0,nearCount),far=wristLoops(mesh,nearCount,mesh.geometry.index.count);
+ assert.deepEqual(far.palms,near.palms);
+ assert.equal(near.palms.size,44);
+ assert.equal(near.arms.size,40);
+ assert.equal(far.arms.size,20);
+ for(const i of far.arms)assert.ok(near.arms.has(i));
+ releaseStanding(rig);
+});
+
+test('Wrist joins stay inside both bands through the full trigger travel and lateral weight shift',()=>{
+ const hit=new Vector3(),p=new Vector3(),ray=new Ray(new Vector3(),new Vector3(.055,.007,1).normalize());
+ for(let id=0;id<48;id++){
+  const rig=standingRig(id),{joints:j,mesh,nearCount}=rig,g=mesh.geometry;
+  const {finish,position,skinWeight,skinIndex}=g.attributes,idx=g.index.array;
+  const bones=mesh.skeleton.bones;
+  const loops=[];
+  for(const [start,end] of [[0,nearCount],[nearCount,idx.length]]){
+   const bands=[[],[]],points=[new Set(),new Set()];
+   for(let k=start;k<end;k+=3){
+    const i=idx[k],z=finish.getZ(i);
+    if(z===-14||z===-12){
+     const band=bands[z===-14?1:0];
+     band.push([i,idx[k+1],idx[k+2]].map(n=>new Vector3().fromBufferAttribute(position,n)));
+    }
+    if(Math.abs(z+9)>.36||finish.getZ(idx[k+2])!==-5)continue;
+    const side=bones[skinIndex.getX(i)]===j.hand1?1:-1;
+    for(const n of [i,idx[k+1],idx[k+2]]){
+     if(finish.getZ(n)!==-5){
+      assert.equal(bones[skinIndex.getY(n)],j['wrist'+side]);
+      assert.equal(skinWeight.getY(n),1);
+     }else assert.equal(bones[skinIndex.getX(n)],j['fore'+side]);
+     points[side===1?1:0].add(n);
+    }
+   }
+   for(let h=0;h<2;h++){
+    assert.equal(points[h].size,start?32:42);
+    loops.push({band:bands[h],points:points[h],fore:j[h?'fore1':'fore-1']});
+   }
+  }
+  for(const x of [-6,0,6])for(const amount of [0,.25,.5,.75,1]){
+   drivePose(rig,{clock:3,v:8,pilotBrake:.55,pilotStep:0,triggerInput:amount},new Vector3(x,.3,-1),false);
+   mesh.updateMatrixWorld(true);
+   for(const {band,points,fore} of loops){
+    const inv=fore.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+    for(const i of points){
+     mesh.getVertexPosition(i,p).applyMatrix4(inv);
+     if(finish.getZ(i)!==-5){
+      assert.ok(Math.abs(p.y+.243)<1e-6);
+      assert.ok(Math.abs(Math.hypot(p.x,p.z)-.024)<.000006);
+     }
+     ray.origin.copy(p);
+     let hits=0;
+     for(const [a,b,c] of band)if(ray.intersectTriangle(a,b,c,false,hit))hits++;
+     assert.equal(hits%2,1,'exposed wrist vertex on pilot '+id);
+    }
+   }
+  }
+  releaseStanding(rig);
+ }
+});

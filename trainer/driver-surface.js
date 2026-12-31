@@ -132,6 +132,7 @@ export function driverSurface(shader,style,id){
   float wrist=spot(vec2(0.,(p.y+181.)/74.));
   col*=1.+vec3(.014,-.15,-.13)*warmth-.18*inner*turn*fade;
   col*=1.-vec3(.097,.024,.016)*vein*wrist;
+  col*=1.-.24*(1.-smoothstep(-221.,-213.,p.y));
   return complexion(col,uv,fine);
  }
  // Finger-local coordinates are packed in the finish attribute because
@@ -180,6 +181,13 @@ export function driverSurface(shader,style,id){
   base*=1.+(.103*tendon-.06)*back*t;
   base*=1.-vec3(.115,.05,.025)*vein*back;
   base*=1.+vec3(.012,-.11,-.085)*tendon*t;
+  // The flexor lines curl around the palm side. Keep them close to
+  // the wrist and soften before they shrink to less than a pixel.
+  float bend=p.z+39.+.009*across*across+.36*grain(uv*.3);
+  float crease=seam(bend,.38,.35+px)+.6*seam(bend+4.-.04*across,.32,.4+px);
+  float palm=1.-smoothstep(24.,side<0.?57.:78.,side*p.x);
+  base*=1.-.19*crease*palm*(1.-smoothstep(1.,3.,px));
+  base*=1.-.28*(1.-smoothstep(-61.,-51.,p.z));
   return complexion(base,uv,fine);
  }
  void main() {`).replace('#include <color_fragment>',`#include <color_fragment>

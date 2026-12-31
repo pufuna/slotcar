@@ -43,6 +43,19 @@ export function flexIndex(j,grip,frame,angle){
  align(j.indexEnd,last,rest.last,null,null,grip);
 }
 
+// The elbow solver and the hand deform around the same point on the grip.
+export function wristCentre(point,side){
+ return point.set(side<0?-.043:.065,side<0?-.012:.028,-.043);
+}
+
+export function bindWrist(j,side,lower){
+ const bone=j['wrist'+side];
+ j['fore'+side].add(bone);
+ // Convert grip +Z to forearm -Y, undoing the roll from bake_pilots.
+ bone.rotation.set(Math.PI/2,-.60*side,0,'YXZ');
+ bone.position.set(0,-lower,0).sub(wristCentre(v,side).applyQuaternion(bone.quaternion));
+}
+
 // Both meshes run from a cuff to five fingertips without seams.
 // Keep vertex order, nail coordinates and lever weights common to both LODs.
 let grips;
@@ -53,32 +66,50 @@ function readGrips(){
  const read=()=>{p+=2;return bytes.getUint16(p-2,true)};
  const indices=n=>Uint16Array.from({length:3*n},read);
  return [-1,1].map(()=>{
-  const count=read(),full=read(),far=read(),points=[];
+  const count=read(),full=read(),far=read(),ring=Uint16Array.from({length:read()},read),points=[];
   for(let i=0;i<count;i++,p+=10){
    const angle=bytes.getUint8(p+7)*2*Math.PI/255-Math.PI;
+   const d=bytes.getUint8(p+6)/2,blend=bytes.getUint8(p+8);
    points.push({
     x:bytes.getInt16(p,true)/128,y:bytes.getInt16(p+2,true)/128,z:bytes.getInt16(p+4,true)/128,
-    d:bytes.getUint8(p+6)/2,h:Math.sin(angle),dorsal:Math.cos(angle),weight:bytes.getUint8(p+8)/85,nail:bytes.getUint8(p+9)
+    d,h:Math.sin(angle),dorsal:Math.cos(angle),nail:bytes.getUint8(p+9),
+    weight:d===89?0:blend/85,wrist:d===89?blend/255:0
    });
   }
-  return {points,near:indices(full),far:indices(far)};
+  return {points,ring,near:indices(full),far:indices(far)};
  });
 }
 
-export function sculptHand(tools,side,skin){
+// Join the two loops in angular order. The hand's 22 points are the
+// same for both views. The forearm has 20 near the camera and 10 far away.
+function joinWrist(out,base,ring,{start,n},step){
+ const a=ring.length,b=n/step,indices=[];
+ let i=0,j=0;
+ while(i<a||j<b){
+  const hand=base+ring[i%a],arm=start+(j%b)*step;
+  if((i+1)*b<=(j+1)*a)indices.push(hand,base+ring[++i%a],arm);
+  else indices.push(hand,start+(++j%b)*step,arm);
+ }
+ for(let k=0;k<indices.length;k+=6)out.push(indices[k],indices[k+1],indices[k+2],
+  indices[k+3],indices[k+4],indices[k+5]);
+}
+
+export function sculptHand(tools,side,skin,forearm){
  grips??=readGrips();
- const {points,near,far}=grips[side<0?0:1];
+ const {points,ring,near,far}=grips[side<0?0:1];
  const base=tools.count();
  let joint=0;
- for(const {x,y,z,d,h,dorsal,weight,nail} of points){
+ for(const {x,y,z,d,h,dorsal,weight,wrist,nail} of points){
   while(joint<Math.ceil(weight))tools.attach(names[++joint]);
   tools.finish(d,h,-9+dorsal*.35,nail);
   const factor=d>75||nail?1:(.83+.17*dorsal)*(1-.13*h**8);
-  tools.vertex(x,y,z,skin,factor,joint-weight,names[joint-1]);
+  if(wrist)tools.vertex(x,y,z,skin,factor,wrist,'wrist'+side);
+  else tools.vertex(x,y,z,skin,factor,joint-weight,names[joint-1]);
  }
- for(const [target,idx] of [[tools.triangles,near],[tools.reduced,far]]){
+ for(const [target,idx,step] of [[tools.triangles,near,1],[tools.reduced,far,2]]){
   for(let i=0;i<idx.length;i+=6)target.push(base+idx[i],base+idx[i+1],base+idx[i+2],
    base+idx[i+3],base+idx[i+4],base+idx[i+5]);
+  joinWrist(target,base,ring,forearm,step);
  }
  tools.finish();
 }

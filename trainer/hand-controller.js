@@ -147,9 +147,9 @@ function facePlate(tools,accent){
  }
 }
 
-export function controller(tools,side,face,accent){
+export function controller(tools,side,face,accent,forearm){
  const {loft,finish,attach}=tools;
- sculptHand(tools,side,face);
+ sculptHand(tools,side,face,forearm);
  if(side===1)return;
  attach('handle');
  finish(.47);
@@ -189,6 +189,6 @@ export function driverMaterial(style,firstHead,id){
   expressionShader(shader,expression);
   wristMaterial(shader,clock);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-9';
+ m.customProgramCacheKey=()=> 'driver-finishes-10';
  return m;
 }

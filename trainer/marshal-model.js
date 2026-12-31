@@ -4,6 +4,7 @@ import {portrait} from './portrait-model.js';
 import {driverStyle} from './driver-style.js';
 import {footing} from './driver-stance.js';
 import {runningGear,bindCloth} from './driver-trousers.js';
+import {bindWrist} from './trigger-hand.js';
 import {armSkin,wristwear} from './driver-arm.js';
 import {shirt} from './race-shirt.js';
 import {leads,cable} from './pilot-model.js';
@@ -235,11 +236,12 @@ function person(index,driver,photo,outfit,unplugged=false){
   if(driver)attach('elbow'+side);
   attach('fore'+side);
   if(driver){
-   armSkin(tools,side,face,photo);
+   const forearm=armSkin(tools,side,face,photo);
    if(photo)continue;
    wristwear(tools,side,accent);
+   attach('wrist'+side);
    attach('hand'+side);
-   controller(tools,side,face,accent);
+   controller(tools,side,face,accent,forearm);
    continue;
   }
   loft(face,[[-279,29,26],[-250,30,29],[-209,31,30],[-141,39,34,2],[-91,47,42,5],[-45,45,43,3],
@@ -288,6 +290,7 @@ function person(index,driver,photo,outfit,unplugged=false){
   // The head is independently animated. Anchor the lower neck to the
   // jersey after binding so its local origin stays under the jaw.
   for(const s of [-1,1]){
+   if(!photo)bindWrist(joints,s,lower);
    const elbow=joints['elbow'+s];
    joints['arm'+s].add(elbow);elbow.position.y=-upper;
    const sleeve=joints['sleeve'+s];
