@@ -1,3 +1,5 @@
+import {solderControls} from './solder-controls.js';
+import {solderable} from './solder-job.js';
 import {rollReading} from './bench-roll.js';
 import {meshMeter} from './mesh-meter.js';
 import {truerControls} from './truer-controls.js';
@@ -11,6 +13,8 @@ const mm=n=>n.toFixed(2).replace('.',',')+' мм';
 export function rollControls(pits,refresh,ui){
  const angle=$('rollAngle'),play=$('rollPlay'),body=$('rollBody');
  let profile,wear,frame,last,gear=false,bare=false,gauge=false,mode='rear';
+ const iron=solderControls(pits,ui,()=>view('gauge'));
+ let preset;
  const lathe=truerControls(pits,ui,()=>view('measure'));
  const tools=measureControls(pits,refresh);
  const test=coastControls(ui);
@@ -51,7 +55,9 @@ export function rollControls(pits,refresh,ui){
  }
  function step(degrees){stop();move(+angle.value+degrees)}
  function view(next){
+  if(next==='iron'&&!solderable(ui.session().car))next='gauge';
   if(mode!==next){
+   preset=next==='iron'&&gauge?+($('meshSet').value)/100:undefined;
    if(!['rear','gear'].includes(mode)||!['rear','gear'].includes(next)){
     gauge=next==='gauge';angle.value=0;stop();
    }
@@ -60,19 +66,23 @@ export function rollControls(pits,refresh,ui){
   refresh(true);
  }
  function set(entry){
-  const coast=mode==='coast',measuring=mode==='measure',truing=mode==='truer';
+  $('rollIron').hidden=!solderable(entry.profile);
+  if(mode==='iron'&&$('rollIron').hidden)mode='gauge';
+  const welding=mode==='iron',coast=mode==='coast',measuring=mode==='measure',truing=mode==='truer';
   gauge=mode==='gauge';gear=mode==='gear'||gauge;
   profile=entry.profile;wear=entry.wear;
   if(gauge)meter.open();else meter.close();
   if(coast)test.open();else test.close();
-  $('rollBar').hidden=coast||measuring||truing;
+  $('rollBar').hidden=coast||measuring||truing||welding;
+  $('rollIron').ariaPressed=String(welding);
   $('rollTruer').ariaPressed=String(truing);
   $('rollMeasure').ariaPressed=String(measuring);
   $('rollCoast').ariaPressed=String(coast);
   const reading=read(),s=profile.setup;
   if(measuring)reading.measurement=tools.open(entry);else tools.close();
   if(truing)reading.measurement=lathe.open(entry);else lathe.close();
-  Object.assign(entry,{task:'roll',reading,gearView:gear,coastView:coast,bare:gear||bare||coast||measuring||truing});
+  if(welding)reading.measurement=iron.open(entry,preset);else iron.close();
+  Object.assign(entry,{task:'roll',reading,gearView:gear,coastView:coast,bare:gear||bare||coast||measuring||truing||welding});
   $('rollModel').querySelector('b').textContent=profile.name+' · '+$('homeFrame').querySelector('b').textContent;
   $('rollModel').querySelector('small').textContent='Трибка '+s.pinion+'  /  Шестерня '+s.spur;
   $('rollAngleText').textContent=gauge?'Задняя ось':'Вал мотора';
@@ -87,10 +97,12 @@ export function rollControls(pits,refresh,ui){
   body.textContent=bare?'Поставить кузов':'Снять кузов';
  }
  function reset(next='rear'){
-  angle.value=0;gear=bare=gauge=false;mode=next;lathe.close();tools.close();test.close();meter.close();stop();
+  angle.value=0;gear=bare=gauge=false;mode=next;preset=undefined;iron.close();lathe.close();tools.close();test.close();meter.close();stop();
   profile=wear=null;
  }
  function handle(action){
+  if(action==='iron'||action==='camera'&&gauge&&solderable(profile)){view('iron');return}
+  if(mode==='iron'&&!['chassis','back','view','truer','rear'].includes(action)){iron.handle(action);return}
   if(action==='rear'){view(mode==='measure'?'rear':'measure');return}
   if(action==='truer'||action==='camera'&&mode==='measure'){view(mode==='truer'?'measure':'truer');return}
   if(action==='camera'&&mode==='truer'){view('measure');return}
@@ -115,6 +127,7 @@ export function rollControls(pits,refresh,ui){
  angle.oninput=()=>{stop();move(+angle.value)};
  $('rollHome').onclick=()=>{stop();move(0)};
  $('rollMeasure').onclick=()=>view('measure');
+ $('rollIron').onclick=()=>view('iron');
  $('rollTruer').onclick=()=>view('truer');
  $('rollCoast').onclick=()=>view('coast');
  $('rollGauge').onclick=()=>view('gauge');

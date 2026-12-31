@@ -30,6 +30,7 @@ import {checkDesk} from './pit-parts.js';
 
 function release(group){
  if(!group)return;
+ group.restoreFillets?.();
  group.removeFromParent();
  group.traverse(mesh=>{
   mesh.geometry?.dispose();mesh.material?.map?.dispose();mesh.material?.dispose();
@@ -326,6 +327,10 @@ export function pitScene(canvas,world,onLens=()=>{}){
   if(!tool)return;
   const rect=canvas.getBoundingClientRect();
   picker.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera);
+  if(tool.reading.station==='iron'){
+   const action=tool.pick(picker);
+   return action?{cursor:'pointer',click:()=>tool.turn(action)}:undefined;
+  }
   const hit=picker.intersectObject(tool,true)[0];
   if(!hit)return;
   const {point}=hit,m=tool.reading,truer=m.station==='truer';
@@ -499,8 +504,11 @@ export function pitScene(canvas,world,onLens=()=>{}){
      yaw=gearView?1.26:entries[0].coastView?-.16:.115;
      if(focusSeat.tool){
       const measure=entries[0].reading.measurement;
-      angle=measure.station==='truer'?.83:measure.diameter?1.26:.36;
-      yaw=measure.station==='truer'?.29:measure.diameter?0:measure.station==='gear'||measure.side===-1?-.54:.54;
+      if(measure.station==='iron'){angle=.61;yaw=.35}
+      else{
+       angle=measure.station==='truer'?.83:measure.diameter?1.26:.36;
+       yaw=measure.station==='truer'?.29:measure.diameter?0:measure.station==='gear'||measure.side===-1?-.54:.54;
+      }
      }
     }else if(task==='tyreBox'){angle=1.32;yaw=0}
     else if(wide)({angle,yaw}=hallView(course,count,camera.aspect));

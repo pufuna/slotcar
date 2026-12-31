@@ -524,14 +524,20 @@ function assembly(car,id,setup){
   }else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
  }
  if(!f&&!g7){
-  // Rounded fillets along the outer edges of the soldered motor feet.
+  // Save the two centre lines in shaft coordinates for the bench iron.
+  shaft.userData.fillets=[];
   for(const s of [-1,1]){
    const bead=new T.SphereGeometry(1,16,10);
-   motor(steel,solder(bead).scale(.71,.51,2.4),4.32,baseY-.05,s*12.6);
+   const at=[4.32,baseY-.05,s*12.6];
+   shaft.userData.fillets.push(at);
+   motor(steel,solder(bead).scale(.71,.51,2.4),...at);
   }
  }
  for(const [m,geos] of motorParts){
   const item=part(shaft,'motor',combine(geos),m);
+  if(m===steel&&shaft.userData.fillets){
+   item.userData.beforeSolder=item.geometry.index.count-geos.at(-1).index.count-geos.at(-2).index.count;
+  }
   if(!boxed)item.userData.motorIndices=detached.get(m)??0;
  }
  }
@@ -626,7 +632,9 @@ function assembly(car,id,setup){
    point(guide-20,4.7,5);point(guide-9,f?5.1:5.7,10);
    point(guide,4.8,5);
   }
-  add(!open&&s>0?metal(0xb7231c,.08):jacket,new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false),0,0,0);
+  const cable=new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false);
+  cable.userData.lead=true;
+  add(!open&&s>0?metal(0xb7231c,.08):jacket,cable,0,0,0);
   box(brass,guide,4.31,s*5,4.4,1.47,3.12);
   add(steel,solder(new T.SphereGeometry(1.22,10,7)),guide,4.59,s*5);
  }
@@ -645,6 +653,10 @@ function assembly(car,id,setup){
    // The motor brushes and pinion still use plain brass without RGB data.
    mesh.material=metal(brass.color,brass.metalness,brass.roughness);
    mesh.material.vertexColors=true;
+  }
+  // Insulated leads are last in the black, red or yellow batches.
+  if(geos.at(-1).userData.lead){
+   mesh.userData.beforeLeads=geos.reduce((n,g)=>n+(g.userData.lead?0:g.index.count),0);
   }
   mesh.userData.frameCount=ranges.get(material)??0;
   // On Production and ES the spindle immediately follows the frame in the steel

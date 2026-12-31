@@ -76,6 +76,7 @@
    <button id="rollRear" aria-pressed="true">Сзади</button>
    <button id="rollGear" aria-pressed="false">Зацепление</button>
    <button id="rollGauge" aria-pressed="false" title="Проверить зазор и положение мотора · M">Промер</button>
+   <button id="rollIron" hidden aria-pressed="false" title="Пайка мотора · S" aria-keyshortcuts="S">Пайка</button>
    <button id="rollMeasure" aria-pressed="false" title="Микрометр и щуп · N · R3" aria-keyshortcuts="N">Замеры</button>
    <button id="rollTruer" aria-pressed="false" title="Проточка задних шин · T" aria-keyshortcuts="T">Станок</button>
    <button id="rollCoast" aria-pressed="false" title="Проверить выбег и опоры · B" aria-keyshortcuts="B">Выбег</button>
@@ -125,6 +126,28 @@
   <button id="measureMore" aria-label="Увеличить">+</button>
   <button id="measureFit">Подобрать</button>
   <button id="measureAction">Свести</button>
+ </div>
+ <section id="ironPanel" hidden aria-label="Пайка мотора">
+  <h2>Пайка мотора</h2>
+  <div id="ironHeat"><button id="ironLess" aria-label="Снизить нагрев на 10 градусов">−</button>
+   <div><small>Нагрев станции</small><b id="ironSetting"></b></div>
+   <button id="ironMore" aria-label="Увеличить нагрев на 10 градусов">+</button>
+  </div>
+  <div class="ironRead">Жало <b id="ironTip"></b></div>
+  <label class="ironRead" for="ironSeat">Сдвиг мотора <b id="ironShift"></b></label>
+  <input id="ironSeat" type="range" min="-6" max="11" step="1">
+  <div class="ironRead">Зазор <b id="ironGap"></b></div>
+  <div id="ironPads">
+   <button id="ironLeft" aria-pressed="false">У крышки<b></b><small></small></button>
+   <button id="ironRight" aria-pressed="false">У трибки<b></b><small></small></button>
+  </div>
+  <div id="ironNote" role="status"></div>
+ </section>
+ <div id="ironBar" hidden>
+  <button id="ironTouch" title="Подвести или убрать жало · Пробел / A"></button>
+  <button id="ironFeed" title="Подать припой · X">Подать припой</button>
+  <button id="ironClean" title="Очистить выбранную лапку · C / Y">Очистить лапку</button>
+  <button id="ironFit" title="Сохранить положение мотора · Enter / Start">Закрепить</button>
  </div>
  <section id="truerPanel" hidden aria-label="Станок для проточки задних шин">
   <h2>Проточка пары</h2>

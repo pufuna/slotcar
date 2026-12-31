@@ -81,7 +81,7 @@ export function solderStation(style,kit){
  part(black,121,7,grip-2,7);
  part(rubber,131,14,7,4.2);
  for(let i=0;i<4;i++)part(black,126+i*3,1.3,7-i*.7);
- end('repair',11);
+ end('iron',11);
  const cable=[point(137),point(154),[334,center+46,314],[365,center+16,319],
   [413,18,288],[431,5,243],[439,4,170]];
  if(style===1)cable.push([439,5,110],[437,9,86],[435,18,74],[435,20,59]);

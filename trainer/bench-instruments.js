@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {solderView} from './solder-view.js';
 import {stock,barrel,block,label,specimen} from './instrument-parts.js';
 import {truerView} from './truer-view.js';
 const graphite=0x202831,red=0xb72219,steel=0xc4cbd0,nickel=0x878f98;
@@ -130,13 +131,15 @@ export function storedMicrometer(){
  return tool;
 }
 export function instruments(model,reading){
+ if(reading.station==='iron')return solderView(model,reading);
  if(reading.station==='truer')return truerView(model,reading);
  return reading.diameter?micrometer(model,reading):feeler(model,reading);
 }
 export function instrumentCamera(camera,tool,row,zoom,yaw,pitch){
- const micro=tool.name==='tyre-micrometer',truer=tool.name==='tyre-truer';
+ const iron=tool.name==='motor-iron',micro=tool.name==='tyre-micrometer',truer=tool.name==='tyre-truer';
  const aim=new T.Vector3();
- if(truer)aim.set(-3,39,120);
+ if(iron)aim.copy(tool.aim);
+ else if(truer)aim.set(-3,39,120);
  else if(micro)aim.set(2,30,125);
  else{
   // Stay centred on the measurement, independent of insertion travel.
@@ -145,11 +148,11 @@ export function instrumentCamera(camera,tool,row,zoom,yaw,pitch){
   aim.x-=11;aim.y=21.5;aim.z=tool.position.z*.72+121*.28;
  }
  tool.parent.localToWorld(aim);
- camera.fov=truer?29:micro?27:23;
- const height=truer?Math.max(.112,.184/camera.aspect):
+ camera.fov=iron||truer?29:micro?27:23;
+ const height=iron?Math.max(.041,.067/camera.aspect):truer?Math.max(.112,.184/camera.aspect):
   micro?Math.max(.077,.125/camera.aspect):Math.max(.044,.094/camera.aspect);
  const distance=.012+height*.5*zoom/Math.tan(camera.fov*Math.PI/360);
- camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,row.rotation.y+(micro||truer?0:-Math.PI/2)+yaw).add(aim);
+ camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,row.rotation.y+(iron?Math.PI/2:micro||truer?0:-Math.PI/2)+yaw).add(aim);
  camera.near=.002;camera.clearViewOffset();camera.lookAt(aim);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
  return distance;

@@ -15651,3 +15651,131 @@ test('Tyre drawer uses one liftable cassette per pair with no phantom labels on 
   }
  }finally{if(old)globalThis.document=old;else delete globalThis.document}
 });
+
+import {SolderJob,fitSolder,solid,bonded,solderable,seatBlocked} from './solder-job.js';
+
+function solderTwo(s,seat=.03){
+ const job=new SolderJob(s,seat);
+ job.advance(3);
+ for(const side of [0,1]){
+  job.choose(side);job.touch(true);job.advance(2);
+  job.feed();job.advance(1.5);
+  assert.ok(bonded(job.pad)&&!solid(job.pad));
+  assert.equal(fitSolder(s,job),false);
+  job.touch(false);assert.ok(!job.ready);
+  job.advance(1.5);assert.ok(solid(job.pad));
+ }
+ assert.ok(job.ready);
+ return job;
+}
+test('Solder bench distinguishes a cold tack, wetted fillet, overheat and a new dose after cleaning',()=>{
+ const s=usedCar('prod32'),job=new SolderJob(s);
+ job.setHeat(0);assert.equal(job.setting,230);
+ job.advance(5);job.feed();assert.equal(job.pad.tin,false);
+ job.touch(true);job.feed();job.choose(1);job.shift(.1);
+ job.advance(10);job.clean();
+ assert.equal(job.side,0);assert.equal(job.fit.seat,0);
+ assert.ok(job.pad.tin&&!job.pad.wet&&job.pad.temp<183);
+ job.touch(false);job.shift(.04);assert.equal(job.fit.seat,0);
+ job.setHeat(330);job.advance(3);job.touch(true);job.advance(3);
+ assert.ok(bonded(job.pad));
+ job.touch(false);job.advance(3);
+ assert.ok(solid(job.pad)&&!job.ready);
+ job.choose(1);job.setHeat(990);assert.equal(job.setting,420);
+ job.advance(4);job.touch(true);job.advance(2);job.feed();job.advance(4);
+ job.touch(false);job.advance(2);
+ assert.equal(job.pad.burn,1);assert.ok(!job.ready&&!bonded(job.pad));
+ const heat=job.pad.temp;
+ job.clean();assert.equal(job.pad.temp,heat);assert.ok(!job.pad.tin&&!job.pad.burn);
+ assert.ok(solid(job.pads[0]));
+ job.setHeat(330);job.advance(4);job.touch(true);job.feed();job.advance(3);
+ job.touch(false);job.advance(3);assert.ok(job.ready);
+ assert.equal(s.motorTemp,56);
+});
+test('Solder heat and wetting converge at different rendering rates and obey interference limits',()=>{
+ const s=new Session(0,tunedProfile('es32'));
+ s.damage.axle=1;
+ const blocked=new SolderJob(s,-.06);
+ assert.ok(seatBlocked(blocked.fit));blocked.touch(true);blocked.feed();
+ assert.ok(!blocked.down&&!blocked.pad.tin);blocked.shift(0);
+ assert.equal(blocked.fit.seat,0);
+ const run=hz=>{
+  const j=new SolderJob(s);
+  function time(t){for(let i=0;i<t*hz;i++)j.advance(1/hz)}
+  time(3);j.touch(true);time(1.5);j.feed();time(.5);
+  return [j.tip,j.pad.temp,j.pad.wet,j.motor];
+ };
+ const ref=run(240);
+ for(const hz of [2,30,60,74,144]){
+  const other=run(hz);
+  other.forEach((v,i)=>assert.ok(Math.abs(v-ref[i])<(i<2?.2:.006),[hz,i,v,ref[i]].join()));
+ }
+});
+test('Solder requires the original assembly, both cold ends, and an explicit single commit',()=>{
+ for(const id of slots){
+  const s=usedCar(id),record=()=>JSON.stringify([s.s,s.clock,s.laps,s.damage,s.tyres,s.mechanics]);
+  const before=record(),job=solderTwo(s,-.03);
+  assert.equal(record(),before);
+  assert.equal(fitSolder(usedCar(id),job),false);
+  if(['f132','g7'].includes(id)){assert.ok(!fitSolder(s,job));continue}
+  s.out=1;assert.ok(!fitSolder(s,job));s.out=0;
+  s.motorTemp++;assert.ok(!fitSolder(s,job));s.motorTemp--;
+  s.mechanics.motorSeat=.04;assert.ok(!fitSolder(s,job));s.mechanics.motorSeat=0;
+  assert.ok(fitSolder(s,job));
+  assert.equal(s.mechanics.motorSeat,-.03);assert.ok(s.motorTemp>56);
+  assert.equal(fitSolder(s,job),false);
+  afterService(s);
+  assert.equal(s.v,0);s.mechanics.motorSeat=0;assert.equal(record(),before);
+ }
+ const bl=usedCar('prod24',{drive:'bldc'});
+ assert.ok(!solderable(bl.car)&&!fitSolder(bl,solderTwo(bl)));
+});
+test('Solder iron sits on the two real feet, clears the disconnected leads and restores every draw range',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const p of [...slots.map(id=>tunedProfile(id)),tunedProfile('prod24',null,{drive:'bldc'})]){
+   const s=new Session(0,p),main=displayCar(p,'mint',false,undefined,true);
+   const root=new Group(),row=new Group();
+   row.scale.setScalar(.001);row.rotation.y=1.2;row.position.set(-3,.5,5);
+   row.add(root);root.add(main);root.main=main;
+   main.setWear(s.tyres);main.showChassis(true);main.position.set(0,18,121);
+   const shaft=main.getObjectByName('motor-assembly'),at=shaft.userData.fillets;
+   assert.equal(!!at,solderable(p));
+   if(!at){releaseDisplay(main);continue}
+   const meshes=[],previous=[];
+   main.traverseVisible(m=>{if(m.isMesh){meshes.push(m);previous.push({...m.geometry.drawRange})}});
+   const job=new SolderJob(s),tool=instruments(main,job.snapshot());
+   root.add(tool);
+   const tip=tool.getObjectByName('iron-tip');
+   assert.ok(meshes.some(m=>m.userData.beforeSolder>0&&m.geometry.drawRange.count===m.userData.beforeSolder));
+   assert.ok(meshes.some(m=>m.userData.beforeLeads!=null&&m.geometry.drawRange.count===m.userData.beforeLeads));
+   assert.equal(at.length,2);
+   for(const side of [0,1]){
+    job.choose(side);job.shift(side?-.02:.06);job.touch(true);
+    tool.move(job.snapshot());row.updateMatrixWorld(true);
+    const spot=new Vector3(...at[side]),contact=shaft.localToWorld(spot.clone());
+    assert.ok(tip.getWorldPosition(new Vector3()).distanceTo(contact)<.0008);
+    const camera=new PerspectiveCamera(35,1.35,.002,20);
+    instrumentCamera(camera,tool,row,1,.35,.61);
+    const screen=contact.clone().project(camera);
+    assert.ok(Math.abs(screen.x)<.8&&Math.abs(screen.y)<.8&&Math.abs(screen.z)<1);
+    const exposed=shaft.localToWorld(spot.add(new Vector3(.6,.4,0)));
+    const ray=new Raycaster(camera.position,exposed.clone().sub(camera.position).normalize(),
+     0,camera.position.distanceTo(exposed)-.0001);
+    assert.equal(ray.intersectObjects(meshes,false).length,0,p.id+' '+side);
+    job.touch(false);
+    // Select the other pad, then click the relocated iron without a
+    // renderer frame to refresh the previous selection's transforms.
+    job.choose(1-side);tool.move(job.snapshot());
+    const centre=new Vector3(0,18,0).applyQuaternion(tip.quaternion).add(tip.position);
+    shaft.localToWorld(centre);
+    const click=new Raycaster(camera.position,centre.sub(camera.position).normalize());
+    assert.equal(tool.pick(click),'accept',p.id+' '+side);
+   }
+   releaseDisplay(tool);
+   assert.deepEqual(meshes.map(m=>m.geometry.drawRange),previous);
+   releaseDisplay(main);
+  }
+ }finally{delete globalThis.document}
+});

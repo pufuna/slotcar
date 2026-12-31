@@ -2426,3 +2426,46 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
  #pairCompare{gap:6px;margin:10px 0;padding:9px 0}
  #tyrePanel:has(#tyreSwitch[hidden]) #setScale{margin-top:8px}
 }
+
+#desk:has(#ironPanel:not([hidden])){grid-template-columns:clamp(308px,25vw,425px) minmax(0,1fr)}
+#desk:has(#ironPanel:not([hidden])) #deskStage{grid-column:2}
+#ironPanel,#ironBar{background:var(--paper);color:var(--primary);font-variant-numeric:tabular-nums}
+#ironPanel{grid-area:1/1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;padding:clamp(86px,11vh,120px) 7% 10px;overflow:auto;gap:clamp(10px,1.9vh,22px);font-size:clamp(14px,1.1vw,19px)}
+#ironPanel>*{flex-shrink:0}
+#ironPanel h2{margin:0;font-size:1.55em;letter-spacing:-.03em}
+#ironHeat,.ironRead{display:flex;align-items:center;justify-content:space-between}
+#ironHeat{padding-block:.8em;border-block:var(--line);text-align:center}
+#ironPanel small{font-size:.84em;color:var(--muted)}
+#ironPanel button,#ironBar button{background:var(--tile);color:inherit;height:44px;font-size:1em}
+#ironHeat button{width:44px;padding:0;font-size:1.5em}
+#ironHeat b,#ironPads b{display:block;font-size:1.55em}
+#ironSeat{width:100%;margin:-.4em 0;accent-color:var(--red)}
+#ironPads{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ironPads button{display:grid;justify-items:start;gap:4px;padding:.7em;height:auto;border:2px solid transparent;text-align:left}
+#ironPads button[aria-pressed=true]{border-color:var(--red);background:var(--wash);opacity:1}
+#ironPanel button:enabled:hover,#ironBar button:enabled:hover{color:var(--red);background:var(--wash)}
+#ironNote{min-height:3.85em;line-height:1.28}
+#ironPanel .ok,#ironPads .ok{color:#08735f}
+#ironPanel .warn,#ironPads .warn{color:#a63d11}
+#ironBar{grid-area:2/1/3/-1;padding-inline:2.4vw;display:flex;align-items:center;border-top:var(--line);gap:1.2vw;font-size:clamp(14px,1.05vw,19px)}
+#ironBar button:disabled,#ironPanel button:disabled{opacity:.55}
+#ironBar #ironTouch{min-width:11em}
+#ironBar #ironFit{margin-left:auto}
+#ironBar :is(#ironTouch,#ironFit):enabled{background:var(--red);color:white}
+#ironBar #ironTouch[aria-pressed=true]{background:var(--primary)}
+@media(max-height:710px){
+ #ironPanel{padding:72px 6% 6px;font-size:14px;gap:9px}
+ #ironHeat{padding-block:.36em}
+ #ironHeat button{width:36px;height:36px}
+ #ironPanel h2{font-size:1.32em}
+ #ironPads button{padding:.52em;gap:2px}
+}
+@media(max-width:1320px){
+ #rollHead #rollModel{display:none}
+ #rollHead button{padding-inline:10px}
+ #ironBar button{padding-inline:14px}
+}
+@media(max-width:1050px){
+ #rollHead button{padding-inline:7px}
+ #ironBar button{padding-inline:10px}
+}

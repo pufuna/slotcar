@@ -1,3 +1,4 @@
+import {solderable} from './solder-job.js';
 import {rollControls} from './roll-controls.js';
 import {editMould,shapeOptions} from './forming.js';
 import {editCoat} from './studio.js';
@@ -128,6 +129,7 @@ export function workplace(ui){
   else if(key==='paint'||key.startsWith('ink-')){
    show('body');studio(key==='paint'?null:'#'+key.slice(4));
   }else if(key==='measure'||key==='truer')show('roll',key);
+  else if(key==='iron')show('roll','iron');
   else if(key==='inspect')ui.inspect();
   else if(key==='removed')ui.removed();
   else if(key==='tyres')ui.tyres();
@@ -200,7 +202,7 @@ export function workplace(ui){
   }
  });
  return {enter,leave,station,refresh,tool,colour,home:()=>show(),
-  hint:key=>key.startsWith('ink-')?'Примерить краску':key.startsWith('frame-')?
+  hint:key=>key==='iron'?(solderable(ui.session().car)?'Пайка мотора':'Промер зацепления'):key.startsWith('ink-')?'Примерить краску':key.startsWith('frame-')?
    'Примерить '+($('frameCards').querySelector('[data-frame="'+key.slice(6)+'"] strong')?.textContent??key.slice(6)):
    key==='body'&&page==='body'?(bare?'Поставить кузов':'Снять кузов'):titles[key]||buttons.get(key)?.title||'Шасси · '+label(key),get active(){return home},get styling(){return style},
   back:()=>{if(page)show();else if(!style)ui.pits.magnify('reset')},
@@ -209,6 +211,10 @@ export function workplace(ui){
   get spindle(){return roll.spindle},
   rollKey(e){
    if(style)return;
+   if(e.code==='KeyS'&&(!page||page==='roll')){
+    if(!e.repeat){if(page)roll.handle('iron');else show('roll','iron')}
+    return true;
+   }
    if(e.code==='KeyT'&&(!page||page==='roll')){
     if(!e.repeat){if(page)roll.handle('truer');else show('roll','truer')}
     return true;
@@ -218,6 +224,11 @@ export function workplace(ui){
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
    if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
    if(e.code==='KeyN'){roll.handle('rear');return true}
+   if(!$('ironPanel').hidden){
+    if(e.repeat&&['Space','KeyX','Enter','KeyC'].includes(e.code))return true;
+    if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){roll.handle('start');return true}
+    if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}
+   }
    if(!$('truerPanel').hidden){
     if(e.repeat&&['Space','KeyX','Enter'].includes(e.code))return true;
     if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){roll.handle('start');return true}

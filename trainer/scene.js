@@ -4,6 +4,7 @@ import {callBoard} from './call-ui.js';
 import {checkView} from './check-view.js';
 import {awardsView} from './podium-view.js';
 import {inspectionStand,frameLabel} from './inspection.js';
+import {fitSolder} from './solder-job.js';
 import {workplace} from './desk-home.js';
 import {pilotStats} from './pilot-stats.js';
 import {statisticsPanel} from './stats-ui.js';
@@ -591,6 +592,11 @@ desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar
   const next=runningService(game,jobs);
   if(!next)return false;
   Object.assign(game.mechanics,next);
+  applyBenchWork(game);
+  return true;
+ },
+ finishSolder(job){
+  if(!desk.rolling||multiplayer.active||botRace||running||$('modal').open||!fitSolder(game,job))return false;
   applyBenchWork(game);
   return true;
  },

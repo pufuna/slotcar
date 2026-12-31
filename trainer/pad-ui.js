@@ -67,6 +67,7 @@ function initial(root){
  if(root===$('modal'))return root.querySelector('section:not([hidden]) [aria-pressed=true]')||items(root).find(el=>el.id!=='close'&&el.id!=='raceHome')||$('raceHome');
  if(root===$('room'))return available($('backRace'))?$('backRace'):items(root)[0];
  if(!$('desk').hidden){
+  if(!$('ironPanel').hidden)return $('rollIron');
   if(!$('truerPanel').hidden)return $('rollTruer');
   if(!$('measurePanel').hidden)return $('rollMeasure');
   if(!$('coastPanel').hidden)return $('rollCoast');
