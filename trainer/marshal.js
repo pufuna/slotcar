@@ -1,5 +1,6 @@
 import {adjust} from './damage.js';
 import {dt} from './simulation.js';
+import {remember} from './playback.js';
 import {coast} from './motion.js';
 import {laneNumber} from './track.js';
 import {stopZone} from './stop-zones.js';
@@ -40,6 +41,9 @@ export function checkMarshal(heat){
    s.volts=s.v=s.wheelSpeed=s.throttle=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
    s.guideLoad=s.guideShare;s.rollDelta=s.pitchDelta=0;s.updateLoad(0);
    s.restart=true;
+   // The race clock stops here. Keep the final stopped pose at both
+   // ends of the render interval, including cars not being picked up.
+   remember(s);
   }
   contacts.touching.clear();
   // Standings share a race clock. Unseen groups receive the same
@@ -53,9 +57,13 @@ export function checkMarshal(heat){
 export function holdGrid(heat){
  const event=heat.stoppage;
  for(const s of event.involved){
+  // During a cut there is no Session.tick to record the last pose.
+  // The return animation still runs at the full simulation rate.
+  if(!s.loose)continue;
+  remember(s);
   s.out=Math.max(0,s.out-dt);
   if(s.out)coast(s,dt);
-  else if(s.loose)putBack(s);
+  else putBack(s);
  }
  if(!--event.left)heat.stoppage=null;
 }

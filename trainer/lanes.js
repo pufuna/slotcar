@@ -1,5 +1,6 @@
 // Distances in metres. Slot numbers face the pilots, while mesh indices
 // increase along the normal of the original centre trace.
+export const deckThickness=.093;
 export const colors=['#e52a30','#fcfcf7','#1baf7c','#ff8212','#2382df','#ffd322','#9d3bb5','#1b1b20'];
 const schemes={
  4:[0,1,4,7],5:[0,1,2,4,7],6:[0,1,2,3,4,7],7:[0,1,2,3,4,5,7],8:[0,1,2,3,4,5,6,7]

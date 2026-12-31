@@ -1,5 +1,5 @@
 import {benchLayer} from './graphics.js';
-import {paletteIndex,pilotStation} from './lanes.js';
+import {deckThickness,paletteIndex,pilotStation} from './lanes.js';
 import {apron,hallScale,roomYaw,hallDoors,hallWindows,wallPlane,jambHalf,trimHalf,doorHead} from './hall-plan.js';
 import {stopPaint} from './stop-paint.js';
 import {indexDeck} from './deck-view.js';
@@ -14,7 +14,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {laneColor,edge,count,circuit,laneNumber} from './track.js';
 const pi=Math.PI;
-export const deckThickness=.093;
+export {deckThickness};
 function canvasMap(w,h,paint){
  if(typeof document==='undefined')return new T.Texture();
  const c=document.createElement('canvas');c.width=w;c.height=h;

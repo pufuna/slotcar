@@ -1,3 +1,5 @@
+import {deckThickness} from './lanes.js';
+import {wings} from './aero.js';
 import {bearingDrag} from './axial.js';
 import {detachedBrake,overrun} from './brake.js';
 import {impact} from './damage.js';
@@ -87,6 +89,26 @@ function deck(road,b){
  throw Error('Detached car outside local track span');
 }
 
+// Test the whole pickup path once, when the marshal takes the car.
+// The resting shell can be outside the tunnel even when its slot is
+// underneath. Keep one smooth arc instead of clipping it at the portal.
+function pickupHeight({car,course,loose:b},[x,y,z]){
+ const dx=x-b.x,dz=z-b.z,d2=dx*dx+dz*dz;
+ const [length,width,shift=0]=bodyBox(car);
+ const reach=course.halfDeck+Math.hypot(length+Math.abs(shift),width)+.012;
+ const floor=Math.max(y,b.y);
+ // Allow for blade tilt, shell movement and the grade across the car.
+ const headroom=wings[car.id].max*.001+.015;
+ let lift=.082;
+ for(const p of course.road){
+  const gap=p.y-floor-deckThickness;
+  if(gap<=0||gap>=headroom+lift)continue;
+  const a=p.x-b.x,c=p.z-b.z;
+  const t=d2?Math.max(0,Math.min(1,(a*dx+c*dz)/d2)):0;
+  if((a-t*dx)**2+(c-t*dz)**2<=reach*reach)lift=Math.max(.008,gap-headroom);
+ }
+ return lift;
+}
 export function coast(session,dt){
  const b=session.loose;
  const speed=Math.hypot(b.vx,b.vz);
@@ -101,13 +123,13 @@ export function coast(session,dt){
    // earlier after a long slide so the model travels at most 8 m/s.
    const normal=Math.min(.52,.19+.15*distance);
    const duration=Math.min(session.out,Math.max(normal,1.5*distance/8));
-   b.rest={...b,slot,duration};
+   b.rest={...b,slot,duration,height:pickupHeight(session,slot.p)};
   }
   const rest=b.rest,{p,yaw,slope}=rest.slot;
   if(session.out>=rest.duration)return 0;
   const u=1-session.out/rest.duration,t=u*u*(3-2*u);
   b.x=rest.x+(p[0]-rest.x)*t;b.z=rest.z+(p[2]-rest.z)*t;
-  b.y=rest.y+(p[1]-rest.y)*t+.082*Math.sin(Math.PI*t);
+  b.y=rest.y+(p[1]-rest.y)*t+rest.height*Math.sin(Math.PI*t);
   b.lift=rest.lift*(1-t);
   b.roll=rest.roll*(1-t);
   b.pitch=rest.pitch+(Math.atan(slope)-rest.pitch)*t;

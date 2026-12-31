@@ -15898,3 +15898,51 @@ test('Referee interrupts an ordinary colour call on a pile-up, skipping stale wa
  h.stoppage=null;assert.equal(next(),'start');
  assert.equal(next(),undefined);
 });
+
+test('During a marshal cut playback interpolates successive pickups and freezes other cars exactly',()=>{
+ const course=circuit('orsk'),profile=tunedProfile('prod24');
+ const s=new Session(0,profile,course),other=new Session(1,profile,course);
+ const h={grids:[[s,other]],contacts:[{touching:new Set()}],stops:[[]],active:0,tick:600};
+ other.s=1;other.v=5;other.tick(.5);
+ s.s=.01;s.v=5;s.deslot();
+ for(let j=0;j<40&&!h.stoppage;j++){s.tick(0);checkMarshal(h)}
+ assert.equal(h.stoppage.reason,'Датчики');
+ const clock=s.clock,distance=other.s;
+ let moved=false;
+ while(h.stoppage){
+  const before=s.loose&&{...s.loose};
+  holdGrid(h);
+  for(const f of [0,.2,.4,.6,.8,1]){
+   const still=playback(other,f);
+   assert.equal(still.s,distance);assert.equal(still.v,0);
+   const p=playback(s,f);
+   if(!s.loose){assert.equal(p.loose,null);continue}
+   for(const k of ['x','y','z','yaw','roll','pitch','lift']){
+    const value=before[k]+(s.loose[k]-before[k])*f;
+    assert.ok(Math.abs(value-p.loose[k])<1e-10,k);
+   }
+   if(s.loose.y>before.y)moved=true;
+  }
+ }
+ assert.ok(moved);assert.equal(s.out,0);assert.equal(s.clock,clock);
+});
+
+test('Marshal carries tall wings lower under the bridge and keeps full lift on the upper deck',()=>{
+ for(const v of venues.filter(v=>!v.plan)){
+  const c=circuit(v.id),s=new Session(3,tunedProfile('g7','black',{wing:'high'}),c);
+  for(const zone of ['Под мостом','На мосту']){
+   for(s.s=0;s.s<s.track.length;s.s+=.035)if(stopZone(s)===zone)break;
+   assert.ok(s.s<s.track.length);
+   s.deslot();s.tick(0);
+   const {height}=s.loose.rest;
+   if(zone==='На мосту')assert.equal(height,.082);
+   else{
+    assert.ok(height>=.008&&height<.05,v.id);
+    // The full height of the wing plus the allowance for flag tilt.
+    assert.ok(height+wings.g7.max/1000+.005<.207-deckThickness);
+   }
+   while(s.out)s.tick(0);
+   assert.equal(s.loose,null);
+  }
+ }
+});
