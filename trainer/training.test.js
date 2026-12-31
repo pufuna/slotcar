@@ -18450,3 +18450,53 @@ test('The nape bends without pinching or folding on all 48 pilots at both limits
   releaseStanding(rig);
  }
 });
+
+test('Both ears join the cheek without seams or reversed folds on all 48 driver heads',()=>{
+ const a=new Vector3(),b=new Vector3(),c=new Vector3();
+ const inside=p=>Math.abs(p.x)>.062&&p.z>-.039&&p.z<.005&&p.y>.051&&p.y<.116;
+ for(let id=0;id<48;id++){
+  const rig=steward(id,true),{mesh,nearCount}=rig,g=mesh.geometry;
+  const {position,finish,skinWeight}=g.attributes,idx=g.index.array;
+  const first=finish.array.findIndex((v,i)=>i%3===2&&v===-6);
+  assert.ok(first>0);
+  let stop=(first-2)/3;
+  while(finish.getZ(stop)===-6)stop++;
+  // Only the original vertices have expression keys. The new cartilage
+  // is rigid and behind the face animation plane in the vertex shader.
+  const sides=[0,0],faces=[0,0],edges=new Map();
+  for(let i=stop;i<finish.count;i++){
+   if(finish.getZ(i)!==-6)continue;
+   assert.equal(skinWeight.getX(i),1);
+   assert.ok(position.getZ(i)<.025&&position.getY(i)>.034);
+   sides[Number(position.getX(i)>0)]++;
+  }
+  assert.ok(sides.every(n=>n>250&&n<400));
+  for(let i=0;i<nearCount;i+=3){
+   if(finish.getZ(idx[i])!==-6)continue;
+   const rear=inside(a.fromBufferAttribute(position,idx[i]))&&
+    inside(b.fromBufferAttribute(position,idx[i+1]))&&inside(c.fromBufferAttribute(position,idx[i+2]));
+   let n=null;
+   if(rear){
+    n=new Vector3().crossVectors(b.sub(a),c.sub(a));
+    assert.ok(n.length()>.2e-6,'collapsed ear triangle on driver '+id);
+    n.normalize();faces[Number(a.x>0)]++;
+   }
+   for(let j=0;j<3;j++){
+    const u=idx[i+j],v=idx[i+(j+1)%3];
+    assert.equal(finish.getZ(u),-6);
+    const key=u*position.count+v;
+    assert.ok(!edges.has(key));
+    edges.set(key,n);
+   }
+  }
+  assert.ok(faces.every(n=>n>900));
+  for(const [key,n] of edges){
+   if(!n)continue;
+   const opposite=edges.get((key%position.count)*position.count+Math.floor(key/position.count));
+   assert.notEqual(opposite,undefined,'open edge on driver '+id);
+   if(opposite)assert.ok(n.dot(opposite)>0,'fold in ear on driver '+id);
+  }
+  if(rig.lenses){rig.lenses.geometry.dispose();rig.lenses.material.dispose()}
+  releaseStanding(rig);
+ }
+});

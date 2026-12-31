@@ -1,6 +1,7 @@
 import {groomMap,beardCoordinates,beardVolume,whiskers} from './driver-beard.js';
 import {fabricMaterial,kneeFold} from './driver-fabric.js';
 import {skinMap,driverLight,driverRelief} from './driver-light.js';
+import {earMaterial} from './driver-ear.js';
 import {haircut,hairMaterial,strandAxis} from './driver-hair.js';
 import {strandMap} from './driver-strands.js';
 import {eyeSurface,cornealReflection,lidShadow} from './driver-eyes.js';
@@ -97,6 +98,7 @@ export function driverSurface(shader,style,id){
  }
  ${beardCoordinates}
  ${hairMaterial}
+ ${earMaterial}
  ${whiskers}
  ${fabricMaterial}
  ${eyeSurface}
@@ -119,22 +121,7 @@ export function driverSurface(shader,style,id){
   col=complexion(col,coord,fine);
   float variation=grain(coord*.39);
   float depth=smoothstep(29.,74.,z);
-  if(x>63.&&z<4.&&z> -36.&&y>49.&&y<116.){
-   // The warmer pinna has a recessed concha and a thin, light helix.
-   float ear=smoothstep(64.,73.,x)*(1.-smoothstep(-6.,4.,z))*smoothstep(-37.,-28.,z);
-   vec2 local=vec2(z+13.,y-84.);
-   float hollow=spot((local-vec2(2.,0.))/vec2(6.6,8.));
-   float canal=spot((local-vec2(4.,2.))/vec2(3.55,3.7));
-   float rim=length((local-vec2(-4.,2.))/vec2(12.,20.));
-   float fold=seam(rim-.86,.055,.12+.03*px)*smoothstep(80.,101.,y);
-   // The antihelix divides above the bowl, with short soft shadows
-   // along either side and around the junction of lobe and neck.
-   float ridge=spot(vec2((local.x+5.+.14*local.y)/2.3,(local.y-5.)/10.3));
-   float fork=spot(vec2((local.x+1.-.33*(local.y-10.))/2.1,(local.y-11.)/6.));
-   float lobe=spot(vec2((z+13.)/8.,(y-64.)/5.6));
-   col*=1.+ear*(vec3(.027,-.058,-.055)+.18*fold-.31*hollow-.37*canal
-      +nearby*(.205*ridge+.142*fork+.11*lobe));
-  }
+  if(x>63.&&z<2.&&z> -36.&&y>50.&&y<112.)col=pinna(col,p,nearby);
   if(z>24.){
    // Hollow beneath the cheekbone, nasolabial and lower eyelid folds.
    float cheek=spot((xy-vec2(39.,79.))/vec2(22.,14.));
@@ -193,9 +180,19 @@ export function driverSurface(shader,style,id){
    float lower=seam(seamY+2.35,.8,edge+.8);
    col*=1.+lips*(fine*grain(vec2(p.x*1.3,p.y*.35))*.28
      +nearby*(lower*.137-contact*.58+vec3(.029,-.149,-.123)));
-   float nostril=spot(vec2((x-9.)/4.64,(y-60.2-.19*(x-9.))/1.86))*depth;
-   float wingFold=spot(vec2((x-15.3+.16*(y-62.))/1.3,(y-63.)/4.2));
-   col*=1.-.78*nostril-.21*wingFold*nearby*depth;
+   if(x<22.&&y>51.&&y<84.){
+    // Occlusion at the base of each ala. Follow the actual hollow,
+    // leaving a strip of light along the outer rim and the columella.
+    float wing=x-9.1;
+    float aperture=y-62.63-.1*wing+.078*wing*wing;
+    float recess=1.-smoothstep(91.,96.,z+.92*wing);
+    float hole=spot(vec2(wing/4.38,aperture/2.09));
+    float inner=smoothstep(.07,.93,hole)*(.39+.61*recess);
+    float cleft=spot(vec2((x-16.2+.034*(y-67.)*(y-67.))/1.32,(y-67.)/5.8));
+    float rim=spot(vec2(wing/4.69,(aperture-2.67)/1.21));
+    col*=1.-depth*(.817*inner+nearby*(.29*cleft-.09*rim));
+    col*=1.-vec3(.11,.29,.26)*depth*hole;
+   }
   }
   // The line from the mastoid to the clavicle frames the underside of
   // the jaw. Coordinates travel with the skin as the head turns.
