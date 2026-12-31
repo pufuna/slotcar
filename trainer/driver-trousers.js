@@ -21,7 +21,7 @@ const shape=[
  [-168,80,94,-3,1],[-148,81,98,-4,2],[-126,84,101,-5,2]
 ];
 const hip=[
- [-101,169,112,-8],[-82,168,113,-9],[-62,166,112,-9],[-44,163,108,-8],
+ [-112,167,108,-11],[-93,168,112,-11],[-72,166,112,-10],[-49,162,108,-8],
  [-23,157,101,-6],[-3,152,95,-3],[17,147,90,-1],[40,138,84,0]
 ];
 const sides=28,outer=18;
@@ -91,30 +91,43 @@ export function runningGear(tools,id){
     const hem=hump((h+793)/47);
     const thigh=hump((h+174)/77);
     const tension=sin(2.6*a+phase+.039*h);
-    const crease=sin(h*.155+2.7*u+phase)+.47*sin(h*.271-4.2*u+.8*phase);
+    const crease=sin(h*.13+2.7*u+phase)+.36*sin(h*.186-4.2*u+.8*phase);
     const fold=crease*(knee*(1.18+2.55*back)+hem*3.4*smoothstep(h,-831,-797)+thigh*front*1.41);
     const fabric=fold+1.55*sin(6*a+h*.012+phase)+tension;
     const quad=hump((h+298)/125)*front;
     const muscle=4.8*hump((h+576)/93)*back*hump((u+.32)/.46);
-    let x=84+offset+u*(size*w+fabric+2.1*quad);
-    let z=z0+v*(size*d+fabric+muscle+quad*3.5);
+    // Slight inward taper below the kneecap, with extra fabric on
+    // the inside above the knee and around the two heads of the calf.
+    const patella=hump((h+434)/41)*front*hump(u/.66);
+    const inner=hump((h+368)/65)*hump((u+.74)/.38);
+    const calfBelly=hump((h+573)/97)*hump((u+.58)/.59);
+    let x=84+offset+u*(size*w+fabric+2.1*quad+inner*3.4+calfBelly*3.5);
+    let z=z0+v*(size*d+fabric+muscle+quad*3.5+patella*4.6);
     let y=h+(hem*5.4+knee*6.7+thigh*6.3)*sin(2*a+phase);
     // Raise the front hem over the tongue. The rear drapes over the heel.
     y+=smoothstep(-h,749,819)*(15*front+8*back+1.9*sin(a*3+phase));
-    const join=smoothstep(h,-194,-126);
+    // Ease the front and back of the trousers into a curved saddle.
+    // The inseam needs lateral room below the rise, even when weight
+    // moves onto the other leg. Both legs end on the same centre line.
+    const join=smoothstep(h,-225,-126);
     if(j<=outer){
-     const theta=j*PI/outer;
-     const tx=168*sin(theta)**.72;
-     const tz=-6+cos(theta)*(91+28*sin(theta)**.73);
+     const theta=j*PI/outer,side=sin(theta),rim=cos(theta);
+     const tx=165*side**.89;
+     const tz=-11+rim*(103+15*side**.82);
      x+=join*(tx-x);
      z+=join*(tz-z);
-     y+=join*(-126+23*Math.abs(cos(theta))**4-y);
+     y+=join*(h-9+10*rim**4-y);
     }else{
      const t=(j-outer)/(sides-outer);
      x*=1-join;
-     z+=join*(182*t-97-z);
-     y+=join*(-103-22*sin(PI*t)-y);
+     z+=join*(206*t-114-z);
+     y+=join*(h+1-18*sin(PI*t)-y);
     }
+    const gap=hump((h+151)/33)*(1-smoothstep(h,-148,-126));
+    const inside=smoothstep(-u,.08,.56);
+    x+=gap*inside*14;
+    z-=gap*inside*(6+9*back)*v;
+    y+=inside*(13-5*front)*hump((h+148)/17)*(1-smoothstep(h,-148,-126));
     const ao=(.946+fold*.021+.047*tension-.26*join*(j>outer?1:0))
      *(k===0?.37:k===1?.71:1);
     put(row,k,j,Math.max(0,x),y,z,ao);
@@ -125,11 +138,11 @@ export function runningGear(tools,id){
    const row=[];
    for(let j=0;j<=outer;j++){
     const a=j*PI/outer,u=sin(a),v=cos(a);
-    const seat=6*hump((h+71)/54)*Math.max(0,-v)*hump((u-.47)/.36);
+    const seat=8*hump((h+86)/45)*Math.max(0,-v)*hump((u-.47)/.36);
     const gather=2.44*sin(9*a+.06*h+s*id)*u*hump((h+87)/58);
     const x=(w+gather)*u;
     const z=z0+(d+gather+seat)*v;
-    const y=h+(r===0?13*v**4:0);
+    const y=h+(r===0?6*v**4:0);
     put(row,r+shape.length,j,x,y,z,.99-.36*smoothstep(h,-82,16));
    }
    rows.push(row);

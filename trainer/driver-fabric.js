@@ -21,48 +21,79 @@ export const kneeFold=`
 `;
 
 export const fabricMaterial=`
+ // Eased ridges and their occluded valleys. Dimensions in millimetres,
+ // measured in the garment's rest pose so creases follow the skinning.
+ float ridge(float d,float w){
+  float n=d/w;
+  return exp(-n*n)-.77*exp(-(n-1.22)*(n-1.22));
+ }
  vec3 denim(vec3 col,vec3 p,float px){
   float x=abs(p.x),y=p.y,z=p.z;
   float edge=max(.51,.68*px);
   float near=1.-smoothstep(.88,2.1,px);
+  float detail=1.-smoothstep(2.,6.,px);
   float hip=smoothstep(-250.,-80.,y);
   float outside=smoothstep(83.,126.,x);
+  float front=smoothstep(12.,64.,z),back=smoothstep(28.,80.,-z);
   float line=z+8.+8.*sin(y*.012);
   float hem=y+825.-13.*smoothstep(-4.,46.,z)-8.*smoothstep(12.,56.,-z)+2.4*sin(x*.066);
-  float inner=seam(line+11.,1.4,edge)*(1.-outside);
+  float inner=seam(line+11.,1.4,edge)*(1.-outside)*(1.-hip);
   float side=seam(line,1.53,edge)*outside;
   float thread=seam(line+4.4,.74,edge)*outside;
-  float fly=abs(x-12.*smoothstep(-94.,-57.,y));
-  float zip=seam(fly,1.,edge)*smoothstep(-106.,-86.,y)*smoothstep(54.,88.,z);
   float waist=seam(y+29.+.094*z,1.5,edge);
   float stitch=seam(hem-3.1,.88,edge);
-  float fade=spot(vec2((y+302.)/205.,(x-94.)/54.))*smoothstep(11.,74.,z);
   vec2 uv=vec2(p.x+sign(p.x)*z*.76,y);
-  col*=1.+.22*fade+.13*grain(uv*.053)+.062*grain(uv*.24);
-  // Shallow diagonal creases wrap the loaded knee and ankle.
-  float crease=spot(vec2((y+442.)/58.,(z+33.)/52.));
-  float pull=crease*(.48+vPlate)+.83*spot(vec2((y+782.)/34.,z/64.));
+  float cloud=grain(uv*.041);
+  float d=x-84.;
+  float fade=spot(vec2((y+303.)/198.,(d+7.)/56.))*front;
+  float lap=spot(vec2((y+456.)/60.,d/46.))*front;
+  col*=1.+.42*fade+.25*lap+.17*cloud+.072*grain(uv*.24)*detail;
+  // The broad contact shade follows the inside of each thigh.
+  col*=1.-.53*spot(vec2(x/43.,(y+166.)/91.))*(1.-.47*front);
+  // Oblique ridges start at the outer seam and bunch behind the knee.
+  float crease=spot(vec2((y+442.)/66.,(z+37.)/57.));
+  float ankle=spot(vec2((y+778.)/39.,z/64.));
+  float pull=crease*(.48+vPlate)+.94*ankle;
   float fold=y*.117+x*.052+.035*z;
-  col*=1.+pull*(.17*sin(fold)+.064*sin(fold*1.88));
-  col*=1.+vPlate*(.14*smoothstep(9.,53.,z)-.18*crease);
-  // Welt and piping of the front pocket, patch pocket at the rear.
+  col*=1.+pull*(.21*sin(fold)+.082*sin(fold*1.88));
+  col*=1.+vPlate*(.17*front-.22*crease);
+  if(detail>0.){
+   float q=y+437.+2.8*cloud+sign(p.x)*5.;
+   float bend=.5+.5*vPlate;
+   float tuck=ridge(q+.39*d-3.,6.)+.79*ridge(q-.44*d+23.,7.)
+      +.58*ridge(q-.12*d-25.,8.);
+   col*=1.+detail*bend*tuck*(.4*crease+.2*lap*outside);
+   col*=1.+.23*detail*ankle*ridge(y+777.+.32*d+.29*z+4.*cloud,5.6);
+  }
   if(hip>.0){
-   float opening=y+49.+.94*(x-102.);
-   float pocket=seam(opening,2.6,edge)*smoothstep(78.,95.,x)*smoothstep(1.,37.,z);
+   // A single asymmetric fly, curved front pockets, yoke and patch pockets.
+   float zipEdge=p.x-23.*smoothstep(-126.,-87.,y);
+   float placket=seam(p.x,1.87,edge)+.69*seam(zipEdge,1.,edge);
+   float opening=y+43.+.0049*(x-70.)*(x-70.)+.3*(x-70.);
+   float pocket=seam(opening,2.2,edge)*smoothstep(72.,92.,x)*smoothstep(1.,37.,z);
    float ox=abs(x-85.);
    float lower=y+151.-.44*ox;
-   float upper=y+54.+.084*x;
+   float upper=y+63.+.045*x;
    float bound=max(ox-47.,max(upper,-lower));
-   float back=smoothstep(46.,89.,-z);
    float patchMask=back*(1.-smoothstep(-1.,1.,bound));
    float piping=back*(seam(bound,1.65,edge)+.68*seam(bound+4.7,.76,edge));
-   col*=1.+hip*(.082*patchMask-.44*pocket-.38*piping-.29*zip-.31*waist);
-   thread+=pocket*.82+patchMask*seam(bound+5.9,.8,edge);
+   float yoke=y+62.-x*.167;
+   float seat=seam(yoke,1.36,edge)+seam(p.x,1.62,edge);
+   col*=1.+hip*(.082*patchMask-.54*pocket-.46*piping-.4*placket*front-.4*seat*back-.31*waist);
+   thread+=pocket*.82+patchMask*seam(bound+5.9,.8,edge)
+       +hip*(front*seam(zipEdge-2.8,.72,edge)+back*seam(yoke-3.,.78,edge));
+   float whisker=spot(vec2((x-79.)/68.,(y+155.)/56.))*front;
+   float drift=y+148.+cloud*4.3+6.*sign(p.x);
+   float drag=ridge(drift+.23*d,8.)+.77*ridge(drift-.19*d+26.,7.)+.64*ridge(drift-.32*d-21.,6.);
+   col*=1.+.36*whisker*drag*detail;
   }
-  float grainy=grain(uv*1.6)+.34*sin(dot(uv,vec2(2.84,1.82)));
-  col*=1.-.39*(side+inner)-.31*seam(hem,1.68,edge)+.139*near*grainy;
-  float seamLight=thread*(.66+.34*cos(y*1.45))+stitch*(.71+.29*sin(x*1.4));
-  return col+vec3(.052,.039,.028)*seamLight*(.65+.35*near);
+  // Fade individual twill threads and stitch spacing before they alias.
+  float yarn=grain(uv*vec2(1.3,.51));
+  float twill=sin(dot(uv,vec2(2.84,1.82)));
+  col*=1.-.39*(side+inner)-.31*seam(hem,1.68,edge)+.24*near*yarn
+    +.073*twill*(1.-smoothstep(.44,.94,px));
+  float seamLight=thread*(.66+.34*near*cos(y*1.45))+stitch*(.71+.29*near*sin(x*1.4));
+  return col+vec3(.069,.048,.029)*seamLight*detail;
  }
 
  vec3 sneaker(vec3 col,vec3 p,float surface,float px){

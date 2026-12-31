@@ -17882,3 +17882,42 @@ test('Scalp stays under the hair on the back of all 48 heads including the band 
   releaseStanding(rig);
  }
 });
+
+test('Jeans follow the hips without folding back at the inseam in either camera range',()=>{
+ for(let id=0;id<48;id++){
+  const rig=standingRig(id),{mesh,nearCount}=rig,g=mesh.geometry;
+  const {finish,position}=g.attributes,idx=g.index.array;
+  const points=[];
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)===-15&&position.getY(i)>-.3)points[i]=new Vector3();
+  }
+  for(const sign of [-1,0,1]){
+   const state={clock:17+sign*3,triggerInput:1,pilotStep:0,pilotBrake:.55,v:7};
+   drivePose(rig,state,new Vector3(sign*4,.33,-2.2),false);
+   mesh.updateMatrixWorld(true);
+   points.forEach((v,i)=>mesh.getVertexPosition(i,v).multiplyScalar(1000));
+   for(const [start,end] of [[0,nearCount],[nearCount,idx.length]]){
+    const edges=new Map();
+    let pairs=0;
+    for(let k=start;k<end;k+=3){
+     const a=points[idx[k]],b=points[idx[k+1]],c=points[idx[k+2]];
+     if(!a||!b||!c)continue;
+     const n=new Vector3().subVectors(b,a).cross(new Vector3().subVectors(c,a));
+     assert.ok(n.length()>.2);
+     n.normalize();
+     for(let q=0;q<3;q++){
+      const i=idx[k+q],j=idx[k+(q+1)%3];
+      const other=edges.get(j*position.count+i);
+      if(!other)edges.set(i*position.count+j,n);
+      else{
+       assert.ok(n.dot(other)>0,'sharp trouser fold on pilot '+id+' at '+sign);
+       pairs++;
+      }
+     }
+    }
+    assert.ok(pairs>350);
+   }
+  }
+  releaseStanding(rig);
+ }
+});

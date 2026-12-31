@@ -65,8 +65,8 @@ export function prizeWinner(index,outfit){
 }
 
 // The profile turntable has no track sockets to carry the cable ends.
-export function fitting(outfit){
- return person(0,true,false,outfit,true);
+export function fitting(outfit,index=0){
+ return person(index,true,false,outfit,true);
 }
 
 function person(index,driver,photo,outfit,unplugged=false){
