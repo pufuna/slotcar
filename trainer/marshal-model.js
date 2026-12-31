@@ -279,7 +279,7 @@ function person(index,driver,photo,outfit,unplugged=false){
   attribute('nail',scratch.nails,1);
   // A zero-weight eye reference gives head vertices the current blink
   // amount without adding a uniform or moving the skull with the iris.
-  for(let i=0;i<size;i++)if(scratch.surfaces[i*3+2]===-6&&!scratch.weights[i*4+1])
+  for(let i=0;i<size;i++)if((scratch.surfaces[i*3+2]===-6||scratch.surfaces[i*3+2]===-8)&&!scratch.weights[i*4+1])
    geometry.attributes.skinIndex.setY(i,slots.eyes);
  }
  const material=driver?driverMaterial(style,firstHead,outfit?0:index):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});

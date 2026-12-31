@@ -32,6 +32,41 @@ window.sheet=(mode,group)=>{
   scene.add(base);
   return base;
  }
+ if(mode==='--sight'||mode==='--focus'){
+  const id=group*8;
+  const rig={...steward(id,true,localStyle({cut:1,tint:1,tone:2,glasses:0})),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+  scene.add(rig.mesh);
+  const {mesh,joints:j}=rig;
+  drivePose(rig,{clock:1,v:0,triggerInput:0,pilotBrake:.55,pilotStep:0},new T.Vector3(0,.3,-1),true);
+  mesh.position.copy(j.head.position).negate();
+  camera.position.set(0,.103,.461);
+  camera.lookAt(0,.102,0);
+  camera.aspect=480/252;camera.updateProjectionMatrix();
+  function look(yaw,open,shift){
+   j.head.rotation.set(.01,yaw,0,'YXZ');
+   gaze(j,open,shift);
+   renderer.render(scene,camera);
+  }
+  if(mode==='--sight'){
+   renderer.setDrawingBufferSize(1440,252,1);
+   renderer.setScissorTest(true);
+   for(let i=0;i<3;i++){
+    renderer.setViewport(i*480,0,480,252);renderer.setScissor(i*480,0,480,252);
+    look(0,[1,.51,.085][i],.0022);
+   }
+   return renderer.domElement.toDataURL('image/jpeg',.98);
+  }
+  renderer.setDrawingBufferSize(480,252,1);
+  window.frameAt=n=>{
+   const t=n/24,step=(a,b)=>T.MathUtils.smoothstep(t,a,b);
+   const shift=step(.16,.29)-2*step(1.34,1.51)+step(2.42,2.63);
+   const yaw=step(.31,.9)-2*step(1.53,2.13)+step(2.61,3.22);
+   const close=step(1.32,1.45)-step(1.51,1.73)+step(2.52,2.65)-step(2.69,2.89);
+   look(.23*yaw,1-.915*close,shift*.0026);
+   return renderer.domElement.toDataURL();
+  };
+  return 80;
+ }
  if(mode==='--turn'){
   const id=0,outfit=localStyle({cut:group,tint:5,tone:3,glasses:0});
   const rig={...steward(id,true,outfit),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};

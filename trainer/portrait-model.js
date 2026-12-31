@@ -4,7 +4,7 @@ import {inflateSync} from 'fflate';
 import encoded from './driver-head-data.js';
 import {MathUtils as M} from 'three';
 const {smoothstep,clamp}=M;
-export const eyeLine=.102,eyeSlope=.035;
+import {eyes} from './driver-eyes.js';
 const bulb=x=>Math.exp(-x*x);
 const mix=(s,t,k)=>{
  let out=0;
@@ -26,8 +26,8 @@ function readHead(){
 }
 
 export function portrait(tools,i,style,photo=false){
- const {face,hair}=style;
- const {attach,finish,loft,oval,count,vertex,triangles,reduced}=tools;
+ const {face}=style;
+ const {finish,count,vertex,triangles,reduced}=tools;
  const {faces,points}=template??=readHead();
  const width=.996+.033*Math.sin(i*1.82);
  const variation=i?i*3.47:3;
@@ -83,11 +83,14 @@ export function portrait(tools,i,style,photo=false){
   const crown=smoothstep(y,125,179);
   x*=1-.09*crown;
   z*=1-.078*crown;
-  const lash=bulb((ax-31)/12)*bulb((y-106+.015*(ax-29)**2)/.85)*front;
-  tone=mix(tone,hair,.71*lash);
-  if(z>63&&y>89&&y<117)ao*=1-.14*eye;
+  if(z>63&&y>89&&y<117)ao*=1-.08*eye;
   const blink=points.getInt8(offset+26)/6;
-  finish(blink,points.getInt8(offset+27)/6,-6);
+  // The simplified upper rim overhangs the lower rim in profile.
+  // Lift the lower lid slightly, closing the tear line in depth as
+  // well as in front view. Leave the eyeball and brow untouched.
+  const lower=front*(bulb((ax-32)/14)+.66*bulb((ax-41.6)/4.3))*bulb((y-99.4)/4.6)*(1-smoothstep(y,100.65,103));
+  const upper=front*smoothstep(-blink,1.3,7.3);
+  finish(blink+1.45*lower,points.getInt8(offset+27)/6+1.28*lower-1.19*upper,-6);
   vertex(x,y,z,tone,ao,tuck,'neck');
  }
  for(let i=0;i<faces.length;i+=6){
@@ -99,33 +102,7 @@ export function portrait(tools,i,style,photo=false){
 
  finish();
  groom(tools,i,style,photo);
- attach('eyes');finish(.5,0,-7);
- for(const s of [-1,1]){
-  const radius=15.41;
-  loft(0xdbcac0,[-.5,0,.42,.65,.82,.92,.975,.999].map(t=>{
-   const r=radius*Math.sqrt(1-t*t);
-   return [64+t*radius,r,r];
-  }),20,p=>{
-   p.set(30*s+p.x,1.64-p.z,p.y-.58*Math.max(0,p.z-6));
-   return [0xe4d9d2,.73-.25*smoothstep(p.y,-2,3)];
-  });
- }
- for(const s of [-1,1]){
-  attach('iris'+s);finish(.32,0,-8);
-  const iris=[0x3e6971,0x684733,0x5a6746,0x835e3a,0x4c7983,0x613f29][i%6];
-  // A shallow cornea, limbal ring and pupil move together with the
-  // glint. Truncate the poles along the upper and lower lid.
-  loft(iris,[[79.05,6.19,6.1],[79.39,5.54,5.54],[79.93,3.05,3.05],
-    [80.02,2.74,2.74],[80.12,2.2,2.2]],20,(p,a,k)=>{
-   const x=p.x,h=clamp(.16-p.z,-4.7,4.7);
-   p.set(31.3*s+x,h,p.y-eyeSlope*x*s-.041*h*h+.1*h);
-   return [k===0?0x251e1d:k>=3?0x121115:iris,.88-.27*h/5+.13*Math.cos(a*11)];
-  });
-  finish(.25,0,.24);
-  oval(0xfffaf0,s*31.3-1.86,1.76,80.29+s*1.86*eyeSlope,.68,.66,.38,8);
-  oval(0xdce9fb,s*31.3+1.6,-1.03,80.13-s*1.6*eyeSlope,.32,.3,.23,6);
- }
- finish();
+ eyes(tools,i);
 }
 
 function groom(tools,i,{hair,jersey,accent,cut,glasses},photo){

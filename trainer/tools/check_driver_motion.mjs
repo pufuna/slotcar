@@ -2,6 +2,7 @@
 // regardless of the host's frame rate. Run from trainer after npm ci.
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
+import {eyeCentre,eyeDepth,eyeLine} from '../driver-eyes.js';
 import {steward,statures,floor,thigh,shin} from '../marshal-model.js';
 import {ankleHeight} from '../driver-stance.js';
 import {drivePose} from '../pilot-scene.js';
@@ -17,6 +18,8 @@ const period=Math.round(1/(dt*60)),rigs=new Map();
 const target=new Vector3(),ankle=new Vector3(),last=new Vector3();
 const atHand=new Vector3(),atArm=new Vector3(),contact=new Vector3(),pad=new Vector3();
 let maxWristError=0,maxFingerError=0;
+const socket=new Vector3(),sight=new Vector3();
+let shut=0,maxSocketError=0,minPitch=Infinity,maxPitch=-Infinity;
 let samples=0,laps=0,offs=0,maxStep=0,minBend=180,maxBend=0;
 function lap(course,i,car,id){
  if(!rigs.has(id)){
@@ -34,6 +37,16 @@ function lap(course,i,car,id){
   if(k%period)continue;
   target.fromArray(s.track.at(s.s));
   drivePose(rig,s,target,false);
+  if(j.eyes.scale.y<.09)shut++;
+  for(const side of [-1,1]){
+   const eye=j['iris'+side];
+   socket.set(eyeCentre*side,eyeLine,eyeDepth).applyQuaternion(j.head.quaternion).add(j.head.position);
+   maxSocketError=Math.max(maxSocketError,socket.distanceTo(eye.position));
+   assert.ok(eye.scale.x===1&&eye.scale.y===1&&eye.scale.z===1);
+   sight.set(0,0,1).applyQuaternion(eye.quaternion);
+   assert.ok(Number.isFinite(sight.y)&&sight.z>0);
+  }
+  minPitch=Math.min(minPitch,rig.eyePitch);maxPitch=Math.max(maxPitch,rig.eyePitch);
   // Compare the moving contact in the lever frame with the pad centre
   // in the trigger finger's own frame. The pad radius is 9 mm.
   contact.set(0,-.035,-.002).applyQuaternion(j.lever.quaternion).add(j.lever.position);
@@ -76,6 +89,8 @@ for(const venue of venues.filter(v=>!v.plan)){
 for(const {mesh} of rigs.values()){
  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
 }
+assert.ok(maxSocketError<1e-6&&shut>0&&maxPitch>minPitch);
+console.log({shut,maxSocketErrorMm:maxSocketError*1000,minPitch,maxPitch});
 assert.ok(maxWristError<1e-6&&maxFingerError<1e-6);
 console.log({samples,laps,offs,maxStepMm:maxStep*1000,minBend,maxBend,
  maxWristErrorMm:maxWristError*1000,maxFingerErrorMm:maxFingerError*1000});

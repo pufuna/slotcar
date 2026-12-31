@@ -16613,8 +16613,19 @@ test('Distant drivers retain their faces, fingers, lead and live choke lamp with
    assert.ok(x<n&&y<n&&z<n&&x!==y&&y!==z&&z!==x);
    active.add(names[a.skinIndex.getX(x)]);
   }
-  for(const name of ['head','eyes','iris-1','iris1','indexBase','indexMid','indexEnd','lever','stepLight','loom','brakeKnob']){
+  for(const name of ['head','iris-1','iris1','indexBase','indexMid','indexEnd','lever','stepLight','loom','brakeKnob']){
    assert.ok(active.has(name),name);
+  }
+  // Both eyeballs turn as rigid units. The lid controller is referenced
+  // by a zero-weight attribute on both eyes and the forehead.
+  const lid=names.indexOf('eyes');
+  assert.ok(lid>=0);
+  for(const eye of ['iris-1','iris1']){
+   const bone=names.indexOf(eye);
+   for(const i of far)if(a.skinIndex.getX(i)===bone){
+    assert.equal(a.skinIndex.getY(i),lid);
+    assert.equal(a.skinWeight.getY(i),0);
+   }
   }
   const portraitBones=new Set(['head','eyes','iris-1','iris1'].map(name=>names.indexOf(name)));
   const facial=vertex=>portraitBones.has(a.skinIndex.getX(vertex));
@@ -16655,7 +16666,7 @@ test('Station detail keeps the watched pilot at full resolution and reduces all 
 });
 
 import {driverStyle} from './driver-style.js';
-import {eyeLine,eyeSlope} from './portrait-model.js';
+import {eyeLine,eyeCentre,eyeDepth,eyeRadius} from './driver-eyes.js';
 
 test('Portrait and race jersey follow the roster name across heat numbers and lane changes',()=>{
  const team=pilotTeam(new Group()),cam=overheadCamera(),s=new Session(3);
@@ -16707,7 +16718,7 @@ test('Portrait and race jersey follow the roster name across heat numbers and la
  team.release();
 });
 
-test('Gaze moves both irises along the eye plane without moving the eyelids or losing the blink',()=>{
+test('Gaze rotates the eyes in their sockets and blinking never compresses the pupils',()=>{
  const {joints:j,mesh}=steward(0,true);
  j.head.position.set(1,2,-3);
  for(const yaw of [-1.09,0,1.09]){
@@ -16721,9 +16732,11 @@ test('Gaze moves both irises along the eye plane without moving the eyelids or l
    for(const side of [-1,1]){
     const iris=j['iris'+side];
     const d=iris.position.clone().sub(j.eyes.position).applyQuaternion(q);
-    assert.ok(d.distanceTo(new Vector3(x,0,-eyeSlope*x*side))<1e-10);
-    assert.equal(iris.scale.y,blink);
-    assert.deepEqual(iris.quaternion.toArray(),j.head.quaternion.toArray());
+    assert.ok(d.distanceTo(new Vector3(side*eyeCentre,0,eyeDepth))<1e-10);
+    assert.deepEqual(iris.scale.toArray(),[1,1,1]);
+    const axis=new Vector3(0,0,eyeRadius).applyQuaternion(iris.quaternion).applyQuaternion(q);
+    assert.ok(Math.abs(axis.x-x)<1e-10&&Math.abs(axis.y)<1e-10);
+    assert.ok(Math.abs(axis.length()-eyeRadius)<1e-10&&axis.z>0);
    }
   }
  }
@@ -16737,9 +16750,9 @@ test('Gaze stays still at the same clock tick and returns to centre when time re
  const rig=team.rigs.get(0);
  body.position.x+=20;s.clock+=1/60;draw();
  assert.ok(rig.glance<0);
- const frozen=rig.joints.iris1.position.clone();
+ const frozen=rig.joints.iris1.quaternion.toArray();
  body.position.x-=40;draw();
- assert.deepEqual(rig.joints.iris1.position,frozen);
+ assert.deepEqual(rig.joints.iris1.quaternion.toArray(),frozen);
  s.clock+=1/60;draw();assert.ok(rig.glance>0);
  s.clock=0;draw();
  assert.ok(Math.abs(rig.glance)<1e-10);
@@ -17009,16 +17022,19 @@ test('Pilot faces shade brows, beards, eyelids and irises consistently in the ed
    assert.equal(shader.uniforms.hasBeard.value,beard);
    assert.equal(shader.uniforms.hasCap.value,Number(style.cut==='cap'));
    assert.ok(shader.fragmentShader.includes('vec3 facialTone('));
+   assert.ok(shader.fragmentShader.includes('eyeColour(diffuseColor.rgb'));
+   assert.ok(shader.fragmentShader.includes('reflect(-eyeView,normal)'));
    assert.ok(shader.fragmentShader.includes('vec3 fingerTone('));
    const g=mesh.geometry,{finish,position,skinIndex}=g.attributes;
    const bones=mesh.skeleton.bones,eyes=new Set();
    for(let i=0;i<finish.count;i++){
     const z=finish.getZ(i),name=bones[skinIndex.getX(i)].name;
     if(z===-6)assert.equal(name,'head');
-    if(z===-7)assert.equal(name,'eyes');
     if(z===-8){
      assert.ok(name==='iris-1'||name==='iris1');
-     assert.ok(Math.abs(position.getY(i))<.005);
+     const p=new Vector3().fromBufferAttribute(position,i);
+     assert.ok(Math.abs(p.length()-eyeRadius)<1e-8);
+     eyes.add(bones[skinIndex.getY(i)].name);
     }
     if(z>=-8&&z<=-6)eyes.add(name);
    }
@@ -17916,6 +17932,91 @@ test('Jeans follow the hips without folding back at the inseam in either camera 
      }
     }
     assert.ok(pairs>350);
+   }
+  }
+  releaseStanding(rig);
+ }
+});
+
+test('The gaze follows changes in height ahead of the head and freezes on pause',()=>{
+ const rig=standingRig(2),s={clock:0,triggerInput:.5,v:5,pilotStep:0,pilotBrake:.55};
+ const target=new Vector3(0,.35,-2),j=rig.joints;
+ function direction(side){
+  return new Vector3(0,0,1).applyQuaternion(j['iris'+side].quaternion)
+   .applyQuaternion(j.head.quaternion.clone().invert());
+ }
+ drivePose(rig,s,target,false);
+ const straight=direction(1);
+ target.y+=.55;s.clock=1/60;
+ drivePose(rig,s,target,false);
+ const raised=direction(1);
+ assert.ok(raised.y>straight.y+.04);
+ assert.ok(raised.distanceTo(direction(-1))<1e-10);
+ target.y-=.91;
+ drivePose(rig,s,target,false);
+ assert.ok(direction(1).distanceTo(raised)<1e-10);
+ s.clock+=1/60;
+ drivePose(rig,s,target,false);
+ assert.ok(direction(1).y<straight.y);
+ releaseStanding(rig);
+});
+
+import {Quaternion,Euler} from 'three';
+test('Closed eyelids cover the eyes of all 48 drivers from the front, below and both sides',()=>{
+ // Project the head into a 30 mm square centred on each socket. Compare
+ // against a bounding sphere, which also covers every rotated iris.
+ const size=60,depth=new Float32Array(size*size),sphere=depth.slice();
+ const mm=n=>(n-size/2+.5)/2;
+ const low=x=>Math.max(0,Math.ceil(x*2+size/2-.5));
+ const high=x=>Math.min(size-1,Math.floor(x*2+size/2-.5));
+ for(let k=0;k<sphere.length;k++){
+  const z2=(1000*eyeRadius)**2-mm(k%size)**2-mm(Math.floor(k/size))**2;
+  sphere[k]=z2>0?Math.sqrt(z2):-Infinity;
+ }
+ function draw(a,b,c){
+  const u=b.x-a.x,v=b.y-a.y,w=c.x-a.x,q=c.y-a.y;
+  const det=u*q-v*w;
+  if(det<=0)return;
+  const x0=low(Math.min(a.x,b.x,c.x)),x1=high(Math.max(a.x,b.x,c.x));
+  const y0=low(Math.min(a.y,b.y,c.y)),y1=high(Math.max(a.y,b.y,c.y));
+  for(let i=y0;i<=y1;i++)for(let j=x0;j<=x1;j++){
+   const m=mm(j)-a.x,n=mm(i)-a.y;
+   const p=(m*q-n*w)/det,t=(n*u-m*v)/det,k=i*size+j;
+   if(p>=0&&t>=0&&p+t<=1)depth[k]=Math.max(depth[k],a.z+p*(b.z-a.z)+t*(c.z-a.z));
+  }
+ }
+ const views=[];
+ for(const yaw of [0,.4,-.4,.8,-.8,1.16,-1.16])for(const pitch of [0,.4,-.4,.79,-.79])
+  views.push(new Quaternion().setFromEuler(new Euler(pitch,yaw,0,'YXZ')));
+ for(let id=0;id<48;id++){
+  const rig=standingRig(id),{mesh,nearCount}=rig,g=mesh.geometry;
+  const {finish,position}=g.attributes,idx=g.index.array;
+  const faces=[],vertices=[],posed=[],projected=[];
+  for(let k=0;k<nearCount;k+=3)if(finish.getZ(idx[k])===-6){
+   for(let j=k;j<k+3;j++){
+    const i=idx[j];
+    if(!posed[i]){
+     vertices.push(i);
+     posed[i]=new Vector3();
+     projected[i]=new Vector3();
+    }
+    faces.push(projected[i]);
+   }
+  }
+  for(const closed of [false,true]){
+   for(const i of vertices){
+    const p=posed[i].fromBufferAttribute(position,i).multiplyScalar(1000);
+    if(closed){p.y+=finish.getX(i);p.z+=finish.getY(i)}
+   }
+   for(const side of [-1,1]){
+    const center=new Vector3(side*eyeCentre,eyeLine,eyeDepth).multiplyScalar(1000);
+    for(const rotation of closed?views:[views[0]]){
+     depth.fill(-Infinity);
+     for(const i of vertices)projected[i].copy(posed[i]).sub(center).applyQuaternion(rotation);
+     for(let k=0;k<faces.length;k+=3)draw(faces[k],faces[k+1],faces[k+2]);
+     const exposed=sphere.some((z,k)=>z>depth[k]);
+     assert.equal(exposed,!closed,'eye coverage on pilot '+id+', side '+side);
+    }
    }
   }
   releaseStanding(rig);

@@ -2,6 +2,7 @@ import {groomMap,beardCoordinates,beardVolume,whiskers} from './driver-beard.js'
 import {fabricMaterial,kneeFold} from './driver-fabric.js';
 import {haircut,hairMaterial,strandAxis,strandReflection} from './driver-hair.js';
 import {strandMap} from './driver-strands.js';
+import {eyeSurface,cornealReflection,lidShadow} from './driver-eyes.js';
 import {Color} from 'three';
 
 // Unposed millimetres. Every mark is fixed to the skin when the skeleton
@@ -25,17 +26,23 @@ export function driverSurface(shader,style,id){
     float soften=finish.y>3.5?.85:mix(.86,.64,smoothstep(.15,.43,finish.y));
     objectNormal=normalize(mix(objectNormal,n,soften));
    }
+   if(finish.z== -8.)objectNormal=normalize(position);
    vec3 scalpNormal=objectNormal;
    #include <skinnormal_vertex>
-   ${strandAxis}`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
+   ${strandAxis}`).replace('vPanel=position*1000.;',`
+    vPanel=position*1000.;
+    if(finish.z== -6.&&position.y>.087&&position.y<.122)vPanel.y+=displacement.y*1000.;
+   `).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
   vPlate=nail;
+  ${lidShadow}
+  if(finish.z== -6.)vPlate=clamp((1.-length(boneMatY[1].xyz))/.915,0.,1.);
   ${kneeFold}
   vFinish=finish;
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
   `);
  shader.fragmentShader=shader.fragmentShader
- .replace('#include <opaque_fragment>',strandReflection+'\n#include <opaque_fragment>')
+ .replace('#include <opaque_fragment>',strandReflection+cornealReflection+'\n#include <opaque_fragment>')
  .replace('void main() {',`
  varying float vPlate;
  uniform vec3 hairTint,scalp,expression;
@@ -59,6 +66,7 @@ export function driverSurface(shader,style,id){
  ${hairMaterial}
  ${whiskers}
  ${fabricMaterial}
+ ${eyeSurface}
  vec3 complexion(vec3 base,vec2 q,float fine){
   if(fine==0.)return base;
   float fleck=grain(q*.32);
@@ -104,11 +112,17 @@ export function driverSurface(shader,style,id){
    col*=1.-.23*freckles*(cheek+.7*nose)*fine;
    // Fine shadow from the upper lashes, warmer tear ducts and lower rim.
    float r=x-31.;
-   float line=y-106.3+.017*r*r-.06*r;
-   float lash=seam(line+.33*variation,.74,.45+edge)*spot(vec2(r*.076,0.));
-   col*=1.-.64*lash*nearby*depth;
+   float blink=vPlate;
+   float line=y-mix(105.96-.017*r*r,99.13+.012*r*r,blink)-.06*r;
+   float wing=spot(vec2(r*.064,0.));
+   float lash=seam(line+.25*variation,.76,.39+edge)*wing;
+   float shut=spot(vec2((line-3.6)*.23,r*.066))*blink;
+   col=mix(col,scalp*.69,.75*shut*depth);
+   col*=1.-.81*lash*nearby*depth;
    float duct=spot((xy-vec2(18.,101.))/vec2(3.1,1.8));
-   float rim=seam(y-98.8-.012*r*r-.06*r,.61,.66+edge)*spot(vec2(r*.068,0.));
+   float water=y-98.37-.012*r*r-.06*r;
+   float rim=seam(water,.61,.66+edge)*spot(vec2(r*.068,0.));
+   col+=vec3(.078,.062,.047)*seam(water-.17,.27,edge)*wing*depth*fine*(1.-blink);
    col*=1.-vec3(.11,.34,.31)*(duct+.66*rim)*nearby*depth;
    // Subtle chin hollow and oblique creases at the corners of the mouth.
    col*=1.-.18*spot((xy-vec2(22.,36.))/vec2(3.2,2.4))*depth;
@@ -208,18 +222,8 @@ export function driverSurface(shader,style,id){
    if(surface> -6.5){
     if(surface< -5.5)diffuseColor.rgb=facialTone(diffuseColor.rgb,vPanel,pixelSize,fineSkin);
     else diffuseColor.rgb=forearmTone(diffuseColor.rgb,vPanel,pixelSize,fineSkin);
-   }else if(surface> -7.5){
-    vec2 sclera=vec2(abs(vPanel.x)-31.,vPanel.y);
-    float corner=smoothstep(6.,14.,abs(sclera.x));
-    float lashShade=smoothstep(-2.,4.,sclera.y+.013*sclera.x*sclera.x);
-    diffuseColor.rgb*=1.-.53*lashShade-vec3(.19,.34,.32)*corner;
    }else if(surface> -8.5){
-    vec2 iris=vec2(abs(vPanel.x)-31.3,vPanel.y);
-    float fibres=grain(vec2(atan(iris.x,iris.y+.001)*25.,length(iris)*.62));
-    float ring=smoothstep(4.57,5.86,length(iris));
-    float stroma=smoothstep(2.6,3.37,length(iris))*(1.-ring);
-    float light=1.-.49*smoothstep(.05,4.,vPanel.y);
-    diffuseColor.rgb*=light*(1.-.67*ring+stroma*(.35+fibres*1.11*fineSkin));
+    diffuseColor.rgb=eyeColour(diffuseColor.rgb,vPanel,pixelSize,vPlate);
    }else{
     vec3 base=diffuseColor.rgb;
     if(vFinish.x<84.)diffuseColor.rgb=fingerTone(base,vFinish,pixelSize,fineSkin,nailGloss);

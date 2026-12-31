@@ -9,7 +9,7 @@ import {hold,panelDistance} from './pilot-model.js';
 import {fingerFrame,flexIndex,pivot,travel,wristCentre} from './trigger-hand.js';
 import {panelPose} from './hand-controller.js';
 import {react} from './driver-expression.js';
-import {eyeLine,eyeSlope} from './portrait-model.js';
+import {aimEyes} from './driver-eyes.js';
 import {driverDetail} from './driver-distance.js';
 
 const {clamp}=T.MathUtils;
@@ -56,22 +56,15 @@ export function triggerPosition(s,settings){
  return clamp(s.triggerInput,0,1);
 }
 
-export function gaze(j,open,shift){
- const {eyes,head,neck,torso}=j;
+export function gaze(j,open,shift,pitch=0){
+ const {head,neck,torso}=j;
  // Turning the skull against a fixed collar would compress the blended
  // rings. Let the skin follow part of the twist around the neck centre
  // (18 mm behind the head origin), leaving the shirt stationary.
  neck.rotation.y=.72*(head.rotation.y-torso.rotation.y);
  neck.position.set(0,0,.018).applyQuaternion(neck.quaternion);
  neck.position.y+=.57;neck.position.z-=.006;
- eyes.position.set(0,eyeLine,0).applyQuaternion(head.quaternion).add(head.position);
- eyes.quaternion.copy(head.quaternion);eyes.scale.y=open;
- for(const side of sides){
-  const iris=j['iris'+side];
-  iris.position.set(shift,0,-eyeSlope*side*shift).applyQuaternion(head.quaternion).add(eyes.position);
-  iris.quaternion.copy(head.quaternion);
-  iris.scale.y=open;
- }
+ aimEyes(j,open,shift,pitch);
 }
 
 // A racing stance keeps the elbows just outside the ribcage. Fix the
@@ -111,17 +104,24 @@ export function drivePose(rig,s,target,cut,settings){
  const z=Math.max(.24,mesh.position.z-head.position.z*k-target.z);
  const y=floor+(head.position.y+.10)*k-target.y;
  const yaw=clamp(Math.atan2(x,z),-1.09,1.09);
- const pitch=clamp(Math.atan2(y,Math.hypot(x,z))-.07,.05,.79);
+ const elevation=Math.atan2(y,Math.hypot(x,z));
+ const pitch=clamp(elevation-.07,.05,.79);
  const track=elapsed<0?1:-Math.expm1(-elapsed*9);
  rig.yaw+=(yaw-rig.yaw)*track;
  rig.pitch+=(pitch-rig.pitch)*track;
  head.rotation.set(rig.pitch,rig.yaw,.23*torso.rotation.z+.009*Math.sin(t),'YXZ');
- // Blink by compressing the lids around the eye line. The first glance
+ // Closing the lids leaves the rigid eyes unscaled. The first glance
  // toward a fast car is quicker than rotating the whole head.
  const cycle=3.12+.31*(id%6),phase=(t+1.67)%cycle;
- const open=.085+.915*T.MathUtils.smoothstep(Math.abs(phase-.11),.014,.098);
- if(elapsed!==0)rig.glance=clamp((yaw-rig.yaw)*.009,-.0026,.0026);
- gaze(j,open,rig.glance);
+ // The downstroke is shorter than reopening. Use the same race clock
+ // for the lids and gaze, even when the paused scene is redrawn.
+ const open=.085+.915*(phase<.11?1-T.MathUtils.smoothstep(phase,.012,.096):
+    T.MathUtils.smoothstep(phase,.124,.263));
+ if(elapsed!==0){
+  rig.glance=clamp((yaw-rig.yaw)*.009,-.0026,.0026);
+  rig.eyePitch=clamp(elevation-rig.pitch,-.096,.154);
+ }
+ gaze(j,open,rig.glance,rig.eyePitch);
  // Move the wrists together with the breath, leaving all three plugs
  // untouched. Only the free end of the leads inherits this translation.
  const shift=j.strainRelief.position,tempo=1.27+.067*(id%7);
