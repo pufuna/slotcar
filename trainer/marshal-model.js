@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {distantPart,driverRanges} from './driver-distance.js';
 import {portrait} from './portrait-model.js';
+import {weightTail} from './driver-tail.js';
 import {driverStyle} from './driver-style.js';
 import {footing} from './driver-stance.js';
 import {runningGear,bindCloth} from './driver-trousers.js';
@@ -185,6 +186,7 @@ function person(index,driver,photo,outfit,unplugged=false){
   patch(dark,[-13,297,144],23,29);
   for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
+ if(driver&&style.cut==='tied')attach('tail');
  if(driver)attach('neck');
  const firstHead=count();
  attach('head');
@@ -277,6 +279,7 @@ function person(index,driver,photo,outfit,unplugged=false){
  if(driver){
   attribute('finish',scratch.surfaces,3);
   attribute('nail',scratch.nails,1);
+  if(joints.tail)weightTail(geometry,slots.tail);
   // A zero-weight eye reference gives head vertices the current blink
   // amount without adding a uniform or moving the skull with the iris.
   for(let i=0;i<size;i++)if((scratch.surfaces[i*3+2]===-6||scratch.surfaces[i*3+2]===-8)&&!scratch.weights[i*4+1])

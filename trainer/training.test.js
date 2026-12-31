@@ -18071,3 +18071,67 @@ test('Elbow surfaces face outwards under the tilted grip on both arms and both d
   releaseStanding(rig);
  }
 });
+
+import {followTail} from './driver-tail.js';
+test('Ponytail stays pinned at the elastic, pauses with the heat and resets on restart',()=>{
+ const id=0,rig={...steward(id,true,localStyle({cut:3})),id,grip:controllerGrip(id),finger:fingerFrame(),yaw:0,pitch:0};
+ const {mesh,joints:j}=rig,{position,finish,skinWeight,skinIndex}=mesh.geometry.attributes;
+ const bones=mesh.skeleton.bones,tips=new Set();
+ let fixed=0,blend=0;
+ for(let i=0;i<finish.count;i++){
+  if(finish.getZ(i)!==-3||finish.getY(i)!==2)continue;
+  const y=position.getY(i),w=skinWeight.getY(i);
+  assert.equal(bones[skinIndex.getX(i)],j.head);
+  assert.ok(Math.abs(skinWeight.getX(i)+w-1)<1e-6);
+  if(w>0)assert.equal(bones[skinIndex.getY(i)],j.tail);
+  if(y>=.086){assert.equal(w,0);fixed++}
+  else if(y<=.054){
+   assert.equal(w,1);
+   if(y<-.015)tips.add(y);
+  }else if(w>0&&w<1)blend++;
+ }
+ assert.ok(fixed&&blend&&tips.size>=18);
+ const state={clock:0,triggerInput:.5,pilotBrake:.55,pilotStep:0,v:9};
+ const target=new Vector3(-6,.4,-1.2);
+ drivePose(rig,state,target,false);
+ target.x=6;state.clock=.1;
+ drivePose(rig,state,target,false);
+ const band=bone=>new Vector3(-.003,.095,-.124).applyQuaternion(bone.quaternion).add(bone.position);
+ assert.ok(band(j.head).distanceTo(band(j.tail))<1e-8);
+ assert.ok(Math.abs(rig.tailYaw-rig.yaw)>.2);
+ const sample=()=>[rig.tailYaw,rig.tailRate,...j.tail.position.toArray(),...j.tail.quaternion.toArray()];
+ const paused=sample();
+ for(let i=0;i<10;i++)drivePose(rig,state,target,false);
+ assert.deepEqual(sample(),paused);
+ for(const clock of [0,1]){
+  target.x*=-1;state.clock=clock;
+  drivePose(rig,state,target,false);
+  assert.equal(rig.tailYaw,rig.yaw);
+  assert.equal(rig.tailRate,0);
+ }
+ releaseStanding(rig);
+ for(const cut of [0,1,2,4,5]){
+  const other=steward(id,true,localStyle({cut}));
+  assert.equal(other.joints.tail,undefined);
+  releaseStanding(other);
+ }
+});
+
+test('Ponytail motion follows the same turn at 30, 60 and 144 Hz and settles after the turn',()=>{
+ function sample(hz){
+  const rig={},angles=[];
+  for(let n=0;n<=3*hz;n++){
+   rig.yaw=Math.min(n/hz,1);
+   const swing=followTail(rig,1/hz);
+   assert.ok(Math.abs(swing)<=.32);
+   if(n%(hz/6)===0)angles.push(swing);
+  }
+  return angles;
+ }
+ const slow=sample(30);
+ assert.ok(slow[6]>.04&&slow[7]<0&&Math.abs(slow.at(-1))<1e-5);
+ for(const hz of [60,144]){
+  const fast=sample(hz);
+  slow.forEach((angle,k)=>assert.ok(Math.abs(angle-fast[k])<1e-10));
+ }
+});

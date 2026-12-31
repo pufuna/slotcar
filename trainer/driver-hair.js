@@ -29,14 +29,15 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   const phi=acos(clamp((edge-110)/95,-.97,.97))*(1-t);
   const roots=smoothstep(t,0,.24);
   const flow=a+sweep*(1.4*t-.6*t*t)+.06*sin(4*a+5*t+seed);
-  const part=front*hump((s-.55*sweep+.31*t*sweep)/.096);
+  const part=front*hump((s-.48*sweep+.34*t*sweep)/.098);
+  const quiff=cut==='swept'?front*(1-smoothstep(.16,.53,s*sweep)):0;
   const wave=bound?.46*cos(8*a+4*t):sin(13*flow)+.67*sin(19*flow+seed)+.72*cos(6*a+t)+.34*cos(23*flow);
-  const ridge=(wave*(crop?.29:.64)-part*4.82*Math.abs(sweep))*(.4+.6*roots);
+  const ridge=(wave*(crop?.47:.82)-part*8.15*Math.abs(sweep))*(.4+.6*roots);
   scalpPoint(p,i,a,Math.max(phi,.006),width);
   const rise=smoothstep(t,0,.166);
-  const side=cap?3.2:crop?3.67:bound?5.12:5.72;
+  const side=cap?3.2:crop?3.58:bound?5.12:5.56;
   const top=smoothstep(1-phi/1.53,.1,1);
-  const crest=front*Math.abs(sweep)*6*sin(t*PI);
+  const crest=front*Math.abs(sweep)*5*sin(t*PI)+6.45*quiff*hump((t-.38)/.235);
   const length=side+(height+.89-side)*top+crest+ridge*(1-t*t);
   const depth=rise*(length+lift)-(1-rise)*2.65;
   p.setLength(p.length()+depth);
@@ -48,44 +49,40 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
    p.z=(p.z+9)*(1-.16*hide)-9;
    p.y-=hide*2.7;
   }else{
-   p.x-=8*sweep*top*top;
+   p.x-=sweep*(9*top*top+quiff*5.2*sin(PI*t));
   }
   finish(.78+.12*(1-roots),t,-3);
-  return Math.max(.39,(.91+.079*ridge+.13*t)*(.8+.2*roots));
+  return Math.max(.39,(.91+.105*ridge+.13*t)*(.8+.2*roots));
  }
  loft(hair,lines.map(t=>[t,1,1]),cap?44:bound?48:52,(p,a,k)=>[hair,lock(p,a,lines[k])]);
  if(!cap&&!bound){
-  // Lay tapered strips along the comb direction. A strand at the part
-  // sweeps farther than those near the ear. Short cuts stay close to
-  // the scalp. Gathered styles instead follow the tie in the shader.
-  const p=new Vector3();
-  for(let n=0;n<(crop?33:50);n++){
-   const fringe=n<33;
-   const start=fringe?.056*(n-16)+.019*sin(n*6.9+seed):1.24*sin(n*2.39996+seed);
+  // The tapered ends rest on the forehead. Start in the root of
+  // a neighbouring lock, lift the middle, bury the opposite end.
+  const p=new Vector3(),sidePart=cut==='swept';
+  for(let n=0;n<(crop?49:72);n++){
+   const bang=n<37,jitter=sin(21.33*n+seed);
+   const start=bang?.052*(n-18)+.017*jitter:1.55*sin(n*2.39996+seed);
    const front=smoothstep(cos(start),.18,.88);
-   const jitter=sin(21.33*n+seed);
-   const width=fringe?.046+.024*jitter:.015+.012*jitter;
-   const span=fringe?.52+.1*sin(n*7.4):.33+.108*(1+sin(n*1.18));
-   const low=fringe?.055+.025*jitter:.023+.16*(1+cos(n*1.37));
-   const comb=sweep*(1.12+.31*jitter);
+   const width=bang?.034+.022*sin(7.5*n+.12):.011+.008*jitter;
+   const span=bang?.43+.086*sin(n*7.4):.29+.12*(1+sin(n*1.18));
+   const low=bang?.046+.034*jitter:.015+.18*(1+cos(n*1.37));
+   const otherSide=sidePart&&start*sweep>.47;
+   const comb=(otherSide?-.46:Math.abs(sweep))*Math.sign(sweep);
    for(let j=0;j<=5;j++){
     const u=j/5,t=low+span*u,curve=sin(PI*u);
-    const a=start-comb*(1.36*t-.6*t*t)+.079*sin(7*t+start+seed);
-    const lift=(crop?1.24:2.33+.51*jitter)*curve-2.42;
+    const a=start-comb*(1.37*t-.69*t*t)+.06*sin(7*t+start+seed)+.046*curve*jitter;
     const k=count();
     for(const sign of [-1,1]){
-     const angle=a+width*(.16+.88*curve)*sign;
+     const angle=a+width*(.049+.93*curve)*sign;
+     const lift=(crop?.46:1.02+.47*jitter)*curve-4.1*u**4-.98;
      const shade=lock(p,angle,t,lift);
-     if(fringe){
-      const hanging=(crop?.14:.94+1.53*Math.abs(sweep))*(1-u)**2*front;
-      p.y-=hanging*(.86+.39*jitter);
-      p.x+=hanging*(.74*sweep+.13*jitter);
-      p.z+=front*(crop?1.45:3.24)*(1-smoothstep(u,0,.41));
-     }
-     // Fractional texture coordinates use the roughness and spare
-     // metalness fields of these strips. Keep nail data untouched.
+     const length=bang?(crop?.75:1.29+1.89*Math.abs(comb))*(1-u)**2*front*(.76+.53*jitter):0;
+     const tail=length*(1+.37*jitter);
+     p.y-=tail*.81;p.x+=tail*(1.29*comb+.28*jitter);
+     // Keep the tip outside the skull even where the forehead slopes.
+     p.z+=front*(1.45+.092*tail)*(1-smoothstep(u,0,.53));
      finish(.59+.18*u,4+2*n+.5+.5*sign,-3);
-     vertex(p.x,p.y,p.z,hair,shade*(1.01+.13*sin(7.5*n)+.1*sign));
+     vertex(p.x,p.y,p.z,hair,shade*(1+.13*sin(7.5*n)+.066*sign));
     }
     if(!j)continue;
     triangles.push(k-2,k-1,k,k,k-1,k+1);
@@ -101,10 +98,13 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
 export const strandAxis=`
  vStrandAxis=vec3(0.);
  if(finish.z== -3.){
-  vec3 axis=vec3(-.19*combStyle.y,1.,-.31);
+  vec3 axis=vec3(-.66*combStyle.y,1.,-.31);
   if(abs(combStyle.z)<.25)axis=vec3(0.,combStyle.z>.05?.46:.098,-1.);
-  if(finish.y==2.)axis=vec3(.11*sin(position.y*30.),1.,.04);
-  if(finish.y==3.)axis=vec3(position.y-.166,-position.x,.013);
+  if(finish.y==2.)axis=vec3(-.287*cos(max(0.,.093-position.y)*41.),1.,.15);
+  if(finish.y==3.){
+   float v=dot(position.yz-vec2(.166,-.111),vec2(.888,.46));
+   axis=vec3(v,-.888*position.x,-.46*position.x);
+  }
   vec3 fibre=axis-scalpNormal*dot(axis,scalpNormal);
   vStrandAxis=mat3(modelViewMatrix)*mat3(skinMatrix)*fibre;
  }
@@ -119,7 +119,7 @@ export const strandReflection=`
   float ca=dot(halfway,vStrandAxis)/max(.002,span*length(halfway));
   float shine=exp(-19.*ca*ca)*smoothstep(.0,.41,span);
   float light=clamp(.19+.81*dot(normal,ceiling),0.,1.);
-  outgoingLight+=shine*light*(vec3(.009)+.115*sqrt(max(vec3(0.),diffuseColor.rgb)));
+  outgoingLight+=shine*light*(vec3(.008)+.145*sqrt(max(vec3(0.),diffuseColor.rgb)));
  }
 `;
 
@@ -136,7 +136,7 @@ export const hairMaterial=`
   float seed=combStyle.w,sweep=combStyle.y;
   vec2 section=vec2(q.x+.19*sweep*q.y,q.z+.31*q.y);
   float along=q.y-.22*q.z;
-  float curve=sweep*(.53*along-.15);
+  float curve=sweep*(.68*along-.15);
   repeatCount=6.;
   if(abs(combStyle.z)<.25){
    // The axis passes through the elastic for the tail and through
@@ -147,15 +147,18 @@ export const hairMaterial=`
    curve=.063*along;
   }
   if(t>1.5&&t<3.5){
-   float offset=mix(133.,118.,smoothstep(6.,91.,p.y));
-   section=vec2(p.x-5.*cos(p.y*.03),p.z+offset)/29.;
+   float below=max(0.,93.-p.y);
+   vec2 offset=vec2(7.*sin(below*.041)-3.,-124.-.16*below+.48*max(0.,p.y-100.));
+   section=(p.xz-offset)/25.;
    along=p.y*.011;
-   curve=.15*sin(p.y*.04);
+   curve=.14*sin(p.y*.039);
    repeatCount=2.;
    if(t>2.5){
-    section=vec2(p.y-166.,p.x)/35.;
-    curve=.021*(p.z+110.)+.48*length(section);
-    along=-p.z*.019;
+    vec2 d=p.yz-vec2(166.,-111.);
+    float height=dot(d,vec2(.46,-.888));
+    section=vec2(p.x-.11*height,dot(d,vec2(.888,.46)))/38.;
+    along=atan(height,length(section)*38.)*.7;
+    curve=-.91*along-.58*(1.-length(section));
     repeatCount=3.;
    }
   }
@@ -175,27 +178,32 @@ export const hairMaterial=`
     +1.6*sin(5.*a+combStyle.w)+1.17*sin(11.*a)+.85*sin(23.*a+2.*combStyle.w);
  }
  vec3 hairBase(vec3 skin,vec3 p,float fine,vec2 threads){
-  vec2 section=vec2(p.x/(86.*combStyle.x),(p.z+9.)/114.);
-  float a=atan(section.x,section.y+.00001),s=sin(a),c=cos(a);
-  float d=p.y-hairEdge(a,c,s);
+  // Measure distance to the edge in the same angular coordinates as
+  // the mesh. The depth of each forehead need not equal the template.
+  vec3 q=normalize(vec3(p.x/(86.*combStyle.x),(p.y-110.)/95.,(p.z+9.)/114.));
+  float a=atan(q.x,q.z+.00001),s=sin(a),c=cos(a);
+  float d=mix(p.y,110.+95.*q.y,.91)-hairEdge(a,c,s);
   float side=smoothstep(0.,.26,c)*(1.-smoothstep(.33,.56,c));
-  float sweep=combStyle.y*(.74+.28*sin(7.*a))-.46*sign(s)*(1.-smoothstep(.05,.84,c));
-  // Angle has a constant scale over the ears. Blend the two charts
-  // near the nape where the polar coordinate jumps by a full turn.
   float fade=smoothstep(-1.,-.92,c);
-  float sweepY=.31*sin(a*22.+p.y*.16)+sweep*(p.y-113.)*smoothstep(-.9,-.2,c);
-  float wisp=mix(threads.r,grain(vec2(176.*a+sweepY,p.y*.196)),fade);
-  float fringe=mix(threads.g,grain(vec2(56.*a+.05*p.y,p.y*.064)),fade);
-  float loose=step(.25,abs(combStyle.z));
-  float fibres=fine*(mix(.16,.65,loose)*wisp+threads.g)+mix(.27,.6,loose)*fringe;
+  float low=1.-smoothstep(.22,.82,c);
+  float loose=step(.25,abs(combStyle.z)),buzz=step(combStyle.z,-.5);
+  float sweep=combStyle.y*(.8+.28*sin(7.*a))-.46*sign(s)*(1.-smoothstep(.05,.84,c));
+  float slope=mix(-sign(s)*(.52+.94*side),sweep,loose);
+  float drift=.91*sin(a*22.+p.y*.09)+slope*(p.y-133.)*smoothstep(-.9,-.2,c);
+  drift+=.73*sin(68.*a+.14*p.y+combStyle.w);
+  float wisp=mix(threads.r,grain(vec2(158.*a+drift,p.y*.14)),fade);
+  float fringe=mix(threads.g,grain(vec2(42.*a+.16*drift,p.y*.052)),fade);
+  float micro=mix(wisp,threads.g,.87*(1.-loose));
+  float fibres=fine*(.68*micro+.53*threads.g)+.58*fringe;
   float ear=smoothstep(-.3,-.13,c)*(1.-smoothstep(.04,.22,c))*
     smoothstep(67.,83.,abs(p.x))*(1.-smoothstep(102.,121.,p.y));
-  float low=1.-smoothstep(.19,.81,c);
-  float veil=smoothstep(-4.-7.*side-3.*low,8.+6.*low,d+fibres*(8.+low*4.))*(1.-ear);
-  float buzz=step(combStyle.z,-.5);
-  veil*=1.-(.2+.26*buzz)*low*(1.-smoothstep(0.,29.,d));
-  skin*=1.-.24*smoothstep(-11.,8.,d)*(1.-ear);
-  return mix(skin,hairTint*max(.29,.83+.64*fibres+.46*threads.r),veil);
+  float edge=d+fibres*(8.+low*4.)-2.*side;
+  float veil=smoothstep(-5.-6.*side-4.*low,9.+5.*low,edge)*(1.-ear);
+  float down=smoothstep(-6.-3.*low,2.,edge)*(1.-ear)*fine;
+  veil=mix(veil,1.,.26*down*smoothstep(.02,.46,micro));
+  veil*=1.-(.2+.29*buzz)*low*(1.-smoothstep(0.,28.,d));
+  skin*=1.-.2*smoothstep(-12.,9.,d)*(1.-ear);
+  return mix(skin,hairTint*max(.31,.82+.48*fibres+.46*threads.r),veil);
  }
  vec3 roots(vec3 col,vec3 p,float px,float fine){
   if(p.y<48.||p.y<117.&&p.z>54.)return col;
@@ -214,24 +222,30 @@ export const hairMaterial=`
   float nearPole=smoothstep(.0,.32,spread);
   float group=sin(13.*a+combStyle.w)+.66*cos(19.*a+.9*h);
   float ribbon=grain(vec2(sin(a)*33.+cos(a)*21.,cos(a)*36.+h*1.1));
-  float light=(.073*group+.49*ribbon)*nearPole*fade;
+  float clump=grain(vec2(82.*a+1.46*sin(2.2*h+9.*a),h*2.35));
+  clump*=smoothstep(-1.,-.92,cos(a));
+  float light=(.098*group+.55*ribbon+.33*clump*fine)*nearPole*fade;
   float shortSide=crop*(1.-smoothstep(120.,188.,p.y));
   col*=max(.25,1.+light+1.58*strand.r+.56*strand.g);
   if(t>1.5&&t<3.5)return col;
+  if(abs(combStyle.z)<.25){
+   float knots=smoothstep(94.,125.,-p.z);
+   col*=1.-.36*knots*spot(vec2(p.x*.024,(p.y-mix(117.,158.,step(.05,combStyle.z)))*.023));
+  }
   if(t>3.5){
    float u=mod(t-4.,2.),v=(vFinish.x-.59)/.18;
    float strip=floor((t-4.)*.5);
    float thread=u+.042*sin(6.*v+strip);
    float lock=grain(vec2(thread*16.+strip*23.,v*2.4));
-   col*=1.+(.52*lock+.06-.13*abs(2.*u-1.))*fade;
+   col*=1.+(.37*lock+.04-.10*abs(2.*u-1.))*fade;
    t=mix(.05,.6,v);
   }
   float stubble=grain(vec2(cos(a)*123.+p.y*1.7,sin(a)*123.-p.y*1.1));
   col=mix(col,hairTint*(1.08+stubble*fine+.67*strand.r)+scalp*.047,shortSide*.46);
   float low=1.-smoothstep(18.,84.,p.z);
-  float boundary=.25+.138*low;
+  float boundary=.27+.14*low;
   if(t<boundary+.1){
-   float root=1.-smoothstep(.07,boundary,t+.094*strand.g+.056*ribbon*fade);
+   float root=1.-smoothstep(.061,boundary,t+.074*strand.g+.051*ribbon*fade);
    col=mix(col,hairBase(scalp*.84,p,fine,strand),root);
   }
   return col;

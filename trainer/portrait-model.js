@@ -1,5 +1,6 @@
 import {baseballCap} from './driver-cap.js';
 import {crown} from './driver-hair.js';
+import {gatheredHair} from './driver-tail.js';
 import {inflateSync} from 'fflate';
 import encoded from './driver-head-data.js';
 import {MathUtils as M} from 'three';
@@ -106,36 +107,12 @@ export function portrait(tools,i,style,photo=false){
 }
 
 function groom(tools,i,{hair,jersey,accent,cut,glasses},photo){
- const {loft,oval,tube,finish}=tools;
+ const {oval,tube,finish}=tools;
  crown(tools,i,cut,hair,photo);
  if(cut==='cap'){
   baseballCap(tools,i,jersey,accent,photo);
- }else if(cut==='bun'){
-  finish(.67,3,-3);
-  loft(hair,[-.99,-.94,-.83,-.69,-.51,-.27,0,.26,.45,.67,.84,.937,.99].map(t=>{
-   const r=Math.sqrt(1-t*t);
-   return [166+36*t,r*37,r*33,-111,4*Math.sin(t*3.1)];
-  }),24,(p,a,k)=>{
-   const wave=Math.sin(6*a+.59*k);
-   p.z+=(2.3*wave+1.6*Math.sin(9*a-.7*k))*Math.cos(a);
-   p.x+=2.6*wave*Math.sin(a);
-   p.y+=1.5*Math.sin(4*a+.24*k);
-  });
-  finish();
-  oval(accent,0,149,-92,34,11,30,12);
- }else if(cut==='tied'){
-  finish(.67,2,-3);
-  loft(hair,[[-46,8,6,-133],[-39,13,11,-135],[-23,16,16,-136],[-3,18,17,-137],
-    [21,23,20,-133],[41,27,24,-128],[64,29,26,-124],[83,26,25,-121],
-    [96,22,22,-118],[107,27,29,-116],[123,32,35,-112],[137,29,34,-108],
-    [148,20,27,-106],[156,9,16,-104],[159,3,6,-102]],24,(p,a,k)=>{
-   const wave=3.1*Math.sin(a*6-k*.17)+2.2*Math.sin(a*9+k*.22);
-   p.x+=Math.sin(a)*wave+5*Math.cos(p.y*.03);
-   p.z+=Math.cos(a)*wave;
-   if(k<3)p.y+=(1-k/3)*(9*Math.sin(a*5)+6*Math.cos(2*a));
-  });
-  finish();
-  oval(accent,-6,95,-119,31,9,31,14);
+ }else if(cut==='bun'||cut==='tied'){
+  gatheredHair(tools,hair,accent,cut==='bun',photo);
  }
  if(!glasses)return;
  finish(.35,.25);
