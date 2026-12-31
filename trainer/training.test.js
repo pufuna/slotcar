@@ -16102,3 +16102,82 @@ test('Track crew plants both shoes on the floor while leaning and signalling at 
   mesh.skeleton.dispose();
  }
 });
+
+import {controlCard,toolReading} from './control-card.js';
+
+test('Control desk matches the entry sheet and distinguishes a free spindle from contact in every class',()=>{
+ for(const {id} of classes)for(const clearance of [.65,.8,1.05]){
+  const car=tunedProfile(id,'black',{clearance});
+  const data=controlCard(car);
+  assert.ok(data.entry&&!data.single);
+  assert.equal(data.blade.pass,clearance>=.8);
+  assert.equal(data.blade.value,800);
+  assert.equal(data.pair.clearance,clearance);
+  if(clearance<.8)assert.equal(data.ok,false);
+  assert.equal(toolReading(data,'deck',true),null);
+  for(const closed of [true,false]){
+   const blade=toolReading(data,'frame',closed);
+   assert.equal(blade.insert,closed);
+   assert.equal(blade.pass,clearance>=.8);
+   for(const side of ['left','right']){
+    const measured=toolReading(data,side,closed);
+    assert.equal(measured.contact,closed);
+    assert.equal(measured.value,Math.round(car.wheels.radius*2000)+(closed?0:3000));
+    assert.equal(measured.side,side==='left'?-1:1);
+   }
+  }
+ }
+});
+
+test('Control desk sees the same used pair in the holding tray, heat and archive without changing wear',()=>{
+ for(const {id} of classes){
+  const car=tunedProfile(id),t=new TyreSet(id,car.setup);
+  t.advance(1340,1620,-.7);
+  const old=JSON.stringify(t),session={tyres:t};
+  const pilot={wear:t.seconds,split:t.split,exposure:t.exposure};
+  for(const source of [{session},{pilot},{record:{...t}}]){
+   const data=controlCard(car,source);
+   assert.ok(data.used&&!data.entry&&data.ok&&!data.single);
+   assert.deepEqual(data.sides,diameters(t));
+   assert.ok(data.sides.right<data.sides.left);
+   assert.equal(data.pair.clearance,t.clearance);
+   assert.ok(!data.blade.pass);
+   assert.equal(data.blade.side,1);
+   assert.ok(toolReading(data,'frame',true).insert);
+   assert.ok(!toolReading(data,'frame',false).insert);
+   assert.ok(data.blade.insert);
+  }
+  assert.equal(JSON.stringify(t),old);
+  assert.equal(controlCard(car,{pilot:{wear:0,split:t.split,exposure:t.exposure}}).pair.clearance,.8);
+ }
+});
+
+test('Control desk retains unequal Production-32 tyres after a cup reload and exports only measured sides',()=>{
+ const field=issueFixture('prod32',8);
+ const heat=finishInspection(field,h=>h.player.tyres.advance(450,815,.9));
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+ assert.ok(saveCup(field.series,[],store));
+ const series=loadCup(store).series;
+ const record=series.inspection.records.find(r=>!r.id);
+ const data=controlCard(heat.player.car,{record});
+ assert.equal(data.ok,true);
+ assert.ok(data.sides.left<data.sides.right);
+ assert.deepEqual(data.sides,diameters(heat.player.tyres));
+ const parts=()=>protocol(series).slice(1).split('\r\n').map(s=>s.slice(1,-1).split('";"'));
+ const [header,...rows]=parts();
+ const row=rows.find(r=>r.at(-2)==='8'&&r.at(-1));
+ const cols=['слева','справа'].map(k=>header.indexOf('Ø '+k+' на финише, мм'));
+ for(const [i,key] of ['left','right'].entries()){
+  const value=(data.sides[key]/1000).toFixed(3).replace('.',',');
+  assert.equal(row[cols[i]],value);
+ }
+ delete record.leftLoss;delete record.rightLoss;
+ const old=controlCard(heat.player.car,{record});
+ assert.ok(old.single);
+ assert.equal(old.pair.clearance,record.clearance);
+ assert.equal(toolReading(old,'left',true).value,Math.round(1000*record.diameter));
+ assert.equal(toolReading(old,'right',true),null);
+ assert.ok(parts().filter(r=>r.at(-2)==='8').every(r=>cols.every(c=>r[c]==='')));
+ record.dsq=true;
+ assert.equal(controlCard(heat.player.car,{record}).ok,false);
+});

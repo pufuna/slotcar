@@ -1200,7 +1200,7 @@
 </dialog>
 <dialog id="dispatch" aria-labelledby="callTitle">
  <div class="callHead">
-  <div><small>СУДЬЯ НА ТРАССЕ · ЗАКРЫТАЯ ЗОНА</small><h2 id="callTitle"></h2></div>
+  <div><small>ЗАКРЫТЫЙ ПАРК · ВЫДАЧА МОДЕЛЕЙ</small><h2 id="callTitle"></h2></div>
   <button id="callBack">Назад</button>
  </div>
  <div id="callHall"></div>
@@ -1226,17 +1226,27 @@
 </dialog>
 <dialog id="scrutineering" aria-labelledby="tcTitle">
  <div class="tcHeader"><div><small id="tcLevel">РОССИЙСКИЙ РЕГЛАМЕНТ</small><h2 id="tcTitle">Техком</h2></div>
-  <button id="tcToggle" aria-controls="tcSheet" aria-expanded="false">Замеры</button>
+  <div class="tcDriver"><select id="tcPick" aria-label="Участник"></select><b id="tcState"></b></div>
   <button id="tcClose" autofocus aria-label="Закрыть Техком">×</button>
  </div>
- <div class="tcDriver"><select id="tcPick" aria-label="Участник"></select><b id="tcState"></b></div>
- <p id="tcSpec"></p>
- <div id="tcBodies" hidden>
-  <div><b id="tcCount" aria-live="polite"></b><span id="tcMatch"></span></div>
-  <button type="button" id="tcSpare">Заявить запасной</button>
+ <div class="tcPages">
+  <div role="group" aria-label="Раздел Техкома">
+   <button id="tcBench" aria-controls="tcStage">Стенд</button>
+   <button id="tcMarks" aria-controls="tcPhotos">Маркировка</button>
+   <button id="tcToggle" aria-controls="tcSheet">Протокол</button>
+  </div>
+  <p id="tcSpec"></p>
  </div>
- <div id="tcAudit" hidden><b id="tcPlaces"></b><span id="tcWear"></span></div>
- <div class="tcFrames">
+ <div class="tcLayout">
+  <div id="tcStage">
+   <canvas id="tcScene" width="1280" height="800" aria-label="Модель на поверочной плите"></canvas>
+   <div id="tcAngles">
+    <button id="tcLeft" aria-label="Повернуть влево" title="Повернуть влево">↶</button>
+    <button id="tcRight" aria-label="Повернуть вправо" title="Повернуть вправо">↷</button>
+   </div>
+   <div class="tcLive"><b id="tcReading" aria-live="polite"></b><button id="tcSeat" hidden></button></div>
+  </div>
+ <div class="tcFrames" id="tcPhotos" hidden>
   <div><span>Кузов</span><canvas id="tcBody" aria-label="Кузов сверху"></canvas></div>
   <div><span>Номер</span><canvas id="tcBodyMark" aria-label="Номер участника на кузове"></canvas></div>
   <div><span>Шасси снизу</span><canvas id="tcFrame" aria-label="Шасси со стороны полотна"></canvas></div>
@@ -1247,6 +1257,21 @@
    <thead><tr><th>Параметр</th><th>Модель</th><th>Норма</th><th>Пункт</th></tr></thead>
    <tbody id="tcRows"></tbody>
   </table>
+ </div>
+  <div class="tcRail">
+   <div id="tcTools" role="group" aria-label="На стенде">
+    <button data-control-tool="deck"><span>На плите</span><b id="tcScale"></b></button>
+    <button data-control-tool="frame"><span>Клиренс</span><b id="tcGap"></b></button>
+    <button data-control-tool="left"><span id="tcDiameter">Ø слева</span><b id="tcNear"></b></button>
+    <button data-control-tool="right"><span>Ø справа</span><b id="tcFar"></b></button>
+   </div>
+ <div id="tcBodies" hidden>
+  <div><b id="tcCount" aria-live="polite"></b><span id="tcMatch"></span></div>
+  <button type="button" id="tcSpare">Заявить запасной</button>
+ </div>
+ <div id="tcAudit" hidden><b id="tcPlaces"></b><span id="tcWear"></span></div>
+   <button class="hot" id="tcSubmit" hidden>Сдать в закрытый парк</button>
+  </div>
  </div>
  <p id="tcNote"></p>
 </dialog>

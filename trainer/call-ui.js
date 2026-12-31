@@ -3,7 +3,8 @@ import {assignedLane,freeLanes,pickLane,stageName} from './competition.js';
 import {entryNumber,isProduction} from './ru-race.js';
 import {stripeColor} from './lanes.js';
 import {equipmentLine} from './opponents.js';
-import {modelPhoto} from './check-view.js';
+import {trayPhoto} from './control-desk.js';
+import {controlCard} from './control-card.js';
 import {racePaint} from './podium.js';
 
 const $=id=>document.getElementById(id);
@@ -54,7 +55,8 @@ export function callBoard(renderer,pits){
   const set=pilots[0].shells;
   label('callKit',equipmentLine(profile,true)+(set?.other?' · Два кузова':''));
   if(set?.active===2)label('callClass',profile.name+' · запасной кузов');
-  modelPhoto(renderer,pits,profile,racePaint(series,0),{entry:number},$('callCar'));
+  trayPhoto($('callCar'),renderer,pits,{car:profile,paint:racePaint(series,0),mark:{entry:number},
+   data:controlCard(profile,{pilot:pilots[0]}),second:!!set?.other});
   label('callLead',qual?'Порядок вызова · вы '+call+' из '+ids.length:'Стартовые дорожки');
   const choices=freeLanes(series);
   lane.hidden=choices.length<2;

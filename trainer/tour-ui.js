@@ -97,10 +97,9 @@ export function cupMenu(heat,options){
  let second;
  function nomination(card){
   second=card;
-  set('checkEntry',heat?'Техком · № '+heat.player.entry:second?'Техком · два кузова':'Техком · заявить запасной кузов');
+  set('checkEntry',heat?'Техком · № '+heat.player.entry:second?'Техком · два кузова':'Техком · проверка модели');
  }
  nomination();
- $('checkEntry').onclick=()=>options.technical(heat,options.profile,options.paint,+number.value,second,nomination);
  $('postToggle').setAttribute('aria-expanded','false');
  custodyPanel(heat);
  $('practiceEnd').hidden=!heat?.practice||!!heat.results;
@@ -256,6 +255,15 @@ export function cupMenu(heat,options){
   counts();rules();route(1,n);
   set('tourGo','На квалификацию');
   let confirmed=false;
+  $('checkEntry').onclick=()=>options.technical(null,options.profile,options.paint,+number.value,second,nomination,{
+   replace:!!previous,
+   send:()=>{
+    // Only the explicit replacement button in the cup menu may discard
+    // an existing event, even after a second visit to the control desk.
+    confirmed=false;
+    $('tourGo').click();
+   }
+  });
   $('tourGo').onclick=()=>{
    if(previous&&!confirmed){
     confirmed=true;set('tourStatus','Новый кубок заменит сохранённый. Можно сначала выгрузить протокол.');
@@ -264,6 +272,7 @@ export function cupMenu(heat,options){
    start(null,$('childField').hidden?undefined:[...children],second);
   };
  }else{
+  $('checkEntry').onclick=()=>options.technical(heat,options.profile,options.paint,+number.value,second,nomination);
   const {groups,done}=series;
   const ru=!!series.config.russian;
   const combined=ru&&heat.grids.length>1;

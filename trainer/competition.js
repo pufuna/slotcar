@@ -344,7 +344,8 @@ export function protocol(series){
   'Работы','Обороты оси, всего','Обороты мотора, всего','Расход смазки, %','Износ опор оси, %',
   'Износ передачи, %','Подшипники мотора, %','Щётки двигателя, %','Коллектор, %','Уровень','Модель и передача',
   'Вызов на квалификацию','Место на этапе','Зачёт квалификации, круги','Дистанция серии без квалификации','Судейские остановки группы, с и дорожки',
-  ...(report?['Место в детском зачёте','Итоговый Техком','Клиренс на финише, мм','Диаметр колёс на финише, мм']:[]),...(series.pilots[0].shells?['Кузов на финише','Допущено кузовов','Крепления кузова']:[]),...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
+  ...(report?['Место в детском зачёте','Итоговый Техком','Клиренс на финише, мм','Диаметр колёс на финише, мм',
+   'Ø слева на финише, мм','Ø справа на финише, мм']:[]),...(series.pilots[0].shells?['Кузов на финише','Допущено кузовов','Крепления кузова']:[]),...(series.config.russian?['Номер участника']:[]),'Место в соревновании']];
  const fmt=n=>(Math.round(n*1000)/1000).toFixed(3).replace('.',',');
  const count=Math.max(...series.pilots.map(p=>p.history.length));
  for(let i=0;i<count;i++){
@@ -368,6 +369,9 @@ export function protocol(series){
     (p.phase==='final'&&series.done||series.eliminated?.includes(p.id)?places.get(p.id):''):
     (p.phase==='final'?clubPlaces?.get(p.id)??'':'');
    const record=inspected&&readings.get(p.id);
+   // The original reports only identified the mean. Do not assign it
+   // to both wheels and erase an unknown split in an old season.
+   const bias=record?record.rightLoss-record.leftLoss:NaN;
    const name=safeName(p.name);
    const m=p.mechanics,spec=series.config.opponents?.[p.id];
    const car=tunedProfile(series.config.model,spec?spec.tyres:series.config.tyres,spec?.setup??series.config.setup,spec?spec.shell:series.config.shell);
@@ -391,7 +395,8 @@ export function protocol(series){
     ...(report?[
      inspected&&childEntry(series.config,p.id)?juniors.get(p.id)??'ДСК':'',
      !record?'':record.dsq?'ДСК · '+record.checks.filter(c=>c.issue).map(c=>c.issue).join(' '):'Пройден',
-     record?fmt(record.clearance):'',record?fmt(record.diameter):'']:[]),
+     record?fmt(record.clearance):'',record?fmt(record.diameter):'',
+     Number.isFinite(bias)?fmt(record.diameter+bias):'',Number.isFinite(bias)?fmt(record.diameter-bias):'']:[]),
     ...(series.pilots[0].shells?(p.fitted?[shellName(p.fitted),series.pilots[p.id].shells.other?2:1,mountLabel(p.damage)]:['','','']):[]),
     ...(russian?[entryNumber(series.config,p.id)]:[]),overall]);
   }

@@ -267,9 +267,21 @@ export function padUI(ui){
     if((action==='prev'||action==='next')&&available($('callLane'))){adjust($('callLane'),action==='next'?1:-1);return}
    }
    if(menu===$('scrutineering')){
-    if(action==='view'){$('tcToggle').click();return}
+    if(action==='view'){
+     const tabs=[$('tcBench'),$('tcMarks'),$('tcToggle')];
+     const next=tabs[(tabs.findIndex(b=>b.ariaPressed==='true')+1)%tabs.length];
+     activate(next);return;
+    }
     if(action==='back'||action==='start'){menu.close();mark(available(document.activeElement)?document.activeElement:initial(dialog()||document));return}
-    if((action==='prev'||action==='next')&&available($('tcPick'))){adjust($('tcPick'),action==='next'?1:-1);return}
+    if(action==='inspect'&&available($('tcSeat'))){activate($('tcSeat'));return}
+    const step=action==='next'||action==='prev';
+    if(step&&available($('tcPick'))){adjust($('tcPick'),action==='next'?1:-1);return}
+    if(step||action==='camera'){
+     const keys=[...$('tcTools').children].filter(available);
+     const n=keys.findIndex(b=>b.ariaPressed==='true');
+     activate(keys[(n+keys.length+(action==='prev'?-1:1))%keys.length]);
+     return;
+    }
    }
    if(menu===$('podium')){
     if(action==='back'||action==='start'){menu.close();mark(initial(dialog()||document));return}

@@ -30,6 +30,7 @@ export function postRace(series,sessions,ranked){
   if(dsq)pilots[id].dsq=true;
   records.push({id,name,entry:entryNumber(config,id),overall:i+1,child,dsq,checks,
    clearance:s.tyres.clearance,diameter:s.tyres.diameter,lane:pilots[id].history.at(-1).lane,
+   leftLoss:s.tyres.leftLoss,rightLoss:s.tyres.rightLoss,exposure:s.tyres.exposure,
    setup:{...setup},tyres,shell,paint:s.raceColour??racePaint(series,id)});
  }
  series.inspection={course:config.course,children,records};
