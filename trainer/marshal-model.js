@@ -4,6 +4,7 @@ import {portrait} from './portrait-model.js';
 import {driverStyle} from './driver-style.js';
 import {shirt} from './race-shirt.js';
 import {leads,cable} from './pilot-model.js';
+import {softenKnuckles} from './trigger-hand.js';
 import {controller,driverMaterial} from './hand-controller.js';
 
 // One draw per official. Cross-sections are measured in millimetres in
@@ -217,6 +218,7 @@ function person(index,driver,photo,outfit){
  }
  for(const side of [-1,1]){
   attach('arm'+side);
+  if(driver)tools.finish(.65,0,-5);
   loft(face,[[-348,23,25],[-337,38,36],[-320,44,42],[-296,47,49],[-235,51,55,5],[-130,55,60,3,0,.68]]);
   if(driver)tools.finish(.86,0,-2);
   loft(jersey,[[-215,68,69,1,0,.72],[-211,70,71],[-196,71,72,1,0,1,accent],
@@ -224,12 +226,17 @@ function person(index,driver,photo,outfit){
    [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,driver?(p,a,j)=>{p.x*=.945;wrinkle(p,a,j)}:wrinkle);
   attach('fore'+side);
   if(driver){
-   tools.finish(.6);
+   tools.finish(.63,0,-5);
    loft(face,[[-283,15,13,0,0,.71],[-276,22,22,0,0,.8],[-267,26,25],[-258,28,27],
     [-235,29,27],[-207,31,29],[-167,36,33,1],[-141,40,36,2],[-91,47,42,5],
-    [-45,45,43,3],[-16,42,41],[6,43,40],[27,33,31]],20);
+    [-45,45,43,3],[-16,42,41],[6,43,40],[27,33,31]],photo?12:22,(p,a)=>{
+    const t=-p.y;
+    const tendon=Math.exp(-(((t-205)/46)**2))*1.07*Math.cos(a*6+.01*t);
+    const muscle=2.73*Math.exp(-(((t-92)/62)**2))*Math.cos(3*a*side+.008*t);
+    p.x+=(tendon+muscle)*Math.sin(a);p.z+=(tendon+muscle)*Math.cos(a);
+   });
    if(photo)continue;
-   tools.finish(.75);
+   tools.finish(.75,0,-12);
    const band=side===1?dark:accent;
    loft(band,[[-274,29,28,0,0,.69],[-272,32,31],[-268,33,32],[-248,34,32],[-245,33,31],[-243,31,30]],24);
    for(const y of [-267,-252])loft(band,[[y,33.6,32.6,0,0,.6],[y+.9,33.6,32.6,0,0,.86]],24);
@@ -263,7 +270,10 @@ function person(index,driver,photo,outfit){
  attribute('skinIndex',scratch.indices,4);
  attribute('skinWeight',scratch.weights,4);
  let nearCount;
- if(driver&&!photo)nearCount=driverRanges(geometry,triangles.view(),reduced.view());
+ if(driver&&!photo){
+  nearCount=driverRanges(geometry,triangles.view(),reduced.view());
+  softenKnuckles(geometry,slots.hand1);
+ }
  else{geometry.setIndex(new T.Uint16BufferAttribute(triangles.view(),1));geometry.computeVertexNormals()}
  if(driver)attribute('finish',scratch.surfaces,3);
  const material=driver?driverMaterial(style):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});

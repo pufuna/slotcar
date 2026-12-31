@@ -29,6 +29,7 @@ app.whenReady().then(async()=>{
     const poll=()=>ui(pad,'b7',performance.now(),.016);
     window.startTest=()=>editor(originalLook,'Вираж');
     window.mem=()=>renderer.info.memory.geometries;
+    window.program=()=>renderer.info.programs.map(p=>p.id);
     window.press=i=>{
      poll();pad.buttons[i].value=1;poll();pad.buttons[i].value=0;poll();
     };
@@ -37,7 +38,8 @@ app.whenReady().then(async()=>{
     window.frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))));
    `},bundle:true,write:false}).outputFiles[0].text;
   await js(code+';startTest();0');
-  const initial=await js('shot()');
+  const initial=await js('shot()'),program=await js('program()');
+  assert.equal(program.length,1);
   const [x,y]=await js("(()=>{const b=el('driverPhoto').getBoundingClientRect();return [Math.round(b.x+140),Math.round(b.y+144)]})()");
   wc.sendInputEvent({type:'mouseDown',x,y,button:'left',clickCount:1});
   wc.sendInputEvent({type:'mouseMove',x:x+91,y,modifiers:['leftButtonDown']});
@@ -54,7 +56,10 @@ app.whenReady().then(async()=>{
   assert.equal(await js("el('outfitLens').ariaPressed"),'true');
   await js('press(15);press(0);press(15);0');
   assert.deepEqual(await js("[el('chooseCut').selectedIndex,el('choosePrint').selectedIndex]"),[1,1]);
+  assert.deepEqual(await js('program()'),program);
+  assert.equal(await js('mem()'),1);
   await js('press(9);frame()');
+  assert.deepEqual(await js('program()'),[]);
   assert.deepEqual(await js("[el('outfit').open,saved.cut,saved.print,mem()]"),[false,1,1,0]);
   await js('startTest();press(1);frame()');
   assert.deepEqual(await js("[el('outfit').open,saved.cut,saved.print,mem()]"),[false,1,1,0]);

@@ -21,7 +21,13 @@ app.whenReady().then(async()=>{
   await frame();
   assert.equal(error,undefined);
   if(dialog)assert.ok(await js("el('outfit').open&&el('outfit').scrollWidth<=el('outfit').clientWidth+1&&el('outfit').scrollHeight<=el('outfit').clientHeight+1"));
-  if(out)fs.writeFileSync(join(out,name+'.jpg'),(await wc.capturePage()).toJPEG(97));
+  if(out){
+   // Wait for the compositor as well as the WebGL canvas. Under software
+   // rendering the first capture can still contain the previous lens.
+   await wc.capturePage();
+   await frame();
+   fs.writeFileSync(join(out,name+'.jpg'),(await wc.capturePage()).toJPEG(97));
+  }
   console.log(name,'OK');
  }
  const tap=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
@@ -43,7 +49,10 @@ app.whenReady().then(async()=>{
  await boot();
  await js("hit('homePilot');0");
  assert.equal(await pixels(),chosen);
- await js("hit('outfitLens');0");await snap('portrait');
+ await js("hit('outfitLens');0");
+ assert.equal(await js("el('outfitLens').ariaPressed"),'true');
+ assert.notEqual(await pixels(),chosen);
+ await snap('portrait');
  await js("hit('outfitReset');0");assert.equal(await pixels(),original);
  tap('Escape');await frame();
  assert.equal(await js("el('outfit').open"),false);
@@ -67,7 +76,8 @@ app.whenReady().then(async()=>{
  assert.ok(await js("el('watchTitle').textContent.startsWith('Зона пилотов')"));
  await snap('station',false);
  tap('F4');await snap('lineup',false);
- console.log('Appearance saved, cancellation, nested menus, game reload and two views OK');
+ tap('F4');await snap('grip',false);
+ console.log('Appearance saved, cancellation, nested menus, game reload and three views OK');
  app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1)});
 setTimeout(()=>app.exit(2),760000);

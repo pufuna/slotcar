@@ -1,4 +1,5 @@
 import {MeshStandardMaterial,MathUtils} from 'three';
+import {driverSurface} from './driver-surface.js';
 import {kitMaterial} from './race-shirt.js';
 import {sculptHand} from './trigger-hand.js';
 
@@ -170,17 +171,18 @@ export function driverMaterial(style){
   shader.vertexShader='attribute vec3 finish; varying vec3 vFinish;\n'+shader.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;');
   shader.fragmentShader='varying vec3 vFinish;\n'+shader.fragmentShader
-   .replace('#include <roughnessmap_fragment>','float roughnessFactor=vFinish.x;')
-   .replace('#include <metalnessmap_fragment>','float metalnessFactor=vFinish.y;')
+   .replace('#include <roughnessmap_fragment>','float roughnessFactor=abs(surface+9.)<.5?mix(.62,.35,nailGloss):vFinish.x;')
+   .replace('#include <metalnessmap_fragment>','float metalnessFactor=abs(surface+9.)<.5?0.:vFinish.y;')
    .replace('#include <opaque_fragment>',`
     vec3 bounced=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-    float strip=1.0-smoothstep(.03,.13+.35*vFinish.x,abs(abs(bounced.x)-.36));
-    float spec=vFinish.y*.76+pow(1.0-vFinish.x,3.0)*.26;
+    float strip=1.0-smoothstep(.03,.13+.35*roughnessFactor,abs(abs(bounced.x)-.36));
+    float spec=metalnessFactor*.76+pow(1.0-roughnessFactor,3.0)*.26;
     outgoingLight+=spec*(.17+.77*strip*smoothstep(.08,.51,bounced.y))*mix(vec3(1.),diffuseColor.rgb,.47);
     outgoingLight+=max(vFinish.z,0.)*diffuseColor.rgb*1.6;
     #include <opaque_fragment>`);
   kitMaterial(shader,style);
+  driverSurface(shader,style);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-2';
+ m.customProgramCacheKey=()=> 'driver-finishes-3';
  return m;
 }

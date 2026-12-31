@@ -21,10 +21,15 @@ export function outfitEditor(renderer,commit){
   const key=new T.DirectionalLight(c,k);key.position.set(x,y,z);world.add(key);
  }
  let pick,yaw,zoom,mesh,drag,frame;
- function release(){
-  if(!mesh)return;
-  world.remove(mesh);
-  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();mesh=null;
+ function release(model){
+  if(!model)return;
+  model.skeleton.dispose();model.material.dispose();model.geometry.dispose();
+ }
+ function detach(){
+  const old=mesh;
+  if(old)world.remove(old);
+  mesh=null;
+  return old;
  }
  function draw(){
   if(frame){cancelAnimationFrame(frame);frame=0}
@@ -44,9 +49,9 @@ export function outfitEditor(renderer,commit){
    }
   }
   mesh.rotation.y=yaw;
-  const h=zoom?.216:.362;
+  const h=zoom?.176:.362;
   camera.left=-.9*h;camera.right=.9*h;camera.top=h;camera.bottom=-h;
-  camera.position.set(0,zoom?.68:.604,2.4);camera.lookAt(0,zoom?.656:.533,0);
+  camera.position.set(0,zoom?.68:.604,2.4);camera.lookAt(0,zoom?.673:.533,0);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(photograph(renderer,{world,camera},canvas.width,canvas.height),0,0);
@@ -74,7 +79,10 @@ export function outfitEditor(renderer,commit){
   for(const [key,field] of Object.entries(fields))field.selectedIndex=pick[key];
   for(const [key,b] of Object.entries(toggles))b.setAttribute('aria-pressed',String(!!pick[key]));
   for(const group of groups)Array.from(group.children,(b,i)=>b.setAttribute('aria-pressed',String(i===pick[group.dataset.pick])));
-  release();draw();
+  // Three drops a shader when its last material is disposed. Transfer
+  // ownership to the next portrait before releasing the previous one.
+  const old=detach();
+  try{draw()}finally{release(old)}
  }
  for(const [key,field] of Object.entries(fields)){
   for(const name of titles[key]??options[key])field.add(new Option(name));
@@ -114,7 +122,7 @@ export function outfitEditor(renderer,commit){
  dialog.onclose=()=>{
   if(dialog.open)return;
   if(frame)cancelAnimationFrame(frame);
-  frame=0;drag=null;release();
+  frame=0;drag=null;release(detach());
  };
  return (value,name)=>{
   if(dialog.open)return;

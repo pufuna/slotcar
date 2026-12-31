@@ -16964,3 +16964,68 @@ test('Outfit follows the pilot through every practice lane and is pinned to the 
  delete saved.series.config.outfit;
  assert.equal(cupPodium(saved.series).drivers[0].outfit,0);
 });
+
+test('Pilot finger surfaces keep ten separate nail beds with bounded coordinates on the animated grips',()=>{
+ const {mesh,joints:j,nearCount}=steward(0,true);
+ const g=mesh.geometry,{finish,skinIndex,normal}=g.attributes;
+ assert.equal(g.groups.length,0);
+ assert.equal(g.drawRange.count,nearCount);
+ const tips=new Map(),digit=k=>Math.abs(finish.getZ(k)+9)<.5;
+ const bone=name=>mesh.skeleton.bones.indexOf(j[name]);
+ for(let k=0;k<finish.count;k++){
+  if(!digit(k))continue;
+  const d=finish.getX(k),h=finish.getY(k),side=finish.getZ(k)+9;
+  assert.ok(d>=0&&d<=120&&Math.abs(h)<=1&&Math.abs(side)<.351);
+  assert.ok(Math.abs((h*h+(side/.35)**2)-1)<1e-5);
+  if(d<3||d>12||side<.25)continue;
+  const owner=skinIndex.getX(k);
+  tips.set(owner,(tips.get(owner)??0)+1);
+ }
+ for(const [key,n] of [['hand-1',4],['hand1',5],['indexEnd',1]])assert.ok(tips.get(bone(key))>=n*6);
+ assert.equal(tips.size,3);
+ let digits=0,beds=0;
+ for(let k=0;k<finish.count;k++){
+  if(!digit(k)||k&&digit(k-1)&&finish.getX(k)<=finish.getX(k-1))continue;
+  digits++;
+  let nail=false;
+  for(let m=k;digit(m)&&(m===k||finish.getX(m)<=finish.getX(m-1));m++){
+   if(finish.getX(m)>3&&finish.getX(m)<12&&finish.getZ(m)>-8.75)nail=true;
+  }
+  if(nail)beds++;
+ }
+ assert.equal(digits,10);
+ assert.equal(beds,10);
+ assert.ok(normal.array.every(Number.isFinite));
+ mesh.material.dispose();mesh.skeleton.dispose();g.dispose();
+});
+
+test('Pilot faces shade brows, beards, eyelids and irises consistently in the editor and on the podium',()=>{
+ for(let cut=0;cut<6;cut++)for(let beard=0;beard<=1;beard++){
+  const style=pilotOutfit(packOutfit({cut,beard,glasses:1,tint:cut,tone:cut+1}));
+  for(const {mesh,nearCount} of [steward(0,true,style),prizeWinner(0,style)]){
+   const shader={...ShaderLib.standard,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);
+   assert.equal(shader.uniforms.hairTint.value.getHex(),style.hair);
+   assert.equal(shader.uniforms.hasBeard.value,beard);
+   assert.equal(shader.uniforms.hasCap.value,Number(style.cut==='cap'));
+   assert.ok(shader.fragmentShader.includes('vec3 facialTone('));
+   assert.ok(shader.fragmentShader.includes('vec3 fingerTone('));
+   const g=mesh.geometry,{finish,position,skinIndex}=g.attributes;
+   const bones=mesh.skeleton.bones,eyes=new Set();
+   for(let i=0;i<finish.count;i++){
+    const z=finish.getZ(i),name=bones[skinIndex.getX(i)].name;
+    if(z===-6)assert.equal(name,'head');
+    if(z===-7)assert.equal(name,'eyes');
+    if(z===-8){
+     assert.ok(name==='iris-1'||name==='iris1');
+     assert.ok(Math.abs(position.getY(i))<.005);
+    }
+    if(z>=-8&&z<=-6)eyes.add(name);
+   }
+   assert.deepEqual([...eyes].sort(),['eyes','head','iris-1','iris1']);
+   if(nearCount)assert.ok(g.index.count-nearCount<nearCount*.54);
+   else assert.ok(g.index.count<12500*3);
+   mesh.material.dispose();mesh.skeleton.dispose();g.dispose();
+  }
+ }
+});
