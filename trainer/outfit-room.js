@@ -43,10 +43,12 @@ window.runRoom=(look,gas)=>{
   return bytes;
  };
  window.roster=()=>net.cars.map(s=>[s.index,net.pilotName(s.index),s.outfit]);
+ window.startFrames=[];
  setInterval(()=>{
   if(net.active){
    if(net.driving)net.step(car,gas,.55,0);
    net.display();
+   if(net.countdown>0)window.startFrames.push([net.startOffset,net.countdown,car.clock]);
   }
  },16);
  click('friends');

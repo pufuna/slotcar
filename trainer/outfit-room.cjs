@@ -49,6 +49,12 @@ app.whenReady().then(async()=>{
   console.log('Same start list over WebRTC',grid);
   for(const p of [a,b]){
    await p.wait("!el('roomPodium').hidden",160);
+   const frames=await p.js("startFrames");
+   assert.ok(frames.length>1&&frames[0][0]<frames.at(-1)[0]);
+   assert.ok(frames.every(([offset,remaining,time],i)=>
+    offset<0&&Math.ceil(-offset)===remaining&&time===0&&(!i||offset>=frames[i-1][0])));
+   assert.equal(await p.js("net.startOffset"),0);
+   console.log('Continuous start pose frames before green',frames.length);
    await p.js("click('roomPodium')");
   }
   const winners=await a.js("result");

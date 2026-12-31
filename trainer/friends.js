@@ -155,12 +155,16 @@ export function friends(ui){
   return 'Готовы '+staging.ready.size+' / '+members.length+' · Ждём пилота «'+label(staging.waiting)+'»';
  }
  // Sample once per frame for both the race bar and the start tones.
- let remain=null;
+ let remain=null,startOffset=0;
  function display(){
   if(!heat)return;
   const order=standings(heat),me=heat.find(s=>s.index===local);
   const position=order.indexOf(me)+1;
-  remain=ended?null:staging.secondsLeft(performance.now());
+  const now=performance.now();
+  remain=ended?null:staging.secondsLeft(now);
+  // Keep the continuous countdown for the pose, from the very same
+  // sample that controls the start tones. No extra network messages.
+  startOffset=remain>0?(now-staging.green)/1000:0;
   const waiting=queue.waiting;
   $('raceBar').classList.toggle('lagging',!!waiting);
   $('raceBar').textContent=!started?beforeStart():remain>0?'Старт через '+remain:
@@ -180,7 +184,7 @@ export function friends(ui){
   if(!host&&!sameGrid(config,opts))throw Error('changed grid');
   if(opts.format!=='stock'&&!garage.matches(opts.cars[opts.lanes.indexOf(lane)]))throw Error('entry');
   ui.pits.hide(true);garage.reset();config=opts;local=lane;members=opts.lanes;
-  remain=null;
+  remain=null;startOffset=0;
   heat=ui.setup(opts,lane,cars);
   // A cosmetic packet can never set a car parameter. All clients use the
   // same start list, even if a seat was vacated and assigned again.
@@ -499,6 +503,7 @@ export function friends(ui){
  return {
   get active(){return !!heat},
   get countdown(){return remain},
+  get startOffset(){return startOffset},
   get laps(){return heat?config.laps:0},
   get cars(){return heat},
   get networkPractice(){return !config.laps},

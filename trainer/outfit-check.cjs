@@ -93,7 +93,11 @@ app.whenReady().then(async()=>{
  await snap('station',false);
  tap('F4');await snap('lineup',false);
  tap('F4');await snap('grip',false);
- console.log('Appearance saved, cancellation, nested menus, game reload and three views OK');
+ tap('F4');await snap('stance',false);
+ assert.ok(await js("el('watchTitle').textContent.startsWith('В полный рост')"));
+ tap('F4');await frame();
+ assert.ok(await js("el('watchTitle').textContent.startsWith('Зона пилотов')"));
+ console.log('Appearance saved, cancellation, nested menus, game reload and four views OK');
  app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1)});
 setTimeout(()=>app.exit(2),760000);

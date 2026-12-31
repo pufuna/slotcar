@@ -18609,3 +18609,93 @@ test('All ten nails have their own rounded local contour and the free edge point
  }
  releaseStanding(rig);
 });
+
+test('Starting grid poses follow negative ticks and the synchronised room timer without moving the cars',()=>{
+ const session=new Session(3),heat=new BotHeat(session,[],1,1,cleanRun);
+ const {body}=controlPost(session),camera=overheadCamera();
+ const offline=pilotTeam(new Group()),online=pilotTeam(new Group());
+ const distance=session.s;
+ let last,travel=0;
+ for(let i=0;i<=720;i+=4){
+  const offset=(i-720)*dt;
+  const room={startOffset:offset,countdown:Math.ceil(-offset)};
+  const poses=[offline,online].map(team=>{
+   const round=team===online?room:heat;
+   team.draw(session.course,session,body,[],round,camera);
+   const {joints:j,mesh,grip}=team.rigs.get(0);
+   assert.equal(mesh.material.userData.chronograph.value,0);
+   assert.ok(j.lever.quaternion.angleTo(grip.rotation)<1e-6);
+   const sample=()=>[...j.pelvis.position.toArray(),...j.calf1.position.toArray(),
+     ...j.head.quaternion.toArray(),j.eyes.scale.y,...grip.position.toArray()];
+   const pose=sample();
+   team.draw(session.course,session,body,[],round,camera);
+   assert.deepEqual(sample(),pose);
+   return pose;
+  });
+  assert.deepEqual(poses[0],poses[1]);
+  const [hip]=poses[0];
+  if(last!=null){
+   const delta=Math.abs(hip-last);
+   assert.ok(delta<.001);
+   travel+=delta;
+  }
+  last=hip;
+  assert.equal(session.clock,0);
+  assert.equal(session.s,distance);
+  if(i<720)for(let k=0;k<4;k++)heat.step(.8,.55,0);
+ }
+ assert.ok(travel>.01);
+ offline.release();online.release();
+});
+
+test('Idle drivers ease from one support leg to the other without a shared metronome or moving the feet',()=>{
+ const target=new Vector3(0,.35,-2),signatures=new Set();
+ for(const id of [0,1,2,3,4,5,6,7]){
+  const rig=standingRig(id),j=rig.joints;
+  const state={clock:0,triggerInput:0,pilotBrake:.55,pilotStep:0,v:0};
+  const feet=()=>[j.shoe1,j['shoe-1']].flatMap(b=>[...b.position.toArray(),b.rotation.y]);
+  const path=[];
+  let previous,soles;
+  for(let i=0;i<=720;i++){
+   state.clock=i/60;
+   drivePose(rig,state,target,false);
+   if(!i)soles=feet();
+   assert.deepEqual(feet(),soles);
+   const x=j.pelvis.position.x;
+   if(i)assert.ok(Math.abs(x-previous)<.001);
+   if(i%20===0)path.push(Math.round(1000*x));
+   previous=x;
+  }
+  assert.ok(Math.max(...path)>0&&Math.min(...path)<0);
+  signatures.add(path.join(','));
+  releaseStanding(rig);
+ }
+ assert.equal(signatures.size,8);
+});
+
+test('Lateral load softens the knees smoothly and the arms follow the shift without changing the trigger',()=>{
+ const rig=standingRig(0),j=rig.joints,goal=new Vector3(0,.3,-1.7);
+ const s={clock:0,v:8,skew:0,triggerInput:.82,pilotStep:0,pilotBrake:.55};
+ const centre=()=>.5*(j.arm1.position.x+j['arm-1'].position.x);
+ function frame(t){
+  s.clock=t;
+  drivePose(rig,s,goal,false);
+  assert.ok(Math.abs(j.lever.quaternion.angleTo(rig.grip.rotation)-.82*.45)<1e-6);
+  return [j.pelvis.position.y,j.torso.rotation.x,j.calf1.position.z];
+ }
+ const straight=frame(0);
+ s.skew=.54;
+ assert.deepEqual(frame(0),straight);
+ const first=frame(1/60);
+ assert.ok(rig.brace>0&&rig.brace<.02);
+ assert.ok(Math.abs(first[0]-straight[0])<.0002);
+ const bend=frame(.85);
+ assert.ok(rig.brace>.8&&bend[0]<straight[0]-.001&&bend[1]>straight[1]+.01);
+ assert.ok(bend[2]>straight[2]+.002);
+ s.skew=0;
+ goal.x=6;frame(1.85);
+ const left=centre();
+ goal.x=-6;frame(2.85);
+ assert.ok(left<-.006&&centre()>.006&&rig.brace<.001);
+ releaseStanding(rig);
+});

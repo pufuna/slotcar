@@ -29,6 +29,7 @@ export const fabricMaterial=`
   float n=d/w;
   return exp(-n*n)-.77*exp(-(n-1.22)*(n-1.22));
  }
+ float denimHeight=0.;
  vec3 denim(vec3 col,vec3 p,float px){
   float x=abs(p.x),y=p.y,z=p.z;
   float edge=max(.51,.68*px);
@@ -38,7 +39,7 @@ export const fabricMaterial=`
   float outside=smoothstep(83.,126.,x);
   float front=smoothstep(12.,64.,z),back=smoothstep(28.,80.,-z);
   float line=z+8.+8.*sin(y*.012);
-  float hem=y+825.-18.*smoothstep(-4.,46.,z)-6.*smoothstep(12.,56.,-z)+2.4*sin(x*.066);
+  float hem=y+836.-21.*smoothstep(-4.,46.,z)-2.*smoothstep(12.,56.,-z)+2.4*sin(x*.066);
   float inner=seam(line+11.,1.4,edge)*(1.-outside)*(1.-hip);
   float side=seam(line,1.53,edge)*outside;
   float thread=seam(line+4.4,.74,edge)*outside;
@@ -58,14 +59,27 @@ export const fabricMaterial=`
   float pull=crease*(.48+vPlate)+.94*ankle;
   float fold=y*.117+x*.052+.035*z;
   col*=1.+pull*(.21*sin(fold)+.082*sin(fold*1.88));
-  col*=1.+vPlate*(.17*front-.22*crease);
+  col*=1.+vPlate*(.12*front-.22*crease);
+  // Fabric pulls from the sides of the kneecap towards the side seam.
+  // Leave the loaded front under tension, bunch the unloaded back.
+  float bendField=spot(vec2((y+443.)/85.,(d+7.)/79.));
+  float shin=spot(vec2((y+679.)/111.,(d-10.)/78.));
+  float driftY=y+442.+4.*cloud+sign(p.x)*6.;
+  float flank=smoothstep(19.,55.,abs(d));
+  float flare=driftY+.42*abs(d);
+  float shear=ridge(flare-9.,9.)+.64*ridge(flare+17.,8.);
+  float lengthwise=ridge(d+.105*(y+655.)+5.*cloud-21.,13.);
+  denimHeight=detail*(1.9*shear*flank*bendField+1.54*shin*lengthwise*front
+    +.66*side+.51*seam(hem,2.1,edge));
   if(detail>0.){
    float q=y+437.+2.8*cloud+sign(p.x)*5.;
    float bend=.5+.5*vPlate;
    float tuck=ridge(q+.39*d-3.,6.)+.79*ridge(q-.44*d+23.,7.)
       +.58*ridge(q-.12*d-25.,8.);
-   col*=1.+detail*bend*tuck*(.4*crease+.2*lap*outside);
-   col*=1.+.3*detail*ankle*ridge(y+777.+.32*d+.29*z+4.*cloud,5.6);
+   float gather=ridge(y+777.+.32*d+.29*z+4.*cloud,5.6);
+   float crumple=tuck*bend*(1.9*crease+.73*lap*flank)+1.57*ankle*gather;
+   denimHeight+=detail*crumple;
+   col*=1.+detail*(.19*crumple+.095*shear*flank*bendField);
    col*=1.-.19*seam(hem+5.,3.,edge)*detail;
   }
   if(hip>.0){
@@ -88,7 +102,8 @@ export const fabricMaterial=`
    float whisker=spot(vec2((x-79.)/68.,(y+155.)/56.))*front;
    float drift=y+148.+cloud*4.3+6.*sign(p.x);
    float drag=ridge(drift+.23*d,8.)+.77*ridge(drift-.19*d+26.,7.)+.64*ridge(drift-.32*d-21.,6.);
-   col*=1.+.36*whisker*drag*detail;
+   col*=1.+.33*whisker*drag*detail;
+   denimHeight+=detail*(1.7*whisker*drag+.89*patchMask+.53*placket*front+.52*seat*back-.35*pocket);
   }
   // Fade individual twill threads and stitch spacing before they alias.
   float yarn=grain(uv*vec2(1.3,.51));

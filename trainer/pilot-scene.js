@@ -3,6 +3,7 @@ import {steward,contacts,statures,upper,lower,thigh,shin} from './marshal-model.
 import {balance,ankleHeight} from './driver-stance.js';
 import {bend,floor} from './marshal-pose.js';
 import {pilotStation} from './lanes.js';
+import {dt} from './simulation.js';
 import {pilotOutfit,validOutfit} from './driver-outfit.js';
 import {driverId} from './driver-style.js';
 import {hold,panelDistance} from './pilot-model.js';
@@ -105,14 +106,17 @@ function raceArm(arm,fore,hand,offset){
 // Neither the driver nor the leads are ever read back into the physics.
 // Use the actual trigger before the ESC ramp. The session clock freezes
 // on pause, including when a camera switch causes an extra render.
-export function drivePose(rig,s,target,cut,settings){
+export function drivePose(rig,s,target,cut,settings,time=s.clock){
  const {mesh,joints:j,id,grip}=rig;
  const {pelvis,torso,head,lever}=j;
  mesh.material.userData.chronograph.value=s.clock%3600;
- const elapsed=rig.owner===s?s.clock-rig.time:-1;
+ const elapsed=rig.owner===s?time-rig.time:-1;
  react(rig,s,elapsed,cut);
- rig.time=s.clock;rig.owner=s;
- const t=s.clock+id*1.17,breathe=Math.sin(t*(1.71+.128*(id%6)));
+ rig.time=time;rig.owner=s;
+ // A shorter inhale and a slower release. Vary the length of successive
+ // breaths without frame-based randomness or accumulating phase on pause.
+ const t=time+id*1.17,phaseBreath=t*(1.47+.112*(id%6))+.29*Math.sin(.82*t+id);
+ const breathe=Math.sin(phaseBreath+.21*Math.sin(phaseBreath));
  const stance=balance(rig,s,target,cut,elapsed,breathe,thigh+shin);
  head.position.set(0,.572,.012).applyQuaternion(torso.quaternion).add(pelvis.position);
  const k=mesh.scale.x,x=mesh.position.x-head.position.x*k-target.x;
@@ -127,7 +131,7 @@ export function drivePose(rig,s,target,cut,settings){
  head.rotation.set(rig.pitch,rig.yaw,.23*torso.rotation.z+.009*Math.sin(t),'YXZ');
  // Closing the lids leaves the rigid eyes unscaled. The first glance
  // toward a fast car is quicker than rotating the whole head.
- const cycle=3.12+.31*(id%6),phase=(t+1.67)%cycle;
+ const cycle=3.12+.31*(id%6),phase=T.MathUtils.euclideanModulo(t+1.67,cycle);
  // The downstroke is shorter than reopening. Use the same race clock
  // for the lids and gaze, even when the paused scene is redrawn.
  const open=.085+.915*(phase<.11?1-T.MathUtils.smoothstep(phase,.012,.096):
@@ -140,8 +144,9 @@ export function drivePose(rig,s,target,cut,settings){
  // Move the wrists together with the breath, leaving all three plugs
  // untouched. Only the free end of the leads inherits this translation.
  const shift=j.strainRelief.position,tempo=1.27+.067*(id%7);
- shift.set(.0028*Math.sin(t*tempo)+.011*rig.turn,
-  .0028*breathe-.005*rig.lean,.0022*Math.cos(t*tempo)+.006*rig.lean);
+ shift.set(.0028*Math.sin(t*tempo)+.013*rig.turn+.005*rig.load,
+  .0035*breathe+.009*rig.lean-.003*rig.brace,
+  .0022*Math.cos(t*tempo)+.009*rig.lean+.004*rig.brace);
  grip.position.copy(poses[id].position).add(shift);
  for(const side of sides){
   const leg=j['leg'+side],shoe=j['shoe'+side];
@@ -161,7 +166,7 @@ export function drivePose(rig,s,target,cut,settings){
   hand.position.copy(grip.position);hand.quaternion.copy(grip.rotation);
   wristCentre(v,side).applyQuaternion(grip.rotation).add(hand.position);
   // Allow the leading elbow to open as the ribcage turns toward it.
-  const room=.010*Math.max(0,side*(.65*rig.turn+.35*rig.load));
+  const room=.005*Math.max(0,side*(.65*rig.turn+.35*rig.load));
   raceArm(arm,fore,v,side*(.015+.0025*Math.sin(.87*id)+room));
  }
  lever.position.fromArray(pivot).applyQuaternion(grip.rotation).add(grip.position);
@@ -189,6 +194,9 @@ export function pilotTeam(scene){
  let frame=0;
  function draw(course,game,car,opponents,heat,camera,controls,height=1080,selected=null){
   frame++;group.visible=true;
+  // The competition and bot heat count up from negative ticks. In a
+  // remote room the host has already synchronised the green light.
+  const before=heat?.tick<0?heat.tick*dt:heat?.startOffset??0;
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   function display(s,body,local){
    const {x,z}=pilotStation(course,s.index);
@@ -218,7 +226,7 @@ export function pilotTeam(scene){
    }
    const focus=poses[id].position,k=mesh.scale.x;
    driverDetail(rig,camera,v.set(x-k*focus.x,floor+k*focus.y,standing-k*focus.z),height,s===selected);
-   drivePose(rig,s,body.position,heat?.stoppage||heat?.countdown||heat?.results,local&&!heat?.spectator?controls:null);
+   drivePose(rig,s,body.position,heat?.stoppage||heat?.countdown||heat?.results,local&&!heat?.spectator?controls:null,before<0?before:s.clock);
   }
   display(game,car,true);
   for(const {rival,body} of opponents)display(rival,body,false);

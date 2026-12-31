@@ -182,7 +182,7 @@ export const driverRelief=`
  vec3 restX=dFdx(vPanel),restY=dFdy(vPanel);
  vec3 viewX=-dFdx(vViewPosition)*1000.,viewY=-dFdy(vViewPosition)*1000.;
  bool jersey=abs(surface+1.5)<.97;
- float fold=earHeight+handHeight;
+ float fold=earHeight+handHeight+denimHeight;
  if(jersey&&pixelSize<6.)fold=drape(vPanel,vPlate)*(1.-smoothstep(2.,6.,pixelSize));
  vec2 crease=vec2(dFdx(fold),dFdy(fold));
  bool faceSkin=abs(surface+6.)<.5;
@@ -239,7 +239,10 @@ export const driverRelief=`
   normal=surfaceBump(normal,crease,viewX,viewY,.82);
   diffuseColor.rgb*=1.+.069*fold;
   fibreSheen=1.;
- }else if(abs(surface+15.)<.5||abs(surface+12.)<.5||abs(surface+4.)<.5){
-  fibreSheen=abs(surface+15.)<.5?.71:1.;
+ }else if(abs(surface+15.)<.5){
+  normal=surfaceBump(normal,crease,viewX,viewY,.88);
+  fibreSheen=.71;
+ }else if(abs(surface+12.)<.5||abs(surface+4.)<.5){
+  fibreSheen=1.;
  }
 `;

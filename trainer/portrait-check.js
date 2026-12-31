@@ -323,6 +323,53 @@ window.sheet=(mode,group)=>{
   };
   return 80;
  }
+ if(mode==='--rhythm'||mode==='--lineup'){
+  const still=mode==='--lineup';
+  const people=still?[0,5,4,6,2,7]:[4];
+  const width=still?340:336,height=still?688:608;
+  renderer.setDrawingBufferSize(people.length*width,height,1);
+  renderer.setScissorTest(true);
+  camera.aspect=width/height;
+  camera.position.set(0,1.05,5.55);
+  camera.lookAt(0,.847,0);camera.updateProjectionMatrix();
+  const target=new T.Vector3();
+  const actors=people.map((i,cell)=>{
+   const id=group*8+i;
+   const rig={...fitting(undefined,id),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+   scene.add(rig.mesh);
+   rig.mesh.rotation.y=still?[-.18,1.45,-.58,2.77,-1.37,.33][cell]:-.73;
+   const shadow=ground(id,rig.mesh);
+   shadow.visible=rig.mesh.visible=false;
+   return {rig,shadow,s:{pilotBrake:.55,pilotStep:0}};
+  });
+  // Identical race cues reveal differences between pilots. The camera
+  // is fixed throughout the start, two passes, deslot and restart.
+  function capture(t){
+   const ramp=(a,b)=>T.MathUtils.smoothstep(t,a,b);
+   const yaw=-.84+1.81*ramp(.68,1.82)-1.9*ramp(2.1,3.54)+1.16*ramp(5.58,6.52);
+   const off=t>=4.02&&t<5.52;
+   const pace=ramp(.43,.9)-(off?1:0)-(1-ramp(5.52,5.89))*(t>=5.52?1:0);
+   const corner=ramp(1.33,1.93)-ramp(2.07,2.64)+ramp(3.21,3.88)-ramp(4.02,4.33);
+   target.set(-2.2*Math.tan(yaw),.34,-2.2);
+   actors.forEach(({rig,shadow,s},cell)=>{
+    s.clock=t+.5;
+    s.v=pace*(11-6*corner);
+    s.out=off?5.52-t:0;
+    s.skew=pace*corner*.49;
+    s.triggerInput=pace*(1-.82*corner);
+    drivePose(rig,s,target,false);
+    shadow.visible=rig.mesh.visible=true;
+    renderer.setViewport(cell*width,0,width,height);
+    renderer.setScissor(cell*width,0,width,height);
+    renderer.render(scene,camera);
+    shadow.visible=rig.mesh.visible=false;
+   });
+   return still?renderer.domElement.toDataURL('image/jpeg',.97):renderer.domElement.toDataURL();
+  }
+  if(still)return capture(1.89);
+  window.frameAt=n=>capture(n/16);
+  return 116;
+ }
  if(mode==='--shift'||mode==='--lower'){
   const lower=mode==='--lower',id=group*8+4;
   const rig={...(lower?fitting(undefined,id):steward(id,true)),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
