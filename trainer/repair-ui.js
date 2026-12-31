@@ -1,4 +1,5 @@
 import {archFit,closedArch,shellShift} from './shell-fit.js';
+import {displayCondition} from './mechanics.js';
 import {shellCoast} from './bench.js';
 import {impact,intact,parts,straighten,worst} from './damage.js';
 const $=id=>document.getElementById(id);
@@ -31,14 +32,30 @@ export function repairSelection(game,redraw){
   };
   label.textContent=name;b.append(label,value);service.append(b);buttons.set(key,b);
  }
+ const row=document.createElement('div'),readout=document.createElement('small'),clean=document.createElement('button');
+ const {dustL,dustR}=game.mechanics;
+ const level=Math.max(dustL,dustR);
+ let cleaning=false;
+ row.className='dustRow';
+ readout.setAttribute('role','status');
+ clean.type='button';clean.id='cleanCar';
+ clean.disabled=!level||!!game.out;
+ clean.onclick=()=>{cleaning=!cleaning;update();redraw()};
+ row.append(readout,clean);service.append(row);
+ const percent=x=>x>0&&x<.01?'<1%':Math.round(100*x)+'%';
  function update(){
+  readout.textContent='Резиновая пыль · '+(cleaning?'после чистки 0%':level?
+   'слева '+percent(dustL)+' · справа '+percent(dustR):'чисто');
+  clean.textContent=cleaning?'Отменить чистку':'Очистить';
+  clean.title='Снять пыль с кузова и шасси. Шины и повреждения останутся как есть.';
+  clean.setAttribute('aria-pressed',String(cleaning));
   status.textContent=game.out?'Модель возвращается в паз':!count?'Повреждений нет':
    selected.size?'К ремонту · '+selected.size+' из '+count:'Выберите детали для ремонта';
   all.textContent=selected.size===count?'Снять выбор':'Выбрать всё';
   for(const [key,b] of buttons){
-   const on=selected.has(key),n=game.damage[key],percent=n<.01?'<1%':Math.round(n*100)+'%';
+   const on=selected.has(key),n=game.damage[key];
    b.setAttribute('aria-pressed',String(on));
-   b.lastChild.textContent=!n?'В норме':on?percent+' → 0%':percent;
+   b.lastChild.textContent=!n?'В норме':on?percent(n)+' → 0%':percent(n);
    b.title=on?'Отменить выбор':n?effect[key]:'Ремонт не требуется';
    b.style.setProperty('--loss',n?Math.max(1,n*100)+'%':'0%');
   }
@@ -51,7 +68,15 @@ export function repairSelection(game,redraw){
   return d;
  }
  update();
- return {get changed(){return selected.size>0},preview:()=>apply({...game.damage}),commit:()=>apply(game.damage)};
+ return {
+  get changed(){return selected.size>0},
+  get cleaning(){return cleaning},
+  preview:()=>apply(displayCondition(game,cleaning)),
+  commit(){
+   if(cleaning)game.mechanics.dustL=game.mechanics.dustR=0;
+   apply(game.damage);
+  }
+ };
 }
 
 export function repairView(game,redraw){

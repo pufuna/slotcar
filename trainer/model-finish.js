@@ -3,15 +3,41 @@ import {solderTag,tubeTag} from './joint-finish.js';
 import {clubImage,clubReady} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
+// Left and right in the pilot's frame. Only the stamped stock is
+// reflected with the anglewinder. Shell coordinates already match the car.
+export function bindFinish(car){
+ const state={value:new T.Vector4(0,0,0,0)};
+ const hand=car.getObjectByName('chassis').scale.z;
+ car.traverse(o=>{
+  const m=o.material;
+  if(!m?.finishState)return;
+  m.finishState=state;
+  if(m.frameHand)m.frameHand.value=hand;
+ });
+ return (damage,m)=>{
+  // Estimate rubbed paint from the displaced shell and the two local
+  // folds. Positive shift is a blow on the left. A head-on hit alone
+  // must not scratch both sides. Straightening removes the visual cue.
+  const shift=damage.shift??0;
+  const left=damage.body?Math.min(1,Math.max(0,shift*2,(damage.foldL??0)*.8)):0;
+  const right=damage.body?Math.min(1,Math.max(0,-shift*2,(damage.foldR??0)*.8)):0;
+  state.value.set(m.dustL??0,m.dustR??0,left,right);
+ };
+}
+
 // One program per surface, including when a tray contains several chassis.
 // Keep the machining direction in the part's space and light in hall space.
 function surface(material,key,fragment,sheetVertices=0){
  material.laneLight={value:new T.Color(1,1,1)};
+ if(key!=='cutLexan')material.finishState={value:new T.Vector4(0,0,0,0)};
+ if(sheetVertices)material.frameHand={value:1};
  material.customProgramCacheKey=()=>key;
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
   Object.assign(shader.uniforms,{modelExposure,laneLight:material.laneLight,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
   const hardware=key==='hardware';
+  if(material.finishState)shader.uniforms.finishState=material.finishState;
+  if(hardware)shader.uniforms.frameHand=material.frameHand??{value:1};
   const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n'+
    (hardware?'varying vec2 joint;\n':'');
   shader.vertexShader='uniform float sheetVertices;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -28,6 +54,8 @@ function surface(material,key,fragment,sheetVertices=0){
    uniform bool clubReady;
    uniform float modelExposure;
    uniform vec3 laneLight;
+   uniform vec4 finishState;
+   uniform float frameHand;
   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
    // The end-on motor gauges use parallel rays even at the edge of the frame.
    vec3 V=inverseTransformDirection(isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition),viewMatrix);
@@ -50,6 +78,8 @@ const shoulder=`
 export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
  const material=new T.MeshStandardMaterial({color,metalness,roughness});
  return surface(material,'hardware',`
+   float load=panelPos.z*frameHand<0.?finishState.x:finishState.y;
+   float pan=brushed*load*smoothstep(1.,32.,-panelPos.x)*smoothstep(9.,26.,abs(panelPos.z));
    if(detailLevel>1.5){
     float conductor=smoothstep(.22,.62,metalness);
     vec3 transverse=cross(N,along);
@@ -82,10 +112,7 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     outgoingLight+=tint*light*spec;
     outgoingLight+=vec3(.049,.053,.064)*rim;
     outgoingLight*=1.+conductor*(.22*patina+.13*fine.b)+.36*grooves;
-    // Edge darkening and specks near the rear tyres only on the sheet.
-    float pan=smoothstep(29.,38.,-panelPos.x)*smoothstep(24.,31.,abs(panelPos.z));
-    outgoingLight*=1.-sheet*(.17*(1.-smoothstep(.2,3.8,panelPos.y))
-                     +pan*(.44*smoothstep(.21,.39,fine.r)+.07));
+    outgoingLight*=1.-sheet*.17*(1.-smoothstep(.2,3.8,panelPos.y));
     // Rolled brass darkens locally after heating. Keep the centre of
     // the bore bright and the plated steel pins free of oxide.
     float brass=smoothstep(.15,.43,diffuseColor.r-diffuseColor.b)
@@ -105,12 +132,25 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     }
     float knee=mix(.75,.36,sheet),roll=mix(1.12,2.4,sheet);
     ${shoulder}
-   }`,sheetVertices);
+    // Dark grains occlude the finished metal, including its highlights.
+    // Fade out individual grains before they are smaller than a pixel.
+    if(brushed>0.){
+     vec2 grit=texture2D(grainMap,uv*.0043).rg-.5;
+     float crumbs=smoothstep(.13,.35,grit.x+.28*patina+.24*fine.r);
+     float coverage=pan*(.25+.23*patina+.59*crumbs);
+     outgoingLight=mix(outgoingLight,vec3(.035,.032,.031)*(.9+.74*grit.y),coverage);
+    }
+   }else outgoingLight*=1.-.34*pan;`,sheetVertices);
 }
 
 export function lacquer(options,backing=false){
  const material=new T.MeshStandardMaterial({roughness:.245,metalness:.14,side:T.DoubleSide,...options});
  return surface(material,backing?'paintedLexan':'gloss',`
+   vec2 condition=panelPos.z<0.?finishState.xz:finishState.yw;
+   float flank=smoothstep(29.,40.,abs(panelPos.z));
+   float patchSize=length(vec2((panelPos.x+51.)*.43,panelPos.y-4.));
+   float throwOff=(1.-smoothstep(5.,19.,patchSize))+.21*(1.-smoothstep(1.,6.,panelPos.y));
+   float film=condition.x*flank*min(1.,throwOff);
    ${backing?`
    if(!gl_FrontFacing){
     // Pigment is sprayed inside the mould. Diffuse overspray and a soft
@@ -121,6 +161,7 @@ export function lacquer(options,backing=false){
     if(detailLevel>1.5){
      vec2 uv=panelPos.xz+vec2(.46,.79)*panelPos.y;
      outgoingLight*=.86+.28*texture2D(grainMap,uv*.009).b;
+     outgoingLight*=1.-film*.52;
     }
    }else{`:''}
    vec3 R=reflect(-V,N);
@@ -146,22 +187,26 @@ export function lacquer(options,backing=false){
     // replaces the underlying colour. Do not tint the reflection itself.
     outgoingLight*=.92+.10*grain.g+.056*peel.y;
     outgoingLight*=mix(.53,1.,smoothstep(.8,7.,panelPos.y));
-    float edge=max(1.-smoothstep(1.6,4.2,panelPos.y),smoothstep(78.,84.,panelPos.x));
-    float abrasion=smoothstep(.18,.40,grain.r)*edge;
-    outgoingLight+=vec3(.28,.26,.23)*abrasion;
-    float flank=smoothstep(39.8,40.5,abs(panelPos.z));
-    float line=texture2D(grainMap,vec2(.00039*panelPos.x,.018*panelPos.y+.00062*panelPos.x)).r;
-    float scuff=smoothstep(.72,.93,line)*smoothstep(-.06,.4,grain.g);
-    outgoingLight+=vec3(.22,.21,.19)*scuff*flank*(.15+edge+rim);
     ${backing?`
     float cavity=1.-smoothstep(.25,1.15,pow(abs(panelPos.z+7.9)/6.7,4.)+pow(abs(panelPos.x-5.)/13.,4.));
     outgoingLight*=1.-.33*cavity*(1.-smoothstep(13.,19.,panelPos.y));`:''}
     outgoingLight*=1.-.31*rim;
     outgoingLight+=reflected*(.16+.63*rim)+max(light-.83,vec3(0.))*(.21+.30*rim)*detail;
+    // Stretched scratches and short, irregular flecks respond to
+    // different events. Cleaning never repairs the folded lip.
+    float line=texture2D(grainMap,vec2(.00039*panelPos.x,.018*panelPos.y+.00062*panelPos.x)).r;
+    float band=1.-smoothstep(4.,13.,abs(panelPos.y-6.+.031*panelPos.x));
+    float scuff=smoothstep(.63,.86,line+.22*peel.y)*smoothstep(-.19,.33,grain.g);
+    float rub=condition.y*flank*band*(.065+.86*scuff);
+    outgoingLight=mix(outgoingLight,vec3(.56,.53,.49),rub);
+    float crumbs=smoothstep(.13,.33,grain.r+.45*peel.x);
+    float coverage=film*(.21+.18*peel.y+.66*crumbs);
+    outgoingLight=mix(outgoingLight,vec3(.038,.033,.031)*(.9+.75*grain.b),coverage);
     float knee=.78,roll=1.04;
     ${shoulder}
    }else{
     outgoingLight+=hallReflection(P,R,.055)*(.14+.53*rim)*(.65+.35*smoothstep(-.12,.32,R.y));
+    outgoingLight=mix(outgoingLight,vec3(.035),.31*film);
    }
    ${backing?'}':''}`);
 }

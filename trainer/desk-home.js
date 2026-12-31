@@ -7,7 +7,7 @@ import {shellNames,finishId,liveryFor} from './paint.js';
 import {localDesk} from './pit-parts.js';
 import {classes} from './classes.js';
 import {worst} from './damage.js';
-import {maintenanceDue} from './mechanics.js';
+import {displayCondition,maintenanceDue} from './mechanics.js';
 import {spareFit} from './refit.js';
 const $=id=>document.getElementById(id);
 const label=id=>classes.find(c=>c.id===id).name;
@@ -67,7 +67,7 @@ export function workplace(ui){
       const laps=(s.otherLaps??0)+s.laps.length;
       const info=laps+' кр. · '+clearance(s);
       b.title=[label(key),s.car.kit.frame,info,note,s.sparePair?'Снятая пара':''].filter(Boolean).join(' · ');
-      entry.rack[key]={info,note,wear:s.tyres,damage:s.damage};
+      entry.rack[key]={info,note,wear:s.tyres,damage:displayCondition(s)};
      }
      b.setAttribute('aria-label',b.title);
     }

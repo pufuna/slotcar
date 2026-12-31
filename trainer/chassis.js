@@ -24,7 +24,7 @@ import {outrunner} from './brushless.js';
 import {productionMounts} from './production.js';
 import {wingMounts,wingSeat,wingFoot} from './wing-spec.js';
 import {pivotMM} from './drive.js';
-import {metal} from './model-finish.js';
+import {bindFinish,metal} from './model-finish.js';
 import {pickups} from './pickup.js';
 import {buildFrame,stamping} from './frame.js';
 import {drives,sideGear} from './drive.js';
@@ -104,7 +104,9 @@ export function fitMounts(car,id,setup){
  const offsets=body.map(m=>m.position.z);
  const brush=car.getObjectByName('brush-left'),height=brush.position.y;
  const flex=closedArch(id)&&archView(id,body,car);
- car.setDamage=d=>{
+ const finish=bindFinish(car);
+ car.setDamage=(d,condition=d)=>{
+  finish(d,condition);
   const offset=shellShift(id,d)/shellUnit(id);
   for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+offset;
   if(flex)flex(d);

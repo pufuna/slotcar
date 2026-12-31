@@ -2,7 +2,7 @@ import {supply,chokeResistance,trackVolts} from './instruments.js';
 import {driveMoments,supportReaction} from './reaction.js';
 import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun,conductance,brushDrag,pickupEfficiency} from './brake.js';
-import {newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
+import {collectDust,newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
 import {shellDrag} from './shell-fit.js';
 import {intact,damageGrip} from './damage.js';
@@ -271,7 +271,9 @@ export class Session{
    // Energy dissipated per metre. Leave the calibrated rolling wear
    // alone on a straight, in a mixed-version heat or at a standstill.
    const extra=advance*resistance/(referenceSpeed*6);
+   const {leftLoss,rightLoss}=this.tyres;
    this.tyres.advance(dt,exposure(dt,advance,this.spin,this.slide)+extra,this.skew);
+   collectDust(mech,advance,this.tyres.leftLoss-leftLoss,this.tyres.rightLoss-rightLoss);
   }
   this.contact.deposit(advance,this.slide,this.spin);
   this.rollTravel+=advance;this.s+=advance;

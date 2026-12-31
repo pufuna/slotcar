@@ -14674,3 +14674,105 @@ test('Solder masks remain in their metal batches, heated tubes match the joints 
   }
  }finally{delete globalThis.document}
 });
+
+import {collectDust,displayCondition} from './mechanics.js';
+test('Rubber deposits follow metres and the measured loss on each side, independent of tick size',()=>{
+ const whole=newMechanics(),split=newMechanics();
+ collectDust(whole,0,.4,.6);
+ assert.deepEqual(whole,newMechanics());
+ collectDust(whole,1700,.12,.08);
+ for(let i=0;i<5000;i++)collectDust(split,1700/5000,.12/5000,.08/5000);
+ assert.ok(whole.dustL>whole.dustR&&whole.dustR>.5&&whole.dustL<1);
+ for(const side of ['dustL','dustR'])assert.ok(Math.abs(whole[side]-split[side])<1e-12);
+ const old=newMechanics({gear:.6});
+ assert.equal(old.dustR,0);assert.equal(old.dustL,0);
+ assert.deepEqual(newMechanics({...old,dustL:-.1,dustR:NaN}),old);
+ const capped=newMechanics({dustL:99,dustR:1});
+ collectDust(capped,1e5,.1,.1);
+ assert.equal(capped.dustL,1);assert.equal(capped.dustR,1);
+});
+
+test('A lane transfer, free axle, deslot, tyre swap or storage cannot wipe or add chassis dust',()=>{
+ const lanes=freshLanes(),box=new PracticeCase();
+ for(const {id} of classes){
+  const s=new Session(3,tunedProfile(id),circuit(),lanes[3]);
+  s.roll(20);s.tyres.advance(14);
+  assert.equal(s.mechanics.dustL,0);
+  const a=s.tyres.leftLoss,b=s.tyres.rightLoss;
+  for(let i=0;i<850;i++)s.tick(.16);
+  const expected=newMechanics();
+  collectDust(expected,s.rollTravel,s.tyres.leftLoss-a,s.tyres.rightLoss-b);
+  assert.ok(expected.dustL>0);
+  const check=state=>{
+   for(const side of ['dustL','dustR'])assert.ok(Math.abs(state.mechanics[side]-expected[side])<1e-12,id);
+  };
+  check(s);
+  s.deslot();
+  while(s.out)s.tick(1);
+  check(s);
+  const moved=changePracticeLane(s,4,lanes);
+  check(moved);
+  const swapped=changePair(moved);
+  check(swapped);
+  assert.equal(swapped.tyres.seconds,0);
+  const other=new Session(4,tunedProfile(id==='g7'?'es24':'g7'),s.course,lanes[4]);
+  box.exchange(swapped,other);box.advance(15);
+  assert.equal(other.mechanics.dustL,0);
+  check(box.preview(other,s.car,lanes));
+  box.clear();
+ }
+});
+
+test('Removing dust leaves tyre condition, lane rubber, heat, damage and pace unchanged',()=>{
+ for(const course of ['ufa','umelets','orsk','kuznetsk','anaconda']){
+  const profile=tunedProfile('es32');
+  const a=new Session(2,profile,circuit(course)),b=new Session(2,profile,a.course);
+  a.mechanics.dustL=.8;a.mechanics.dustR=.63;
+  for(let i=0;i<4800;i++){a.tick(.16);b.tick(.16)}
+  assert.ok(a.laps.length,course);
+  assert.deepEqual(a.laps,b.laps);
+  assert.deepEqual(a.damage,b.damage);
+  assert.deepEqual(a.tyres,b.tyres);
+  assert.deepEqual(a.contact.lane,b.contact.lane);
+  for(const key of ['motorTemp','s','v','wheelTravel','clock'])assert.equal(a[key],b[key]);
+  assert.ok(a.mechanics.dustL>b.mechanics.dustL);
+ }
+});
+
+test('Paint scuffs follow the hit side independently of tyre spray and mirrored frame metal',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const profile=tunedProfile(id),s=new Session(3,profile);
+   s.mechanics.dustL=.42;s.mechanics.dustR=.14;
+   const car=buildModel(id,'mint',false,profile.tyres,false,profile.setup);
+   let metal,paint;
+   car.traverse(o=>{
+    const m=o.material;
+    if(m?.frameHand)metal=m;
+    if(m?.customProgramCacheKey?.()==='paintedLexan'||m?.name==='f132-lexan')paint=m;
+   });
+   assert.ok(paint&&metal,id);
+   assert.equal(metal.frameHand.value,id==='f132'?1:-1);
+   assert.equal(paint.finishState,metal.finishState);
+   const v=paint.finishState.value;
+   car.setDamage(s.damage,s.mechanics);
+   assert.deepEqual(v.toArray(),[.42,.14,0,0]);
+   for(const side of [-1,1]){
+    s.damage=intact();
+    impact(s,8,-.65,side);
+    const preview=displayCondition(s,true);
+    car.setDamage(preview);
+    assert.deepEqual([v.x,v.y],[0,0]);
+    assert.ok(side>0?v.z>0&&v.w===0:v.w>0&&v.z===0);
+    straighten(preview);car.setDamage(preview);
+    assert.deepEqual(v.toArray(),[0,0,0,0]);
+    car.setDamage(displayCondition(s));
+    assert.deepEqual([v.x,v.y],[.42,.14]);
+    assert.ok(v.z+v.w>0);
+   }
+   car.setDamage(intact());assert.deepEqual(v.toArray(),[0,0,0,0]);
+  }
+ }finally{delete globalThis.document}
+});

@@ -8,7 +8,7 @@ import {workplace} from './desk-home.js';
 import {pilotStats} from './pilot-stats.js';
 import {statisticsPanel} from './stats-ui.js';
 import {serviceMenu} from './service-ui.js';
-import {maintenanceDue,operations} from './mechanics.js';
+import {displayCondition,maintenanceDue,operations} from './mechanics.js';
 import {localDesk} from './pit-parts.js';
 import {pitMenu} from './pit-menu.js';
 import {trackBuilder} from './builder.js';
@@ -540,7 +540,7 @@ function describeRace({course:id,model:mid,tyres,laps,format}){
 // circuit before accepting a grid without losing an unfinished solo run.
 let hostHall,hostSurface;
 function pilotEntry(){
- return {profile:model,wear:game.tyres,damage:game.damage,paint:schemeFor(model.id).id,
+ return {profile:model,wear:game.tyres,damage:displayCondition(game),paint:schemeFor(model.id).id,
   name:nickname(localStorage.pilotName)||'Пилот',lane:game.index,color:laneColor(game.index,course.id),
   number:laneNumber(game.index,course.id),data:localDesk()};
 }
@@ -970,7 +970,7 @@ function tyrePanel(spare=false){
 }
 function fitPair(reset,fit=viewingSpare?spareFit(game):null){
  text('fitName',fit?'Примерка снятой пары':'Задняя ось');
- pits.fit(fit?.profile??model,'wheels',null,game.damage,reset,fit?.tyres??game.tyres);
+ pits.fit(fit?.profile??model,'wheels',null,displayCondition(game),reset,fit?.tyres??game.tyres);
 }
 $('modal').addEventListener('close',()=>{
  if(!$('modal').open){
@@ -1050,7 +1050,7 @@ function serviceDesk(which){
  $('fitLabel').textContent='Рабочее место   /   '+model.name;
  $('fitName').textContent=wheels?'Задняя ось':model.kit.name;
  $('fitHint').textContent='Повернуть мышью  ·  Приблизить колёсиком';
- const look=reset=>wheels?fitPair(reset):pits.fit(model,'gear',null,game.damage,reset,game.tyres);
+ const look=reset=>wheels?fitPair(reset):pits.fit(model,'gear',null,displayCondition(game),reset,game.tyres);
  $('fitReset').onclick=()=>look(true);
  look(true);
 }
@@ -1408,7 +1408,7 @@ function render(delta,now){
   else mesh.aimPickup(body.heading,body.grade);
   mesh.setLaneLight(preview&&onMat()?null:course.laneLight,race.index,race.track.roadUV(distance),loose);
   mesh.setWear(race.tyres);
-  mesh.setDamage(race.damage);
+  mesh.setDamage(race.damage,race.mechanics);
   mesh.setWheelTravel(preview?previewTravel*race.tyres.ratio:view.driveTravel,preview?previewTravel:view.rollTravel);
   return {body,view,distance,yaw:pose.yaw};
  }

@@ -26,12 +26,28 @@ export function overhaul(state,car,job){
  return true;
 }
 export function newMechanics(saved){
- const state={axleTurns:0,motorTurns:0,dry:0,support:0,gear:0,bearing:0,carbon:0,collector:0};
+ const state={axleTurns:0,motorTurns:0,dry:0,support:0,gear:0,bearing:0,carbon:0,collector:0,dustL:0,dustR:0};
  if(saved)for(const key of Object.keys(state)){
   const value=saved[key];
   if(Number.isFinite(value)&&value>=0)state[key]=key.endsWith('Turns')?value:Math.min(1,value);
  }
  return state;
+}
+
+// Cosmetic coverage on the car, independent of the fitted tyre pair.
+// Road pickup follows metres, tyre spray follows the actual loss of
+// radius in mm. Add optical depths so splitting a step changes nothing.
+export function collectDust(m,metres,lostL,lostR){
+ if(!(metres>0))return;
+ const road=metres/14000;
+ m.dustL=1-(1-m.dustL)*Math.exp(-road-11*Math.max(0,lostL));
+ m.dustR=1-(1-m.dustR)*Math.exp(-road-11*Math.max(0,lostR));
+}
+
+// Use a snapshot for the desk, drawer and repair preview. The running
+// meshes take both live objects directly, with no allocation per frame.
+export function displayCondition({damage,mechanics:m},clean=false){
+ return {...damage,dustL:clean?0:m.dustL,dustR:clean?0:m.dustR};
 }
 
 // Integrate actual sponge rotation including slip and de-slot coast.

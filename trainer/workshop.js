@@ -161,9 +161,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   const delta=key=>{const n=(profile[key]/defaults[key]-1)*100;return (n>0?'+':'')+fmt(n)+'%'};
   $('tuneDelta').textContent='К базовой настройке　·　Тяга '+delta('power')+'　·　Тормоз '+delta('braking')+'　·　Базовый зацеп '+delta('grip');
   const repaired=repairs.changed;
-  $('tuneApply').textContent=changed||swap||renew?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':'Готово';
+  $('tuneApply').textContent=changed||swap||renew?(locked?'Сохранить в карьере':temporary?'Взять в заезд':swap||active===RACK?'На стапель':'Применить'):repaired?'Завершить ремонт':repairs.cleaning?'Завершить чистку':'Готово';
   $('tuneApply').onclick=()=>{
-   if(repaired)repairs.commit();
+   if(!plan?.restart&&(repaired||repairs.cleaning))repairs.commit();
    close(changed||swap?s:null,true,repaired,renew);
   };
   const hint=$('fitHint');
