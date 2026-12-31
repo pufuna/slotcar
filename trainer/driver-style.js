@@ -1,3 +1,5 @@
+import {pilotNames} from './pilot-style.js';
+
 // The same indices as pilot-scene: local, permanent roster and the eight
 // fallback posts for online participants. No dependence on heat or lane draw.
 const kits=[
@@ -31,3 +33,17 @@ function look(id){
 }
 const profiles=Array.from({length:48},(_,index)=>look(index));
 export const driverStyle=id=>profiles[id];
+
+// In spectator mode the watched bot still has its own identity. Online
+// names, including names identical to bots, must never pick a roster ID.
+export const rosterFace=name=>pilotNames.indexOf(name)+1;
+export function driverId(s,local){
+ return rosterFace(s.pilotStyle?.name)||(local?0:40+s.index);
+}
+
+// Older career saves predate the numeric identity. Only these entries
+// need a name lookup. A saved local nickname can match a roster name.
+export function podiumFace({appearance,name}){
+ if(Number.isInteger(appearance)&&profiles[appearance])return appearance;
+ return rosterFace(name);
+}

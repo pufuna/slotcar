@@ -289,6 +289,9 @@ export function padUI(ui){
    if(menu===$('podium')){
     if(action==='back'||action==='start'){menu.close();mark(initial(dialog()||document));return}
     if(action==='prev'||action==='next'){ui.turnPodium(action==='next'?1:-1);return}
+    if(action==='camera'||action==='inspect'){
+     activate($('podiumFocus').children[action==='camera'?0:1]);return;
+    }
    }
    // View selects the way out. Only an explicit A press ends a race.
    if(action==='view'){

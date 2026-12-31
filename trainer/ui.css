@@ -1422,6 +1422,8 @@ body:not(.driving) #lapDelta{display:none}
 #podiumTools button{padding:0 .88vw;min-width:0;white-space:nowrap;overflow:hidden}
 #podiumFocus{margin:auto;flex:1}
 #podiumFocus button{display:block;text-overflow:ellipsis}
+#podiumFocus button:nth-child(-n+2){flex:none}
+#podiumFocus .pointed{box-shadow:inset 0 0 0 2px var(--red);background:var(--wash);color:var(--red)}
 #podiumFocus [aria-pressed=true],#room #roomPodium,#tourPodium,#botPodium{color:white;background:var(--red)}
 #room #roomPodium{width:100%;margin-top:12px}
 #podiumTools :is(#podiumLeft,#podiumRight){font-size:1.55em;line-height:1;width:2em}

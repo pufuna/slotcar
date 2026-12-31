@@ -51,6 +51,16 @@ function actorBuffers(size,old){
  };
 }
 export function steward(index,driver=false){
+ return person(index,driver,false);
+}
+
+// The photograph ends above the wrists. Skip the lower body, controller,
+// hands and leads instead of hiding their triangles behind the podium.
+export function prizeWinner(index){
+ return person(index,true,true);
+}
+
+function person(index,driver,photo){
  scratch??=actorBuffers(16384);
  const {triangles,reduced}=scratch;
  triangles.length=reduced.length=0;
@@ -93,7 +103,7 @@ export function steward(index,driver=false){
     }
    }
   }
-  if(driver)distantPart(reduced,bones[joint].name,base,rings,n);
+  if(driver&&!photo)distantPart(reduced,bones[joint].name,base,rings,n);
   const last=base+(rings.length-1)*n;
   for(let i=2;i<n;i++)triangles.push(base,base+i,base+i-1,last,last+i-1,last+i);
  }
@@ -123,20 +133,22 @@ export function steward(index,driver=false){
   const q=2*Math.sin(11*a+j*.88)+2*Math.cos(7*a-j*.35);
   p.z+=q*Math.cos(a);p.x+=q*Math.sin(a);
  };
- attach('pelvis');
- loft(pants,[[-89,109,66,-9,0,.65],[-39,158,103,-13],[-8,163,113,-9],[72,148,driver?94:104,0,0,.72]],16);
- for(const side of [-1,1]){
-  attach('shoe'+side);
-  loft(shoe,[[0,48,123,49,0,.46,0x969ca4],[7,54,128,49,0,1,0xa3a8ae],[18,56,129,50,0,1,0xc8cbcb],[23,55,126,50,0,.9,shoe],
-   [39,53,124,48],[54,50,110,38],[72,49,78,8],[97,49,54,0],[104,40,43,0,0,.45]],14);
-  for(let i=0;i<4;i++)oval(0x6c7582,0,75-i*5,74+i*14,27,3,5,6);
-  attach('leg'+side);
-  loft(pants,[[-451,55,54,-2],[-432,66,66,0],[-406,67,73,0],[-373,73,72,-2],
-   [-253,79,88,-2],[-157,82,94,-12],[-75,81,101,-7],[-23,driver?74:80,driver?82:99,1],[35,65,79,-10,0,.65]],12,wrinkle);
-  attach('calf'+side);
-  loft(pants,[[-441,56,58,0,0,.62],[-435,64,64,4],[-424,65,65,5],[-416,59,62,-1,0,.78],
-   [-390,61,62,1],[-364,57,61,-2],[-240,62,73,-12],[-171,67,79,-14],[-64,62,68],
-   [-38,67,71],[-27,66,71,0,0,.87],[0,69,69],[26,61,58]],12,wrinkle);
+ if(!photo){
+  attach('pelvis');
+  loft(pants,[[-89,109,66,-9,0,.65],[-39,158,103,-13],[-8,163,113,-9],[72,148,driver?94:104,0,0,.72]],16);
+  for(const side of [-1,1]){
+   attach('shoe'+side);
+   loft(shoe,[[0,48,123,49,0,.46,0x969ca4],[7,54,128,49,0,1,0xa3a8ae],[18,56,129,50,0,1,0xc8cbcb],[23,55,126,50,0,.9,shoe],
+    [39,53,124,48],[54,50,110,38],[72,49,78,8],[97,49,54,0],[104,40,43,0,0,.45]],14);
+   for(let i=0;i<4;i++)oval(0x6c7582,0,75-i*5,74+i*14,27,3,5,6);
+   attach('leg'+side);
+   loft(pants,[[-451,55,54,-2],[-432,66,66,0],[-406,67,73,0],[-373,73,72,-2],
+    [-253,79,88,-2],[-157,82,94,-12],[-75,81,101,-7],[-23,driver?74:80,driver?82:99,1],[35,65,79,-10,0,.65]],12,wrinkle);
+   attach('calf'+side);
+   loft(pants,[[-441,56,58,0,0,.62],[-435,64,64,4],[-424,65,65,5],[-416,59,62,-1,0,.78],
+    [-390,61,62,1],[-364,57,61,-2],[-240,62,73,-12],[-171,67,79,-14],[-64,62,68],
+    [-38,67,71],[-27,66,71,0,0,.87],[0,69,69],[26,61,58]],12,wrinkle);
+  }
  }
  attach('torso');
  if(driver)shirt(tools,index,style);
@@ -164,7 +176,7 @@ export function steward(index,driver=false){
   for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
  attach('head');
- if(driver)portrait(tools,index,style);
+ if(driver)portrait(tools,index,style,photo);
  else{
   // Sculpt cheeks, sockets, nose bridge, jaw and a recessed hairline.
   const jaw=index%2?1:.91;
@@ -216,6 +228,7 @@ export function steward(index,driver=false){
    loft(face,[[-283,15,13,0,0,.71],[-276,22,22,0,0,.8],[-267,26,25],[-258,28,27],
     [-235,29,27],[-207,31,29],[-167,36,33,1],[-141,40,36,2],[-91,47,42,5],
     [-45,45,43,3],[-16,42,41],[6,43,40],[27,33,31]],20);
+   if(photo)continue;
    tools.finish(.75);
    const band=side===1?dark:accent;
    loft(band,[[-274,29,28,0,0,.69],[-272,32,31],[-268,33,32],[-248,34,32],[-245,33,31],[-243,31,30]],24);
@@ -242,7 +255,7 @@ export function steward(index,driver=false){
   attach('thumb'+side);
   loft(glove,[[-57,7,7,-1,0],[-51,11,10,-6,side*2],[-25,12,13,-9,side*7],[-4,13,16,-5,side*6],[7,13,12,2]],9);
  }
- if(driver)leads(tools,statures[index%8],-floor,index);
+ if(driver&&!photo)leads(tools,statures[index%8],-floor,index);
  const geometry=new T.BufferGeometry();
  const attribute=(name,src,n)=>geometry.setAttribute(name,new T.BufferAttribute(src.slice(0,n*size),n));
  attribute('position',scratch.points,3);
@@ -250,7 +263,7 @@ export function steward(index,driver=false){
  attribute('skinIndex',scratch.indices,4);
  attribute('skinWeight',scratch.weights,4);
  let nearCount;
- if(driver)nearCount=driverRanges(geometry,triangles.view(),reduced.view());
+ if(driver&&!photo)nearCount=driverRanges(geometry,triangles.view(),reduced.view());
  else{geometry.setIndex(new T.Uint16BufferAttribute(triangles.view(),1));geometry.computeVertexNormals()}
  if(driver)attribute('finish',scratch.surfaces,3);
  const material=driver?driverMaterial(style):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});

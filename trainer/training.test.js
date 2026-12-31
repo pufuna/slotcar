@@ -16745,3 +16745,126 @@ test('Gaze stays still at the same clock tick and returns to centre when time re
  assert.ok(Math.abs(rig.glance)<1e-10);
  team.release();
 });
+
+import {driverId,podiumFace} from './driver-style.js';
+import {prizeWinner} from './marshal-model.js';
+
+test('Winners follow the finish order even when the network guest, host and a bot use the same nickname',()=>{
+ const course=circuit('orsk');
+ const cars=[1,5,3].map(index=>new Session(index,tunedProfile('prod24'),course));
+ const [host,guest,third]=cars;
+ const name=()=>pilotNames[0];
+ const paint=s=>'paint-'+s.index;
+ host.finish=43;guest.finish=40;
+ assert.equal(sprintPodium(cars,name,paint,true,guest),undefined);
+ third.finish=42;
+ for(const local of cars){
+  const photo=sprintPodium(cars,name,paint,true,local);
+  assert.deepEqual(photo.drivers.map(podiumFace),[guest,third,host].map(s=>s===local?0:40+s.index));
+  assert.deepEqual(photo.drivers.map(d=>d.paint),[guest,third,host].map(paint));
+  assert.equal(photo.drivers.filter(d=>d.appearance===0).length,1);
+ }
+ host.pilotStyle=styleFor(1);
+ third.pilotStyle=styleFor(2);
+ host.finish=null;
+ const snapshot=sprintPodium([guest,host,third],name,paint);
+ assert.ok(snapshot.snapshot);
+ assert.deepEqual(snapshot.drivers.map(podiumFace),[0,2,1]);
+ assert.equal(snapshot.drivers[2].finish,null);
+ assert.equal(podiumFace({name:pilotNames[23]}),24);
+ assert.equal(podiumFace({appearance:98,name:'Вы'}),0);
+});
+
+test('A saved podium keeps a reseeded finalist with their own name, portrait, paint and last lane',()=>{
+ const series=createSeries({model:'es24',count:8,course:'ufa',name:pilotNames[6],lane:1,russian:true,
+  paint:'azure',shell:1,tyres:'black',setup:{pinion:7,spur:38}});
+ series.phase='final';series.round=7;series.done=true;
+ series.pilots[1].name=pilotNames[26];
+ series.pilots[2].name=pilotNames[30];
+ for(const p of series.pilots){
+  p.seed=p.id+1;
+  p.score.laps=90-p.id;
+  p.history=[{lane:8-p.id},{lane:p.id+1}];
+ }
+ series.pilots[2].dsq=true;
+ series.pilots[1].score.laps=92;
+ const result=cupPodium(series);
+ const snapshot=JSON.parse(JSON.stringify(result));
+ assert.deepEqual(snapshot.drivers.map(podiumFace),[27,0,3]);
+ for(const [i,id] of [1,0,3].entries()){
+  const entry=snapshot.drivers[i];
+  assert.equal(entry.name,series.pilots[id].name);
+  assert.equal(entry.lane,id+1);
+  assert.equal(entry.paint,racePaint(series,id));
+  const style=styleFor(id,entry.name);
+  assert.equal(podiumFace(entry),driverId({pilotStyle:style},true));
+ }
+ series.pilots[1].name='Другой';
+ series.config.paint='scarlet';
+ series.config.setup.pinion=8;
+ series.pilots[0].history.at(-1).lane=3;
+ assert.deepEqual(snapshot,result);
+});
+
+test('Winners retain the correct geometry and eyelids without making unused limbs, controls or leads',()=>{
+ for(let id=0;id<48;id++){
+  const {mesh,joints:j,nearCount}=prizeWinner(id);
+  assert.equal(nearCount,undefined);
+  assert.ok(j.head&&j.torso&&j.eyes&&j['iris-1']&&j.iris1&&j['arm-1']&&j.fore1);
+  for(const name of ['leg1','shoe1','hand1','lever','loom','brakeKnob','handle'])assert.equal(j[name],undefined);
+  const g=mesh.geometry;
+  assert.ok(g.index.count>0&&g.index.count<3*12500);
+  assert.ok(g.index.array.every(v=>v<g.attributes.position.count));
+  assert.ok(g.attributes.position.array.every(Number.isFinite));
+  mesh.skeleton.dispose();mesh.material.dispose();g.dispose();
+ }
+});
+
+import {podiumOrder,podiumPick} from './podium.js';
+
+test('Podium picks the driver directly above a result in both layouts, leaving the heading alone',()=>{
+ for(const [count,order] of [[2,[1,0]],[3,[1,0,2]]]){
+  assert.deepEqual(podiumOrder(count),order);
+  for(const [column,rank] of order.entries()){
+   for(const y of [.147,.4,.76,.999]){
+    for(const dx of [.01,.5,.99])assert.equal(podiumPick(count,(column+dx)/count,y),rank);
+   }
+  }
+  for(const [x,y] of [[.5,.14],[-.1,.5],[1,.5],[.4,1],[NaN,NaN]])assert.equal(podiumPick(count,x,y),null);
+ }
+});
+
+test('Two online podiums agree on times, paints and places while each client sees its own pilot',()=>{
+ const course=circuit('orsk');
+ const lanes=[6,1];
+ const hosts=lanes.map(()=>new HeatQueue(lanes.map(index=>new Session(index,tunedProfile('prod24'),course)),5));
+ const runs=hosts.map((q,i)=>autoDriver(q.cars[i],i?1.5:1,()=>.5));
+ const podium=(q,i)=>sprintPodium(q.cars,()=>pilotNames[0],s=>s.index===6?'azure':'scarlet',true,q.cars[i]);
+ let waited=false;
+ for(let tick=0;tick<240*100;tick+=4){
+  const elapsed=(tick+4)/240;
+  for(let i=0;i<2;i++){
+   const q=hosts[i];
+   q.submit(lanes[i],elapsed,runs[i](tick),.55,0,data=>assert.ok(hosts[1-i].enqueue(lanes[i],data,elapsed)));
+  }
+  for(const q of hosts)q.drain();
+  const finished=hosts[0].cars.filter(s=>s.finish!=null).length;
+  if(finished===2)break;
+  if(finished===1&&!waited){
+   waited=true;
+   assert.deepEqual(hosts.map(podium),[undefined,undefined]);
+  }
+ }
+ assert.ok(waited);
+ const [a,b]=hosts.map(podium);
+ assert.equal(a.drivers.length,2);
+ for(const [rank,first] of a.drivers.entries()){
+  const second=b.drivers[rank];
+  const host=first.paint==='azure';
+  assert.equal(first.appearance,host?0:41);
+  assert.equal(second.appearance,host?46:0);
+  assert.equal(first.laps,5);
+  assert.ok(first.finish>0&&first.best>0);
+  assert.deepEqual({...first,appearance:second.appearance},second);
+ }
+});

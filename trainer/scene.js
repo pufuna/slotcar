@@ -660,7 +660,7 @@ const multiplayer=friends({pits,
   if(racing)stats.sprint(s,cars,true);
   else stats.drive(s,'practice');
  },
- podium:(heat,name)=>awards.show(sprintPodium(heat,name,raceLivery,true)),
+ podium:(heat,name)=>awards.show(sprintPodium(heat,name,raceLivery,true,game)),
  options(){
   const opts={course:course.id,model:model.id,tyres:model.tyres,lane:game.index};
   return {...opts,description:describeRace(opts)+'　·　Дорожка '+laneNumber(game.index,course.id)};

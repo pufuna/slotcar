@@ -2,7 +2,7 @@ import * as T from 'three';
 import {steward,contacts,statures,upper,lower,thigh,shin} from './marshal-model.js';
 import {bend,floor} from './marshal-pose.js';
 import {pilotStation} from './lanes.js';
-import {pilotNames} from './pilot-style.js';
+import {driverId} from './driver-style.js';
 import {hold,panelDistance} from './pilot-model.js';
 import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
 import {panelPose} from './hand-controller.js';
@@ -18,10 +18,6 @@ export function showDrivers(pref,level,heat,mode){
  return mode==='stations'||pref==='all'||!!heat&&(pref==='race'||pref==='auto'&&level>0);
 }
 
-function driverId(s,local){
- const roster=pilotNames.indexOf(s.pilotStyle?.name);
- return roster>=0?roster+1:local?0:40+s.index;
-}
 const poses=Array.from({length:48},(_,i)=>hold(i));
 
 export function stationCamera(camera,aim,course,watch,lens,local){

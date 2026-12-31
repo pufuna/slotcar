@@ -28,12 +28,13 @@ const skull=[
 ];
 const angles=[0,.062,.123,.192,.263,.332,.399,.48,.61,.8,1.04,1.31,1.57,1.87,2.18,2.5,2.82,pi];
 const half=angles.length-1;
-export function portrait(tools,i,style){
+export function portrait(tools,i,style,photo=false){
  const {face,hair,beard:bearded}=style;
  const {attach,finish,loft,oval}=tools;
  const jaw=.945+.095*Math.sin(1.7*i+.4);
  const width=1+.048*Math.sin(i*1.82),bridge=.98+.14*Math.cos(i*1.32);
  const lip=mix(face,0x912f30,.44);
+ const expression=photo?4.7+Math.sin(i):(i%3-1)*2.6;
  finish(.65);
  loft(face,skull.map(([y])=>[y,1,1]),half*2,(p,a,j)=>{
   const k=Math.round(a*half/pi);
@@ -63,7 +64,7 @@ export function portrait(tools,i,style){
    z+=5.8*bulb((x-12)/5.5)*bulb((y-69)/5)-2*bulb((x-8)/4)*bulb((y-65)/3);
    z-=2.2*bulb((x-16)/8)*bulb((y-60)/8);
    z-=2*bulb(x/3)*bulb((y-54)/6);
-   h+=(i%3-1)*2.6*bulb((x-22)/9)*bulb((y-40)/13);
+   h+=expression*bulb((x-22)/9)*bulb((y-40)/13);
    if(y>=34&&y<=50){
     const t=1-smoothstep(x,11,26);
     z+=t*Math.max(0,f-front);

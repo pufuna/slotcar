@@ -6,7 +6,10 @@ import {stripeColor} from './lanes.js';
 import {liveryFor} from './paint.js';
 import {tunedProfile} from './setup.js';
 import {equipmentLine} from './opponents.js';
-import {podiumLayout} from './podium.js';
+import {podiumLayout,podiumOrder,podiumPick} from './podium.js';
+import {celebration} from './prizes.js';
+
+const winners=-2,models=-1;
 
 const $=id=>document.getElementById(id);
 const metal=['#ffcb59','#d8e6f4','#ee9863'];
@@ -70,10 +73,24 @@ function presentation(entries,environment){
  const blocks=steps.map(rostrum);
  world.add(...blocks);
  const camera=new T.OrthographicCamera(-1,1,1,-1,1,5000);
- return {world,camera,align(focus,angle){
+ let ceremony;
+ const original={world,camera};
+ return {release(){
+  if(ceremony){
+   ceremony.world.traverse(o=>o.skeleton?.dispose());
+   releaseDisplay(ceremony.world);
+  }
+  releaseDisplay(world);
+ },align(focus,angle){
+  if(focus===winners){
+   ceremony??=celebration(entries,cars,environment);
+   ceremony.align(angle);
+   return ceremony;
+  }
   const single=focus>=0;
   const visible=new T.Box3();
   for(const [i,{pivot}] of cars.entries()){
+   if(pivot.parent!==world)world.add(pivot);
    const shown=!single||focus===i;
    pivot.visible=blocks[i].visible=shown;
    if(!shown)continue;
@@ -92,6 +109,7 @@ function presentation(entries,environment){
   camera.left=-half;camera.right=half;camera.top=half/3;camera.bottom=-half/3;
   camera.position.set(0,Math.sin(pitch)*1250,Math.cos(pitch)*1250).add(target);
   camera.lookAt(target);camera.updateProjectionMatrix();
+  return original;
  }};
 }
 
@@ -121,7 +139,7 @@ export function photograph(renderer,stage,w=1920,h=640){
 
 function poster(canvas,photo,record,entries,venue,focus){
  const ctx=canvas.getContext('2d'),w=canvas.width,ink='#2b2422',muted='#625c58',red='#c23424';
- const single=focus>=0,order=single?[focus]:entries.length===2?[1,0]:[1,0,2];
+ const single=focus>=0,order=single?[focus]:podiumOrder(entries.length);
  const fill=(x,y,b,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,b,h)};
  function type(text,x,y,size,weight=750,color=ink,max=w,face='Manrope'){
   ctx.fillStyle=color;ctx.font=weight+' '+size+'px '+face+', sans-serif';ctx.fillText(text,x,y,max);
@@ -142,7 +160,7 @@ function poster(canvas,photo,record,entries,venue,focus){
  type([record.mode,note].filter(Boolean).join('    ·    '),1865,135,31,680,muted,1400);
  fill(52,164,1816,2,'#4439332c');
  for(let i=0;i<8;i++)for(let j=0;j<2;j++)if((i+j)%2===0)fill(51+i*17,104+j*17,17,17,'#40373038');
- if(!single){
+ if(focus===models){
   ctx.save();ctx.translate(960,684);ctx.scale(1,.13);
   const shade=ctx.createRadialGradient(0,0,95,0,0,954);
   shade.addColorStop(0,'#231d18b0');shade.addColorStop(.81,'#231d184d');shade.addColorStop(1,'#231d1800');
@@ -160,7 +178,7 @@ function poster(canvas,photo,record,entries,venue,focus){
   type(best(entry),x,962,31,650,muted,span-72);
   if(single){
    ctx.textAlign='left';
-   type('Дорожка '+entry.lane,54,870,35,800,ink,440);
+   if(entry.lane)type('Дорожка '+entry.lane,54,870,35,800,ink,440);
    type(entry.tyres==='colour'?'Цветная резина':'Чёрная резина',54,925,30,650,muted);
    ctx.textAlign='right';
    type(entry.profile.kit.frame,1865,870,34,800,ink,540);
@@ -171,24 +189,49 @@ function poster(canvas,photo,record,entries,venue,focus){
 
 export function awardsView(renderer,pits){
  const dialog=$('podium'),canvas=$('awards'),list=$('podiumFocus');
- let stage,focus=-1,angle=0,record,entries,venue;
+ let stage,focus=winners,angle=0,record,entries,venue,overview,overviewAngle,pointed;
+ function highlight(key){
+  const button=key==null?null:list.children[key-winners];
+  if(button===pointed)return;
+  pointed?.classList.remove('pointed');
+  pointed=button;
+  pointed?.classList.add('pointed');
+  canvas.style.cursor=button?(key<0?'zoom-out':'zoom-in'):'';
+ }
+ function pick(event){
+  if(!stage)return null;
+  const r=canvas.getBoundingClientRect();
+  const i=podiumPick(entries.length,(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height);
+  return i!=null&&focus>=0?overview:i;
+ }
+ function select(index,restore=false){
+  highlight(null);
+  if(focus<0){overview=focus;overviewAngle=angle}
+  focus=index;angle=restore?overviewAngle:0;draw();
+ }
+ canvas.onpointermove=e=>highlight(pick(e));
+ canvas.onpointerleave=()=>highlight(null);
+ canvas.onclick=e=>{
+  const index=pick(e);
+  if(index!=null)select(index,index<0);
+ };
  function draw(){
   if(!stage)return;
-  stage.align(focus,angle);
-  const photo=photograph(renderer,stage);
+  const photo=photograph(renderer,stage.align(focus,angle));
   poster(canvas,photo,record,entries,venue,focus);
-  for(const [i,b] of [...list.children].entries())b.setAttribute('aria-pressed',String(i===focus+1));
-  canvas.setAttribute('aria-label',entries.map((e,i)=>(i+1)+' место, '+e.name+', '+score(e)+', '+best(e)).join('. '));
+  for(const [i,b] of [...list.children].entries())b.setAttribute('aria-pressed',String(i+winners===focus));
+  const summary=entries.map((e,i)=>(i+1)+' место, '+e.name+', '+score(e)+', '+best(e));
+  canvas.setAttribute('aria-label',focus<0?(focus===winners?'Призёры. ':'Модели. ')+summary.join('. '):summary[focus]);
  }
  function turn(step){angle+=step*Math.PI/4;draw()}
  function clear(){
-  if(stage)releaseDisplay(stage.world);
+  highlight(null);stage?.release();
   stage=record=entries=venue=null;list.replaceChildren();
  }
  function show(result){
   if(!result||dialog.open)return;
   clear();
-  record=result;focus=-1;angle=0;
+  record=result;focus=overview=winners;angle=overviewAngle=0;
   venue=circuit(record.course);
   entries=record.drivers.map(d=>{
    const scheme=liveryFor(record.model,d.paint);
@@ -196,11 +239,11 @@ export function awardsView(renderer,pits){
    const mark=d.lane?{number:d.lane,entry:d.entry,color:stripeColor(d.lane,venue.lanes)}:undefined;
    return {...d,profile,mark};
   });
-  for(const [i,e] of [null,...entries].entries()){
-   const button=document.createElement('button');
-   button.textContent=e?i+' · '+e.name:'Все';
-   button.title=e?equipmentLine(e.profile):'Общий вид';
-   button.onclick=()=>{focus=i-1;angle=0;draw()};
+  for(let i=winners;i<entries.length;i++){
+   const button=document.createElement('button'),entry=entries[i];
+   button.textContent=entry?(i+1)+' · '+entry.name:i===winners?'Призёры':'Модели';
+   button.title=entry?equipmentLine(entry.profile):i===winners?'Фото с кубками · Y':'Все модели · X';
+   button.onclick=()=>select(i);
    list.append(button);
   }
   stage=presentation(entries,pits.environment);
@@ -217,7 +260,7 @@ export function awardsView(renderer,pits){
  $('podiumRight').onclick=()=>turn(1);
  $('podiumSave').onclick=()=>{
   const a=document.createElement('a');
-  a.download='Slotcar-'+record.model+'-'+(focus<0?'podium':'place-'+(focus+1))+'.png';
+  a.download='Slotcar-'+record.model+'-'+(focus===winners?'winners':focus===models?'podium':'place-'+(focus+1))+'.png';
   canvas.toBlob(blob=>{
    if(!blob)return;
    a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
