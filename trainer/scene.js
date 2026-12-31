@@ -1428,6 +1428,8 @@ const navigatePad=padUI({
  }
 });
 let physical=null;
+// Last accepted physical stroke for the local driver's hand only.
+const stroke={owner:null,raw:0,command:0};
 const getThrottle=joystick(()=>{
  // Invalidate menu edges even when a replacement reuses the same USB
  // slot and reports held buttons before the very next animation frame.
@@ -1460,6 +1462,10 @@ function input(now,delta){
  const enabled=!blocked&&!inspect&&!$('modal').open&&!$('lapBook').open&&!$('dispatch').open;
  const accepted=triggerGate.accept(binding,gas,enabled);
  if(startOnGas(gas,accepted&&prefs.gasResume&&!running))change();
+ if(running){
+  stroke.owner=accepted&&!blocked&&binding?game:null;
+  stroke.raw=gas;stroke.command=command;
+ }
  if(blocked)return null;
  return accepted?command:0;
 }
@@ -1591,7 +1597,10 @@ function render(delta,now){
    camera.updateMatrixWorld();
    const heat=multiplayer.active?multiplayer:botRace;
    if(showDrivers(prefs.drivers,quality.level,heat,director.stations?'stations':viewMode)){
-    pilots.draw(course,game,car,opponents,heat,camera);
+    pilots.draw(course,game,car,opponents,heat,camera,{
+     brake:brakes.fraction(physical),step:physical?.step??choke,
+     trim:physical?.trim,speed:physical?.speed??sensitivity,stroke
+    });
    }
    if(showOfficials(prefs.marshals,quality.level,heat)){
     officials.draw(course,game,heat,watch,director.stations?'stations':viewMode,camera,acc/dt);

@@ -1,4 +1,4 @@
-// electron console-check.cjs [--out DIR] [--all] [--track orsk] [--movie]
+// electron console-check.cjs [--out DIR] [--all] [--track orsk] [--movie] [--stroke]
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const fs=require('node:fs'),path=require('node:path');
@@ -11,7 +11,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><base href="'+pathToFileURL(__dirname+path.sep).href+'">');
   const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
   const code=buildSync({entryPoints:[path.join(__dirname,'console-check.js')],bundle:true,write:false}).outputFiles[0].text;
-  const movie=process.argv.includes('--movie');
+  const movie=process.argv.includes('--movie'),stroke=process.argv.includes('--stroke');
   const at=process.argv.indexOf('--out'),all=process.argv.includes('--all'),track=process.argv.indexOf('--track');
   let error;
   w.webContents.on('console-message',e=>{
@@ -19,8 +19,12 @@ app.whenReady().then(async()=>{
   });
   for(const id of all?['orsk','ufa','kuznetsk','anaconda','umelets']:[track>0?process.argv[track+1]:'orsk']){
    await w.loadFile(file);
-   const rows=await w.webContents.executeJavaScript(code+';window.capture('+JSON.stringify(id)+','+(all?0:2)+','+!all+','+movie+')');
+   const rows=await w.webContents.executeJavaScript(code+';window.capture('+JSON.stringify(id)+','+(all?0:2)+','+!all+','+movie+','+stroke+')');
    assert.equal(error,undefined);
+   if(stroke){
+    assert.equal(rows.length,11);
+    for(let i=0;i<9;i++)assert.equal(rows[i].pull,(i/8)**2);
+   }
    if(movie){
     assert.equal(rows.length,120);assert.ok(rows.some(x=>x.pull>0));
    }

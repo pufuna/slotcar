@@ -3,11 +3,13 @@ import {steward,contacts,statures,upper,lower,thigh,shin} from './marshal-model.
 import {bend,floor} from './marshal-pose.js';
 import {pilotStation} from './lanes.js';
 import {pilotNames} from './pilot-style.js';
-import {hold,pivot,panelDistance} from './pilot-model.js';
+import {hold,panelDistance} from './pilot-model.js';
+import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
+import {panelPose} from './hand-controller.js';
 
 const {clamp}=T.MathUtils;
 const v=new T.Vector3(),pole=new T.Vector3(),sides=[-1,1];
-const matrix=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Sphere();
+const matrix=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Box3();
 
 export function showDrivers(pref,level,heat,mode){
  if(pref==='off'||mode==='pilot')return false;
@@ -25,8 +27,8 @@ export function stationCamera(camera,aim,course,watch,lens,local){
  if(lens===2){
   const id=driverId(watch,local),scale=statures[id%8],p=poses[id].position;
   aim.set(x-p.x*scale,floor+(p.y+.008)*scale,z+panelDistance-(p.z+.018)*scale);
-  camera.position.copy(aim).add(v.set(.39,.164,-.53).multiplyScalar(scale));
-  camera.fov=28;
+  camera.position.copy(aim).add(v.set(.522,.107,-.387).multiplyScalar(scale));
+  camera.fov=26;
  }else if(lens===1){
   const n=course.lanes;
   const half=Math.max(1.48,(.255*n+.16)/camera.aspect);
@@ -40,18 +42,29 @@ export function stationCamera(camera,aim,course,watch,lens,local){
  }
 }
 
+// The local analogue device reports its calibrated stroke independently
+// of the curve. Only use it when the applied command came from that sample.
+// A staged key can override it, and network packets carry only the command.
+export function triggerPosition(s,settings){
+ const sample=settings?.stroke;
+ if(sample&&sample.owner===s&&s.clock>0&&Math.abs(sample.command-s.triggerInput)<1e-6){
+  return clamp(sample.raw,0,1);
+ }
+ return clamp(s.triggerInput,0,1);
+}
+
 // Neither the driver nor the leads are ever read back into the physics.
 // Use the actual trigger before the ESC ramp. The session clock freezes
 // on pause, including when a camera switch causes an extra render.
-export function drivePose(rig,s,target,cut){
+export function drivePose(rig,s,target,cut,settings){
  const {mesh,joints:j,id,grip}=rig;
- const {pelvis,torso,head,lever}=j;
+ const {pelvis,torso,head,lever,eyes}=j;
  const elapsed=rig.owner===s?s.clock-rig.time:-1;
  rig.time=s.clock;rig.owner=s;
- const t=s.clock+id*1.17,breathe=Math.sin(t*2.15);
+ const t=s.clock+id*1.17,breathe=Math.sin(t*(1.71+.128*(id%6)));
  pelvis.position.set(.004*Math.sin(1.36*t),.915+.002*breathe,-.021);
  torso.position.copy(pelvis.position);
- torso.rotation.set(.103+.024*(id%3)+.008*breathe,0,.005*Math.cos(t),'YXZ');
+ torso.rotation.set(.103+.024*(id%3)+.008*breathe,.036*Math.sin(.93*t),.005*Math.cos(t),'YXZ');
  head.position.set(0,.572,.012).applyQuaternion(torso.quaternion).add(pelvis.position);
  const k=mesh.scale.x,x=mesh.position.x-head.position.x*k-target.x;
  const z=Math.max(.24,mesh.position.z-head.position.z*k-target.z);
@@ -62,6 +75,17 @@ export function drivePose(rig,s,target,cut){
  rig.yaw+=(yaw-rig.yaw)*track;
  rig.pitch+=(pitch-rig.pitch)*track;
  head.rotation.set(rig.pitch,rig.yaw,.025*Math.sin(t),'YXZ');
+ // Blink by compressing the lids around the eye line. The first glance
+ // toward a fast car is quicker than rotating the whole head.
+ const cycle=3.12+.31*(id%6),phase=(t+1.67)%cycle;
+ const open=.085+.915*T.MathUtils.smoothstep(Math.abs(phase-.11),.014,.098);
+ eyes.position.set(clamp((yaw-rig.yaw)*.009,-.0026,.0026),.102,0).applyQuaternion(head.quaternion).add(head.position);
+ eyes.quaternion.copy(head.quaternion);eyes.scale.y=open;
+ // Move the wrists together with the breath, leaving all three plugs
+ // untouched. Only the free end of the leads inherits this translation.
+ const shift=j.strainRelief.position,tempo=1.27+.067*(id%7);
+ shift.set(.0028*Math.sin(t*tempo)+.002*rig.yaw,.0028*breathe,.0022*Math.cos(t*tempo));
+ grip.position.copy(poses[id].position).add(shift);
  for(const side of sides){
   const leg=j['leg'+side],shoe=j['shoe'+side];
   leg.position.copy(pelvis.position);leg.position.x+=side*.084;
@@ -76,8 +100,12 @@ export function drivePose(rig,s,target,cut){
   bend(arm,fore,v,pole.set(.06*side,-1,-.38),upper,lower);
  }
  lever.position.fromArray(pivot).applyQuaternion(grip.rotation).add(grip.position);
- const power=cut||s.out>0||s.finish!=null||s.servicing||s.clock<s.pitTime?0:clamp(s.triggerInput,0,1);
- lever.quaternion.copy(grip.rotation);lever.rotateX(power*.45);
+ const power=cut||s.out>0||s.finish!=null||s.servicing||s.clock<s.pitTime?0:triggerPosition(s,settings);
+ j.handle.position.copy(grip.position);j.handle.quaternion.copy(grip.rotation);
+ const angle=power*travel;
+ lever.quaternion.copy(grip.rotation);lever.rotateX(angle);
+ flexIndex(j,grip,rig.finger,angle);
+ panelPose(j,grip,s,settings);
 }
 
 function discard({mesh,base}){
@@ -94,7 +122,7 @@ export function pilotTeam(scene){
  scene.add(group);group.name='contestants';group.visible=false;
  const rigs=new Map();
  let frame=0;
- function draw(course,game,car,opponents,heat,camera){
+ function draw(course,game,car,opponents,heat,camera,controls){
   frame++;group.visible=true;
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   function display(s,body,local){
@@ -102,12 +130,15 @@ export function pilotTeam(scene){
    // +Z is forward on the human rig. The pilot faces the negative
    // world Z axis regardless of the racing direction on the slot.
    const standing=z+panelDistance;
-   bounds.center.set(x,.21,standing-.34);bounds.radius=1.42;
-   if(!frustum.intersectsSphere(bounds))return;
+   // A tall bounding sphere admits most of the row in a close shot.
+   // Include the cap, shoes, stretched hand and all three wire loops.
+   bounds.min.set(x-.255,floor,standing-.664);
+   bounds.max.set(x+.255,1.085,standing+.28);
+   if(!frustum.intersectsBox(bounds))return;
    const id=driverId(s,local);
    let rig=rigs.get(id);
    if(!rig){
-    rig={...steward(id,true),...contacts(id,true),id,grip:poses[id],yaw:0,pitch:0};
+    rig={...steward(id,true),...contacts(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
     group.add(rig.mesh,rig.base);rigs.set(id,rig);
    }
    rig.frame=frame;
@@ -118,7 +149,7 @@ export function pilotTeam(scene){
     node.position.set(x,floor+(node===base?.0015:0),standing);
     node.scale.setScalar(statures[id%8]);
    }
-   drivePose(rig,s,body.position,heat?.stoppage||heat?.countdown||heat?.results);
+   drivePose(rig,s,body.position,heat?.stoppage||heat?.countdown||heat?.results,local&&!heat?.spectator?controls:null);
   }
   display(game,car,true);
   for(const {rival,body} of opponents)display(rival,body,false);

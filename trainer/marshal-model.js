@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {jerseyFor,driverHair,controller,leads,cable} from './pilot-model.js';
+import {jerseyFor,driverHair,leads,cable} from './pilot-model.js';
+import {controller,driverMaterial} from './hand-controller.js';
 
 // One draw per official. Cross-sections are measured in millimetres in
 // the local frame of each joint. +Z is forward, +Y up. No external rigs,
@@ -13,18 +14,20 @@ export const shoulders=.19,upper=.315,lower=.268,thigh=.432,shin=.418;
 
 export function steward(index,driver=false){
  const points=[],inks=[],triangles=[],indices=[],weights=[],bones=[];
- const joints={};
+ const joints={},surfaces=[],slots={};
+ let finish=[.87,0,0];
  const shade=new T.Color(),v=new T.Vector3();
  let joint;
  function attach(key){
   const bone=joints[key]=new T.Bone();
-  bone.name=key;joint=bones.length;bones.push(bone);
+  bone.name=key;joint=bones.length;slots[key]=joint;bones.push(bone);
  }
- function vertex(x,y,z,col,k){
+ function vertex(x,y,z,col,k,blend=0,other){
   points.push(.001*x,.001*y,.001*z);
   shade.setHex(col).multiplyScalar(k);
   inks.push(shade.r,shade.g,shade.b);
-  indices.push(joint,0,0,0);weights.push(1,0,0,0);
+  if(driver)surfaces.push(...finish);
+  indices.push(joint,other?slots[other]:0,0,0);weights.push(1-blend,blend,0,0);
  }
  // Heights, lateral and fore/aft radii, forward and lateral offsets,
  // ambient occlusion. Adjacent bands share normals across the back seam.
@@ -59,7 +62,8 @@ export function steward(index,driver=false){
   triangles.push(b,b+1,b+2,b+2,b+1,b+3);
  }
  const dark=0x182233,shoe=0x161e2a;
- const tools=driver?{attach,loft,oval,patch,tube:cable(points,triangles,vertex)}:null;
+ const tools=driver?{attach,loft,oval,patch,tube:cable(points,triangles,vertex),vertex,triangles,
+  count:()=>points.length/3,finish:(rough=.87,metal=0,light=0)=>{finish=[rough,metal,light]}}:null;
  const {accent,jersey}=driver?jerseyFor(index):{accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4]};
  const silver=0xd5dfe2,face=skin[index%4],beard=hair[index%4];
  const pants=index%2?0x253142:0x303843,glove=0x252c35;
@@ -85,14 +89,16 @@ export function steward(index,driver=false){
  attach('torso');
  const width=(driver?.946:1)*(1+(index%3-1)*.047);
  loft(jersey,[[-2,150,104,0,0,.73],[6,173,127,0,0,.89],[24,175,128],[34,172,125,2,0,.88],
-  [89,163,122,0,0,1],[101,167,124,0,0,.89],[126,162,120,4],[206,156,118,7],
-  [277,169,122,5],[329,187,129,2],[388,201,132,2],[423,207,128,-2],[463,214,112,-8],
+  ...driver?[[82,164,122],[84,164,122,0,0,1,accent],[92,165,122,0,0,1,accent],[94,165,122]]:[[89,163,122,0,0,1]],
+  [101,167,124,0,0,.89],[126,162,120,4],[206,156,118,7],
+  [277,169,122,5],
+  ...driver?[[300,177,125,4],[302,178,125,4,0,1,accent],[331,188,129,2,0,1,accent],
+   [333,189,129,2,0,1,silver],[336,190,129,2,0,1,silver],[338,190,129,2]]:[[329,187,129,2]],
+  [388,201,132,2],[423,207,128,-2],[463,214,112,-8],
   [490,207,95,-10],[521,181,75,-15],[552,81,65,-12,0,.73]],24,(p,a,j)=>{
-   p.x*=width;wrinkle(p,a,j);
+   p.x*=width;wrinkle(p,a,driver?p.y/31:j);
   });
- if(driver){
-  loft(accent,[[301,184*width,134,3],[308,187*width,135,2],[332,194*width,137,1],[336,195*width,136,1,0,1,silver]],24);
- }else loft(accent,[[322,191*width,134,3],[329,194*width,136,2],[356,200*width,136,1],[362,201*width,135,1,0,1,silver]],24);
+ if(!driver)loft(accent,[[322,191*width,134,3],[329,194*width,136,2],[356,200*width,136,1],[362,201*width,135,1,0,1,silver]],24);
  loft(face,[[518,67,66,-7,0,.6],[578,62,60,3,0,.8],[625,59,53,14]],12);
  loft(dark,[[518,94,88,-6],[549,85,76,-10],[564,77,72,-8]],16);
  // Zipped collar, paired woven chest chevrons and a laminated pass.
@@ -102,7 +108,6 @@ export function steward(index,driver=false){
   patch(dark,[-78,403,128],66,33,0,-1);
   patch(accent,[-78,414,129],62,6);
   for(let i=0;i<4;i++)patch(silver,[-98+i*13,400,129],7,11,3);
-  loft(accent,[[84,170*width,127,1],[94,170*width,127,1]],24);
  }else{
   for(const s of [-1,1]){
    patch(0x171e2b,[s*20,377,137],10,112,s*10,-4);
@@ -116,7 +121,8 @@ export function steward(index,driver=false){
  }
  attach('head');
  // Sculpt cheeks, sockets, nose bridge, jaw and a recessed hairline.
- const jaw=index%2?1:.91;
+ const jaw=driver?.913+.089*Math.sin(index*1.6):index%2?1:.91;
+ if(driver)tools.finish(.65);
  loft(face,[[0,25,21,60,0,.63],[8,45*jaw,49,37,0,.82],[28,62*jaw,72,15,0,.85],
   [54,71,88,-2,0,.95],[75,77,92,-7],[93,78,93,-10],[109,77,92,-12,0,.85],
   [123,78,94,-9,0,.84],[144,79,92,-11,0,.78],[175,73,81,-12,0,.7],[201,45,51,-9]],28,(p,a,j)=>{
@@ -131,14 +137,19 @@ export function steward(index,driver=false){
   oval(face,75*s,82,-6,13,30,17);
   oval(0x9b604d,82*s,84,-4,6,17,10);
   oval(beard,72*s,115,-21,10,34,34);
-  oval(beard,31*s,119,81,21,4.6,6);
-  oval(0x6d493b,31*s,103,78,15,4,5);
-  oval(0xc3ab96,31*s,102,79,12,2.8,5.2);
-  oval(0x211b1a,30*s,102,83,3.7,3.8,2,8);
+  if(driver){
+   tools.tube(beard,3.8,[[s*13,116,82],[s*28,119,82],[s*43,118,76],[s*52,115,66]],9);
+  }else{
+   oval(beard,31*s,119,81,21,4.6,6);
+   oval(0x6d493b,31*s,103,78,15,4,5);
+   oval(0xc3ab96,31*s,102,79,12,2.8,5.2);
+   oval(0x211b1a,30*s,102,83,3.7,3.8,2,8);
+  }
   oval(0x7c4a3c,8*s,68,97,3.1,2,3,6);
  }
  oval(0x8e5348,0,39,85,24,3.1,4.5);
  oval(0x633c32,0,41,87,23,1.6,3);
+ if(driver)tools.finish();
  oval(beard,0,113,-55,78,67,54,14);
  if(driver?index%8===1||index%8===4:index%4===1||index%4===2){
   loft(beard,[[-6,32,24,60,0,.74],[6,55*jaw,52,38],[25,65*jaw,75,14],[32,67*jaw,74,12]],20);
@@ -154,6 +165,17 @@ export function steward(index,driver=false){
    (p,a)=>{p.y-=17*Math.sin(a)**2+4*Math.cos(a)});
   for(let i=-1;i<2;i++)patch(silver,[11*i,169,88],7,18,4,-2);
  }
+ if(driver){
+  attach('eyes');tools.finish(.32);
+  for(const s of [-1,1]){
+   oval(0x674538,31*s,.7,77,15,5,5);
+   oval(0xdac7b7,31*s,0,78,13,3.95,5.1);
+   oval(index%2?0x423629:0x405257,31*s,0,82.4,4.3,4.2,1.8);
+   oval(0x211b1a,31*s,0,83.5,2.9,3.5,1.1,8);
+   oval(0xfaf2df,31*s-1.6,1.65,84.6,.9,.82,.6,6);
+  }
+  tools.finish();
+ }
  for(const side of [-1,1]){
   attach('arm'+side);
   loft(face,[[-348,23,25],[-337,38,36],[-320,44,42],[-296,47,49],[-235,51,55,5],[-130,55,60,3,0,.68]]);
@@ -161,15 +183,22 @@ export function steward(index,driver=false){
    [-184,71,74,1,0,1,accent],[-181,71,75],[-135,70,75],[-98,74,78],
    [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,driver?(p,a,j)=>{p.x*=.945;wrinkle(p,a,j)}:wrinkle);
   attach('fore'+side);
-  loft(face,[[-279,29,26],[-250,30,29],[-209,31,30],[-141,39,34,2],[-91,47,42,5],[-45,45,43,3],
-   [-16,42,41],[6,43,40],[27,33,31]]);
   if(driver){
-   loft(side===1?dark:accent,[[-263,32,31],[-247,34,32],[-241,32,31]]);
-   if(side===1)oval(dark,0,-250,30,18,18,6);
+   tools.finish(.6);
+   loft(face,[[-283,15,13,0,0,.71],[-276,22,22,0,0,.8],[-267,26,25],[-258,28,27],
+    [-235,29,27],[-207,31,29],[-167,36,33,1],[-141,40,36,2],[-91,47,42,5],
+    [-45,45,43,3],[-16,42,41],[6,43,40],[27,33,31]],20);
+   tools.finish(.75);
+   const band=side===1?dark:accent;
+   loft(band,[[-274,29,28,0,0,.69],[-272,32,31],[-268,33,32],[-248,34,32],[-245,33,31],[-243,31,30]],24);
+   for(const y of [-267,-252])loft(band,[[y,33.6,32.6,0,0,.6],[y+.9,33.6,32.6,0,0,.86]],24);
+   if(side===1)oval(dark,0,-257,31,18,18,6);
    attach('hand'+side);
    controller(tools,side,face,accent);
    continue;
   }
+  loft(face,[[-279,29,26],[-250,30,29],[-209,31,30],[-141,39,34,2],[-91,47,42,5],[-45,45,43,3],
+   [-16,42,41],[6,43,40],[27,33,31]]);
   loft(glove,[[-287,21,22],[-277,29,28],[-267,32,31],[-249,33,32],[-241,33,32,0,0,1,accent],[-237,32,32]]);
   attach('hand'+side);
   oval(glove,0,0,-3,43,19,58,14);
@@ -192,7 +221,8 @@ export function steward(index,driver=false){
  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
  geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
  geometry.setIndex(triangles);geometry.computeVertexNormals();
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
+ if(driver)geometry.setAttribute('finish',new T.Float32BufferAttribute(surfaces,3));
+ const material=driver?driverMaterial():new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);

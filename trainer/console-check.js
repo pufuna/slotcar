@@ -10,7 +10,8 @@ import {Session} from './simulation.js';
 import {tunedProfile} from './setup.js';
 import {BotHeat,driver} from "./racing.js";
 import {pilotTeam,stationCamera} from "./pilot-scene.js";
-window.capture=async(id,level,wide,movie=false)=>{
+import {triggerGas} from './trigger.js';
+window.capture=async(id,level,wide,movie=false,stroke=false)=>{
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),optics=makeOptics(renderer);
  renderer.shadowMap.enabled=level>0;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;renderer.info.autoReset=false;
@@ -34,13 +35,13 @@ window.capture=async(id,level,wide,movie=false)=>{
  });
  const team=pilotTeam(scene);
  const quality=profiles[level];
- const w=movie?960:wide?1376:768,h=w*9/16;
+ const w=movie?960:stroke?1024:wide?1376:768,h=w*9/16;
  configureScene(scene,quality,renderer);detailLevel.value=level;
  renderer.setDrawingBufferSize(w,h,1);
  renderer.shadowMap.needsUpdate=true;
  const rows=[],aim=new T.Vector3(),c=new T.PerspectiveCamera(36,16/9,.025,60);
  c.layers.enable(1);c.layers.enable(3);
- function view(key,index=3,row=false,macro=false){
+ function view(key,index=3,row=false,macro=false,controls){
   const watch=racers.find(o=>o.rival.index===index).rival;
   stationCamera(c,aim,course,watch,macro?2:row?1:0,s===watch);
   c.lookAt(aim);c.updateProjectionMatrix();c.updateMatrixWorld();
@@ -49,7 +50,7 @@ window.capture=async(id,level,wide,movie=false)=>{
    body.position.set(b.x,b.y+.0001,b.z);body.rotation.set(b.roll??0,-b.yaw,b.pitch,'YXZ');
    body.aimPickup(0);body.setLaneLight(course.laneLight,r.index,r.track.roadUV(r.s),r.loose);
   }
-  team.draw(course,s,car,opponents,heat,c);
+  team.draw(course,s,car,opponents,heat,c,controls);
   const n=team.group.children.filter(o=>o.isSkinnedMesh&&o.visible).length;
   if(rows.length)renderer.shadowMap.needsUpdate=false;
   renderer.info.reset();optics.draw(scene,c,level,0);
@@ -59,7 +60,19 @@ window.capture=async(id,level,wide,movie=false)=>{
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error(key+' WebGL error');
   rows.push({key,n,calls,triangles,pull:s.triggerInput,jpeg});
  }
- if(movie){
+ if(stroke){
+  // Compare identical poses and framing at known calibrated positions.
+  // These are bench measurements, not a time series from a human lap.
+  s.clock=1;
+  for(let i=0;i<=8;i++){
+   const raw=i/8,command=triggerGas(raw,'square',.5);
+   s.triggerInput=command;
+   view('stroke-'+i,3,false,true,{stroke:{raw,command,owner:s},brake:.55,speed:.5,step:0});
+  }
+  s.triggerInput=.5;
+  view('step-3',3,false,true,{brake:.2,speed:.8,trim:.45,step:3});
+  view('step-6',3,false,true,{brake:.9,speed:.25,trim:.85,step:6});
+ }else if(movie){
   for(let tick=0;tick<1200;tick++){
    if(tick%10===0)view(String(tick/10).padStart(3,'0'),3,tick<350,tick>=790);
    heat.step(gas(heat.tick),.55,0);

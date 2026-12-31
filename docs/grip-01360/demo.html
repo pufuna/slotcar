@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пульт пилота · Slotcar Training</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--red:#c52d1e;--ink:#221f1c;--muted:#6b625a;--hair:#dcd4cb}
+body{margin:0;background:#f4f1eb;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header{width:min(94%,1220px);margin:auto}
+header,nav,.top,.row,.foot,.readings{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:74px;border-bottom:1px solid var(--hair)}
+.brand{font:italic 950 22px/1 Arial,sans-serif;letter-spacing:-.7px;display:flex;gap:10px;align-items:center}
+.brand b{color:var(--red)}
+.brand i{width:24px;height:20px;transform:skewX(-20deg);background:repeating-linear-gradient(90deg,var(--red) 0 5px,transparent 5px 8.5px)}
+header small,.foot,.caption{color:var(--muted);font-size:13px;font-weight:550}
+.top{margin:clamp(20px,4vh,44px) 0 22px;flex-wrap:wrap}
+h1{font-size:clamp(30px,3vw,44px);line-height:1.04;letter-spacing:-.05em;margin:4px 0}
+h2{font-size:24px;line-height:1.25;letter-spacing:-.035em;margin:10px 0 14px}
+p{margin:0 0 14px;color:#554d45}
+button{color:inherit;border:1px solid var(--hair);border-radius:8px;font:inherit;font-weight:680;cursor:pointer;background:#fbfaf7;min-height:44px;padding:9px 16px}
+button:hover{background:#ece6dc}
+button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid #0064ab;outline-offset:3px}
+nav{flex-wrap:wrap;gap:6px}
+.grid{display:grid;grid-template-columns:1.96fr 1fr;gap:clamp(22px,3vw,48px)}
+.frame{background:#fffdfa;border-radius:14px;overflow:hidden;border:1px solid var(--hair);box-shadow:0 5px 19px #28180409}
+img{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.row{padding:14px 21px 0}
+output{font-size:22px;font-weight:750;color:var(--red)}
+.slider{padding:5px 22px 18px}
+input{cursor:pointer;accent-color:var(--red);width:100%;margin:0;height:32px}
+.ticks,.row{font-weight:680}
+.ticks{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+aside{padding:8px 0}
+.readings{border-block:1px solid var(--hair);margin:16px 0;padding:15px 0}
+.readings>div{flex:1}
+.readings strong{font-size:clamp(26px,3vw,40px);line-height:1.2;display:block;letter-spacing:-.05em}
+.readings span,.over{font-size:12px;font-weight:740;color:var(--muted);letter-spacing:.085em;text-transform:uppercase}
+.over,#gas{color:var(--red)}
+svg{width:100%;display:block;max-height:242px}
+.foot{border-top:1px solid var(--hair);margin:25px 0;padding-top:15px;flex-wrap:wrap}
+#levels{padding:20px;display:flex;gap:8px}
+#levels button{flex:1;padding:8px 4px}
+.dots{display:flex;gap:12px;padding:8px 0 18px}
+.dots div{border-radius:50%;width:18px;height:18px;border:2px solid #969186;background:#ede9e2}
+.dots .lit{background:#00876b;border-color:#09624e;box-shadow:0 0 0 4px #08836518}
+[hidden]{display:none!important}
+@media(max-width:850px){.grid{grid-template-columns:1fr}aside{padding:0}header{height:62px}nav{width:100%}nav button{flex:1;padding:9px 5px;font-size:14px}h2{font-size:22px}.top{margin:17px 0}.brand{font-size:18px}p{font-size:15px}.readings{margin:12px 0}.row{padding:12px 14px 0}.slider{padding:3px 14px 14px}}
+</style>
+<header><div class="brand"><i></i><span>SLOT<b>CAR</b></span></div><small>Training · 0.136.0</small></header>
+<main>
+ <div class="top">
+  <h1>Пульт пилота</h1>
+  <nav aria-label="Что проверить"><button aria-pressed="true" id="pull">Ход курка</button><button aria-pressed="false" id="knobs">Настройки пульта</button></nav>
+ </div>
+ <div class="grid">
+  <div>
+   <div class="frame">
+    <img id="photo" width="1024" height="576" alt="Руки пилота и пульт в Орске">
+    <div id="range">
+     <div class="row"><label for="stroke">Ход курка</label><output id="pct" for="stroke"></output></div>
+     <div class="slider"><input id="stroke" type="range" min="0" max="8" value="4"><div class="ticks" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>
+    </div>
+    <div id="levels" hidden><button data-pos="0">Ступень 0</button><button data-pos="3">Ступень 3</button><button data-pos="6">Ступень 6</button></div>
+   </div>
+  </div>
+  <aside>
+   <div class="over">Орск · Production-24</div>
+   <div id="curve">
+    <h2>Сколько газа даёт курок</h2>
+    <p>Потяни ползунок и следи за пальцем. Для примера выбрана квадратичная кривая. На половине хода пилот подаёт четверть газа.</p>
+    <div class="readings"><div><span>Ход курка</span><strong id="raw"></strong></div><div><span>Газ</span><strong id="gas"></strong></div></div>
+    <svg viewBox="0 0 340 190" role="img" aria-label="Квадратичная зависимость газа от положения курка">
+     <path stroke="#d7d0c7" fill="none" d="M37 10H322V160H37Z M37 85H322 M179.5 10V160 M37 160L322 10" stroke-dasharray="3 4"/>
+     <path stroke="#716960" d="M37 10V160H322" fill="none"/>
+     <g fill="#685f58" font-family="system-ui,sans-serif" font-size="12">
+      <text x="0" y="15">100%</text><text x="5" y="89">50%</text><text x="30" y="181">0</text><text x="166" y="181">50%</text><text x="294" y="181">100%</text>
+     </g>
+     <path fill="none" stroke="#c52d1e" stroke-width="3.6" d="M37 160 Q179.5 160 322 10"/>
+     <path id="guides" fill="none" stroke="#c52d1e" stroke-width="1.45" stroke-dasharray="5 3"/>
+     <circle id="point" r="6" fill="#c52d1e" stroke="#fffdfa" stroke-width="2"/>
+    </svg>
+    <div class="caption">Пунктир по диагонали показывает линейную кривую.</div>
+   </div>
+   <div id="panel" hidden>
+    <h2>Регуляторы и чок</h2>
+    <p>Выбери один из трёх примеров под кадром. Белая риска показывает положение ручки, зелёный огонёк отмечает выбранную ступень.</p>
+    <div class="readings" aria-live="polite">
+     <div><span>Чок</span><strong id="trim"></strong></div>
+     <div><span>Газ</span><strong id="speed"></strong></div>
+     <div><span>Тормоз</span><strong id="brake"></strong></div>
+    </div>
+    <h2 id="choice"></h2>
+    <div class="dots" aria-hidden="true"></div>
+    <p>Левая ручка задаёт плавный чок, центральная меняет отклик на газ, правая регулирует тормоз. Ступени считаются от нуля слева направо.</p>
+    <div class="caption">Показаны примеры положения регуляторов. Они не меняют настройки установленной игры.</div>
+   </div>
+  </aside>
+ </div>
+ <div class="foot"><span>Кадры из игры · В заезде нажми F7, затем дважды F4</span><span>Геймпад · LT + Y, затем дважды LT + X</span></div>
+</main>
+<script>
+const frames=Array.from({length:9},(_,i)=>'orsk-stroke-'+i+'.jpg').concat('orsk-step-3.jpg','orsk-step-6.jpg');
+const $=id=>document.getElementById(id);
+const fmt=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
+const show=(n,alt)=>{$('photo').src=frames[n];$('photo').alt=alt};
+function change(){
+ const i=Number($('stroke').value),t=i/8,x=37+t*285,y=160-150*t*t;
+ $('raw').textContent=$('pct').textContent=fmt(t*100);
+ $('gas').textContent=fmt(t*t*100);
+ $('stroke').setAttribute('aria-valuetext','Ход '+fmt(t*100)+', газ '+fmt(t*t*100));
+ $('guides').setAttribute('d','M37 '+y+'H'+x+'V160');
+ $('point').setAttribute('cx',x);$('point').setAttribute('cy',y);
+ show(i,'Курок на '+fmt(t*100)+', газ '+fmt(t*t*100));
+}
+let pos=3;
+function adjust(n){
+ pos=n;
+ const [choke,speed,brake,frame]=({0:[0,50,55,4],3:[45,80,20,9],6:[85,25,90,10]})[n];
+ for(const button of $('levels').children)button.setAttribute('aria-pressed',String(+button.dataset.pos===n));
+ $('choice').textContent='Ступень '+n;
+ $('trim').textContent=fmt(choke);$('speed').textContent=fmt(speed);$('brake').textContent=fmt(brake);
+ document.querySelectorAll('.dots div').forEach((el,i)=>el.classList.toggle('lit',i===n));
+ show(frame,'Настройки регуляторов, ступень чока '+n);
+}
+function mode(knobs){
+ $('range').hidden=$('curve').hidden=knobs;
+ $('levels').hidden=$('panel').hidden=!knobs;
+ $('pull').setAttribute('aria-pressed',String(!knobs));
+ $('knobs').setAttribute('aria-pressed',String(knobs));
+ if(knobs)adjust(pos);else change();
+}
+for(let i=0;i<7;i++)document.querySelector('.dots').append(document.createElement('div'));
+for(const button of $('levels').children)button.onclick=()=>adjust(+button.dataset.pos);
+$('stroke').oninput=change;$('pull').onclick=()=>mode(false);$('knobs').onclick=()=>mode(true);
+mode(false);
+</script>
+</html>

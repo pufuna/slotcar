@@ -16481,3 +16481,85 @@ test('The row lens follows a custom start and never fills empty driver posts on 
  }
  team.release();
 });
+
+import {fingerAt,fingerFrame,pivot as leverPin,travel as leverTravel} from './trigger-hand.js';
+import {triggerPosition} from './pilot-scene.js';
+
+test('Trigger finger keeps the root fixed and both phalanges at length with the pad tangent to the lever',()=>{
+ const frame=fingerFrame(),root=frame.base.clone(),axis=new Vector3(1,0,0),pin=new Vector3(...leverPin);
+ const contact=new Vector3(),previous=new Vector3();
+ for(let i=0;i<=1000;i++){
+  const angle=i*leverTravel/1000;
+  fingerAt(frame,angle);
+  const {base,knuckle,last,pad}=frame;
+  assert.ok(base.distanceTo(root)<1e-10);
+  assert.ok(Math.abs(knuckle.distanceTo(base)-.038)<1e-9);
+  assert.ok(Math.abs(knuckle.distanceTo(last)-.025)<1e-9);
+  assert.ok(Math.abs(last.distanceTo(pad)-.010)<1e-9);
+  contact.set(0,-.035,-.002).applyAxisAngle(axis,angle).add(pin);
+  assert.ok(Math.abs(pad.distanceTo(contact)-.009)<1e-9);
+  if(i)assert.ok(pad.z<previous.z&&pad.distanceTo(previous)<.000017);
+  previous.copy(pad);
+ }
+});
+
+test('Controller rig blends the actual skin over three joints, anchors the wire plugs and lights the selected step',()=>{
+ const team=pilotTeam(new Group()),cam=overheadCamera(),s=new Session(3);
+ const {body}=controlPost(s);
+ const draw=controls=>team.draw(s.course,s,body,[],{},cam,controls);
+ draw();const r=team.rigs.get(0),j=r.joints;
+ const {mesh}=r,{position,skinWeight,skinIndex,finish}=mesh.geometry.attributes;
+ assert.equal(position.count,finish.count);assert.ok(finish.array.every(Number.isFinite));
+ const id=key=>mesh.skeleton.bones.indexOf(j[key]),tips=[],pins=[],movable=[];
+ for(let i=0;i<position.count;i++){
+  const a=skinIndex.getX(i),b=skinIndex.getY(i),w=skinWeight.getX(i);
+  assert.ok(w>=0&&w<=1&&Math.abs(w+skinWeight.getY(i)-1)<1e-6);
+  assert.ok(a<mesh.skeleton.bones.length&&b<mesh.skeleton.bones.length);
+  if(a===id('indexEnd')&&w===1)tips.push(i);
+  if(a===id('loom')&&position.getY(i)<.82)pins.push(i);
+  if(a===id('loom')&&b===id('strainRelief')&&w===0)movable.push(i);
+ }
+ assert.ok(tips.length>40&&pins.length>=90&&movable.length>=10);
+ const vertex=new Vector3(),expected=new Vector3(),local=new Vector3();
+ for(let i=0;i<=12;i++){
+  s.clock=1+i*.11;s.triggerInput=i/12;
+  const settings={step:i%7,brake:i/12,speed:.7,trim:.3};
+  draw(settings);mesh.updateMatrixWorld(true);
+  for(const k of pins)assert.ok(mesh.getVertexPosition(k,vertex).distanceTo(expected.fromBufferAttribute(position,k))<1e-6);
+  for(const k of movable){
+   expected.fromBufferAttribute(position,k).add(j.strainRelief.position);
+   assert.ok(mesh.getVertexPosition(k,vertex).distanceTo(expected)<1e-6);
+  }
+  for(const k of tips){
+   // Test the deformed vertices rather than inferring motion from the lever.
+   expected.fromBufferAttribute(position,k).sub(local.set(0,.007,.056)).add(r.finger.pad)
+    .applyQuaternion(r.grip.rotation).add(r.grip.position);
+   assert.ok(mesh.getVertexPosition(k,vertex).distanceTo(expected)<1e-6);
+  }
+  expected.set(0,.069,(20+9*(settings.step-3))/1000).applyQuaternion(r.grip.rotation).add(r.grip.position);
+  assert.ok(j.stepLight.position.distanceTo(expected)<1e-8);
+  for(const [knob,v] of [['brakeKnob',settings.brake],['speedKnob',.7],['trimKnob',.3]]){
+   const axis=local.set(0,1,0).applyQuaternion(j[knob].quaternion);
+   expected.set(0,Math.cos(v*4.5-2.25),Math.sin(v*4.5-2.25)).applyQuaternion(r.grip.rotation);
+   assert.ok(expected.distanceTo(axis)<1e-7);
+  }
+ }
+ team.release();
+});
+
+test('Local trigger stroke survives a non-linear curve but is never assigned to another pilot or a higher keyboard command',()=>{
+ const s=new Session(2),bot=new Session(5),raw=.5;
+ const command=triggerGas(raw,'custom',.5,[9,26,63]);
+ const settings={stroke:{raw,command,owner:s}};
+ s.tick(command,.64,4);bot.tick(command);
+ assert.equal(s.pilotBrake,.64);assert.equal(s.pilotStep,4);
+ assert.equal(triggerPosition(s,settings),.5);
+ assert.equal(triggerPosition(bot,settings),.26);
+ s.tick(1);assert.equal(triggerPosition(s,settings),1);
+ const pico={speed:.6,trim:.82,brake:.5,step:5,cartridge:100,turbo:false};
+ settings.stroke.command=picoGas(raw,pico);
+ s.tick(settings.stroke.command,pico.brake,pico.step);
+ assert.notEqual(s.triggerInput,raw);
+ assert.equal(triggerPosition(s,settings),raw);
+ assert.equal(triggerPosition(s),s.triggerInput);
+});
