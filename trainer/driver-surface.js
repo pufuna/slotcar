@@ -1,6 +1,7 @@
 import {groomMap,beardCoordinates,beardVolume,whiskers} from './driver-beard.js';
 import {fabricMaterial,kneeFold} from './driver-fabric.js';
-import {haircut,hairMaterial} from './driver-hair.js';
+import {haircut,hairMaterial,strandAxis,strandReflection} from './driver-hair.js';
+import {strandMap} from './driver-strands.js';
 import {Color} from 'three';
 
 // Unposed millimetres. Every mark is fixed to the skin when the skeleton
@@ -8,6 +9,7 @@ import {Color} from 'three';
 export function driverSurface(shader,style,id){
  Object.assign(shader.uniforms,{
   groom:{value:groomMap()},
+  strandTile:{value:strandMap()},
   combStyle:{value:haircut(style.cut,id)},
   hairTint:{value:new Color(style.hair)},
   scalp:{value:new Color(style.face)},
@@ -16,21 +18,25 @@ export function driverSurface(shader,style,id){
   beardDensity:{value:.84+.16*Math.cos(1.97*id)},
   hasCap:{value:style.cut==='cap'?1:0}
  });
- shader.vertexShader=beardCoordinates+'uniform float hasBeard; attribute float nail; varying float vPlate;\n'
+ shader.vertexShader=beardCoordinates+'uniform vec4 combStyle; varying vec3 vStrandAxis; uniform float hasBeard; attribute float nail; varying float vPlate;\n'
   +shader.vertexShader.replace('#include <skinnormal_vertex>',`
    if(finish.z== -3.&&(finish.y<=1.||finish.y>3.5)){
     vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
-    float soften=finish.y>3.5?.71:mix(.82,.31,smoothstep(.15,.43,finish.y));
+    float soften=finish.y>3.5?.85:mix(.86,.64,smoothstep(.15,.43,finish.y));
     objectNormal=normalize(mix(objectNormal,n,soften));
    }
-   #include <skinnormal_vertex>`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
+   vec3 scalpNormal=objectNormal;
+   #include <skinnormal_vertex>
+   ${strandAxis}`).replace('#include <begin_vertex>','#include <begin_vertex>\n'+beardVolume).replace('vFinish=finish;',`
   vPlate=nail;
   ${kneeFold}
   vFinish=finish;
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
   `);
- shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
+ shader.fragmentShader=shader.fragmentShader
+ .replace('#include <opaque_fragment>',strandReflection+'\n#include <opaque_fragment>')
+ .replace('void main() {',`
  varying float vPlate;
  uniform vec3 hairTint,scalp,expression;
  uniform float hasBeard,hasCap;
@@ -116,7 +122,7 @@ export function driverSurface(shader,style,id){
    float throat=spot((xy-vec2(10.,59.8))/vec2(5.2,1.9))*depth;
    col*=1.-.55*throat;
   }
-  if(y>47.)col=roots(col,p,fine);
+  if(y>47.)col=roots(col,p,px,fine);
   return facialHair(col,p,px);
  }
  // Flexor crease on the inside, subtler tendons and warm skin at

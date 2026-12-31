@@ -175,7 +175,7 @@ export function driverMaterial(style,firstHead,id){
   shader.vertexShader='attribute vec3 finish; varying vec3 vFinish;\n'+shader.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;');
   shader.fragmentShader='varying vec3 vFinish;\n'+shader.fragmentShader
-   .replace('#include <roughnessmap_fragment>','float roughnessFactor=abs(surface+9.)<.5?mix(.62,.35,nailGloss):vFinish.x;')
+   .replace('#include <roughnessmap_fragment>','float roughnessFactor=abs(surface+9.)<.5?mix(.62,.35,nailGloss):abs(surface+3.)<.5?max(.79,vFinish.x):vFinish.x;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=abs(surface+9.)<.5?0.:vFinish.y;')
    .replace('#include <opaque_fragment>',`
     vec3 bounced=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
@@ -189,6 +189,6 @@ export function driverMaterial(style,firstHead,id){
   expressionShader(shader,expression);
   wristMaterial(shader,clock);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-10';
+ m.customProgramCacheKey=()=> 'driver-finishes-11';
  return m;
 }

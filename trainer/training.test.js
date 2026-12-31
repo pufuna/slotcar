@@ -17801,3 +17801,84 @@ test('Wrist joins stay inside both bands through the full trigger travel and lat
   releaseStanding(rig);
  }
 });
+
+import {strandMap} from './driver-strands.js';
+import {haircut} from './driver-hair.js';
+import {scalpPoint,steps as scalpSteps,pitch as scalpPitch} from './driver-scalp.js';
+import {RepeatWrapping,LinearMipmapLinearFilter} from 'three';
+
+test('Scalp profiles meet across the polar seam and the strand tile is shared at every distance',()=>{
+ const map=strandMap(),{width,height,data}=map.image;
+ assert.equal(map.wrapS,RepeatWrapping);
+ assert.equal(map.wrapT,RepeatWrapping);
+ assert.equal(map.minFilter,LinearMipmapLinearFilter);
+ assert.ok(map.generateMipmaps);
+ assert.equal(data.length,width*height*2);
+ // The tile wraps in both directions. No row or column of blank
+ // texels should form a stripe when crossing from one copy to another.
+ for(const channel of [0,1]){
+  const offset=(x,y)=>data[2*(y*width+x)+channel];
+  const a=Array.from({length:width},(_,x)=>Math.abs(offset(x,0)-offset(x,height-1)));
+  const b=Array.from({length:height},(_,y)=>Math.abs(offset(0,y)-offset(width-1,y)));
+  assert.ok(a.reduce((sum,n)=>sum+n,0)<width*16);
+  assert.ok(b.some(n=>n>20));
+  assert.ok([0,height-1].every(y=>Array.from({length:width},(_,x)=>offset(x,y)).some(n=>n>190)));
+ }
+ const p=new Vector3(),q=new Vector3();
+ for(let id=0;id<48;id++){
+  const width=haircut(driverStyle(id).cut,id).x;
+  for(let k=0;k<scalpSteps;k++){
+   const h=(k+.5)*scalpPitch;
+   scalpPoint(p,id,Math.PI-1e-8,h,width);
+   scalpPoint(q,id,-Math.PI+1e-8,h,width);
+   assert.ok(p.distanceTo(q)<1e-5);
+   assert.ok(p.length()>78&&p.length()<114);
+  }
+ }
+ for(const cut of outfitOptions.cut.keys()){
+  const style=localStyle({cut});
+  for(const {mesh} of [prizeWinner(0,style),steward(47,true,style)]){
+   const shader={...ShaderLib.standard,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);
+   assert.equal(shader.uniforms.strandTile.value,map);
+   assert.equal(shader.uniforms.combStyle.value.z,haircut(style.cut,0).z);
+   assert.ok(shader.vertexShader.includes('mat3(skinMatrix)*fibre'));
+   assert.ok(shader.fragmentShader.includes('textureLod(strandTile'));
+   releaseStanding({mesh});
+  }
+ }
+});
+
+test('Scalp stays under the hair on the back of all 48 heads including the band below a cap',()=>{
+ const ray=new Ray(new Vector3(.003,110,-9)),hit=new Vector3();
+ for(let id=0;id<48;id++){
+  const rig=steward(id,true),{mesh,nearCount}=rig;
+  const {index,attributes:{position,finish}}=mesh.geometry,idx=index.array;
+  const cap=driverStyle(id).cut==='cap';
+  const point=i=>new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  const skull=[];
+  for(let k=0;k<nearCount;k+=3){
+   if(finish.getZ(idx[k])!==-6)continue;
+   const tri=Array.from(idx.subarray(k,k+3),point);
+   if(tri.some(v=>v.y>59&&v.z<20))skull.push(tri);
+  }
+  let samples=0;
+  for(let k=0;k<nearCount;k+=3){
+   const i=idx[k];
+   if(finish.getZ(i)!==-3||finish.getY(i)>1||finish.getY(i)<.135)continue;
+   const p=point(i).add(point(idx[k+1])).add(point(idx[k+2])).divideScalar(3);
+   // Exclude the root fade, the ear and the part hidden beneath the cap.
+   if(p.z> -12||p.y<117&&p.z> -58||p.y<82)continue;
+   if(cap&&p.y>119+.135*p.z)continue;
+   ray.direction.copy(p).sub(ray.origin).normalize();
+   let skin=0;
+   for(const [a,b,c] of skull){
+    if(ray.intersectTriangle(a,b,c,false,hit))skin=Math.max(skin,hit.distanceTo(ray.origin));
+   }
+   assert.ok(skin>0&&p.distanceTo(ray.origin)>skin+1,'uncovered scalp on pilot '+id);
+   samples++;
+  }
+  assert.ok(samples>(cap?20:300));
+  releaseStanding(rig);
+ }
+});
