@@ -52,7 +52,8 @@ function panels({attach,count,finish,vertex,triangles,reduced},id,jersey,photo){
     const fold=ripple+drape+3.1*crease+gather;
     // Compress the side panel where the inside of a tucked arm
     // brushes the ribs without changing the chest or front print.
-    const tuck=photo?4.8*b**5*bump((y-229)/68):14.1*b**3*bump((y-248)/90);
+    const tuck=photo?4.8*b**5*bump((y-229)/68):14.1*b**3*bump((y-248)/90)
+      +12.6*b**2*bump((y-238)/76);
     const x=(span*w+fold+5*bump((y-404)/80)-tuck)*sin(a);
     const z=centre+front*(depth*c+root*(front>0?83:79)*(1-c)+fold*c);
     const drop=Math.max(0,(height-335)/205);

@@ -11,7 +11,7 @@ import {tunedProfile} from './setup.js';
 import {BotHeat,driver} from "./racing.js";
 import {pilotTeam,stationCamera} from "./pilot-scene.js";
 import {triggerGas} from './trigger.js';
-window.capture=async(id,level,wide,movie=false,stroke=false,distance=false)=>{
+window.capture=async(id,level,wide,movie=false,stroke=false,distance=false,stance=false)=>{
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),optics=makeOptics(renderer);
  renderer.shadowMap.enabled=level>0;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.shadowMap.autoUpdate=false;renderer.info.autoReset=false;
@@ -43,14 +43,14 @@ window.capture=async(id,level,wide,movie=false,stroke=false,distance=false)=>{
  c.layers.enable(1);c.layers.enable(3);
  function view(key,index=3,row=false,macro=false,controls){
   const watch=racers.find(o=>o.rival.index===index).rival;
-  stationCamera(c,aim,course,watch,macro?2:row?1:0,s===watch);
+  stationCamera(c,aim,course,watch,stance?3:macro?2:row?1:0,s===watch);
   c.lookAt(aim);c.updateProjectionMatrix();c.updateMatrixWorld();
   for(const {body,rival:r} of racers){
    const b=r.loose?unseated(r.loose,profile):guided(r.track.pose(r.s),r.slide,profile,r.drift,r.track,r.s);
    body.position.set(b.x,b.y+.0001,b.z);body.rotation.set(b.roll??0,-b.yaw,b.pitch,'YXZ');
    body.aimPickup(0);body.setLaneLight(course.laneLight,r.index,r.track.roadUV(r.s),r.loose);
   }
-  team.draw(course,s,car,opponents,heat,c,controls,h);
+  team.draw(course,s,car,opponents,heat,c,controls,h,stance?watch:null);
   if(distance&&key.startsWith('full-')){
    for(const {mesh,nearCount} of team.rigs.values())mesh.geometry.setDrawRange(0,nearCount);
   }
@@ -63,7 +63,9 @@ window.capture=async(id,level,wide,movie=false,stroke=false,distance=false)=>{
   if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error(key+' WebGL error');
   rows.push({key,n,calls,triangles,pull:s.triggerInput,jpeg});
  }
- if(distance){
+ if(stance){
+  for(const index of [3,0,7])view('stance-'+index,index);
+ }else if(distance){
   // Warm up lights and programs once so the first frame's shadow pass
   // is never counted against either of the two comparison frames.
   view('warmup',3,true);

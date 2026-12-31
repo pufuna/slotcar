@@ -8,18 +8,18 @@ const {clamp,smoothstep}=MathUtils;
 export const ankleHeight=.077;
 const stances=Array.from({length:48},(_,id)=>{
  const lead=id%2?1:-1;
- const width=.134+.017*cos(2.17*id+1.6);
- const stride=.062+.023*sin(1.43*id+.71);
+ const width=.137+.019*cos(2.17*id+1.6);
+ const stride=.079+.032*sin(1.43*id+.71);
  const turn=.167+.047*sin(2.72*id-.41);
  function foot(s){
   const front=s===lead;
   const yaw=s*(turn+(front?-.038:.059));
-  return {x:s*width,z:s*lead*stride-.048,yaw,knee:Math.tan(yaw+.042*s)};
+  return {x:s*width,z:s*lead*stride-.048,yaw};
  }
  return {
-  lead,feet:{[-1]:foot(-1),1:foot(1)},flex:.004+.0013*cos(id*1.72),
+  lead,feet:{[-1]:foot(-1),1:foot(1)},flex:.00335+.00081*cos(id*1.72),
   response:1+.084*cos(1.71*id),rest:.34*sin(.73+2.17*id)-.12*lead,
-  tilt:.12+.026*sin(id*2.35-.32),travel:.023+.005*sin(id*2.07)
+  tilt:.12+.026*sin(id*2.35-.32),travel:.034+.005*sin(id*2.07)
  };
 });
 export const footing=id=>stances[id];
@@ -55,12 +55,24 @@ export function balance(rig,s,target,cut,dt,breath,length){
 
  const {turn,load,lean}=rig;
  const x=profile.travel*load;
- const z=-.036+.012*lead*load+.006*lean;
- // Lift the hip over the supporting shoe, freeing the opposite knee.
- // Respect the smaller of the two maximum hip heights and round the
- // transition so neither leg snaps straight as the load crosses centre.
- pelvis.rotation.set(0,.055*turn-.052*lead,.053*load,'YXZ');
- const reach=length-profile.flex-.0013*lean+.00065*breath;
+ // Follow the line between staggered ankles as weight moves across.
+ // Compensate for unequal horizontal reaches first. Otherwise a wide
+ // stride can make the supporting leg bend more than the unloaded one.
+ const right=profile.feet[1],left=profile.feet[-1];
+ const stride=(right.z-left.z)*.5;
+ const depth=.007+.012*lean+.31*stride*load;
+ const z=(right.z+left.z)*.5+depth;
+ const yawHip=.078*turn-.083*lead;
+ const radius=.084;
+ const lateral=right.x-radius*cos(yawHip),longitudinal=stride+radius*sin(yawHip);
+ // Equal hip-to-ankle lengths require h * hipRise = dot(offset, span).
+ // Add a small pelvic tilt over the loaded leg after that correction.
+ const level=(x*lateral+depth*longitudinal)/(radius*(length-.014));
+ pelvis.rotation.set(0,yawHip,level+.072*load,'YXZ');
+ // Knees soften while watching the car, then extend on a deslot. Use
+ // the lower of both height limits, rounded through the support change.
+ const pressure=load*load;
+ const reach=length-profile.flex-.0026*lean*(1-.66*pressure)+.00046*breath;
  let height;
  for(const side of sides){
   const foot=profile.feet[side];
@@ -68,10 +80,10 @@ export function balance(rig,s,target,cut,dt,breath,length){
   shoe.position.set(foot.x,0,foot.z);
   shoe.rotation.y=foot.yaw;
   const hip=j['leg'+side].position;
-  hip.set(side*.084,0,0).applyQuaternion(pelvis.quaternion);
+  hip.set(side*radius,0,0).applyQuaternion(pelvis.quaternion);
   hip.x+=x;hip.z+=z;
   const limit=ankleHeight+sqrt(reach*reach-(hip.x-foot.x)**2-(hip.z-foot.z)**2)-hip.y;
-  height=side<0?limit:.5*(height+limit-hypot(height-limit,.003));
+  height=side<0?limit:.5*(height+limit-hypot(height-limit,.0046));
  }
  pelvis.position.set(x,height,z);
  j['leg-1'].position.y+=height;

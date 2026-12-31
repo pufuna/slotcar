@@ -48,13 +48,15 @@ export function driverRanges(geometry,main,reduced){
 // Project the 120 mm face plate at the resting grip depth, ignoring hand
 // tremor. Keep close lenses sharp on small displays and use the actual
 // drawing buffer for high DPI and supersampled views.
-export function driverDetail(rig,camera,centre,height){
+export function driverDetail(rig,camera,centre,height,selected=false){
  const {mesh,nearCount}=rig,g=mesh.geometry;
  const e=camera.matrixWorldInverse.elements;
  const depth=camera.isOrthographicCamera?1:-(e[2]*centre.x+e[6]*centre.y+e[10]*centre.z+e[14]);
  const px=.12*mesh.scale.x*camera.projectionMatrix.elements[5]*Math.max(1080,height)/(2*Math.max(.01,depth));
  const far=g.drawRange.start!==0;
- const reduce=px<(far?84:74);
+ // The full-length view is for inspecting the stance. The remote
+ // controller would otherwise switch off details on the nearer legs.
+ const reduce=!selected&&px<(far?84:74);
  if(rig.lenses)rig.lenses.visible=!reduce;
  if(far!==reduce)g.setDrawRange(reduce?nearCount:0,reduce?g.index.count-nearCount:nearCount);
 }

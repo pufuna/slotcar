@@ -4,7 +4,8 @@ export const raceViews=['pilot','all','chase','hood'];
 export const viewTitle={stations:'Зона пилотов',pilot:'С места пилота',all:'Вся трасса',chase:'Погоня',hood:'С модели'};
 export const alternate={stations:'Весь ряд',pilot:'Другой масштаб',all:'Вид сверху',chase:'Другая дистанция',hood:'Другой угол обзора'};
 export const onTrack=s=>s.finish==null&&!(s.clock+1e-8<s.pitTime);
-const stationLabels=['Зона пилотов','Весь ряд','Пульт крупно'];
+const stationLabels=['Зона пилотов','Весь ряд','Пульт крупно','В полный рост'];
+export const nextStationLens=index=>(index+1)%stationLabels.length;
 export const viewLabel=(mode,alt)=>mode==='stations'?stationLabels[+alt]:
  viewTitle[mode]+(alt?' · '+alternate[mode]:'');
 export function lensFor(mode,alt,zoom,prefs){
@@ -26,7 +27,7 @@ export class RaceView{
   this.stations=!this.stations;this.stationLens=0;
  }
  changeLens(){
-  if(this.stations)this.stationLens=(this.stationLens+1)%stationLabels.length;
+  if(this.stations)this.stationLens=nextStationLens(this.stationLens);
   else this.alternate=!this.alternate;
  }
  current(own){return this.rival??own}

@@ -27,7 +27,20 @@ const poses=Array.from({length:48},(_,i)=>hold(i));
 
 export function stationCamera(camera,aim,course,watch,lens,local){
  const {x,z}=pilotStation(course,watch.index),centre=course.stationX??0;
- if(lens===2){
+ camera.near=.06;
+ if(lens===3){
+  // Behind the row the deck cannot cover the driver's knees or feet.
+  // At SYuT there is only 1.34 m to the wall. Keep a normal focal
+  // length and put the near plane parallel to the row, 65 cm behind it.
+  const tight=course.id==='ufa';
+  const behind=tight?2.28:1.93,across=tight?0:(x>centre?-.84:.84);
+  if(tight)camera.near=behind-.65;
+  const half=Math.max(1.055,.389/camera.aspect);
+  const range=Math.hypot(across,behind);
+  aim.set(x,.127,z+panelDistance);
+  camera.position.set(x+across,tight?aim.y:.30,z+panelDistance+behind);
+  camera.fov=2*Math.atan(half/(range-.247))*180/Math.PI;
+ }else if(lens===2){
   const id=driverId(watch,local),scale=statures[id%8],p=poses[id].position;
   aim.set(x-p.x*scale,floor+(p.y+.008)*scale,z+panelDistance-(p.z+.018)*scale);
   camera.position.copy(aim).add(v.set(.522,.107,-.387).multiplyScalar(scale));
@@ -134,9 +147,15 @@ export function drivePose(rig,s,target,cut,settings){
   const leg=j['leg'+side],shoe=j['shoe'+side];
   const foot=stance.feet[side];
   // Target the ankle inside the padded collar. The staggered stance
-  // lets the rear knee straighten while the forward one stays soft.
+  // lets the loaded knee straighten while the free one stays soft.
   v.copy(shoe.position);v.y=ankleHeight;
-  bend(leg,j['calf'+side],v,pole.set(foot.knee,0,1),thigh,shin);
+  const calf=j['calf'+side];
+  // The knee follows the second toe, turning slightly with the hips.
+  // Axial twist after the two-bone solve leaves both endpoints fixed.
+  const heading=.81*foot.yaw+.19*pelvis.rotation.y+.032*rig.load;
+  bend(leg,calf,v,pole.set(Math.sin(heading),0,Math.cos(heading)),thigh,shin);
+  leg.rotateY(.65*heading+.35*pelvis.rotation.y);
+  calf.rotateY(.48*heading+.52*foot.yaw);
   const arm=j['arm'+side],fore=j['fore'+side],hand=j['hand'+side];
   arm.position.set(side*.17,.47,.005).applyQuaternion(torso.quaternion).add(torso.position);
   hand.position.copy(grip.position);hand.quaternion.copy(grip.rotation);
@@ -168,7 +187,7 @@ export function pilotTeam(scene){
  scene.add(group);group.name='contestants';group.visible=false;
  const rigs=new Map();
  let frame=0;
- function draw(course,game,car,opponents,heat,camera,controls,height=1080){
+ function draw(course,game,car,opponents,heat,camera,controls,height=1080,selected=null){
   frame++;group.visible=true;
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   function display(s,body,local){
@@ -198,7 +217,7 @@ export function pilotTeam(scene){
     node.scale.setScalar(statures[id%8]);
    }
    const focus=poses[id].position,k=mesh.scale.x;
-   driverDetail(rig,camera,v.set(x-k*focus.x,floor+k*focus.y,standing-k*focus.z),height);
+   driverDetail(rig,camera,v.set(x-k*focus.x,floor+k*focus.y,standing-k*focus.z),height,s===selected);
    drivePose(rig,s,body.position,heat?.stoppage||heat?.countdown||heat?.results,local&&!heat?.spectator?controls:null);
   }
   display(game,car,true);

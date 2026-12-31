@@ -1621,7 +1621,7 @@ function render(delta,now){
     pilots.draw(course,game,car,opponents,heat,camera,{
      brake:brakes.fraction(physical),step:physical?.step??choke,
      trim:physical?.trim,speed:physical?.speed??sensitivity,stroke
-    },renderer.domElement.height);
+    },renderer.domElement.height,director.stations&&director.stationLens===3?watch:null);
    }
    if(showOfficials(prefs.marshals,quality.level,heat)){
     officials.draw(course,game,heat,watch,director.stations?'stations':viewMode,camera,acc/dt);

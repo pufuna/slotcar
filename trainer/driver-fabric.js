@@ -15,7 +15,9 @@ export const kneeFold=`
   float tuck=1.-smoothstep(.24,1.,abs(level));
   float wave=sin(p.y*.117+abs(p.x)*.052+.035*p.z);
   vPlate=flex*tuck;
-  transformed.z-=.0038*vPlate*behind*wave;
+  // Stretch across the kneecap and let fabric concertina at the back.
+  float cap=smoothstep(31.,69.,p.z)*(1.-smoothstep(.0,.63,abs(level)));
+  transformed.z+=vPlate*(.0028*cap-.0031*behind*wave);
  }
  #endif
 `;

@@ -16320,7 +16320,7 @@ test('Driver view is a temporary spectator lens and never adds silhouettes to th
  assert.equal(raceKey({code:'F7',altKey:true}),undefined);
  const viewer=new RaceView();
  viewer.changeLens();viewer.toggleStations();
- for(const label of ['Зона пилотов','Весь ряд','Пульт крупно','Зона пилотов']){
+ for(const label of ['Зона пилотов','Весь ряд','Пульт крупно','В полный рост','Зона пилотов']){
   assert.equal(raceCameraLabel('stations',viewer.stationLens),label);
   viewer.changeLens();
  }
@@ -16372,7 +16372,7 @@ test('Real plugs align to three sockets in every room and stay fixed when the pi
     assert.deepEqual(hits,[10,10,10]);
     for(const aspect of [4/3,16/9,21/9]){
      const camera=new PerspectiveCamera(35,aspect,.06,50);
-     for(const lens of [0,1,2]){
+     for(const lens of [0,1,2,3]){
       stationCamera(camera,p,course,s,lens,id===0);
       camera.lookAt(p);camera.updateProjectionMatrix();camera.updateMatrixWorld();
       for(const check of lens===1?team.rigs.values():[r]){
@@ -16646,11 +16646,11 @@ test('Station detail keeps the watched pilot at full resolution and reduces all 
   if(plan)continue;
   const course=circuit(id);
   const [first,...opponents]=Array.from({length:8},(_,i)=>controlPost(new Session(i,tunedProfile('prod24'),course)));
-  for(const lens of [1,2,0,1]){
+  for(const lens of [1,2,0,1,3,1]){
    const {rival:s,body}=first;
    stationCamera(cam,aim,course,s,lens,true);
    cam.lookAt(aim);cam.updateProjectionMatrix();cam.updateMatrixWorld();
-   team.draw(course,s,body,opponents,{},cam,undefined,1080);
+   team.draw(course,s,body,opponents,{},cam,undefined,1080,lens===3?s:null);
    const live=[...team.rigs.values()].filter(r=>r.mesh.visible);
    if(lens===1){
     assert.equal(live.length,8);
@@ -17111,7 +17111,8 @@ test('Neck twist keeps the collar centred and leaves the jaw, cheeks and eyelids
  }
 });
 
-import {hold as controllerGrip} from './pilot-model.js';
+import {hold as controllerGrip,panelDistance} from './pilot-model.js';
+import {ankleHeight} from './driver-stance.js';
 import {drivePose} from './pilot-scene.js';
 
 test('Jersey panels share their shoulder seams in close, distant and podium views',()=>{
@@ -17899,7 +17900,7 @@ test('Scalp stays under the hair on the back of all 48 heads including the band 
  }
 });
 
-test('Jeans follow the hips without folding back at the inseam in either camera range',()=>{
+test('Jeans follow the hips and the shirt clears the arms at full throttle in either camera range',()=>{
  for(let id=0;id<48;id++){
   const rig=standingRig(id),{mesh,nearCount}=rig,g=mesh.geometry;
   const {finish,position}=g.attributes,idx=g.index.array;
@@ -17913,6 +17914,9 @@ test('Jeans follow the hips without folding back at the inseam in either camera 
    mesh.updateMatrixWorld(true);
    points.forEach((v,i)=>mesh.getVertexPosition(i,v).multiplyScalar(1000));
    for(const [start,end] of [[0,nearCount],[nearCount,idx.length]]){
+    // A wide stance tilts the ribcage against the tucked forearm.
+    // Check both meshes at the same throttle and lean as the inseam.
+    if(sign)assertSleevesClear(mesh,start,end);
     const edges=new Map();
     let pairs=0;
     for(let k=start;k<end;k+=3){
@@ -18285,4 +18289,62 @@ test('Swept hair follows the part on either side while clearing the skull at bot
   releaseStanding(rig);
  }
  assert.deepEqual(directions,new Set([-1,1]));
+});
+
+test('The loaded leg straightens and the shin follows the shoe on either side of all 48 stances',()=>{
+ const forward=new Vector3(),ankle=new Vector3(),up=new Vector3(),down=new Vector3();
+ for(let id=0;id<48;id++){
+  const rig=standingRig(id),{joints:j}=rig;
+  for(const load of [-1,1]){
+   const s={clock:0,triggerInput:.8,pilotBrake:.55,pilotStep:0,v:8};
+   drivePose(rig,s,new Vector3(-6*load,.33,-2),false);
+   assert.ok(load*j.pelvis.position.x>.02);
+   function bend(side){
+    const hip=j['leg'+side].position,calf=j['calf'+side],foot=j['shoe'+side];
+    forward.set(0,0,1).applyQuaternion(calf.quaternion);
+    assert.ok(Math.abs(Math.atan2(forward.x,forward.z)-foot.rotation.y)<3*Math.PI/180);
+    ankle.copy(foot.position);ankle.y+=ankleHeight;
+    return up.subVectors(hip,calf.position).angleTo(down.subVectors(calf.position,ankle))*180/Math.PI;
+   }
+   assert.ok(bend(-load)-bend(load)>6);
+  }
+  releaseStanding(rig);
+ }
+});
+
+test('Rear station view frames the entire pilot from cap to soles across the five venues',()=>{
+ const p=new Vector3(),aim=new Vector3();
+ const tracks=venues.filter(v=>!v.plan).map(v=>circuit(v.id));
+ for(const [id,index] of [[0,0],[4,3],[7,7]]){
+  const rig=standingRig(id),{mesh}=rig;
+  mesh.rotation.y=Math.PI;
+  for(const course of tracks){
+   const {x,z}=pilotStation(course,index);
+   mesh.position.set(x,marshalFloor,z+panelDistance);
+   const s={clock:0,triggerInput:.8,pilotBrake:.55,pilotStep:0,v:8,index};
+   drivePose(rig,s,new Vector3(x+(index?6:-6),.33,z-2),false);
+   mesh.updateMatrixWorld(true);
+   const cameras=[4/3,16/9,21/9].map(aspect=>{
+    const camera=new PerspectiveCamera(35,aspect,.06,60);
+    stationCamera(camera,aim,course,s,3,true);
+    camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    return camera;
+   });
+   const q=new Vector3();
+   let extent=0;
+   for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+    mesh.localToWorld(mesh.getVertexPosition(i,p));
+    for(const camera of cameras){
+     q.copy(p).project(camera);
+     extent=Math.max(extent,Math.abs(q.x),Math.abs(q.y),Math.abs(q.z));
+    }
+   }
+   assert.ok(extent<1,course.id+' / '+index+' / '+extent);
+   for(const camera of cameras){
+    stationCamera(camera,aim,course,s,0,true);
+    assert.equal(camera.near,.06);
+   }
+  }
+  releaseStanding(rig);
+ }
 });

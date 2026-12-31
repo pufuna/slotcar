@@ -23,6 +23,8 @@ let minElbow=180,maxElbow=0,maxElbowError=0;
 const socket=new Vector3(),sight=new Vector3();
 let shut=0,maxSocketError=0,minPitch=Infinity,maxPitch=-Infinity;
 let samples=0,laps=0,offs=0,maxStep=0,minBend=180,maxBend=0;
+const forward=new Vector3();
+let maxTwist=0,minDifference=180,weighted=0;
 function lap(course,i,car,id){
  if(!rigs.has(id)){
   rigs.set(id,{...steward(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0});
@@ -56,6 +58,7 @@ function lap(course,i,car,id){
   maxFingerError=Math.max(maxFingerError,Math.abs(contact.distanceTo(pad)-.009));
   if(k)maxStep=Math.max(maxStep,last.distanceTo(j.pelvis.position)*mesh.scale.x);
   last.copy(j.pelvis.position);
+  let difference=0;
   for(const side of [-1,1]){
    // Follow the same pivot through the forearm and grip hierarchies.
    const fore=j['fore'+side],wrist=j['wrist'+side],hand=j['hand'+side];
@@ -82,6 +85,14 @@ function lap(course,i,car,id){
    assert.ok(d<thigh+shin);
    const angle=180-Math.acos((thigh**2+shin**2-d**2)/(2*thigh*shin))*180/Math.PI;
    minBend=Math.min(minBend,angle);maxBend=Math.max(maxBend,angle);
+   forward.set(0,0,1).applyQuaternion(j['calf'+side].quaternion);
+   const twist=shoe.rotation.y-Math.atan2(forward.x,forward.z);
+   maxTwist=Math.max(maxTwist,Math.abs(twist)*180/Math.PI);
+   difference-=Math.sign(rig.load)*side*angle;
+  }
+  if(Math.abs(rig.load)>.55){
+   weighted++;
+   minDifference=Math.min(minDifference,difference);
   }
   samples++;
  }
@@ -98,6 +109,8 @@ for(const venue of venues.filter(v=>!v.plan)){
 for(const {mesh} of rigs.values()){
  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
 }
+console.log({weighted,minDifference,maxTwist});
+assert.ok(weighted>0&&minDifference>0&&maxTwist<3&&maxStep<.005);
 assert.ok(maxSocketError<1e-6&&shut>0&&maxPitch>minPitch);
 console.log({shut,maxSocketErrorMm:maxSocketError*1000,minPitch,maxPitch});
 assert.ok(maxElbowError<1e-6&&minElbow>0&&maxElbow<150&&minElbow<maxElbow);

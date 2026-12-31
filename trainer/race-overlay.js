@@ -1,4 +1,4 @@
-import {viewLabel,alternate} from './race-view.js';
+import {viewLabel,alternate,nextStationLens} from './race-view.js';
 import {laneNumber,laneColor} from './track.js';
 import {paletteIndex} from './lanes.js';
 
@@ -48,7 +48,7 @@ export function raceOverlay(){
   if((group||!quick)&&!cup&&!network)row('J','Время и разбор кругов');
   row('F2 C',mode==='stations'?'Вернуться на трассу':'Сменить камеру');
   row('F3','Кто в кадре');
-  row('F4',(mode==='stations'?viewLabel(mode,(alt+1)%3):alt?'Обычный ракурс':alternate[mode])+' · LT + X');
+  row('F4',(mode==='stations'?viewLabel(mode,nextStationLens(alt)):alt?'Обычный ракурс':alternate[mode])+' · LT + X');
   if(more){
    row('F5','Следующий пилот');
    row('Shift+F5','Предыдущий пилот');

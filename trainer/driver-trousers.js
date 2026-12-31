@@ -13,12 +13,15 @@ const shape=[
  [-816,56,70,-9,0],[-813,56,69,-9,0],[-807,54,66,-8,0],[-801,55,65,-7,0],
  [-796,55,63,-5,0],[-791,55,62,-4,0],[-785,53,60,-4,0],[-779,52,58,-3,0],
  [-774,51,56,-3,0],[-768,50,54,-3,0],[-758,49,51,-3,0],[-746,49,51,-4,0],
- [-735,49,52,-4,0],[-725,49,53,-5,0],[-682,52,58,-7,0],
- [-638,56,64,-10,1],[-604,60,67,-11,2],[-558,62,69,-10,2],
- [-527,60,65,-7,2],[-497,58,61,-4,1],[-478,57,61,-2,0],
- [-465,59,62,-1,0],[-453,60,64,2,0],[-440,61,65,4,0],
- [-425,61,66,5,0],[-411,60,65,3,0],[-395,61,64,2,0],
- [-375,63,69,2,0],[-345,66,73,3,0],[-312,69,77,3,0],
+ [-735,49,52,-4,0],[-725,49,53,-5,0],[-701,51,56,-6,0],[-682,53,59,-7,0],
+ [-660,56,62,-8,1],[-638,59,65,-10,1],[-616,61,68,-11,2],
+ [-593,63,70,-12,2],[-572,64,71,-12,2],[-551,64,70,-10,2],
+ [-529,63,68,-8,2],[-511,62,66,-6,1],[-497,61,64,-4,1],
+ [-487,60,63,-3,1],[-478,60,63,-2,0],[-470,60,63,-1,0],
+ [-462,61,64,0,0],[-454,61,65,1,0],[-446,62,66,3,0],
+ [-438,62,67,4,0],[-430,62,67,4,0],[-422,62,67,4,0],
+ [-414,62,66,3,0],[-405,62,66,2,0],[-395,63,67,2,0],
+ [-383,64,69,2,0],[-367,65,71,2,0],[-345,67,74,3,0],[-312,69,77,3,0],
  [-269,73,82,1,0],[-231,76,88,0,0],[-193,78,91,-1,1],
  [-168,80,94,-3,1],[-148,81,98,-4,2],[-126,84,101,-5,2]
 ];
@@ -34,7 +37,8 @@ const crotch=shape.length-1,calf=shape.findIndex(([y])=>y> -700);
 function join(rows,out,side,step){
  let prev=rows[0];
  for(let k=1;k<rows.length;k++){
-  if(k%step&&k!==crotch&&k!==rows.length-1)continue;
+  // Preserve the transition into the curved inseam even at a distance.
+  if(k%step&&(k<crotch-2||k>crotch)&&k!==rows.length-1)continue;
   const row=rows[k],closed=k<=crotch,n=closed?sides:outer;
   for(let j=0;j<n;j+=step){
    const next=closed?(j+step)%n:j+step;
@@ -77,8 +81,10 @@ export function runningGear(tools,id){
     return;
    }
    const below=y< -300;
-   const turn=smoothstep(x,0,66);
-   const upper=smoothstep(y,-248,-104)*(1-turn)+turn*smoothstep(y,-192,-2);
+   const turn=smoothstep(x,20,90);
+   // The cloth at the shared inseam follows the pelvis. Let the
+   // thigh take up its own twist below the saddle, away from the join.
+   const upper=smoothstep(y,-277,-144)*(1-turn)+turn*smoothstep(y,-203,-2);
    const weight=below?1-smoothstep(y,-536,-339):upper;
    vertex(x*s,y,z,pants,tone,weight,below?'shinCloth'+s:'pelvis');
   }
@@ -94,7 +100,7 @@ export function runningGear(tools,id){
     const thigh=hump((h+174)/77);
     const tension=sin(2.6*a+phase+.039*h);
     const crease=sin(h*.13+2.7*u+phase)+.36*sin(h*.186-4.2*u+.8*phase);
-    const fold=crease*(knee*(1.18+2.55*back)+hem*3.4*smoothstep(h,-831,-797)+thigh*front*1.41);
+    const fold=crease*(knee*(.82+1.93*back)+hem*3.4*smoothstep(h,-831,-797)+thigh*front*1.41);
     // The tongue lifts the front of the cuff. A broader ridge rolls
     // outwards on each side, then releases towards the rear seam.
     const breakLine=h+797+11*u*s+7*sin(phase+2*a)-5*front;
@@ -102,14 +108,15 @@ export function runningGear(tools,id){
      +2.6*hump((h+765-16*u+8*v)/11))*smoothstep(h,-813,-798);
     const fabric=gather+fold*(1-.18*hem)+1.55*sin(6*a+h*.012+phase)+tension;
     const quad=hump((h+298)/125)*front;
-    const muscle=4.8*hump((h+576)/93)*back*hump((u+.32)/.46);
+    const muscle=back*(5.2*hump((h+584)/80)*hump((u+.34)/.46)
+      +3.7*hump((h+555)/69)*hump((u-.41)/.48));
     // Slight inward taper below the kneecap, with extra fabric on
     // the inside above the knee and around the two heads of the calf.
-    const patella=hump((h+434)/41)*front*hump(u/.66);
+    const patella=hump((h+432)/33)*front*hump(u/.58);
     const inner=hump((h+368)/65)*hump((u+.74)/.38);
     const calfBelly=hump((h+573)/97)*hump((u+.58)/.59);
     let x=84+offset+u*(size*w+fabric+2.1*quad+inner*3.4+calfBelly*3.5);
-    let z=z0+v*(size*d+fabric+muscle+quad*3.5+patella*4.6);
+    let z=z0+v*(size*d+fabric+muscle+quad*3.5+patella*3.1);
     let y=h+(hem*5.4+knee*6.7+thigh*6.3)*sin(2*a+phase);
     // Raise the front hem over the tongue. The rear drapes over the heel.
     y+=smoothstep(-h,749,819)*(19*front+6*back+1.9*sin(a*3+phase));
@@ -132,9 +139,9 @@ export function runningGear(tools,id){
     }
     const gap=hump((h+151)/33)*(1-smoothstep(h,-148,-126));
     const inside=smoothstep(-u,.08,.56);
-    x+=gap*inside*14;
+    x+=gap*inside*15;
     z-=gap*inside*(6+9*back)*v;
-    y+=inside*(13-5*front)*hump((h+148)/17)*(1-smoothstep(h,-148,-126));
+    y+=inside*(14-4*front)*hump((h+152)/21)*(1-smoothstep(h,-148,-126));
     const ao=(.946+gather*.043+fold*.021+.047*tension-.26*join*(j>outer?1:0))
      *(k===0?.37:k===1?.71:1);
     put(row,k,j,Math.max(0,x),y,z,ao);

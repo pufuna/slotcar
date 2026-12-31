@@ -51,6 +51,10 @@ app.whenReady().then(async()=>{
  await tap('N',"el('carTags').hidden");
  await tap('F4',"titleIs('Пульт крупно')");
  await snap('race-trigger');
+ await tap('F1',"!el('cameraHelp').hidden&&el('keyRows').textContent.includes('В полный рост')");
+ await tap('F1',"el('cameraHelp').hidden");
+ await tap('F4',"titleIs('В полный рост')");
+ await snap('race-stance');
  const own=await js("el('watchLane').textContent");
  await tap('F5',"el('watchLane').textContent!=="+JSON.stringify(own));
  await tap('Home',"el('watchLane').textContent==="+JSON.stringify(own));
@@ -58,6 +62,7 @@ app.whenReady().then(async()=>{
  assert.ok(await js("el('cameraHelp').getBoundingClientRect().bottom<=innerHeight&&el('cameraHelp').getBoundingClientRect().top>=0"));
  await snap('race-keys');
  await tap('F1',"el('cameraHelp').hidden");
+ await tap('F4',"titleIs('Зона пилотов')");
  await tap('F7',"titleIs('С места пилота · Другой масштаб')");
  await tap('F7',"titleIs('Зона пилотов')");
  await tap('C',"titleIs('С места пилота · Другой масштаб')");
