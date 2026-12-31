@@ -133,7 +133,9 @@ export function drivePose(rig,s,target,cut,settings){
   leg.position.copy(pelvis.position);leg.position.x+=side*.084;
   shoe.position.set(side*.126,0,side*(id%2?.075:-.06)-.048);
   shoe.rotation.y=side*.17;
-  v.copy(shoe.position);v.y=.089;
+  // Target the ankle inside the padded collar. The staggered stance
+  // lets the rear knee straighten while the forward one stays soft.
+  v.copy(shoe.position);v.y=.077;
   bend(leg,j['calf'+side],v,pole.set(.21*side,0,1),thigh,shin);
   const arm=j['arm'+side],fore=j['fore'+side],hand=j['hand'+side];
   arm.position.set(side*.17,.47,.005).applyQuaternion(torso.quaternion).add(torso.position);

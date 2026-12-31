@@ -235,7 +235,8 @@ export function kitMaterial(shader,style){
   }
  `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   vec3 footprint=fwidth(vPanel);
-  if(vFinish.z< -11.5){
+  /* wrist finish */
+  if(vFinish.z< -11.5&&vFinish.z> -12.5){
    // Knitted cuffs, neck and wrist bands.
    float u=atan(vPanel.x,vPanel.z);
    float thread=1.-smoothstep(.37,1.3,pixelSize);

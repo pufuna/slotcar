@@ -53,6 +53,11 @@ app.whenReady().then(async()=>{
  assert.equal(await js("el('outfitLens').ariaPressed"),'true');
  assert.notEqual(await pixels(),chosen);
  await snap('portrait');
+ await js("hit('outfitLens');hit('outfitRight');0");
+ assert.match(await js("el('driverPhoto').ariaLabel"),/В полный рост/);
+ await snap('standing');
+ await js("hit('outfitLeft');hit('outfitLens');0");
+ assert.equal(await pixels(),chosen);
  await js("hit('outfitReset');0");assert.equal(await pixels(),original);
  tap('Escape');await frame();
  assert.equal(await js("el('outfit').open"),false);
@@ -62,6 +67,8 @@ app.whenReady().then(async()=>{
  assert.equal(await pixels(),chosen);
  await js("field('chooseCut',4);field('choosePrint',3);hit('chooseGlasses');hit('chooseBeard');pick('tone',2);pick('tint',7);pick('kit',8);hit('outfitRight');0");
  await snap('compact');
+ await js("hit('outfitLens');hit('outfitLens');hit('outfitRight');0");
+ await snap('small-standing');
  await js("hit('outfitCancel');0");
  assert.ok(await js("el('modal').open&&!el('careerPanel').hidden&&!el('outfit').open"));
  await js("el('modal').close();hit('display');hit('outfitFromSettings');0");

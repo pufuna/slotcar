@@ -1,7 +1,9 @@
 import * as T from 'three';
 import {options,normalizeLook,originalLook,localStyle} from './driver-style.js';
-import {prizeWinner,upper} from './marshal-model.js';
-import {gaze} from './pilot-scene.js';
+import {fitting,prizeWinner,upper} from './marshal-model.js';
+import {drivePose,gaze} from './pilot-scene.js';
+import {hold} from './pilot-model.js';
+import {fingerFrame} from './trigger-hand.js';
 import {photograph} from './podium-view.js';
 
 const $=id=>document.getElementById(id);
@@ -20,7 +22,8 @@ export function outfitEditor(renderer,commit){
  for(const [x,y,z,k,c] of [[-.7,.84,1,2.1,0xffeee0],[1,.55,-1,2.7,0xb7d2ff],[.7,0,1,.46,0xfff3e7]]){
   const key=new T.DirectionalLight(c,k);key.position.set(x,y,z);world.add(key);
  }
- let pick,yaw,zoom,mesh,drag,frame;
+ const views=['Общий план','Крупный план','В полный рост'];
+ let pick,yaw,lens,mesh,drag,frame;
  function release(model){
   if(!model)return;
   model.skeleton.dispose();model.material.dispose();model.geometry.dispose();
@@ -33,7 +36,14 @@ export function outfitEditor(renderer,commit){
  }
  function draw(){
   if(frame){cancelAnimationFrame(frame);frame=0}
-  if(!mesh){
+  const full=lens===2,zoom=lens===1;
+  if(!mesh&&full){
+   const rig={...fitting(localStyle(pick)),id:0,grip:hold(0),finger:fingerFrame(),yaw:0,pitch:0};
+   drivePose(rig,{clock:1,triggerInput:0,pilotBrake:.55,pilotStep:0},new T.Vector3(0,.64,-3),true);
+   rig.joints.head.rotation.set(.035,-.08,-.021,'YXZ');
+   gaze(rig.joints,1,0);
+   mesh=rig.mesh;world.add(mesh);
+  }else if(!mesh){
    const rig=prizeWinner(0,localStyle(pick)),j=rig.joints;
    mesh=rig.mesh;
    world.add(mesh);
@@ -49,14 +59,23 @@ export function outfitEditor(renderer,commit){
    }
   }
   mesh.rotation.y=yaw;
-  const h=zoom?.176:.362;
+  const h=full?1.14:zoom?.176:.362;
+  canvas.style.objectFit=full?'contain':'';
   camera.left=-.9*h;camera.right=.9*h;camera.top=h;camera.bottom=-h;
-  camera.position.set(0,zoom?.68:.604,2.4);camera.lookAt(0,zoom?.673:.533,0);
+  camera.position.set(0,full?.91:zoom?.68:.604,2.4);
+  camera.lookAt(0,full?.734:zoom?.673:.533,0);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(full){
+   ctx.save();ctx.translate(canvas.width/2,canvas.height*.819);ctx.scale(1,.11);
+   const shade=ctx.createRadialGradient(0,0,19,0,0,161);
+   shade.addColorStop(0,'#0c1421ae');shade.addColorStop(1,'#0c142100');
+   ctx.fillStyle=shade;ctx.fillRect(-161,-161,322,322);ctx.restore();
+  }
   ctx.drawImage(photograph(renderer,{world,camera},canvas.width,canvas.height),0,0);
   $('outfitLens').setAttribute('aria-pressed',String(zoom));
-  $('outfitLens').textContent=zoom?'Общий план':'Крупный план';
+  $('outfitLens').textContent=views[(lens+1)%views.length];
+  canvas.setAttribute('aria-label','Пилот в выбранной форме. '+views[lens]);
  }
  function previewKit(){
   const nodes=dialog.querySelector('[data-pick=kit]').children;
@@ -79,6 +98,9 @@ export function outfitEditor(renderer,commit){
   for(const [key,field] of Object.entries(fields))field.selectedIndex=pick[key];
   for(const [key,b] of Object.entries(toggles))b.setAttribute('aria-pressed',String(!!pick[key]));
   for(const group of groups)Array.from(group.children,(b,i)=>b.setAttribute('aria-pressed',String(i===pick[group.dataset.pick])));
+  rebuild();
+ }
+ function rebuild(){
   // Three drops a shader when its last material is disposed. Transfer
   // ownership to the next portrait before releasing the previous one.
   const old=detach();
@@ -112,8 +134,13 @@ export function outfitEditor(renderer,commit){
  canvas.ondblclick=()=>$('outfitLens').click();
  $('outfitLeft').onclick=()=>{yaw-=Math.PI/6;draw()};
  $('outfitRight').onclick=()=>{yaw+=Math.PI/6;draw()};
- $('outfitLens').onclick=()=>{zoom=!zoom;draw()};
- $('outfitReset').onclick=()=>{yaw=.16;zoom=false;update(originalLook)};
+ $('outfitLens').onclick=()=>{
+  const wasFull=lens===2;
+  lens=(lens+1)%views.length;
+  if(wasFull!==(lens===2))rebuild();
+  else draw();
+ };
+ $('outfitReset').onclick=()=>{yaw=.16;lens=0;update(originalLook)};
  $('outfitCancel').onclick=$('outfitClose').onclick=()=>dialog.close();
  $('outfitSave').onclick=()=>{
   if(!commit(pick)){$('outfitError').hidden=false;return}
@@ -128,7 +155,7 @@ export function outfitEditor(renderer,commit){
   if(dialog.open)return;
   $('outfitError').hidden=true;
   $('outfitName').textContent=name;
-  yaw=.16;zoom=false;
+  yaw=.16;lens=0;
   update(value);dialog.showModal();
   $('chooseCut').focus({preventScroll:true});
  };

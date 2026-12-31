@@ -1,3 +1,4 @@
+import {fabricMaterial} from './driver-fabric.js';
 import {haircut,hairMaterial} from './driver-hair.js';
 import {Color} from 'three';
 
@@ -14,7 +15,7 @@ export function driverSurface(shader,style,id){
  shader.vertexShader='attribute float nail; varying float vPlate;\n'+shader.vertexShader.replace('vFinish=finish;',`
   vPlate=nail;
   vFinish=finish;
-  if(finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
+  if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
   `);
  shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
@@ -37,6 +38,7 @@ export function driverSurface(shader,style,id){
   return exp(-dot(p,p));
  }
  ${hairMaterial}
+ ${fabricMaterial}
  vec3 complexion(vec3 base,vec2 q,float fine){
   if(fine==0.)return base;
   float fleck=grain(q*.32);
@@ -196,6 +198,8 @@ export function driverSurface(shader,style,id){
   float fineSkin=1.-smoothstep(.38,1.22,pixelSize);
   float surface=vFinish.z;
   float nailGloss=0.;
+  if(surface< -14.5)diffuseColor.rgb=surface> -15.5?
+   denim(diffuseColor.rgb,vPanel,pixelSize):sneaker(diffuseColor.rgb,vPanel,surface,pixelSize);
   if(surface< -2.5&&surface> -3.5)diffuseColor.rgb=locks(diffuseColor.rgb,vPanel,vPlate,pixelSize);
   if(surface< -4.5&&surface> -11.5){
    if(surface> -6.5){

@@ -17363,3 +17363,116 @@ test('Baseball caps follow the skull, cover the hair and keep the curved peak cl
   mesh.geometry.dispose();mesh.skeleton.dispose();mesh.material.dispose();
  }
 });
+
+test('Trousers have just a waist and two hems, with one continuous surface at either distance',()=>{
+ const {mesh,nearCount}=steward(0,true);
+ const g=mesh.geometry,{position,finish}=g.attributes,indices=g.index.array;
+ for(const [start,end] of [[0,nearCount],[nearCount,indices.length]]){
+  const edges=new Map(),vertices=new Set(),border=new Map();
+  let faces=0;
+  for(let k=start;k<end;k+=3){
+   if(finish.getZ(indices[k])!==-15)continue;
+   faces++;
+   for(let j=0;j<3;j++){
+    const a=indices[k+j],b=indices[k+(j+1)%3];
+    assert.equal(finish.getZ(a),-15);
+    assert.notEqual(a,b);
+    vertices.add(a);
+    const key=Math.min(a,b)*position.count+Math.max(a,b);
+    if(edges.has(key)){
+     assert.deepEqual(edges.get(key),[b,a]);
+     edges.set(key,null);
+    }else edges.set(key,[a,b]);
+   }
+  }
+  assert.equal(vertices.size-edges.size+faces,-1);
+  for(const pair of edges.values())if(pair){
+   const [a,b]=pair;
+   assert.ok(!border.has(a));border.set(a,b);
+  }
+  const openings=[];
+  const opening=i=>position.getY(i)>.025?'waist':position.getY(i)<-.79?
+   position.getX(i)<0?'left':'right':null;
+  while(border.size){
+   const first=border.keys().next().value;
+   let a=first;
+   openings.push(opening(a));
+   do{
+    assert.ok(border.has(a));
+    const b=border.get(a);
+    assert.equal(opening(b),opening(a));
+    border.delete(a);a=b;
+   }while(a!==first);
+  }
+  assert.deepEqual(openings.sort(),['left','right','waist']);
+ }
+ g.dispose();mesh.skeleton.dispose();mesh.material.dispose();
+});
+
+test('Shoe heels and forefeet stay grounded through the stance and knees bend inside the cloth',()=>{
+ for(const id of [0,5,11,26,43,47]){
+  const rig={...steward(id,true),id,grip:controllerGrip(id),finger:fingerFrame(),yaw:0,pitch:0};
+  const {mesh,joints:j,nearCount}=rig,g=mesh.geometry;
+  const {position,skinWeight,skinIndex,finish}=g.attributes;
+  const state={pilotStep:0,pilotBrake:.55};
+  mesh.scale.setScalar(statures[id%8]);
+  for(const clock of [0,1.3,17]){
+   Object.assign(state,{triggerInput:clock?1:0,clock});
+   drivePose(rig,state,new Vector3(Math.cos(clock),.33,-2.2),false);
+   mesh.updateMatrixWorld(true);
+   const contacts=new Set(),blends=new Set(),p=new Vector3();
+   for(let i=0;i<position.count;i++){
+    const layer=finish.getZ(i);
+    if(layer> -15)continue;
+    mesh.getVertexPosition(i,p);
+    assert.ok(Number.isFinite(p.lengthSq())&&p.y>=-1e-6);
+    const joint=mesh.skeleton.bones[skinIndex.getX(i)].name;
+    if(layer===-17&&p.y<1e-6){
+     const z=position.getZ(i);
+     if(z<0||z>.09)contacts.add(joint+(z<0?'heel':'ball'));
+    }
+    if(layer!==-15)continue;
+    assert.ok(p.y>.045&&p.y<.97);
+    if(skinWeight.getX(i)>.1&&skinWeight.getY(i)>.1)
+     blends.add(mesh.skeleton.bones[skinIndex.getY(i)].name);
+   }
+   assert.deepEqual(contacts,new Set(['shoe-1heel','shoe1heel','shoe-1ball','shoe1ball']));
+   assert.deepEqual(blends,new Set(['pelvis','shinCloth1','shinCloth-1']));
+   for(const side of [-1,1]){
+    const ankle=j['shoe'+side].position.clone();ankle.y=.077;
+    const knee=j['calf'+side].position;
+    assert.ok(Math.abs(knee.distanceTo(ankle)-shinLength)<1e-6);
+    assert.ok(knee.z>(ankle.z+j.pelvis.position.z)/2);
+   }
+  }
+  const laces=(start,end)=>g.index.array.subarray(start,end).some(i=>
+   finish.getZ(i)===-18&&position.getZ(i)>.06);
+  assert.ok(laces(0,nearCount)&&!laces(nearCount,g.index.count));
+  g.dispose();mesh.skeleton.dispose();mesh.material.dispose();
+ }
+});
+
+test('Hair layers follow each cut and the clothing shader preserves the wristwatch',()=>{
+ for(const cut of outfitOptions.cut.keys()){
+  const {mesh}=steward(0,true,localStyle({cut}));
+  const g=mesh.geometry,{position,finish}=g.attributes;
+  const layers=new Set(),ribbons=new Set();
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)!==-3)continue;
+   const t=finish.getY(i);
+   if(t<=3){layers.add(Math.floor(t));continue}
+   assert.ok(finish.getX(i)>.58&&finish.getX(i)<.78);
+   assert.ok(Math.abs(position.getX(i))<.106&&position.getY(i)<.244);
+   ribbons.add(Math.floor((t-4)/2));
+  }
+  assert.ok(layers.has(0)&&layers.has(1));
+  assert.equal(layers.has(2),outfitOptions.cut[cut]==='tied');
+  assert.equal(layers.has(3),outfitOptions.cut[cut]==='bun');
+  assert.equal(ribbons.size>24,['short','crop','swept'].includes(outfitOptions.cut[cut]));
+  const shader={...ShaderLib.standard,uniforms:{}};
+  mesh.material.onBeforeCompile(shader);
+  for(const fn of ['denim','sneaker','stopwatch','locks'])
+   assert.ok(shader.fragmentShader.includes(fn+'(diffuseColor.rgb,'));
+  g.dispose();mesh.skeleton.dispose();mesh.material.dispose();
+ }
+});

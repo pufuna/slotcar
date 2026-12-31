@@ -90,14 +90,14 @@ export function wristMaterial(shader,clock){
   paint=mix(paint,vec3(1.,.112,.045),max(second,seam(r,1.29,edge))*visible);
   return paint+vec3(.034,.04,.05)*smoothstep(2.,11.,q.y-.6*q.x);
  }
- void main() {`).replace('if(vFinish.z< -11.5){',`if(vFinish.z< -13.5){
+ void main() {`).replace('/* wrist finish */',`if(vFinish.z< -13.5&&vFinish.z> -14.5){
    float edge=max(.21,.56*pixelSize);
    float a=atan(vPanel.x,vPanel.z)-.71;
    float t=vPanel.y+258.;
    float stitch=seam(abs(t)-9.,.42,edge)*(.55+.45*cos(a*57.));
    float hole=seam(abs(sin(a*12.))*2.5,1.16,edge)*seam(t,1.3,edge)*smoothstep(1.,1.4,abs(a));
    diffuseColor.rgb*=1.+(.73*stitch-.68*hole)*(1.-smoothstep(1.2,3.8,pixelSize));
-  }else if(vFinish.z< -12.5){
+  }else if(vFinish.z< -12.5&&vFinish.z> -13.5){
    diffuseColor.rgb=stopwatch(diffuseColor.rgb,vPanel,pixelSize);
-  }else if(vFinish.z< -11.5){`);
+  }`);
 }

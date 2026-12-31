@@ -54,6 +54,13 @@ app.whenReady().then(async()=>{
   assert.ok(await js('shot()')===initial);
   await js('press(3);0');
   assert.equal(await js("el('outfitLens').ariaPressed"),'true');
+  await js('press(3);0');
+  assert.match(await js("el('driverPhoto').ariaLabel"),/В полный рост/);
+  const standing=await js('shot()');
+  await js('press(5);0');
+  assert.notEqual(await js('shot()'),standing);
+  await js('press(4);press(3);0');
+  assert.equal(await js('shot()'),initial);
   await js('press(15);press(0);press(15);0');
   assert.deepEqual(await js("[el('chooseCut').selectedIndex,el('choosePrint').selectedIndex]"),[1,1]);
   assert.deepEqual(await js('program()'),program);

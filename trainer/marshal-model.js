@@ -2,6 +2,7 @@ import * as T from 'three';
 import {distantPart,driverRanges} from './driver-distance.js';
 import {portrait} from './portrait-model.js';
 import {driverStyle} from './driver-style.js';
+import {runningGear,bindCloth} from './driver-trousers.js';
 import {armSkin,wristwear} from './driver-arm.js';
 import {shirt} from './race-shirt.js';
 import {leads,cable} from './pilot-model.js';
@@ -61,7 +62,12 @@ export function prizeWinner(index,outfit){
  return person(index,true,true,outfit);
 }
 
-function person(index,driver,photo,outfit){
+// The profile turntable has no track sockets to carry the cable ends.
+export function fitting(outfit){
+ return person(0,true,false,outfit,true);
+}
+
+function person(index,driver,photo,outfit,unplugged=false){
  scratch??=actorBuffers(16384);
  const {triangles,reduced}=scratch;
  triangles.length=reduced.length=0;
@@ -88,7 +94,7 @@ function person(index,driver,photo,outfit){
  }
  // Heights, lateral and fore/aft radii, forward and lateral offsets,
  // ambient occlusion. Adjacent bands share normals across the back seam.
- function loft(col,rings,n=12,fit){
+ function loft(col,rings,n=12,fit,nearOnly=false){
   const base=size;
   for(let j=0;j<rings.length;j++){
    const [y,w,d,z=0,x=0,k=1,tint=col]=rings[j];
@@ -104,7 +110,7 @@ function person(index,driver,photo,outfit){
     }
    }
   }
-  if(driver&&!photo)distantPart(reduced,bones[joint].name,base,rings,n);
+  if(driver&&!photo&&!nearOnly)distantPart(reduced,bones[joint].name,base,rings,n);
   const last=base+(rings.length-1)*n;
   for(let i=2;i<n;i++)triangles.push(base,base+i,base+i-1,last,last+i-1,last+i);
  }
@@ -134,9 +140,10 @@ function person(index,driver,photo,outfit){
   const q=2*Math.sin(11*a+j*.88)+2*Math.cos(7*a-j*.35);
   p.z+=q*Math.cos(a);p.x+=q*Math.sin(a);
  };
- if(!photo){
+ if(driver&&!photo)runningGear(tools,outfit?0:index);
+ if(!driver){
   attach('pelvis');
-  loft(pants,[[-89,109,66,-9,0,.65],[-39,158,103,-13],[-8,163,113,-9],[72,148,driver?94:104,0,0,.72]],16);
+  loft(pants,[[-89,109,66,-9,0,.65],[-39,158,103,-13],[-8,163,113,-9],[72,148,104,0,0,.72]],16);
   for(const side of [-1,1]){
    attach('shoe'+side);
    loft(shoe,[[0,48,123,49,0,.46,0x969ca4],[7,54,128,49,0,1,0xa3a8ae],[18,56,129,50,0,1,0xc8cbcb],[23,55,126,50,0,.9,shoe],
@@ -144,7 +151,7 @@ function person(index,driver,photo,outfit){
    for(let i=0;i<4;i++)oval(0x6c7582,0,75-i*5,74+i*14,27,3,5,6);
    attach('leg'+side);
    loft(pants,[[-451,55,54,-2],[-432,66,66,0],[-406,67,73,0],[-373,73,72,-2],
-    [-253,79,88,-2],[-157,82,94,-12],[-75,81,101,-7],[-23,driver?74:80,driver?82:99,1],[35,65,79,-10,0,.65]],12,wrinkle);
+    [-253,79,88,-2],[-157,82,94,-12],[-75,81,101,-7],[-23,80,99,1],[35,65,79,-10,0,.65]],12,wrinkle);
    attach('calf'+side);
    loft(pants,[[-441,56,58,0,0,.62],[-435,64,64,4],[-424,65,65,5],[-416,59,62,-1,0,.78],
     [-390,61,62,1],[-364,57,61,-2],[-240,62,73,-12],[-171,67,79,-14],[-64,62,68],
@@ -251,7 +258,8 @@ function person(index,driver,photo,outfit){
   attach('thumb'+side);
   loft(glove,[[-57,7,7,-1,0],[-51,11,10,-6,side*2],[-25,12,13,-9,side*7],[-4,13,16,-5,side*6],[7,13,12,2]],9);
  }
- if(driver&&!photo)leads(tools,statures[index%8],-floor,index);
+ if(unplugged)attach('strainRelief');
+ else if(driver&&!photo)leads(tools,statures[index%8],-floor,index);
  const geometry=new T.BufferGeometry();
  const attribute=(name,src,n)=>geometry.setAttribute(name,new T.BufferAttribute(src.slice(0,n*size),n));
  attribute('position',scratch.points,3);
@@ -275,6 +283,7 @@ function person(index,driver,photo,outfit){
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  if(driver){
+  if(!photo)bindCloth(joints,thigh);
   // The head is independently animated. Anchor the lower neck to the
   // jersey after binding so its local origin stays under the jaw.
   for(const s of [-1,1]){
