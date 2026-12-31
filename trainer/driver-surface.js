@@ -5,11 +5,24 @@ import {Color} from 'three';
 export function driverSurface(shader,style){
  Object.assign(shader.uniforms,{
   hairTint:{value:new Color(style.hair)},
+  scalp:{value:new Color(style.face)},
   hasBeard:{value:style.beard?1:0},
   hasCap:{value:style.cut==='cap'?1:0}
  });
+ shader.vertexShader='attribute float nail; varying float vPlate;\n'+shader.vertexShader.replace('vFinish=finish;',`
+  vPlate=nail;
+  vFinish=finish;
+  if(finish.z== -3.){vPlate=finish.y;vFinish.y=0.;}
+  #ifdef USE_SKINNING
+   if(finish.z== -6.){
+    float blink=clamp((1.-length(boneMatY[1].xyz))/.915,0.,1.);
+    transformed.yz+=.001*blink*finish.xy;
+    vFinish.xy=vec2(.61,0.);
+   }
+  #endif`);
  shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
- uniform vec3 hairTint;
+ varying float vPlate;
+ uniform vec3 hairTint,scalp;
  uniform float hasBeard,hasCap;
 
  float speck(vec2 cell){
@@ -58,33 +71,34 @@ export function driverSurface(shader,style){
    col*=1.-.22*socket-.34*nearby*depth*(lid+hollow*.42+temple*.45);
    col*=1.-hasCap*.38*smoothstep(88.,142.,y)*depth;
    float freckles=smoothstep(.24,.43,grain(coord*.9));
-   col*=1.-.34*freckles*(cheek+.7*nose)*fine;
+   col*=1.-.23*freckles*(cheek+.7*nose)*fine;
    // Tapered eyebrows follow the actual brow bone, including the temples.
    float u=clamp((x-10.)/42.,0.,1.);
-   float arch=114.+4.7*sin(u*3.23)-1.9*u*u;
-   float thickness=(2.65+.65*sin(4.5*u))*(1.-smoothstep(.55,1.,u));
+   float arch=114.+4.85*sin(u*3.23)-2.4*u*u;
+   float thickness=(2.27+.79*sin(4.5*u))*(1.-smoothstep(.55,1.,u));
    float across=y-arch;
    float strokes=grain(vec2(x-(.65+u)*y,.3*y)*1.6);
    float brow=seam(across+strokes*1.6*fine,thickness,edge+.86)
       *smoothstep(9.,14.,x)*(1.-smoothstep(47.,53.,x))*smoothstep(37.,53.,z);
    col=mix(col,hairTint*(.64+.62*strokes*fine),brow*(.91+.14*strokes*fine));
    // Subtle chin hollow and oblique creases at the corners of the mouth.
-   col*=1.-.18*spot((xy-vec2(22.,41.))/vec2(3.2,2.4))*depth;
-   float lips=spot((xy-vec2(0.,42.))/vec2(20.,4.7))*depth;
+   col*=1.-.18*spot((xy-vec2(22.,36.))/vec2(3.2,2.4))*depth;
+   float lips=spot((xy-vec2(0.,37.))/vec2(20.,4.7))*depth;
    col*=1.+lips*fine*(grain(vec2(p.x*1.3,p.y*.35))*.32);
-   float throat=spot((xy-vec2(10.,66.4))/vec2(5.2,1.9))*depth;
+   float throat=spot((xy-vec2(10.,59.8))/vec2(5.2,1.9))*depth;
    col*=1.-.55*throat;
   }
   if(hasBeard>.5&&y<117.){
    // Jaw stubble, soul patch and moustache have different growth directions.
-   float line=33.+.57*x+14.*smoothstep(55.,72.,x)+13.*(1.-smoothstep(10.,50.,z));
+   float line=26.+.58*x+14.*smoothstep(55.,72.,x)+13.*(1.-smoothstep(10.,50.,z));
    line-=7.*spot(vec2((x-19.)/11.,0.));
    float jaw=(1.-smoothstep(line-6.,line+2.,y-variation*5.))*smoothstep(-22.,12.,z);
-   float mouth=abs(y-53.+.011*x*x-.55*sin(x*.32));
+   float mouth=abs(y-46.7+.011*x*x-.55*sin(x*.32));
    float top=(1.-smoothstep(1.7,7.4,mouth+variation*2.4))*(1.-smoothstep(22.,29.,x))*(.75+.25*smoothstep(0.,5.,x));
-   float goatee=spot((xy-vec2(0.,33.))/vec2(8.,4.6));
-   float blend=spot((xy-vec2(23.,44.))/vec2(4.,8.));
-   float mask=max(jaw,max(top,max(goatee,.89*blend))*depth);
+   float goatee=spot((xy-vec2(0.,26.))/vec2(8.,4.6));
+   float blend=spot((xy-vec2(23.,37.))/vec2(4.,8.));
+   float beardLimit=smoothstep(-10.,-.5,y+.19*max(0.,z-49.))*smoothstep(-12.,14.,y+z*.44);
+   float mask=max(jaw,max(top,max(goatee,.89*blend))*depth)*beardLimit;
    float tufts=grain(vec2(coord.x+sign(p.x)*(.17+.67*top)*y,y*.25)*1.37);
    float cover=clamp(mask*(.94+variation*.08+tufts*.32*fine),0.,1.);
    col=mix(col,hairTint*(1.26+.53*variation+1.29*tufts*fine),cover);
@@ -111,18 +125,16 @@ export function driverSurface(shader,style){
   float shade=mix(.26*seam(q,.82,edge),.236*folds*zoom,smoothstep(-.48,.47,dorsal));
   base*=1.-shade*(1.-smoothstep(4.,8.,abs(h)));
   varnish=0.;
-  if(dorsal>.35&&d<16.){
-   vec2 rel=vec2(h,d-7.22);
-   vec2 box=abs(rel)-vec2(1.79,2.77);
-   float rim=length(max(box,vec2(0.)))+min(max(box.x,box.y),0.)-2.6;
-   float fade=smoothstep(.35,.68,dorsal);
-   float mask=(1.-smoothstep(-edge,edge,rim))*fade;
-   float tip=1.-smoothstep(-edge,edge,d-3.04-.044*h*h);
-   float moon=1.-smoothstep(-edge,edge,11.44-d+.114*h*h);
-   vec3 plate=mix(base,vec3(.88,.52,.45),.36);
-   plate+=vec3(.19,.21,.188)*(tip*.88+moon*.38);
-   plate*=1.+.07*fine*grain(vec2(h*3.,d*.4));
-   base*=1.-.29*fade*seam(rim-.11,.44,edge)*zoom;
+  // The actual nail fold bounds each plate on all ten digits. Only
+  // the terminal row has an ivory free edge, fading on distant views.
+  if(vPlate>.14){
+   float mask=smoothstep(.18,.9,vPlate);
+   float tip=smoothstep(1.37,1.93,vPlate)*zoom;
+   float cuticle=seam(vPlate-.49,.26,.23)*zoom;
+   vec3 plate=mix(base,vec3(.73,.385,.334),.35);
+   plate+=vec3(.16,.18,.158)*tip;
+   plate*=1.+.046*fine*grain(vec2(h*3.,d*.4));
+   base*=1.-.172*cuticle;
    varnish=mask;
    return mix(base,plate,mask);
   }
@@ -153,13 +165,14 @@ export function driverSurface(shader,style){
    }else if(surface> -7.5){
     diffuseColor.rgb*=1.-.34*smoothstep(1.,4.,vPanel.y);
    }else if(surface> -8.5){
-    vec2 iris=vec2(abs(vPanel.x)-30.,vPanel.y);
+    vec2 iris=vec2(abs(vPanel.x)-31.3,vPanel.y);
     float fibres=grain(vec2(atan(iris.x,iris.y+.001)*25.,length(iris)*.62));
     diffuseColor.rgb*=1.+.64*fibres*fineSkin-.35*smoothstep(.3,4.,vPanel.y);
-   }else if(surface> -9.5){
-    diffuseColor.rgb=fingerTone(diffuseColor.rgb,vFinish,pixelSize,fineSkin,nailGloss);
    }else{
-    diffuseColor.rgb=handTone(diffuseColor.rgb,vPanel,surface> -10.5?-1.:1.,pixelSize,fineSkin);
+    vec3 base=diffuseColor.rgb;
+    if(vFinish.x<84.)diffuseColor.rgb=fingerTone(base,vFinish,pixelSize,fineSkin,nailGloss);
+    if(vFinish.x>61.)diffuseColor.rgb=mix(diffuseColor.rgb,
+      handTone(base,vPanel,sign(vPanel.x),pixelSize,fineSkin),smoothstep(61.,84.,vFinish.x));
    }
   }`);
 }

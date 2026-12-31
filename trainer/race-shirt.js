@@ -1,6 +1,6 @@
 import {Color} from 'three';
 
-export function shirt({loft,finish},i,{jersey,face,accent}){
+export function shirt({loft,finish},i,{jersey,accent}){
  const width=.97+.048*Math.sin(i*2.35+.48),dark=0x172233;
  const waist=1.006+.026*Math.cos(i*1.76);
  // Rolled hem, folds at the waist, shoulder line and a ribbed collar.
@@ -20,13 +20,13 @@ export function shirt({loft,finish},i,{jersey,face,accent}){
   if(t>480)p.y-=8*Math.cos(a)**6*Math.min(1,(t-480)/45);
   if(t>299)p.y-=Math.cos(a)*11*(t-299)/245;
  });
- finish(.66,0,-5);
- loft(face,[[513,61,60,-4,0,.55],[555,57,58,-4,0,.8],[592,51,55,2,0,.75],
-  [636,46,49,8,0,.63],[653,46,42,10,0,.54]],16);
  finish(.85,0,-12);
  loft(dark,[[516,86,79,-6,0,.67],[530,92,81,-5],[546,83,73,-5],[548,82,72,-5,0,1,accent],
   [551,81,72,-5,0,1,accent],[553,80,71,-5],[555,76,68,-5],[546,62,60,-3,0,.5]],20,
-  (p,a)=>{p.y-=11*Math.cos(a)+4*Math.cos(a)**6});
+  (p,a)=>{
+   p.x*=.85;p.z=.87*p.z-1;
+   p.y-=11*Math.cos(a)+4*Math.cos(a)**6;
+  });
  finish();
 }
 
@@ -131,6 +131,8 @@ export function kitMaterial(shader,style){
    float locks=grain(vec2(.51*comb,vPanel.y*.044));
    diffuseColor.rgb*=1.+.62*locks*fade+.89*strands*nearHair;
    diffuseColor.rgb*=1.+(.16*sin(phase)+.095*cos(phase*2.+h))*fade;
+   float root=smoothstep(.22,1.,vPlate+nearHair*(.72*strands+.38*locks));
+   diffuseColor.rgb=mix(diffuseColor.rgb,scalp*.53,root*.26);
   }else if(vFinish.z> -2.5&&vFinish.z<-.5){
    diffuseColor.rgb=uniformPrint(diffuseColor.rgb,vPanel,vFinish.z,max(footprint.x,footprint.y));
   }`);

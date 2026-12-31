@@ -4,7 +4,6 @@ import {portrait} from './portrait-model.js';
 import {driverStyle} from './driver-style.js';
 import {shirt} from './race-shirt.js';
 import {leads,cable} from './pilot-model.js';
-import {softenKnuckles} from './trigger-hand.js';
 import {controller,driverMaterial} from './hand-controller.js';
 
 // One draw per official. Cross-sections are measured in millimetres in
@@ -47,7 +46,7 @@ function actorBuffers(size,old){
  return {
   triangles:old?.triangles??new ActorFaces(81920),reduced:old?.reduced??new ActorFaces(40000),
   size,points:alloc(Float32Array,3,old?.points),inks:alloc(Float32Array,3,old?.inks),
-  surfaces:alloc(Float32Array,3,old?.surfaces),indices:alloc(Uint16Array,4,old?.indices),
+  surfaces:alloc(Float32Array,3,old?.surfaces),nails:alloc(Uint8Array,1,old?.nails),indices:alloc(Uint16Array,4,old?.indices),
   weights:alloc(Float32Array,4,old?.weights)
  };
 }
@@ -80,7 +79,7 @@ function person(index,driver,photo,outfit){
   points[p]=.001*x;points[p+1]=.001*y;points[p+2]=.001*z;
   if(col!==previous){shade.setHex(col);previous=col}
   inks[p]=shade.r*k;inks[p+1]=shade.g*k;inks[p+2]=shade.b*k;
-  if(driver){surfaces[p]=finish[0];surfaces[p+1]=finish[1];surfaces[p+2]=finish[2]}
+  if(driver){surfaces[p]=finish[0];surfaces[p+1]=finish[1];surfaces[p+2]=finish[2];scratch.nails[size]=finish[3]??0}
   // Only two bones influence a vertex. The unused components stay zero.
   indices[b]=joint;indices[b+1]=other?slots[other]:0;
   weights[b]=1-blend;weights[b+1]=blend;
@@ -123,7 +122,7 @@ function person(index,driver,photo,outfit){
  }
  const dark=0x182233,shoe=0x161e2a;
  const tools=driver?{attach,loft,oval,patch,tube:cable(count,triangles,vertex,reduced),vertex,triangles,reduced,
-  count,finish:(rough=.87,metal=0,light=0)=>{finish=[rough,metal,light]}}:null;
+  count,finish:(rough=.87,metal=0,light=0,nail=0)=>{finish=[rough,metal,light,nail]}}:null;
  const style=driver?(outfit??driverStyle(index)):null;
  const {accent,jersey,face,hair:beard}=style??{
   accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4],face:skin[index%4],hair:hair[index%4]
@@ -176,6 +175,7 @@ function person(index,driver,photo,outfit){
   patch(dark,[-13,297,144],23,29);
   for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
+ if(driver)attach('neck');
  attach('head');
  if(driver)portrait(tools,outfit?0:index,style,photo);
  else{
@@ -272,13 +272,25 @@ function person(index,driver,photo,outfit){
  let nearCount;
  if(driver&&!photo){
   nearCount=driverRanges(geometry,triangles.view(),reduced.view());
-  softenKnuckles(geometry,slots.hand1);
  }
  else{geometry.setIndex(new T.Uint16BufferAttribute(triangles.view(),1));geometry.computeVertexNormals()}
- if(driver)attribute('finish',scratch.surfaces,3);
+ if(driver){
+  attribute('finish',scratch.surfaces,3);
+  attribute('nail',scratch.nails,1);
+  // A zero-weight eye reference gives head vertices the current blink
+  // amount without adding a uniform or moving the skull with the iris.
+  for(let i=0;i<size;i++)if(scratch.surfaces[i*3+2]===-6&&!scratch.weights[i*4+1])
+   geometry.attributes.skinIndex.setY(i,slots.eyes);
+ }
  const material=driver?driverMaterial(style):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
+ if(driver){
+  // The head is independently animated. Anchor the lower neck to the
+  // jersey after binding so its local origin stays under the jaw.
+  joints.torso.add(joints.neck);
+  joints.neck.position.set(0,.57,.012);
+ }
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);
  mesh.name=driver?'track-pilot':'track-marshal';mesh.receiveShadow=true;
  return {mesh,joints,nearCount};

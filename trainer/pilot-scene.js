@@ -54,7 +54,13 @@ export function triggerPosition(s,settings){
 }
 
 export function gaze(j,open,shift){
- const {eyes,head}=j;
+ const {eyes,head,neck,torso}=j;
+ // Turning the skull against a fixed collar would compress the blended
+ // rings. Let the skin follow part of the twist around the neck centre
+ // (18 mm behind the head origin), leaving the shirt stationary.
+ neck.rotation.y=.72*(head.rotation.y-torso.rotation.y);
+ neck.position.set(0,0,.018).applyQuaternion(neck.quaternion);
+ neck.position.y+=.57;neck.position.z-=.006;
  eyes.position.set(0,eyeLine,0).applyQuaternion(head.quaternion).add(head.position);
  eyes.quaternion.copy(head.quaternion);eyes.scale.y=open;
  for(const side of sides){

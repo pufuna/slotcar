@@ -17029,3 +17029,68 @@ test('Pilot faces shade brows, beards, eyelids and irises consistently in the ed
   }
  }
 });
+
+test('Anatomical nail plates have ten connected beds, each with a distal free edge on its own finger',()=>{
+ const {mesh,nearCount}=steward(0,true);
+ const g=mesh.geometry,{nail,skinIndex,skinWeight,finish}=g.attributes;
+ const neighbours=new Map(),plates=[];
+ for(let i=0;i<nail.count;i++){
+  if(!nail.getX(i))continue;
+  assert.ok(Math.abs(finish.getZ(i)+9)<.36);
+  assert.equal(skinWeight.getX(i),1);
+  neighbours.set(i,new Set());
+ }
+ for(let i=0;i<nearCount;i+=3){
+  const triangle=g.index.array.subarray(i,i+3);
+  for(const a of triangle)if(neighbours.has(a)){
+   for(const b of triangle)if(neighbours.has(b))neighbours.get(a).add(b);
+  }
+ }
+ while(neighbours.size){
+  const plate=new Set([neighbours.keys().next().value]);
+  for(const i of plate){
+   for(const next of neighbours.get(i))plate.add(next);
+   neighbours.delete(i);
+  }
+  const ids=[...plate],bone=skinIndex.getX(ids[0]);
+  assert.ok(ids.every(k=>skinIndex.getX(k)===bone));
+  const bed=ids.filter(k=>nail.getX(k)===1),edge=ids.filter(k=>nail.getX(k)===2);
+  assert.ok(bed.length>=9&&edge.length>=2);
+  const mean=group=>group.reduce((sum,k)=>sum+finish.getX(k),0)/group.length;
+  assert.ok(mean(edge)+2<mean(bed));
+  plates.push(mesh.skeleton.bones[bone].name);
+ }
+ assert.deepEqual(plates.sort(),[...Array(4).fill('hand-1'),...Array(5).fill('hand1'),'indexEnd']);
+ mesh.material.dispose();mesh.skeleton.dispose();g.dispose();
+});
+
+test('Neck twist keeps the collar centred and leaves the jaw, cheeks and eyelids with the skull',()=>{
+ for(const id of [0,1,3,5,21,47]){
+  const {mesh,joints:j}=steward(id,true);
+  const g=mesh.geometry,{finish,position,skinWeight,skinIndex}=g.attributes;
+  const bones=mesh.skeleton.bones;
+  let attached=0,moving=0;
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)!==-6)continue;
+   const y=position.getY(i),z=position.getZ(i),w=skinWeight.getY(i);
+   assert.equal(bones[skinIndex.getX(i)],j.head);
+   assert.equal(bones[skinIndex.getY(i)],w?j.neck:j.eyes);
+   if(y>=.034||z>=.04)assert.equal(w,0);
+   if(y<-.025){assert.equal(w,1);attached++}
+   if(Math.abs(finish.getX(i))>.001){
+    assert.equal(w,0);
+    moving++;
+   }
+  }
+  assert.ok(attached>50&&moving>10);
+  assert.equal(j.neck.parent,j.torso);
+  for(const yaw of [-1.09,0,1.09]){
+   j.head.rotation.set(.53,yaw,0,'YXZ');
+   gaze(j,.085,0);
+   const axis=new Vector3(0,0,-.018).applyQuaternion(j.neck.quaternion).add(j.neck.position);
+   assert.ok(axis.distanceTo(new Vector3(0,.57,-.006))<1e-10);
+   assert.ok(Math.abs(j.neck.rotation.y-yaw)<.35);
+  }
+  mesh.material.dispose();mesh.skeleton.dispose();g.dispose();
+ }
+});

@@ -1,7 +1,8 @@
+import {inflateSync} from 'fflate';
+import encoded from './driver-head-data.js';
 import {MathUtils as M} from 'three';
 const {smoothstep,clamp}=M;
-const pi=Math.PI;
-export const eyeLine=.102,eyeSlope=.36;
+export const eyeLine=.102,eyeSlope=.035;
 const bulb=x=>Math.exp(-x*x);
 const mix=(s,t,k)=>{
  let out=0;
@@ -11,117 +12,100 @@ const mix=(s,t,k)=>{
  }
  return out;
 };
-// Anatomical levels in mm. Eyes share the 102 mm line with the moving lids.
-// Height, width radius, front, back, nasal projection, projection spread.
-const skull=[
- [0,19,68,34,0,1],[3,34,78,0,0,1],[9,46,84,-24,0,1],[16,53,86,-37,0,1],
- [23,53,87,-50,0,1],[30,56,87,-56,0,1],[34,58,89,-61,0,1],
- [36,59,92,-67,0,1],[38.6,60,94.7,-71,0,1],[40.6,60,94,-75,0,1],[41.4,61,91.8,-79,0,1],
- [42.4,62,94.6,-82,0,1],[45,63,93,-86,0,1],[47,63,91.6,-88,0,1],[50,64,90,-91,0,1],[57,66,89,-98,0,1],
- [62,68,88,-102,3,9],[65,69,87,-105,10,11],[68,70,86,-106,17,12],
- [72,71,85,-108,22,10],[76,72,84,-109,22,9],[80,73,84,-111,18,8],
- [86,74,85,-112,13,8],[91,75,84,-113,10.5,8],[96,75,84,-113,9,8],[100,75,84,-113,8,8],
- [105,75,84,-113,6,9],[109,74,84,-113,5,10],[112,74,85,-113,4.2,11],[116,74,86,-112,3,12],
- [121,74,87,-112,2,11],[128,74,86,-111,0,1],[141,74,83,-108,0,1],
- [149,73,81,-107,0,1],[157,72,79,-105,0,1],[167,70,75,-100,0,1],[176,68,71,-94,0,1],[191,61,61,-85,0,1],[202,51,49,-73,0,1],
- [212,35,33,-55,0,1],[217,18,11,-36,0,1],[219,6,-5,-19,0,1]
-];
-const angles=[0,.062,.123,.192,.263,.332,.399,.46,.53,.6,.68,.78,.9,1.04,1.18,1.34,1.57,1.87,2.18,2.5,2.82,pi];
-const half=angles.length-1;
+// The anatomical mesh and deformation keys are decoded just once for all
+// views. Coordinates are signed in millimetres at 1/128 precision.
+// Each 31-byte vertex has XYZ, cavity shade, then eight signed XYZ keys.
+let template;
+function readHead(){
+ const bytes=inflateSync(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
+ const n=new DataView(bytes.buffer,bytes.byteOffset).getUint16(2,true)*3;
+ return {faces:new Uint16Array(bytes.buffer,bytes.byteOffset+4,n),
+  points:new DataView(bytes.buffer,bytes.byteOffset+4+n*2)};
+}
+
 export function portrait(tools,i,style,photo=false){
- const {face,hair,beard:bearded}=style;
- const {attach,finish,loft,oval}=tools;
- const jaw=.945+.095*Math.sin(1.7*i+.4);
- const width=1+.048*Math.sin(i*1.82),bridge=.98+.14*Math.cos(i*1.32);
- const lip=mix(face,0xb5474e,.52);
- const expression=photo?4.7+Math.sin(i):(i%3-1)*2.6;
- finish(.64,0,-6);
- loft(face,skull.map(([y])=>[y,1,1]),half*2,(p,a,j)=>{
-  const k=Math.round(a*half/pi);
-  const ang=angles[Math.min(k,2*half-k)],c=Math.cos(ang),sn=Math.sin(ang);
-  const [y,w,f,b,n,d]=skull[j];
-  const widthAtY=y>=16&&y<=110?75-21*((110-y)/94)**1.53:w;
-  const x=widthAtY*sn*(1+(jaw-1)*(1-smoothstep(y,20,78))+(width-1)*smoothstep(y,40,82));
-  const back=y<16?b:-113+76*Math.max(0,(102-y)/86)**2;
-  const front=y>=16&&y<=62?86+1.6*bulb((y-53)/13)+1.4*bulb((y-16)/7):f;
-  // Give the cheeks a smooth silhouette. The nose and lips must not
-  // produce horizontal bands all the way around the ears.
-  const profile=84+4*bulb((y-28)/34)+2*bulb((y-124)/22);
-  const shape=y<16||y>141?front:profile;
-  let z=shape+(1-c)*((y<16||y>102?b:back)-shape)/2;
-  if(c>0)z+=(front-shape)*bulb(x/23);
-  if(c>0){
-   // Full cheek and a softer transition from the chin to the jaw.
-   z+=5.4*bulb((x-41)/19)*bulb((y-102)/17);
-   z+=6.8*bulb((x-42)/22)*bulb((y-40)/40)+2.8*bulb((x-22)/16)*bulb((y-13)/20);
+ const {face,hair}=style;
+ const {attach,finish,loft,oval,count,vertex,triangles,reduced}=tools;
+ const {faces,points}=template??=readHead();
+ const width=.996+.033*Math.sin(i*1.82);
+ const variation=i?i*3.47:3;
+ const weights=[
+  .235+.225*Math.cos(variation),.20+.22*Math.sin(variation*3.5),
+  .105+.12*Math.cos(variation*2.35),.092+.091*Math.sin(variation*7.1),
+  .44+.35*Math.sin(variation),photo?.5+.18*Math.sin(i):.08+.07*Math.cos(i),0,photo?0:.14
+ ];
+ const start=count(),lip=mix(face,0xac3945,.51);
+ const shape=new Float64Array(3);
+ for(let offset=0;offset<points.byteLength;offset+=31){
+  for(let j=0;j<3;j++){
+   let c=points.getInt16(offset+2*j,true)/128;
+   for(let k=0;k<8;k++)c+=weights[k]*points.getInt8(offset+7+k*3+j)/6;
+   shape[j]=c;
   }
-  // Lift the angle of the jaw toward the ear and blend the cheek plane
-  // into the temples. The mouth, nose and brow are part of the skin.
-  let h=y+(1-c)*(2+7*smoothstep(sn,0,.98))*(1-smoothstep(y,0,96));
-  let col=face,ao=.98-.26*(1-smoothstep(y,0,24));
-  if(c>0){
-   const eyes=bulb((x-30)/17),ridge=bulb((x-28)/21),nose=bulb(x/d);
-   const cushion=bulb((x-40)/20)*bulb((y-81)/16);
-   z+=n*nose*bridge+6*cushion-1.6*bulb((y-12)/14);
-   z+=2.6*bulb(x/17)*bulb((y-16)/8)-1.5*bulb(x/13)*bulb((y-31)/5);
-   z-=1.6*bulb((x-21+.44*(y-56))/3.5)*bulb((y-56)/12);
-   z+=5.4*ridge*bulb((y-116)/8)-4.5*eyes*bulb((y-102)/9);
-   z+=4.6*eyes*bulb((y-95)/4.4)+4.9*eyes*bulb((y-109)/3.2);
-   z+=8.8*bulb((x-12)/5.8)*bulb((y-69)/5.4)-2*bulb((x-8)/4)*bulb((y-65)/3);
-   z-=2.2*bulb((x-16)/8)*bulb((y-60)/8);
-   z+=1.2*bulb((x-5)/2.8)*bulb((y-54)/6)-1.3*bulb(x/3)*bulb((y-54)/6);
-   h+=expression*bulb((x-22)/9)*bulb((y-40)/13);
-   if(y>=34&&y<=50){
-    const t=1-smoothstep(x,13,26);
-    z+=t*Math.max(0,f-front);
-    h+=bulb((x-23)/8)*(41-y)*.54+1.6*bulb((x-6)/4)*bulb((y-46)/3);
-    h+=(.52*bulb((x-7)/4.3)-.22*bulb(x/3.5))*bulb((y-42)/3);
-    z-=1.3*bulb((x-23)/4)*bulb((y-41)/3);
-    const strength=y===41.4?1:y===40.6||y===42.4?.98:y===38.6||y===45?.77:y===47?.56:.24;
-    col=mix(col,y===41.4?0x401820:lip,t*strength);
-   }
-   ao-=.32*eyes*bulb((y-104)/13)+.11*eyes*bulb((y-110)/2)+.34*bulb(x/15)*bulb((y-64)/3);
-   ao-=.11*bulb((x-17)/4)*bulb((y-64)/7);
-   ao-=.12*bulb(x/20)*bulb((y-29)/5);
-   col=mix(col,0xc45c47,.18*cushion+.22*bulb(x/14)*bulb((y-72)/9));
+  let [x,y,z]=shape;
+  // The actual jaw and chin stay rigid. Blend only the nape and the
+  // throat onto the collar, keeping the open ring below the shirt.
+  const extension=offset>=points.byteLength-76*31;
+  const nape=1-smoothstep(z,-14,23);
+  const taper=(1-smoothstep(y,2,38+36*nape))*(1-smoothstep(z,14,39));
+  const tuck=extension?1:taper*(1-smoothstep(y,-7,34));
+  if(!extension){
+   const radius=Math.max(1,Math.hypot(x,z+19));
+   // The nape broadens gently towards the skull. Limit the effect
+   // of individual shape keys on this transition below the ears.
+   const ratio=clamp((40.5+2*nape)/radius,.4,1.12);
+   x*=1+taper*(ratio-1);
+   z+=taper*((z+19)*ratio-19-z);
+   const rear=1-smoothstep(z,-56,-29);
+   const depth=63+27*smoothstep(y,3,68);
+   z+=rear*(1-smoothstep(y,43,78))*(.006*x*x-depth-z);
   }
-  // A small change in silhouette under the beard. Strand colour and
-  // growth boundaries use continuous face coordinates in the material.
-  if(bearded&&ang<1.6)z+=2.3*(1-smoothstep(y,24,34))*c;
-  p.set(k<=half?x:-x,h,z);
-  return [col,ao];
- });
- for(const s of [-1,1]){
-  finish(.62,0,-5);
-  const ear=s*width*73;
-  loft(face,[[57,3,7,-9,ear,.75],[60,7,10,-10,ear,.86],[66,9,12,-10,ear],
-   [76,10.5,15,-12,ear],[87,12,16,-14,ear],[100,11,16,-16,ear],[108,8,11,-17,ear],[111,4,7,-18,ear]],14);
-  oval(mix(face,0x793f36,.58),ear+s*8,87,-13,4.7,18,11);
-  tools.tube(mix(face,0xc07461,.28),2.1,[[0,74,-14],[1,87,-20],[1,98,-16],[0,98,-11],[-1,93,-6]]
-   .map(([x,y,z])=>[ear+s*(10.7+x),y,z]),12);
-  oval(face,ear+9*s,81,-6,3,6,5,8);
-  finish(.78);
-  oval(0x592e2c,s*9.6,66.4,94.2+(bridge-1)*8,3.6,1.52,2.4,10);
+  const ax=Math.abs(x),front=smoothstep(z,55,83);
+  let ao=points.getUint8(offset+6)/255;
+  const eye=bulb((ax-30)/22)*bulb((y-102)/15)*front;
+  const cheeks=bulb((ax-43)/22)*bulb((y-82)/19)*front;
+  const nose=bulb(ax/15)*bulb((y-67)/11)*front;
+  const ear=smoothstep(ax,64,76)*(1-smoothstep(z,10,35));
+  let tone=mix(face,0xbe5746,.18*cheeks+.24*nose+.15*ear+.1*eye);
+  ao*=1-.16*eye-.24*(1-smoothstep(y,-5,20))-.21*tuck;
+  const mouth=37.6+.8*bulb((ax-6)/5)+.011*ax*ax*weights[5]*2;
+  const lips=(1-smoothstep(ax,19,26))*(1-smoothstep(Math.abs(y-mouth),4,7))*front;
+  tone=mix(tone,lip,.86*lips);
+  // Individual jaw angle, cheek volume and nasal bridge. Do not disturb
+  // the sockets or the side pieces of the spectacles.
+  x*=1+((width-1)+(.009+.03*Math.sin(variation*.81))*bulb((y-28)/34)*front)*(1-eye);
+  x-=Math.sign(x)*3.25*bulb((ax-54)/18)*bulb((y-75)/20)*(1-eye);
+  z+=cheeks*(1.42*Math.sin(variation*.7)-1.51)*(1-eye)+nose*(2.5*Math.cos(variation)-1.75);
+  // The portion underneath the styled crown must not break through
+  // strands near the temples, even on a wider head.
+  const crown=smoothstep(y,125,179);
+  x*=1-.09*crown;
+  z*=1-.078*crown;
+  const lash=bulb((ax-31)/12)*bulb((y-106+.015*(ax-29)**2)/.85)*front;
+  tone=mix(tone,hair,.71*lash);
+  if(z>63&&y>89&&y<117)ao*=1-.14*eye;
+  const blink=points.getInt8(offset+26)/6;
+  finish(blink,points.getInt8(offset+27)/6,-6);
+  vertex(x,y,z,tone,ao,tuck,'neck');
  }
- finish(.84);
+ for(let i=0;i<faces.length;i+=6){
+  const a=start+faces[i],b=start+faces[i+1],c=start+faces[i+2];
+  const d=start+faces[i+3],e=start+faces[i+4],f=start+faces[i+5];
+  triangles.push(a,b,c,d,e,f);
+  if(!photo)reduced.push(a,b,c,d,e,f);
+ }
+
+ finish();
  groom(tools,i,width,style);
- // The orbital rim, lid fold, lashes and whites share one curved
- // cross-section. Its depth drops off towards both corners of the eye.
- attach('eyes');finish(.52,0,-7);
+ attach('eyes');finish(.5,0,-7);
  for(const s of [-1,1]){
-  const lid=mix(face,0x9c4a45,.32);
-  const bands=[
-   [70,18.3,10],[79.1,17.1,9.2],[82.55,16.3,8.1],[83.3,15.8,7.05],
-   [83.65,15.2,5.38],[83.7,14.7,4.82],[83.45,12.5,4.06],[83.7,7.1,3.68]
-  ];
-  loft(face,bands,24,(p,a,k)=>{
-   const x=p.x,t=x/15,upper=p.z<0;
-   const h=-p.z*(1-.41*t*t)*(upper?1.03:.91);
-   p.set(s*30+x,h+.86*t*s,p.y-4.35*t*t-eyeSlope*x*s-1.6);
-   if(k===5||k===4&&upper)return [upper?0x301f1f:0x8e5147,k===4?.64:.86];
-   if(k>5)return [0xe0d5c9,upper?.5:.84];
-   if(k===2&&upper)return [lid,.55];
-   return [k===4||k===1?lid:face,k===3?.94:.79];
+  const radius=15.41;
+  loft(0xdbcac0,[-.5,0,.42,.65,.82,.92,.975,.999].map(t=>{
+   const r=radius*Math.sqrt(1-t*t);
+   return [64+t*radius,r,r];
+  }),20,p=>{
+   p.set(30*s+p.x,1.64-p.z,p.y-.58*Math.max(0,p.z-6));
+   return [0xe4d9d2,.73-.25*smoothstep(p.y,-2,3)];
   });
  }
  for(const s of [-1,1]){
@@ -129,41 +113,43 @@ export function portrait(tools,i,style,photo=false){
   const iris=i%2?0x785337:0x447277;
   // A shallow cornea, limbal ring and pupil move together with the
   // glint. Truncate the poles along the upper and lower lid.
-  loft(iris,[[84,5.94,5.98],[84.13,5.13,5.13],[84.21,3.05,3.05],
-    [84.32,2.74,2.74],[84.44,2.2,2.2]],20,(p,a,k)=>{
-   const x=p.x,h=clamp(.41-p.z,-3.82,4.35);
-   p.set(30*s+x,h,p.y-eyeSlope*x*s-1.6);
+  loft(iris,[[79.05,6.1,6.06],[79.39,5.31,5.31],[79.93,3.05,3.05],
+    [80.02,2.74,2.74],[80.12,2.2,2.2]],20,(p,a,k)=>{
+   const x=p.x,h=clamp(.16-p.z,-4.7,4.7);
+   p.set(31.3*s+x,h,p.y-eyeSlope*x*s-.041*h*h+.1*h);
    return [k===0?0x251e1d:k>=3?0x121115:iris,.88-.27*h/5+.13*Math.cos(a*11)];
   });
   finish(.25,0,.24);
-  oval(0xfffaf0,s*30-1.86,1.76,83.09+s*1.86*eyeSlope,.91,.91,.38,8);
-  oval(0xdce9fb,s*30+1.6,-1.03,83.04-s*1.6*eyeSlope,.36,.36,.23,6);
+  oval(0xfffaf0,s*31.3-1.86,1.76,80.29+s*1.86*eyeSlope,.91,.91,.38,8);
+  oval(0xdce9fb,s*31.3+1.6,-1.03,80.13-s*1.6*eyeSlope,.36,.36,.23,6);
  }
  finish();
 }
 
 function groom({loft,oval,tube,finish},i,width,{hair,jersey,accent,cut,glasses}){
  const cap=cut==='cap',dark=0x182233;
- const height=({cap:0,tied:7,bun:5,swept:13,crop:2,short:5})[cut];
+ const height=({cap:0,tied:2,bun:2,swept:10,crop:-5,short:3})[cut];
  finish(.78,0,-3);
  const lines=cap?[0,.05,.12,.27,.54,.79,1]:[0,.029,.052,.086,.13,.18,.29,.38,.48,.62,.77,.9,.98,1];
  loft(hair,lines.map(t=>[t,1,1]),cap?36:56,(p,a,k)=>{
   const t=lines[k],s=Math.sin(a),c=Math.cos(a);
-  const base=61+51*smoothstep(c,-.76,.04)+56*smoothstep(c,.03,.7)-16*bulb((c-.33)/.12);
+  const base=55+54*smoothstep(c,-.72,.04)+61*smoothstep(c,.01,.77)-19*bulb((c-.28)/.086);
   const part=4.5*Math.sin(6*a+i)+1.7*Math.cos(a*11)+1.1*Math.sin(18*a+2*i);
-  const fringe=({cap:4,tied:8,bun:0,swept:31,crop:-4,short:12})[cut];
+  const fringe=({cap:4,tied:3,bun:0,swept:23,crop:-4,short:8})[cut];
   const edge=base+part-fringe*bulb((s-.3*Math.cos(i))/.6)*Math.max(0,c);
   const phi=Math.acos(clamp((edge-113)/115,-1,1))*(1-t);
-  const thick=1-.137*(1-smoothstep(t,0,.084));
+  const thick=1-.154*(1-smoothstep(t,0,.166));
   const flow=a+(cut==='swept'?.76:.36)*t+.06*Math.sin(4*a+5*t);
   const ridge=1.25*Math.cos(13*flow)+.84*Math.sin(9*a-3*t)+.78*Math.cos(4*a+t)+.6*Math.cos(21*flow);
   // Tuck the crown inside the cap, including the widest head type.
   const taper=cap?1-.126*smoothstep(edge+(227-edge)*t,89,137):1;
   const r=Math.max(.009,Math.sin(phi))*thick*taper;
-  p.set((88*width+ridge)*s*r+(height+2)*Math.cos(i+.14)*t**2,
+  p.set((86.7*width+1.14*ridge)*s*r+(height+2)*Math.cos(i+.14)*t**2,
    113+(116+height+ridge*(1-t*t))*Math.cos(phi),
-   -13+(115+.93*ridge)*r*c);
-  return [hair,(.9+.112*ridge+.24*t)*(.52+.48*smoothstep(t,0,.2))];
+   -9+(114+1.33*ridge)*r*c);
+  // Root coverage is interpolated per strand in the material.
+  finish(.78,1-smoothstep(t,.036,.159),-3);
+  return [hair,(.9+.135*ridge+.18*t)*(.78+.22*smoothstep(t,0,.2))];
  });
  finish();
  if(cap){

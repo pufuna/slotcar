@@ -5,7 +5,8 @@ import {fingerFrame} from './trigger-hand.js';
 import {drivePose,gaze} from './pilot-scene.js';
 
 window.sheet=(mode,group)=>{
- const kit=mode==='--kit',hands=mode==='--hands',detail=hands||mode==='--close';
+ const blink=mode==='--blink';
+ const kit=mode==='--kit',hands=mode==='--hands',detail=blink||hands||mode==='--close';
  const [w,h,rows]=detail?[480,640,1]:[360,410,2];
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene();
  renderer.setDrawingBufferSize(1440,h*rows,1);
@@ -27,7 +28,7 @@ window.sheet=(mode,group)=>{
   const s={triggerInput:detail?cell*.5:0,pilotBrake:.55,pilotStep:0,clock:1};
   drivePose(rig,s,new T.Vector3(-3*Math.tan(yaw),.4,-3),!detail);
   j.head.rotation.set(.05,yaw,0,'YXZ');
-  gaze(j,1,0);
+  gaze(j,blink?[.085,.45,1][cell]:1,blink?.0026:0);
   if(hands){
    mesh.quaternion.setFromEuler(new T.Euler(.18,[1,-.38,-1.2][cell],0,'XYZ'));
    mesh.position.copy(rig.grip.position).applyQuaternion(mesh.quaternion).negate();
