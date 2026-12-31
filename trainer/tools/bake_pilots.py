@@ -17,7 +17,7 @@ from scipy.interpolate import CubicSpline, RBFInterpolator
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial.distance import cdist
 from scipy.sparse import coo_matrix
-from scipy.spatial import cKDTree
+from scipy.spatial import cKDTree, Delaunay
 
 
 def bake(source, output_dir):
@@ -419,6 +419,20 @@ def bake(source, output_dir):
             q, tt = simplify(P, t.astype("i4"), target_count=440, agg=7, preserve_border=True)
             _, nearest = linear_sum_assignment(cdist(q, P))
             tt = nearest[tt]
+            if left:
+                # The decimator spans the entire trigger pad with three broad
+                # faces. Restore its centre line from the detailed hand. Both
+                # levels use the same vertices, joint weights and nail data.
+                patch = ((weights > 2.4) & (D < 22) & (np.cos(phi) < -0.3))[tt].all(axis=1)
+                pad = np.flatnonzero((weights == 3) & (abs(P[:, 0]) < 4) & (np.cos(phi) < -0.78))
+                region = np.union1d(tt[patch], pad)
+                # The pad faces -Z. Keep the existing concave perimeter by
+                # discarding the outer triangle behind the middle phalanx.
+                cells = region[Delaunay(P[region, :2]).simplices[:, ::-1]]
+                cells = cells[np.isin(cells, pad).any(axis=1)]
+                if len(cells) != patch.sum() + 2 * len(pad):
+                    raise ValueError("Invalid index pad triangulation")
+                tt = np.vstack((tt[~patch], cells))
             ring = remap[ring]
             boundary = set(zip(np.roll(ring, -1), ring))
             for faces in [t, tt]:

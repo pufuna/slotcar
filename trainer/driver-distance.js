@@ -22,8 +22,12 @@ export function distanceRings(out,base,rows,n,around,step=1,openBase=false){
  }
 }
 
-export function distantPart(out,part,base,rings,n){
+export function distantPart(out,part,base,rings,n,surface){
  const rows=rings.length,panel=part==='handle';
+ // Preserve only the grip and trigger contact surfaces on the controller.
+ // Skipping rings flattens the lever, and a four-sided handle pulls the
+ // plastic several millimetres away from the curled fingers.
+ if(surface===-21||surface===-22)return distanceRings(out,base,rows,n,n);
  // Keep facial features, the shirt outline and the narrow bands at their
  // original resolution. Skip the tiny countersinks on the controller.
  if(panel&&rows<4&&rings[0][1]<4)return;

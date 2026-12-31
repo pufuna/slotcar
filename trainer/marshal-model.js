@@ -119,7 +119,7 @@ function person(index,driver,photo,outfit,unplugged=false){
     }
    }
   }
-  if(driver&&!photo&&!nearOnly)distantPart(reduced,bones[joint].name,base,rings,n);
+  if(driver&&!photo&&!nearOnly)distantPart(reduced,bones[joint].name,base,rings,n,finish[2]);
   const last=base+(rings.length-1)*n;
   for(let i=2;i<n;i++)triangles.push(base,base+i,base+i-1,last,last+i-1,last+i);
  }

@@ -18503,10 +18503,10 @@ test('Both ears join the cheek without seams or reversed folds on all 48 driver 
 
 import {Triangle} from 'three';
 
-// Measure the actual detailed meshes in the local coordinates of the
+// Measure only vertices and faces drawn at each level of detail on the
 // handle or lever. The ideal contact in fingerAt cannot see a gap in
 // the skin or a thumbnail turned towards the plastic.
-function gripFixture(){
+function gripFixture(far=false){
  const rig=standingRig(3);
  const {mesh,nearCount}=rig,{position,finish,nail}=mesh.geometry.attributes;
  const idx=mesh.geometry.index.array;
@@ -18520,13 +18520,16 @@ function gripFixture(){
   digits.at(-1).push(i);
  }
  assert.equal(digits.length,10);
- for(let k=0;k<nearCount;k+=3){
-  const a=idx[k],b=idx[k+1],c=idx[k+2],key=finish.getZ(a);
+ const draw=far?idx.subarray(nearCount):idx.subarray(0,nearCount);
+ const used=new Set(draw);
+ for(let k=0;k<draw.length;k+=3){
+  const a=draw[k],b=draw[k+1],c=draw[k+2],key=finish.getZ(a);
   const j=owner.get(a);
   const faces=pads.get(key)??(j!==undefined&&owner.get(b)===j&&owner.get(c)===j?fingers[j]:null);
   if(faces)faces.push(new Triangle(point(a),point(b),point(c)));
  }
- return {rig,point,finish,nail,digits,fingers,pads};
+ const visible=digits.map(rows=>rows.filter(i=>used.has(i)));
+ return {rig,point,finish,nail,digits:visible,fingers,pads};
 }
 
 function gripClearance(p,faces){
@@ -18542,53 +18545,56 @@ function gripClearance(p,faces){
  return Math.sqrt(dist)*(inside?-1:1);
 }
 
-test('Static grip keeps nine pads against the casing and handle, with the nails facing away',()=>{
- const {rig,point,finish,nail,digits,fingers,pads}=gripFixture();
- for(const [j,rows] of digits.entries()){
-  if(j===4)continue; // driving index follows the lever
-  const surface=pads.get(j<4?-21:-20);
-  let nearest=Infinity,hits=0;
-  for(const i of rows){
-   if(finish.getX(i)>35)continue;
-   const gap=gripClearance(point(i),surface);
-   if(nail.getX(i))assert.ok(gap>3,'nail facing inwards on digit '+j);
-   if(gap<.3)hits++;
-   nearest=Math.min(nearest,gap);
+for(const far of [false,true]){
+ const lens=far?'the whole lineup':'a close-up';
+ test('Static grip keeps nine pads against the casing and handle in '+lens,()=>{
+  const {rig,point,finish,nail,digits,fingers,pads}=gripFixture(far);
+  for(const [j,rows] of digits.entries()){
+   if(j===4)continue; // driving index follows the lever
+   const surface=pads.get(j<4?-21:-20);
+   let nearest=Infinity,hits=0;
+   for(const i of rows){
+    if(finish.getX(i)>35)continue;
+    const gap=gripClearance(point(i),surface);
+    if(nail.getX(i))assert.ok(gap>3,'nail facing inwards on digit '+j);
+    if(gap<.3)hits++;
+    nearest=Math.min(nearest,gap);
+   }
+   assert.ok(nearest>-.3&&nearest<.12&&hits>=(far?1:2),'pad '+j+' gap '+nearest);
   }
-  assert.ok(nearest>-.3&&nearest<.12&&hits>=2,'pad '+j+' gap '+nearest);
- }
- // Check the facing surfaces of neighbours, stopping before the shared web.
- for(const [a,b] of [[1,2],[2,3],[9,6],[6,7],[7,8]]){
-  for(const i of digits[a])if(finish.getX(i)<58){
-   const d=gripClearance(point(i),fingers[b]);
-   if(Math.abs(d)<6)assert.ok(d>0,'overlap between fingers '+a+' and '+b);
+  // Check the facing surfaces of neighbours, stopping before the shared web.
+  for(const [a,b] of [[1,2],[2,3],[9,6],[6,7],[7,8]]){
+   for(const i of digits[a])if(finish.getX(i)<58){
+    const d=gripClearance(point(i),fingers[b]);
+    if(Math.abs(d)<6)assert.ok(d>0,'overlap between fingers '+a+' and '+b);
+   }
   }
- }
- releaseStanding(rig);
-});
+  releaseStanding(rig);
+ });
 
-test('Trigger pad stays on the moving brass face at 65 positions through the full stroke',()=>{
- const {rig,finish,nail,digits,pads}=gripFixture();
- const {mesh,joints:j}=rig,lever=pads.get(-22);
- const v=new Vector3(),inverse=new Quaternion(),target=new Vector3();
- const s={v:8,pilotBrake:.55,pilotStep:0};
- for(let k=0;k<=64;k++){
-  s.clock=2+k/60;s.triggerInput=k/64;
-  drivePose(rig,s,target.set(k/8-4,.3,-1.3),false);
-  mesh.updateMatrixWorld(true);
-  inverse.copy(j.lever.quaternion).invert();
-  let closest=Infinity,touched=0;
-  for(const i of digits[4]){
-   mesh.getVertexPosition(i,v).sub(j.lever.position).applyQuaternion(inverse).multiplyScalar(1000);
-   const gap=gripClearance(v,lever);
-   if(nail.getX(i))assert.ok(gap>6);
-   if(gap<.45&&finish.getX(i)<21)touched++;
-   closest=Math.min(closest,gap);
+ test('Trigger pad stays on the moving brass face at 65 positions in '+lens,()=>{
+  const {rig,finish,nail,digits,pads}=gripFixture(far);
+  const {mesh,joints:j}=rig,lever=pads.get(-22);
+  const v=new Vector3(),inverse=new Quaternion(),target=new Vector3();
+  const s={v:8,pilotBrake:.55,pilotStep:0};
+  for(let k=0;k<=64;k++){
+   s.clock=2+k/60;s.triggerInput=k/64;
+   drivePose(rig,s,target.set(k/8-4,.3,-1.3),false);
+   mesh.updateMatrixWorld(true);
+   inverse.copy(j.lever.quaternion).invert();
+   let closest=Infinity,touched=0;
+   for(const i of digits[4]){
+    mesh.getVertexPosition(i,v).sub(j.lever.position).applyQuaternion(inverse).multiplyScalar(1000);
+    const gap=gripClearance(v,lever);
+    if(nail.getX(i))assert.ok(gap>6);
+    if(gap<.45&&finish.getX(i)<21)touched++;
+    closest=Math.min(closest,gap);
+   }
+   assert.ok(closest>-.35&&closest<.05&&touched>=2,'trigger step '+k+' gap '+closest);
   }
-  assert.ok(closest>-.35&&closest<.05&&touched>=2,'trigger step '+k+' gap '+closest);
- }
- releaseStanding(rig);
-});
+  releaseStanding(rig);
+ });
+}
 
 test('All ten nails have their own rounded local contour and the free edge points towards the tip',()=>{
  const {rig,digits,nail}=gripFixture();
