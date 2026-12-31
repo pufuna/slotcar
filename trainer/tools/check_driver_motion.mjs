@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {eyeCentre,eyeDepth,eyeLine} from '../driver-eyes.js';
-import {steward,statures,floor,thigh,shin} from '../marshal-model.js';
+import {steward,statures,floor,thigh,shin,upper,lower} from '../marshal-model.js';
 import {ankleHeight} from '../driver-stance.js';
 import {drivePose} from '../pilot-scene.js';
 import {hold,panelDistance} from '../pilot-model.js';
@@ -18,6 +18,8 @@ const period=Math.round(1/(dt*60)),rigs=new Map();
 const target=new Vector3(),ankle=new Vector3(),last=new Vector3();
 const atHand=new Vector3(),atArm=new Vector3(),contact=new Vector3(),pad=new Vector3();
 let maxWristError=0,maxFingerError=0;
+const alongArm=new Vector3(),alongForearm=new Vector3();
+let minElbow=180,maxElbow=0,maxElbowError=0;
 const socket=new Vector3(),sight=new Vector3();
 let shut=0,maxSocketError=0,minPitch=Infinity,maxPitch=-Infinity;
 let samples=0,laps=0,offs=0,maxStep=0,minBend=180,maxBend=0;
@@ -61,6 +63,13 @@ function lap(course,i,car,id){
    wristCentre(atArm,side).applyQuaternion(wrist.quaternion).add(wrist.position)
     .applyQuaternion(fore.quaternion).add(fore.position);
    maxWristError=Math.max(maxWristError,atArm.distanceTo(atHand));
+   const arm=j['arm'+side];
+   alongArm.set(0,-upper,0).applyQuaternion(arm.quaternion);
+   alongForearm.set(0,-lower,0).applyQuaternion(fore.quaternion);
+   const flex=alongArm.angleTo(alongForearm)*180/Math.PI;
+   minElbow=Math.min(minElbow,flex);maxElbow=Math.max(maxElbow,flex);
+   maxElbowError=Math.max(maxElbowError,alongArm.add(arm.position).distanceTo(fore.position),
+    alongForearm.add(fore.position).distanceTo(atHand));
    const shoe=j['shoe'+side],hip=j['leg'+side].position,knee=j['calf'+side].position;
    if(!k)feet.set(side,{position:shoe.position.clone(),rotation:shoe.quaternion.clone()});
    const foot=feet.get(side);
@@ -91,6 +100,8 @@ for(const {mesh} of rigs.values()){
 }
 assert.ok(maxSocketError<1e-6&&shut>0&&maxPitch>minPitch);
 console.log({shut,maxSocketErrorMm:maxSocketError*1000,minPitch,maxPitch});
+assert.ok(maxElbowError<1e-6&&minElbow>0&&maxElbow<150&&minElbow<maxElbow);
+console.log({minElbow,maxElbow,maxElbowErrorMm:maxElbowError*1000});
 assert.ok(maxWristError<1e-6&&maxFingerError<1e-6);
 console.log({samples,laps,offs,maxStepMm:maxStep*1000,minBend,maxBend,
  maxWristErrorMm:maxWristError*1000,maxFingerErrorMm:maxFingerError*1000});

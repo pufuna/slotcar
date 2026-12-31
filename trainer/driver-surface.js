@@ -39,6 +39,10 @@ export function driverSurface(shader,style,id){
   ${kneeFold}
   vFinish=finish;
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
+  if(finish.z== -5.){
+   vPlate=finish.y*(1.-dot(boneMatX[1].xyz,boneMatY[1].xyz));
+   vFinish.y=0.;
+  }
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
   `);
  shader.fragmentShader=shader.fragmentShader
@@ -139,20 +143,39 @@ export function driverSurface(shader,style,id){
   if(y>47.)col=roots(col,p,px,fine);
   return facialHair(col,p,px);
  }
- // Flexor crease on the inside, subtler tendons and warm skin at
- // the point of the elbow. Both forearm bones share the same origin.
+ // Shade the inside of the actual bend. vPlate carries the signed
+ // flexion of the two bones, so both hands share the same skin material.
  vec3 forearmTone(vec3 col,vec3 p,float px,float fine){
-  vec2 uv=vec2(36.*atan(p.x,p.z),p.y);
-  float inner=smoothstep(.03,.93,p.z/max(1.,length(p.xz)));
-  float warmth=spot(vec2(0.,p.y*.031))*(1.-inner);
-  float line=p.y+.005*p.x*p.x+.6*grain(uv*.2);
+  float side=sign(vPlate);
+  vec2 q=vec2(.83*p.x*side+.558*p.z,.83*p.z-.558*p.x*side);
+  float angle=atan(q.x,q.y+.0001);
+  vec2 uv=vec2(36.*angle,p.y);
+  float inner=smoothstep(.03,.93,q.y/max(1.,length(q)));
+  float warmth=spot(vec2(q.x/39.,p.y*.027))*(1.-inner);
+  float fold=p.y+.21*q.x+.0035*q.x*q.x+.78*grain(uv*.2);
   float fade=1.-smoothstep(1.1,3.5,px);
-  float turn=seam(line,.81,px+.6)+.53*seam(line-4.,.66,px+.45);
+  float turn=seam(fold,.86,px+.6)+.51*seam(fold-5.,.66,px+.45);
+  float bent=smoothstep(.28,1.34,abs(vPlate));
+  float shadow=spot(vec2(q.x*.019,p.y*.032))*inner;
   float vein=seam(uv.x+.14*p.y+5.*sin(p.y*.039)+12.,1.1,px+1.6);
   float wrist=spot(vec2(0.,(p.y+181.)/74.));
-  col*=1.+vec3(.014,-.15,-.13)*warmth-.18*inner*turn*fade;
-  col*=1.-vec3(.097,.024,.016)*vein*wrist;
+  col*=1.+vec3(.035,-.173,-.158)*warmth-(.19+.26*bent)*shadow;
+  col*=1.-.31*inner*turn*fade-.17*warmth*fine*grain(uv*.65);
+  col*=1.-vec3(.128,.039,.023)*vein*wrist;
   col*=1.-.24*(1.-smoothstep(-221.,-213.,p.y));
+  // Scattered, tapered hairs on the outside of the forearm. Keep the
+  // pattern fixed in skin coordinates and fade before it can shimmer.
+  if(fine>0.&&p.y< -26.){
+   vec2 tile=vec2(uv.x*.29-p.y*.065,p.y*.138)+vec2(.55,.38)*grain(uv*.12);
+   vec2 cell=floor(tile);
+   float seed=speck(cell),s=speck(cell+2.);
+   vec2 d=fract(tile)-.5;
+   float t=d.y+.14-.28*seed;
+   float strand=d.x+.42*(s-.5)+(.43*seed-.31)*t+.42*t*t;
+   float hair=seam(strand,.018,px*.18+.022)*(1.-smoothstep(.05,.35,abs(t)));
+   col*=1.-.48*hair*fine*smoothstep(26.,78.,-p.y)*(1.-.8*inner)*smoothstep(.15,.55,s)*(.65+s);
+  }
+  col*=1.-.14*warmth*fade*seam(fold+4.5*sin(q.x*.064)-7.,.83,1.3+px);
   return complexion(col,uv,fine);
  }
  // Finger-local coordinates are packed in the finish attribute because

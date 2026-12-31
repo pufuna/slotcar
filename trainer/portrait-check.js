@@ -13,14 +13,15 @@ window.sheet=(mode,group)=>{
  const nape=mode==='--nape',comb=mode==='--comb';
  const cap=mode==='--cap',mood=smile||mode==='--mood',cuts=mode==='--cuts';
  const blink=mode==='--blink',motion=mode==='--motion';
+ const elbow=mode==='--elbow',upper=mode==='--upper';
  const cuff=mode==='--cuff',watch=mode==='--watch',wrist=cuff||watch;
- const kit=mode==='--kit',hands=wrist||mode==='--hands',detail=comb||nape||beard||temple||full||cap||mood||motion||blink||hands||mode==='--close';
+ const kit=mode==='--kit',hands=wrist||mode==='--hands',detail=elbow||upper||comb||nape||beard||temple||full||cap||mood||motion||blink||hands||mode==='--close';
  const [w,h,rows]=detail?[480,640,1]:[360,410,2];
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene();
  renderer.setDrawingBufferSize(1440,h*rows,1);
  scene.background=new T.Color(0xa6afbb);
  const camera=new T.PerspectiveCamera(20,w/h,.01,6);
- const [y,distance]=comb?[.134,.791]:nape?[.112,.864]:body||balance?[.85,5.51]:tailoring?[.774,1.66]:folds?[.433,1.59]:legs?[.48,3.39]:shoe?[.11,1.56]:smile?[.084,.913]:beard?[.074,.789]:temple?[.126,.815]:cap?[.108,1.255]:motion?[1.284,2.95]:wrist?[0,.49]:hands?[0,.77]:detail?[.1,.898]:kit?[-.162,2.59]:[.104,.94];
+ const [y,distance]=comb?[.134,.791]:nape?[.112,.864]:body||balance?[.85,5.51]:tailoring?[.774,1.66]:folds?[.433,1.59]:legs?[.48,3.39]:shoe?[.11,1.56]:smile?[.084,.913]:beard?[.074,.789]:temple?[.126,.815]:cap?[.108,1.255]:elbow?[0,1.22]:upper?[1.224,2.66]:motion?[1.284,2.95]:wrist?[0,.49]:hands?[0,.77]:detail?[.1,.898]:kit?[-.162,2.59]:[.104,.94];
  camera.position.set(0,y,distance);camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
  scene.add(new T.HemisphereLight(0xfff9f4,0xeed4b9,1.48));
  for(const [x,y,z,k] of [[-.7,1,1,2.4],[1,.55,-1,2.6],[.7,0,1,.62]]){
@@ -86,14 +87,14 @@ window.sheet=(mode,group)=>{
   };
   return 80;
  }
- if(mode==='--press'){
-  const id=group*8+6;
+ if(mode==='--press'||mode==='--reach'){
+  const reach=mode==='--reach',id=group*8+(reach?3:6);
   const rig={...steward(id,true),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
   scene.add(rig.mesh);
   const target=new T.Vector3(),s={v:8,pilotBrake:.55,pilotStep:0};
   renderer.setDrawingBufferSize(512,416,1);
   camera.aspect=512/416;
-  camera.position.set(0,0,.68);
+  camera.position.set(0,0,reach?1.34:.68);
   camera.lookAt(0,0,0);camera.updateProjectionMatrix();
   const centre=rig.grip.position.clone();
   window.frameAt=n=>{
@@ -103,8 +104,14 @@ window.sheet=(mode,group)=>{
    const {mesh}=rig;
    mesh.position.set(0,0,0);
    drivePose(rig,s,target,false);
-   mesh.quaternion.setFromEuler(new T.Euler(.18,1.35+.46*Math.sin(cycle),0,'XYZ'));
-   mesh.position.copy(centre).applyQuaternion(mesh.quaternion).negate();
+   if(reach){
+    mesh.rotation.set(.03,1.28+.61*Math.sin(cycle),0,'XYZ');
+    mesh.position.copy(rig.joints['fore-1'].position).applyQuaternion(mesh.quaternion).negate();
+    mesh.position.x-=.132;mesh.position.y-=.036;
+   }else{
+    mesh.quaternion.setFromEuler(new T.Euler(.18,1.35+.46*Math.sin(cycle),0,'XYZ'));
+    mesh.position.copy(centre).applyQuaternion(mesh.quaternion).negate();
+   }
    renderer.render(scene,camera);
    return renderer.domElement.toDataURL();
   };
@@ -182,10 +189,10 @@ window.sheet=(mode,group)=>{
   scene.add(mesh);
   const yaw=nape?[2.36,3.141,-2.62][cell]:comb?[-1.03,-1.83,2.38][cell]:balance?[-1,0,1][cell]:beard?[.025,-.76,1.28][cell]:temple?[-.71,.89,1.36][cell]:cap?[0,-.74,1.52][cell]:mood?-.16:cuts?[-.33,.16,.78,-1.03,1.96,-1.83,-.64,1.52][cell]:detail?[.18,-.63,.37][cell]:kit?.27:[.14,-.6,.88,-.28,-1.28,.42,1.46,0][cell];
   const s={triggerInput:detail?cell*.5:0,pilotBrake:.55,pilotStep:0,clock:1};
-  if(wrist)Object.assign(s,{v:8,clock:3});
+  if(wrist||elbow||upper)Object.assign(s,{v:8,clock:3});
   if(balance||tailoring||folds)Object.assign(s,{triggerInput:.8,v:8});
   if(mood)Object.assign(s,[{v:9,skew:.51,triggerInput:.96},{out:1.21},{finish:23.41}][cell]);
-  drivePose(rig,s,wrist?new T.Vector3([-6,6,6][cell],.3,-1):new T.Vector3(-3*Math.tan(yaw),.4,-3),!detail);
+  drivePose(rig,s,wrist||elbow||upper?new T.Vector3([-6,6,6][cell],.3,-1):new T.Vector3(-3*Math.tan(yaw),.4,-3),!detail);
   if(!motion&&!full){
    j.head.rotation.set(.05,nape||comb||cuts||temple?0:yaw,0,'YXZ');
    gaze(j,blink?[.085,.45,1][cell]:mood?j.eyes.scale.y:1,blink?.0026:0);
@@ -204,6 +211,14 @@ window.sheet=(mode,group)=>{
    // Turn the whole pilot for rear views so the neck stays neutral.
    mesh.rotation.y=yaw;
    mesh.position.copy(j.head.position).applyQuaternion(mesh.quaternion).negate();
+  }else if(elbow||upper){
+   const side=cell===1?-1:1;
+   mesh.rotation.y=(elbow?[-1.62,1.06,-2.62]:[-1.53,.61,-2.3])[cell];
+   if(elbow){
+    mesh.position.copy(j['fore'+side].position).applyQuaternion(mesh.quaternion).negate();
+    mesh.position.x-=[-.045,.081,.021][cell];
+    mesh.position.y-=.036;
+   }else mesh.position.x=-.16*Math.sin(mesh.rotation.y);
   }else if(motion){
    mesh.rotation.y=[-.61,.18,2.33][cell];
    mesh.position.x=-.114*Math.sin(mesh.rotation.y);

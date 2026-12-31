@@ -15,25 +15,38 @@ export function armSkin(tools,side,face,photo){
   [0,39,39],[12,39,40],[24,39,40],[36,40,41],[51,41,43],[67,42,45],
   [85,43,46],[102,43,47],[121,42,47],[139,41,45],[154,39,42]
  ];
- const rows=photo?[[-268,26,24],[-239,28,26],...rings.filter((_,k)=>k>=3&&k%2===1)]:rings;
- finish(.62,0,-5);
+ const rows=photo?[[-268,26,24],[-239,28,26],...rings.filter((_,k)=>k>=3&&k%2===1)]
+  :[...rings.slice(0,13),[-6,39,39],rings[13],[6,39,39.4],...rings.slice(14)];
+ finish(.62,side,-5);
  for(const [y,w,d] of rows){
   for(let k=0;k<n;k++){
    const a=k*2*PI/n,s=sin(a),c=cos(a);
-   const inner=.8*c-.6*s*side;
+   const inner=.83*c-.558*s*side;
    const h=Math.abs(y);
-   const flex=MathUtils.smoothstep(h,0,photo?62:67+51*inner);
+   // The skin rolls over a broad arc behind the elbow. Ease out to
+   // the rigid bones before reaching the cuff and the wrist.
+   const inside=MathUtils.smoothstep(inner,-.36,1);
+   const roll=Math.tanh(h/42);
+   const crease=h/(116+46*inside);
+   const raw=roll+(crease-roll)*inside;
+   const rigid=MathUtils.smoothstep(h,30,72+36*inside);
+   const flex=photo?MathUtils.smoothstep(h,0,62):raw+(1-raw)*rigid;
    const blend=.5+.5*flex*Math.sign(y);
    const tendon=1.1*bump((y+208)/45)*cos(a*6-.011*y);
    const muscle=2.2*bump((y+107)/52)*cos(3*a*side-.008*y);
    const r=tendon+muscle;
    // Restore volume at the inside crease and along the ulna when
    // the two frames converge on the bent grip. Portrait arms hang down.
-   const pad=photo?0:inner*(inner>0?49:18)*bump(y/(inner>0?62:26));
-   const x=(w+r)*s-.6*side*pad;
-   const z=(d+r)*c+.8*pad+2.7*bump((y+115)/64);
+   const point=bump(y/17)*Math.max(0,-inner)**6;
+   const pad=photo?0:inner*(inner>0?28:17)*bump(y/(inner>0?58:33))-3.2*point;
+   // Distinct extensor ridge above the wrist and triceps under the sleeve.
+   const lateral=.83*s*side+.558*c;
+   const ridge=photo?0:3*bump((y+85)/42)*bump((lateral-.65)/.49);
+   const upper=photo?0:3.2*bump((y-81)/41);
+   const x=(w+r+ridge+upper*.46)*s-.558*side*pad;
+   const z=(d+r+upper+ridge)*c+.83*pad+1.6*bump((y+115)/64);
    const fold=bump(y/9)*Math.max(0,inner)**4;
-   const shade=1-.28*fold-.32*MathUtils.smoothstep(y,96,151)-.1*MathUtils.smoothstep(-y,230,260);
+   const shade=1-.13*fold-.32*MathUtils.smoothstep(y,96,151)-.1*MathUtils.smoothstep(-y,230,260);
    vertex(x,y,z,face,shade,blend,'elbow'+side);
   }
  }

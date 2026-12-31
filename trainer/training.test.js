@@ -18022,3 +18022,52 @@ test('Closed eyelids cover the eyes of all 48 drivers from the front, below and 
   releaseStanding(rig);
  }
 });
+
+// Elbow skin is shared by the two draw ranges. At the inside of a deep
+// bend the vertices can double back even when the wrist and arm are in
+// exactly the right place. Check against the normals used for lighting.
+test('Elbow surfaces face outwards under the tilted grip on both arms and both detail levels',()=>{
+ const ab=new Vector3(),ac=new Vector3(),area=new Vector3(),light=new Vector3();
+ for(let id=0;id<48;id++){
+  const rig=standingRig(id),{mesh,nearCount}=rig,g=mesh.geometry;
+  const {finish,normal,position,skinWeight,skinIndex}=g.attributes;
+  const idx=g.index.array,bones=mesh.skeleton.bones;
+  const ids=[],points=[],normals=[],triangles=[];
+  for(let i=0;i<position.count;i++){
+   if(finish.getZ(i)!==-5||Math.abs(position.getY(i))>.14)continue;
+   ids.push(i);
+   points[i]=new Vector3();
+   normals[i]=new Vector3();
+  }
+  for(const [a,b] of [[0,nearCount],[nearCount,idx.length]]){
+   const sides=new Set();
+   for(let k=a;k<b;k+=3){
+    const i=idx[k],j=idx[k+1],l=idx[k+2];
+    if(!points[i]||!points[j]||!points[l])continue;
+    sides.add(finish.getY(i));
+    triangles.push([i,j,l]);
+   }
+   assert.deepEqual(sides,new Set([-1,1]));
+  }
+  const s={pilotBrake:.55,pilotStep:0,v:9};
+  for(const [clock,x] of [[0,-10],[10,0],[20,10],[25,-10]]){
+   s.clock=clock;s.triggerInput=x>0?1:0;
+   drivePose(rig,s,new Vector3(x,.33,-2.2),false);
+   mesh.updateMatrixWorld(true);
+   for(const i of ids){
+    mesh.getVertexPosition(i,points[i]);
+    const n=normals[i].fromBufferAttribute(normal,i);
+    light.copy(n).transformDirection(bones[skinIndex.getY(i)].matrixWorld);
+    n.transformDirection(bones[skinIndex.getX(i)].matrixWorld).lerp(light,skinWeight.getY(i)).normalize();
+   }
+   for(const [i,j,k] of triangles){
+    ab.subVectors(points[j],points[i]);
+    ac.subVectors(points[k],points[i]);
+    area.crossVectors(ab,ac);
+    light.copy(normals[i]).add(normals[j]).add(normals[k]);
+    assert.ok(area.dot(light)>0);
+   }
+  }
+  releaseStanding(rig);
+ }
+});
