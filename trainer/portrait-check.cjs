@@ -1,4 +1,4 @@
-// electron portrait-check.cjs --out gallery.jpg [--kit | --close | --hands | --blink] [--group 0..5]
+// electron portrait-check.cjs --out gallery.jpg [--kit | --close | --hands | --blink | --motion] [--group 0..5]
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const fs=require('node:fs'),path=require('node:path');
@@ -11,7 +11,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><base href="'+pathToFileURL(__dirname+path.sep).href+'">');
   const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
   const code=buildSync({entryPoints:[path.join(__dirname,'portrait-check.js')],bundle:true,write:false}).outputFiles[0].text;
-  const mode=['--kit','--close','--hands','--blink'].find(flag=>process.argv.includes(flag))??'--faces';
+  const mode=['--kit','--close','--hands','--blink','--motion'].find(flag=>process.argv.includes(flag))??'--faces';
   const group=process.argv.indexOf('--group'),out=process.argv.indexOf('--out');
   const index=group<0?0:Number(process.argv[group+1]);
   assert.ok(Number.isInteger(index)&&index>=0&&index<6&&out>0);

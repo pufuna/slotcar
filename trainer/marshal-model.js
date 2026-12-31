@@ -2,6 +2,7 @@ import * as T from 'three';
 import {distantPart,driverRanges} from './driver-distance.js';
 import {portrait} from './portrait-model.js';
 import {driverStyle} from './driver-style.js';
+import {armSkin,wristwear} from './driver-arm.js';
 import {shirt} from './race-shirt.js';
 import {leads,cable} from './pilot-model.js';
 import {controller,driverMaterial} from './hand-controller.js';
@@ -151,7 +152,7 @@ function person(index,driver,photo,outfit){
   }
  }
  attach('torso');
- if(driver)shirt(tools,outfit?0:index,style);
+ if(driver)shirt(tools,outfit?0:index,style,photo);
  else{
   const width=1+(index%3-1)*.047;
   loft(jersey,[[-2,150,104,0,0,.73],[6,173,127,0,0,.89],[24,175,128],[34,172,125,2,0,.88],
@@ -218,29 +219,16 @@ function person(index,driver,photo,outfit){
  }
  for(const side of [-1,1]){
   attach('arm'+side);
-  if(driver)tools.finish(.65,0,-5);
-  loft(face,[[-348,23,25],[-337,38,36],[-320,44,42],[-296,47,49],[-235,51,55,5],[-130,55,60,3,0,.68]]);
-  if(driver)tools.finish(.86,0,-2);
-  loft(jersey,[[-215,68,69,1,0,.72],[-211,70,71],[-196,71,72,1,0,1,accent],
+  if(!driver)loft(face,[[-348,23,25],[-337,38,36],[-320,44,42],[-296,47,49],[-235,51,55,5],[-130,55,60,3,0,.68]]);
+  if(!driver)loft(jersey,[[-215,68,69,1,0,.72],[-211,70,71],[-196,71,72,1,0,1,accent],
    [-184,71,74,1,0,1,accent],[-181,71,75],[-135,70,75],[-98,74,78],
-   [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,driver?(p,a,j)=>{p.x*=.945;wrinkle(p,a,j)}:wrinkle);
+   [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,wrinkle);
+  if(driver)attach('elbow'+side);
   attach('fore'+side);
   if(driver){
-   tools.finish(.63,0,-5);
-   loft(face,[[-283,15,13,0,0,.71],[-276,22,22,0,0,.8],[-267,26,25],[-258,28,27],
-    [-235,29,27],[-207,31,29],[-167,36,33,1],[-141,40,36,2],[-91,47,42,5],
-    [-45,45,43,3],[-16,42,41],[6,43,40],[27,33,31]],photo?12:22,(p,a)=>{
-    const t=-p.y;
-    const tendon=Math.exp(-(((t-205)/46)**2))*1.07*Math.cos(a*6+.01*t);
-    const muscle=2.73*Math.exp(-(((t-92)/62)**2))*Math.cos(3*a*side+.008*t);
-    p.x+=(tendon+muscle)*Math.sin(a);p.z+=(tendon+muscle)*Math.cos(a);
-   });
+   armSkin(tools,side,face,photo);
    if(photo)continue;
-   tools.finish(.75,0,-12);
-   const band=side===1?dark:accent;
-   loft(band,[[-274,29,28,0,0,.69],[-272,32,31],[-268,33,32],[-248,34,32],[-245,33,31],[-243,31,30]],24);
-   for(const y of [-267,-252])loft(band,[[y,33.6,32.6,0,0,.6],[y+.9,33.6,32.6,0,0,.86]],24);
-   if(side===1)oval(dark,0,-257,31,18,18,6);
+   wristwear(tools,side,accent);
    attach('hand'+side);
    controller(tools,side,face,accent);
    continue;
@@ -288,6 +276,14 @@ function person(index,driver,photo,outfit){
  if(driver){
   // The head is independently animated. Anchor the lower neck to the
   // jersey after binding so its local origin stays under the jaw.
+  for(const s of [-1,1]){
+   const elbow=joints['elbow'+s];
+   joints['arm'+s].add(elbow);elbow.position.y=-upper;
+   const sleeve=joints['sleeve'+s];
+   joints['arm'+s].add(sleeve);
+   // Sleeve vertices have the same rest coordinates as the chest.
+   sleeve.position.set(-s*(photo?.173:.17),photo?-.462:-.47,photo?0:-.005);
+  }
   joints.torso.add(joints.neck);
   joints.neck.position.set(0,.57,.012);
  }

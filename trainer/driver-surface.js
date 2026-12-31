@@ -12,7 +12,7 @@ export function driverSurface(shader,style){
  shader.vertexShader='attribute float nail; varying float vPlate;\n'+shader.vertexShader.replace('vFinish=finish;',`
   vPlate=nail;
   vFinish=finish;
-  if(finish.z== -3.){vPlate=finish.y;vFinish.y=0.;}
+  if(finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   #ifdef USE_SKINNING
    if(finish.z== -6.){
     float blink=clamp((1.-length(boneMatY[1].xyz))/.915,0.,1.);
@@ -105,6 +105,21 @@ export function driverSurface(shader,style){
   }
   return col;
  }
+ // Flexor crease on the inside, subtler tendons and warm skin at
+ // the point of the elbow. Both forearm bones share the same origin.
+ vec3 forearmTone(vec3 col,vec3 p,float px,float fine){
+  vec2 uv=vec2(36.*atan(p.x,p.z),p.y);
+  float inner=smoothstep(.03,.93,p.z/max(1.,length(p.xz)));
+  float warmth=spot(vec2(0.,p.y*.031))*(1.-inner);
+  float line=p.y+.005*p.x*p.x+.6*grain(uv*.2);
+  float fade=1.-smoothstep(1.1,3.5,px);
+  float turn=seam(line,.81,px+.6)+.53*seam(line-4.,.66,px+.45);
+  float vein=seam(uv.x+.14*p.y+5.*sin(p.y*.039)+12.,1.1,px+1.6);
+  float wrist=spot(vec2(0.,(p.y+181.)/74.));
+  col*=1.+vec3(.014,-.15,-.13)*warmth-.18*inner*turn*fade;
+  col*=1.-vec3(.097,.024,.016)*vein*wrist;
+  return complexion(col,uv,fine);
+ }
  // Finger-local coordinates are packed in the finish attribute because
  // the nail and finger share one animated surface. x is distance from
  // the tip, y crosses the nail, z encodes which side faces the palm.
@@ -161,7 +176,7 @@ export function driverSurface(shader,style){
   if(surface< -4.5&&surface> -11.5){
    if(surface> -6.5){
     if(surface< -5.5)diffuseColor.rgb=facialTone(diffuseColor.rgb,vPanel,pixelSize,fineSkin);
-    else diffuseColor.rgb=complexion(diffuseColor.rgb,vec2(vPanel.y>0.&&vPanel.y<130.?vPanel.x+vPanel.z:32.*atan(vPanel.x,vPanel.z),vPanel.y),fineSkin);
+    else diffuseColor.rgb=forearmTone(diffuseColor.rgb,vPanel,pixelSize,fineSkin);
    }else if(surface> -7.5){
     diffuseColor.rgb*=1.-.34*smoothstep(1.,4.,vPanel.y);
    }else if(surface> -8.5){

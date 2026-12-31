@@ -1,0 +1,103 @@
+import {MathUtils} from 'three';
+import {distanceRings} from './driver-distance.js';
+const {sin,cos,PI}=Math;
+const bump=x=>Math.exp(-x*x);
+
+// Local origin at the elbow on both bones. The inner edge of the arm
+// blends over a longer arc, while the point of the elbow stays defined.
+export function armSkin(tools,side,face,photo){
+ const {count,finish,vertex,triangles,reduced}=tools;
+ const n=photo?12:20,start=count();
+ const rings=[
+  [-278,19,17],[-268,26,24],[-254,28,26],[-239,28,26],[-219,29,27],
+  [-190,32,29],[-150,38,34],[-116,42,38],[-93,44,40],[-77,44,41],
+  [-62,43,41],[-47,42,40],[-34,41,39],[-23,40,39],[-12,39,39],
+  [0,39,39],[12,39,40],[24,39,40],[36,40,41],[51,41,43],[67,42,45],
+  [85,43,46],[102,43,47],[121,42,47],[139,41,45],[154,39,42]
+ ];
+ const rows=photo?rings.filter((_,k)=>k%2===1):rings;
+ finish(.62,0,-5);
+ for(const [y,w,d] of rows){
+  for(let k=0;k<n;k++){
+   const a=k*2*PI/n,s=sin(a),c=cos(a);
+   const inner=.8*c-.6*s*side;
+   const h=Math.abs(y);
+   const flex=MathUtils.smoothstep(h,0,photo?62:67+51*inner);
+   const blend=.5+.5*flex*Math.sign(y);
+   const tendon=1.1*bump((y+208)/45)*cos(a*6-.011*y);
+   const muscle=2.2*bump((y+107)/52)*cos(3*a*side-.008*y);
+   const r=tendon+muscle;
+   // Restore volume at the inside crease and along the ulna when
+   // the two frames converge on the bent grip. Portrait arms hang down.
+   const pad=photo?0:inner*(inner>0?49:18)*bump(y/(inner>0?62:26));
+   const x=(w+r)*s-.6*side*pad;
+   const z=(d+r)*c+.8*pad+2.7*bump((y+115)/64);
+   const fold=bump(y/9)*Math.max(0,inner)**4;
+   const shade=1-.28*fold-.32*MathUtils.smoothstep(y,96,151)-.1*MathUtils.smoothstep(-y,230,260);
+   vertex(x,y,z,face,shade,blend,'elbow'+side);
+  }
+ }
+ distanceRings(triangles,start,rows.length,n,n);
+ if(!photo)distanceRings(reduced,start,rows.length,n,n/2,2);
+}
+
+
+// The watch, its face and the fabric strap share the forearm transform.
+// Work in the same mm coordinates for the turned case and the dial.
+const watchAngle=.71;
+const sx=sin(watchAngle),sz=cos(watchAngle);
+export function wristwear({loft,finish},side,accent){
+ const watch=side===1,strap=watch?0x192132:accent;
+ finish(watch?.73:.89,0,watch?-14:-12);
+ loft(strap,[[-273,28,26,0,0,.59],[-271,31,29,0,0,.86],[-269,32,31],[-247,33,32],
+  [-245,32,31,0,0,.91],[-243,29,27,0,0,.64]],28);
+ if(!watch)return;
+ const caseFit=p=>{
+  const x=p.x,y=p.y;
+  p.set(sz*x+sx*y,-258-p.z,sz*y-sx*x);
+ };
+ const rim=0x465163;
+ finish(.37,.58);
+ loft(rim,[[24,17,17],[29,20,20],[31,21,21],[36,21,21],[37,20.6,20.6,0,0,1,0xc3c5bf],
+  [38,20.2,20.2,0,0,1,0x151e2f],[39,19.5,19.5],[39,17.8,17.8],[38.6,17.5,17.5]],32,caseFit);
+ finish(.26,.17,-13);
+ loft(0x151c29,[[38.8,17.55,17.55],[39.18,17.55,17.55],[39.32,16.9,16.9]],32,caseFit);
+ finish(.34,.58);
+ loft(rim,[[19,2.1,2.1],[21,2.9,2.9],[23,2.9,2.9],[23.6,2.3,2.3,0,0,1,0xababab]],12,
+  p=>{p.set(p.y,33-p.x,p.z);caseFit(p)});
+}
+
+export function wristMaterial(shader,clock){
+ shader.uniforms.driverSeconds=clock;
+ shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
+ uniform float driverSeconds;
+ float pointerLine(vec2 p,float a,float radius,float thickness,float edge){
+  vec2 u=vec2(sin(a),cos(a));
+  float t=clamp(dot(p,u),-2.8,radius);
+  return seam(length(p-u*t),thickness,edge);
+ }
+ vec3 stopwatch(vec3 paint,vec3 p,float px){
+  vec2 q=vec2(p.x*${sz.toFixed(7)}-p.z*${sx.toFixed(7)},p.y+258.);
+  float r=length(q),edge=max(.16,px*.52),visible=1.-smoothstep(1.7,5.5,px);
+  float a=atan(q.x,q.y+.0001);
+  float ticks=seam(sin(6.*a)*2.5,.51,edge)*seam(r-14.4,1.36,edge);
+  float hashMarks=seam(sin(30.*a),.37,edge)*seam(r-15.72,.63,edge);
+  paint+=vec3(.39)*hashMarks*(1.-smoothstep(.38,1.1,px));
+  float seconds=driverSeconds*.104719755;
+  float minute=pointerLine(q,seconds/60.,10.4,.74,edge);
+  float second=pointerLine(q,seconds,14.4,.46,edge);
+  paint=mix(paint,vec3(.82,.87,.91),max(ticks,minute)*visible);
+  paint=mix(paint,vec3(1.,.112,.045),max(second,seam(r,1.29,edge))*visible);
+  return paint+vec3(.034,.04,.05)*smoothstep(2.,11.,q.y-.6*q.x);
+ }
+ void main() {`).replace('if(vFinish.z< -11.5){',`if(vFinish.z< -13.5){
+   float edge=max(.21,.56*pixelSize);
+   float a=atan(vPanel.x,vPanel.z)-.71;
+   float t=vPanel.y+258.;
+   float stitch=seam(abs(t)-9.,.42,edge)*(.55+.45*cos(a*57.));
+   float hole=seam(abs(sin(a*12.))*2.5,1.16,edge)*seam(t,1.3,edge)*smoothstep(1.,1.4,abs(a));
+   diffuseColor.rgb*=1.+(.73*stitch-.68*hole)*(1.-smoothstep(1.2,3.8,pixelSize));
+  }else if(vFinish.z< -12.5){
+   diffuseColor.rgb=stopwatch(diffuseColor.rgb,vPanel,pixelSize);
+  }else if(vFinish.z< -11.5){`);
+}

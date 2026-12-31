@@ -17094,3 +17094,124 @@ test('Neck twist keeps the collar centred and leaves the jaw, cheeks and eyelids
   mesh.material.dispose();mesh.skeleton.dispose();g.dispose();
  }
 });
+
+import {hold as controllerGrip} from './pilot-model.js';
+import {drivePose} from './pilot-scene.js';
+
+test('Jersey panels share their shoulder seams in close, distant and podium views',()=>{
+ for(const rig of [steward(0,true),prizeWinner(0)]){
+  const {mesh,nearCount}=rig,g=mesh.geometry;
+  const {position,finish}=g.attributes,indices=g.index.array;
+  const ranges=nearCount?[[0,nearCount],[nearCount,indices.length]]:[[0,indices.length]];
+  for(const [start,end] of ranges){
+   const edges=new Map(),border=new Set();
+   for(let k=start;k<end;k+=3){
+    const tri=indices.subarray(k,k+3);
+    if(!tri.every(i=>[-1,-2].includes(finish.getZ(i))))continue;
+    for(let i=0;i<3;i++){
+     const a=tri[i],b=tri[(i+1)%3];
+     const key=Math.min(a,b)*position.count+Math.max(a,b);
+     if(!edges.has(key))edges.set(key,[a,b]);
+     else{
+      assert.deepEqual(edges.get(key),[b,a]);
+      edges.set(key,null);
+     }
+    }
+   }
+   for(const pair of edges.values())if(pair){
+    for(const i of pair){
+     // Only the collar opening, waist and two turned-in cuffs may be open.
+     if(finish.getZ(i)===-2){
+      assert.ok(finish.getY(i)>155);
+      border.add(Math.sign(position.getX(i)));
+     }else{
+      const y=position.getY(i);
+      assert.ok(y<0||y>.51);
+      border.add(y<0?'waist':'neck');
+     }
+    }
+   }
+   assert.deepEqual(border,new Set(['neck','waist',-1,1]));
+  }
+  mesh.skeleton.dispose();mesh.material.dispose();g.dispose();
+ }
+});
+
+// Check the posed surface itself. Regressions at the inner hem need not
+// affect the length of either bone or the wrist/controller alignment.
+function assertSleevesClear(mesh,start,end){
+ const g=mesh.geometry,idx=g.index.array,{position,finish}=g.attributes;
+ const points=[],skin=[],cloth=[],ray=new Ray(),hit=new Vector3();
+ for(let i=0;i<position.count;i++){
+  const z=finish.getZ(i);
+  if(z===-5||z===-2||z===-1)points[i]=mesh.getVertexPosition(i,new Vector3());
+ }
+ for(let k=start;k<end;k+=3){
+  const i=idx[k],j=idx[k+1],l=idx[k+2],a=points[i],b=points[j],c=points[l];
+  if(!a||!b||!c)continue;
+  if(finish.getZ(i)===-5){
+   if(Math.max(position.getY(i),position.getY(j),position.getY(l))<.04)continue;
+   if(i<j)skin.push([a,b]);
+   if(j<l)skin.push([b,c]);
+   if(l<i)skin.push([c,a]);
+  }else if(Math.max(position.getY(i),position.getY(j),position.getY(l))>.15&&
+   Math.min(position.getY(i),position.getY(j),position.getY(l))<.42){
+   cloth.push({a,b,c,lo:a.clone().min(b).min(c),hi:a.clone().max(b).max(c)});
+  }
+ }
+ assert.ok(skin.length&&cloth.length);
+ const low=new Vector3(),high=new Vector3();
+ for(const [x,y] of skin){
+  low.copy(x).min(y);high.copy(x).max(y);
+  ray.origin.copy(x);ray.direction.subVectors(y,x).normalize();
+  const length=x.distanceToSquared(y);
+  for(const {a,b,c,lo,hi} of cloth){
+   if(low.x>hi.x||high.x<lo.x||low.y>hi.y||high.y<lo.y||low.z>hi.z||high.z<lo.z)continue;
+   if(ray.intersectTriangle(a,b,c,false,hit))assert.ok(hit.distanceToSquared(x)>length);
+  }
+ }
+}
+
+test('Sleeves clear the animated skin and elbows stay outside the torso as the grip tilts',()=>{
+ for(const id of [0,1,3,7,10,19,29,36,43,47]){
+  const rig={...steward(id,true),id,grip:controllerGrip(id),finger:fingerFrame(),yaw:0,pitch:0};
+  const {mesh,joints:j,nearCount}=rig;
+  mesh.scale.setScalar(statures[id%8]);
+  for(const clock of [0,id*1.77,29]){
+   const s={triggerInput:clock?1:0,pilotBrake:.55,pilotStep:0,clock};
+   drivePose(rig,s,new Vector3(1,.33,-2.2),false);
+   mesh.updateMatrixWorld(true);
+   for(const side of [-1,1]){
+    const fore=j['fore'+side],elbow=j['elbow'+side],arm=j['arm'+side];
+    assert.equal(j['sleeve'+side].parent,arm);
+    assert.ok(side*(fore.position.x-arm.position.x)>.01);
+    assert.ok(fore.getWorldPosition(new Vector3()).distanceTo(elbow.getWorldPosition(new Vector3()))<1e-6);
+   }
+   assertSleevesClear(mesh,0,nearCount);
+   assertSleevesClear(mesh,nearCount,mesh.geometry.index.count);
+  }
+  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
+ }
+});
+
+test('Racing kit chronograph follows each pilot clock, freezes with the session and wraps at an hour',()=>{
+ const team=pilotTeam(new Group()),cam=overheadCamera(),a=new Session(2),b=new Session(3);
+ b.pilotStyle=styleFor(7);
+ const {body}=controlPost(a),rival=controlPost(b);
+ const draw=()=>team.draw(a.course,a,body,[rival],{},cam);
+ draw();
+ function dial(id){
+  const {mesh}=team.rigs.get(id),shader={...ShaderLib.standard,uniforms:{}};
+  mesh.material.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes('stopwatch(diffuseColor.rgb'));
+  return shader.uniforms.driverSeconds;
+ }
+ const local=dial(0),remote=dial(7);
+ assert.notEqual(local,remote);
+ a.clock=9.5;b.clock=72.25;draw();
+ assert.equal(local.value,9.5);assert.equal(remote.value,72.25);
+ body.position.x+=1;draw();assert.equal(local.value,9.5);
+ b.clock=3600.25;draw();assert.equal(remote.value,.25);
+ a.clock=0;draw();assert.equal(local.value,0);
+ team.release();
+});

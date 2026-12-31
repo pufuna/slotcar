@@ -11,6 +11,7 @@ import {eyeLine,eyeSlope} from './portrait-model.js';
 import {driverDetail} from './driver-distance.js';
 
 const {clamp}=T.MathUtils;
+const down=new T.Vector3(0,-1,0);
 const v=new T.Vector3(),pole=new T.Vector3(),sides=[-1,1];
 const matrix=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Box3();
 
@@ -71,12 +72,33 @@ export function gaze(j,open,shift){
  }
 }
 
+// A racing stance keeps the elbows just outside the ribcage. Fix the
+// lateral component first, then intersect the two projected bones in
+// the vertical plane. The lower intersection leaves the wrist on the
+// controller even when the grip tilts towards the opposite hand.
+function raceArm(arm,fore,hand,offset){
+ const start=arm.position;
+ const dx=hand.x-start.x-offset,dy=hand.y-start.y,dz=hand.z-start.z;
+ const u2=upper*upper-offset*offset,r2=lower*lower-dx*dx;
+ const d=Math.hypot(dy,dz),a=(u2-r2+d*d)/(2*d);
+ if(d<1e-6||u2<a*a){
+  // Fallback for a grip outside the lateral plane's reachable range.
+  bend(arm,fore,hand,pole.set(Math.sign(offset)*.34,-1,-.38),upper,lower);
+  return;
+ }
+ const h=Math.sqrt(u2-a*a);
+ fore.position.set(offset,(a*dy-h*dz)/d,(a*dz+h*dy)/d).add(start);
+ arm.quaternion.setFromUnitVectors(down,pole.subVectors(fore.position,start).normalize());
+ fore.quaternion.setFromUnitVectors(down,pole.subVectors(hand,fore.position).normalize());
+}
+
 // Neither the driver nor the leads are ever read back into the physics.
 // Use the actual trigger before the ESC ramp. The session clock freezes
 // on pause, including when a camera switch causes an extra render.
 export function drivePose(rig,s,target,cut,settings){
  const {mesh,joints:j,id,grip}=rig;
  const {pelvis,torso,head,lever}=j;
+ mesh.material.userData.chronograph.value=s.clock%3600;
  const elapsed=rig.owner===s?s.clock-rig.time:-1;
  rig.time=s.clock;rig.owner=s;
  const t=s.clock+id*1.17,breathe=Math.sin(t*(1.71+.128*(id%6)));
@@ -112,10 +134,10 @@ export function drivePose(rig,s,target,cut,settings){
   v.copy(shoe.position);v.y=.089;
   bend(leg,j['calf'+side],v,pole.set(.21*side,0,1),thigh,shin);
   const arm=j['arm'+side],fore=j['fore'+side],hand=j['hand'+side];
-  arm.position.set(side*.158,.47,.005).applyQuaternion(torso.quaternion).add(torso.position);
+  arm.position.set(side*.17,.47,.005).applyQuaternion(torso.quaternion).add(torso.position);
   hand.position.copy(grip.position);hand.quaternion.copy(grip.rotation);
   v.set(side<0?-.043:.065,side<0?-.012:.028,-.043).applyQuaternion(grip.rotation).add(hand.position);
-  bend(arm,fore,v,pole.set(.06*side,-1,-.38),upper,lower);
+  raceArm(arm,fore,v,side*(.015+.0025*Math.sin(.87*id)));
  }
  lever.position.fromArray(pivot).applyQuaternion(grip.rotation).add(grip.position);
  const power=cut||s.out>0||s.finish!=null||s.servicing||s.clock<s.pitTime?0:triggerPosition(s,settings);
