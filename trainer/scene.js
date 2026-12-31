@@ -67,7 +67,7 @@ import {assessment,worst} from './damage.js';
 import {openWorkshop} from './workshop.js';
 import {refitPractice,changePair,spareFit} from './refit.js';
 import {showPair} from './pair-view.js';
-import {PracticeCase,changePracticeLane,finishPracticeDeslot,practiceTick,afterService} from './practice.js';
+import {PracticeCase,changePracticeLane,finishPracticeDeslot,practiceTick,afterService,setMotorSeat} from './practice.js';
 import {Session,dt,decode} from './simulation.js';
 const $=id=>document.getElementById(id);
 const engine=motor();
@@ -578,6 +578,11 @@ const pits=pitMenu({
 });
 desk=workplace({pits,entry:pilotEntry,session:()=>game,resize,inspect:inspectCar,resume:()=>paused,
  stored:id=>practiceBox.stored(id),
+ setSeat(mm){
+  if(!desk.rolling||multiplayer.active||botRace||!setMotorSeat(game,mm))return false;
+  applyBenchWork(game);
+  return true;
+ },
  tune:atBench,removed:()=>openTyres(true),service:()=>diagnose(()=>$('modal').close()),
  paint(id){
   localStorage.setItem('paint-'+model.id,id);

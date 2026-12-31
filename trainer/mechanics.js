@@ -1,3 +1,4 @@
+import {seatOffset,seating} from './mesh-fit.js';
 import {thrust} from './axial.js';
 import {drives} from './drive.js';
 
@@ -7,7 +8,7 @@ import {drives} from './drive.js';
 export const operations={
  oil:{title:'Смазка задней оси',action:'Смазать опоры',seconds:2,keys:['dry']},
  supports:{title:'Опоры задней оси',action:'Заменить опоры',seconds:10,keys:['support','dry']},
- mesh:{title:'Трибка и ведомая',action:'Заменить пару',seconds:8,keys:['gear']},
+ mesh:{title:'Трибка и ведомая',action:'Заменить пару',seconds:8,keys:['gear','motorSeat']},
  bearings:{title:'Подшипники мотора',action:'Заменить подшипники',seconds:12,keys:['bearing']},
  brushes:{title:'Щётки двигателя',action:'Заменить щётки',seconds:5,keys:['carbon'],dc:true},
  collector:{title:'Коллектор',action:'Обслужить коллектор',seconds:15,keys:['collector'],dc:true}
@@ -26,9 +27,10 @@ export function overhaul(state,car,job){
  return true;
 }
 export function newMechanics(saved){
- const state={axleTurns:0,motorTurns:0,dry:0,support:0,gear:0,bearing:0,carbon:0,collector:0,dustL:0,dustR:0};
+ const state={axleTurns:0,motorTurns:0,dry:0,support:0,gear:0,bearing:0,carbon:0,collector:0,dustL:0,dustR:0,motorSeat:0};
  if(saved)for(const key of Object.keys(state)){
   const value=saved[key];
+  if(key==='motorSeat'){state[key]=seatOffset(value);continue}
   if(Number.isFinite(value)&&value>=0)state[key]=key.endsWith('Turns')?value:Math.min(1,value);
  }
  return state;
@@ -47,7 +49,7 @@ export function collectDust(m,metres,lostL,lostR){
 // Use a snapshot for the desk, drawer and repair preview. The running
 // meshes take both live objects directly, with no allocation per frame.
 export function displayCondition({damage,mechanics:m},clean=false){
- return {...damage,dustL:clean?0:m.dustL,dustR:clean?0:m.dustR};
+ return {...damage,motorSeat:m.motorSeat,dustL:clean?0:m.dustL,dustR:clean?0:m.dustR};
 }
 
 // Integrate actual sponge rotation including slip and de-slot coast.
@@ -64,7 +66,7 @@ export function runGear(state,profile,tyres,travel,current,temp,bent){
  const bind=1+2*bent;
  state.dry=Math.min(1,state.dry+axle*(1+.4*load)/330000);
  state.support=Math.min(1,state.support+axle*(1+4*dry)*bind/5600000);
- state.gear=Math.min(1,state.gear+motor*(.45+1.65*load)*(bind+state.support*2+tyres.rub*4)/7900000);
+ state.gear=Math.min(1,state.gear+motor*(.45+1.65*load)*(bind+state.support*2+tyres.rub*4)*(1+1.6*seating(state))/7900000);
  const fit=profile.kit?.axial;
  const pressure=fit?.modified?1+.55*thrust(fit,temp)+.20*fit.slip:1;
  state.bearing=Math.min(1,state.bearing+motor*(1+hot*.5+load*.3)*pressure/24000000);
@@ -79,5 +81,5 @@ export function runGear(state,profile,tyres,travel,current,temp,bent){
 // Only the estimated holder share of carbon wear loss is bypassed.
 // Contact with the copper commutator is still required on both sides.
 export const contactResistance=(m,shunted=false)=>(shunted?.12:.14)*m.carbon**2+.09*m.collector**2;
-export const meshEfficiency=m=>1-.10*m.gear**2;
-export const binding=(m,v)=>(.17+.038*v)*(m.dry**2+1.5*m.support**2+1.2*m.bearing**2);
+export const meshEfficiency=m=>1-.10*m.gear**2-.035*seating(m);
+export const binding=(m,v)=>(.17+.038*v)*(m.dry**2+1.5*m.support**2+1.2*m.bearing**2)+(m.motorSeat<0?(.25+.05*v)*seating(m):0);

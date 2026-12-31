@@ -12,6 +12,12 @@ export function rollReading(profile,wear,degrees){
 }
 export function placeRoll(model,reading){
  const rotor=model.getObjectByName('rear-wheels');
+ if(reading.gauge){
+  model.position.x=0;
+  model.setMotorSeat(reading.gauge.seat);
+  model.setWheelTravel(reading.gauge.axle*rotor.userData.radius,0,reading.gauge);
+  return;
+ }
  // Keep the flag in the slot even on the short Production-32. Wheel
  // travel uses the original rolling radius in metres. Only the free
  // front axle on Formula follows the real translation.

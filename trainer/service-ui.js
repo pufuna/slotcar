@@ -141,7 +141,7 @@ export function serviceMenu(car,heat,back,resume,serviced){
   }
   const b=kit.brushes;
   const torque=b?meshEfficiency(m)*(1+b.contact-b.bypass)/(1+brushResistance(b,m)):meshEfficiency(m)/(1+contactResistance(m));
-  $('driveLoss').textContent='Потеря тяги от износа ≈ '+fmt(100*(1-torque))+'%   ·   Сопротивление опор при 10 м/с ≈ '+fmt(binding(m,10),2)+' м/с²';
+  $('driveLoss').textContent='Потеря тяги привода ≈ '+fmt(100*(1-torque))+'%   ·   Сопротивление привода при 10 м/с ≈ '+fmt(binding(m,10),2)+' м/с²';
   if(b)$('driveLoss').textContent+=' · '+brushLabel(kit,true);
   if(kit.axial?.modified)$('driveLoss').textContent+=' · '+axialLabel(kit);
   notes.textContent=blocked||message||gearWarning(car.tyres)||(due?'Пора обслужить узел «'+title(due)+'».':'');

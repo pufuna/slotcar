@@ -1,3 +1,4 @@
+import {seating} from './mesh-fit.js';
 import {panelAt} from './shell-motion.js';
 import {pilotStation} from './lanes.js';
 import {onTrack} from './race-view.js';
@@ -47,7 +48,7 @@ export function carSound(r,listener,trigger=0){
  const clearance=Math.max(0,1-r.tyres.clearance/.18);
  const m=r.mechanics;
  return {...tone,speed,electrical,meshHz:tone.base*tone.tooth,
-  gearWear:m.gear,bent:r.damage.axle,supportWear:m.support,bearingWear:m.bearing,dry:m.dry,
+  gearWear:m.motorSeat?Math.min(1,Math.hypot(m.gear,.72*seating(m))):m.gear,bent:r.damage.axle,supportWear:m.support,bearingWear:m.bearing,dry:m.dry,
   contactWear:tone.brushless?0:Math.max(m.collector,m.carbon),
   floor:detached?0:clearance**2,spurRub:detached?0:r.tyres.rub,
   powered,detached,slip:Math.min(1,Math.abs(r.drift)*6+.5*Math.abs(roll-speed)+(detached?.6:0))};

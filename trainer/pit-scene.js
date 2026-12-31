@@ -124,10 +124,10 @@ function updateSeat(root,entry,display){
    root.add(group);
   }
   main.setWear(entry.wear??0);
+  main.setDamage(entry.damage??{axle:0,body:0,brush:0});
   if(rolling)placeRoll(main,entry.reading);
   else if(root.rolling)main.setWheelTravel(0);
   root.rolling=rolling;
-  main.setDamage(entry.damage??{axle:0,body:0,brush:0});
  }else if(root.main){
   release(root.main);root.main=null;
  }

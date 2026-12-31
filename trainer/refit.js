@@ -87,5 +87,6 @@ export function refitPractice(current,profile,{installed=null,renew=false}={}){
   if(p.bearings)m.bearing=0;
  }
  if(p.gears)m.gear=0;
+ if(p.gears||p.motor)m.motorSeat=0;
  return s;
 }

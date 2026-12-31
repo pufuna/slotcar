@@ -116,6 +116,7 @@ export function fitMounts(car,id,setup){
  car.setDamage=(d,condition=d,motion=0)=>{
   if(float!==motion){float=motion;lift()}
   finish(d,condition);
+  car.setMotorSeat(condition.motorSeat??0);
   const offset=shellShift(id,d)/shellUnit(id);
   for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+offset;
   if(flex)flex(d);
@@ -244,6 +245,8 @@ function assembly(car,id,setup){
  const inset=salon?.30:0;
  seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-(inset+pinionZ*Math.cos(tilt))*seat.scale.z);
+ const seatX=seat.position.x,unitX=1000*car.scale.x;
+ car.setMotorSeat=mm=>{seat.position.x=seatX+mm/unitX};
  shaft.rotation.y=tilt;
  const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||salon||falcon,x12=can?.group===12;
  const hawk=hawkClass(id)&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
@@ -668,12 +671,16 @@ function assembly(car,id,setup){
   }
  }
  const move=car.setWheelTravel;
- car.setWheelTravel=(distance,roll)=>{
+ car.setWheelTravel=(distance,roll,gauge)=>{
   move(distance,roll);
+  // Only the hand gauge resolves the pitch-circle eccentricity.
+  // Never alias this at racing speed or displace the tyre contacts.
+  gear.position.x=gauge?gauge.offset/gearMM:0;
+  gear.position.y=gauge?gauge.vertical/gearMM:0;
   gear.rotation.z=rotor.rotation.z;
   if(movingShaft)movingShaft.rotation.z=rotor.rotation.z;
   if(cages)cages.rotation.z=-(distance/rotor.userData.radius*cages.userData.orbit)%tau;
-  const rotation=distance/rotor.userData.radius*ratio*pinionDirection(id);
+  const rotation=(distance/rotor.userData.radius*ratio+(gauge?.rock??0))*pinionDirection(id);
   armature.rotation.z=pinion.rotation.z=rotation%tau;
   for(const [item,fraction] of moving)item.rotation.z=rotation*fraction%tau;
  };

@@ -14918,3 +14918,141 @@ test('Chassis and spur scraping follow the mounted tyre and stop off slot',()=>{
  big.replaceTyres();
  assert.equal(carSound(big,big).spurRub,0);
 });
+
+import {meshFit,meshReading,seatOffset,takeUp} from './mesh-fit.js';
+import {meshEfficiency,binding as driveResistance} from './mechanics.js';
+test('Axle gauge measures full runout and free travel for the fitted gear, including the inline crown',()=>{
+ for(const {id} of classes)for(const module of [.30,.35,.40]){
+  const p=tunedProfile(id,'black',{module}),m=newMechanics(),d=intact();
+  const fit=meshFit(p,m,d);
+  assert.ok(!fit.tight&&!fit.slack&&fit.pinion>0,id);
+  const a=meshReading(fit,0),b=meshReading(fit,180);
+  assert.equal(a.gap,fit.low);
+  assert.equal(b.gap,fit.high);
+  assert.equal(meshReading(fit,360).gap,a.gap);
+  assert.equal(a.offset-b.offset,fit.runout);
+  for(let n=0;n<=360;n++){
+   const r=meshReading(fit,n),reverse=meshReading(fit,n,true);
+   assert.ok(r.gap>=a.gap&&r.gap<=b.gap);
+   assert.ok(Math.abs((r.rock-reverse.rock)*fit.pinion-r.gap)<1e-10);
+   assert.ok(Math.abs(Math.hypot(r.offset,r.vertical)-fit.amplitude)<1e-10);
+  }
+  assert.ok(meshFit(p,m,d,.09).slack);
+  assert.ok(meshFit(p,m,d,-.06).tight);
+  const bent=meshFit(p,m,{...d,axle:1});
+  assert.ok(bent.runout>fit.runout&&bent.low<fit.low&&bent.high>fit.high);
+  assert.ok(meshFit(p,{...m,gear:.8},d).high>fit.high);
+  assert.equal(meshReading(meshFit(p,m,{...d,axle:1},-.06),0).free,0);
+ }
+});
+test('Axle gauge moves the real motor and rocks only the armature and pinion while the rear wheels are held',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const p=tunedProfile(id),model=displayCar(p,undefined,true),get=name=>model.getObjectByName(name);
+   const pos=name=>get(name).getWorldPosition(new Vector3());
+   const m=newMechanics(),d=intact(),fit=meshFit(p,m,d,.08);
+   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,id+' '+a+' vs '+b);
+   const pin=pos('drive-pinion'),gear=pos('driven-gear'),rear=pos('rear-axle');
+   const gauge=meshReading(fit,0);
+   placeRoll(model,{gauge});
+   near(pos('drive-pinion').x-pin.x,.08);
+   near(pos('driven-gear').x-gear.x,gauge.offset);
+   near(pos('rear-axle').distanceTo(rear),0);
+   const angle=get('drive-pinion').rotation.z;
+   placeRoll(model,{gauge:meshReading(fit,0,true)});
+   near(angle-get('drive-pinion').rotation.z,(id==='f132'?-1:1)*gauge.free);
+   near(get('armature').rotation.z,get('drive-pinion').rotation.z);
+   near(get('rear-wheels').rotation.z,0);
+   near(get('driven-gear').rotation.z,0);
+   placeRoll(model,{gauge:meshReading(fit,180)});
+   near(pos('driven-gear').x-gear.x,-gauge.offset);
+   model.setDamage(d,m);model.setWheelTravel(0,0);
+   near(pos('drive-pinion').distanceTo(pin),0);
+   near(pos('driven-gear').distanceTo(gear),0);
+   releaseDisplay(model);
+  }
+ }finally{delete globalThis.document}
+});
+test('Motor seat adjustment affects reversal, coast, sound and wear, without repairing worn parts',()=>{
+ const p=tunedProfile('es32'),s=new Session(0,p);
+ const stock=newMechanics(),tight=newMechanics({motorSeat:-.05}),loose=newMechanics({motorSeat:.1});
+ assert.equal(takeUp(s,2,dt),1);
+ assert.equal(takeUp(s,-2,dt),1);
+ s.mechanics=loose;
+ assert.ok(takeUp(s,20,dt)<1);
+ assert.equal(takeUp(s,20,dt),1);
+ assert.equal(takeUp(s,0,dt),1);
+ assert.equal(takeUp(s,20,dt),1);
+ assert.ok(takeUp(s,-20,dt)<1);
+ assert.equal(takeUp(s,1,dt/10),0);
+ assert.ok(takeUp(s,-1,dt)>.89);
+ afterService(s);
+ assert.equal(s.meshFace,0);assert.equal(s.meshFree,0);
+ assert.ok(driveResistance(tight,10)>driveResistance(stock,10));
+ assert.equal(driveResistance(loose,10),driveResistance(stock,10));
+ const worn=newMechanics({gear:.6});
+ assert.equal(driveResistance({...worn,motorSeat:-.03},10),driveResistance(worn,10));
+ assert.equal(meshEfficiency({...worn,motorSeat:-.03}),meshEfficiency(worn));
+ assert.ok(carSound(s,s).gearWear>0);
+ for(const m of [stock,loose,tight])runGear(m,p,s.tyres,50,.8,30,0);
+ for(const m of [tight,loose]){
+  assert.ok(meshEfficiency(m)<meshEfficiency(stock));
+  assert.ok(m.gear>stock.gear);
+  assert.equal(m.bearing,stock.bearing);
+ }
+ s.damage.axle=.24;
+ const swap=changePair(s);
+ assert.deepEqual(swap.mechanics,s.mechanics);
+ const next=refitPractice(s,tunedProfile(p.id,'black',{spur:p.setup.spur+1}));
+ assert.equal(next.mechanics.motorSeat,0);
+ assert.equal(next.mechanics.gear,0);
+ assert.ok(overhaul(loose,p,'oil'));
+ assert.equal(loose.motorSeat,.1);
+ assert.ok(overhaul(loose,p,'mesh'));
+ assert.equal(loose.motorSeat,0);assert.equal(loose.gear,0);
+ assert.equal(s.damage.axle,.24);
+ assert.equal(seatOffset(NaN),0);
+ assert.equal(seatOffset(-.0001),0);
+ assert.equal(newMechanics({motorSeat:-.027}).motorSeat,-.03);
+ assert.equal(newMechanics({motorSeat:-4}).motorSeat,-.06);
+ assert.equal(newMechanics({motorSeat:9}).motorSeat,.11);
+});
+
+import {setMotorSeat} from './practice.js';
+test('An adjusted motor follows the chassis across practice lanes and leaves with the motor or gear pair',()=>{
+ const s=usedCar('g7');
+ s.mechanics.gear=0;s.damage.axle=1;
+ assert.equal(setMotorSeat(s,-.06),false);
+ assert.equal(setMotorSeat(s,NaN),false);
+ assert.equal(setMotorSeat(s,.08),true);
+ assert.equal(setMotorSeat(s,.08),false);
+ const next=changePracticeLane(s,(s.index+1)%8,freshLanes());
+ assert.equal(next.mechanics.motorSeat,.08);
+ assert.equal(displayCondition(next).motorSeat,.08);
+ assert.equal(refitPractice(next,proposed(next,{drive:'bldc'})).mechanics.motorSeat,0);
+ assert.equal(refitPractice(next,proposed(next,{spur:36})).mechanics.motorSeat,0);
+ assert.equal(refitPractice(next,proposed(next,{clearance:.65})).mechanics.motorSeat,.08);
+ next.deslot();
+ assert.equal(setMotorSeat(next,.06),false);
+ finishPracticeDeslot(next);
+ assert.equal(setMotorSeat(next,0),true);
+ assert.equal(next.mechanics.motorSeat,0);
+});
+
+test('The shell coast trial reflects a tight motor setting and never wears the measured car',()=>{
+ const s=new Session(3,tunedProfile('es32'));
+ function roll(mm){
+  assert.ok(setMotorSeat(s,mm));
+  const before=JSON.stringify([s.mechanics,s.damage,s.tyres,s.motorTemp,s.s,s.clock]);
+  const result=shellCoast(s.car,s,s.damage,s.tyres);
+  assert.equal(result.before,result.after);
+  assert.equal(before,JSON.stringify([s.mechanics,s.damage,s.tyres,s.motorTemp,s.s,s.clock]));
+  return result.before;
+ }
+ const tight=roll(-.05),stock=roll(0),loose=roll(.08);
+ assert.ok(tight>0&&tight<stock);
+ assert.equal(stock,loose);
+ assert.equal(stock,roll(0));
+});

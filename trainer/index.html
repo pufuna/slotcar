@@ -75,16 +75,41 @@
   <div id="rollViews" role="group" aria-label="Ракурс передачи">
    <button id="rollRear" aria-pressed="true">Сзади</button>
    <button id="rollGear" aria-pressed="false">Зацепление</button>
+   <button id="rollGauge" aria-pressed="false" title="Проверить зазор и положение мотора · M">Промер</button>
   </div>
   <button id="rollBody">Снять кузов</button>
  </div>
+ <section id="meshPanel" hidden aria-label="Проверка зацепления">
+  <div id="meshMeter">
+   <div><small>Зазор между зубьями</small><strong id="meshGap"></strong></div>
+   <span id="meshStatus"></span>
+  </div>
+  <svg id="meshGraph" preserveAspectRatio="none" viewBox="0 0 300 94" role="img" aria-label="Зазор за один оборот задней оси">
+   <rect id="meshSafe" x="9" width="282" rx="3" fill="#12806618"/>
+   <path d="M9 10V83H291V10 M150 10V83" stroke="currentColor" opacity=".19" fill="none"/>
+   <path id="meshTrace" fill="none" stroke="#097057" stroke-width="2.3" stroke-linecap="round"/>
+   <path id="meshCursor" stroke="currentColor" stroke-dasharray="2 2" fill="none"/>
+   <circle id="meshDot" r="5" stroke="white" stroke-width="2"/>
+  </svg>
+  <div class="meshAxis"><span>0°</span><span>180°</span><span>360°</span></div>
+  <div class="meshLine" id="meshBand">Допуск <b id="meshLimit"></b></div>
+  <div class="meshLine">За оборот <b id="meshRange"></b></div>
+  <div class="meshLine">Ход трибки <b id="meshArc"></b></div>
+  <button id="meshRock" aria-pressed="false" title="Переложить зубья на другую сторону · X">Покачать трибку</button>
+  <label for="meshSet">Сдвиг мотора <output id="meshShift"></output></label>
+  <input id="meshSet" type="range" min="-6" max="11" step="1" value="0">
+  <div class="meshAxis"><span>Ближе к оси</span><span>Дальше от оси</span></div>
+  <p id="meshNote" role="status"></p>
+  <div id="meshActions"><button id="meshZero">В номинал</button><button id="meshApply">Закрепить</button></div>
+  <small id="meshHint">↑ ↓ Сдвиг · X Трибка · Enter Закрепить</small>
+ </section>
  <div id="rollBar" hidden>
-  <div><small>За оборот вала</small><b id="rollLength"></b></div>
-  <div><small>Задние шины</small><b id="rollDiameter"></b></div>
-  <label for="rollAngle"><span>Вал мотора <b id="rollDegrees"></b></span>
+  <div><small id="rollLengthText">За оборот вала</small><b id="rollLength"></b></div>
+  <div><small id="rollDiameterText">Задние шины</small><b id="rollDiameter"></b></div>
+  <label for="rollAngle"><span><span id="rollAngleText">Вал мотора</span> <b id="rollDegrees"></b></span>
    <input type="range" id="rollAngle" min="0" max="360" step="1" value="0">
   </label>
-  <div><small>Путь модели</small><b id="rollPath"></b></div>
+  <div><small id="rollPathText">Путь модели</small><b id="rollPath"></b></div>
   <button id="rollHome" title="Вернуть в начало · Home" aria-label="Вернуть в начало">↺</button>
   <button id="rollPlay" title="Медленно прокатить модель вручную · Пробел">Прокатить</button>
  </div>

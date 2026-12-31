@@ -2,10 +2,22 @@ import {Session,cooled} from './simulation.js';
 import {traceTick} from './practice-trace.js';
 import {recordSetup} from './lap-setup.js';
 import {remember} from './playback.js';
+import {meshFit} from './mesh-fit.js';
+
+// Never force a new offset into interference. Allow removal of the
+// adjustment even when damage leaves no room at the original position.
+export function setMotorSeat(s,mm){
+ if(s.out||s.loose||!Number.isFinite(mm))return false;
+ const {seat,low}=meshFit(s.car,s.mechanics,s.damage,mm);
+ if(seat===s.mechanics.motorSeat||seat!==0&&low<0)return false;
+ s.mechanics.motorSeat=seat;
+ return true;
+}
 
 // An inspection is just a pause. After hands-on work, put the guide back
 // on its mark at rest. Do not fast-forward wear, heat or the lap clock.
 export function afterService(s){
+ s.meshFace=s.meshFree=0;
  s.v=s.wheelSpeed=s.volts=s.throttle=s.command=s.spin=s.settledDrive=0;
  s.turn=s.drift=s.slide=s.overload=s.rollDelta=s.pitchDelta=0;
  s.guideLoad=s.guideShare;

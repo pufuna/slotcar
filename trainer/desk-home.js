@@ -23,7 +23,7 @@ function serviceNote(car){
 const clearance=car=>car.tyres.clearance.toFixed(2).replace('.',',')+' мм';
 export function workplace(ui){
  let home=false,style=false,page='',bare=false;
- const table=$('desk'),buttons=new Map(),roll=rollControls(ui.pits,refresh);
+ const table=$('desk'),buttons=new Map(),roll=rollControls(ui.pits,refresh,ui);
  function refresh(reset=false){
   if(!style&&!home)return;
   const entry=ui.entry(),{id,kit}=entry.profile;
@@ -210,6 +210,12 @@ export function workplace(ui){
    if(e.code==='KeyV'&&(!page||page==='roll')){show(page?'':'roll');return true}
    if(page!=='roll')return false;
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
+   if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
+   if(e.code==='KeyM'){roll.handle('view');return true}
+   if(!$('meshPanel').hidden){
+    if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){roll.handle('start');return true}
+    if(e.code==='ArrowUp'||e.code==='ArrowDown'){roll.handle(e.code==='ArrowUp'?'up':'down');return true}
+   }
    const action={KeyC:'camera',KeyX:'inspect',Space:'accept',Home:'prev',End:'next',ArrowLeft:'left',ArrowRight:'right'}[e.code];
    if(!action)return false;
    roll.handle(action);return true;

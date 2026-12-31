@@ -2191,3 +2191,46 @@ body.atDesk:has(#desk[data-page=roll]) main{height:100vh}
  #rollModel{padding:6px 10px}
  #rollPlay{min-width:7em;padding-inline:7px}
 }
+
+/* Axle gauge. Allocate its own column so the driven gear stays centred. */
+#desk:has(#meshPanel:not([hidden])){grid-template-columns:clamp(298px,26vw,400px) minmax(0,1fr)}
+#desk:has(#meshPanel:not([hidden])) #deskStage{grid-column:2}
+#rollHead,#rollBar{grid-column:1/-1}
+#rollHead{z-index:1}
+#meshPanel{grid-area:1/1;min-height:0;overflow:auto;background:var(--paper);color:var(--primary);font-size:clamp(14px,1.08vw,18px);font-variant-numeric:tabular-nums;padding:clamp(86px,11vh,125px) 7% 14px;display:flex;flex-direction:column;justify-content:center;justify-content:safe center;gap:clamp(6px,1.1vh,15px)}
+#meshMeter,.meshAxis,.meshLine,#meshPanel label,#meshActions{display:flex;align-items:center;justify-content:space-between}
+#meshMeter small,#meshHint,.meshAxis{font-size:.84em;color:var(--muted)}
+#meshGap{display:block;font-size:2em;line-height:1.15}
+#meshStatus{font-size:.88em;font-weight:650;padding:.42em .72em;border-radius:20px;color:var(--good);background:#08735f16}
+#meshPanel.warn #meshStatus{background:var(--wash);color:var(--red)}
+#meshGraph{width:100%;display:block;flex:none;margin-bottom:-.8em}
+.meshAxis{padding:0 2.5%}
+.meshLine{border-top:var(--line);padding-top:.6em}
+#meshPanel button{font-size:.95em;height:clamp(35px,5vh,48px);background:var(--tile);flex:none;padding-inline:.65em}
+#meshPanel button:hover:not(:disabled){background:var(--hover)}
+#meshPanel #meshRock[aria-pressed=true]{color:white;background:var(--good)}
+#meshPanel label{font-weight:650;margin-top:.7em}
+#meshShift{color:var(--red)}
+#meshSet{width:100%;margin:0;cursor:ew-resize;accent-color:var(--red);flex:none}
+#meshNote{font-size:.93em;line-height:1.25;color:var(--muted);margin:0;min-height:2.5em}
+#meshActions{gap:.65em}
+#meshActions button{flex:1}
+#meshPanel #meshApply{background:var(--red);color:white}
+#meshPanel #meshApply:disabled{background:var(--tile);color:var(--muted);opacity:1}
+#meshPanel #meshHint{display:block;text-align:center;text-transform:none;letter-spacing:0;font-weight:600;margin:0}
+#meshPanel label{margin-bottom:0}
+#meshBand{color:var(--good);font-size:.92em}
+#meshBand b:before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:.45em;background:#d3e6dc;border-radius:2px}
+#meshPanel.warn #meshTrace{stroke:var(--red)}
+@media(max-height:700px){
+ #meshPanel{padding:69px 6% 6px;gap:5px;font-size:14px}
+ #meshGap{font-size:1.65em}
+ #meshGraph{height:62px}
+ #meshPanel label{margin-top:.35em}
+ .meshLine{padding-top:.32em}
+ #rollHead{margin-block:10px}
+}
+@media(max-width:930px){
+ #rollModel small{display:none}
+ #rollHead button{padding-inline:9px}
+}

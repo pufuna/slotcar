@@ -2,6 +2,7 @@ import {supply,chokeResistance,trackVolts} from './instruments.js';
 import {driveMoments,supportReaction} from './reaction.js';
 import {bearingDrag} from './axial.js';
 import {dynamicBrake,overrun,conductance,brushDrag,pickupEfficiency} from './brake.js';
+import {takeUp} from './mesh-fit.js';
 import {collectDust,newMechanics,runGear,meshEfficiency,binding} from './mechanics.js';
 import {barResponse} from './torsion.js';
 import {shellDrag} from './shell-fit.js';
@@ -56,6 +57,7 @@ export class Session{
   // Integrate rotation at the instantaneous radius. Recomputing it from
   // total distance would make every earlier lap spin faster as tyres wear.
   this.driveTravel=0;
+  this.meshFace=this.meshFree=0;
   this.axleScrub=true;this.preciseGate=true;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;
@@ -96,6 +98,7 @@ export class Session{
   this.rightLoad=rear-this.leftLoad;
  }
  deslot(pose=this.track.pose(this.s)){
+   this.meshFace=this.meshFree=0;
    this.throttle=0;this.loose=releaseGuide(this,pose);this.command=0;
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
    this.rollDelta=this.pitchDelta=0;
@@ -202,7 +205,7 @@ export class Session{
   const current=electric/(power*ratio);
   this.volts=trackVolts(trigger,series,driveCurrent/(power*ratio));
   this.thermal(current);
-  const demand=electric*meshEfficiency(mech)-(throttle>0?brushDrag(this.car,this.v):overrun(this.car,this.v));
+  const demand=electric*meshEfficiency(mech)*takeUp(this,electric,dt)-(throttle>0?brushDrag(this.car,this.v):overrun(this.car,this.v));
   // Share the contact patch between lateral force and axle torque.
   // The slot guide carries part of the lateral load. At low speed the
   // launch is limited by the sponge tyres before motor back EMF takes over.
