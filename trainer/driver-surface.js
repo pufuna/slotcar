@@ -1,9 +1,11 @@
+import {haircut,hairMaterial} from './driver-hair.js';
 import {Color} from 'three';
 
 // Unposed millimetres. Every mark is fixed to the skin when the skeleton
 // moves. Fade frequencies before they alias on the distant row of pilots.
-export function driverSurface(shader,style){
+export function driverSurface(shader,style,id){
  Object.assign(shader.uniforms,{
+  combStyle:{value:haircut(style.cut,id)},
   hairTint:{value:new Color(style.hair)},
   scalp:{value:new Color(style.face)},
   hasBeard:{value:style.beard?1:0},
@@ -12,17 +14,12 @@ export function driverSurface(shader,style){
  shader.vertexShader='attribute float nail; varying float vPlate;\n'+shader.vertexShader.replace('vFinish=finish;',`
   vPlate=nail;
   vFinish=finish;
-  if(finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
-  #ifdef USE_SKINNING
-   if(finish.z== -6.){
-    float blink=clamp((1.-length(boneMatY[1].xyz))/.915,0.,1.);
-    transformed.yz+=.001*blink*finish.xy;
-    vFinish.xy=vec2(.61,0.);
-   }
-  #endif`);
+  if(finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
+  if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
+  `);
  shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
  varying float vPlate;
- uniform vec3 hairTint,scalp;
+ uniform vec3 hairTint,scalp,expression;
  uniform float hasBeard,hasCap;
 
  float speck(vec2 cell){
@@ -39,6 +36,7 @@ export function driverSurface(shader,style){
  float spot(vec2 p){
   return exp(-dot(p,p));
  }
+ ${hairMaterial}
  vec3 complexion(vec3 base,vec2 q,float fine){
   if(fine==0.)return base;
   float fleck=grain(q*.32);
@@ -69,25 +67,50 @@ export function driverSurface(shader,style){
    float temple=seam(y-101.-.22*(x-46.),.43,edge+.41)*spot(vec2((x-48.)/5.,0.));
    col*=1.+vec3(.026,-.09,-.08)*(cheek+nose);
    col*=1.-.22*socket-.34*nearby*depth*(lid+hollow*.42+temple*.45);
+   // As the face compresses, darken the short folds around the eyes
+   // and the grooves above the nose. Coordinates move with the skin.
+   float creaseY=y-129.-3.*sin(x*.07)-.65*variation;
+   float lines=seam(creaseY,.42,.71+edge)+.69*seam(creaseY-5.,.53,.81+edge);
+   float frown=seam(x-5.-.13*(y-116.)+variation,.63,.87+edge);
+   float smileLine=seam(y-99.+.41*(x-46.)-.39*variation,.44,edge+.43);
+   float creaseDepth=expression.y*lines*spot(vec2(x*.033,0.))+
+      expression.x*frown*spot(vec2(0.,(y-117.)*.115))+
+      expression.z*(smileLine*spot(vec2((x-48.)*.18,0.))+hollow*.82);
+   col*=1.-.2*creaseDepth*nearby*depth;
    col*=1.-hasCap*.38*smoothstep(88.,142.,y)*depth;
    float freckles=smoothstep(.24,.43,grain(coord*.9));
    col*=1.-.23*freckles*(cheek+.7*nose)*fine;
    // Tapered eyebrows follow the actual brow bone, including the temples.
    float u=clamp((x-10.)/42.,0.,1.);
-   float arch=114.+4.85*sin(u*3.23)-2.4*u*u;
-   float thickness=(2.27+.79*sin(4.5*u))*(1.-smoothstep(.55,1.,u));
+   float character=sin(1.7*combStyle.w+1.6);
+   float arch=114.+(4.55+1.31*character)*sin(u*3.23)-2.4*u*u+.4*sign(p.x);
+   float thickness=(1.87+.38*character+.79*sin(4.5*u))*(1.-smoothstep(.53,1.,u));
    float across=y-arch;
-   float strokes=grain(vec2(x-(.65+u)*y,.3*y)*1.6);
+   float strokes=grain(vec2(x-(.27+u)*across,.35*y)*1.78);
    float brow=seam(across+strokes*1.6*fine,thickness,edge+.86)
       *smoothstep(9.,14.,x)*(1.-smoothstep(47.,53.,x))*smoothstep(37.,53.,z);
-   col=mix(col,hairTint*(.64+.62*strokes*fine),brow*(.91+.14*strokes*fine));
+   col=mix(col,hairTint*(.66+.77*strokes*fine),brow*(.88+.23*strokes*fine));
+   // Fine shadow from the upper lashes, warmer tear ducts and lower rim.
+   float r=x-31.;
+   float line=y-106.3+.017*r*r-.06*r;
+   float lash=seam(line+.33*variation,.74,.45+edge)*spot(vec2(r*.076,0.));
+   col*=1.-.64*lash*nearby*depth;
+   float duct=spot((xy-vec2(18.,101.))/vec2(3.1,1.8));
+   float rim=seam(y-98.8-.012*r*r-.06*r,.61,.66+edge)*spot(vec2(r*.068,0.));
+   col*=1.-vec3(.11,.34,.31)*(duct+.66*rim)*nearby*depth;
    // Subtle chin hollow and oblique creases at the corners of the mouth.
    col*=1.-.18*spot((xy-vec2(22.,36.))/vec2(3.2,2.4))*depth;
    float lips=spot((xy-vec2(0.,37.))/vec2(20.,4.7))*depth;
-   col*=1.+lips*fine*(grain(vec2(p.x*1.3,p.y*.35))*.32);
+   float cupid=.51*exp(-.12*(x-6.)*(x-6.));
+   float seamY=y-37.3-cupid-.003*x*x;
+   float contact=seam(seamY,.64,edge+.43);
+   float lower=seam(seamY+2.35,.8,edge+.8);
+   col*=1.+lips*(fine*grain(vec2(p.x*1.3,p.y*.35))*.28
+     +nearby*(lower*.19-contact*.38+vec3(.029,-.158,-.123)));
    float throat=spot((xy-vec2(10.,59.8))/vec2(5.2,1.9))*depth;
    col*=1.-.55*throat;
   }
+  if(y>47.)col=roots(col,p,fine);
   if(hasBeard>.5&&y<117.){
    // Jaw stubble, soul patch and moustache have different growth directions.
    float line=26.+.58*x+14.*smoothstep(55.,72.,x)+13.*(1.-smoothstep(10.,50.,z));
@@ -173,16 +196,23 @@ export function driverSurface(shader,style){
   float fineSkin=1.-smoothstep(.38,1.22,pixelSize);
   float surface=vFinish.z;
   float nailGloss=0.;
+  if(surface< -2.5&&surface> -3.5)diffuseColor.rgb=locks(diffuseColor.rgb,vPanel,vPlate,pixelSize);
   if(surface< -4.5&&surface> -11.5){
    if(surface> -6.5){
     if(surface< -5.5)diffuseColor.rgb=facialTone(diffuseColor.rgb,vPanel,pixelSize,fineSkin);
     else diffuseColor.rgb=forearmTone(diffuseColor.rgb,vPanel,pixelSize,fineSkin);
    }else if(surface> -7.5){
-    diffuseColor.rgb*=1.-.34*smoothstep(1.,4.,vPanel.y);
+    vec2 sclera=vec2(abs(vPanel.x)-31.,vPanel.y);
+    float corner=smoothstep(6.,14.,abs(sclera.x));
+    float lashShade=smoothstep(-2.,4.,sclera.y+.013*sclera.x*sclera.x);
+    diffuseColor.rgb*=1.-.53*lashShade-vec3(.19,.34,.32)*corner;
    }else if(surface> -8.5){
     vec2 iris=vec2(abs(vPanel.x)-31.3,vPanel.y);
     float fibres=grain(vec2(atan(iris.x,iris.y+.001)*25.,length(iris)*.62));
-    diffuseColor.rgb*=1.+.64*fibres*fineSkin-.35*smoothstep(.3,4.,vPanel.y);
+    float ring=smoothstep(4.57,5.86,length(iris));
+    float stroma=smoothstep(2.6,3.37,length(iris))*(1.-ring);
+    float light=1.-.49*smoothstep(.05,4.,vPanel.y);
+    diffuseColor.rgb*=light*(1.-.67*ring+stroma*(.35+fibres*1.11*fineSkin));
    }else{
     vec3 base=diffuseColor.rgb;
     if(vFinish.x<84.)diffuseColor.rgb=fingerTone(base,vFinish,pixelSize,fineSkin,nailGloss);

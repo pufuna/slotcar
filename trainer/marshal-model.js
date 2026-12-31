@@ -177,6 +177,7 @@ function person(index,driver,photo,outfit){
   for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
  if(driver)attach('neck');
+ const firstHead=count();
  attach('head');
  if(driver)portrait(tools,outfit?0:index,style,photo);
  else{
@@ -270,7 +271,7 @@ function person(index,driver,photo,outfit){
   for(let i=0;i<size;i++)if(scratch.surfaces[i*3+2]===-6&&!scratch.weights[i*4+1])
    geometry.attributes.skinIndex.setY(i,slots.eyes);
  }
- const material=driver?driverMaterial(style):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
+ const material=driver?driverMaterial(style,firstHead,outfit?0:index):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  if(driver){

@@ -17215,3 +17215,151 @@ test('Racing kit chronograph follows each pilot clock, freezes with the session 
  a.clock=0;draw();assert.equal(local.value,0);
  team.release();
 });
+
+test('Expression follows corner load and the deslot timer, freezes on pause and resets between drivers',()=>{
+ const id=3,rig={...steward(id,true),id,grip:controllerGrip(id),finger:fingerFrame(),yaw:0,pitch:0};
+ const {mesh}=rig,w=mesh.material.userData.expression.weights.value;
+ const s={clock:0,triggerInput:0,pilotBrake:.55,pilotStep:0,v:0,skew:.12};
+ const pose=(state=s,cut=false)=>{
+  const before={...state};
+  drivePose(rig,state,new Vector3(-.25,.4,-3),cut);
+  assert.deepEqual(state,before);
+  assert.ok(w.toArray().every(x=>x>=0&&x<=1));
+  assert.ok(w.x+w.y+w.z<=1);
+  return w.clone();
+ };
+ const rest=new Vector3();
+ assert.deepEqual(pose(),rest);
+ Object.assign(s,{clock:1,v:9,skew:0});
+ const straight=pose();
+ assert.ok(straight.x>.22&&straight.x<.4);
+ Object.assign(s,{clock:1.41,skew:-.51});
+ const turn=pose();
+ assert.ok(turn.x>straight.x*2&&turn.y===0&&turn.z===0);
+ for(let i=0;i<5;i++)assert.deepEqual(pose(s,true),turn);
+ Object.assign(s,{clock:1.54,out:1.4,v:0});
+ const shock=pose();
+ assert.ok(shock.y>.57&&shock.x>0&&shock.x<.3);
+ Object.assign(s,{clock:2.86,out:.08});
+ assert.ok(pose().length()<.01);
+ s.finish=2.86;
+ const smile=pose(s,true);
+ assert.ok(smile.z>.56&&smile.x===0&&smile.y===0);
+ assert.deepEqual(pose(),smile);
+ Object.assign(s,{clock:0,finish:null,out:0});
+ assert.deepEqual(pose(),rest);
+ assert.ok(pose({...s,clock:1,v:9}).x>.22);
+ assert.deepEqual(pose({...s,clock:1}),rest);
+ assert.deepEqual(pose({...s,v:9,servicing:true}),rest);
+ assert.deepEqual(pose({...s,v:9,pitTime:3}),rest);
+ mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
+});
+
+test('Motion atlas maps to the same anatomical vertices on the podium, at home and in a guest slot',()=>{
+ const style=pilotOutfit(packOutfit({cut:2,beard:1,glasses:1,tint:1,tone:3}));
+ let shared,reference;
+ const instances=new Set();
+ for(const {mesh} of [prizeWinner(0,style),steward(0,true,style),steward(43,true,style),steward(5,true)]){
+  const shader={...ShaderLib.standard,uniforms:{}};
+  mesh.material.onBeforeCompile(shader);
+  const {motionAtlas,expression,firstHeadVertex}=shader.uniforms;
+  assert.equal(motionAtlas.value,shared??=motionAtlas.value);
+  assert.equal(expression.value,mesh.material.userData.expression.weights.value);
+  assert.ok(!instances.has(expression.value));
+  instances.add(expression.value);
+  const {width,height,data}=shared.image;
+  assert.equal(width,256);
+  const {finish,position}=mesh.geometry.attributes;
+  const start=firstHeadVertex.value;
+  assert.ok(start>0&&finish.getZ(start-1)!==-6);
+  let count=0,brows=0,lips=0,lids=0;
+  for(let k=start;finish.getZ(k)===-6;k++,count++){
+   const h=position.getY(k),z=position.getZ(k),offset=count*32;
+   const shift=(key,axis)=>Math.abs(data[offset+key*4+axis]-128);
+   if(h>.11&&z>.04&&shift(2,1)>10)brows++;
+   if(h<.056&&z>.048&&shift(4,1)>7)lips++;
+   if(Math.abs(h-.102)<.01&&z>.05&&shift(6,1)>1)lids++;
+   if(h<0)for(const key of [0,2,4])assert.equal(shift(key,0)+shift(key,1)+shift(key,2),0);
+  }
+  assert.equal(count,reference??=count);
+  assert.equal(Math.ceil(count/32),height);
+  assert.ok(brows>20&&lips>10&&lids>15);
+  mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
+ }
+});
+
+test('Hair and comb direction stay identical for the same outfit in all slots and at both distances',()=>{
+ for(let cut=0;cut<6;cut++){
+  const style=pilotOutfit(packOutfit({cut,glasses:1,tint:cut,tone:cut+1}));
+  let reference,profile;
+  for(const {mesh,nearCount} of [prizeWinner(0,style),steward(0,true,style),steward(47,true,style)]){
+   const shader={...ShaderLib.standard,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);
+   const comb=shader.uniforms.combStyle.value;
+   assert.ok(comb.toArray().every(Number.isFinite));
+   assert.deepEqual(comb,profile??=comb);
+   const g=mesh.geometry,{finish,position,skinIndex}=g.attributes;
+   const points=[];
+   for(let i=0;i<finish.count;i++)if(finish.getZ(i)===-3){
+    assert.equal(mesh.skeleton.bones[skinIndex.getX(i)].name,'head');
+    points.push(position.getX(i),position.getY(i),position.getZ(i),finish.getY(i));
+   }
+   assert.ok(points.length>900&&points.every(Number.isFinite));
+   assert.deepEqual(points,reference??=points);
+   if(nearCount){
+    const indices=(start,end)=>g.index.array.slice(start,end).filter(i=>finish.getZ(i)===-3);
+    assert.deepEqual(indices(0,nearCount),indices(nearCount,g.index.count));
+    assert.ok(g.index.count-nearCount<nearCount*.54);
+   }else assert.ok(g.index.count<12500*3);
+   mesh.skeleton.dispose();mesh.material.dispose();g.dispose();
+  }
+ }
+});
+
+test('Baseball caps follow the skull, cover the hair and keep the curved peak clear of glasses',()=>{
+ const personal=localStyle({cut:5,glasses:1});
+ for(let id=0;id<48;id++){
+  const style=id?driverStyle(id):personal;
+  if(style.cut!=='cap')continue;
+  const {mesh,nearCount}=steward(id,true,id?undefined:personal);
+  const g=mesh.geometry,{position,finish,skinIndex}=g.attributes;
+  const shell=[],peak=[],hair=[],frames=[],triangles=[];
+  const point=i=>new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  for(let i=0;i<finish.count;i++){
+   if(mesh.skeleton.bones[skinIndex.getX(i)].name!=='head')continue;
+   const v=point(i),surface=finish.getZ(i);
+   if(surface===-4){
+    if(finish.getY(i)===0)shell[i]=v;
+    else peak.push(v);
+   }else if(surface===-6||surface===-3){
+    const phi=Math.atan2(v.x,.77*(v.z+12));
+    if(v.y>128+13*Math.cos(phi))hair.push(v);
+   }else if(finish.getY(i)===.25)frames.push(v);
+  }
+  for(let i=0;i<nearCount;i+=3){
+   const [a,b,c]=g.index.array.subarray(i,i+3);
+   if(shell[a])triangles.push([shell[a],shell[b],shell[c]]);
+  }
+  const cap=shell.filter(Boolean);
+  const high=Math.max(...cap.map(p=>p.y));
+  const clearance=high-Math.max(...hair.map(p=>p.y));
+  assert.ok(clearance>=5&&clearance<=15);
+  const half=Math.max(...cap.map(p=>p.x));
+  assert.ok(half>76&&half<84);
+  assert.ok(peak.length&&Math.max(...peak.map(p=>p.z))<142);
+  assert.ok(Math.max(...peak.map(p=>Math.abs(p.x)))<half-7);
+  if(style.glasses){
+   assert.ok(frames.length>0);
+   assert.ok(Math.min(...peak.map(p=>p.y))>Math.max(...frames.map(p=>p.y))+2);
+  }
+  // Shoot from just off the symmetry plane to avoid following the
+  // shared seam between the rear panels through a row of vertices.
+  const origin=new Vector3(.1,141,-15),hit=new Vector3(),ray=new Ray(origin);
+  for(const p of hair){
+   ray.direction.copy(p).sub(origin).normalize();
+   assert.ok(triangles.some(([a,b,c])=>ray.intersectTriangle(a,b,c,false,hit)));
+   assert.ok(hit.distanceTo(origin)>p.distanceTo(origin)+1);
+  }
+  mesh.geometry.dispose();mesh.skeleton.dispose();mesh.material.dispose();
+ }
+});

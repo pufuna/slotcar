@@ -142,6 +142,46 @@ def bake(source, output_dir):
             np.vstack([u, np.zeros((2 * len(loop), 3))])
             for u in (old, second, third, fourth, volume, smile, blink, brow)
         ]
+
+        # Expression deltas are stored once for all rig and outfit variants.
+        # The skin uses the same head indices at both rendering distances.
+        def motion(name):
+            return np.vstack([offset(name), np.zeros((2 * len(loop), 3))])
+
+        def pair(feature, action):
+            return sum(motion(f"{feature}-{side}-{action}") for side in ("left", "right"))
+
+        def directions(x):
+            a, b, c = x[t].transpose(1, 0, 2)
+            v = np.zeros_like(x)
+            weighted = np.cross(b - a, c - a)
+            for column in t.T:
+                np.add.at(v, column, weighted)
+            return normalise(v)
+
+        slit = pair("eye", "slit")
+        raised = pair("eyebrows", "up")
+        focus = 0.73 * brow + 0.23 * slit + 0.31 * motion("mouth-compression")
+        notice = (
+            0.63 * raised + 0.42 * pair("eyebrows", "inner-up") + 0.17 * motion("mouth-depression")
+        )
+        notice += 0.27 * pair("nose", "dilatation")
+        relax = 0.83 * smile + 0.12 * slit + 0.18 * raised
+        base_normals = directions(p)
+        changes = np.zeros((len(p), 8, 4))
+        for i, key in enumerate((focus, notice, relax)):
+            changes[:, i * 2, :3] = key * 8
+            changes[:, i * 2 + 1, :3] = (directions(p + key) - base_normals) * 63
+        changes[:, 6, :3] = (directions(p + blink) - base_normals) * 63
+        shifts = (np.rint(changes).clip(-127, 127) + 128).astype("u1")
+        encoded = base64.b64encode(zlib.compress(shifts.tobytes(), 9)[2:-4]).decode()
+        with open(output_dir / "driver-face-data.js", "w") as f:
+            f.write(
+                "// CC0 MakeHuman facial motion. See docs/expression-01440/ASSETS.md.\nexport default "
+                + repr(encoded)
+                + ";\n"
+            )
+
         p0 = np.rint(p * 128).astype("<i2")
         # 6 position bytes, an AO byte and eight signed XYZ displacements.
         a = np.column_stack(

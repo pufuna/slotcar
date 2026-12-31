@@ -1,4 +1,4 @@
-// electron portrait-check.cjs --out gallery.jpg [--kit | --close | --hands | --blink | --motion] [--group 0..5]
+// electron portrait-check.cjs --out gallery.jpg [--kit | --close | --hands | --blink | --motion | --mood | --cuts | --cap | --sequence] [--group 0..5]
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const fs=require('node:fs'),path=require('node:path');
@@ -11,18 +11,28 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><base href="'+pathToFileURL(__dirname+path.sep).href+'">');
   const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
   const code=buildSync({entryPoints:[path.join(__dirname,'portrait-check.js')],bundle:true,write:false}).outputFiles[0].text;
-  const mode=['--kit','--close','--hands','--blink','--motion'].find(flag=>process.argv.includes(flag))??'--faces';
+  const mode=['--kit','--close','--hands','--blink','--motion','--mood','--cuts','--cap','--sequence'].find(flag=>process.argv.includes(flag))??'--faces';
   const group=process.argv.indexOf('--group'),out=process.argv.indexOf('--out');
   const index=group<0?0:Number(process.argv[group+1]);
   assert.ok(Number.isInteger(index)&&index>=0&&index<6&&out>0);
   let error;
   w.webContents.on('console-message',e=>{
-   if(/INVALID_|Shader Error|CONTEXT_LOST|Uncaught/.test(e.message))error=e.message;
+   if(/INVALID_|Shader Error|CONTEXT_LOST|Uncaught/.test(e.message))error??=e.message;
   });
   await w.loadFile(file);
-  const jpeg=await w.webContents.executeJavaScript(code+';window.sheet('+JSON.stringify(mode)+','+index+')');
-  assert.equal(error,undefined);
-  fs.writeFileSync(process.argv[out+1],Buffer.from(jpeg.split(',')[1],'base64'));
+  const result=await w.webContents.executeJavaScript(code+';window.sheet('+JSON.stringify(mode)+','+index+')');
+  const save=(file,data)=>{
+   assert.equal(error,undefined);
+   fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'));
+  };
+  const dest=process.argv[out+1];
+  if(mode==='--sequence'){
+   fs.mkdirSync(dest,{recursive:true});
+   for(let n=0;n<result;n++){
+    const png=await w.webContents.executeJavaScript('window.frameAt('+n+')');
+    save(path.join(dest,String(n).padStart(3,'0')+'.png'),png);
+   }
+  }else save(dest,result);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
  app.exit(0);
 }).catch(err=>{console.error(err);app.exit(1)});

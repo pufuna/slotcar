@@ -1,5 +1,6 @@
 import {MeshStandardMaterial,MathUtils} from 'three';
 import {wristMaterial} from './driver-arm.js';
+import {expressionState,expressionShader} from './driver-expression.js';
 import {driverSurface} from './driver-surface.js';
 import {kitMaterial} from './race-shirt.js';
 import {sculptHand} from './trigger-hand.js';
@@ -164,11 +165,12 @@ export function controller(tools,side,face,accent){
  finish();
 }
 
-export function driverMaterial(style){
+export function driverMaterial(style,firstHead,id){
  // Metal, skin and fabric remain one indexed draw. Broad reflections
  // approximate the two ceiling strip lights, without a second room pass.
  const m=new MeshStandardMaterial({vertexColors:true});
  const clock=m.userData.chronograph={value:0};
+ const expression=m.userData.expression=expressionState(firstHead);
  m.onBeforeCompile=shader=>{
   shader.vertexShader='attribute vec3 finish; varying vec3 vFinish;\n'+shader.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;');
@@ -183,9 +185,10 @@ export function driverMaterial(style){
     outgoingLight+=max(vFinish.z,0.)*diffuseColor.rgb*1.6;
     #include <opaque_fragment>`);
   kitMaterial(shader,style);
-  driverSurface(shader,style);
+  driverSurface(shader,style,id);
+  expressionShader(shader,expression);
   wristMaterial(shader,clock);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-4';
+ m.customProgramCacheKey=()=> 'driver-finishes-6';
  return m;
 }

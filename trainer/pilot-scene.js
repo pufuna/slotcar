@@ -7,6 +7,7 @@ import {driverId} from './driver-style.js';
 import {hold,panelDistance} from './pilot-model.js';
 import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
 import {panelPose} from './hand-controller.js';
+import {react} from './driver-expression.js';
 import {eyeLine,eyeSlope} from './portrait-model.js';
 import {driverDetail} from './driver-distance.js';
 
@@ -100,6 +101,7 @@ export function drivePose(rig,s,target,cut,settings){
  const {pelvis,torso,head,lever}=j;
  mesh.material.userData.chronograph.value=s.clock%3600;
  const elapsed=rig.owner===s?s.clock-rig.time:-1;
+ react(rig,s,elapsed,cut);
  rig.time=s.clock;rig.owner=s;
  const t=s.clock+id*1.17,breathe=Math.sin(t*(1.71+.128*(id%6)));
  pelvis.position.set(.004*Math.sin(1.36*t),.915+.002*breathe,-.021);

@@ -83,6 +83,10 @@ function trophy(parent,x,y,z,place){
   c.fillStyle='#'+metal.toString(16);
   c.font='italic 900 215px Barlow';c.textAlign='center';c.fillText(place+1,125,201);
  });
+ // At the front of the trophy both axes of the small medallion
+ // have almost the same scale. Ordinary mipmaps keep the fine edges
+ // of the numeral stable across independent WebGL contexts.
+ badge.map.anisotropy=1;
  const front=solid(g,new T.CircleGeometry(22,32),0,148,57,badge);
  front.rotation.x=.31;
  const rim=solid(g,new T.TorusGeometry(22,2.4,8,36),0,148,57,metal,.8,.24);rim.rotation.x=.31;

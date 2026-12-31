@@ -247,32 +247,31 @@ export function kitMaterial(shader,style){
    }
   }else if(vFinish.z> -4.5&&vFinish.z< -3.5){
    float edge=max(.32,.54*max(footprint.x,footprint.y));
-   float tape=vPanel.x-.4*(vPanel.y-171.);
-   // Six vertical seams on the cap and a woven badge on the front.
-   float u=atan(vPanel.x,vPanel.z+13.);
-   float panelSeam=sin(3.*u)*31.;
-   float stitch=seam(abs(panelSeam)-2.15,.42,edge)*(.55+.45*cos(vPanel.y*2.1));
-   float fabric=.08*sin(vPanel.y*3.1)*cos(u*253.);
    float thread=1.-smoothstep(.49,1.16,pixelSize);
-   diffuseColor.rgb*=1.-.41*seam(panelSeam,.85,edge)*(1.-smoothstep(1.,4.,edge))
-     +thread*(fabric+.71*stitch+.17*grain(vPanel.xy*1.6));
-   if(vPanel.z>80.){
-    float mark=seam(tape+11.,3.2,edge)+seam(tape,3.2,edge)+seam(tape-11.,3.2,edge);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87),min(1.,mark)*seam(vPanel.y-171.,9.,edge));
+   if(vPlate>.5){
+    // Curved rows of topstitching follow the edge of the peak.
+    float row=(2.-vPlate)*54.;
+    float stitches=cos(2.6*vPanel.x+.36*vPanel.z)*.35+.65;
+    float hem=seam(row-5.,.53,edge)+seam(row-10.,.41,edge)+seam(row-15.,.41,edge);
+    diffuseColor.rgb*=1.+thread*(hem*stitches*.64+.12*grain(vPanel.xz*1.5));
+   }else{
+    float tape=vPanel.x-.4*(vPanel.y-168.);
+    float u=atan(vPanel.x,(vPanel.z+13.)*.78);
+    float panelSeam=sin(3.*u)*27.;
+    float stitch=seam(abs(panelSeam)-2.15,.42,edge)*(.55+.45*cos(vPanel.y*2.1));
+    float fabric=.08*sin(vPanel.y*3.1)*cos(u*253.);
+    float band=seam(vPanel.y-131.-13.*cos(u),.81,edge);
+    diffuseColor.rgb*=1.-.41*seam(panelSeam,.85,edge)*(1.-smoothstep(1.,4.,edge))
+      +thread*(fabric+.71*stitch+.17*grain(vPanel.xy*1.6))-.25*band;
+    // One small embroidered eyelet in each panel.
+    float vent=length(vec2(cos(3.*u)*19.,vPanel.y-185.-3.*cos(u)));
+    diffuseColor.rgb*=1.+thread*(.87*seam(vent-2.36,.62,edge)
+       -.83*(1.-smoothstep(.72,1.95,vent)));
+    if(vPanel.z>55.){
+     float mark=seam(tape+9.,2.8,edge)+seam(tape,2.8,edge)+seam(tape-9.,2.8,edge);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87),min(1.,mark)*seam(vPanel.y-168.,7.6,edge));
+    }
    }
-  }else if(vFinish.z> -3.5&&vFinish.z< -2.5){
-   // Directional locks with antialiased fine strands on the near lens.
-   float a=atan(vPanel.x,vPanel.z+13.);
-   float h=vPanel.y*.04,phase=26.*a+1.8*sin(3.*a+h)+h;
-   float fade=1.-smoothstep(1.3,4.,max(footprint.x,footprint.z));
-   float nearHair=1.-smoothstep(.42,1.28,length(footprint)*.67);
-   float comb=85.*a+2.35*h+5.4*sin(3.*a+.82*h)+1.2*sin(9.*a+.46*h);
-   float strands=grain(vec2(comb*1.72,vPanel.y*.091));
-   float locks=grain(vec2(.51*comb,vPanel.y*.044));
-   diffuseColor.rgb*=1.+.62*locks*fade+.89*strands*nearHair;
-   diffuseColor.rgb*=1.+(.16*sin(phase)+.095*cos(phase*2.+h))*fade;
-   float root=smoothstep(.22,1.,vPlate+nearHair*(.72*strands+.38*locks));
-   diffuseColor.rgb=mix(diffuseColor.rgb,scalp*.53,root*.26);
   }else if(vFinish.z> -2.5&&vFinish.z<-.5){
    diffuseColor.rgb=uniformPrint(diffuseColor.rgb,vPanel,vPlate,max(footprint.x,footprint.y));
   }`);

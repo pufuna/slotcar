@@ -1,3 +1,5 @@
+import {baseballCap} from './driver-cap.js';
+import {crown} from './driver-hair.js';
 import {inflateSync} from 'fflate';
 import encoded from './driver-head-data.js';
 import {MathUtils as M} from 'three';
@@ -96,7 +98,7 @@ export function portrait(tools,i,style,photo=false){
  }
 
  finish();
- groom(tools,i,width,style);
+ groom(tools,i,style,photo);
  attach('eyes');finish(.5,0,-7);
  for(const s of [-1,1]){
   const radius=15.41;
@@ -110,67 +112,48 @@ export function portrait(tools,i,style,photo=false){
  }
  for(const s of [-1,1]){
   attach('iris'+s);finish(.32,0,-8);
-  const iris=i%2?0x785337:0x447277;
+  const iris=[0x3e6971,0x684733,0x5a6746,0x835e3a,0x4c7983,0x613f29][i%6];
   // A shallow cornea, limbal ring and pupil move together with the
   // glint. Truncate the poles along the upper and lower lid.
-  loft(iris,[[79.05,6.1,6.06],[79.39,5.31,5.31],[79.93,3.05,3.05],
+  loft(iris,[[79.05,6.19,6.1],[79.39,5.54,5.54],[79.93,3.05,3.05],
     [80.02,2.74,2.74],[80.12,2.2,2.2]],20,(p,a,k)=>{
    const x=p.x,h=clamp(.16-p.z,-4.7,4.7);
    p.set(31.3*s+x,h,p.y-eyeSlope*x*s-.041*h*h+.1*h);
    return [k===0?0x251e1d:k>=3?0x121115:iris,.88-.27*h/5+.13*Math.cos(a*11)];
   });
   finish(.25,0,.24);
-  oval(0xfffaf0,s*31.3-1.86,1.76,80.29+s*1.86*eyeSlope,.91,.91,.38,8);
-  oval(0xdce9fb,s*31.3+1.6,-1.03,80.13-s*1.6*eyeSlope,.36,.36,.23,6);
+  oval(0xfffaf0,s*31.3-1.86,1.76,80.29+s*1.86*eyeSlope,.68,.66,.38,8);
+  oval(0xdce9fb,s*31.3+1.6,-1.03,80.13-s*1.6*eyeSlope,.32,.3,.23,6);
  }
  finish();
 }
 
-function groom({loft,oval,tube,finish},i,width,{hair,jersey,accent,cut,glasses}){
- const cap=cut==='cap',dark=0x182233;
- const height=({cap:0,tied:2,bun:2,swept:10,crop:-5,short:3})[cut];
- finish(.78,0,-3);
- const lines=cap?[0,.05,.12,.27,.54,.79,1]:[0,.029,.052,.086,.13,.18,.29,.38,.48,.62,.77,.9,.98,1];
- loft(hair,lines.map(t=>[t,1,1]),cap?36:56,(p,a,k)=>{
-  const t=lines[k],s=Math.sin(a),c=Math.cos(a);
-  const base=55+54*smoothstep(c,-.72,.04)+61*smoothstep(c,.01,.77)-19*bulb((c-.28)/.086);
-  const part=4.5*Math.sin(6*a+i)+1.7*Math.cos(a*11)+1.1*Math.sin(18*a+2*i);
-  const fringe=({cap:4,tied:3,bun:0,swept:23,crop:-4,short:8})[cut];
-  const edge=base+part-fringe*bulb((s-.3*Math.cos(i))/.6)*Math.max(0,c);
-  const phi=Math.acos(clamp((edge-113)/115,-1,1))*(1-t);
-  const thick=1-.154*(1-smoothstep(t,0,.166));
-  const flow=a+(cut==='swept'?.76:.36)*t+.06*Math.sin(4*a+5*t);
-  const ridge=1.25*Math.cos(13*flow)+.84*Math.sin(9*a-3*t)+.78*Math.cos(4*a+t)+.6*Math.cos(21*flow);
-  // Tuck the crown inside the cap, including the widest head type.
-  const taper=cap?1-.126*smoothstep(edge+(227-edge)*t,89,137):1;
-  const r=Math.max(.009,Math.sin(phi))*thick*taper;
-  p.set((86.7*width+1.14*ridge)*s*r+(height+2)*Math.cos(i+.14)*t**2,
-   113+(116+height+ridge*(1-t*t))*Math.cos(phi),
-   -9+(114+1.33*ridge)*r*c);
-  // Root coverage is interpolated per strand in the material.
-  finish(.78,1-smoothstep(t,.036,.159),-3);
-  return [hair,(.9+.135*ridge+.18*t)*(.78+.22*smoothstep(t,0,.2))];
- });
- finish();
- if(cap){
-  finish(.86,0,-4);
-  loft(dark,[[119,86,106,-15],[123,88,111,-14],[126,89,114,-14],[154,92,115,-13],[173,91,111,-14],
-   [189,88,103,-16],[201,83,95,-15],[209,76,85,-14],[219,64,71,-12],[226,49,56,-12],[231,33,38,-11],[234,9,10,-10]],42,(p,a)=>{p.y+=12*Math.cos(a)});
-  finish();
-  oval(jersey,0,234,-10,8,4,8);
-  loft(dark,[[134,79,58,92,0,.68],[136,84,64,92,0,1,accent],[140,84,64,92],[142,80,59,91,0,1,jersey]],40,
-   (p,a)=>{p.y-=17*Math.sin(a)**2+4*Math.cos(a)});
+function groom(tools,i,{hair,jersey,accent,cut,glasses},photo){
+ const {loft,oval,tube,finish}=tools;
+ crown(tools,i,cut,hair,photo);
+ if(cut==='cap'){
+  baseballCap(tools,i,jersey,accent,photo);
  }else if(cut==='bun'){
-  finish(.78,0,-3);
-  oval(hair,0,168,-106,45,46,46,16);
+  finish(.67,3,-3);
+  loft(hair,[-.99,-.78,-.44,0,.4,.72,.92,.99].map(t=>{
+   const r=Math.sqrt(1-t*t);
+   return [166+42*t,r*39,r*40,-111,5*Math.sin(t*2.9)];
+  }),14,(p,a,k)=>{
+   p.z+=3.6*Math.sin(6*a+.43*k);
+   p.y+=1.9*Math.sin(4*a);
+  });
   finish();
   oval(accent,0,149,-92,34,11,30,12);
  }else if(cut==='tied'){
-  finish(.78,0,-3);
-  loft(hair,[[-44,9,9,-126],[-20,18,20,-133],[27,24,24,-132],[62,29,25,-124],
-    [96,32,28,-118],[126,34,40,-112],[148,19,32,-106],[158,8,14,-104]],16,(p,a)=>{p.x+=6*Math.sin(a*5)*Math.cos(a)});
+  finish(.67,2,-3);
+  loft(hair,[[-44,7,8,-130],[-15,16,16,-139],[27,22,22,-131],[62,29,25,-124],
+    [96,24,24,-118],[126,34,40,-112],[148,19,32,-106],[158,8,14,-104]],16,(p,a,k)=>{
+   p.x+=3*Math.sin(a*5+k*.37)+7*Math.cos(.91*k);
+   p.z+=3*Math.cos(4*a-k*.26);
+   if(!k)p.y+=9*Math.sin(a*5)+6*Math.cos(2*a);
+  });
   finish();
-  oval(accent,0,95,-119,30,7,30);
+  oval(accent,-6,95,-119,31,9,31,14);
  }
  if(!glasses)return;
  finish(.35,.25);

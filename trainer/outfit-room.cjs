@@ -60,9 +60,14 @@ app.whenReady().then(async()=>{
   await a.js("click('roomHome')");
   // The guest owns their result even after the host closes the room.
   assert.ok(await b.js("net.active&&!el('roomPodium').hidden"));
-  assert.ok(copy===await b.js('snapshot()'),'Both peers should have identical podium images');
+  const guest=await b.js('snapshot()');
   const at=process.argv.indexOf('--out');
-  if(at>0)fs.writeFileSync(join(process.argv[at+1],'room.png'),Buffer.from(copy.split(',')[1],'base64'));
+  if(at>0){
+   const save=(file,data)=>fs.writeFileSync(join(process.argv[at+1],file),Buffer.from(data.split(',')[1],'base64'));
+   save('room.png',copy);
+   save('room-guest.png',guest);
+  }
+  assert.ok(guest===copy,'Both peers should have identical podium images');
   console.log('Identical PNG on the guest after the host left');
   await b.js("click('roomHome')");
   await b.wait('!net.active');
