@@ -11,29 +11,6 @@ export function hold(i){
 }
 export const panelDistance=.585;
 const graphite=0x202935;
-const shirts=[0x304363,0xb32e27,0xd1d7d2,0x203139,0x25736e,0x45495a,0x345389,0x85352c];
-const stripes=[0xedc04a,0xedeeee,0x254c88,0xe66a2a,0xe9efed,0xe54831,0xb9dfef,0xe2b574];
-export function jerseyFor(i){
- return {jersey:shirts[i%8],accent:stripes[i%8]};
-}
-
-export function driverHair({loft,oval,tube},i,colour){
- loft(colour,[[120,82,101,-15],[144,87,104,-13],[181,85,101,-10],[209,72,84,-7],[222,43,59,-3],[228,12,16,2]],20,
-  (p,a,j)=>{p.y+=7*Math.sin(a+.63*i)+2*Math.sin(a*7+j*.4);p.x+=j});
- for(let k=-2;k<3;k++)oval(colour,k*20,188+14*Math.cos(k+.6*i),46,31,24,44);
- if(i%3===2){
-  oval(colour,0,124,-94,60,59,46);
-  loft(colour,[[-42,13,16,-119],[7,42,37,-131],[96,39,35,-122],[134,31,34,-102]]);
- }
- if(i%3!==0)return;
- // Thin frames, temples, bridge. Keep the eyes free of tinted planes.
- for(const s of [-1,1]){
-  const frame=[[11,113,91],[50,114,87],[56,108,86],[51,92,87],[19,90,90],[10,96,92],[11,113,91]];
-  tube(graphite,1.75,frame.map(([x,y,z])=>[s*x,y,z]),24);
-  tube(graphite,1.8,[[s*55,110,86],[s*76,111,52],[s*80,110,-12]],8);
- }
- oval(graphite,0,109,91,13,2,2);
-}
 
 // The sockets have a fixed 40 mm pitch in world space. Convert them
 // back to the scaled, reversed rig before routing the three slack leads.

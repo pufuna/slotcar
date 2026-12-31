@@ -25,7 +25,7 @@ export function distantPart(out,part,base,rings,n){
  // Keep facial features, the shirt outline and the narrow bands at their
  // original resolution. Skip the tiny countersinks on the controller.
  if(panel&&rows<4&&rings[0][1]<4)return;
- const outline=part==='head'||part==='eyes'||part==='torso'||part.startsWith('arm');
+ const outline=part==='head'||part==='eyes'||part.startsWith('iris')||part==='torso'||part.startsWith('arm');
  const sides=Math.max(4,Math.round(n/(panel||part.endsWith('Knob')?3:2)));
  distanceRings(out,base,rows,n,outline?n:sides,outline||rows<4?1:2);
 }

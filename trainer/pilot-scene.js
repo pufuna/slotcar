@@ -6,6 +6,7 @@ import {pilotNames} from './pilot-style.js';
 import {hold,panelDistance} from './pilot-model.js';
 import {fingerFrame,flexIndex,pivot,travel} from './trigger-hand.js';
 import {panelPose} from './hand-controller.js';
+import {eyeLine,eyeSlope} from './portrait-model.js';
 import {driverDetail} from './driver-distance.js';
 
 const {clamp}=T.MathUtils;
@@ -37,9 +38,10 @@ export function stationCamera(camera,aim,course,watch,lens,local){
   camera.fov=2*Math.atan(half/3.52)*180/Math.PI;
   aim.set(centre,.41,z+.36);
  }else{
-  camera.position.set(x+(x>centre?-.67:.67),.65,z-.92);
-  camera.fov=37;
-  aim.set(x,.522,z+.475);
+  // Leave room for the cap of a taller neighbour on the near side.
+  camera.position.set(x+(x>centre?-.67:.67),.696,z-.98);
+  camera.fov=38.5;
+  aim.set(x,.599,z+.475);
  }
 }
 
@@ -54,12 +56,24 @@ export function triggerPosition(s,settings){
  return clamp(s.triggerInput,0,1);
 }
 
+export function gaze(j,open,shift){
+ const {eyes,head}=j;
+ eyes.position.set(0,eyeLine,0).applyQuaternion(head.quaternion).add(head.position);
+ eyes.quaternion.copy(head.quaternion);eyes.scale.y=open;
+ for(const side of sides){
+  const iris=j['iris'+side];
+  iris.position.set(shift,0,-eyeSlope*side*shift).applyQuaternion(head.quaternion).add(eyes.position);
+  iris.quaternion.copy(head.quaternion);
+  iris.scale.y=open;
+ }
+}
+
 // Neither the driver nor the leads are ever read back into the physics.
 // Use the actual trigger before the ESC ramp. The session clock freezes
 // on pause, including when a camera switch causes an extra render.
 export function drivePose(rig,s,target,cut,settings){
  const {mesh,joints:j,id,grip}=rig;
- const {pelvis,torso,head,lever,eyes}=j;
+ const {pelvis,torso,head,lever}=j;
  const elapsed=rig.owner===s?s.clock-rig.time:-1;
  rig.time=s.clock;rig.owner=s;
  const t=s.clock+id*1.17,breathe=Math.sin(t*(1.71+.128*(id%6)));
@@ -80,8 +94,8 @@ export function drivePose(rig,s,target,cut,settings){
  // toward a fast car is quicker than rotating the whole head.
  const cycle=3.12+.31*(id%6),phase=(t+1.67)%cycle;
  const open=.085+.915*T.MathUtils.smoothstep(Math.abs(phase-.11),.014,.098);
- eyes.position.set(clamp((yaw-rig.yaw)*.009,-.0026,.0026),.102,0).applyQuaternion(head.quaternion).add(head.position);
- eyes.quaternion.copy(head.quaternion);eyes.scale.y=open;
+ if(elapsed!==0)rig.glance=clamp((yaw-rig.yaw)*.009,-.0026,.0026);
+ gaze(j,open,rig.glance);
  // Move the wrists together with the breath, leaving all three plugs
  // untouched. Only the free end of the leads inherits this translation.
  const shift=j.strainRelief.position,tempo=1.27+.067*(id%7);

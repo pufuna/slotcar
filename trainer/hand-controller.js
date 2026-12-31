@@ -1,4 +1,5 @@
 import {MeshStandardMaterial,MathUtils} from 'three';
+import {kitMaterial} from './race-shirt.js';
 import {sculptHand} from './trigger-hand.js';
 
 // Dimensions of the project controller in mm. The panel is seen from
@@ -161,7 +162,7 @@ export function controller(tools,side,face,accent){
  finish();
 }
 
-export function driverMaterial(){
+export function driverMaterial(style){
  // Metal, skin and fabric remain one indexed draw. Broad reflections
  // approximate the two ceiling strip lights, without a second room pass.
  const m=new MeshStandardMaterial({vertexColors:true});
@@ -176,9 +177,10 @@ export function driverMaterial(){
     float strip=1.0-smoothstep(.03,.13+.35*vFinish.x,abs(abs(bounced.x)-.36));
     float spec=vFinish.y*.76+pow(1.0-vFinish.x,3.0)*.26;
     outgoingLight+=spec*(.17+.77*strip*smoothstep(.08,.51,bounced.y))*mix(vec3(1.),diffuseColor.rgb,.47);
-    outgoingLight+=vFinish.z*diffuseColor.rgb*1.6;
+    outgoingLight+=max(vFinish.z,0.)*diffuseColor.rgb*1.6;
     #include <opaque_fragment>`);
+  kitMaterial(shader,style);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-1';
+ m.customProgramCacheKey=()=> 'driver-finishes-2';
  return m;
 }

@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {distantPart,driverRanges} from './driver-distance.js';
-import {jerseyFor,driverHair,leads,cable} from './pilot-model.js';
+import {portrait} from './portrait-model.js';
+import {driverStyle} from './driver-style.js';
+import {shirt} from './race-shirt.js';
+import {leads,cable} from './pilot-model.js';
 import {controller,driverMaterial} from './hand-controller.js';
 
 // One draw per official. Cross-sections are measured in millimetres in
@@ -81,8 +84,9 @@ export function steward(index,driver=false){
    for(let i=0;i<n;i++){
     const a=i*2*Math.PI/n,u=Math.sin(a),f=Math.cos(a);
     v.set(x+w*u,y,z+d*f);
-    if(fit)fit(v,a,j);
-    vertex(v.x,v.y,v.z,tint,k*(1+.028*Math.cos(3*a+.63*j)));
+    const tone=fit?.(v,a,j);
+    if(Array.isArray(tone))vertex(v.x,v.y,v.z,tone[0],tone[1]);
+    else vertex(v.x,v.y,v.z,tint,k*(1+.028*Math.cos(3*a+.63*j)));
     if(j){
      const b=base+j*n+i,r=base+j*n+(i+1)%n;
      triangles.push(b-n,r-n,b,b,r-n,r);
@@ -109,15 +113,18 @@ export function steward(index,driver=false){
  const dark=0x182233,shoe=0x161e2a;
  const tools=driver?{attach,loft,oval,patch,tube:cable(count,triangles,vertex,reduced),vertex,triangles,reduced,
   count,finish:(rough=.87,metal=0,light=0)=>{finish=[rough,metal,light]}}:null;
- const {accent,jersey}=driver?jerseyFor(index):{accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4]};
- const silver=0xd5dfe2,face=skin[index%4],beard=hair[index%4];
+ const style=driver?driverStyle(index):null;
+ const {accent,jersey,face,hair:beard}=style??{
+  accent:index%3===1?0xe59435:0xd14632,jersey:uniforms[index%4],face:skin[index%4],hair:hair[index%4]
+ };
+ const silver=0xd5dfe2;
  const pants=index%2?0x253142:0x303843,glove=0x252c35;
  const wrinkle=(p,a,j)=>{
   const q=2*Math.sin(11*a+j*.88)+2*Math.cos(7*a-j*.35);
   p.z+=q*Math.cos(a);p.x+=q*Math.sin(a);
  };
  attach('pelvis');
- loft(pants,[[-89,109,66,-9,0,.65],[-39,158,103,-13],[-8,163,113,-9],[72,148,104,0,0,.72]],16);
+ loft(pants,[[-89,109,66,-9,0,.65],[-39,158,103,-13],[-8,163,113,-9],[72,148,driver?94:104,0,0,.72]],16);
  for(const side of [-1,1]){
   attach('shoe'+side);
   loft(shoe,[[0,48,123,49,0,.46,0x969ca4],[7,54,128,49,0,1,0xa3a8ae],[18,56,129,50,0,1,0xc8cbcb],[23,55,126,50,0,.9,shoe],
@@ -125,83 +132,69 @@ export function steward(index,driver=false){
   for(let i=0;i<4;i++)oval(0x6c7582,0,75-i*5,74+i*14,27,3,5,6);
   attach('leg'+side);
   loft(pants,[[-451,55,54,-2],[-432,66,66,0],[-406,67,73,0],[-373,73,72,-2],
-   [-253,79,88,-2],[-157,82,94,-12],[-75,81,101,-7],[-23,80,99,1],[35,65,79,-10,0,.65]],12,wrinkle);
+   [-253,79,88,-2],[-157,82,94,-12],[-75,81,101,-7],[-23,driver?74:80,driver?82:99,1],[35,65,79,-10,0,.65]],12,wrinkle);
   attach('calf'+side);
   loft(pants,[[-441,56,58,0,0,.62],[-435,64,64,4],[-424,65,65,5],[-416,59,62,-1,0,.78],
    [-390,61,62,1],[-364,57,61,-2],[-240,62,73,-12],[-171,67,79,-14],[-64,62,68],
    [-38,67,71],[-27,66,71,0,0,.87],[0,69,69],[26,61,58]],12,wrinkle);
  }
  attach('torso');
- const width=(driver?.946:1)*(1+(index%3-1)*.047);
- loft(jersey,[[-2,150,104,0,0,.73],[6,173,127,0,0,.89],[24,175,128],[34,172,125,2,0,.88],
-  ...driver?[[82,164,122],[84,164,122,0,0,1,accent],[92,165,122,0,0,1,accent],[94,165,122]]:[[89,163,122,0,0,1]],
-  [101,167,124,0,0,.89],[126,162,120,4],[206,156,118,7],
-  [277,169,122,5],
-  ...driver?[[300,177,125,4],[302,178,125,4,0,1,accent],[331,188,129,2,0,1,accent],
-   [333,189,129,2,0,1,silver],[336,190,129,2,0,1,silver],[338,190,129,2]]:[[329,187,129,2]],
-  [388,201,132,2],[423,207,128,-2],[463,214,112,-8],
-  [490,207,95,-10],[521,181,75,-15],[552,81,65,-12,0,.73]],24,(p,a,j)=>{
-   p.x*=width;wrinkle(p,a,driver?p.y/31:j);
-  });
- if(!driver)loft(accent,[[322,191*width,134,3],[329,194*width,136,2],[356,200*width,136,1],[362,201*width,135,1,0,1,silver]],24);
- loft(face,[[518,67,66,-7,0,.6],[578,62,60,3,0,.8],[625,59,53,14]],12);
- loft(dark,[[518,94,88,-6],[549,85,76,-10],[564,77,72,-8]],16);
- // Zipped collar, paired woven chest chevrons and a laminated pass.
- patch(dark,[0,463,107],14,116,0,-26);
- for(let i=0;i<3;i++)patch(silver,[68+i*13,407,130],8,24,5,-1);
- if(driver){
-  patch(dark,[-78,403,128],66,33,0,-1);
-  patch(accent,[-78,414,129],62,6);
-  for(let i=0;i<4;i++)patch(silver,[-98+i*13,400,129],7,11,3);
- }else{
+ if(driver)shirt(tools,index,style);
+ else{
+  const width=1+(index%3-1)*.047;
+  loft(jersey,[[-2,150,104,0,0,.73],[6,173,127,0,0,.89],[24,175,128],[34,172,125,2,0,.88],
+   [89,163,122,0,0,1],[101,167,124,0,0,.89],[126,162,120,4],[206,156,118,7],
+   [277,169,122,5],[329,187,129,2],[388,201,132,2],[423,207,128,-2],[463,214,112,-8],
+   [490,207,95,-10],[521,181,75,-15],[552,81,65,-12,0,.73]],24,(p,a,j)=>{
+    p.x*=width;wrinkle(p,a,j);
+   });
+  loft(accent,[[322,191*width,134,3],[329,194*width,136,2],[356,200*width,136,1],[362,201*width,135,1,0,1,silver]],24);
+  loft(face,[[518,67,66,-7,0,.6],[578,62,60,3,0,.8],[625,59,53,14]],12);
+  loft(dark,[[518,94,88,-6],[549,85,76,-10],[564,77,72,-8]],16);
+  patch(dark,[0,463,107],14,116,0,-26);
+  for(let i=0;i<3;i++)patch(silver,[68+i*13,407,130],8,24,5,-1);
   for(const s of [-1,1]){
    patch(0x171e2b,[s*20,377,137],10,112,s*10,-4);
    patch(0x171e2b,[s*42,482,106],10,98,s*12,-27);
- }
- patch(0x101a28,[0,303,142],72,98);
- patch(silver,[0,300,143],64,81);
- patch(accent,[0,331,144],64,18);
- patch(dark,[-13,297,144],23,29);
- for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
+  }
+  patch(0x101a28,[0,303,142],72,98);
+  patch(silver,[0,300,143],64,81);
+  patch(accent,[0,331,144],64,18);
+  patch(dark,[-13,297,144],23,29);
+  for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
  attach('head');
- // Sculpt cheeks, sockets, nose bridge, jaw and a recessed hairline.
- const jaw=driver?.913+.089*Math.sin(index*1.6):index%2?1:.91;
- if(driver)tools.finish(.65);
- loft(face,[[0,25,21,60,0,.63],[8,45*jaw,49,37,0,.82],[28,62*jaw,72,15,0,.85],
-  [54,71,88,-2,0,.95],[75,77,92,-7],[93,78,93,-10],[109,77,92,-12,0,.85],
-  [123,78,94,-9,0,.84],[144,79,92,-11,0,.78],[175,73,81,-12,0,.7],[201,45,51,-9]],28,(p,a,j)=>{
-   if(Math.cos(a)<=0)return;
-   const x=Math.abs(p.x);
-   if(j===5||j===4)p.z+=8*Math.exp(-((x-37)**2)/300);
-   if(j===6)p.z-=7*Math.exp(-((x-30)**2)/240);
-   if(j===7)p.z+=5*Math.exp(-((x-30)**2)/250);
-  });
- loft(face,[[63,6,6,86,0,.61],[69,15,12,89,0,.84],[75,13,14,93],[88,9,12,85],[112,6,8,80]],10);
- for(const s of [-1,1]){
-  oval(face,75*s,82,-6,13,30,17);
-  oval(0x9b604d,82*s,84,-4,6,17,10);
-  oval(beard,72*s,115,-21,10,34,34);
-  if(driver){
-   tools.tube(beard,3.8,[[s*13,116,82],[s*28,119,82],[s*43,118,76],[s*52,115,66]],9);
-  }else{
+ if(driver)portrait(tools,index,style);
+ else{
+  // Sculpt cheeks, sockets, nose bridge, jaw and a recessed hairline.
+  const jaw=index%2?1:.91;
+  loft(face,[[0,25,21,60,0,.63],[8,45*jaw,49,37,0,.82],[28,62*jaw,72,15,0,.85],
+   [54,71,88,-2,0,.95],[75,77,92,-7],[93,78,93,-10],[109,77,92,-12,0,.85],
+   [123,78,94,-9,0,.84],[144,79,92,-11,0,.78],[175,73,81,-12,0,.7],[201,45,51,-9]],28,(p,a,j)=>{
+    if(Math.cos(a)<=0)return;
+    const x=Math.abs(p.x);
+    if(j===5||j===4)p.z+=8*Math.exp(-((x-37)**2)/300);
+    if(j===6)p.z-=7*Math.exp(-((x-30)**2)/240);
+    if(j===7)p.z+=5*Math.exp(-((x-30)**2)/250);
+   });
+  loft(face,[[63,6,6,86,0,.61],[69,15,12,89,0,.84],[75,13,14,93],[88,9,12,85],[112,6,8,80]],10);
+  for(const s of [-1,1]){
+   oval(face,75*s,82,-6,13,30,17);
+   oval(0x9b604d,82*s,84,-4,6,17,10);
+   oval(beard,72*s,115,-21,10,34,34);
    oval(beard,31*s,119,81,21,4.6,6);
    oval(0x6d493b,31*s,103,78,15,4,5);
    oval(0xc3ab96,31*s,102,79,12,2.8,5.2);
    oval(0x211b1a,30*s,102,83,3.7,3.8,2,8);
+   oval(0x7c4a3c,8*s,68,97,3.1,2,3,6);
   }
-  oval(0x7c4a3c,8*s,68,97,3.1,2,3,6);
- }
- oval(0x8e5348,0,39,85,24,3.1,4.5);
- oval(0x633c32,0,41,87,23,1.6,3);
- if(driver)tools.finish();
- oval(beard,0,113,-55,78,67,54,14);
- if(driver?index%8===1||index%8===4:index%4===1||index%4===2){
-  loft(beard,[[-6,32,24,60,0,.74],[6,55*jaw,52,38],[25,65*jaw,75,14],[32,67*jaw,74,12]],20);
-  oval(beard,0,51,86,23,4,3);
- }
- if(driver&&index%4!==1)driverHair(tools,index,beard);
- else{
+  oval(0x8e5348,0,39,85,24,3.1,4.5);
+  oval(0x633c32,0,41,87,23,1.6,3);
+  oval(beard,0,113,-55,78,67,54,14);
+  if(index%4===1||index%4===2){
+   loft(beard,[[-6,32,24,60,0,.74],[6,55*jaw,52,38],[25,65*jaw,75,14],[32,67*jaw,74,12]],20);
+   oval(beard,0,51,86,23,4,3);
+  }
   // Six panel cap with a curved, stitched bill.
   loft(dark,[[125,82,101,-17,0,.72],[131,85,103,-15],[152,86,101,-13],
    [188,79,89,-14],[209,57,69,-13],[221,28,35,-12],[225,4,4,-12]],18,(p,a)=>{p.y+=9*Math.cos(a)});
@@ -210,20 +203,10 @@ export function steward(index,driver=false){
    (p,a)=>{p.y-=17*Math.sin(a)**2+4*Math.cos(a)});
   for(let i=-1;i<2;i++)patch(silver,[11*i,169,88],7,18,4,-2);
  }
- if(driver){
-  attach('eyes');tools.finish(.32);
-  for(const s of [-1,1]){
-   oval(0x674538,31*s,.7,77,15,5,5);
-   oval(0xdac7b7,31*s,0,78,13,3.95,5.1);
-   oval(index%2?0x423629:0x405257,31*s,0,82.4,4.3,4.2,1.8);
-   oval(0x211b1a,31*s,0,83.5,2.9,3.5,1.1,8);
-   oval(0xfaf2df,31*s-1.6,1.65,84.6,.9,.82,.6,6);
-  }
-  tools.finish();
- }
  for(const side of [-1,1]){
   attach('arm'+side);
   loft(face,[[-348,23,25],[-337,38,36],[-320,44,42],[-296,47,49],[-235,51,55,5],[-130,55,60,3,0,.68]]);
+  if(driver)tools.finish(.86,0,-2);
   loft(jersey,[[-215,68,69,1,0,.72],[-211,70,71],[-196,71,72,1,0,1,accent],
    [-184,71,74,1,0,1,accent],[-181,71,75],[-135,70,75],[-98,74,78],
    [-37,77,80],[6,73,76],[40,55,63],[57,27,32]],14,driver?(p,a,j)=>{p.x*=.945;wrinkle(p,a,j)}:wrinkle);
@@ -270,7 +253,7 @@ export function steward(index,driver=false){
  if(driver)nearCount=driverRanges(geometry,triangles.view(),reduced.view());
  else{geometry.setIndex(new T.Uint16BufferAttribute(triangles.view(),1));geometry.computeVertexNormals()}
  if(driver)attribute('finish',scratch.surfaces,3);
- const material=driver?driverMaterial():new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
+ const material=driver?driverMaterial(style):new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const mesh=new T.SkinnedMesh(geometry,material);
  mesh.add(...bones);mesh.bind(new T.Skeleton(bones));
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);

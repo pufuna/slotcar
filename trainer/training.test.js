@@ -16301,7 +16301,7 @@ test('Pilot style changes lift points, eases into a new lane and recovers over d
  assert.ok(lift({abrupt:true,lateBias:.26})>1);
 });
 
-import {pilotTeam,stationCamera,showDrivers} from './pilot-scene.js';
+import {pilotTeam,stationCamera,showDrivers,gaze} from './pilot-scene.js';
 import {viewLabel as raceCameraLabel} from './race-view.js';
 import {upper as upperArm,lower as forearm} from './marshal-model.js';
 
@@ -16613,11 +16613,11 @@ test('Distant drivers retain their faces, fingers, lead and live choke lamp with
    assert.ok(x<n&&y<n&&z<n&&x!==y&&y!==z&&z!==x);
    active.add(names[a.skinIndex.getX(x)]);
   }
-  for(const name of ['head','eyes','indexBase','indexMid','indexEnd','lever','stepLight','loom','brakeKnob']){
+  for(const name of ['head','eyes','iris-1','iris1','indexBase','indexMid','indexEnd','lever','stepLight','loom','brakeKnob']){
    assert.ok(active.has(name),name);
   }
-  const face=names.indexOf('head'),eyes=names.indexOf('eyes');
-  const facial=vertex=>a.skinIndex.getX(vertex)===face||a.skinIndex.getX(vertex)===eyes;
+  const portraitBones=new Set(['head','eyes','iris-1','iris1'].map(name=>names.indexOf(name)));
+  const facial=vertex=>portraitBones.has(a.skinIndex.getX(vertex));
   assert.deepEqual(far.filter(facial),idx.subarray(0,nearCount).filter(facial));
   if(id){g.dispose();mesh.skeleton.dispose();mesh.material.dispose()}
  }
@@ -16651,5 +16651,97 @@ test('Station detail keeps the watched pilot at full resolution and reduces all 
    }
   }
  }
+ team.release();
+});
+
+import {driverStyle} from './driver-style.js';
+import {eyeLine,eyeSlope} from './portrait-model.js';
+
+test('Portrait and race jersey follow the roster name across heat numbers and lane changes',()=>{
+ const team=pilotTeam(new Group()),cam=overheadCamera(),s=new Session(3);
+ const {body}=controlPost(s),outfits=new Set(),palette=new Set(),designs=new Set(),hair=new Set();
+ const view=new PerspectiveCamera(35,16/9,.06,60),aim=new Vector3(),point=new Vector3();
+ const count=pilotNames.length;
+ for(let id=0;id<=count;id++){
+  const profile=driverStyle(id);
+  assert.ok(Object.isFrozen(profile));
+  outfits.add(JSON.stringify(profile));
+  palette.add(profile.jersey);designs.add(profile.design);hair.add(profile.cut);
+  s.pilotStyle=id?styleFor(1,pilotNames[id-1]):null;
+  team.draw(s.course,s,body,[],{},cam);
+  const old=team.rigs.get(id);
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  old.mesh.material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.teamDesign.value,profile.design);
+  assert.equal(shader.uniforms.teamTrim.value.getHex(),profile.detail);
+  assert.equal(shader.uniforms.teamAccent.value.getHex(),profile.accent);
+  const {finish,color}=old.mesh.geometry.attributes;
+  const {mesh}=old;
+  const {skinIndex}=mesh.geometry.attributes;
+  const head=mesh.skeleton.bones.indexOf(old.joints.head),handle=mesh.skeleton.bones.indexOf(old.joints.handle);
+  mesh.updateMatrixWorld(true);
+  stationCamera(view,aim,s.course,s,0,true);
+  view.lookAt(aim);view.updateProjectionMatrix();view.updateMatrixWorld();
+  const toward=Math.sign(view.position.x-aim.x)*.51;
+  let ink=false;
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)===-1)ink ||= color.getX(i)>0;
+   const joint=skinIndex.getX(i);
+   if(joint!==head&&joint!==handle)continue;
+   mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);
+   if(joint===head){
+    const neighbour=point.clone();neighbour.x+=toward;
+    assert.ok(neighbour.project(view).y<.98,'cropped neighbour '+id);
+   }
+   point.project(view);
+   assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<1,'cropped pilot '+id);
+  }
+  assert.ok(ink);
+  s.index=(s.index+1)%s.course.lanes;
+  team.draw(s.course,s,body,[],{},cam);
+  assert.equal(team.rigs.get(id),old);
+  assert.equal(driverStyle(id),profile);
+ }
+ assert.equal(outfits.size,count+1);
+ assert.deepEqual([palette.size,designs.size,hair.size],[12,6,6]);
+ team.release();
+});
+
+test('Gaze moves both irises along the eye plane without moving the eyelids or losing the blink',()=>{
+ const {joints:j,mesh}=steward(0,true);
+ j.head.position.set(1,2,-3);
+ for(const yaw of [-1.09,0,1.09]){
+  j.head.rotation.set(.53,yaw,.02,'YXZ');
+  const q=j.head.quaternion.clone().invert();
+  for(const blink of [1,.41,.085])for(const x of [-.0026,0,.0026]){
+   gaze(j,blink,x);
+   const p=j.eyes.position.clone().sub(j.head.position).applyQuaternion(q);
+   assert.ok(p.distanceTo(new Vector3(0,eyeLine,0))<1e-10);
+   assert.equal(j.eyes.scale.y,blink);
+   for(const side of [-1,1]){
+    const iris=j['iris'+side];
+    const d=iris.position.clone().sub(j.eyes.position).applyQuaternion(q);
+    assert.ok(d.distanceTo(new Vector3(x,0,-eyeSlope*x*side))<1e-10);
+    assert.equal(iris.scale.y,blink);
+    assert.deepEqual(iris.quaternion.toArray(),j.head.quaternion.toArray());
+   }
+  }
+ }
+ mesh.skeleton.dispose();mesh.material.dispose();mesh.geometry.dispose();
+});
+
+test('Gaze stays still at the same clock tick and returns to centre when time resets',()=>{
+ const team=pilotTeam(new Group()),cam=overheadCamera(),s=new Session(3),{body}=controlPost(s);
+ const draw=()=>team.draw(s.course,s,body,[],{},cam);
+ s.clock=4;draw();
+ const rig=team.rigs.get(0);
+ body.position.x+=20;s.clock+=1/60;draw();
+ assert.ok(rig.glance<0);
+ const frozen=rig.joints.iris1.position.clone();
+ body.position.x-=40;draw();
+ assert.deepEqual(rig.joints.iris1.position,frozen);
+ s.clock+=1/60;draw();assert.ok(rig.glance>0);
+ s.clock=0;draw();
+ assert.ok(Math.abs(rig.glance)<1e-10);
  team.release();
 });

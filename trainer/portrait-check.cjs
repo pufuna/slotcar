@@ -1,0 +1,27 @@
+// electron portrait-check.cjs --out gallery.jpg [--kit] [--group 0..5]
+const {app,BrowserWindow}=require('electron');
+const {buildSync}=require('esbuild');
+const fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const assert=require('node:assert/strict');
+app.whenReady().then(async()=>{
+ const dir=fs.mkdtempSync(path.join(app.getPath('temp'),'slotcar-pilots-'));
+ try{
+  const file=path.join(dir,'index.html');
+  fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><base href="'+pathToFileURL(__dirname+path.sep).href+'">');
+  const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
+  const code=buildSync({entryPoints:[path.join(__dirname,'portrait-check.js')],bundle:true,write:false}).outputFiles[0].text;
+  const kit=process.argv.includes('--kit'),group=process.argv.indexOf('--group'),out=process.argv.indexOf('--out');
+  const index=group<0?0:Number(process.argv[group+1]);
+  assert.ok(Number.isInteger(index)&&index>=0&&index<6&&out>0);
+  let error;
+  w.webContents.on('console-message',e=>{
+   if(/INVALID_|Shader Error|CONTEXT_LOST|Uncaught/.test(e.message))error=e.message;
+  });
+  await w.loadFile(file);
+  const jpeg=await w.webContents.executeJavaScript(code+';window.sheet('+kit+','+index+')');
+  assert.equal(error,undefined);
+  fs.writeFileSync(process.argv[out+1],Buffer.from(jpeg.split(',')[1],'base64'));
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+ app.exit(0);
+}).catch(err=>{console.error(err);app.exit(1)});
