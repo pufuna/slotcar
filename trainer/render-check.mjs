@@ -27,7 +27,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate=false;
 renderer.info.autoReset=false;
 
-window.checkViews=async (id,fullHD=false)=>{
+window.checkViews=async (id,fullHD=false,surfaces=false)=>{
  const [model,from,to,fov]=samples[id],course=circuit(id),p=tunedProfile(model);
  const cars=Array.from({length:8},(_,i)=>{
   const mark={number:laneNumber(i,course),color:laneColor(i,id)};
@@ -60,20 +60,54 @@ window.checkViews=async (id,fullHD=false)=>{
  const v=([x,h,z])=>new T.Vector3(x*sx,h,z*sz).applyAxisAngle(new T.Vector3(0,1,0),roomYaw(course));
  const centre=cars[3].position.clone();centre.y+=.012;
  const rows=[];
- function view(key,eye,aim,angle,level=2){
+ function view(key,eye,aim,angle,level=2,pan=false){
   const c=new T.PerspectiveCamera(angle,16/9,.025,50);
   c.layers.enable(1);c.layers.enable(3);c.position.copy(eye);
   c.lookAt(aim);c.updateProjectionMatrix();c.updateMatrixWorld();
   const profile=profiles[level];
   const scale=pixelScale(profile,1920,1080,1,renderer.capabilities.maxTextureSize);
-  const width=fullHD?Math.floor(1920*scale):level===2?1280:832,height=width*9/16;
+  const width=surfaces?(pan?768:1152):fullHD?Math.floor(1920*scale):level===2?1280:832,height=width*9/16;
   renderer.shadowMap.enabled=profile.shadow>0;
   configureScene(scene,profile,renderer);detailLevel.value=level;
   renderer.setDrawingBufferSize(width,height,1);
   const active=cars.map(car=>raceDetail(car,c,height,level)).filter(Boolean);
   try{
+   renderer.info.reset();
    renderer.shadowMap.needsUpdate=true;
    drawDeck(scene,c,renderer.shadowMap,()=>optics.draw(scene,c,level,0));
+   if(surfaces){
+    const {calls,triangles}=renderer.info.render,gl=renderer.getContext();
+    const jpeg=renderer.domElement.toDataURL('image/jpeg',.96);
+    let motion;
+    if(pan){
+     // Translate the image plane by exact subpixel offsets. Identical rays
+     // after a full pixel should give the same result away from the border.
+     const sample=()=>{
+      const p=new Uint8Array(width*height*4);
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,p);
+      return p;
+     };
+     const a=sample(),shift=x=>{
+      c.setViewOffset(width,height,x,0,width,height);
+      drawDeck(scene,c,renderer.shadowMap,()=>optics.draw(scene,c,level,0));
+      return sample();
+     };
+     const mid=shift(.5),b=shift(1);
+     const luma=(p,i)=>(54*p[i]+183*p[i+1]+19*p[i+2])/256;
+     let error=0,tail=0,aligned=0,n=0;
+     for(let y=8;y<height-8;y++)for(let x=8;x<width-8;x++){
+      const i=4*(y*width+x),target=luma(a,i+4);
+      const delta=Math.abs(luma(mid,i)-.5*(luma(a,i)+target));
+      error+=delta;tail+=Number(delta>12);
+      aligned+=Math.abs(luma(b,i)-target);
+      n++;
+     }
+     motion={half:error/n,over12:100*tail/n,aligned:aligned/n};
+    }
+    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw new Error(id+' '+key+' WebGL failure');
+    rows.push({id,key,level,width,height,calls,triangles,jpeg,motion});
+    return;
+   }
    // Compare the same cars and materials after warming the shadow map.
    // Keep the uncut count so a reduced deck cannot mask missing hardware.
    renderer.info.reset();
@@ -107,6 +141,15 @@ window.checkViews=async (id,fullHD=false)=>{
    if(whole-triangles!==omitted)throw Error(id+' '+key+' unexpected geometry change '+[whole,triangles,omitted]);
    rows.push([id,model,key,level,width,height,calls,triangles,whole]);
   }finally{for(const entry of active)entry.restore()}
+ }
+ if(surfaces){
+  view('wide',v(from),v(to),fov);
+  if(id==='orsk'||id==='umelets'){
+   view('close',centre.clone().add(new T.Vector3(.37,.153,.305)),centre,26,3);
+   view('aisle',v([-5.62,.45,4.03]),v([1,-.38,4.82]),56,2,true);
+   view('grid',new T.Vector3(station.x,.79,station.eyeZ),centre,29,2,true);
+  }
+  return rows;
  }
  // Start at the highest resolution so the first decision is independent
  // of the hysteresis band applied when switching up from a smaller buffer.

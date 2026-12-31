@@ -15191,3 +15191,70 @@ test('Bedding on the loaded shoulder changes corner grip at the fixed tick while
  assert.equal(result[0][1],result[2][1]);
  assert.ok(Math.abs(result[0][0]+result[2][0]-2*result[1][0])<1e-12);
 });
+
+import {deckMask,panelCount} from './hall-finish.js';
+import {light as bakeSurface} from './light.js';
+
+test('Floor reflections follow both deck levels and every span exactly once including the lap seam',()=>{
+ const custom=saveTrack(template(1,4,110),layoutStorage());
+ try{
+  for(const id of ['orsk','ufa','kuznetsk','umelets','anaconda',custom.id]){
+   const course=circuit(id),{road,halfDeck,length}=course,{sx,sz}=hallScale(course);
+   const sections=panelCount(length);
+   assert.ok(Number.isInteger(sections)&&Math.abs(length/sections-1.82)<.15);
+   const segments=new Map();
+   let last,matrix;
+   const ctx={
+    fillRect(){},setTransform(...m){matrix=m},
+    beginPath(){this.lines=[];last=null},
+    moveTo(x,z){last=[x,z]},
+    lineTo(x,z){this.lines.push([last,[x,z]]);last=[x,z]},
+    stroke(){
+     assert.equal(this.globalCompositeOperation,'lighter');
+     assert.equal(this.lineWidth,2*halfDeck);
+     for(const [a,b] of this.lines)segments.set(a.join(','),[b,this.strokeStyle]);
+    }
+   };
+   globalThis.document={createElement:()=>({getContext:()=>ctx})};
+   const map=deckMask(course,sx,sz);
+   assert.equal(map.flipY,false);
+   assert.ok(map.generateMipmaps);
+   const {width:w,height:h}=map.image;
+   assert.deepEqual(matrix,[w/(18*sx),0,0,h/(14*sz),w/2,h/2]);
+   assert.equal(segments.size,road.length);
+   for(let i=0;i<road.length;i++){
+    const a=road[i],b=road[(i+1)%road.length];
+    const [target,layer]=segments.get([a.x,a.z].join(','));
+    assert.deepEqual(target,[b.x,b.z]);
+    assert.equal(layer,(a.y+b.y)*.5>.075?'#00ff00':'#ff0000');
+    assert.ok(Math.abs(a.x)+halfDeck<9*sx&&Math.abs(a.z)+halfDeck<7*sz);
+   }
+   map.dispose();
+  }
+ }finally{delete globalThis.document;forgetLayout(custom.id)}
+});
+
+test('Editor floor owns one reflection mask, releases it with the material and keeps paint off the conductors',()=>{
+ const custom=saveTrack(template(1,4,110),layoutStorage());
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const c=circuit(custom.id),{sx,sz}=hallScale(c);
+  const shader=()=>({uniforms:{},vertexShader:ShaderLib.standard.vertexShader,fragmentShader:ShaderLib.standard.fragmentShader});
+  const material=bakeSurface(new MeshBasicMaterial(),'floor',()=>{},c,sx,sz);
+  const a=shader(),b=shader();
+  material.onBeforeCompile(a);material.onBeforeCompile(b);
+  assert.equal(a.uniforms.deckMask.value,b.uniforms.deckMask.value);
+  assert.equal(a.uniforms.fascia.value.getHex(),c.railColor);
+  let disposed=0;
+  a.uniforms.deckMask.value.addEventListener('dispose',()=>disposed++);
+  material.dispose();assert.equal(disposed,1);
+  const paint=bakeSurface(new MeshBasicMaterial(),'road',()=>{},c,sx,sz);
+  const s=shader();paint.onBeforeCompile(s);
+  assert.ok(!s.uniforms.deckMask);
+  assert.ok(s.fragmentShader.includes('panels='+panelCount(c.length)+'.;'));
+  assert.ok(s.fragmentShader.includes('paint=smoothstep(11.,13.,offset)'));
+  assert.doesNotMatch(s.fragmentShader,/NaN|undefined/);
+  paint.dispose();
+ }finally{delete globalThis.document;forgetLayout(custom.id)}
+});

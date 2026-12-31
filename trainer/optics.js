@@ -34,6 +34,23 @@ export function makeOptics(renderer){
      float valid=1.-smoothstep(radius*.5,radius,max(abs(a),abs(b)));
      return valid*smoothstep(.0012,.012,-a-b);
     }
+    // A one-pixel highlight (wire, divider or painted edge) has two
+    // neighbours on the same side of its luminance. Smooth only in that
+    // direction, leaving a broad step or a gradient alone. Limit bright
+    // HDR neighbours so a lamp cannot bloom into a dark window frame.
+    vec3 resolveFilaments(vec3 col){
+     vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
+     vec3 L=texture2D(colour,coord-x).rgb,R=texture2D(colour,coord+x).rgb;
+     vec3 D=texture2D(colour,coord-y).rgb,U=texture2D(colour,coord+y).rgb;
+     vec3 luma=vec3(.2126,.7152,.0722);
+     vec2 a=vec2(dot(L-col,luma),dot(D-col,luma));
+     vec2 b=vec2(dot(R-col,luma),dot(U-col,luma));
+     vec2 peak=min(abs(a),abs(b))*step(vec2(0.),a*b);
+     float contrast=.012+.084*dot(col,luma);
+     vec2 weight=smoothstep(vec2(contrast),vec2(contrast*3.),peak);
+     vec3 correction=weight.x*(L+R-2.*col)+weight.y*(U+D-2.*col);
+     return col+min(correction,vec3(.84))*(.112/max(1.,weight.x+weight.y));
+    }
     void main(){
      float z=metres(coord);
      vec3 col=texture2D(colour,coord).rgb;
@@ -65,6 +82,7 @@ export function makeOptics(renderer){
        col/=total;
       }
      }
+     if(plane<=0.)col=resolveFilaments(col);
      vec3 sharpColour=col;
      col*=1.-.106*occlusion;
      // A small fraction of bright window and panel light spreads beyond

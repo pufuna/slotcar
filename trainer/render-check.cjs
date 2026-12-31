@@ -3,6 +3,8 @@
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const fullHD=process.argv.includes('--full-hd'),bench=process.argv.includes('--bench');
+// --surfaces DIR saves real hall renders and checks image stability.
+const output=process.argv.indexOf('--surfaces');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -38,9 +40,24 @@ app.whenReady().then(async()=>{
    }
    console.log('PASS');return;
   }
-  console.log('track,model,camera,level,width,height,calls,triangles,whole');
+  if(output===-1)console.log('track,model,camera,level,width,height,calls,triangles,whole');
   for(const id of ['orsk','ufa','kuznetsk','umelets','anaconda']){
    await w.loadFile(page);
+   if(output!==-1){
+    const dir=process.argv[output+1];
+    fs.mkdirSync(dir,{recursive:true});
+    const rows=await w.webContents.executeJavaScript(code+'\nwindow.checkViews('+JSON.stringify(id)+',false,true)');
+    assert.equal(failure,undefined);
+    assert.equal(rows.length,id==='orsk'||id==='umelets'?4:1);
+    for(const {jpeg,...row} of rows){
+     assert.ok(row.calls>0&&row.triangles>0);
+     assert.ok(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length>20000,id+' '+row.key+' missing picture');
+     console.log(JSON.stringify(row));
+     fs.writeFileSync(path.join(dir,id+'-'+row.key+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
+     if(row.motion)assert.ok(row.motion.aligned<1,id+' '+row.key+' unstable reprojection');
+    }
+    continue;
+   }
    const rows=await w.webContents.executeJavaScript(code+'\nwindow.checkViews('+JSON.stringify(id)+','+fullHD+')');
    assert.equal(failure,undefined);
    assert.equal(rows.length,fullHD?2:6);
@@ -60,4 +77,4 @@ app.whenReady().then(async()=>{
   console.log('PASS');
  }finally{fs.unlinkSync(path.join(dir,'check.html'));fs.rmdirSync(dir)}
 }).then(()=>app.quit(),err=>{console.error(err);app.exit(1)});
-setTimeout(()=>app.exit(2),420000);
+setTimeout(()=>app.exit(2),840000);

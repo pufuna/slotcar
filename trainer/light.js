@@ -1,3 +1,4 @@
+import {deckMask,panelCount,reflectedTable} from './hall-finish.js';
 import {laneLighting} from './car-light.js';
 import {count} from './track.js';
 import {apron,roomSide,windowBanks,wallPlane} from './hall-plan.js';
@@ -21,12 +22,15 @@ vec3 hallReflection(vec3 origin,vec3 r,float gloss){
  r.xz*=roomFacing/hallScale;
  vec2 ceiling=origin.xz+r.xz*((2.739-origin.y)/max(r.y,.001));
  vec2 cell=abs(mod(ceiling-vec2(.3)+vec2(1.2,.9),vec2(2.4,1.8))-vec2(1.2,.9));
- float d=max(cell.x,cell.y);
+ // A rough varnish spreads each light into a rounded patch. Retain the
+ // rectangular diffuser and louvres on a sharply reflecting shell.
+ float spread=smoothstep(.32,.60,gloss);
+ float d=mix(max(cell.x,cell.y),length(cell)*.94,spread);
  float light=1.-smoothstep(.20,.33+gloss,d);
  float spill=1.-smoothstep(.12,.95+gloss,d);
- float ceilingMask=smoothstep(0.,.1,r.y)*(1.-smoothstep(7.65,7.85,abs(ceiling.x)))
-                    *(1.-smoothstep(4.48+${apron/2},4.66+${apron/2},abs(ceiling.y-${apron/2})));
- light=(1.68*light+.21*spill)*ceilingMask;
+ float ceilingMask=smoothstep(0.,.1,r.y)*(1.-smoothstep(7.65-.84*spread,7.85+.22*spread,abs(ceiling.x)))
+                    *(1.-smoothstep(4.48+${apron/2}-.84*spread,4.66+${apron/2}+.22*spread,abs(ceiling.y-${apron/2})));
+ light=mix(1.68*light+.21*spill,.64*light+.23*spill,spread)*ceilingMask;
  // The same apertures illuminate clearcoat, braids and polished flooring.
  float windowGlow=0.;
  for(int i=0;i<2;++i){
@@ -161,6 +165,9 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
  const floor=name==='floor';
  if(road&&!procedural)tex.wrapT=T.RepeatWrapping;
  const ruler=road&&roadScale(material,course);
+ const parquet=['orsk','kuznetsk'].includes(course.id);
+ const mask=floor&&deckMask(course,sx,sz);
+ if(mask)material.addEventListener('dispose',()=>mask.dispose());
  material.customProgramCacheKey=()=>prefix+name;
  material.onBeforeCompile=shader=>{
   roomUniforms(shader);
@@ -169,7 +176,8 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
   #include <begin_vertex>
   P=(modelMatrix*vec4(position,1.)).xyz;
   uv2map=uv;`);
-  shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap; uniform bool mapReady;\n'+specular+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 P; varying vec2 uv2map; uniform sampler2D lightingMap; uniform bool mapReady;\n'+specular+(floor?reflectedTable:'')+shader.fragmentShader;
+  if(floor)Object.assign(shader.uniforms,{deckMask:{value:mask},fascia:{value:new T.Color(course.railColor)}});
   if(floor)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
    'diffuseColor *= textureGrad(map,vMapUv,1.35*dFdx(vMapUv),1.35*dFdy(vMapUv));');
   if(road){
@@ -280,7 +288,8 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     vec3 N=inverseTransformDirection(normal,viewMatrix);
     vec3 R=reflect(ray,N);
     float fresnel=pow(1.-clamp(dot(N,-ray),0.,1.),4.);
-    vec3 bounce=hallReflection(P,R,.32);
+    vec3 bounce;
+    ${road?'bounce=hallReflection(P,R,.32);':''}
 
     ${road?`
     // Guide slot, metal braids and rubbered-in wheel paths reflect differently.
@@ -312,11 +321,32 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
      // Scratches break up the ceiling highlights. Use a softer lobe at distance.
      vec3 n=normalize(N+vec3(fine.r-.5,0.,fine.g-.5)*.028*close);
      if(close>0.)bounce=mix(bounce,hallReflection(P,reflect(ray,n),.15),close*.82);
-     float shine=(1.-.39*dirt)*(1.-.78*coating);
+     // Fine panel joins in the paint, independent of lane length. A
+     // derivative of the wrapped coordinate would flicker at every joint.
+     float panels=${panelCount(course.length)}.;
+     float sheet=bakedUV.y*panels;
+     float spanMM=${(course.length*1000).toFixed(2)}/panels;
+     float footprintMM=max(.08,fwidth(sheet)*spanMM);
+     float cutMM=(fract(sheet)-.5)*spanMM;
+     float seam=(1.-smoothstep(.15,.62+footprintMM*.65,abs(cutMM)))*min(1.,.88/footprintMM);
+     float lip=(1.-smoothstep(.08,.58+footprintMM*.55,abs(cutMM-.78)))*min(1.,.68/footprintMM);
+     float paint=smoothstep(11.,13.,offset)*(1.-coating)*(1.-marking)*(1.-focus);
+     outgoingLight*=1.+paint*(.15*lip-.49*seam);
+     // A shallow recess in front of the side wall, clear of the lane ink.
+     float railMM=${(1000*course.rail).toFixed(2)}-abs(uv2map.x-.5)*${(2000*course.halfDeck).toFixed(2)};
+     outgoingLight*=.79+.21*smoothstep(-1.,28.,railMM);
+     float shine=(1.-.39*dirt)*(1.-.78*coating)*(1.-.64*seam*paint);
      // Suppress broad glare on rubber, retain a narrow polished edge and
      // a cool highlight running down the strands of the conductive strips.
      float glint=pow(max(0.,dot(n,normalize(vec3(-.2,.92,.35)-ray))),72.);
-     outgoingLight+=vec3(.78,.89,1.)*braid*detail*close*(.06+.31*glint);
+     // Slightly recessed, tinned braid. Light follows the raised crown
+     // across each strip. Suppress the rolled edges in the pilot view.
+     float crown=1.-smoothstep(.3,3.55,abs(offset-5.45));
+     float metal=braid*detail*close*(1.-focus);
+     float polish=clamp(.27+.66*scuff.r+.25*worn.g,.18,1.);
+     outgoingLight*=mix(vec3(1.),vec3(.66,.65,.63)+crown*.22,metal);
+     outgoingLight+=vec3(.78,.89,1.)*metal*polish*(.027+.25*glint+.085*crown);
+     outgoingLight+=vec3(.17,.103,.057)*metal*(1.-polish);
      outgoingLight+=vec3(.055,.058,.063)*glint*coating*close;
      if(mirrorReady && distance(P,footprint)<.33){
       vec4 clip=reflectionMatrix*vec4(P,1.);
@@ -338,27 +368,7 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
     `:`
      if(detailLevel>1.5){
       vec3 grain=texture2D(grainMap,P.xz*.08,.6).rgb;
-      outgoingLight*=.91+.17*grain.r;
-      vec2 edgeDistance=vec2(7.725,4.68+${apron/2})-abs(roomFacing*P.xz/hallScale-vec2(0.,${apron/2}));
-      float recess=smoothstep(.02,.48,min(edgeDistance.x,edgeDistance.y));
-      outgoingLight*=.55+.45*recess;
-      bounce*=.44+.56*recess;
-     // Vary the finish per tile, keeping mortar below the specular layer.
-     ${!['orsk','kuznetsk'].includes(course.id)?`
-      vec2 square=abs(fract(vMapUv)-.5);
-      // Filter the two directions separately. Narrow grout should lose
-      // contrast instead of widening to a dark line with every distant tile.
-      vec2 span=max(fwidth(vMapUv),vec2(.0001));
-      vec2 seams=(1.-smoothstep(vec2(0.),span+.004,.5-square))*min(vec2(1.),.006/span);
-      float joint=max(seams.x,seams.y);
-      float tile=textureLod(grainMap,(floor(vMapUv)+.5)/512.,0.).b;
-      tile=mix(.5,tile,smoothstep(.0,1.,min((.5-square.x)/span.x,(.5-square.y)/span.y)));
-      vec2 polish=texture2D(grainMap,P.xz*.011).rg;
-      outgoingLight*=.89+.14*tile+.074*polish.x;
-      bounce*=mix(.54+.56*polish.y,.12,joint);
-     `:''}
-      outgoingLight+=bounce*(.035+.19*fresnel)*(.6+.65*grain.b);
-      ${['orsk','kuznetsk'].includes(course.id)?`
+      ${parquet?`
        // Broken daylight on the worn varnish, from the pilot-side windows.
        // Vary the stain and direction of the varnish for each board.
        // Sample the continuous derivatives before snapping to a block.
@@ -369,24 +379,49 @@ export function light(material,name,refresh,course,sx,sz,rubberTexture){
        vec2 widthPx=fwidth(block);
        float boardFade=1.-smoothstep(.035,.18,max(widthPx.x,widthPx.y));
        vec2 stain=textureLod(grainMap,(board+vec2(.5,.5))/512.,0.).rg;
-       outgoingLight*=1.+boardFade*(stain.x-.5)*vec3(.31,.36,.41);
-       vec2 woodUV=P.xz*vec2(.045,.5);
-       vec2 parquet=texture2D(grainMap,woodUV,.72).rg;
-       vec2 footprintPx=fwidth(woodUV)*512.;
+       vec2 grainScale=vertical?vec2(.34,.036):vec2(.036,.34);
+       vec2 woodUV=P.xz*grainScale;
+       vec2 dx=dFdx(P.xz)*grainScale,dy=dFdy(P.xz)*grainScale;
+       vec2 parquet=textureGrad(grainMap,woodUV,dx*1.35,dy*1.35).rg;
+       vec2 footprintPx=(abs(dx)+abs(dy))*512.;
        float visibleGrain=1.-smoothstep(.45,2.,max(footprintPx.x,footprintPx.y));
        vec2 grainNormal=vertical?vec2(1.,.28):vec2(.28,1.);
-       bounce*=1.+boardFade*(stain.y-.5)*.57;
-       // Unresolved normal variation widens the reflection, without flashing
-       // a new sharp highlight as a camera pixel moves to the next wood grain.
-       vec3 daylight=bounce;
-       if(visibleGrain>0.){
-        vec2 rough=(parquet-.5)*grainNormal;
-        vec3 ripple=normalize(N+vec3(rough.x,0.,rough.y)*.021*visibleGrain);
-        daylight=hallReflection(P,reflect(ray,ripple),.34);
-       }
-       outgoingLight+=daylight*(.026+.24*fresnel)*(.65+.66*parquet.g);
+       vec2 rough=(parquet-.5)*grainNormal*(.026*visibleGrain)+(stain-.5)*.011*boardFade;
+       R=reflect(ray,normalize(N+vec3(rough.x,0.,rough.y)));
       `:''}
-     }
+      bounce=floorLight(P,R,hallReflection(P,R,.58));
+      // Long, overlapping machine-polish passes and dull patches. These
+      // vary over the whole floor, not with the repeating albedo texture.
+      vec2 wear=texture2D(grainMap,P.xz*vec2(.004,.002)).rg;
+      float wax=smoothstep(.11,.88,wear.r*.68+.32*grain.g);
+      bounce*=.62+.52*wax;
+      outgoingLight*=.91+.17*grain.r;
+      vec2 edgeDistance=vec2(7.725,4.68+${apron/2})-abs(roomFacing*P.xz/hallScale-vec2(0.,${apron/2}));
+      float recess=smoothstep(.02,.48,min(edgeDistance.x,edgeDistance.y));
+      outgoingLight*=.55+.45*recess;
+      bounce*=.44+.56*recess;
+     // Vary the finish per tile, keeping mortar below the specular layer.
+     ${!parquet?`
+      vec2 square=abs(fract(vMapUv)-.5);
+      // Filter the two directions separately. Narrow grout should lose
+      // contrast instead of widening to a dark line with every distant tile.
+      vec2 span=max(fwidth(vMapUv),vec2(.0001));
+      vec2 seams=(1.-smoothstep(vec2(0.),span+.004,.5-square))*min(vec2(1.),.006/span);
+      float joint=max(seams.x,seams.y);
+      float tile=textureLod(grainMap,(floor(vMapUv)+.5)/512.,0.).b;
+      tile=mix(.5,tile,smoothstep(.0,1.,min((.5-square.x)/span.x,(.5-square.y)/span.y)));
+      vec2 polish=texture2D(grainMap,P.xz*.011).rg;
+      outgoingLight*=.864+.206*tile+.074*polish.x;
+      outgoingLight*=1.-.205*joint;
+      bounce*=mix(.54+.56*polish.y,.12,joint);
+     `:''}
+      outgoingLight+=bounce*(.035+.19*fresnel)*(.6+.65*grain.b);
+      ${parquet?`
+       outgoingLight*=1.+boardFade*(stain.x-.5)*vec3(.31,.36,.41);
+       bounce*=1.+boardFade*(stain.y-.5)*.57;
+       outgoingLight+=bounce*(.026+.24*fresnel)*(.65+.66*parquet.g);
+      `:''}
+     }else bounce=hallReflection(P,R,.32);
      outgoingLight+=bounce*(.017+.12*fresnel)*incoming;
     `}
 
