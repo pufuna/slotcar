@@ -2756,3 +2756,31 @@ body.screening main:after{display:none}
  #filmBack span{display:none}
  .filmReadings>div,#filmState,#filmToggle{min-width:auto}
 }
+
+/* Class-specific throttle stop and controlled five-metre comparison. */
+#dash .meter{position:relative}
+#gasStopMark{position:absolute;inset-block:-2px;border-left:2px solid var(--primary);transform:translateX(-1px)}
+#maxGasPanel{border:var(--line);border-radius:11px;background:#fffcf8;padding:14px 16px;margin:0 0 15px;font-variant-numeric:tabular-nums}
+.limitHeading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.limitHeading strong{font-size:16px}
+.limitHeading span,#maxGasPanel p,#maxGasPanel small,.limitSpeeds{font:600 12px/1.45 Manrope;color:var(--muted)}
+#maxGasClass,#maxGasRead{color:var(--red);font-weight:800}
+#settingsPage #maxGasPanel label{border:0;min-height:44px}
+#settingsPage #maxGasPanel input{flex:1}
+#gasStops,.limitSpeeds{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
+#gasStops button{background:var(--tile);height:34px;font:750 13px Manrope;min-width:0;padding:4px 8px;justify-content:center}
+#gasStops button:hover{background:var(--hover)}
+#gasStops button[aria-pressed=true]{background:var(--red);color:white}
+#maxGasPanel p{margin:8px 0 10px;padding-bottom:10px;border-bottom:var(--line)}
+#maxGasPanel small{display:block;letter-spacing:normal;text-transform:none}
+.limitSpeeds{grid-template-columns:1fr 1fr 1fr;margin:8px 0}
+.limitSpeeds div+div{padding-left:12px;border-left:var(--line)}
+.limitSpeeds b{display:block;font:600 24px/1.2 Barlow;color:var(--primary)}
+#maxGasCurrent{color:var(--red)}
+@media(max-height:650px),(max-width:980px){
+ #maxGasPanel{padding:10px 12px;margin-bottom:8px}
+ #settingsPage #maxGasPanel label{min-height:35px}
+ #maxGasPanel p{margin:6px 0;padding-bottom:6px}
+ .limitSpeeds{margin:5px 0}
+ #gasStops button{font-size:12px}
+}

@@ -26,8 +26,8 @@ export function raceOverlay(){
   help.hidden=!help.hidden;
   if(!help.hidden)helpKey=null;
  }
- function shortcuts({mode,alt,network,quick,group,cup,spectator,lanes,stages,more,running,muted}){
-  const state=[mode,alt,network,quick,group,cup,spectator,lanes,stages,more,running,muted].join('/');
+ function shortcuts({mode,alt,network,quick,group,cup,spectator,lanes,stages,maximum=100,more,running,muted}){
+  const state=[mode,alt,network,quick,group,cup,spectator,lanes,stages,maximum,more,running,muted].join('/');
   if(helpKey===state)return;
   helpKey=state;
   text('viewContext',spectator?'Наблюдение':network?'С друзьями':cup?'Соревнования':group?'Тренировка с ботами':quick?'Гонка с ботами':'Тренировка');
@@ -41,8 +41,8 @@ export function raceOverlay(){
    line.append(combo,description);rows.append(line);
   }
   if(!spectator){
-   row('Пробел','Полный газ');
-   row('Z X V',stages.map(x=>x+'%').join('  /  '));
+   row('Пробел',maximum===100?'Полный газ':'Предел газа · '+maximum+'%');
+   row('Z X V',stages.map(x=>Math.min(x,maximum)+'%').join('  /  '));
   }
   if((group||!quick)&&!cup&&!network)row('1–'+lanes+' L','Смена дорожки');
   if((group||!quick)&&!cup&&!network)row('J','Время и разбор кругов');

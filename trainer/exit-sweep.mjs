@@ -3,6 +3,7 @@
 // first 20 ticks from the approach, track changes and the next corner.
 // --speed=3.5 changes the entry speed in m/s, --ticks=30 extends to 125 ms.
 // --travel compares immediate, 0 to 100% in 100 ms and 55 to 100% in 75 ms.
+// --limit=93 applies the same end stop to the straight and all exits.
 // --all includes every class in the supplied build, --worn uses 30-minute tyres.
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -21,6 +22,9 @@ assert.equal(dt,1/240);
 const speed=Number(process.argv.find(arg=>arg.startsWith('--speed='))?.slice(8)??2.2);
 const ticks=Number(process.argv.find(arg=>arg.startsWith('--ticks='))?.slice(8)??20);
 assert.ok(Number.isInteger(ticks)&&ticks>0&&ticks<=240&&speed>0&&speed<50);
+const limit=Number(process.argv.find(arg=>arg.startsWith('--limit='))?.slice(8)??100);
+assert.ok(Number.isInteger(limit)&&limit>=50&&limit<=100);
+if(limit!==100)console.log('Maximum throttle',limit+'%');
 const cases=[];
 for(const {id} of venues){
  const c=circuit(id);
@@ -50,7 +54,7 @@ for(const id of all?classes.map(car=>car.id):['es24','prod24','es32','prod32']){
  let before,v;
  while(straight.s<5&&straight.clock<5){
   before=straight.s;v=straight.v;
-  straight.tick(1,.55);
+  straight.tick(limit/100,.55);
  }
  assert.ok(straight.s>=5);
  const end=Math.sqrt(v*v+(straight.v**2-v*v)*(5-before)/(straight.s-before));
@@ -67,7 +71,7 @@ for(const id of all?classes.map(car=>car.id):['es24','prod24','es32','prod32']){
    s.s=test.at;s.v=s.wheelSpeed=speed;
    s.slide=s.turn=s.v*s.v*k/car.grip;
    const keys=new StagedThrottle({});
-   keys.select(test.id,test.lane);
+   keys.select(test.id,test.lane);keys.selectClass(id);keys.setMaximum(limit);
    if(name==='100ms')keys.setRise(100);
    if(name==='55+75ms')keys.setRise(75,55);
    const target=name.endsWith('ms')?1:parseInt(name)/100;

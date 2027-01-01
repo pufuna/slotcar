@@ -28,7 +28,7 @@ export function triggerPanel($){
  });
  probe.oninput=()=>{probing=true};
  const percent=x=>Math.round(100*x)+'%';
- function plotCurve(mode,speed,pico){
+ function plotCurve(mode,speed,pico,maximum){
   const custom=!pico&&mode==='custom';
   $('shapeRow').hidden=$('curveSettings').hidden=!!pico;
   $('ownCurve').hidden=!custom;
@@ -40,26 +40,27 @@ export function triggerPanel($){
   let d='M31 110';
   // More samples near zero for the steep root. Include the Pico turbo
   // threshold at exactly 94% of travel and each user-specified point.
-  const n=custom?4:200;
+  const n=custom&&maximum===100?4:200;
+  if(custom)points.forEach((v,i)=>knots.children[i].setAttribute('cy',110-Math.min(maximum,v)));
   for(let i=1;i<=n;i++){
    const t=i/n,x=!pico&&mode==='root'?t*t:t;
-   const y=triggerGas(x,mode,speed,points,pico);
+   const y=triggerGas(x,mode,speed,points,pico,maximum);
    d+='L'+(31+316*x).toFixed(2)+' '+(110-100*y).toFixed(2);
   }
   plot.setAttribute('d',d);
   $('curveFill').setAttribute('d',d+'V110Z');
  }
- function show(raw,mode,speed,pico,source){
-  const signature=pico?JSON.stringify(pico):mode+'/'+speed+'/'+points.join(',');
+ function show(raw,mode,speed,pico,source,maximum){
+  const signature=pico?JSON.stringify(pico):mode+'/'+speed+'/'+points.join(',')+'/'+maximum;
   if(signature!==shape){
-   plotCurve(mode,speed,pico);
+   plotCurve(mode,speed,pico,maximum);
    shape=signature;
    marker='';
   }
   if(raw>0)probing=false;
   const test=!source||probing;
   const x=test?probe.valueAsNumber/100:raw;
-  const y=triggerGas(x,mode,speed,points,pico);
+  const y=triggerGas(x,mode,speed,points,pico,maximum);
   const label=test?'Проверка':source;
   const id=label+'/'+Math.round(x*1000)+'/'+percent(x)+'/'+percent(y);
   if(id===marker)return;
@@ -78,10 +79,10 @@ export function triggerPanel($){
    points=readKnots(null);save();
    probe.value=50;probing=false;
   },
-  sample(raw,mode,speed,pico,source){
-   if($('modal').open&&!$('settings').hidden&&!$('controls').hidden)show(raw,mode,speed,pico,source);
+  sample(raw,mode,speed,pico,source,maximum=100){
+   if($('modal').open&&!$('settings').hidden&&!$('controls').hidden)show(raw,mode,speed,pico,source,maximum);
    else probing=false;
-   return triggerGas(raw,mode,speed,points,pico);
+   return triggerGas(raw,mode,speed,points,pico,maximum);
   }
  };
 }

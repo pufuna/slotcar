@@ -2533,7 +2533,7 @@ test('A hard solo rail strike persists after pickup, without a second car or tim
 });
 
 import {frameList,frameDrive,bldc} from './equipment.js';
-import {bench,straightForecast} from './bench.js';
+import {bench,straightForecast,throttleTrial} from './bench.js';
 import {StagedThrottle} from './stages.js';
 import {freeLanes,pickLane} from './competition.js';
 import {compareRU,requestPit,ruTable} from './ru-race.js';
@@ -20444,4 +20444,80 @@ test('Replay audio rate changes, pausing and seeking leave no old source running
  context.state='suspended';
  player.sync(.4,1);
  assert.equal(nodes.length,3);
+});
+
+test('The throttle limit follows the class without rewriting lane presets or carrying a held key',()=>{
+ const db={},k=new StagedThrottle(db);
+ k.select('ufa',2);k.selectClass('prod24');
+ assert.equal(k.maximum,100);
+ k.set(2,98);k.setRise(75,55);
+ const saved=db['key-gas-ufa-2'];
+ k.press('Space',0);k.setMaximum(93);
+ assert.equal(k.gas,0);assert.equal(k.at(10),0);
+ assert.equal(db['key-gas-ufa-2'],saved);
+ assert.equal(Math.round(k.timeTo(100)),63);
+ assert.equal(k.timeTo(55),0);
+ k.press('KeyV',0);assert.equal(k.at(0),.93);
+ k.select('orsk',7);assert.equal(k.maximum,93);
+ k.selectClass('es24');assert.equal(k.maximum,100);assert.equal(k.gas,0);
+ k.setMaximum(60);k.setRise(100,70);
+ assert.equal(k.timeTo(100),0);
+ k.press('KeyX',1);k.press('Pointer',2);k.release('Pointer',3);
+ assert.deepEqual([1,2,3].map(t=>k.sample(k.at(t),dt)),[.55,.6,.55]);
+ const restart=new StagedThrottle(db);
+ restart.select('ufa',2);restart.selectClass('prod24');
+ assert.equal(restart.maximum,93);assert.equal(restart.values[2],98);
+ for(const bad of [49,101,93.2,NaN])restart.setMaximum(bad);
+ assert.equal(restart.maximum,93);
+ db['control-maximum-prod24']='.7';restart.selectClass('prod24');
+ assert.equal(restart.maximum,100);
+});
+test('Analogue limits trim only the top of each curve and leave Pico bypass and trim alone',()=>{
+ const points=[18,61,97];
+ for(const mode of ['linear','root','square','custom'])for(const max of [50,93,100]){
+  const pico={turbo:true,trim:1,cartridge:25,speed:1};
+  for(let n=0;n<=100;n++){
+   const x=n/100,args=[x,mode,.8,points];
+   assert.equal(triggerGas(...args,null,max),Math.min(max/100,triggerGas(...args)));
+   assert.equal(triggerGas(...args,pico,max),picoGas(x,pico));
+  }
+ }
+});
+test('Staged and analogue throttle limits reach the network at the same levels as solo control',()=>{
+ for(const steps of [true,false]){
+  const make=()=>{
+   const k=new StagedThrottle({});
+   k.select('ufa',1);k.selectClass('prod24');k.setMaximum(93);k.setRise(75,55);
+   k.press('Space',0);k.release('Space',88);
+   return k;
+  };
+  const solo=make(),online=make();
+  let tick=0;
+  while(tick<36){
+   const t=(tick+.5)*dt*1000;
+   const stick=triggerGas(tick<4?1:.4,'linear',1,[],null,93);
+   const [ticks,cmd]=online.packet(t,4,dt,stick,steps);
+   for(let j=0;j<ticks;j++){
+    const expected=Math.max(stick,solo.sample(solo.at(t+j*dt*1000),dt));
+    const actual=Array.isArray(cmd)?cmd[j]:cmd;
+    assert.ok(actual<=.93);
+    if(steps||j===ticks-1)assert.ok(Math.abs(expected-actual)<1e-10);
+   }
+   tick+=ticks;
+  }
+ }
+});
+test('Five metre throttle trial isolates tyre wear and choke from the real session in every class',()=>{
+ const c=circuit('ufa');
+ for(const {id} of classes){
+  const p=tunedProfile(id),s=new Session(3,p,c);
+  s.tyres.advance(1800);
+  const state=JSON.stringify([s.tyres,s.mechanics,s.damage,s.clock,s.s]);
+  const speeds=[90,93,100].map(level=>throttleTrial(p,c,level));
+  assert.ok(speeds[0]>0&&speeds[0]<speeds[1]&&speeds[1]<speeds[2],id);
+  const worn=throttleTrial(p,c,93,0,s.tyres);
+  assert.ok(worn>0&&throttleTrial(p,c,93,4,s.tyres)<worn,id);
+  if(id==='prod24')assert.deepEqual([...speeds,worn].map(v=>v.toFixed(2)),['41.94','43.84','47.29','43.22']);
+  assert.equal(JSON.stringify([s.tyres,s.mechanics,s.damage,s.clock,s.s]),state);
+ }
 });

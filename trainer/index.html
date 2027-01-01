@@ -287,7 +287,7 @@
 <div><small>Прошлый</small><b id="last">—</b></div>
 <div id="liveTime"><small>Сейчас</small><b id="lapClock">0,000</b></div>
 <div><small>Лучший</small><b id="best">—</b></div>
-<div class="stat"><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div></div></div>
+<div class="stat"><small>Газ <b id="pct">0%</b></small><div class="meter"><div id="fill"></div><i id="gasStopMark" aria-hidden="true" hidden></i></div></div>
 <b id="lapDelta" hidden></b>
 <section id="telemetry" aria-label="Приборы" hidden>
  <div title="Скорость модели"><small>км/ч</small><b id="roadSpeed">0</b></div>
@@ -1193,6 +1193,21 @@
 <p class="note">Когда панель скрыта, нажмите Esc, Menu или щёлкните по кнопке паузы при наведении на нижний край окна.</p>
 </section>
 <section id="controls"><h2>Управление</h2>
+<div id="maxGasPanel">
+ <div class="limitHeading"><strong>Предел газа</strong><span id="maxGasClass"></span></div>
+ <label>Максимум<input id="maxGas" type="range" min="50" max="100" step="1" value="100" aria-describedby="maxGasHint"><output id="maxGasRead" for="maxGas">100%</output></label>
+ <div id="gasStops" role="group" aria-label="Быстрый выбор предела газа">
+  <button type="button">80%</button><button type="button">90%</button><button type="button">Без ограничения</button>
+ </div>
+ <p id="maxGasHint"></p>
+ <div class="limitHeading"><b>Через 5 м прямой · км/ч</b><span id="maxGasStep"></span></div>
+ <div class="limitSpeeds">
+  <div>На этих шинах<b id="maxGasCurrent"></b></div>
+  <div>На новых<b id="maxGasFresh"></b></div>
+  <div>На этих при 100%<b id="maxGasFull"></b></div>
+ </div>
+ <small>Расчёт со скорости 14,4 км/ч при постоянном газе на ровной прямой.</small>
+</div>
 <label id="shapeRow">Кривая газа<select id="triggerCurve">
  <option value="linear">Линейная</option>
  <option value="square">Плавная · квадрат</option>
@@ -1252,7 +1267,7 @@
 <label>Мёртвая зона геймпада<input type="range" id="deadZone" min="0" max="15" step="0.5"><output></output></label>
 <p class="note">Правый курок RT / R2 по умолчанию. Калибровка и выбор оси находятся в разделе «Устройства».</p>
 <h3 id="stageTitle">Ступени газа</h3>
-<p class="note">Зажмите Z, X или V в любой раскладке. Из нажатых клавиш действует самая сильная. Пробел и левая кнопка мыши задают полный газ. Настройки сохраняются для этой трассы и дорожки.</p>
+<p class="note">Зажмите Z, X или V в любой раскладке. Из нажатых клавиш действует самая сильная. Пробел и левая кнопка мыши дают газ до выбранного предела. Настройки сохраняются для этой трассы и дорожки.</p>
 <label>Z · Я <input id="keyGas0" type="range" min="1" max="100"><output></output></label>
 <label>X · Ч <input id="keyGas1" type="range" min="1" max="100"><output></output></label>
 <label>V · М <input id="keyGas2" type="range" min="1" max="100"><output></output></label>
@@ -1263,7 +1278,7 @@
   <button type="button" id="travelSoft">Плавно</button>
   <button type="button" id="travelRoll">Дожим</button>
  </div>
- <label>Набор газа до 100%<input id="keyRise" type="range" min="0" max="1000" step="25"><output for="keyRise"></output></label>
+ <label>Время полного хода<input id="keyRise" type="range" min="0" max="1000" step="25"><output for="keyRise"></output></label>
  <label>Начальный газ<input id="keyStart" type="range" min="0" max="90" step="5" aria-describedby="keyRiseNote"><output for="keyStart"></output></label>
  <div class="travelChart">
   <svg id="travelGraph" viewBox="0 0 310 120" role="img" aria-label="Подача газа при удержании пробела">

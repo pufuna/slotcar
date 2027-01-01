@@ -18,6 +18,7 @@ import {pitMenu} from './pit-menu.js';
 import {trackBuilder} from './builder.js';
 import {loadTracks} from './library.js';
 import {careerMenu} from './career-ui.js';
+import {gasLimitPanel} from './gas-limit.js';
 import {brakePanel} from './brake-ui.js';
 import {BrakeKeys} from './lane-brake.js';
 import {StagedThrottle,stageCodes} from './stages.js';
@@ -314,7 +315,7 @@ function releaseControls(){
  pointer=null;drag=null;staged.clear();
  triggerGate.reset();startOnGas(0,false);
 }
-const staged=new StagedThrottle(localStorage);
+const staged=new StagedThrottle(localStorage),limitPanel=gasLimitPanel($,staged);
 function loadStages(number){
  staged.select(course.id,number);
  text('stageTitle','Ступени газа · '+course.name+' · дорожка '+number);
@@ -322,28 +323,30 @@ function loadStages(number){
  const rise=$('keyRise'),start=$('keyStart');
  const modes=[['travelDirect',0,0],['travelSoft',100,0],['travelRoll',75,55]];
  function describeRise(){
-  const ms=staged.rise,first=staged.start;
+  const ms=staged.rise,first=staged.start,top=staged.maximum;
+  const time=staged.timeTo(100),initial=Math.min(first,top);
   const duration=t=>t?Math.max(1,Math.round(t))+' мс':'Сразу';
   rise.value=ms;rise.nextElementSibling.textContent=duration(ms);
   start.disabled=!ms;start.value=first;
   start.nextElementSibling.textContent=ms?first+'%':'—';
   for(const [id,t,v] of modes)$(id).setAttribute('aria-pressed',String(t===ms&&v===first));
-  const span=Math.max(100,Math.ceil(ms/100)*100),x=43+254*ms/span;
-  const path='M43 92V'+(92-.8*first)+'L'+x+' 12H297';
+  const span=Math.max(100,Math.ceil(ms/100)*100),x=43+254*time/span,y=92-.8*top;
+  const path='M43 92V'+(92-.8*initial)+'L'+x+' '+y+'H297';
   $('travelLine').setAttribute('d',path);
   $('travelFill').setAttribute('d',path+'V92Z');
-  $('travelDot').setAttribute('cx',x);
+  $('travelDot').setAttribute('cx',x);$('travelDot').setAttribute('cy',y);
   text('travelHalf',span/2+' мс');text('travelEnd',span+' мс');
   staged.values.forEach((v,i)=>text('travel'+'ZXV'[i],duration(staged.timeTo(v))));
-  text('travelFull',duration(ms));
-  const note=!ms?'Каждая клавиша сразу даёт заданный газ.':
-   first?'Газ сразу до '+first+'%, затем плавно до 100% за '+ms+' мс. Ступени Z, X и V ограничивают подачу.':
-   'Газ растёт равномерно от нуля до нажатой ступени. Полный ход занимает '+ms+' мс.';
+  text('travelFull',duration(time));
+  const note=!time?'Каждая клавиша сразу даёт заданный газ в пределах '+top+'%.':
+   initial?'Газ сразу до '+initial+'%, затем до '+top+'% за '+duration(time)+'.':
+   'Равномерный набор газа. До '+top+'% за '+duration(time)+'.';
   text('keyRiseNote',note+' Сброс мгновенный. На геймпад и пульт не влияет.');
   $('travelGraph').setAttribute('aria-label','Пробел или левая кнопка мыши. '+note);
  }
  for(const [id,t,v] of modes)$(id).onclick=()=>{staged.setRise(t,v);describeRise()};
  rise.oninput=start.oninput=()=>{staged.setRise(rise.valueAsNumber,start.valueAsNumber);describeRise()};
+ limitPanel.select(game.car,describeRise);
  describeRise();
  staged.values.forEach((value,i)=>{
   const el=$('keyGas'+i);el.value=value;
@@ -1499,8 +1502,11 @@ function input(now,delta){
  }
  const binding=source==='vsc'?port:source==='pad'?pad.source:null;
  const device=!binding?'':source==='vsc'?'USB · VSC':physical?'Пульт Pico':'Геймпад';
- if($('modal').open&&!$('settings').hidden&&!$('controls').hidden&&!physical)brakes.preview(game.car);
- const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device);
+ if($('modal').open&&!$('settings').hidden&&!$('controls').hidden){
+  if(!physical)brakes.preview(game.car);
+  limitPanel.preview(game,physical?.step??choke,physical);
+ }
+ const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device,staged.maximum);
  const blocked=desk.active||multiplayer.open||document.hidden||!document.hasFocus();
  const enabled=!blocked&&!inspect&&!$('modal').open&&!$('lapBook').open&&!$('dispatch').open;
  const accepted=triggerGate.accept(binding,gas,enabled);
@@ -1829,6 +1835,8 @@ function hud(throttle,game){
  const warning=tyres.rub?'Шестерня задевает полотно':due?'Сервис · '+operations[due].title:'';
  $('damageAlert').hidden=!(hurt||warning)||inspect;
  if(hurt||warning)text('damageAlert',[warning,hurt?assessment(game.damage):''].filter(Boolean).join(' · '));
+ const hideLimit=staged.maximum===100||!!physical||!!botRace?.spectator;
+ if($('gasStopMark').hidden!==hideLimit)$('gasStopMark').hidden=hideLimit;
  text('pct',Math.round(throttle*100)+'%');$('fill').style.width=$('pct').textContent;
  let msg='';
  if(!inspect&&!botRace?.countdown&&!(botRace&&game.finish!=null)){
@@ -1951,7 +1959,7 @@ function frame(now){
  if(!inspect&&!desk.active)overlay.draw(game,watch,course,director.stations?'stations':viewMode,
   director.stations?director.stationLens:director.alternate,viewName,{
   muted,running,network:multiplayer.active,quick:!!botRace&&!cup,group:!!botRace?.groupPractice,cup:!!cup,
-  spectator:!!botRace?.spectator,more:opponents.length>0,stages:staged.values
+  spectator:!!botRace?.spectator,more:opponents.length>0,stages:staged.values,maximum:staged.maximum
  });
  if(inspect){
   const pos=$('previewPosition'),lap=game.track.length;

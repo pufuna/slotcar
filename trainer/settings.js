@@ -79,7 +79,7 @@ export function settings(ui){
   }
   if(current==='cameraPage')ui.camera('pilot');
   if(current==='controls')ui.resetCurve();
-  for(const [id,v] of Object.entries({keyGas0:30,keyGas1:55,keyGas2:80,keyRise:0,sensitivity:50,brake:55,choke:0,volume:65})){
+  for(const [id,v] of Object.entries({maxGas:100,keyGas0:30,keyGas1:55,keyGas2:80,keyRise:0,sensitivity:50,brake:55,choke:0,volume:65})){
    if(id==='brake'&&$('curveSettings').hidden)continue;
    if($(current).contains($(id)))restoreInput($(id),v);
   }

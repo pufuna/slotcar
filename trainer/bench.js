@@ -67,6 +67,22 @@ function stopTrial(profile,course,temperature,speed,brake,loose=false,wear=0){
  }
  throw Error('braking trial failed to settle');
 }
+// Hold this command over five metres of level track. The terminal speed
+// uses the same constant-acceleration interpolation as the timing gate.
+// Isolate the installed pair from further use, including surface treatment.
+export function throttleTrial(profile,course,percent,choke=0,tyres){
+ const s=straight(profile,course);
+ if(tyres)Object.assign(s.tyres,tyres);
+ s.v=s.wheelSpeed=4;
+ const gas=percent/100;
+ while(s.clock<5){
+  const before=s.s,v=s.v;
+  s.tick(gas,.55,choke);
+  if(s.s>=5)return 3.6*Math.sqrt(v*v+(s.v*s.v-v*v)*(5-before)/(s.s-before));
+ }
+ return null;
+}
+
 // Same in-slot trial as the workbench. Only compute the requested
 // setting, without simulating a separate deslot or a warm-up cycle.
 export function laneBrakeTrial(profile,course,percent){

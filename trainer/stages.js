@@ -8,7 +8,7 @@ const tolerance=1e-7;
 export class StagedThrottle{
  constructor(storage){
   this.storage=storage;
-  this.held=new Set();this.rise=0;this.start=0;this.clear();
+  this.held=new Set();this.rise=0;this.start=0;this.maximum=100;this.clear();
  }
  select(course,lane){
   this.clear();
@@ -21,13 +21,26 @@ export class StagedThrottle{
   const start=values?.[4];
   this.start=this.rise&&Number.isInteger(start)&&start>=0&&start<=90&&start%5===0?start:0;
  }
+ // The end stop travels with the class, independently of the lane's
+ // key positions. Changing it never rewrites those positions.
+ selectClass(id){
+  this.clear();
+  this.maxKey='control-maximum-'+id;
+  const n=Number(this.storage[this.maxKey]);
+  this.maximum=Number.isInteger(n)&&n>=50&&n<=100?n:100;
+ }
+ setMaximum(percent){
+  if(!this.maxKey||!Number.isInteger(percent)||percent<50||percent>100)return;
+  this.clear();this.maximum=percent;
+  this.storage[this.maxKey]=String(percent);
+ }
  save(){this.storage[this.key]=JSON.stringify([...this.values,this.rise,this.start])}
  set(i,value){this.values[i]=value;this.save()}
  setRise(ms,start=this.start){
   this.rise=ms;this.start=ms?start:0;this.save();
  }
  // Time from rest to any key stop. No key may exceed its own setting.
- timeTo(percent){return this.rise*Math.max(0,percent-this.start)/(100-this.start)}
+ timeTo(percent){return this.rise*Math.max(0,Math.min(percent,this.maximum)-this.start)/(100-this.start)}
  clear(){
   // A new list also ends the foreground input history. The network
   // queue must never bridge a blur, menu visit or controller reset.
@@ -62,6 +75,7 @@ export class StagedThrottle{
  // Take up the initial travel immediately, then move at constant
  // speed above that point. A lower key or release always wins.
  sample(target,seconds){
+  target=Math.min(target,this.maximum/100);
   const first=this.start/100;
   this.level=this.rise?Math.min(target,Math.max(this.level,first)+seconds*1000*(1-first)/this.rise):target;
   if(target-this.level<1e-10)this.level=target;
@@ -75,9 +89,9 @@ export class StagedThrottle{
   if(this.held.delete(code))this.record(time);
  }
  get gas(){
-  if(this.held.has('Space')||this.held.has('Pointer'))return 1;
+  if(this.held.has('Space')||this.held.has('Pointer'))return this.maximum/100;
   let maximum=0;
   for(const key of this.held)maximum=Math.max(maximum,this.values[stageCodes.indexOf(key)]);
-  return maximum/100;
+  return Math.min(maximum,this.maximum)/100;
  }
 }
