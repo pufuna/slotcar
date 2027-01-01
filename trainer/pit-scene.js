@@ -7,7 +7,8 @@ import {benchLayer} from './graphics.js';
 import {benchPass,coversView} from './bench-view.js';
 import {inspectPin,pinViews} from './euro-mounts.js';
 import {frontViews,frontAxle} from './formula-spec.js';
-import {playViews,juniorPost} from './fr4.js';
+import {playViews} from './fr4.js';
+import {axleReading,gaugeTarget,drawAxleGauge} from './axle-gauge.js';
 import {markModel} from './technical-mark.js';
 import {fitLaneSticker} from './lane-sticker.js';
 import {bellDisplay,bellViews} from './bell-view.js';
@@ -176,6 +177,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
  let env=environment();
  const seats=new Map(),target=new T.Vector3();
  let drawer,tools,editing=false,task,bar,focusSeat,covered=false,gearView=false,pairOnly=false,wheelSide=0;
+ let axleCheck=null,boardView=false;
  const points=pointers(canvas,world,invalidate);
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  const lens=new BenchZoom(),anchor=new T.Vector3();
@@ -213,7 +215,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
   if(!w||!h||!count)return;
   // Avoid parallax between the ground bore, stack, slots and scale.
   // The gauge keeps the same mm/pixel at every depth, even after zoom.
-  camera=task==='bellGap'||task==='rotorField'||task==='rotorEnd'||task==='spindle'?gauge:perspective;
+  camera=axleCheck||task==='bellGap'||task==='rotorField'||task==='rotorEnd'||task==='spindle'?gauge:perspective;
   camera.layers.set(0);camera.layers.enable(4);
   camera.aspect=w/h;
   const width=count*.98;
@@ -248,6 +250,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    const pin=inspectPin(model,task);
    const front=frontViews.includes(task);
    const rearAxle=bridge&&model.getObjectByName('rear-axle').position;
+   const datum=play&&gaugeTarget(axleCheck,boardView,rearAxle.y);
    const k=task==='solder'?Math.max(.253,.369/camera.aspect):arch?Math.max(.052,.073/camera.aspect)*model.scale.y:
     task==='repair'||task==='repairFrame'?Math.max(.23,.32/camera.aspect):pin?.p?(pin.open?Math.max(.025,.039/camera.aspect):Math.max(.019,.024/camera.aspect)):
     task==='pinAll'?Math.max(.163,.236/camera.aspect)*model.scale.x:front?(task==='frontMount'?Math.max(.078,.119/camera.aspect):
@@ -260,23 +263,27 @@ export function pitScene(canvas,world,onLens=()=>{}){
    distance=zoom*k*(tools&&seated?.91:1);
    if(camera===gauge){
     // Align the raised axle exactly with the ruler at yaw zero.
-    const extent=zoom*(task==='spindle'?Math.max(.015,.035/camera.aspect):
+    const extent=zoom*(datum?datum.span*.001/Math.min(1,camera.aspect):task==='spindle'?Math.max(.015,.035/camera.aspect):
      (task==='bellGap'?.0102:task==='rotorField'?.0124:.0166)/Math.min(1,camera.aspect));
     camera.top=extent;camera.bottom=-extent;
     camera.right=extent*camera.aspect;camera.left=-camera.right;
     distance=.052;
+    // In a rear projection the motor window's far wall fills the
+    // space under the gear. Show only the axle station in this view.
+    // Restore full depth for a free orbit and for other instruments.
+    camera.far=datum&&boardView&&angle===0&&yaw===-Math.PI/2?distance+.004:.25;
    }
    const axlePos=arch&&model.getObjectByName('rear-axle').position;
-   const height=arch?(model.position.y+(axlePos.y+2)*model.scale.y)*.001:display?(display.group.position.y+(bell||spindle?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(pin?pin.mesh.userData.mounts.y*model.scale.y:front?frontAxle.radius:bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
+   const height=arch?(model.position.y+(axlePos.y+2)*model.scale.y)*.001:display?(display.group.position.y+(bell||spindle?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(pin?pin.mesh.userData.mounts.y*model.scale.y:front?frontAxle.radius:datum?datum.height:bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
    const center=task==='solder'?0:arch?axlePos.x*model.scale.x*.001:pin?(pin.p?.x??0)*model.scale.x*.001:front?frontAxle.x*.001:bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
    const frontZ=task==='frontMount'?0:task==='frontSplit'?31:28;
-   target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:play?(model.position.z-juniorPost.seat)*.001:drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
+   target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:datum?(model.position.z-datum.z)*.001:drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
   if(task!=='roll'){
    camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
-   camera.near=detail ? .002 : .014;
+   camera.near=axleCheck&&angle===0&&yaw===-Math.PI/2?.041:detail ? .002 : .014;
    camera.lookAt(target);
    lens.apply(camera,w,h);
    camera.updateMatrixWorld();
@@ -289,7 +296,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
   if(near){camera.layers.set(benchLayer);camera.layers.enable(4)}
   const render=()=>world.render(camera,venue,lens.active?lens:null,task==='roll'?distance:0);
   benchPass(seats,drawer,camera,renderer.domElement.height,focusSeat,()=>{
-   if(bar)withBareFrame(seats.values().next().value.main,render,task);
+   if(bar)withBareFrame(seats.values().next().value.main,render,task,axleCheck?.shift);
    else if(pairOnly)withRunningPair(focusSeat.main,render);
    else render();
   });
@@ -299,6 +306,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
   if(canvas.width!==pxW)canvas.width=pxW;
   if(canvas.height!==pxH)canvas.height=pxH;
   ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  if(axleCheck&&angle===0&&yaw===-Math.PI/2)drawAxleGauge(ctx,axleCheck,boardView,camera.top,scale);
  }
  function invalidate(){if(!frame)frame=requestAnimationFrame(draw)}
  const observer=new ResizeObserver(invalidate);observer.observe(canvas);
@@ -384,7 +392,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
   }
   const limit=task==='roll'?1.48:bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
-  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
+  angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,axleCheck?0:task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
  };
  // Interaction dots share the canvas coordinates and may intercept wheel
  // events when hints or the controller are active.
@@ -401,6 +409,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    const desk=display&&entries[0].desk?entries[0]:null;
    points.set(null);
    task=desk?.task;
+   axleCheck=null;
    gearView=!!desk?.gearView;
    pairOnly=!!desk?.pairOnly;
    wheelSide=desk?.wheelSide??0;
@@ -449,6 +458,15 @@ export function pitScene(canvas,world,onLens=()=>{}){
    focusSeat.displayPart.wear(wear);
    renderer.shadowMap.needsUpdate=true;
    invalidate();
+  },
+  slideAxle(mm,board,reset){
+   if(!playViews.includes(task)||!count||!focusSeat?.main)return;
+   if(boardView!==board||reset){yaw=-Math.PI/2;angle=0;zoom=1}
+   boardView=board;
+   axleCheck=axleReading(focusSeat.main,mm);
+   renderer.shadowMap.needsUpdate=true;
+   invalidate();
+   return axleCheck;
   },
   turnBearing(degrees,uncover){
    if(task!=='bushes'||!count||!focusSeat?.displayPart?.turn)return;
@@ -505,7 +523,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    }
    points.clear();const edge=task==='roll'?1.48:bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
-   angle=T.MathUtils.clamp(angle+y*step*2,task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
+   angle=T.MathUtils.clamp(angle+y*step*2,axleCheck?0:task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
   },
   park(entries,course){
@@ -516,6 +534,10 @@ export function pitScene(canvas,world,onLens=()=>{}){
    tall=entries.some(p=>(focus===null||p.lane===focus)&&checkDesk(p.data).box===3);
    detail=close;wide=overview;count=focus===null?entries.length:1;
    focusSeat=seats.get(focus)??(entries.length===1?seats.get(entries[0].lane):null);
+   if(playViews.includes(task)){
+    axleCheck=axleReading(focusSeat.main);
+    if(reset)boardView=false;
+   }
    x=(focusSeat?.position.x??0)*.001;
    if(reset||!canZoom()){lens.reset();drag=null}
    onLens(canZoom(),lens.factor);
@@ -567,7 +589,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
       yaw=-.14;angle=support?.shield?1.34:support?1.18:.87;
      }
      else if(task==='bearingParts'){yaw=-.12;angle=1.06}
-     else if(playViews.includes(task)){yaw=-Math.PI/2;angle=.39}
+     else if(playViews.includes(task)){yaw=-Math.PI/2;angle=0}
      else if(task==='archLeft'||task==='archRight'){yaw=task==='archLeft'?Math.PI+.18:-.18;angle=.24}
      else if(task?.startsWith('repair')){yaw=-.55;angle=.53}
      else if(task==='pinAll'){yaw=0;angle=1.25}

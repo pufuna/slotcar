@@ -1,6 +1,6 @@
 import {inspectPin} from './euro-mounts.js';
 import {frontViews} from './formula-spec.js';
-import {playViews} from './fr4.js';
+import {playViews,axleTravel} from './fr4.js';
 import {hawkClass} from './frame-family.js';
 import {gearLabel} from './gearing.js';
 import {motorDisplay} from './motor-view.js';
@@ -41,7 +41,7 @@ function grid(){
 // The first indices in each hardware batch are the frame parts. Mask
 // everything else for one draw, including the wheels attached to the car.
 // Never leave the drivetrain hidden in the race scene, even after a GL error.
-export function withBareFrame(car,draw,focus='frame'){
+export function withBareFrame(car,draw,focus='frame',travel){
  const chassis=car.getObjectByName('chassis');
  const hidden=[],ranges=[];
  function hide(o){if(o.visible){o.visible=false;hidden.push(o)}}
@@ -64,7 +64,7 @@ export function withBareFrame(car,draw,focus='frame'){
   }
  }
  if(stops){
-  const delta=focus==='playGear'?stops.wheel:-stops.drive;
+  const delta=-axleTravel(stops,focus,travel);
   const shift=(o,d)=>{moved.push([o,o.position.z]);o.position.z+=d};
   shift(spindle,delta);
   shift(chassis.getObjectByName('gear-bearing'),delta);

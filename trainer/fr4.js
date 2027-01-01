@@ -9,7 +9,16 @@ export const juniorSpindle=Object.freeze({name:'JK A1',length:55,
  bearing:Object.freeze({name:'JK U70',od:4.76,bore:2.36,length:1.98,
   lip:.30,shield:true,balls:5,knownBalls:true,estimated:true})});
 export const juniorPost=Object.freeze({seat:15.298,stock:.94,bevel:.035});
-export const playViews=['playGear','playWheel'];
+// Finished gear-side edge, including the stock bevel, in chassis mm.
+export const juniorEdge=16.175;
+export const playViews=['playGear','playRest','playWheel'];
+
+// Positive travel moves towards the opposite wheel (right in the
+// rear view). The assembled position is not halfway between the stops.
+export function axleTravel(stops,view,mm){
+ const shift=Number.isFinite(mm)?mm:view==='playWheel'?stops.drive:view==='playGear'?-stops.wheel:0;
+ return Math.min(stops.drive,Math.max(-stops.wheel,shift));
+}
 
 // Axial distances in chassis coordinates. Positive z faces the gear.
 // Shoulder on the rim is 0.05 mm inside its tyre. Starting at each

@@ -3,7 +3,7 @@ import {coilLabel} from './winding.js';
 import {euroHousing} from './euro-field.js';
 import {euroMounts,pinViews} from './euro-mounts.js';
 import {frontViews,frontAxle} from './formula-spec.js';
-import {playViews,axleStops} from './fr4.js';
+import {playViews,axleStops,axleTravel} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
 import {aeolosConversion,brushlessInClubOnly} from './frame-family.js';
@@ -116,6 +116,41 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   turn.setAttribute('aria-valuetext',text);
   if(!spin.hidden)pits.turnArm(+turn.value);
  };
+ const play=$('playReadings'),slide=$('axleShift');
+ const washer=$('gapWasher'),board=$('gapBoard');
+ let shift=0,atBoard=false;
+ const microns=mm=>Math.round(mm*1000);
+ const mmText=n=>fmt(microns(n)/1000,3)+' мм';
+ function revealBridge(){
+  const panel=$('bridgePanel'),list=$('fitScroll');
+  if(panel.hidden)return;
+  // The compact desk has room for the bridge or the setup selectors.
+  // Move only as far as needed to bring the stops and readings into view.
+  const clipped=panel.getBoundingClientRect().bottom+6-list.getBoundingClientRect().bottom;
+  if(clipped>0)list.scrollTop+=Math.ceil(clipped);
+ }
+ function showPlay(reset=false){
+  if(play.hidden)return;
+  const r=pits.slideAxle(shift,atBoard,reset);
+  if(!r)return;
+  shift=r.shift;
+  slide.value=microns(shift);
+  const position=(shift>0?'+':'')+mmText(shift);
+  $('shiftValue').textContent=position;
+  slide.setAttribute('aria-valuetext',position);
+  washer.lastElementChild.textContent=mmText(r.washer);
+  board.lastElementChild.textContent=mmText(r.board);
+  washer.setAttribute('aria-pressed',!atBoard);
+  board.setAttribute('aria-pressed',atBoard);
+  $('bridgeDepth').lastElementChild.textContent=mmText(r.wheel);
+  const stops=axleStops(profile.wheels);
+  for(const b of $('rearPlay').children){
+   b.setAttribute('aria-pressed',microns(shift)===microns(axleTravel(stops,b.dataset.view)));
+  }
+ }
+ slide.oninput=()=>{shift=+slide.value/1000;showPlay()};
+ washer.onclick=()=>{atBoard=false;showPlay(true)};
+ board.onclick=()=>{atBoard=true;showPlay(true)};
  const support=$('bearingSpin'),ring=$('bearingTurn'),cover=$('bearingCover');
  let uncover=false;
  ring.value=0;
@@ -137,6 +172,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   ring.value=0;uncover=false;
   pits.fit(profile,task(),variants,shown,true,wear);
   comparison=null;
+  if(!play.hidden){shift=0;showPlay(true)}
   if(!preview.hidden)showBrush();
   if(!spin.hidden)turn.oninput();
   if(!support.hidden)ring.oninput();
@@ -268,7 +304,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     const part=b.dataset.part;
     b.hidden=part==='pinAll'?!k:part==='frontMount'?id!=='f132':part==='bridge'?!profile.wheels.spindle:part!=='ride'&&part!=='solder'&&s[part]==null;
     b.setAttribute('aria-pressed',part==='pinAll'?pins:part==='frontMount'?front:part==='bridge'?!!bridge:partView===part);
-    b.onclick=()=>{partView=part;draw()};
+    b.onclick=()=>{partView=part;draw();if(part==='bridge')revealBridge()};
    }
    if(bridge){
     const {spindle,axle,edge,rim}=profile.wheels;
@@ -294,17 +330,26 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     }
     $('rearPlay').hidden=id!=='junior24';
     if(playViews.includes(partView)){
-     const {total}=axleStops(profile.wheels);
-     $('fitLabel').textContent='Осевой люфт   /   '+profile.name;
-     $('fitName').textContent='Зазор у шестерни   ·   '+fmt(partView==='playGear'?total:0,2)+' мм';
+     const {drive,wheel,total}=axleStops(profile.wheels);
+     slide.min=-microns(wheel);slide.max=microns(drive);
+     $('fitLabel').textContent='Осевой люфт   /   '+profile.name+'   ·   '+s.pinion+'/'+s.spur;
      spec('bridgeLength','Общий ход',total);
-     spec('bridgeDepth','У колеса',partView==='playGear'?0:total);
+     spec('bridgeDepth','У колеса',0);
     }
     for(const b of [...$('bridgeViews').children,...$('rearPlay').children]){
+     if(playViews.includes(b.dataset.view)){
+      b.setAttribute('aria-pressed',false);
+      b.onclick=()=>{
+       shift=axleTravel(axleStops(profile.wheels),b.dataset.view);
+       if(playViews.includes(partView))showPlay();
+       else{partView='playRest';atBoard=false;draw()}
+      };
+      continue;
+     }
      if(b.dataset.view==='bushes')b.textContent=bearing?'Подшипники':'Буксы';
      if(b.dataset.view==='bearingParts')b.hidden=!bearing;
      b.setAttribute('aria-pressed',partView===b.dataset.view);
-     b.onclick=()=>{partView=b.dataset.view;draw()};
+     b.onclick=()=>{partView=b.dataset.view;draw();revealBridge()};
     }
    }
    const weighing=partView==='ballast';
@@ -532,6 +577,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    fittedWear=state.carbon??0;
    hint.textContent='Износ щёток · '+Math.round(fittedWear*100)+'%'+(fittedWear>=.8?' · Пора менять':'');
   }
+  play.hidden=$('axleSlide').hidden=!playViews.includes(task());
   support.hidden=task()!=='bushes'||!profile.wheels.spindle?.bearing;
   cover.hidden=support.hidden||!profile.wheels.spindle.bearing.shield;
   spin.hidden=task()!=='rotorSide';
@@ -539,6 +585,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels,repaired,plan?.restart):state;
   if(plan?.restart)service.hidden=true;
   pits.fit(profile,task(),variants,shown,false,wear);
+  if(!play.hidden)showPlay();
   if(brush)showBrush();
   if(!spin.hidden)turn.oninput();
   if(!support.hidden)ring.oninput();
@@ -619,7 +666,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     'Сплошная ось на двух призмах. Одно деление линейки равно 1 мм. При смене дисков длина оси сохраняется.';
    if(partView==='bridge')desc.textContent=(bearing?(channel?'Полая':'Сплошная')+' ось на двух '+bearing.name+'. ':'Сплошная ось проходит через обе буксы. ')+
     'Глубина посадки в каждой ступице указана для дисков '+profile.wheels.rim.name+'.';
-   if(playViews.includes(partView))desc.textContent='Две шайбы JK U54 у шестерни. С другой стороны стоят проставка Koford M734 и шайба JK U72. Сдвиг до упора показан только на стапеле. Величина люфта расчётная.';
+   if(playViews.includes(partView))desc.textContent='Выберите зазор над моделью и сдвиньте ось ползунком. Когда шайба JK U54 упрётся во внутреннее кольцо, до кромки платы ещё останется место. Размеры вдоль оси расчётные. Сдвиг виден только на стапеле.';
    if(partView==='posts')desc.textContent='Ось снята. Поверните раму и посмотрите через '+(bearing?'внутренние кольца. Фланцы':'обе буксы. Буртики')+' обращены к колёсам.';
    if(partView==='bushes')desc.textContent=bearing?
     'Поверните внутреннее кольцо ползунком. '+(bearing.shield?'Снимите шайбу справа, чтобы увидеть сепаратор. ':'')+

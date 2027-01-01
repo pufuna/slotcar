@@ -757,13 +757,24 @@
    <button id="boxPage" title="Следующий лоток"></button>
    <button id="boxReset" title="Вернуть вид ящика">Вернуть вид</button>
   </div>
-  <div class="fitHeader"><small id="fitLabel"></small><b id="fitName"></b></div>
+  <div class="fitHeader">
+   <small id="fitLabel"></small><b id="fitName"></b>
+   <div id="playReadings" role="group" aria-label="Выбрать зазор для осмотра" hidden>
+    <button id="gapWasher" aria-pressed="true">Шайба и кольцо<b></b></button>
+    <button id="gapBoard" aria-pressed="false">Венец и плата<b></b></button>
+   </div>
+  </div>
   <div id="fitFoot">
    <span id="fitHint"></span>
    <div id="armSpin" hidden>
     <label for="armTurn">Поворот</label>
     <input type="range" min="0" max="360" step="1" value="0" id="armTurn" aria-label="Поворот якоря на опорах">
     <output id="armAngle" for="armTurn">0°</output>
+   </div>
+   <div id="axleSlide" hidden>
+    <label for="axleShift">Сдвиг оси</label>
+    <input type="range" min="0" max="0" step="1" value="0" id="axleShift" aria-label="Сдвинуть заднюю ось от шестерни к противоположному колесу">
+    <output id="shiftValue" for="axleShift"></output>
    </div>
    <div id="bearingSpin" hidden>
     <label for="bearingTurn">Кольцо</label>
@@ -883,8 +894,9 @@
     <button data-view="bridge">С осью</button><button data-view="posts">Без оси</button><button data-view="spindle">Ось</button><button data-view="spindleEnd">Торец</button><button data-view="bushes">Буксы</button><button data-view="bearingParts" hidden>Разобрать</button>
    </div>
    <div id="rearPlay" role="group" aria-label="Проверить осевой люфт" hidden>
-    <button data-view="playGear">Сдвинуть к шестерне</button>
-    <button data-view="playWheel">К другому колесу</button>
+    <button data-view="playGear">К шестерне</button>
+    <button data-view="playRest">Как собрано</button>
+    <button data-view="playWheel">К колесу</button>
    </div>
    <button id="bearingCover" hidden>Снять шайбу справа</button>
    <div id="bridgeStats" aria-live="polite">

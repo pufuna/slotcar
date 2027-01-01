@@ -1141,6 +1141,8 @@ function atBench(task,id=model.id){
 function releaseFit(){
  if(!fitFrame&&!$('modal').classList.contains('serviceDesk'))return;
  $('modal').classList.remove('serviceDesk');
+ // The tyre and drive panels borrow this stage without a workshop draw.
+ for(const id of ['playReadings','axleSlide','armSpin','bearingSpin','brushPreview'])$(id).hidden=true;
  $('tunePanel').prepend($('fitMain'));
  fitFrame=null;pits.restore();
 }

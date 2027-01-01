@@ -1280,13 +1280,13 @@ body.atDesk:has(#desk[data-page=""]) main{height:100vh}
 #fitFoot{background:var(--paper);padding:1.2vh 1.5vw;bottom:2.6vh;left:2vw;right:2vw;border-radius:10px;box-shadow:0 3px 14px #201e1620}
 #fitFoot #fitReset{background:var(--tile);color:var(--primary)}
 #fitFoot #fitReset:hover{background:var(--hover)}
-#fitFoot:has(:is(#armSpin,#bearingSpin,#brushPreview):not([hidden])){flex-wrap:wrap;gap:8px 16px}
-#armSpin,#bearingSpin,#brushPreview{display:flex;align-items:center;gap:8px;flex:1 1 190px;pointer-events:auto}
-#armTurn,#bearingTurn,#brushWear{flex:1;width:90px;min-width:68px;cursor:ew-resize;accent-color:var(--accent);touch-action:none}
+#fitFoot:has(:is(#armSpin,#bearingSpin,#axleSlide,#brushPreview):not([hidden])){flex-wrap:wrap;gap:8px 16px}
+#armSpin,#bearingSpin,#axleSlide,#brushPreview{display:flex;align-items:center;gap:8px;flex:1 1 190px;pointer-events:auto}
+#armTurn,#bearingTurn,#axleShift,#brushWear{flex:1;width:90px;min-width:68px;cursor:ew-resize;accent-color:var(--accent);touch-action:none}
 #armAngle,#bearingAngle,#brushLoss{font-variant-numeric:tabular-nums;width:4ch;text-align:right;font-weight:700}
 @media(min-width:825px) and (max-width:1070px){
- #fitFoot:has(:is(#armSpin,#bearingSpin,#brushPreview):not([hidden])){display:grid;grid-template-columns:1fr auto;row-gap:2px}
- :is(#armSpin,#bearingSpin,#brushPreview):not([hidden])~#fitReset{grid-area:1/2/3/3}
+ #fitFoot:has(:is(#armSpin,#bearingSpin,#axleSlide,#brushPreview):not([hidden])){display:grid;grid-template-columns:1fr auto;row-gap:2px}
+ :is(#armSpin,#bearingSpin,#axleSlide,#brushPreview):not([hidden])~#fitReset{grid-area:1/2/3/3}
 }
 button{color:var(--primary)}
 button:focus-visible,select:focus-visible,input:focus-visible,.padFocus{outline:2px solid #006754;outline-offset:2px}
@@ -1395,6 +1395,25 @@ body:not(.driving) #lapDelta{display:none}
 #balance small{display:block;letter-spacing:0;text-transform:none;font:600 12px/1.5 Manrope;color:var(--muted)}
 #contactTabs,#brushViews,#axialViews,#frontViews,#pinViews,#bridgeViews,#bellTabs,#bellViews{margin:12px 0}
 #rearPlay{margin:0 0 12px}
+#playReadings{display:flex;max-width:100%;gap:4px;pointer-events:auto;font-variant-numeric:tabular-nums}
+#playReadings button{min-width:0;height:auto;border:0;text-align:left;background:var(--tile);color:var(--muted);font-size:12px;padding:8px 13px;border-radius:7px;line-height:1.35}
+#playReadings button:hover{background:var(--hover)}
+#playReadings b{display:block;color:var(--primary);font-size:18px}
+#playReadings [aria-pressed=true],#playReadings [aria-pressed=true] b{color:#fff;background:#126456}
+.fitHeader:has(#playReadings:not([hidden])){padding:10px 12px}
+.fitHeader:has(#playReadings:not([hidden])) #fitName,#fitFoot:has(#axleSlide:not([hidden])) #fitHint{display:none}
+#fitFoot:has(#axleSlide:not([hidden])){display:flex;gap:10px}
+#axleSlide{white-space:nowrap;min-width:0}
+#shiftValue{width:9ch;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:1070px){
+ #playReadings button{font-size:11px;padding:6px 10px}
+ #playReadings b{font-size:16px}
+ #fitFoot:has(#axleSlide:not([hidden])){padding-inline:10px;gap:7px}
+ #axleSlide{gap:6px;font-size:12px}
+}
+@media(max-width:912px){
+ #playReadings button{flex-direction:column;gap:0;white-space:nowrap}
+}
 #bearingCover{width:100%;margin:0 0 12px;background:var(--tile);color:var(--primary);border:var(--line)}
 #bearingCover:hover{background:var(--hover)}
 #bridgeViews{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}

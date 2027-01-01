@@ -1,4 +1,4 @@
-// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--brushes|--bearings|--bushes|--junior] after npm run build.
+// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--brushes|--bearings|--bushes|--junior [--play]] after npm run build.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
@@ -8,6 +8,7 @@ app.whenReady().then(async()=>{
  const brushes=process.argv.includes('--brushes');
  const junior=process.argv.includes('--junior'),plain=process.argv.includes('--bushes');
  const supports=plain||junior||process.argv.includes('--bearings');
+ const playOnly=junior&&process.argv.includes('--play');
  const small=process.argv.includes('--small'),at=process.argv.indexOf('--shots');
  const win=new BrowserWindow({width:small?950:1280,height:small?580:760,useContentSize:true,frame:false,
   webPreferences:{partition:'armature-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
@@ -57,13 +58,13 @@ app.whenReady().then(async()=>{
   await js(`click('kitRide');
    document.querySelector('#barAngles [data-part=bridge]').click();
    window.axleView=k=>document.querySelector('#bridgePanel [data-view='+k+']').click();
-   axleView('bushes');0`);
+   if(!${playOnly})axleView('bushes');0`);
   await until("shown('bridgeStats')");
   if(plain){
    assert.equal(await js("shown('bearingTurn')||shown('bearingCover')"),false);
    assert.match(await js("el('fitName').textContent"),/B1300/);
    await shot('bushes');
-  }else{
+  }else if(!playOnly){
    await until("shown('bearingTurn')&&el('bearingAngle').textContent==='0°'");
    const shield=junior||!small;
    assert.equal(await js("shown('bearingCover')"),shield);
@@ -87,12 +88,50 @@ app.whenReady().then(async()=>{
    if(shield)assert.match(await js("el('bearingCover').textContent"),/Снять/);
   }
   if(junior){
-   for(const name of ['playWheel','playGear']){
-    await js("axleView('"+name+"');0");
-    await until("!shown('bearingTurn')&&!shown('bearingCover')");
-    assert.match(await js("el('fitName').textContent"),name==='playWheel'?/0,00 мм/:/0,16 мм/);
-    await shot(name);
+   async function read(shift,ring,edge,opposite,mode='gapWasher'){
+    await until("shown('axleShift')&&shown('gapBoard')&&!shown('bearingTurn')&&!shown('bearingCover')");
+    assert.deepEqual(await js(`[+el('axleShift').value,...['gapWasher','gapBoard','bridgeDepth'].map(id=>el(id).lastElementChild.textContent),el('${mode}').getAttribute('aria-pressed')]`),[shift,ring+' мм',edge+' мм',opposite+' мм','true']);
+    assert.ok(await js(`['bridgeViews','rearPlay','bridgeStats'].every(id=>{
+     const list=el('fitScroll').getBoundingClientRect(),r=el(id).getBoundingClientRect();
+     return r.top>=list.top&&r.bottom<=list.bottom;
+    })`));
+    assert.ok(await js(`['gapWasher','gapBoard','axleShift','shiftValue','fitReset'].every(id=>{
+     const r=el(id).getBoundingClientRect();
+     return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.top>0&&r.bottom<=innerHeight
+    })`));
    }
+   await js("axleView('playRest');0");
+   await read(0,'0,122','0,275','0,038');
+   await shot('assembled');
+   await js("click('gapBoard');axleView('playWheel');0");
+   await read(122,'0,000','0,153','0,160','gapBoard');
+   await shot('board');
+   await js("el('axleShift').value=42;el('axleShift').dispatchEvent(new Event('input',{bubbles:true}));0");
+   await read(42,'0,080','0,233','0,080','gapBoard');
+   await js("axleView('playGear');0");
+   await read(-38,'0,160','0,313','0,000','gapBoard');
+   await shot('away');
+   await js("click('gapWasher');0");
+   await read(-38,'0,160','0,313','0,000');
+   if(playOnly){
+    await js("el('pitCanvas').dispatchEvent(new WheelEvent('wheel',{deltaY:-1000,bubbles:true,cancelable:true}));0");
+    await shot('zoom');
+    await js("el('pitCanvas').dispatchEvent(new WheelEvent('wheel',{deltaY:1500,bubbles:true,cancelable:true}));0");
+    const {x,y}=await js("(()=>{const r=el('pitCanvas').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()");
+    page.sendInputEvent({type:'mouseDown',button:'left',x,y,clickCount:1});
+    page.sendInputEvent({type:'mouseMove',modifiers:['leftButtonDown'],x:x-39,y:y+72});
+    page.sendInputEvent({type:'mouseUp',button:'left',x:x-39,y:y+72,clickCount:1});
+    await shot('orbit');
+    await js("click('gapWasher');0");
+    await read(-38,'0,160','0,313','0,000');
+   }
+   await js("axleView('playWheel');0");
+   await read(122,'0,000','0,153','0,160');
+   await shot('seated');
+   await js("click('fitReset');0");
+   await read(0,'0,122','0,275','0,038');
+   await js("axleView('posts');0");
+   await until("!shown('gapBoard')&&!shown('axleShift')");
   }
   await js("click('kitGear');0");await until("!shown('bearingTurn')&&!shown('bearingCover')");
   assert.equal(await js("localStorage['"+key+"']"),before);

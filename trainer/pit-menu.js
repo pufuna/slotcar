@@ -134,6 +134,7 @@ export function pitMenu(world){
   previewBrush:wear=>scene?.previewBrush(wear),
   turnArm:degrees=>scene?.turnArm(degrees),
   turnBearing:(degrees,uncover)=>scene?.turnBearing(degrees,uncover),
+  slideAxle:(mm,board,reset)=>scene?.slideAxle(mm,board,reset),
   moveRoll:reading=>scene?.moveRoll(reading),
   atTable(entry,style,reset=false){
    const dest=$(entry.fitting?'formView':style?'stationPage':'deskStage');

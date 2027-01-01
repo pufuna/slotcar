@@ -1,11 +1,12 @@
 // Run from trainer with node euro-bridge-sweep.mjs. The gear, the
 // inspection view and the fitted hardware all use the assembled car.
 import assert from 'node:assert/strict';
-import {Box3,Vector3} from 'three';
+import {Box3,Vector3,Raycaster} from 'three';
 import {buildModel} from './model.js';
 import {frameList} from './equipment.js';
 import {tunedProfile,choices} from './setup.js';
 import {withBareFrame} from './inspection.js';
+import {axleReading} from './axle-gauge.js';
 import {packCar,readCar} from './grid.js';
 
 const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -108,7 +109,24 @@ function inspect(p){
  // The gear and both wheels shift together, so their relative gap
  // stays constant. Inward movement brings the gear closer to the post.
  const stops=chassis.getObjectByName('rear-spindle')?.userData.stops;
- if(stops)assert.ok(gap>stops.drive,JSON.stringify({setup:p.setup,gap,stop:stops.drive}));
+ if(stops){
+  assert.ok(gap>stops.drive,JSON.stringify({setup:p.setup,gap,stop:stops.drive}));
+  // Probe the filed edge below the axle on the actual assembled model.
+  // Read the inboard extent of the entire tooth band independently of
+  // the bearing and collar. This is the axial projection on the bench.
+  const teeth=gear.getObjectByName('teeth');
+  for(const sample of [-stops.wheel,0,.042,stops.drive]){
+   const reading=axleReading(car,sample);
+   withBareFrame(car,()=>{
+    car.updateMatrixWorld(true);
+    const ray=new Raycaster(new Vector3(origin.x,.0021,-.019),new Vector3(0,0,1),0,.004);
+    const hit=ray.intersectObjects(chassis.children.filter(m=>m.visible&&m.userData.frameCount),false)[0];
+    const face=new Box3().setFromObject(teeth,true).max.z;
+    const projected=(hit.point.z-face)*1000;
+    assert.ok(projected>0&&Math.abs(projected-reading.board)<1e-5,JSON.stringify({setup:p.setup,projected,reading}));
+   },'playRest',sample);
+  }
+ }
  assert.ok(Number.isFinite(gap)&&gap>0&&inner>0,JSON.stringify({id:p.id,setup:p.setup,gap,inner}));
  car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
  return stops?[gap,inner,gap-stops.drive]:[gap,inner];

@@ -9535,6 +9535,63 @@ test('ES-24U uses five balls per U70, shields on both sides and a solid 55 mm JK
  for(const {g} of parts)g.dispose();
 });
 
+import {axleReading,gaugeTarget,drawAxleGauge} from './axle-gauge.js';
+test('The ES-24U inspection reads the installed tooth face and moves the whole axle without moving its bearings',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<.00001,a+' versus '+b);
+ try{
+  for(const [frame,cut,spur,pinion] of [['one',0,35,8],['kolhoza',16,38,7],['split',16,38,9]]){
+   const profile=tunedProfile('junior24',null,{frame,cut,pinion,spur,module:.4});
+   const car=buildModel(profile.id,'mint',false,null,false,profile.setup);
+   const get=k=>car.getObjectByName(k),ch=get('chassis');
+   const shaft=get('rear-spindle'),bearing=get('gear-bearing'),gear=get('driven-gear');
+   const wheels=get('rear-axle'),rings=ch.children.find(m=>m.userData.rearRings);
+   car.showChassis(true);car.setWheelTravel(.076);
+   car.setWear({leftLoss:.13,rightLoss:.28});
+   const start=bearing.position.z,axle=get('rear-ride-height');
+   const original=axle.quaternion.clone();
+   const rest=axleReading(car);
+   near(rest.washer,.122);near(rest.wheel,.038);
+   if(!cut)near(rest.board,.275);
+   else assert.ok(pinion===9?rest.board>.9:rest.board<.6);
+   const target=gaugeTarget(rest,true,wheels.position.y);
+   for(let i=-39;i<=123;i++){
+    const request=i/1000,r=axleReading(car,request);
+    const shift=Math.min(.122,Math.max(-.038,request));
+    near(r.shift,shift);near(r.washer,.122-shift);near(r.wheel,.038+shift);
+    near(r.board,rest.board-shift);
+    near(gaugeTarget(r,true,wheels.position.y).z,target.z);
+    withBareFrame(car,()=>{
+     near(bearing.position.z,start-shift);near(shaft.position.z,-shift);
+     near(wheels.position.z,shift);near(rings.position.z,0);
+     assert.ok(shaft.visible&&gear.visible&&wheels.visible&&rings.visible);
+     near(axle.rotation.x,0);near(axle.rotation.z,0);
+    },'playRest',request);
+    near(shaft.position.z,0);near(bearing.position.z,start);near(wheels.position.z,0);
+    assert.deepEqual(axle.quaternion.toArray(),original.toArray());
+   }
+   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+  }
+ }finally{delete globalThis.document}
+});
+
+test('The axle dimension arrows span the projected gap at either stop and stay clear of the header at full zoom',()=>{
+ for(const board of [false,true])for(const top of [.00151,.00225,.003,.0045,.006]){
+  const coords=[],ctx={canvas:{width:1250,height:800},save(){},restore(){},beginPath(){},stroke(){},moveTo(){},lineTo(x,y){assert.ok(y>=180&&y<650);coords.push(x)}};
+  const fixed=[];
+  for(const shift of [-.038,0,.042,.122]){
+   const r={shift,washer:.122-shift,board:.275-shift};
+   coords.length=0;
+   drawAxleGauge(ctx,r,board,top,1);
+   const [x,y]=[Math.min(...coords),Math.max(...coords)];
+   assert.ok(Math.abs((y-x)*2*top*1000/800-(board?r.board:r.washer))<1e-8);
+   fixed.push(y);
+  }
+  assert.ok(Math.max(...fixed)-Math.min(...fixed)<1e-8);
+ }
+});
+
 test('ES-24U end stops close opposite gaps and restore the fitted axle after all twelve rim and frame inspections',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};

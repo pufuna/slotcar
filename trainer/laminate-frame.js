@@ -1,6 +1,6 @@
 import {solder} from './joint-finish.js';
 import * as T from 'three';
-import {laminate,boardPlans,circle,juniorPost,juniorSpindle} from './fr4.js';
+import {laminate,boardPlans,circle,juniorPost,juniorSpindle,juniorEdge} from './fr4.js';
 export {boardPlans} from './fr4.js';
 
 // Small weave only under magnification. Fade it out beyond pixel
@@ -37,7 +37,7 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   // At the inboard stop the teeth reach 16.328 mm from the centre.
   // Allow for the .075 mm bevel of the stock. Leave the opposite edge,
   // motor aperture, bearing seats and nominal blank mass unchanged.
-  const outline=p.name==='centre'?p.outline.map(([x,z])=>[x,x<=-40?Math.min(z,16.10):z]):p.outline;
+  const outline=p.name==='centre'?p.outline.map(([x,z])=>[x,x<=-40?Math.min(z,juniorEdge-.075):z]):p.outline;
   sheet(stock,outline,holes,p.base+.075,gauge-.15-skin,null,skin);
   if(foil)add(copper,stamping(outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
  }
