@@ -17998,6 +17998,66 @@ test('Fringe tips follow the actual forehead and stay above the frame on both si
  }
 });
 
+test('Rounded crown has no folds or gaps and the temple locks tuck into the finished surface',()=>{
+ const ray=new Ray(new Vector3(0,110,-9)),hit=new Vector3(),edge=new Vector3();
+ function inspect(rig,id){
+  const {mesh,nearCount}=rig,g=mesh.geometry,idx=g.index.array;
+  const {position,finish}=g.attributes,vs=[],shell=[],ends=new Set(),pole=new Set();
+  const point=i=>vs[i]??=new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  const borders=new Map();
+  for(let k=0;k<(nearCount??idx.length);k+=3){
+   const a=idx[k],b=idx[k+1],c=idx[k+2],tag=finish.getY(a);
+   if(finish.getZ(a)!==-3)continue;
+   const normal=new Vector3().subVectors(point(b),point(a)).cross(edge.subVectors(point(c),point(a))).normalize();
+   assert.ok(normal.dot(edge.subVectors(point(a),ray.origin))>0,'fold in hair layer '+tag+' on '+id);
+   if(tag>1){
+    // After 37 forehead locks the next 16 rise at the temples.
+    if(tag>=78&&tag<110)for(const v of [a,b,c]){
+     if(finish.getX(v)<.591||finish.getX(v)>.761)ends.add(v);
+    }
+    continue;
+   }
+   shell.push([point(a),point(b),point(c)]);
+   // Every edge above the buried rim must be shared, with opposite
+   // winding. Measure sharp turns above the short band at the ears.
+   for(let j=0;j<3;j++){
+    const u=idx[k+j],v=idx[k+(j+1)%3];
+    if(finish.getY(u)===1)pole.add(u);
+    if(finish.getY(u)===0&&finish.getY(v)===0)continue;
+    const reverse=v+':'+u,other=borders.get(reverse);
+    if(other){
+     if(Math.min(finish.getY(u),finish.getY(v))>.34){
+      assert.ok(normal.angleTo(other)<35*Math.PI/180,'sharp edge on '+id);
+     }
+     borders.delete(reverse);
+    }else borders.set(u+':'+v,normal);
+   }
+  }
+  assert.equal(pole.size,1);
+  assert.equal(borders.size,0);
+  assert.equal(ends.size,16*4);
+  for(const i of ends){
+   ray.direction.subVectors(point(i),ray.origin).normalize();
+   let outer=0;
+   for(const f of shell){
+    if(ray.intersectTriangle(...f,false,hit))outer=Math.max(outer,hit.distanceTo(ray.origin));
+   }
+   const gap=point(i).distanceTo(ray.origin)-outer;
+   assert.ok(gap<-.2&&gap> -1.6,'temple lock end on '+id);
+  }
+  releaseStanding(rig);
+ }
+ for(let id=0;id<48;id++){
+  const {cut}=driverStyle(id);
+  if(cut==='short'||cut==='swept')inspect(steward(id,true),id);
+ }
+ for(const cut of [0,1]){
+  const style=localStyle({cut,glasses:1});
+  inspect(steward(0,true,style),'player '+cut);
+  inspect(prizeWinner(0,style),'podium '+cut);
+ }
+});
+
 // Reference the direction used for the anisotropic highlight. Work
 // on a unit scalp, discarding the radial lift of the fine silhouette.
 // The centre of the whorl has no unique tangent.
@@ -18055,6 +18115,7 @@ test('Crown strands arch above the mesh and both ends stay buried on short and s
    const centre=k=>point(start+k).clone().lerp(point(start+k+1),.5);
    const angle=lockAngleError(centre(2),centre(6),comb);
    if(angle!==undefined)angles.push(angle);
+   let left;
    for(const offset of [0,1,4,5,8,9]){
     const p=point(start+offset);
     ray.direction.subVectors(p,ray.origin).normalize();
@@ -18063,6 +18124,8 @@ test('Crown strands arch above the mesh and both ends stay buried on short and s
      if(ray.intersectTriangle(...f,false,hit))outer=Math.max(outer,hit.distanceTo(ray.origin));
     }
     const gap=p.distanceTo(ray.origin)-outer;
+    if(offset===4)left=gap;
+    if(offset===5)assert.ok(Math.abs(left-gap)>.15&&Math.abs(left-gap)<.6,'strand tilt on '+id);
     if(offset===4||offset===5)assert.ok(gap>.3&&gap<3,'crown lift '+gap+' on '+id);
     else assert.ok(gap<-.2&&gap> -1.6,'detached tip on '+id);
    }

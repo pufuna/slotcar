@@ -127,19 +127,73 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   finish(.78+.12*(1-roots),t,-3);
   return Math.max(.39,(.91+.105*ridge*crownFade+.13*t)*(.8+.2*roots));
  }
- // Keep a copy of the actual upper surface for flyaway placement.
- // Sampling the continuous head profile again can miss the triangles
- // by several mm near the part or where the silhouette turns sharply.
+ // Keep the triangulated surface so the fine strands sit on the
+ // finished haircut. The gathered hair, cap and clipper cut have
+ // their own volume profiles and continue to use complete lofts.
  const sectors=cap||bound?44:52;
  const shell=short||sidePart?new Float32Array(lines.length*sectors*4):null;
- let offset=0;
- loft(hair,lines.map(t=>[t,1,1]),sectors,(p,a,k)=>{
-  const tone=lock(p,a,lines[k]);
-  if(shell){
-   p.toArray(shell,offset);shell[offset+3]=tone;offset+=4;
+ if(!shell){
+  loft(hair,lines.map(t=>[t,1,1]),sectors,(p,a,k)=>[hair,lock(p,a,lines[k])]);
+ }else{
+  const p=new Vector3(),pitch=2*PI/sectors;
+  const last=lines.length-1,ring=sectors*4,tip=last*ring;
+  for(let j=0;j<=last;j++)for(let k=0;k<sectors;k++){
+   const off=j*ring+4*k;
+   shell[off+3]=lock(p,pitch*k,lines[j]);
+   p.toArray(shell,off);
   }
-  return [hair,tone];
- });
+  // At the pole the closely spaced meridians describe the same
+  // point. Use a single fan so they cannot fold back on one another.
+  for(let c=0;c<4;c++){
+   let sum=0;
+   for(let k=0;k<sectors;k++)sum+=shell[tip+4*k+c];
+   for(let k=0;k<sectors;k++)shell[tip+4*k+c]=sum/sectors;
+  }
+  // Round off angular steps across the part and along the high
+  // points of the quiff. Leave the first three rows at the skin
+  // untouched and preserve the wider asymmetry of the cut.
+  const source=new Float32Array(tip+ring);
+  for(let pass=0;pass<2;pass++){
+   source.set(shell);
+   for(let j=3;j<last;j++){
+    const weight=smoothstep(lines[j],.13,.37);
+    for(let k=0;k<sectors;k++){
+     const off=j*ring+4*k;
+     const left=k?-4:ring-4,right=k===sectors-1?4-ring:4;
+     for(let c=off;c<off+4;c++){
+      const side=source[c+left]+source[c+right]-2*source[c];
+      const along=source[c-ring]+source[c+ring]-2*source[c];
+      shell[c]+=weight*(.214*side+.105*along);
+     }
+    }
+   }
+  }
+  const base=count();
+  function pair(a,b,c,d,e,f){
+   triangles.push(a,b,c,d,e,f);
+   if(!photo)reduced.push(a,b,c,d,e,f);
+  }
+  // The bottom edge is buried in the head. No disk across the skull.
+  for(let j=0;j<=last;j++){
+   const t=lines[j];
+   finish(.78+.12*(1-smoothstep(t,0,.24)),t,-3);
+   for(let k=0;k<(j===last?1:sectors);k++){
+    const off=j*ring+4*k;
+    vertex(shell[off],shell[off+1],shell[off+2],hair,shell[off+3]);
+    if(j&&j<last){
+     const u=base+j*sectors+k,v=base+j*sectors+(k+1)%sectors;
+     pair(u-sectors,v-sectors,u,u,v-sectors,v);
+    }
+   }
+  }
+  const end=count()-1,top=end-sectors;
+  for(let k=0;k<sectors;k+=2)pair(top+k,top+k+1,end,top+k+1,top+(k+2)%sectors,end);
+ }
+ function layerRow(t){
+  let j=0;
+  while(j<lines.length-2&&t>lines[j+1])j++;
+  return j+(t-lines[j])/(lines[j+1]-lines[j]);
+ }
  function surface(p,angle,row,lift){
   const u=(angle/(2*PI)%1+1)%1*sectors;
   const col=Math.floor(u),j=Math.floor(row);
@@ -149,6 +203,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   // Same diagonal as loft(). The two ends must be inside the mesh
   // even where the strip crosses the first column of the last ring.
   function sample(k){
+   if(j===lines.length-2)return (1-y)*((1-x)*shell[a+k]+x*shell[b+k])+y*shell[c+k];
    return x+y<=1?(1-x-y)*shell[a+k]+x*shell[b+k]+y*shell[c+k]:
     (x+y-1)*shell[d+k]+(1-y)*shell[b+k]+(1-x)*shell[c+k];
   }
@@ -202,20 +257,23 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
    const bang=n<37,jitter=sin(21.33*n+seed);
    const start=bang?.045*(n-18)+.014*jitter:1.55*sin(n*2.39996+seed);
    const front=smoothstep(cos(start),.18,.88);
-   const half=bang?.044+.018*sin(7.5*n+.12):.012+.009*jitter;
-   const span=bang?.49+.096*sin(n*7.4):.32+.116*(1+sin(n*1.18));
+   const half=bang?.044+.018*sin(7.5*n+.12):.007+.003*jitter;
+   const span=bang?.49+.096*sin(n*7.4):.205+.047*(1+sin(n*1.18));
    // Neighbours share a broad wave, with individual tips of different
    // lengths. Leave a small opening on either side of the part.
    const wave=sin(10.3*start+seed)+.5*sin(18.9*start-seed);
    const part=sidePart?hump((start-.47*sweep)/.13):0;
    const fall=front*(.064+.026*wave+.036*jitter)*(1-.91*part);
-   const low=bang?-fall:.015+.18*(1+cos(n*1.37));
+   const low=bang?-fall:.19+.14*(1+cos(n*1.37));
    const otherSide=sidePart&&start*sweep>.47;
    const comb=sidePart?(otherSide?.43:-.62)*Math.sign(sweep):sweep;
+   // Over the temples a sideways bend can outrun the rising
+   // hairline. Straighten the outer locks progressively.
+   const reach=bang?1-.86*smoothstep(Math.abs(start),.37,.78):1;
    for(let j=0;j<=5;j++){
     const u=j/5,t=bang?low*(1-u)**3+span*u:low+span*u,curve=sin(PI*u);
     const lean=bang?(comb*.047+.013*wave+.015*jitter)*front*(1-u)**3:0;
-    const a=start-comb*(1.37*t-.69*t*t)+.06*sin(7*t+start+seed)+.046*curve*jitter+lean;
+    const a=start+reach*(-comb*(1.37*t-.69*t*t)+.06*sin(7*t+start+seed)+.046*curve*jitter+lean);
     const k=count();
     for(const sign of [-1,1]){
      const angle=a+half*(bang?.028+.82*curve**1.45:.049+.93*curve)*sign;
@@ -230,9 +288,11 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
       p.y+=110;p.z-=9;
       shade=.82+.17*j+.12*wave;
      }else{
-      const lift=(2.17+1.17*jitter)*curve-5.8*u**4-.68;
-      shade=lock(p,angle,t,lift);
-      if(!bang)p.z+=front*1.06*(1-smoothstep(u,0,.53));
+      // Keep the lifted ends clear of the forehead, then lay the
+      // full width of the lock back onto the rounded surface.
+      const lift=bang?(1.53+.66*jitter)*curve-2.67*u**3:
+       (.96+.36*jitter)*curve-.72*(1-curve);
+      shade=surface(p,angle,layerRow(t),lift);
      }
      finish(.59+.18*u,4+2*n+.5+.5*sign,-3);
      vertex(p.x,p.y,p.z,hair,shade*(1+.13*sin(7.5*n)+.066*sign));
@@ -283,7 +343,11 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
       const lift=1.11*(.91+.37*rand)*h-4.5*u**4-2.67*(1-u)**4;
       shade=lock(p,a+dir*half*(.048+h),t,lift);
      }else{
-      const lift=(1.48+.38*rand+.52*spread)*h-.87*(1-h);
+      // Vary the tilt across the part. Keep the low edge close to
+      // the surface so a lock seen edge-on still has some depth.
+      const crest=(thin?.99:1.16)+.17*rand+.23*spread;
+      const rise=dir===(n%2?1:-1)?crest:Math.max(.35,crest-(thin?.23:.41));
+      const lift=rise*h-.87*(1-h);
       const offset=dir*half*(.052+h);
       shade=surface(p,path+cos(heading)*offset,row-sin(heading)*offset/pitch,lift);
      }
