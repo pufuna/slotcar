@@ -92,8 +92,11 @@ export function followTail(rig,dt){
 // separate knob between the scalp and the band.
 const tiedRows=[
  // height, radius, centre Z, angle towards the scalp
- [-23,1.3,-146,-.15],[-10,7.6,-148,-.08],[7,12.3,-149,.02],
- [26,16.3,-148,.09],[44,18.3,-146,.16],[61,18.9,-143,.24],
+ // The compact body ends inside the outer locks. Reserve the lowest
+ // part of the silhouette for the separate lengths of hair.
+ [-15.6,1.49,-147.8,-.13],[-5,7.18,-148.8,-.08],[6.3,11.9,-149,.01],
+ [19,15.2,-148.8,.06],[31,17.1,-147.6,.105],[43,18.3,-146,.15],
+ [55,18.95,-144.3,.21],[65,18.55,-141.9,.285],
  [75,17.4,-138,.41],[85,14.4,-132,.63],[91,12.5,-127.6,.716],
  [95,12,-124,.74],[99,12.6,-120.2,.79],[108.6,13.35,-119,.69],
  [112.9,18,-104.8,.55],[116,23,-91,.51],[125,19,-80,.68]
@@ -102,15 +105,16 @@ const tiedRows=[
 function tailPoint(p,k,a,lift,seed){
  const [y,r,z,angle]=tiedRows[k];
  const fall=Math.max(0,93-y);
- const wave=(1.97*sin(5*a-.025*fall+seed)+1.16*cos(8*a+.036*fall)+.97*cos(3*a+.031*fall))
-  *((.72+.28*smoothstep(y,59,86))*(1-.8*smoothstep(y,99,115)));
+ const wave=(1.8*sin(5*a-.018*fall+seed)+.78*cos(7*a+.021*fall)+1.12*cos(3*a+.023*fall))
+  *((.64+.36*smoothstep(y,59,86))*(1-.8*smoothstep(y,99,115)));
  const radius=r+lift+wave*smoothstep(r,1,13)*smoothstep(Math.abs(y-95),4,24);
  const depth=cos(a)*radius*(.89+.11*smoothstep(y,64,92));
  const bend=5.1*sin(fall*.038)+1.85*sin(seed+fall*.049)*smoothstep(fall,0,66);
  // The inside clears the nape while the exposed side rounds off
  // between the tight band and the wider attachment to the scalp.
- const round=k===11?smoothstep(-cos(a),-.4,.94):0;
- p.set(-3+bend+sin(a)*radius,y-depth*sin(angle)-3.4*round,z+depth*cos(angle)+4.8*round);
+ const bevel=(1-smoothstep(y,-18,8))*(1.71*sin(a+.64*seed)+.73*sin(5*a+seed));
+ const round=k===13?smoothstep(-cos(a),-.4,.94):0;
+ p.set(-3+bend+sin(a)*radius,y-depth*sin(angle)-3.4*round+bevel,z+depth*cos(angle)+4.8*round);
  return .88+.092*wave-.39*hump((y-95)/9)+.054*smoothstep(y,99,112);
 }
 
@@ -148,7 +152,7 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
  // The main volume and the ribbons have the same lay at the tie.
  // On the bun a fibre winds around the rim, then tucks in at the centre.
  const twistRate=bun?.187:0;
- loft(hair,rows.map(([y,r])=>[y,r,r]),bun?26:18,(p,a,k)=>{
+ loft(hair,rows.map(([y,r])=>[y,r,r]),bun?26:16,(p,a,k)=>{
   const left=Math.max(0,k-1),right=Math.min(rows.length-1,k+1);
   place(before,left,a+twistRate*(left-k),0,seed);
   place(after,right,a+twistRate*(right-k),0,seed);
@@ -158,33 +162,44 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
  // Each ribbon follows one joint along both edges. Choose by actual
  // length, keeping the shortest strands closest to the main motion.
  const total=bun?23:27;
- const length=bun?10:8;
+ const length=10;
  const prev=new Vector3(),next=new Vector3();
  for(let n=0;n<total;n++){
   const phase=2*PI*n/total+seed;
   const u=sin(n*8.15+seed),v=cos(n*1.517+seed);
   const fine=n%3===0;
-  const trim=12.4*u+4*v-1.6;
+  const trim=7.65*u+3.45*v-1.6;
   const tip=bun?undefined:trim>3?'tailShort':trim< -6?'tailLong':'tailCentre';
-  const width=(fine?.009:bun?.068:.125)*(.88+.21*v);
+  const gather=fine?0:.47*smoothstep(-trim,-7,7);
+  const width=(fine?(bun?.009:.015):bun?.068:.146)*(.88+.21*v);
   // Narrow the blades that separate from the bundle at the tips.
   function halfWidth(t,s){
-   const taper=bun?1:.21+.79*smoothstep(t,.04,.62);
-   return width*(.044+.956*s)*taper;
+   if(bun)return width*(.044+.956*s);
+   return width*(.039+.961*smoothstep(t,0,.15))*(1-.96*smoothstep(t,.59,1));
   }
   function sample(target,k,side){
    const t=k/length,s=sin(PI*t);
    const spread=halfWidth(t,s);
-   const twist=bun?twistRate*k+.23*u*s:.35*u*(1-t)+.23*sin(5*t+v);
-   const shape=bun?Math.min(1,2.4*s):1-t**3;
-   const lift=bun?(.63+.35*u+(fine?.89:0))*s-4.1*(1-shape):
-    (1.05+.43*v+(fine?1.23:0))*s+(6.4+5.25*u)*(1-t)**2*(fine?1:.73)-3*t**5;
+   const twist=bun?twistRate*k+.23*u*s:.28*u*(1-t)+.184*sin(4.44*t+v);
+   // Keep a few fine flyaways at the edge. The wider locks must
+   // turn in before they outgrow the compact centre of the ponytail.
+   const fan=fine?5.1+1.35*u+1.22*v:
+    2.45+.65*u+.84*v-3.85*smoothstep(k,0,1.1)*(1-smoothstep(k,1,3.8));
+   const lift=bun?(.63+.35*u+(fine?.89:0))*s-4.1*(1-Math.min(1,2.4*s)):
+    (1.26+.41*v+(fine?.81:0))*s+fan*(1-t)**3-3*t**5;
    const value=place(target,bun?k+1:k,phase+twist+side*spread,lift,seed);
    if(bun){
     target.y+=.67*s*v;target.z-=.89*v*s;
    }else{
-    target.y+=trim*(1-t)**3;
-    target.x+=4*v*(1-t)**2;
+    const end=(1-t)**2;
+    target.y+=(trim-9.3)*end;
+    target.x+=(1.89*v+.94*sin(phase*3))*end;
+    target.z+=(1.32*u+.97*cos(phase*2))*end;
+    // Longer locks lean in towards the axis as they leave
+    // the core. Preserve the edge width where the two sides converge.
+    const inset=gather*(1-smoothstep(k,0,4.1)),edge=side*4.104*s;
+    target.x+=inset*(-8.3-target.x+edge*cos(phase));
+    target.z+=inset*(-147.9-target.z-edge*sin(phase));
    }
    return value;
   }

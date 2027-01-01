@@ -436,7 +436,7 @@ export const strandAxis=`
    // gatheredHair stores the rest tangent in the unused hand channels.
    // Unpack angle before interpolation to avoid a seam around the coil.
    float phase=(fract(finish.x)-.5)*8.;
-   vHeadX=vec3(sin(phase),cos(phase),floor(finish.x));
+   vHeadX=vec3(sin(phase),cos(phase),hairRow);
    vec3 strand=normalize(nail.yzw-128.);
    float root=finish.y==2.?smoothstep(9.,11.,vHeadX.z):0.;
    axis=mix(strand,axis,root);

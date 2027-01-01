@@ -19222,7 +19222,7 @@ test('Gathered hair carries a continuous winding and the highlight follows the b
    assert.ok(Math.abs(v.length()-127)<1);
    return v.normalize();
   }
-  const sides=bun?26:18,rows=bun?13:15,bands=bun?23:27,levels=bun?11:9;
+  const sides=bun?26:16,rows=bun?13:17,bands=bun?23:27,levels=11;
   assert.equal(vertices.length,sides*rows+2*bands*levels);
   // Follow a constant azimuth on the tail, or a helix on the bun.
   // Compare the stored tangent to the independently interpolated
@@ -19265,6 +19265,43 @@ test('Gathered hair carries a continuous winding and the highlight follows the b
   const style=localStyle({cut,glasses:1});
   inspect(prizeWinner(0,style),style);
   inspect(steward(0,true,style),style);
+ }
+});
+
+test('Loose ponytail locks taper below the core without kinks or a single blunt end',()=>{
+ for(let id=0;id<48;id++){
+  const outfit=id===0?localStyle({cut:3,glasses:1}):undefined;
+  if(id&&driverStyle(id).cut!=='tied')continue;
+  const rig=prizeWinner(id,outfit);
+  const {finish,position}=rig.mesh.geometry.attributes;
+  const points=[];
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)===-3&&finish.getY(i)===2)
+    points.push(new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000));
+  }
+  const core=16*17,step=22;
+  const bottom=Math.min(...points.slice(0,core).map(v=>v.y));
+  let exposed=0,broad=0,totalAngle=0,bends=0;
+  for(let start=core;start<points.length;start+=step){
+   const centre=k=>points[start+k].clone().lerp(points[start+k+1],.5);
+   const width=k=>points[start+k].distanceTo(points[start+k+1]);
+   const length=bottom-centre(0).y;
+   // Count locks with a visible body below the main volume, as well
+   // as fine flyaways. A few nearly invisible wires aren't enough.
+   if(length>3)exposed++;
+   if(length>5&&width(2)>.55)broad++;
+   assert.ok(width(0)<.16&&width(0)<width(2));
+   for(let k=2;k<step-2;k+=2){
+    const lower=centre(k-2),middle=centre(k),upper=centre(k+2);
+    assert.ok(lower.y<middle.y&&middle.y<upper.y);
+    const angle=upper.sub(middle).angleTo(middle.sub(lower));
+    assert.ok(angle<Math.PI/10);
+    totalAngle+=angle;bends++;
+   }
+  }
+  assert.ok(exposed>=16&&broad>=8);
+  assert.ok(totalAngle/bends<Math.PI/24);
+  releaseStanding(rig);
  }
 });
 

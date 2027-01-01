@@ -31,9 +31,13 @@ export function driverSurface(shader,style,id){
     float soften=finish.y>3.5?.85:mix(1.,.64,smoothstep(.15,.43,finish.y));
     objectNormal=normalize(mix(objectNormal,n,soften));
    }
+   // Ten loose sections below the binding. Keep the material chart
+   // anchored to row eight so the highlight stays under the band.
+   float hairRow=floor(finish.x);
    if(finish.z== -3.&&finish.y==2.){
+    hairRow=max(.8*hairRow,hairRow-2.);
     // Ease the tied section back into the normals of the combed scalp.
-    float root=smoothstep(9.,11.,floor(finish.x));
+    float root=smoothstep(9.,11.,hairRow);
     vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
     objectNormal=normalize(mix(objectNormal,n,.84*root));
    }
@@ -77,7 +81,7 @@ export function driverSurface(shader,style,id){
   }
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
   if(finish.z== -3.&&(finish.y==2.||finish.y==3.)){
-   float root=finish.y==2.?smoothstep(9.,11.,floor(finish.x)):0.;
+   float root=finish.y==2.?smoothstep(9.,11.,hairRow):0.;
    vFinish.x=mix(.72,.78,root);
   }
   if(finish.z== -5.){
