@@ -316,7 +316,7 @@ function person(index,driver,photo,outfit,unplugged=false){
  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.97,.34),1.36);
  mesh.name=driver?'track-pilot':'track-marshal';mesh.receiveShadow=true;
  const lenses=style?.glasses?fitLenses(joints.head,geometry,photo):null;
- const strands=tools?.flyaways.length?fitFlyaways(mesh,tools.flyaways):null;
+ const strands=tools?.flyaways.length?fitFlyaways(mesh,tools.flyaways,slots):null;
  return {mesh,joints,nearCount,lenses,strands};
 }
 

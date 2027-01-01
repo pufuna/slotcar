@@ -158,11 +158,11 @@ export function portrait(tools,i,style,photo=false){
 }
 
 function groom(tools,i,{hair,jersey,accent,cut,glasses},photo,width,ear){
- crown(tools,i,cut,hair,photo);
+ const rim=crown(tools,i,cut,hair,photo);
  if(cut==='cap'){
   baseballCap(tools,i,jersey,accent,photo);
  }else if(cut==='bun'||cut==='tied'){
-  gatheredHair(tools,hair,accent,cut==='bun',photo,i);
+  gatheredHair(tools,hair,accent,cut==='bun',photo,i,rim);
  }
  if(glasses)spectacles(tools,width,ear,photo);
 }

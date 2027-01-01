@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {filletGeometry} from './motor-fillet.js';
 import {stock} from './instrument-parts.js';
 import {bonded,solid,melt} from './solder-job.js';
 
@@ -53,8 +54,24 @@ export function solderView(model,reading){
  group.restoreFillets=()=>ranges.forEach(restore=>restore());
  const sites=shaft.userData.fillets.map((coords,i)=>{
   const at=new T.Vector3(...coords),action=i?'right':'left';
-  const bead=part(local,'iron-solder',new T.SphereGeometry(1,32,18),
-   new T.MeshStandardMaterial({metalness:.78}),action);
+  const seam=filletGeometry(shaft.userData.seams[i]);
+  // Cold tin balls up on the foot. As it wets the surfaces, spread
+  // the same vertices onto the actual can and the edge of the frame.
+  const cold=seam.attributes.position.clone();
+  for(let k=0;k<cold.count;k++){
+   const height=.5*(1-Math.cos(Math.PI*(seam.attributes.uv.getY(k)-.17)/.83));
+   const phi=2*Math.PI*seam.attributes.uv.getX(k);
+   const radius=.16+.55*Math.sin(Math.PI*height)**.5;
+   cold.setXYZ(k,at.x+radius*Math.cos(phi),at.y+1.38*height,at.z+radius*Math.sin(phi));
+  }
+  // Match the specular highlights to the changing surface.
+  const hot=seam.attributes.position,normal=seam.attributes.normal;
+  seam.setAttribute('position',cold);seam.deleteAttribute('normal');
+  seam.computeVertexNormals();
+  seam.morphAttributes.position=[cold];
+  seam.morphAttributes.normal=[seam.attributes.normal];
+  seam.setAttribute('position',hot);seam.setAttribute('normal',normal);
+  const bead=part(local,'iron-solder',seam,new T.MeshStandardMaterial({metalness:.78}),action);
   const marker=part(local,'iron-site',new T.TorusGeometry(2.84,.12,8,56).rotateX(-Math.PI/2),
    new T.MeshBasicMaterial(),action);
   marker.position.copy(at);marker.position.y+=1.1;
@@ -64,7 +81,7 @@ export function solderView(model,reading){
    new T.MeshBasicMaterial({visible:false,side:T.DoubleSide}),action);
   const flux=part(local,'iron-flux',new T.SphereGeometry(1,16,12),
    new T.MeshStandardMaterial({roughness:.43}),action);
-  flux.scale.set(.86,.2,2.56);flux.position.copy(at);flux.position.y+=.087;
+  flux.scale.set(.78,.09,.8);flux.position.copy(at);flux.position.y+=.032;
   return {at,bead,marker,flux};
  });
  const tip=pencil(local);
@@ -89,8 +106,7 @@ export function solderView(model,reading){
   sites.forEach(({at,bead,marker,flux},i)=>{
    const p=m.pads[i],bad=p.burn===1;
    bead.visible=p.tin;
-   bead.position.copy(at);bead.position.y+=.5*(1-p.wet);
-   bead.scale.set(.9-.19*p.wet,.94-.43*p.wet,1+1.4*p.wet);
+   bead.morphTargetInfluences[0]=1-p.wet;
    bead.material.roughness=p.temp>=melt?.13:bonded(p)?.33:.64;
    bead.material.color.setHex(bad?0x4f3727:p.wet?0xebe6d9:0x9c9b95);
    flux.visible=p.tin||p.burn>0;

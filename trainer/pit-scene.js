@@ -175,7 +175,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
  }
  let env=environment();
  const seats=new Map(),target=new T.Vector3();
- let drawer,tools,editing=false,task,bar,focusSeat,covered=false,gearView=false;
+ let drawer,tools,editing=false,task,bar,focusSeat,covered=false,gearView=false,wheelSide=0;
  const points=pointers(canvas,world,invalidate);
  let count=0,x=0,tall=false,detail=false,wide=false,yaw=0,angle=.59,zoom=1,frame,drag,venue;
  const lens=new BenchZoom(),anchor=new T.Vector3();
@@ -230,7 +230,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
   let distance;
   if(task==='roll'){
    distance=focusSeat.tool?instrumentCamera(camera,focusSeat.tool,row,zoom,yaw,angle):
-    rollCamera(camera,focusSeat.main,row,zoom,yaw,angle,gearView);
+    rollCamera(camera,focusSeat.main,row,zoom,yaw,angle,gearView,wheelSide);
   }else if(task==='tyreBox'){
    camera.fov=36;
    distance=Math.max(.254,.37/camera.aspect)*zoom;
@@ -401,6 +401,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    points.set(null);
    task=desk?.task;
    gearView=!!desk?.gearView;
+   wheelSide=desk?.wheelSide??0;
    bar=[...pinViews,...frontViews,...playViews,'solder','bridge','posts','frontBar','rearBar','torsion','brace','mount','ballast','escTop','escBack'].includes(task);
    tools=desk&&(!task||desk.tray)?checkDesk(desk.data):null;
    const frames=desk?.variants;
@@ -500,8 +501,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
    if(reset){
     zoom=1;
     if(task==='roll'){
-     angle=gearView?1.13:entries[0].coastView?.49:.072;
-     yaw=gearView?1.26:entries[0].coastView?-.16:.115;
+     angle=wheelSide?.31:gearView?1.13:entries[0].coastView?.49:.072;
+     yaw=wheelSide?wheelSide*.98:gearView?1.26:entries[0].coastView?-.16:.115;
      if(focusSeat.tool){
       const measure=entries[0].reading.measurement;
       if(measure.station==='iron'){angle=.61;yaw=.35}

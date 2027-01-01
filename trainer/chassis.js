@@ -1,3 +1,4 @@
+import {fitSolderJoints} from './motor-fillet.js';
 import {solder} from './joint-finish.js';
 import {closedArch,shellShift,shellUnit} from './shell-fit.js';
 import {archView} from './arch-view.js';
@@ -13,7 +14,7 @@ import {brushKit} from './contacts.js';
 import {fitBrushes} from './brush-view.js';
 import {formulaParts,panEdge} from './formula-spec.js';
 import {fitEuroField} from './euro-casing.js';
-import {euroField,formulaField} from './euro-field.js';
+import {euroField,formulaField,euroHousing} from './euro-field.js';
 import {hawkBell} from './hawk.js';
 import {hawkSpec,bellSpec,rotorSpec,productionMotor,usesFalcon} from './equipment.js';
 import {openBell} from './open-motor.js';
@@ -30,7 +31,7 @@ import {buildFrame,stamping} from './frame.js';
 import {drives,sideGear} from './drive.js';
 import {gearDimensions} from './gearing.js';
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
 const tau=2*Math.PI;
@@ -159,7 +160,8 @@ function assembly(car,id,setup){
  ctx.translate(320,176);ctx.scale(3.2,3.2);
  ctx.shadowColor='#000';ctx.shadowBlur=12;
  ctx.fillStyle='#0009';
- buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
+ const lands=f||g7||setup?.drive==='bldc'?null:[];
+ buildFrame(id,{lands,setup,add,box,metal,steel,brass,titanium,ink,rod,xs,edge,y,rear,ctx});
  // Indexed batches keep frame blanks first. Stop the brushed finish
  // before adding the axle, motor and other turned parts in the same mesh.
  const blanks=new Map();
@@ -336,7 +338,8 @@ function assembly(car,id,setup){
    const pole=part(shaft,'field-segments',combine(blocks),field);
    pole.userData={side:s,count:pack.shares.length,code:pack.code};
   }
-  const shell=stamping(profile,[],half*2,.035).rotateX(-Math.PI/2);
+  // Retain the stamped ends but smooth the rolled wall of the can.
+  const shell=toCreasedNormals(stamping(profile,[],half*2,.035),.53).rotateX(-Math.PI/2);
   if(can)part(shaft,'can-cheek',shell,strap).position.z=half;
   else if(boxed)motor(strap,shell,0,0,half);
   else{
@@ -502,13 +505,12 @@ function assembly(car,id,setup){
   const indices=list.reduce((n,g)=>n+(g.index??g.attributes.position).count,0);
   detached.set(mat,indices);
  }
- // Bent steel saddle between the can and the rear cradle. Keep the
- // bearing and shaft exposed in the cut-out above the lower flange.
- // The .76 mm lower flange sits on the FR4 top face, independently
- // of wheel diameter. Leave the actual shaft at the gear mesh height.
- const baseY=((g7?wingSeat(setup?.frame)+.74:
-  id==='junior24'?.8+laminate(setup?.frame).gauge+.74:1.96)-rear.y)*gearMM/scaleMM;
- for(const s of [-1,1]){
+ // The in-line motor and the wing car have their own brackets.
+ if(lands){
+  const housing=open||compact&&!salon?euroHousing(pack):null;
+  fitSolderJoints({shaft,seat,half,width,height,housing,stock:lands,steel,motor});
+ }else for(const s of [-1,1]){
+  const baseY=((g7?wingSeat(setup?.frame)+.74:1.96)-rear.y)*gearMM/scaleMM;
   const z=s*(half+.76);
   mbox(titanium,0,baseY,z,12.8,.64,g7?1.44:4.48);
   for(const a of [-1,1]){
@@ -518,19 +520,9 @@ function assembly(car,id,setup){
   if(falcon){
    for(const a of [-1,1])mbox(steel,a*8.02,baseY+.53,z,5.1,.75,2.4);
   }else if(f)mbox(steel,0,baseY-.36,z,28,.76,2.55);
-  else if(g7){
+  else{
    const foot=wingFoot(seat,tilt,9,s*(half-.06));
    motor(steel,stamping(foot,[],.72,.02),0,baseY-.72,0);
-  }else mbox(steel,0,baseY-.36,s*12.7,9,.76,7.71);
- }
- if(!f&&!g7){
-  // Save the two centre lines in shaft coordinates for the bench iron.
-  shaft.userData.fillets=[];
-  for(const s of [-1,1]){
-   const bead=new T.SphereGeometry(1,16,10);
-   const at=[4.32,baseY-.05,s*12.6];
-   shaft.userData.fillets.push(at);
-   motor(steel,solder(bead).scale(.71,.51,2.4),...at);
   }
  }
  for(const [m,geos] of motorParts){
@@ -565,7 +557,8 @@ function assembly(car,id,setup){
    const sleeve=new T.CylinderGeometry(1.23,1.23,x<0?2.45:.74,24).rotateZ(Math.PI/2).scale(1,1,1.91);
    add(x<0?metal(0xc22515,.09):titanium,sleeve,x,x<0?5.4:3.72,z);
   }
-  add(steel,rod(.96,6.6),-27,3,0);
+  // The transverse stop rests on the two rear keepers of the centre blade.
+  add(steel,rod(.74,6.05),-23,2.95,0);
   for(const s of [-1,1]){
    add(steel,rod(2.18,.4),rear.x,rear.y,11.38*s);
    add(titanium,rod(1.97,.28),rear.x,rear.y,11.12*s);

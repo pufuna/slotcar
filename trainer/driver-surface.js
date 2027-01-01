@@ -349,6 +349,20 @@ export function driverSurface(shader,style,id){
   float fineSkin=1.-smoothstep(.38,1.22,pixelSize);
   float surface=vFinish.z;
   float nailGloss=0.;
+  // The two wraps are made of ribbed elastic. Work in the tilted
+  // cross section, with a whole number of stitches around each turn.
+  if(abs(surface+.375)<.04){
+   vec2 offset=vPanel.yz-vec2(95.,-124.);
+   vec2 radial=vec2(vPanel.x+3.,dot(offset,vec2(-.674,.739)));
+   float phase=atan(radial.x,radial.y+.00001);
+   float lift=dot(offset,vec2(.739,.674))-.64*cos(3.*phase);
+   float fade=1.-smoothstep(.19,.62,pixelSize);
+   float ridge=sin(86.*phase+1.1*lift+.7*sin(5.*lift));
+   float stitch=cos(137.*phase-6.1*lift);
+   float weave=grain(vPanel.xy*2.7+.9*vPanel.z);
+   diffuseColor.rgb*=1.+fade*(.135*ridge+.064*stitch+.26*weave);
+   diffuseColor.rgb*=1.-.3*exp(-2.2*lift*lift);
+  }
   if(surface< -14.5)diffuseColor.rgb=surface> -15.5?
    denim(diffuseColor.rgb,vPanel,pixelSize):sneaker(diffuseColor.rgb,vPanel,surface,pixelSize);
   if(surface< -2.5&&surface> -3.5)diffuseColor.rgb=locks(diffuseColor.rgb,vPanel,vPlate,pixelSize);

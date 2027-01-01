@@ -222,6 +222,10 @@ export function workplace(ui){
    if(page!=='roll')return false;
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
    if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
+   if(!$('rollWheels').hidden&&(e.code==='KeyQ'||e.code==='KeyE')){
+    if(!e.repeat)roll.handle(e.code==='KeyQ'?'up':'down');
+    return true;
+   }
    if(e.code==='KeyN'){roll.handle('rear');return true}
    if(!$('ironPanel').hidden){
     if(e.repeat&&['Space','KeyX','Enter','KeyC'].includes(e.code))return true;

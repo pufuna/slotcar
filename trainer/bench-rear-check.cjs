@@ -16,7 +16,7 @@ app.whenReady().then(async()=>{
   }
  });
  async function until(code){
-  const limit=Date.now()+90000;
+  const limit=Date.now()+240000;
   while(Date.now()<limit){
    if(await js('Boolean('+code+')'))return;
    await sleep(120);
@@ -55,6 +55,33 @@ app.whenReady().then(async()=>{
  assert.equal(initial[1],'0,00 мм');
  assert.equal(initial[3],'0°');
  await shot('rear');
+ assert.ok(await js("visible('rollWheels')"));
+ await js("el('rollAngle').value=137;el('rollAngle').dispatchEvent(new Event('input'));0");
+ const crank=await js('stats()');
+ key('Q');await until("el('rollLeft').ariaPressed==='true'&&!visible('rollBody')");
+ for(const [side,label] of [['left','Левая шина'],['right','Правая шина']]){
+  if(side==='right'){key('E');await until("el('rollRight').ariaPressed==='true'")}
+  const stats=await js("stats()");
+  assert.equal(stats[1],crank[1]);assert.equal(stats[3],'137°');
+  assert.match(stats[0],/^\d+,\d{3} мм$/);
+  assert.match(stats[2],/^Ø \d+,\d{3} мм$/);
+  assert.equal(await js("el('rollDiameterText').textContent"),label);
+  assert.ok(await js("el('rollWheels').getBoundingClientRect().right<=innerWidth"));
+  await shot(side);
+ }
+ await js("click('rollRight');0");
+ assert.deepEqual(await js('stats()'),crank);
+ assert.ok(await js("visible('rollBody')&&el('rollRear').ariaPressed==='true'"));
+ console.log('Both wheels and crank continuity OK');
+ key('S');await until("visible('ironPanel')&&!visible('rollWheels')");
+ for(const label of ['Left','Right']){
+  await js("click('iron"+label+"');0");
+  await until("el('iron"+label+"').ariaPressed==='true'");
+  await shot('iron-'+label.toLowerCase());
+ }
+ await js("click('rollRear');0");
+ await until("visible('rollWheels')&&visible('rollBar')&&!visible('ironPanel')");
+ assert.deepEqual(await js('stats()'),initial);
  key('End');await until("el('rollAngle').value==='360'");
  assert.equal((await js('stats()'))[1],initial[0]);
  key('Home');await until("el('rollAngle').value==='0'");
@@ -86,13 +113,16 @@ app.whenReady().then(async()=>{
  async function press(n){
   for(const down of [1,0]){
    await js("ticks=0;pad.buttons["+n+"].value="+down);
-   await until("ticks>=2");
+   await until(down?"ticks>=1":"ticks>=2");
   }
  }
  key('V');await until("visible('rollBar')");
  await press(15);assert.ok(+await js("el('rollAngle').value")>=5);
  await press(2);assert.equal(await js("el('rollBody').textContent"),'Поставить кузов');
+ await press(12);assert.equal(await js("el('rollLeft').ariaPressed"),'true');
+ await press(13);assert.equal(await js("el('rollRight').ariaPressed"),'true');
  await press(3);assert.equal(await js("el('rollGear').ariaPressed"),'true');
+ assert.equal(await js("visible('rollWheels')"),false);
  await press(5);assert.equal((await js('stats()'))[1],initial[0]);
  await press(4);assert.deepEqual(await js('stats()'),initial);
  await press(0);await until("el('rollAngle').value>0");

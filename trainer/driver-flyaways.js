@@ -1,3 +1,4 @@
+import {tailWeight} from './driver-tail.js';
 import {BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,ShaderMaterial,
  SkinnedMesh,Vector3,Vector4,DoubleSide} from 'three';
 
@@ -5,29 +6,50 @@ import {BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,ShaderMateri
 // the opaque pilot so they soften over both the collar and the room.
 // The two vertices of each section share one moving centre. UV carries
 // its side and the physical radius, normal is the local hair tangent.
-function fibreGeometry(owner,paths){
- const {position:p,color,skinIndex,skinWeight}=owner.attributes;
+function fibreGeometry(owner,paths,slots){
+ const {position:p,color,skinIndex}=owner.attributes;
  const points=[],axes=[],tints=[],uv=[],bones=[],weights=[],indices=[];
- const a=new Vector3(),b=new Vector3(),axis=new Vector3(),tone=new Vector3();
- const at=(v,i)=>v.fromBufferAttribute(p,i);
+ const a=new Vector3(),b=new Vector3(),pos=new Vector3(),axis=new Vector3(),ink=new Vector3();
  for(const {first,rows} of paths){
-  for(let row=0;row<rows;row++){
-   const i=first+2*row,base=points.length/3;
-   const lo=row?i-2:i,hi=row+1<rows?i+2:i;
-   axis.addVectors(at(a,hi),at(b,hi+1)).sub(at(a,lo)).sub(at(b,lo+1)).normalize();
-   at(a,i);at(b,i+1);
-   const radius=.5*a.distanceTo(b);
-   a.lerp(b,.5);
-   tone.fromBufferAttribute(color,i).lerp(b.fromBufferAttribute(color,i+1),.5);
+  const tip=skinIndex.getY(first);
+  const guides=Array.from({length:rows},(_,j)=>{
+   const i=first+2*j;
+   a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);
+   return {
+    radius:.5*a.distanceTo(b),
+    point:a.clone().lerp(b,.5),
+    tint:new Vector3().fromBufferAttribute(color,i).lerp(b.fromBufferAttribute(color,i+1),.5)
+   };
+  });
+  const start=points.length/3;
+  function sample(mid,direction,tone,radius){
+   const base=points.length/3;
+   const [joint,second,x,y]=tailWeight(mid.y,mid.z,slots,tip);
    for(const side of [-1,1]){
-    points.push(a.x,a.y,a.z);
-    axes.push(axis.x,axis.y,axis.z);
+    points.push(mid.x,mid.y,mid.z);
+    axes.push(direction.x,direction.y,direction.z);
     tints.push(tone.x,tone.y,tone.z);
     uv.push(side,radius);
-    bones.push(skinIndex.getX(i),skinIndex.getY(i),0,0);
-    weights.push(skinWeight.getX(i),skinWeight.getY(i),0,0);
+    bones.push(joint,second,0,0);
+    weights.push(x,y,0,0);
    }
-   if(row)indices.push(base-2,base-1,base,base,base-1,base+1);
+   if(base!==start)indices.push(base-2,base-1,base,base,base-1,base+1);
+  }
+  for(let j=0;j<rows;j++){
+   const prev=guides[Math.max(0,j-1)],left=guides[j],right=guides[Math.min(j+1,rows-1)];
+   axis.subVectors(right.point,prev.point).normalize();
+   sample(left.point,axis,left.tint,left.radius);
+   // Halfway along a Catmull-Rom span, using the derivative of
+   // the same curve as its tangent. Retain the exact taper at the
+   // tip and leave the two intervals hidden by the elastic alone.
+   if(j===0||j>=rows-3)continue;
+   const next=guides[j+2];
+   pos.addVectors(left.point,right.point).multiplyScalar(9)
+    .sub(prev.point).sub(next.point).multiplyScalar(1/16);
+   axis.subVectors(right.point,left.point).multiplyScalar(11)
+    .add(prev.point).sub(next.point).normalize();
+   ink.copy(left.tint).lerp(right.tint,.5);
+   sample(pos,axis,ink,(left.radius+right.radius)*.5);
   }
  }
  const g=new BufferGeometry();
@@ -38,7 +60,7 @@ function fibreGeometry(owner,paths){
  return g;
 }
 
-export function fitFlyaways(owner,paths){
+export function fitFlyaways(owner,paths,slots){
  const viewport=new Vector4();
  const material=new ShaderMaterial({
   transparent:true,depthWrite:false,forceSinglePass:true,side:DoubleSide,vertexColors:true,
@@ -78,7 +100,7 @@ export function fitFlyaways(owner,paths){
     #include <colorspace_fragment>
    }`
  });
- const mesh=new SkinnedMesh(fibreGeometry(owner.geometry,paths),material);
+ const mesh=new SkinnedMesh(fibreGeometry(owner.geometry,paths,slots),material);
  mesh.name='pilot-flyaways';
  mesh.bind(owner.skeleton,owner.bindMatrix);
  mesh.boundingSphere=owner.boundingSphere;

@@ -14518,7 +14518,7 @@ test('Only a magnified bench uses cursor depth and a failed pass cannot leave a 
  optics.dispose();
 });
 
-import {rollReading,placeRoll,rollCamera} from './bench-roll.js';
+import {rollReading,placeRoll,rollCamera,wheelReading} from './bench-roll.js';
 
 test('Bench roll turns the fitted gear pair without tyre wear and keeps every guide in the slot',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -14566,6 +14566,52 @@ test('Bench roll turns the fitted gear pair without tyre wear and keeps every gu
    }
   }
   releaseDisplay(plate);
+ }finally{delete globalThis.document}
+});
+
+test('Rear wheel close-ups follow either worn shoulder and keep the motor angle on a rotated bench',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const row=new Group();
+  row.scale.setScalar(.001);row.rotation.y=-1.87;row.position.set(1,.74,-2);
+  const camera=new PerspectiveCamera(32,950/500,.002,60);
+  for(const id of slots){
+   const profile=tunedProfile(id),model=displayCar(profile,undefined,false,undefined,true);
+   const wear=new TyreSet(id,profile.setup);
+   wear.advance(410,410,.86);
+   const original=JSON.stringify(wear);
+   row.add(model);model.position.set(0,18.1,121);
+   model.showChassis(true);model.setWear(wear);
+   const wheels=model.getObjectByName('rear-wheels');
+   const {rim,edge}=wear.wheels;
+   for(const name of ['tyres','rims','hubs']){
+    const shader={...ShaderLib.standard,uniforms:{}};
+    wheels.getObjectByName(name).material.onBeforeCompile(shader);
+    const section=shader.uniforms.wheelSection.value;
+    assert.ok(Math.abs(section.x*model.scale.z-edge)<1e-6);
+    assert.ok(Math.abs(section.y*model.scale.z-rim.width)<1e-6);
+    assert.ok(Math.abs(2*section.z*model.scale.y-rim.diameter)<1e-6);
+   }
+   for(const deg of [0,137,360]){
+    placeRoll(model,rollReading(profile,wear,deg));
+    const angle=wheels.rotation.z;
+    for(const side of [-1,1]){
+     const sample=wheelReading(wear,side);
+     assert.equal(sample.diameter,2*(wear.freshRadius-(side<0?wear.leftLoss:wear.rightLoss)));
+     assert.equal(sample.bed,side<0?wear.bedLeft:wear.bedRight);
+     assert.equal(2*sample.wall+rim.diameter,sample.diameter);
+     rollCamera(camera,model,row,1,side*.98,.31,false,side);
+     camera.updateProjectionMatrix();
+     const p=new Vector3(0,0,side*(edge-.35*rim.width)/model.scale.z);
+     wheels.localToWorld(p).project(camera);
+     assert.ok(Math.hypot(p.x,p.y)<1e-6&&Math.abs(p.z)<1,id);
+     assert.equal(wheels.rotation.z,angle);
+    }
+   }
+   assert.equal(JSON.stringify(wear),original);
+   releaseDisplay(model);
+  }
  }finally{delete globalThis.document}
 });
 
@@ -15730,6 +15776,48 @@ test('Solder requires the original assembly, both cold ends, and an explicit sin
  const bl=usedCar('prod24',{drive:'bldc'});
  assert.ok(!solderable(bl.car)&&!fitSolder(bl,solderTwo(bl)));
 });
+test('Solder toes stay on the actual centre stamping through the full mesh adjustment',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of slots)for(const [frame] of frameList(id)){
+   // Cover both standard gear sets and the far ends of the motor opening.
+   const extra=frame==='one'?[{module:.35,cut:16,pinion:10,spur:44}]:
+    frame==='c26'?[{module:.3,pinion:8,spur:43}]:[];
+   for(const pair of [{},...extra]){
+    const profile=tunedProfile(id,null,{frame,...pair});
+    if(!solderable(profile))continue;
+    const model=displayCar(profile,undefined,false,undefined,true);
+    const shaft=model.getObjectByName('motor-assembly'),chassis=model.getObjectByName('chassis');
+    const {fillets,seams}=shaft.userData;
+    assert.equal(fillets.length,2);
+    const meshes=chassis.children.filter(m=>m.isMesh&&m.userData.frameCount);
+    for(const m of meshes)m.geometry.setDrawRange(0,m.userData.frameCount);
+    for(const offset of [-.06,.11]){
+     model.setMotorSeat(offset);model.updateMatrixWorld(true);
+     for(const [k,pad] of fillets.entries()){
+      const label=[id,frame,k,offset].join(' ');
+      assert.ok(seams[k].root[1]>pad[1],label);
+      assert.ok(pad[2]*seams[k].root[2]>0,label);
+      for(let j=0;j<=8;j++){
+       const point=new Vector3(...pad),a=j*Math.PI/4;
+       if(j<8){
+        const {axis,span}=seams[k],u=.66*Math.cos(a),v=.94*span*Math.sin(a);
+        point.x+=u*Math.cos(axis)+v*Math.sin(axis);
+        point.z+=v*Math.cos(axis)-u*Math.sin(axis);
+       }
+       shaft.localToWorld(point);
+       const ray=new Raycaster(point.add(new Vector3(0,.15,0)),new Vector3(0,-1,0),0,.3);
+       assert.ok(ray.intersectObjects(meshes,false).some(h=>Math.abs(h.distance-.15)<.01),label);
+      }
+     }
+    }
+    releaseDisplay(model);
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
 test('Solder iron sits on the two real feet, clears the disconnected leads and restores every draw range',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
@@ -15748,6 +15836,12 @@ test('Solder iron sits on the two real feet, clears the disconnected leads and r
    const job=new SolderJob(s),tool=instruments(main,job.snapshot());
    root.add(tool);
    const tip=tool.getObjectByName('iron-tip');
+   const {position:[cold],normal:[normals]}=tool.getObjectByName('iron-solder').geometry.morphAttributes;
+   for(const axis of ['getX','getZ']){
+    const coords=Array.from({length:cold.count},(_,i)=>cold[axis](i));
+    assert.ok(Math.max(...coords)-Math.min(...coords)>1.3);
+   }
+   assert.ok(normals.array.every(Number.isFinite));
    assert.ok(meshes.some(m=>m.userData.beforeSolder>0&&m.geometry.drawRange.count===m.userData.beforeSolder));
    assert.ok(meshes.some(m=>m.userData.beforeLeads!=null&&m.geometry.drawRange.count===m.userData.beforeLeads));
    assert.equal(at.length,2);
@@ -19161,7 +19255,7 @@ test('The angled elastic holds a narrow tail at the pivot while the moving ends 
      outer=Math.max(outer,radius);fixed++;
     }
     if(position.getY(i)<-.015){x.push(lateral);y.push(up)}
-   }else if(Math.abs(depth)<7&&radius<17&&finish.getZ(i)===0){
+   }else if(Math.abs(depth)<7&&radius<17&&finish.getZ(i)===-.375){
     assert.equal(skinWeight.getY(i),0);
     inner=Math.min(inner,radius);rim++;
    }
@@ -19222,7 +19316,7 @@ test('Gathered hair carries a continuous winding and the highlight follows the b
    assert.ok(Math.abs(v.length()-127)<1);
    return v.normalize();
   }
-  const sides=bun?26:16,rows=bun?13:17,bands=bun?23:27,levels=11;
+  const sides=bun?26:16,rows=bun?13:12,bands=bun?23:27,levels=11;
   assert.equal(vertices.length,sides*rows+2*bands*levels);
   // Follow a constant azimuth on the tail, or a helix on the bun.
   // Compare the stored tangent to the independently interpolated
@@ -19268,6 +19362,59 @@ test('Gathered hair carries a continuous winding and the highlight follows the b
  }
 });
 
+test('Ponytail roots share a closed seam with the crown in both pilot topologies',()=>{
+ function inspect({mesh,joints,nearCount}){
+  const g=mesh.geometry,idx=g.index.array;
+  const {finish:f,position,skinWeight,skinIndex,normal}=g.attributes;
+  const roots=[],core=[];
+  const point=i=>new Vector3().fromBufferAttribute(position,i);
+  for(let i=0;i<f.count;i++){
+   if(f.getZ(i)!==-3)continue;
+   if(f.getY(i)===2)core.push(i);
+   if(Math.abs(f.getY(i)-.68)<1e-6)roots.push(i);
+  }
+  assert.equal(roots.length,80);
+  const binding=new Set(roots);
+  for(const [k,i] of roots.entries()){
+   assert.equal(mesh.skeleton.bones[skinIndex.getX(i)],joints.head);
+   assert.equal(skinWeight.getX(i),1);
+   assert.ok(Math.abs(new Vector3().fromBufferAttribute(normal,i).length()-1)<1e-5);
+   if(k%5===0)assert.ok(point(i).distanceTo(point(core[11*16+k/5]))<1e-7);
+  }
+  for(const [start,end] of nearCount?[[0,nearCount],[nearCount,idx.length]]:[[0,idx.length]]){
+   const seam=[],edges=new Map();
+   let faces=0;
+   for(let i=start;i<end;i+=3){
+    const tri=[idx[i],idx[i+1],idx[i+2]];
+    if(!tri.every(k=>f.getZ(k)===-3&&f.getY(k)<=1))continue;
+    const joined=tri.some(k=>binding.has(k));
+    if(joined){
+     const [a,b,c]=tri.map(point);
+     assert.ok(b.sub(a).cross(c.sub(a)).length()>1e-8);
+     faces++;
+    }
+    for(let j=0;j<3;j++){
+     const x=tri[j],y=tri[(j+1)%3],edge=Math.min(x,y)*position.count+Math.max(x,y);
+     if(!edges.has(edge))edges.set(edge,[]);
+     edges.get(edge).push(x<y?1:-1);
+     if(joined&&!binding.has(x)&&!binding.has(y))seam.push(edge);
+    }
+   }
+   assert.equal(faces,160);
+   assert.equal(new Set(seam).size,16);
+   for(const edge of seam)assert.deepEqual(edges.get(edge).sort(),[-1,1]);
+  }
+ }
+ for(let id=0;id<48;id++){
+  const style=id===0?localStyle({cut:3}):driverStyle(id);
+  if(style.cut!=='tied')continue;
+  for(const rig of [prizeWinner(id,style),steward(id,true,style)]){
+   inspect(rig);
+   releaseStanding(rig);
+  }
+ }
+});
+
 test('Fine flyaways track the skinned guides in one soft pass with no opaque duplicate',()=>{
  const camera=new OrthographicCamera(-1,1,1,-1,.1,10),origin=new Vector3();
  for(const cut of outfitOptions.cut.keys()){
@@ -19284,8 +19431,8 @@ test('Fine flyaways track the skinned guides in one soft pass with no opaque dup
    assert.ok(strands.material.transparent&&strands.material.depthTest&&!strands.material.depthWrite);
    assert.ok(strands.material.forceSinglePass);
    const g=strands.geometry,{position,normal,uv}=g.attributes;
-   assert.equal(g.index.count,9*10*6);
-   assert.equal(position.count,9*11*2);
+   assert.equal(g.index.count,9*17*6);
+   assert.equal(position.count,9*18*2);
    if(!nearCount)assert.ok(g.index.count+mesh.geometry.index.count+lenses.geometry.index.count<=12500*3);
    const opaque=new Set(mesh.geometry.index.array);
    const {finish,position:p}=mesh.geometry.attributes;
@@ -19293,15 +19440,34 @@ test('Fine flyaways track the skinned guides in one soft pass with no opaque dup
    for(let i=0;i<finish.count;i++){
     if(finish.getZ(i)===-3&&finish.getY(i)===2&&!opaque.has(i))guides.push(i);
    }
-   assert.equal(guides.length,position.count);
+   assert.equal(guides.length,9*11*2);
    const a=new Vector3(),b=new Vector3(),c=new Vector3();
+   // Seven new half-steps per filament. Compare them to the cubic
+   // through the four original control points around each interval.
+   const rows=[0,1,3,5,7,9,11,13,15,16,17];
+   const guide=i=>rows.indexOf(i%36/2);
+   const start=i=>22*Math.floor(i/36);
+   function centre(i,k){
+    const j=start(i)+k*2;
+    return a.fromBufferAttribute(p,guides[j]).lerp(b.fromBufferAttribute(p,guides[j+1]),.5).clone();
+   }
    for(let i=0;i<position.count;i+=2){
-    a.fromBufferAttribute(p,guides[i]);b.fromBufferAttribute(p,guides[i+1]);
-    assert.ok(Math.abs(uv.getY(i)*2-a.distanceTo(b))<1e-8);
     assert.ok(uv.getY(i)>0&&uv.getY(i)<.0006);
     assert.deepEqual([uv.getX(i),uv.getX(i+1)],[-1,1]);
     assert.ok(Math.abs(c.fromBufferAttribute(normal,i).length()-1)<1e-6);
-    assert.ok(c.fromBufferAttribute(position,i).distanceTo(a.lerp(b,.5))<1e-7);
+    c.fromBufferAttribute(position,i);
+    if(guide(i)<0){
+     const j=i%36/4;
+     const mid=centre(i,j).add(centre(i,j+1)).multiplyScalar(9)
+      .sub(centre(i,j-1)).sub(centre(i,j+2)).multiplyScalar(1/16);
+     assert.ok(c.distanceTo(mid)<1e-7);
+     assert.ok(Math.abs(uv.getY(i)*2-uv.getY(i-2)-uv.getY(i+2))<1e-8);
+    }else{
+     const j=start(i)+2*guide(i);
+     a.fromBufferAttribute(p,guides[j]);b.fromBufferAttribute(p,guides[j+1]);
+     assert.ok(Math.abs(uv.getY(i)*2-a.distanceTo(b))<1e-8);
+     assert.ok(c.distanceTo(a.lerp(b,.5))<1e-7);
+    }
    }
    for(const yaw of [-1,0,1]){
     mesh.rotation.y=-.3;mesh.scale.setScalar(.97);
@@ -19310,8 +19476,14 @@ test('Fine flyaways track the skinned guides in one soft pass with no opaque dup
     for(let i=0;i<position.count;i+=2){
      strands.getVertexPosition(i,c);
      assert.ok(c.equals(strands.getVertexPosition(i+1,b)));
-     mesh.getVertexPosition(guides[i],a);mesh.getVertexPosition(guides[i+1],b);
-     assert.ok(c.distanceTo(a.lerp(b,.5))<.0001);
+     if(guide(i)<0){
+      strands.getVertexPosition(i-2,a);strands.getVertexPosition(i+2,b);
+      assert.ok(c.distanceTo(a.lerp(b,.5))<.0015);
+     }else{
+      const k=start(i)+2*guide(i);
+      mesh.getVertexPosition(guides[k],a);mesh.getVertexPosition(guides[k+1],b);
+      assert.ok(c.distanceTo(a.lerp(b,.5))<.0001);
+     }
     }
    }
    if(nearCount){
@@ -19340,7 +19512,7 @@ test('Loose ponytail locks taper below the core without kinks or a single blunt 
    if(finish.getZ(i)===-3&&finish.getY(i)===2)
     points.push(new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000));
   }
-  const core=16*17,step=22;
+  const core=16*12,step=22;
   const bottom=Math.min(...points.slice(0,core).map(v=>v.y));
   let exposed=0,broad=0,totalAngle=0,bends=0;
   for(let start=core;start<points.length;start+=step){

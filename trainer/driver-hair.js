@@ -128,10 +128,10 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   return Math.max(.39,(.91+.105*ridge*crownFade+.13*t)*(.8+.2*roots));
  }
  // Keep the triangulated surface so the fine strands sit on the
- // finished haircut. The gathered hair, cap and clipper cut have
- // their own volume profiles and continue to use complete lofts.
+ // finished haircut. The bun, cap and clipper cut use complete lofts.
  const sectors=cap||bound?44:52;
- const shell=short||sidePart?new Float32Array(lines.length*sectors*4):null;
+ let rim;
+ const shell=short||sidePart||cut==='tied'?new Float32Array(lines.length*sectors*4):null;
  if(!shell){
   loft(hair,lines.map(t=>[t,1,1]),sectors,(p,a,k)=>[hair,lock(p,a,lines[k])]);
  }else{
@@ -173,6 +173,19 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
    triangles.push(a,b,c,d,e,f);
    if(!photo)reduced.push(a,b,c,d,e,f);
   }
+  // Cut out four rows by four columns at the nape. The final row
+  // of the binding shares these exact vertices with the crown.
+  const neck=sectors/2;
+  if(cut==='tied'){
+   rim=[];
+   for(let i=0;i<16;i++){
+    const dx=clamp(4-Math.abs((i+4)%16-8),-2,2);
+    const dy=clamp(4-Math.abs(i-8),-2,2);
+    const edge=base+(3+dy)*sectors+neck-dx;
+    rim.push({edge,outer:edge+(Math.abs(dy)===2?Math.sign(dy)*sectors:0)
+     -(Math.abs(dx)===2?Math.sign(dx):0)});
+   }
+  }
   // The bottom edge is buried in the head. No disk across the skull.
   for(let j=0;j<=last;j++){
    const t=lines[j];
@@ -181,6 +194,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
     const off=j*ring+4*k;
     vertex(shell[off],shell[off+1],shell[off+2],hair,shell[off+3]);
     if(j&&j<last){
+     if(rim&&j>=2&&j<=5&&k>=neck-2&&k<neck+2)continue;
      const u=base+j*sectors+k,v=base+j*sectors+(k+1)%sectors;
      pair(u-sectors,v-sectors,u,u,v-sectors,v);
     }
@@ -239,7 +253,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
      const a=Math.atan2(x,z);
      const t=clamp(1-acos(y)/edgeAngle(a),0,1);
      const lift=(.82+.34*rand)*bow-3.6*(1-bow)**2;
-     const shade=lock(p,a,t,lift);
+     const shade=rim?surface(p,a,layerRow(Math.min(t,.999)),lift):lock(p,a,t,lift);
      finish(.59+.18*u,4+2*n+.5+.5*dir,-3);
      vertex(p.x,p.y,p.z,hair,shade*(1+.14*rand+.063*dir));
     }
@@ -396,6 +410,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   }
  }
  finish();
+ return rim;
 }
 
 // The strand axis turns with the head. Project growth towards the
@@ -482,6 +497,10 @@ export const hairMaterial=`
    bool bun=combStyle.z>.05;
    float slope=bun?.46:.098;
    section=vec2(p.x+(bun?0.:3.),p.y-(bun?106.:89.)+slope*(p.z+9.))/88.;
+   if(!bun){
+    float gatherHeight=mix(95.+.46*(p.z+124.),89.-slope*(p.z+9.),smoothstep(-117.,-102.,p.z));
+    section.y=(p.y-gatherHeight)/88.;
+   }
    along=-q.z;
    vec2 gather=section*4.6+along*vec2(1.7,-.85)+seed;
    float bend=grain(gather),curl=grain(gather*2.7+.3*seed);
@@ -868,6 +887,10 @@ export const hairMaterial=`
   if(abs(combStyle.z)<.25){
    float knots=smoothstep(94.,125.,-p.z);
    col*=1.-.36*knots*spot(vec2(p.x*.024,(p.y-mix(109.,152.,step(.05,combStyle.z)))*.023));
+   if(combStyle.z<.05){
+    float gap=dot(p.yz-vec2(95.,-124.),vec2(.739,.674));
+    col*=1.-.46*spot(vec2(gap*.129,0.))*smoothstep(102.,113.,-p.z);
+   }
   }
   float freeTip=0.,fringe=0.;
   if(t>3.5){

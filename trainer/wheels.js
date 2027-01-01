@@ -101,7 +101,12 @@ function rearWheels(car,x,stock,width,edge,kit){
  function mesh(parts,options,name){
   const geometry=mergeGeometries(parts);
   const part=new T.Mesh(geometry,new T.MeshStandardMaterial(options));
-  if(name==='tyres'||name==='rims')grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel,car.tyreUse,car.tyreBed);
+  if(name!=='witness-marks'){
+   const material=kit.rim.material;
+   // Local lathe coordinates before the carrier cancels shell stretch.
+   const section=new T.Vector4(edge,width,bore,metallic?1:material==='carbon'?.42:0);
+   grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel,car.tyreUse,car.tyreBed,section);
+  }
   part.name=name;rotor.add(part);
  }
  mesh(rubber,{color:0x292a2d,roughness:.81},'tyres');

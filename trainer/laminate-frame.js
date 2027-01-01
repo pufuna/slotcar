@@ -33,7 +33,7 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   // sheet() adds .075 bevel on both faces. Keep the end faces at
   // exactly the specified clearance and total laminate thickness.
   const holes=p.holes.concat(p.bores??[]);
-  sheet(stock,p.outline,holes,p.base+.075,gauge-.15-skin);
+  sheet(stock,p.outline,holes,p.base+.075,gauge-.15-skin,null,skin);
   if(foil)add(copper,stamping(p.outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
  }
  function rivet(x,z,h,metal=brass){

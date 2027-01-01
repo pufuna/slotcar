@@ -25,10 +25,19 @@ export function placeRoll(model,reading){
  model.setWheelTravel(reading.axle*rotor.userData.radius,reading.mm*.001);
 }
 
+// In the pilot's frame the left rear is at negative Z. Read the
+// remaining sponge, not the initial cut or the mean of both sides.
+export function wheelReading(wear,side){
+ const loss=side<0?wear.leftLoss:wear.rightLoss;
+ const radius=wear.freshRadius-loss;
+ return {diameter:2*radius,wall:radius-wear.wheels.rim.diameter/2,
+  bed:side<0?wear.bedLeft:wear.bedRight};
+}
+
 // Find the fitted gear, including the reflected anglewinder and the
 // inline crown, in the bench's millimetres. Follow the wear pivot too.
 const centre=new Vector3(),pinion=new Vector3();
-export function rollCamera(camera,model,row,zoom,yaw,pitch,mesh){
+export function rollCamera(camera,model,row,zoom,yaw,pitch,mesh,side=0){
  const part=model.getObjectByName(mesh?'driven-gear':'rear-axle');
  part.getWorldPosition(centre);
  // Aim between the two axes so the tooth contact stays in view on zoom.
@@ -37,8 +46,14 @@ export function rollCamera(camera,model,row,zoom,yaw,pitch,mesh){
  const wide=model.scale.z>.9&&!model.getObjectByName('front-axle');
  const span=mesh?.054:wide?.136:.111;
  const gap=mesh?.010:.036;
- const distance=gap+Math.max(span/camera.aspect,span*.48)*zoom/(2*Math.tan(Math.PI*camera.fov/360));
- if(!mesh)centre.y+=.003;
+ let distance=gap+Math.max(span/camera.aspect,span*.48)*zoom/(2*Math.tan(Math.PI*camera.fov/360));
+ if(side){
+  // The carrier follows the car as it rolls and leans on unequal tyres.
+  // Target a point inside the outer shoulder, independent of wheel spin.
+  const {kit}=part.getObjectByName('rear-wheels').userData;
+  centre.set(0,0,side*(kit.edge-.35*kit.rim.width)/model.scale.z).applyMatrix4(part.matrixWorld);
+  distance=.013+Math.max(.052/camera.aspect,.038)*zoom/(2*Math.tan(Math.PI*camera.fov/360));
+ }else if(!mesh)centre.y+=.003;
  camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,row.rotation.y-Math.PI/2+yaw).add(centre);
  camera.lookAt(centre);camera.near=.002;camera.clearViewOffset();
  camera.updateMatrixWorld();

@@ -8,26 +8,25 @@ const pivot=new Vector3(-.003,.095,-.124);
 // elastic and the lower end curves about the centre of the loose hair.
 // Only two bones are needed per vertex, including the fine edge strands.
 const bend=new Vector3(.003,.045,-.146);
+// The same falloff applies to the solid hair, the fine guides and
+// the extra samples on the curves between them.
+export function tailWeight(y,z,slots,tip){
+ if(y<bend.y){
+  const w=1-smoothstep(y,-.012,bend.y);
+  return [slots.tail,tip||slots.tailCentre,1-w,w];
+ }
+ // The inner slope of the band reaches below 86 mm. Keep the
+ // adjacent roots attached to the skull even in a fast turn.
+ const inside=clamp(z+.124,0,.012);
+ const w=1-smoothstep(y,.054,.086-inside);
+ return [slots.head,slots.tail,1-w,w];
+}
 export function weightTail(g,slots){
  const {position,finish,skinWeight,skinIndex}=g.attributes;
  for(let i=0;i<finish.count;i++){
   if(finish.getZ(i)!==-3||finish.getY(i)!==2)continue;
-  const y=position.getY(i);
-  if(y<bend.y){
-   const w=1-smoothstep(y,-.012,bend.y);
-   // The ribbons name their tip joint as they are created. The solid
-   // centre of the tail follows the mean of the two outer motions.
-   const tip=skinIndex.getY(i)||slots.tailCentre;
-   skinIndex.setXY(i,slots.tail,tip);
-   skinWeight.setXY(i,1-w,w);
-   continue;
-  }
-  // The inner slope of the band reaches below 86 mm. Keep the
-  // adjacent roots attached to the skull even in a fast turn.
-  const inside=clamp(position.getZ(i)+.124,0,.012);
-  const w=1-smoothstep(y,.054,.086-inside);
-  skinIndex.setY(i,slots.tail);
-  skinWeight.setXY(i,1-w,w);
+  const [a,b,x,y]=tailWeight(position.getY(i),position.getZ(i),slots,skinIndex.getY(i));
+  skinIndex.setXY(i,a,b);skinWeight.setXY(i,x,y);
  }
 }
 
@@ -87,9 +86,8 @@ export function followTail(rig,dt){
 }
 
 // The elastic lies across the sloping ponytail, normal to its centre
-// line. Heights are relative to the head joint, distances in mm. The
-// three rows on the head disappear into the crown, so there is no
-// separate knob between the scalp and the band.
+// line. Heights are relative to the head joint, distances in mm. Row
+// eleven is under the band. Row twelve sets the slope of the roots.
 const tiedRows=[
  // height, radius, centre Z, angle towards the scalp
  // The compact body ends inside the outer locks. Reserve the lowest
@@ -98,8 +96,7 @@ const tiedRows=[
  [19,15.2,-148.8,.06],[31,17.1,-147.6,.105],[43,18.3,-146,.15],
  [55,18.95,-144.3,.21],[65,18.55,-141.9,.285],
  [75,17.4,-138,.41],[85,14.4,-132,.63],[91,12.5,-127.6,.716],
- [95,12,-124,.74],[99,12.6,-120.2,.79],[108.6,13.35,-119,.69],
- [112.9,18,-104.8,.55],[116,23,-91,.51],[125,19,-80,.68]
+ [95,12,-124,.74],[99,12.6,-120.2,.79]
 ];
 
 function tailPoint(p,k,a,lift,seed){
@@ -113,8 +110,7 @@ function tailPoint(p,k,a,lift,seed){
  // The inside clears the nape while the exposed side rounds off
  // between the tight band and the wider attachment to the scalp.
  const bevel=(1-smoothstep(y,-18,8))*(1.71*sin(a+.64*seed)+.73*sin(5*a+seed));
- const round=k===13?smoothstep(-cos(a),-.4,.94):0;
- p.set(-3+bend+sin(a)*radius,y-depth*sin(angle)-3.4*round+bevel,z+depth*cos(angle)+4.8*round);
+ p.set(-3+bend+sin(a)*radius,y-depth*sin(angle)+bevel,z+depth*cos(angle));
  return .88+.092*wave-.39*hump((y-95)/9)+.054*smoothstep(y,99,112);
 }
 
@@ -132,12 +128,49 @@ function bunPoint(p,k,a,lift,seed){
  return (.91+.082*wave)*(1-.69*smoothstep(k,8,12));
 }
 
-export function gatheredHair({loft,finish,count,vertex,triangles,reduced,flyaways},hair,accent,bun,photo,id){
+// Widen the roots from the hidden centre of the elastic to the nape.
+// The last control point follows the outgoing edge of this pilot's scalp.
+// Its slope and its vertex normals therefore continue onto the crown.
+function binding({positions,finish,vertex,count,triangles,reduced},rim,hair,photo,seed){
+ const base=count(),points=positions();
+ const start=new Vector3(),knot=new Vector3(),end=new Vector3(),outside=new Vector3();
+ const p=new Vector3(),a=new Vector3(),b=new Vector3();
+ for(let i=0;i<16;i++){
+  const {edge,outer}=rim[i],angle=i*PI/8;
+  tailPoint(knot,11,angle,0,seed);
+  tailPoint(start,12,angle,0,seed);
+  end.fromArray(points,3*edge).multiplyScalar(1000);
+  outside.fromArray(points,3*outer).multiplyScalar(1000);
+  const span=start.distanceTo(end);
+  a.subVectors(start,knot).setLength(.31*span).add(start);
+  b.subVectors(end,outside).setLength(.34*span).add(end);
+  for(let k=0;k<5;k++){
+   const u=(k-1)/4,v=1-u;
+   if(!k)p.copy(knot);
+   else p.copy(start).multiplyScalar(v**3).addScaledVector(a,3*u*v*v)
+    .addScaledVector(b,3*u*u*v).addScaledVector(end,u**3);
+   finish(.78,.68,-3);
+   vertex(p.x,p.y,p.z,hair,.89+.04*Math.cos(3*angle+seed));
+  }
+ }
+ for(let i=0;i<16;i++){
+  const next=(i+1)%16;
+  for(let k=0;k<5;k++){
+   const x=base+5*i+k,y=base+5*next+k;
+   const X=k===4?rim[i].edge:x+1,Y=k===4?rim[next].edge:y+1;
+   triangles.push(x,y,X,X,y,Y);
+   if(!photo)reduced.push(x,y,X,X,y,Y);
+  }
+ }
+}
+
+export function gatheredHair(tools,hair,accent,bun,photo,id,rim){
+ const {loft,finish,count,vertex,triangles,reduced,flyaways}=tools;
  const seed=id*1.93;
  const p=new Vector3();
  const layer=bun?3:2;
  const place=bun?bunPoint:tailPoint;
- const rows=bun?coil:tiedRows;
+ const rows=bun?coil:tiedRows.slice(0,12);
  const before=new Vector3(),after=new Vector3(),tangent=[0,0,0];
  // Use the surface's spare per-vertex channels, just as on the
  // fingers. XYZ stores a signed unit tangent. The roughness slot holds
@@ -241,11 +274,12 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced,flyaway
   }
  }
  if(!bun){
+  binding(tools,rim,hair,photo,seed);
   // Two overlapping turns of a cloth elastic seated on the narrowest
   // cross section. Preserve the pivot and keep the band on the head.
-  finish(.94);
+  finish(.94,0,-.375);
   loft(accent,[[-5.7,12.4],[-5,14.1],[-3,14.7],[-.84,14.08],[0,13.2],
-   [.85,14.1],[2.6,14.6],[4.4,14],[5,12.2]].map(([h,r])=>[h,r,r]),16,(p,a,k)=>{
+   [.85,14.1],[2.6,14.6],[4.4,14],[5,12.2]].map(([h,r])=>[h,r,r]),20,(p,a,k)=>{
     const d=p.z,h=p.y+.74*cos(3*a+.42*k)+.64*sin(a);
     p.set(p.x-3,95+.739*h-.674*d,-124+.674*h+.739*d);
     return [accent,(.63+.1*cos(4*a+.12*k))*(k===4?.46:1)];

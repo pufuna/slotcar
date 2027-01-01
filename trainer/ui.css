@@ -2218,7 +2218,9 @@ body.atDesk:has(#desk[data-page=roll]) main{height:100vh}
 #rollModel small{color:var(--muted);font-size:clamp(12px,.9vw,16px)}
 #rollViews{display:flex;margin-left:auto;padding:3px}
 #rollViews button{height:38px;box-shadow:none;background:transparent}
-#rollHead button:hover,#rollViews [aria-pressed=true]{color:white;background:var(--red)}
+#rollWheels{position:absolute;top:calc(100% + 10px);left:0;pointer-events:auto;display:flex;padding:3px;border-radius:22px;background:var(--paper);box-shadow:0 2px 8px #23191322}
+#rollWheels button{height:36px;background:transparent;box-shadow:none;padding-inline:clamp(10px,1vw,18px)}
+#rollHead button:hover,#rollHead [aria-pressed=true]{color:white;background:var(--red)}
 #rollBar{grid-area:2/1;background:var(--paper);padding:0 2.4vw;gap:2vw;border-top:var(--line)}
 #rollBar div{min-width:7.4em}
 #rollBar small,#rollBar label span{font-size:clamp(12px,1vw,18px);color:var(--muted);font-weight:600}
