@@ -15,7 +15,10 @@ export function armSkin(tools,side,face,photo){
   [0,39,39],[12,39,40],[24,39,40],[36,40,41],[51,41,43],[67,42,45],
   [85,43,46],[102,43,47],[121,42,47],[139,41,45],[154,39,42]
  ];
- const rows=photo?[[-268,26,24],[-239,28,26],...rings.filter((_,k)=>k>=3&&k%2===1)]
+ // The cropped editor portrait ends above the elbows. On the podium
+ // the arm disappears behind the plinth. Close it below the camera
+ // frame at -150 mm, keeping the complete sleeve and elbow profile.
+ const rows=photo?rings.filter((_,k)=>k===4||k>=7&&k%2===1)
   :[...rings.slice(0,13),[-6,39,39],rings[13],[6,39,39.4],...rings.slice(14)];
  finish(.62,side,-5);
  for(const [y,w,d] of rows){

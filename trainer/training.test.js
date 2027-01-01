@@ -18461,6 +18461,45 @@ test('Spectacles touch the face at both pads and clear the cheeks and ears at ea
  assert.ok(pairs>=13);
 });
 
+test('Cropped forearms finish below the editor and every podium camera position',()=>{
+ const rig=prizeWinner(0,localStyle({cut:0,glasses:1})),{mesh,joints:j}=rig;
+ const {finish,position}=mesh.geometry.attributes;
+ const ends=[];
+ for(let i=0;i<finish.count;i++){
+  if(finish.getZ(i)===-5&&position.getY(i)<-.14)ends.push(i);
+ }
+ assert.equal(ends.length,24);
+ for(const side of [-1,1]){
+  const arm=j['arm'+side],fore=j['fore'+side];
+  arm.position.set(.173*side,.462,0);
+  arm.rotation.z=side*.144;arm.rotation.x=.14;
+  fore.position.set(0,-upperArm,0).applyQuaternion(arm.quaternion).add(arm.position);
+  fore.rotation.x=-.12;
+ }
+ const p=new Vector3();
+ function check(camera){
+  camera.updateMatrixWorld();
+  mesh.updateMatrixWorld(true);
+  for(const i of ends)assert.ok(mesh.getVertexPosition(i,p).project(camera).y< -1);
+ }
+ // Place everyone as high as the winner, including the lateral slots.
+ const podium=new OrthographicCamera(-1.17,1.17,.39,-.39,.001,6);
+ podium.position.set(0,.801,2.65);podium.lookAt(0,.46,0);
+ for(const x of [0,.516,-.516,.762,-.762]){
+  mesh.position.set(x,0,-.11);
+  mesh.rotation.y=-x*.18;
+  check(podium);
+ }
+ mesh.position.set(0,0,0);
+ const portrait=new OrthographicCamera(-.326,.326,.362,-.362,.1,10);
+ portrait.position.set(0,.604,2.4);portrait.lookAt(0,.533,0);
+ for(let i=0;i<16;i++){
+  mesh.rotation.y=i*Math.PI/8;
+  check(portrait);
+ }
+ releaseStanding(rig);
+});
+
 test('Spectacles keep clear lenses attached to the head, omit them at distance and release them with the rig',()=>{
  const plain=steward(0,true,localStyle({glasses:0}));
  assert.equal(plain.lenses,null);
