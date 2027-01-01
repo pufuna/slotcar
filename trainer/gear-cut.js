@@ -75,11 +75,16 @@ function ring(count,pitch,root,tip,bore,width,slope=0,phase=0){
 // Seat the rim further inboard on its boss, then relieve just the tips
 // if a small pinion runs out of space before the edge of the bearing.
 // Dimensions here are physical millimetres, independent of body scale.
-function rimSeat(pair,rake,inset,land,limit){
+function rimSeat(pair,rake,inset,land,limit,overhang){
  const c=Math.cos(rake),s=Math.sin(rake),h=pair.width/2;
  const approach=s-c*pair.slope;
  const need=land+.018-(pair.pinion-pair.pitch)*c+inset*s;
- const offset=Math.min(limit,Math.max(0,(need+h*approach)/s));
+ // Keep the full rim outside the flange whenever possible. On very
+ // small pinions the wide tip needs extra room as well. Only the
+ // hollow perimeter can pass over the flange, never the metal hub.
+ const wide=(need-h*approach)/s;
+ const stop=Math.min(limit+overhang,Math.max(limit,wide));
+ const offset=Math.min(stop,Math.max(0,(need+h*approach)/s));
  const trim=Math.max(0,(need+h*approach-offset*s)/c);
  return {offset,trim};
 }
@@ -89,12 +94,12 @@ export function runningPair({pair,count,spur,rake,inset,shaft,faceWidth,unit,mot
  const land=Math.max(shaft*motorUnit+.048,pair.pinion-1.42*m);
  const pinion=ring(count,pair.pinion/motorUnit,land/motorUnit,(pair.pinion+m)/motorUnit,
   shaft+.006,faceWidth,0,Math.PI+Math.PI/count);
- // The 1:32 Production wheel sits on the full-size 3/32" axle.
- // Its outer hoop can overhang the bearing without moving the stop
- // face. Stay inside the 15.5 mm cutout in the stamped centre plate.
+ // At 1:32 the full-size B1300 flange ends at 16.225 in frame
+ // coordinates. Allow 0.1 mm axial clearance on standard pairs.
  const face=pair.width/zUnit;
- const limit=(prod?(unit<1?2.12:1.5):1.63)*zUnit-pair.width/2;
- const {offset,trim}=rimSeat(pair,rake,inset,land,limit);
+ const small=prod&&unit<1;
+ const limit=(prod?(small?1.59:1.5):1.63)*zUnit-pair.width/2;
+ const {offset,trim}=rimSeat(pair,rake,inset,land,limit,small?.53*zUnit:0);
  const pitch=pair.gear/unit,slope=(pair.slope+trim/pair.width)*zUnit/unit;
  const tip=(pair.gear+m-trim/2)/unit;
  const root=(pair.gear-1.32*m-trim/2)/unit;

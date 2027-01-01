@@ -14576,7 +14576,7 @@ test('Running pair clears the bore throughout a turn and preserves the installed
   for(const [id,options] of [
    ['es32',{}],['es32',{frame:'salon',module:.35,pinion:7}],['es24',{module:.3,pinion:6,spur:44}],
    ['prod24',{module:.35,cut:16,pinion:9,spur:42}],['prod24',{module:.4,pinion:9}],
-   ['junior24',{module:.35,pinion:7,cut:15}],['prod32',{module:.35,pinion:7,cut:15,spur:43}],
+   ['junior24',{module:.35,pinion:7,cut:15}],['prod32',{}],['prod32',{module:.35,pinion:7,cut:15,spur:43}],
    ['junior32',{module:.4,pinion:8,cut:16}],['g7',{module:.35,pinion:8,spur:35}]
   ]){
    const profile=tunedProfile(id,null,options),car=buildModel(id,'mint',false,'black',false,profile.setup);
@@ -14591,15 +14591,27 @@ test('Running pair clears the bore throughout a turn and preserves the installed
     assert.ok(Math.abs(rake-shaftAngle(id,profile.setup))<1e-6,id);
     const unit=gear.getWorldScale(new Vector3()).multiplyScalar(1000);
     const v=gear.geometry.attributes.position;
-    let outer=0,clearance=Infinity;
+    let outer=0,clearance=Infinity,flange=Infinity,plate=Infinity,tyre=Infinity;
     for(let i=0;i<v.count;i++){
      // Sweep every vertex toward the drive shaft, including both
      // ends of the cone. The opposite half of its orbit is further away.
      const r=Math.hypot(v.getX(i),v.getY(i))*unit.y;
      const z=(v.getZ(i)+gear.position.z)*unit.z+Math.abs(pitch.z);
+     if(id==='prod32'||id==='junior32'){
+      // A rare small pinion can require a dished rim over the bush.
+      // Check radial separation there, and full axial separation
+      // from both the plate edge and the inner tyre shoulder.
+      const station=sideGear.plane*unit.z+z;
+      const lip=station-15.505*unit.z-.54;
+      const radial=r-profile.wheels.spindle.bush.od/2-.54;
+      flange=Math.min(flange,Math.max(lip,radial));
+      plate=Math.min(plate,station-15.5*unit.z);
+      tyre=Math.min(tyre,profile.wheels.edge-profile.wheels.rim.width-station);
+     }
      outer=Math.max(outer,r);
      clearance=Math.min(clearance,(p.center-r)*Math.cos(rake)-z*Math.sin(rake)-bore);
     }
+    assert.ok(flange>.07&&plate>.1&&tyre>.05,id+' seating '+[flange,plate,tyre]);
     assert.ok(clearance>.03,id+' bore '+clearance);
     assert.ok(Math.abs(outer-p.radius)<.04,id+' ground clearance');
    }
