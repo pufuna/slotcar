@@ -12,10 +12,13 @@ const ctx=new Proxy({},{get:()=>()=>ctx});
 globalThis.document={createElement:()=>({getContext:()=>ctx})};
 // --machined measures the anglewinder G-7 and the inline F1-32.
 // The F1 crown sits *between* the posts. Test both axial faces.
+// --junior --pinions also checks every matching drive pinion on ES-24U.
 const classes=process.argv.includes('--machined')?['g7','f132']:
  process.argv.includes('--junior')?['junior24']:['es32','es24'];
+const allPinions=classes.includes('junior24')&&process.argv.includes('--pinions');
 // An axial bounding box around the entire crown includes the empty
-// corner between its boss and the chassis. Use one cylindrical envelope
+// corner between its boss and the chassis. A box also reaches the far
+// edge of the ES-24U motor window. Use one cylindrical envelope
 // per moving mesh. Compare against the closest possible radius of each
 // stationary triangle, with the same world-space rear axis.
 function envelope(gear,origin){
@@ -67,13 +70,13 @@ function inspect(p){
   gearBox.union(new Box3().setFromObject(gear,true));
  }
  const tyre=p.wheels.edge-p.wheels.rim.width;
- const inline=p.id==='f132';
+ const swept=p.id==='f132'||p.id==='junior24';
  const inner=tyre-Math.max(-gearBox.min.z,gearBox.max.z)*1000;
  const origin=shaft.getWorldPosition(new Vector3());
- const zones=inline?envelope(gear,origin):[];
+ const zones=swept?envelope(gear,origin):[];
  const vertices=[new Vector3(),new Vector3(),new Vector3()];
  const point=new Vector3(),triangle=new Box3();
- let outside=0,crownGap=Infinity;
+ let outside=0,sweptGap=Infinity;
  withBareFrame(car,()=>{
   car.updateMatrixWorld(true);
   for(const o of chassis.children)if(o.visible){
@@ -83,34 +86,34 @@ function inspect(p){
     for(let k=0;k<3;k++){
      point.fromBufferAttribute(position,index.getX(i+k)).applyMatrix4(o.matrixWorld);
      triangle.expandByPoint(point);
-     if(inline)vertices[k].copy(point);
+     if(swept)vertices[k].copy(point);
     }
     // Conservative bound on any triangle inside the swept XY envelope.
     if(triangle.min.x>gearBox.max.x||triangle.max.x<gearBox.min.x||
      triangle.min.y>gearBox.max.y||triangle.max.y<gearBox.min.y)continue;
-    if(inline){
+    if(swept){
      triangle.clampPoint(origin,point);
      const nearest=Math.hypot(point.x-origin.x,point.y-origin.y);
      for(const z of zones){
       if(nearest>z.radius)continue;
       const free=clippedGap(vertices,origin,z);
-      crownGap=Math.min(crownGap,1000*free);
+      sweptGap=Math.min(sweptGap,1000*free);
      }
     }
     outside=Math.max(outside,(origin.z-triangle.min.z)*1000);
    }
   }
  },'posts');
- const gap=inline?crownGap:(origin.z-gearBox.max.z)*1000-outside;
+ const gap=swept?sweptGap:(origin.z-gearBox.max.z)*1000-outside;
  // The gear and both wheels shift together, so their relative gap
  // stays constant. Inward movement brings the gear closer to the post.
  const stops=chassis.getObjectByName('rear-spindle')?.userData.stops;
- if(stops)assert.ok(gap>stops.drive);
+ if(stops)assert.ok(gap>stops.drive,JSON.stringify({setup:p.setup,gap,stop:stops.drive}));
  assert.ok(Number.isFinite(gap)&&gap>0&&inner>0,JSON.stringify({id:p.id,setup:p.setup,gap,inner}));
  car.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
  return stops?[gap,inner,gap-stops.drive]:[gap,inner];
 }
-console.log('class,frame,module,angle,spur_teeth,hardware_mm,rim_mm'+(classes.includes('junior24')?',inward_mm':''));
+console.log('class,frame,module,angle,spur_teeth,hardware_mm,rim_mm'+(classes.includes('junior24')?',inward_mm':'')+(allPinions?',pinion_teeth':''));
 for(const id of classes)for(const [frame] of frameList(id)){
  const base=tunedProfile(id,null,{frame}).setup;
  for(const module of choices(id,base).module?.[1]??[undefined]){
@@ -118,11 +121,16 @@ for(const id of classes)for(const [frame] of frameList(id)){
   for(const cut of choices(id,spec).cut?.[1]??[0]){
    const opts=choices(id,{...spec,cut}),spurs=opts.spur[1];
    for(const spur of id==='junior24'?spurs:new Set([Math.min(...spurs),Math.max(...spurs)])){
-    const p=tunedProfile(id,null,{...spec,cut,spur});
-    assert.deepEqual([p.setup.frame,p.setup.module,p.setup.cut??0,p.setup.spur],[frame,module,cut,spur]);
-    const other=readCar({model:id,format:'club',limit:'any'},packCar(p,'mint')).profile;
-    assert.deepEqual(other.wheels.spindle,p.wheels.spindle);
-    console.log([id,frame,module,cut,spur,...inspect(p).map(v=>v.toFixed(4))].join(','));
+    for(const pinion of allPinions?opts.pinion[1]:[spec.pinion]){
+     const p=tunedProfile(id,null,{...spec,cut,spur,pinion});
+     assert.deepEqual([p.setup.frame,p.setup.module,p.setup.cut??0,p.setup.spur],[frame,module,cut,spur]);
+     if(allPinions)assert.equal(p.setup.pinion,pinion);
+     const other=readCar({model:id,format:'club',limit:'any'},packCar(p,'mint')).profile;
+     assert.deepEqual(other.wheels.spindle,p.wheels.spindle);
+     const row=[id,frame,module,cut,spur,...inspect(p).map(v=>v.toFixed(4))];
+     if(allPinions)row.push(pinion);
+     console.log(row.join(','));
+    }
    }
   }
  }

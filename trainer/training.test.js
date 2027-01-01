@@ -7558,10 +7558,15 @@ test('KOLHOZA keeps all drilled holes on the stock, matching straps and recessed
   const model=buildModel(p.id,'mint',false,'black',false,p.setup);
   let min=100;
   const frame=model.getObjectByName('chassis');
+  // The rotating races have their local origin at the axle. Measure
+  // all hardware in the same chassis coordinates as the laminate.
+  const point=new Vector3();
   for(const part of frame.children)if(part.name==='hardware'&&part.userData.frameCount){
    const geo=part.geometry;
+   part.updateMatrix();
    for(let i=0;i<part.userData.frameCount;i++){
-    min=Math.min(min,geo.attributes.position.getY(geo.index?geo.index.getX(i):i));
+    point.fromBufferAttribute(geo.attributes.position,geo.index?geo.index.getX(i):i);
+    min=Math.min(min,point.applyMatrix4(part.matrix).y);
    }
   }
   assert.ok(Math.abs(min-.8)<1e-5,'min height '+min);
@@ -9570,6 +9575,15 @@ test('ES-24U end stops close opposite gaps and restore the fitted axle after all
       const collar=new Box3().setFromBufferAttribute(get('collar').geometry.attributes.position);
       near(Math.max(...positive),bearing.position.z+collar.min.z);
       near(-Math.min(...negative),19.95+hub.position.z);
+      // A washer can seat perfectly while the wider spur still cuts
+      // into the glass below. Probe the actual bevel under the axle,
+      // and use the inboard face of the entire rotating rim.
+      const centre=hub.getWorldPosition(new Vector3());
+      const probe=new Raycaster(new Vector3(centre.x,.0021,-.019),new Vector3(0,0,1),0,.004);
+      const wall=probe.intersectObjects(ch.children.filter(o=>o.visible&&o.userData.frameCount),false)[0];
+      assert.ok(wall);
+      const teeth=new Box3().setFromObject(get('driven-gear').getObjectByName('teeth'),true);
+      assert.ok((wall.point.z-teeth.max.z)*1000>.1,frame+' '+rim.code+' '+view);
      }else{
       const from=ch.localToWorld(hub.position.clone().add(new Vector3(.21,.15,49)));
       const ray=new Raycaster(from,new Vector3(0,0,1),0,.098);

@@ -1,4 +1,4 @@
-// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--brushes|--bearings|--bushes] after npm run build.
+// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--brushes|--bearings|--bushes|--junior] after npm run build.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
@@ -6,7 +6,8 @@ const fs=require('node:fs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 app.whenReady().then(async()=>{
  const brushes=process.argv.includes('--brushes');
- const plain=process.argv.includes('--bushes'),supports=plain||process.argv.includes('--bearings');
+ const junior=process.argv.includes('--junior'),plain=process.argv.includes('--bushes');
+ const supports=plain||junior||process.argv.includes('--bearings');
  const small=process.argv.includes('--small'),at=process.argv.indexOf('--shots');
  const win=new BrowserWindow({width:small?950:1280,height:small?580:760,useContentSize:true,frame:false,
   webPreferences:{partition:'armature-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
@@ -39,7 +40,7 @@ app.whenReady().then(async()=>{
   console.log(name);
  }
  await win.loadFile(file);
- const id=plain?'prod24':supports?(small?'es32':'es24'):(small?'prod24':'es32');
+ const id=plain?'prod24':junior?'junior24':supports?(small?'es32':'es24'):(small?'prod24':'es32');
  const quality=small?'low':'high';
  await js(`Object.assign(localStorage,{course:'orsk',graphicsQuality:'${quality}',model:'${id}',
   'setup-es32':JSON.stringify({frame:'horky',rotor:'z25'}),'setup-prod24':JSON.stringify({arm12:'ps',carbon:'k476',spring:'c255',shunts:'silver'})});0`);
@@ -55,7 +56,7 @@ app.whenReady().then(async()=>{
  if(supports){
   await js(`click('kitRide');
    document.querySelector('#barAngles [data-part=bridge]').click();
-   window.axleView=k=>document.querySelector('#bridgeViews [data-view='+k+']').click();
+   window.axleView=k=>document.querySelector('#bridgePanel [data-view='+k+']').click();
    axleView('bushes');0`);
   await until("shown('bridgeStats')");
   if(plain){
@@ -64,11 +65,12 @@ app.whenReady().then(async()=>{
    await shot('bushes');
   }else{
    await until("shown('bearingTurn')&&el('bearingAngle').textContent==='0°'");
-   assert.equal(await js("shown('bearingCover')"),!small);
-   if(!small)await js("click('bearingCover');0");
+   const shield=junior||!small;
+   assert.equal(await js("shown('bearingCover')"),shield);
+   if(shield)await js("click('bearingCover');0");
    await js("el('bearingTurn').value=210;el('bearingTurn').dispatchEvent(new Event('input',{bubbles:true}));0");
    assert.equal(await js("el('bearingAngle').textContent"),'210°');
-   assert.equal(await js("el('fitHint').textContent"),'Сепаратор ≈ 79,2°');
+   assert.equal(await js("el('fitHint').textContent"),junior?'Сепаратор ≈ 84,7°':'Сепаратор ≈ 79,2°');
    assert.ok(await js(`['bearingTurn','fitReset','bearingAngle','fitHint'].every(id=>{
     const r=el(id).getBoundingClientRect();
     return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.top>0&&r.bottom<=innerHeight
@@ -79,10 +81,18 @@ app.whenReady().then(async()=>{
    await shot('parts');
    await js("axleView('bushes');0");
    await until("shown('bearingTurn')&&el('bearingAngle').textContent==='210°'");
-   if(!small)assert.match(await js("el('bearingCover').textContent"),/Поставить/);
+   if(shield)assert.match(await js("el('bearingCover').textContent"),/Поставить/);
    await js("click('fitReset');0");
    await until("el('bearingTurn').value==='0'&&el('bearingAngle').textContent==='0°'");
-   if(!small)assert.match(await js("el('bearingCover').textContent"),/Снять/);
+   if(shield)assert.match(await js("el('bearingCover').textContent"),/Снять/);
+  }
+  if(junior){
+   for(const name of ['playWheel','playGear']){
+    await js("axleView('"+name+"');0");
+    await until("!shown('bearingTurn')&&!shown('bearingCover')");
+    assert.match(await js("el('fitName').textContent"),name==='playWheel'?/0,00 мм/:/0,16 мм/);
+    await shot(name);
+   }
   }
   await js("click('kitGear');0");await until("!shown('bearingTurn')&&!shown('bearingCover')");
   assert.equal(await js("localStorage['"+key+"']"),before);

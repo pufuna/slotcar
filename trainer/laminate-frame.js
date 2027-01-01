@@ -33,8 +33,13 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   // sheet() adds .075 bevel on both faces. Keep the end faces at
   // exactly the specified clearance and total laminate thickness.
   const holes=p.holes.concat(p.bores??[]);
-  sheet(stock,p.outline,holes,p.base+.075,gauge-.15-skin,null,skin);
-  if(foil)add(copper,stamping(p.outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
+  // File the gear side of the centre blank only, including its foil.
+  // At the inboard stop the teeth reach 16.328 mm from the centre.
+  // Allow for the .075 mm bevel of the stock. Leave the opposite edge,
+  // motor aperture, bearing seats and nominal blank mass unchanged.
+  const outline=p.name==='centre'?p.outline.map(([x,z])=>[x,x<=-40?Math.min(z,16.10):z]):p.outline;
+  sheet(stock,outline,holes,p.base+.075,gauge-.15-skin,null,skin);
+  if(foil)add(copper,stamping(outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
  }
  function rivet(x,z,h,metal=brass){
   // Head exposed on top. A flush countersink stops at the reference
