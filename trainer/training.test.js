@@ -17937,6 +17937,67 @@ test('Clipper fade extends below both raised temple edges and widens on the shor
  }
 });
 
+test('Fringe tips follow the actual forehead and stay above the frame on both sides of the part',()=>{
+ const ray=new Ray(new Vector3(0,110,-9)),hit=new Vector3(),directions=new Set();
+ function inspect(rig,style,id){
+  const {mesh,nearCount}=rig,g=mesh.geometry,idx=g.index.array;
+  const {position,finish,skinIndex}=g.attributes,vs=[],skin=[],tips=[];
+  const point=i=>vs[i]??=new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  const head=mesh.skeleton.bones.indexOf(rig.joints.head);
+  let frame=-Infinity,low=Infinity;
+  for(let k=0;k<(nearCount??idx.length);k+=3){
+   const a=idx[k],b=idx[k+1],c=idx[k+2];
+   if(finish.getZ(a)===-6){
+    const tri=[point(a),point(b),point(c)];
+    if(tri.some(v=>v.y>119&&v.z>15))skin.push(tri);
+   }else if(finish.getY(a)===.25&&skinIndex.getX(a)===head){
+    frame=Math.max(frame,point(a).y,point(b).y,point(c).y);
+   }
+   if(finish.getZ(a)!==-3||finish.getY(a)<4||finish.getY(a)>=78)continue;
+   for(const i of [a,b,c]){
+    assert.equal(skinIndex.getX(i),head);
+    low=Math.min(low,point(i).y);
+   }
+   if(finish.getX(a)<.591&&finish.getY(a)%2===0){
+    // Two triangles span the free end of each lock.
+    assert.equal(idx[k+3],c);
+    assert.equal(idx[k+4],b);
+    tips.push([point(a),point(b),point(c),point(idx[k+5])]);
+   }
+  }
+  assert.equal(tips.length,37);
+  if(style.glasses)assert.ok(Number.isFinite(frame)&&low>frame+8);
+  // Check the corners and all five edge midpoints against the face
+  // triangles independently of the profile used for fitting.
+  const mid=(a,b)=>a.clone().lerp(b,.5);
+  for(const [a,b,c,d] of tips){
+   const tip=mid(a,b);
+   for(const p of [a,b,c,d,tip,mid(a,c),mid(b,c),mid(b,d),mid(c,d)]){
+    ray.direction.subVectors(p,ray.origin).normalize();
+    let outer=0;
+    for(const f of skin){
+     if(ray.intersectTriangle(...f,false,hit))outer=Math.max(outer,hit.distanceTo(ray.origin));
+    }
+    const gap=p.distanceTo(ray.origin)-outer;
+    assert.ok(outer>0&&gap>.25&&gap<7,'fringe on pilot '+id+' at '+p.toArray());
+    if(p===tip)assert.ok(gap>.5&&gap<3,'free end lies close to the skin');
+   }
+  }
+  directions.add(style.cut+Math.sign(haircut(style.cut,id).y));
+  releaseStanding(rig);
+ }
+ for(let id=0;id<48;id++){
+  const style=driverStyle(id);
+  if(style.cut==='short'||style.cut==='swept')inspect(steward(id,true),style,id);
+ }
+ assert.equal(directions.size,4);
+ for(const cut of [0,1]){
+  const style=localStyle({cut,glasses:1});
+  inspect(steward(0,true,style),style,0);
+  inspect(prizeWinner(0,style),style,0);
+ }
+});
+
 test('Scalp profiles meet across the polar seam and the strand tile is shared at every distance',()=>{
  const map=strandMap(),{width,height,data}=map.image;
  assert.equal(map.wrapS,RepeatWrapping);

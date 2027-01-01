@@ -79,7 +79,8 @@ export const driverLight=`
   if(eye)return 1.-.81*cover;
   float side=smoothstep(32.,63.,p.z);
   float lower=1.-smoothstep(134.,153.,p.y);
-  float shadow=.0;
+  // Light above the brow is screened by the ends of the fringe.
+  float shadow=.46*fringeShade*smoothstep(.11,.85,l.y)*side;
   if(p.y<108.&&p.y>24.&&p.z>38.)shadow=.54*noseShade(p,l)*smoothstep(24.,38.,p.y)*side;
   // Overhead light is screened by the brow and, on the neck, by the jaw.
   float brow=spot((vec2(abs(p.x),p.y)-vec2(30.,103.))/vec2(22.,9.));
@@ -171,7 +172,7 @@ export const driverLight=`
    vec3 shade=sqrt(max(vec3(0.),mat.diffuseColor));
    vec3 shine=(.0045+.076*shade)*lobe*fibreGlint.y+.041*shade*soft;
    float raised=smoothstep(.091,.32,vPlate);
-   lit.directSpecular+=raised*shine*light.color*smoothstep(.04,.44,span)*max(0.,.084+.916*nl);
+   lit.directSpecular+=raised*tipSheen*shine*light.color*smoothstep(.04,.44,span)*max(0.,.084+.916*nl);
   }else if(fibreSheen>0.){
    // Grazing light on cotton and denim catches the nap at the silhouette.
    float edge=1.-saturate(dot(viewDir,n));
