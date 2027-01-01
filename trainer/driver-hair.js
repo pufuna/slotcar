@@ -77,10 +77,15 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   // Uneven layers break up the round silhouette. Fade at the pole
   // where all the meridians share a single tip. The nape has little
   // volume to spare, so taper the relief there too.
-  const layer=short||sidePart?(1.48*sin(6*flow+seed-2*t)+1.08*cos(14*flow+seed+8*t)
+  const layer=short||sidePart?(1.19*sin(6*flow+seed-2*t)+.78*cos(14*flow+seed+8*t)
    +.87*sin(9*a-5*t+seed))*smoothstep(t,.18,.43)*(1-smoothstep(t,.71,.99))
    *(.45+.55*smoothstep(c,-.86,.05)):0;
-  const length=side+(height+.89-side)*top+crest+ridge*(1-t*t)+layer;
+  // Overlapping groups lift away from the crown. Fade the variation
+  // before the pole so the final ring has a common height.
+  const tuft=short||sidePart?smoothstep(t,.36,.78)
+   *(2.16+(.72*sin(flow*8+5*t)+.35*cos(flow*16-7*t+seed)-.91*part)*(1-smoothstep(t,.61,.92))):0;
+  const crownFade=short||sidePart?1-smoothstep(t,.61,.96):1;
+  const length=side+(height+.89-side)*top+crest+ridge*(1-t*t)*crownFade+layer+tuft;
   const depth=rise*(length+lift)-(1-rise)*2.65;
   p.setLength(p.length()+depth);
   p.y+=110;p.z-=9;
@@ -98,9 +103,38 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
    }
   }
   finish(.78+.12*(1-roots),t,-3);
-  return Math.max(.39,(.91+.105*ridge+.13*t)*(.8+.2*roots));
+  return Math.max(.39,(.91+.105*ridge*crownFade+.13*t)*(.8+.2*roots));
  }
- loft(hair,lines.map(t=>[t,1,1]),cap||bound?44:52,(p,a,k)=>[hair,lock(p,a,lines[k])]);
+ // Keep a copy of the actual upper surface for flyaway placement.
+ // Sampling the continuous head profile again can miss the triangles
+ // by several mm near the part or where the silhouette turns sharply.
+ const sectors=cap||bound?44:52;
+ const shell=short||sidePart?new Float32Array(lines.length*sectors*4):null;
+ let offset=0;
+ loft(hair,lines.map(t=>[t,1,1]),sectors,(p,a,k)=>{
+  const tone=lock(p,a,lines[k]);
+  if(shell){
+   p.toArray(shell,offset);shell[offset+3]=tone;offset+=4;
+  }
+  return [hair,tone];
+ });
+ function surface(p,angle,row,lift){
+  const u=(angle/(2*PI)%1+1)%1*sectors;
+  const col=Math.floor(u),j=Math.floor(row);
+  const a=4*(j*sectors+col),b=4*(j*sectors+(col+1)%sectors);
+  const c=a+4*sectors,d=b+4*sectors;
+  const x=u-col,y=row-j;
+  // Same diagonal as loft(). The two ends must be inside the mesh
+  // even where the strip crosses the first column of the last ring.
+  function sample(k){
+   return x+y<=1?(1-x-y)*shell[a+k]+x*shell[b+k]+y*shell[c+k]:
+    (x+y-1)*shell[d+k]+(1-y)*shell[b+k]+(1-x)*shell[c+k];
+  }
+  p.set(sample(0),sample(1)-110,sample(2)+9);
+  p.setLength(p.length()+lift);
+  p.y+=110;p.z-=9;
+  return sample(3);
+ }
  if(bound){
   // Lay a few tapered locks over the combed scalp. Their roots are
   // buried near the temples and both sides sweep back to the tie.
@@ -186,26 +220,34 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
     if(!photo)reduced.push(k-2,k-1,k,k,k-1,k+1);
    }
   }
-  // Separate the upper silhouette into fine curved tips. Keep the
-  // narrow side of each ribbon along the growth direction. Sink both
-  // ends into the hair so no fine tips hang free above the silhouette.
-  const tips=crop?69:23;
+  // Keep the same pairs of locks on the podium and at either
+  // viewing distance. The second, finer strand breaks the silhouette.
+  const pairs=21,tips=crop?69:2*pairs;
   for(let n=0;n<tips;n++){
-   const rand=cos(17.33*n+seed),side=sin(n*1.343+seed);
-   const phi=n*2.39996+seed;
+   const group=crop?n:n%pairs,thin=!crop&&n>=pairs;
+   const rand=cos(17.33*group+seed),side=sin(group*1.343+seed);
+   const spread=sin(5.21*n+seed);
+   const phi=group*2.39996+seed+(thin?(n%2?.034:-.033):0);
    const nearPart=sidePart&&cos(phi)>0;
    const bend=nearPart?(sin(phi)*sweep>.3?.44:-.61)*Math.sign(sweep):sweep;
-   const low=crop?.24+.26*(1+rand):.36+.19*(1+rand);
-   const length=crop?.071+.033*side:.187+.072*side;
-   const width=(crop?.0049:n%3?.006:.013)*(1+.44*sin(n+seed));
+   const low=crop?.24+.26*(1+rand):4.87+4.37*(rand+1)*.5+.37*spread;
+   const length=crop?.071+.033*side:2.36+.44*side+.31*spread;
+   const width=(crop?.0049:thin?.0042:.009)*(1+(crop?.44:.37)*sin(n+seed));
    for(let j=0;j<=4;j++){
     const u=j/4,t=low+length*u,h=sin(PI*u);
-    const a=phi-bend*(t-low)+(.011+.051*side)*h;
     const k=count();
     for(const dir of [-1,1]){
-     const lift=(crop?1.11:2.72)*(.91+.37*rand)*h-4.5*u**4-2.67*(1-u)**4
-      -(crop?0:1.75*smoothstep(t,.69,.89));
-     const shade=lock(p,a+dir*width*(.048+h),t,lift);
+     let shade;
+     if(crop){
+      const a=phi-bend*(t-low)+(.011+.051*side)*h;
+      const lift=1.11*(.91+.37*rand)*h-4.5*u**4-2.67*(1-u)**4;
+      shade=lock(p,a+dir*width*(.048+h),t,lift);
+     }else{
+      const twist=.058*bend+.047*Math.sign(sweep)*smoothstep(t,8,13);
+      const a=phi-twist*(t-low)+h*(.041*side+.024*spread);
+      const lift=(1.48+.38*rand+.52*spread)*h-.87*(1-h);
+      shade=surface(p,a+dir*width*(.052+h),t,lift);
+     }
      finish(.59+.18*u,4+2*(36+bangs+n)+.5+.5*dir,-3);
      vertex(p.x,p.y,p.z,hair,shade*(1+.23*rand+.07*dir));
     }
@@ -248,10 +290,27 @@ export const strandAxis=`
  vStrandAxis=vec3(0.);
  if(finish.z== -3.){
   vec3 axis=vec3(-.66*combStyle.y,1.,-.31);
-  if(abs(combStyle.y)>.9){
-   float side=sign(combStyle.y);
-   float split=position.x*side-.31*position.z+.36*(position.y-.193);
-   axis.x=mix(axis.x,side*mix(.97,-.71,smoothstep(-.012,.011,split)),smoothstep(-.025,.045,position.z));
+  if(abs(combStyle.y)>.25){
+   // Tangent to the comb field on the smooth scalp. Differentiate the
+   // polar angle analytically so the glint crosses a triangle edge
+   // without inheriting that triangle's face normal. The omitted
+   // 1/r² factor is common to the entire angular gradient.
+   float sweep=combStyle.y;
+   vec3 size=vec3(.086*combStyle.x,.095,.114);
+   vec3 q=normalize((position-vec3(0.,.11,-.009))/size);
+   vec2 s=vec2(q.x+.19*sweep*q.y,q.z+.38*q.y);
+   float r=length(s),k=clamp(r/.74,0.,1.);
+   float bend=.68*sweep;
+   if(abs(sweep)>.9){
+    float side=position.x*sign(sweep)/combStyle.x-.31*position.z+.36*(position.y-.193);
+    float heading=mix(-.83,.72,smoothstep(-.004,.005,side));
+    bend=mix(bend,sweep*heading,smoothstep(-.87,.59,q.z));
+   }
+   vec2 whirl=-sign(sweep)*(.75*6./.74)*k*(1.-k)*r*s;
+   vec2 g=vec2(s.y,-s.x)+whirl;
+   vec3 grad=vec3(g.x,.19*sweep*g.x+.38*g.y,g.y)+r*r*bend*vec3(0.,1.,-.22);
+   vec3 flow=cross(q,grad)*size;
+   axis=mix(axis,flow/max(1.e-5,length(flow)),smoothstep(.0,.13,r));
   }
   if(abs(combStyle.z)<.25)axis=vec3(0.,combStyle.z>.05?.46:.098,-1.);
   if(finish.y==2.){
@@ -344,6 +403,12 @@ export const hairMaterial=`
   }
   float a=atan(section.x,section.y+.00001)+curve;
   float flow=a+.025*sin(4.*a+1.6*along+seed)+.009*sin(11.*a+2.3*along);
+  if(abs(sweep)>.25){
+   // Latitude barely changes over the crown. Measure from the actual
+   // centre of the whorl to keep strand lengths finite there as well.
+   vec3 pole=normalize(vec3(-.19*sweep,1.,-.38));
+   along=1.-length(q-pole);
+  }
   return vec2(flow,along);
  }
  vec2 combTexture(vec2 flow,float repeatCount,float spread,float px){
@@ -527,6 +592,13 @@ export const hairMaterial=`
   vec2 flow=combField(p,t,repeats,spread);
   vec2 strand=combTexture(flow,repeats,spread,px);
   float a=flow.x,h=flow.y;
+  // Near the part and centre of the whorl a pixel can cover many
+  // strands. Use the local angular pitch as well as the distance to
+  // choose the mip level. Remove the 2π wrap before comparing it.
+  vec2 stepAngle=vec2(dFdx(a),dFdy(a));
+  stepAngle-=6.2831853*floor(.5+stepAngle*.159154943);
+  float pitch=max(abs(stepAngle.x),abs(stepAngle.y));
+  float flowing=step(.25,abs(combStyle.y))*fine;
   float crop=step(combStyle.z,-.5);
   float nearPole=smoothstep(.0,.32,spread);
   float group=sin(13.*a+combStyle.w)+.66*cos(19.*a+.9*h);
@@ -562,10 +634,21 @@ export const hairMaterial=`
    if(abs(combStyle.y)>.25){
     // A few shorter, finer hairs cross the main flow before joining
     // adjacent groups. Attenuate the broad bands on a light crown.
-    float curl=.02*sin(11.*h+8.*a)+.004*split;
-    vec2 ends=textureLod(strandTile,vec2(a*.636619772+curl,h*2.7),lod).rg-.5;
-    light=mix(light,light*.69+1.53*ends.r+.63*ends.g,strength);
-    fibreGlint.x+=strength*.13*ends.r;
+    float curl=.014*sin(8.*h+5.*a+combStyle.w)+.004*sin(14.*h+11.*a)+.002*split;
+    float stepLod=log2(max(1.,pitch*144.));
+    vec2 ends=textureLod(strandTile,vec2(a*.318309886+curl,h*1.72),max(stepLod,lod-1.44)).rg-.5;
+    float lay=grain(vec2(sin(a)*19.+cos(a)*11.+1.8*h,cos(a)*25.+sin(a)*.5+5.*h));
+    float layer=grain(vec2(sin(a)*49.+cos(a)*30.-8.*h,cos(a)*50.+3.*h));
+    // A second pitch crosses the long locks with short, lightly
+    // lifted hairs. Shorten the coherence of the highlight as well.
+    vec2 fly=vec2(.47746483*a+.023*sin(5.*h-4.*a)+.006*sin(13.*h+8.*a)+.018*lay,
+                  4.3*h+.1*split+.13*combStyle.w);
+    vec2 stray=textureLod(strandTile,fly,max(stepLod+.42,lod-1.14)).rg-.5;
+    float tips=grain(vec2(82.*sin(a)-114.*cos(a)+8.*h,97.*cos(a)+24.*h));
+    float specks=1.12*stray.r+.56*stray.g+.4*tips*(1.-smoothstep(.006,.021,pitch));
+    light=mix(light,light*.26+.71*ends.r+.33*ends.g+.44*lay+.48*layer+specks,strength);
+    fibreGlint.x+=strength*(.23*ends.r+.19*lay-.081*layer+.28*specks);
+    fibreGlint.y*=1.+strength*clamp(1.38*ends.g+.44*layer+1.15*stray.g,-.6,1.36);
    }
    fibreGlint.x+=strength*(.18*wisps+.05*clump);
    fibreGlint.y*=1.+strength*clamp(2.18*wisps+.56*clump+.84*split,-.84,1.9);
@@ -588,7 +671,7 @@ export const hairMaterial=`
     fibreGlint.y*=1.+centre*(.78*growth-.21);
    }
   }
-  col*=max(.22,1.+light+1.86*strand.r+.73*strand.g);
+  col*=max(.22,1.+light+(1.-.71*flowing)*(1.86*strand.r+.73*strand.g));
   if(t>1.5&&t<3.5){
    // Occlusion immediately under the elastic and the tucked-in coil.
    float band=dot(p.yz-vec2(95.,-124.),vec2(.739,.674));
@@ -631,7 +714,13 @@ export const hairMaterial=`
    col*=1.-.31*shade*brow;
    float narrow=.39+.56*grain(vec2(p.y*.51,p.z*.31));
    float scalpLine=1.-smoothstep(.0,.41+narrow+.32*px,abs(part));
-   col=mix(col,scalp*.26,scalpLine*brow*fine*narrow*.66);
+   // A narrow strip of irregular roots interrupts the long fibres on
+   // either side of the part, with a little scalp visible in the gap.
+   float roots=grain(vec2(.73*part,.58*p.z+.19*p.y+combStyle.w));
+   float rootsMask=shade*smoothstep(-72.,34.,p.z)*fine;
+   col=mix(col,hairTint*(.63+.41*roots+.39*strand.r),rootsMask*.79);
+   col=mix(col,scalp*.33,scalpLine*brow*fine*narrow*clamp(.65+.45*roots,0.,1.));
+   fibreGlint.y*=1.-.84*rootsMask;
   }
   float stubble=grain(vec2(cos(a)*123.+p.y*1.7,sin(a)*123.-p.y*1.1));
   vec3 clipped=hairTint*(.89+stubble*fine+.41*strand.r)+scalp*(.06+.066*stubble*fine);

@@ -17998,6 +17998,58 @@ test('Fringe tips follow the actual forehead and stay above the frame on both si
  }
 });
 
+test('Crown strands arch above the mesh and both ends stay buried on short and swept cuts',()=>{
+ const ray=new Ray(new Vector3(0,110,-9)),hit=new Vector3(),normal=new Vector3(),edge=new Vector3();
+ const directions=new Set();
+ function inspect(rig,style,id){
+  const {mesh,nearCount}=rig,g=mesh.geometry,idx=g.index.array;
+  const {position,finish,skinIndex}=g.attributes,vs=[],shell=[],locks=[];
+  const head=mesh.skeleton.bones.indexOf(rig.joints.head);
+  const point=i=>vs[i]??=new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  // 53 front ribbons and 36 around the nape precede the raised layer.
+  const first=4+2*(53+36);
+  for(let k=0;k<(nearCount??idx.length);k+=3){
+   const i=idx[k],tag=finish.getY(i);
+   if(finish.getZ(i)!==-3)continue;
+   if(tag<=1&&tag>.12)shell.push([point(i),point(idx[k+1]),point(idx[k+2])]);
+   if(tag<first)continue;
+   assert.equal(skinIndex.getX(i),head);
+   const a=point(i),b=point(idx[k+1]),c=point(idx[k+2]);
+   normal.subVectors(b,a).cross(edge.subVectors(c,a));
+   assert.ok(normal.dot(edge.subVectors(a,ray.origin))>0,'folded tuft on '+id);
+   if(finish.getX(i)<.591&&tag%2===0)locks.push(i);
+  }
+  assert.equal(locks.length,42);
+  // Cast against the actual triangulation, including the wrap at
+  // the first column. Check both edges of the root, arch and tip.
+  for(const start of locks){
+   for(const offset of [0,1,4,5,8,9]){
+    const p=point(start+offset);
+    ray.direction.subVectors(p,ray.origin).normalize();
+    let outer=0;
+    for(const f of shell){
+     if(ray.intersectTriangle(...f,false,hit))outer=Math.max(outer,hit.distanceTo(ray.origin));
+    }
+    const gap=p.distanceTo(ray.origin)-outer;
+    if(offset===4||offset===5)assert.ok(gap>.3&&gap<3,'crown lift '+gap+' on '+id);
+    else assert.ok(gap<-.2&&gap> -1.6,'detached tip on '+id);
+   }
+  }
+  directions.add(style.cut+Math.sign(haircut(style.cut,id).y));
+  releaseStanding(rig);
+ }
+ for(let id=0;id<48;id++){
+  const style=driverStyle(id);
+  if(style.cut==='short'||style.cut==='swept')inspect(steward(id,true),style,id);
+ }
+ assert.equal(directions.size,4);
+ for(const cut of [0,1]){
+  const style=localStyle({cut});
+  inspect(steward(0,true,style),style,0);
+  inspect(prizeWinner(0,style),style,0);
+ }
+});
+
 test('Scalp profiles meet across the polar seam and the strand tile is shared at every distance',()=>{
  const map=strandMap(),{width,height,data}=map.image;
  assert.equal(map.wrapS,RepeatWrapping);
