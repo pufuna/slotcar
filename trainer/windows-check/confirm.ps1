@@ -9,26 +9,14 @@ Add-Type -AssemblyName UIAutomationTypes
 # Owned dialogs can be nested below their owner in Windows UI Automation.
 # Locate this game's exact top-level dialog, then check its process ID.
 Add-Type -Name GameWindow -Namespace InstalledTest -MemberDefinition @'
-[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-private struct Point {public int X,Y;}
+// CCCommandLink does not implement UI Automation InvokePattern.
+// TDM_CLICK_BUTTON targets one control in one Windows TaskDialog.
+// Electron 45.7.0 shell/browser/ui/message_box_win.cc uses 100 + index
+// for custom buttons. Verify both visible labels and their order below.
 [System.Runtime.InteropServices.DllImport("user32.dll")]
-private static extern System.IntPtr WindowFromPoint(Point pt);
-[System.Runtime.InteropServices.DllImport("user32.dll")]
-private static extern System.IntPtr GetAncestor(System.IntPtr hwnd, int flags);
-[System.Runtime.InteropServices.DllImport("user32.dll")]
-private static extern bool ScreenToClient(System.IntPtr hwnd, ref Point pt);
-[System.Runtime.InteropServices.DllImport("user32.dll")]
-private static extern bool PostMessage(System.IntPtr hwnd, int message, System.IntPtr key, System.IntPtr coords);
-// DirectUI command links can expose their bounds but no InvokePattern.
-// Deliver a click solely to the window within the verified game dialog.
-public static void Click(System.IntPtr dialog, int x, int y) {
-    var p = new Point { X=x, Y=y };
-    var child = WindowFromPoint(p);
-    if (child == System.IntPtr.Zero || GetAncestor(child, 2) != dialog || !ScreenToClient(child, ref p))
-        throw new System.Exception("The command link is not within the update dialog");
-    var coords = new System.IntPtr((p.Y << 16) | p.X);
-    if (!PostMessage(child, 0x0201, new System.IntPtr(1), coords) ||
-        !PostMessage(child, 0x0202, System.IntPtr.Zero, coords)) throw new System.Exception("Click failed");
+private static extern bool PostMessage(System.IntPtr hwnd, int message, System.IntPtr id, System.IntPtr extra);
+public static bool ClickUpdate(System.IntPtr dialog) {
+    return PostMessage(dialog, 0x0400 + 102, new System.IntPtr(100), System.IntPtr.Zero);
 }
 private delegate bool Window(System.IntPtr hwnd, System.IntPtr arg);
 [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -61,17 +49,15 @@ do {
         $controls = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
         $expected = "Установить версию $env:TARGET с GitHub и перезапустить тренажёр?"
         $matchesVersion = @($controls | Where-Object { $_.Current.Name -eq $expected }).Count -gt 0
-        foreach ($control in $controls) {
-            if (-not $reported) { Write-Output "$($control.Current.ClassName) $($control.Current.Name)" }
-            if ($control.Current.ClassName -ne 'CCCommandLink' -and $control.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
-            if ($control.Current.Name.Replace('&','') -ne 'Обновить') { continue }
-            if (-not $matchesVersion) { continue }
-            $box = $control.Current.BoundingRectangle
-            if ($box.IsEmpty -or $control.Current.IsOffscreen -or -not $control.Current.IsEnabled) { continue }
-            [InstalledTest.GameWindow]::Click($handle,($box.X+$box.Width/2),($box.Y+$box.Height/2))
-            Write-Output 'Accepted the in-game Windows confirmation'
-            exit 0
-        }
+        $links = @($controls | Where-Object { $_.Current.ClassName -eq 'CCCommandLink' })
+        if (-not $matchesVersion -or $links.Count -ne 2) { continue }
+        if ($links[0].Current.Name -ne 'Обновить' -or $links[1].Current.Name -ne 'Отмена') { throw 'Unexpected confirmation actions' }
+        if (-not $links[0].Current.IsEnabled -or $links[0].Current.IsOffscreen) { continue }
+        if (-not [InstalledTest.GameWindow]::ClickUpdate($handle)) { throw 'Could not click the update button' }
+        Start-Sleep -Seconds 1
+        if ([InstalledTest.GameWindow]::Visible($GameId) -contains $handle) { throw 'The confirmation did not close' }
+        Write-Output 'Accepted the in-game Windows confirmation'
+        exit 0
     }
     Start-Sleep -Milliseconds 250
 } until ([DateTime]::UtcNow -gt $end)
