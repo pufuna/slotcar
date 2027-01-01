@@ -1,4 +1,5 @@
 import {CornerRun,cornerSettings} from './corner-run.js';
+import {showSheet,hideSheet,forecast,moveCell} from './corner-sheet.js';
 import {cornerStarts} from './exit-trial.js';
 import {stageCodes} from './stages.js';
 import {filmAngles as labels} from './exit-lens.js';
@@ -17,12 +18,16 @@ export function pauseCorner(){
 }
 export function closeCorner(back){
  if(!drill)return;
+ if(drill.choosing){
+  hideSheet();
+  if(back){resumeDrill();return}
+ }
  const {stage,returnTo,from}=drill;
  drill=null;
  window.removeEventListener('keyup',release);
  const panel=$('cornerRun');
  panel.onpointerdown=panel.onlostpointercapture=null;
- for(const id of ['cornerBack','cornerRetry','cornerCoast','cornerAngle','cornerRate','cornerStart']){
+ for(const id of ['cornerBack','cornerRetry','cornerCoast','cornerAngle','cornerRate','cornerStart','cornerTune']){
   $(id).onclick=$(id).onchange=null;
  }
  panel.hidden=true;
@@ -37,8 +42,15 @@ function release(e){
  if(e.code==='Space')e.preventDefault();
 }
 export function cornerKey(e){
- if(!drill||e.ctrlKey||e.altKey||e.metaKey)return;
- const action={KeyC:'cornerAngle',KeyR:'cornerRetry',KeyG:'cornerCoast'}[e.code];
+ if(!drill||drill.pending||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(drill.choosing){
+  const arrow={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];
+  if(arrow){e.preventDefault();moveCell(arrow)}
+  else if(e.code==='KeyT'){e.preventDefault();if(!e.repeat)$('gasBack').click()}
+  else if(e.code==='Space'||stageCodes.includes(e.code))e.preventDefault();
+  return;
+ }
+ const action={KeyT:'cornerTune',KeyC:'cornerAngle',KeyR:'cornerRetry',KeyG:'cornerCoast'}[e.code];
  if(action){
   e.preventDefault();if(!e.repeat)$(action).click();
  }else if(e.code==='Space'||stageCodes.includes(e.code)){
@@ -46,9 +58,30 @@ export function cornerKey(e){
   if(!e.repeat)drill.run.press(e.code,stamp(e));
  }
 }
+function resumeDrill(){
+ drill.choosing=false;
+ drill.run.gate.reset();
+ drill.dirty=true;
+ $('cornerRun').focus({preventScroll:true});
+}
+function chooseGas(){
+ if(!drill||drill.choosing||drill.run.active)return;
+ const {run,controls,brake,step}=drill;
+ drill.choosing=true;
+ showSheet(run,controls.keys,brake??controls.brake.fraction(),step??run.car.pilotStep,drill.pending,cell=>{
+  hideSheet();
+  resumeDrill();
+  if(cell===undefined)return; // back to the same attempt, including its result
+  drill.trial=cell;
+  reset();
+ });
+}
 function reset(){
  const start=drill.starts[$('cornerStart').selectedIndex];
- const run=drill.run=new CornerRun(start,drill.controls.keys,+$('cornerRate').value);
+ if(drill.run?.start!==start)drill.trial=null;
+ const run=drill.run=new CornerRun(start,drill.controls.keys,+$('cornerRate').value,drill.trial);
+ $('cornerPreset').hidden=!run.trial;
+ forecast(run);
  drill.dirty=true;drill.pointer=null;
  set('cornerLength',fixed(run.goal)+' м');
  $('cornerMark').style.left=100*start.distance/run.goal+'%';
@@ -62,10 +95,11 @@ export function prepareCorner(stage,course,track,report,film,lane,position,retur
  const starts=cornerStarts(report);
  if(!starts.length)return;
  button.hidden=false;
- button.onclick=()=>{
+ button.onclick=()=>open();
+ function open(pending){
   if(drill||!stage.open(course,film))return;
   const controls=cornerSettings(localStorage,course.id,lane,film.car.id);
-  drill={stage,track,returnTo,controls,from:+position.value,angle:0,starts,best:new Map()};
+  drill={stage,track,returnTo,controls,from:+position.value,angle:0,starts,best:new Map(),pending};
   document.body.classList.add('screening');
   $('lapBook').classList.add('screening','practising');
   const panel=$('cornerRun');
@@ -75,6 +109,7 @@ export function prepareCorner(stage,course,track,report,film,lane,position,retur
   const start=$('cornerStart');
   start.replaceChildren(...starts.map(s=>new Option(s.id==='press'?'С нажатия':'С подхода',s.id)));
   start.hidden=starts.length===1;
+  $('cornerTune').onclick=chooseGas;
   $('cornerBack').onclick=()=>closeCorner(true);
   $('cornerCoast').onclick=()=>drill.run.go(performance.now());
   $('cornerAngle').onclick=()=>{
@@ -83,7 +118,7 @@ export function prepareCorner(stage,course,track,report,film,lane,position,retur
   };
   start.onchange=$('cornerRate').onchange=$('cornerRetry').onclick=reset;
   panel.onpointerdown=e=>{
-   if(e.button||drill.pointer!=null||e.target!==panel&&!e.target.closest('#cornerPower'))return;
+   if(drill.choosing||drill.pending||e.button||drill.pointer!=null||e.target!==panel&&!e.target.closest('#cornerPower'))return;
    e.preventDefault();drill.pointer=e.pointerId;
    panel.setPointerCapture(e.pointerId);
    drill.run.press('Pointer',stamp(e));
@@ -94,16 +129,27 @@ export function prepareCorner(stage,course,track,report,film,lane,position,retur
   };
   window.addEventListener('keyup',release);
   reset();
- };
+ }
+ return open;
 }
 
 // Read the same calibrated trigger as practice, but with a separate
 // release latch and key history. Never unblock the paused live session.
 export function updateCorner(now,binding,raw,command,pico,step,blocked){
  if(!drill)return null;
- const {run,best}=drill,waiting=run.gate.waiting;
+ const {run,best}=drill,waiting=run.gate.waiting,changed=run.changed;
+ if(drill.choosing)return null;
+ drill.brake=drill.controls.brake.fraction(pico);
+ drill.step=step;
+ // A transfer from replay needs the live brake and choke. Read them
+ // before drawing the sheet, without arming a held trigger.
+ if(drill.pending){
+  chooseGas();drill.pending=null;
+  return null;
+ }
  if(blocked)pauseCorner();
- else run.update(now,binding,raw,command,drill.controls.brake.fraction(pico),step);
+ else run.update(now,binding,raw,command,drill.brake,step);
+ if(changed!==run.changed){forecast(run);drill.dirty=true}
  if(run.active||waiting!==run.gate.waiting||run.status!==drill.last)drill.dirty=true;
  drill.last=run.status;
  if(run.status==='finished'&&run.seconds<(best.get(run.start)??Infinity))best.set(run.start,run.seconds);
@@ -134,6 +180,8 @@ export function drawCorner(redraw){
  $('cornerProgress').style.width=Math.min(100,run.distance/goal*100)+'%';
  $('cornerCoast').disabled=status!=='ready';
  $('cornerRate').disabled=$('cornerStart').disabled=run.active;
+ $('cornerTune').disabled=run.active;
+ if(done)forecast(run);
  $('cornerPower').disabled=done;
  $('cornerPower').classList.toggle('pressed',!!run.gas&&!done);
  driveMeter('cornerDrive',angle,speed*3.6,run.wheel??s.wheelSpeed,!!s.loose);

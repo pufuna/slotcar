@@ -2963,3 +2963,60 @@ body.screening main:after{display:none}
 @media(max-width:890px){
  #exitPanel .bookBottom:has(#exitDrive:not([hidden])){flex-wrap:wrap}
 }
+
+/* The sector calculation temporarily occupies the practice panel. */
+#lapBook #cornerTune,#lapBook #gasNormal,#lapBook #filmTune{border-radius:8px;background:#d9efe8;color:#08594c;font:750 13px Manrope;height:31px;padding:0 12px}
+#lapBook #cornerTune:hover,#lapBook #gasNormal:hover{background:#c9e8dd}
+#cornerTune:before{content:'T';border:1px solid #12635450;border-radius:4px;padding:0 5px;font:800 11px Manrope;margin-right:6px}
+.gamepad #cornerTune:before{content:'Y'}
+#filmTune:before{content:'D';border:1px solid #12635450;border-radius:4px;padding:0 5px;font:800 11px Manrope}
+.gamepad #filmTune:before{content:'L3'}
+#lapBook #filmTune{height:38px;gap:6px}
+#lapBook #gasTable button.padFocus:not(:focus){box-shadow:none;outline:none}
+@media(max-height:700px),(max-width:950px){#lapBook #filmTune{height:34px;padding-inline:8px}}
+.cornerTitleRow{align-items:center;margin-bottom:9px}
+#cornerPreset{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:6px 10px;margin-bottom:9px;color:#08594c;background:#e1f3eb;border-radius:7px;font:650 13px Manrope;font-variant-numeric:tabular-nums}
+#cornerRun.choosing{justify-content:center;cursor:default;background:#211e1a45}
+#cornerRun.choosing>:not(#gasSheet){display:none}
+#gasSheet{width:min(710px,94vw);padding:21px 26px;max-height:94vh;overflow:auto;background:#fffaf6fa;font:600 14px Manrope;cursor:default}
+.gasHead,.gasFoot,.gasLegend{display:flex;align-items:center;gap:15px}
+.gasHead{justify-content:space-between}
+#gasModel{color:var(--good);font:800 12px Manrope;letter-spacing:.04em}
+#gasTitle{font:800 25px Manrope;margin:2px 0 0}
+#lapBook #gasBack{background:var(--wash);color:var(--primary);font:700 13px Manrope;border-radius:8px;height:35px;padding:0 12px}
+#gasBack kbd{font:700 11px Manrope;margin-left:6px;border:var(--line);border-radius:4px;padding:0 5px}
+#gasConditions{padding:9px 0 12px;border-bottom:var(--line);font-size:13px;font-weight:750;white-space:pre-wrap}
+#gasSheet p{margin:11px 0;color:var(--muted);font:600 13px/1.5 Manrope}
+#gasTable{border-spacing:5px;border-collapse:separate;table-layout:fixed;margin:0 -5px;width:calc(100% + 10px);font-variant-numeric:tabular-nums}
+#gasTable :is(th,td){padding:0;border:0;text-align:center}
+#gasTable thead th{padding:0 0 2px;font:750 13px Manrope}
+#gasTable th:first-child{text-align:left;width:20%}
+#gasTable tbody th{font:650 21px Barlow}
+#gasTable th span{display:block;color:var(--muted);font:750 11px Manrope}
+#lapBook #gasTable button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;position:relative;width:100%;padding:0;height:54px;font:650 21px/1.1 Barlow;border-radius:9px;background:#e2f1e9;color:#08604f;outline-offset:1px}
+#lapBook #gasTable button[data-state=off]{background:#f9e6de;color:#9e3524}
+#lapBook #gasTable button[data-state=timeout]{background:#ede8e0;color:#685d54}
+#lapBook #gasTable button[data-best]{color:white;background:#096b59}
+#gasTable button small{color:white;font:700 10px/1.25 Manrope;letter-spacing:.02em}
+#lapBook #gasTable button:focus{outline:2px solid #372f2a;box-shadow:none;filter:none}
+#gasTable button[aria-current]:after{content:'✓';position:absolute;top:3px;right:8px;font:800 14px Manrope}
+.gasLegend{margin:7px 0 14px;font:650 12px Manrope;color:var(--muted);justify-content:center;flex-wrap:wrap}
+.gasLegend span:before{content:'';display:inline-block;background:var(--good);width:9px;height:9px;border-radius:3px;margin-right:6px}
+.gasLegend span+span:before{background:#c85334}
+#gasTimeout:before{background:#857b70}
+#gasDetail{padding:11px 12px;border-radius:8px;font:700 13px/1.5 Manrope;background:#eee8e0}
+.gasFoot{margin-top:14px;color:var(--muted);font-size:12px}
+.gasPad,.gamepad .gasFoot span:not(.gasPad){display:none}
+.gamepad .gasPad{display:block}
+@media (max-height:670px),(max-width:980px){
+ #gasSheet{padding:12px 18px}
+ #gasTitle{font-size:21px}
+ #gasConditions{padding:5px 0 8px}
+ #gasSheet p{margin:7px 0}
+ #lapBook #gasTable button{height:45px;font-size:19px}
+ #gasDetail{padding-block:7px}
+ .gasFoot,.gasLegend{margin:8px 0 0}
+ .gasLegend{margin-bottom:8px}
+ .cornerTitleRow{margin-bottom:5px}
+ #cornerPreset{margin-bottom:5px;padding-block:4px}
+}

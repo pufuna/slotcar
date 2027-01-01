@@ -21368,3 +21368,88 @@ test('Trial overlay restores the car, lens, render target and background after e
  }
  overlay.dispose();
 });
+
+import {cornerSurvey} from './corner-survey.js';
+test('Corner survey checks the whole sector even when both slower replays are still seated',()=>{
+ const {s,r}=recordedReapplication(),[start,approach]=cornerStarts(r);
+ const before=JSON.stringify([s.previous,s.laps,s.tyres,s.mechanics,s.contact.lane,r]);
+ const keys=cornerControls();
+ assert.deepEqual(exitTrials(r).map(t=>t.off),[null,null]);
+ const {rows,best}=cornerSurvey(start,keys,.55,0);
+ assert.deepEqual(rows.map(row=>row.percent),[30,55,80,100]);
+ assert.deepEqual(rows.map(row=>row.names),[['Z'],['X'],['V'],['Пробел']]);
+ const [immediate,soft,slower]=rows.at(-1).cells;
+ assert.equal(immediate.status,'off');
+ assert.ok(Math.abs(immediate.remaining-1)<1e-8);
+ assert.equal(soft.status,'off');assert.equal(soft.remaining.toFixed(2),'0.23');
+ assert.equal(soft.seconds,undefined);
+ assert.equal(slower.status,'finished');assert.equal(slower.seconds.toFixed(3),'0.285');
+ assert.equal(slower.speed.toFixed(2),'36.86');assert.equal(slower.remaining,undefined);
+ assert.equal(best.percent,80);assert.equal(best.ms,0);assert.equal(best.seconds.toFixed(3),'0.252');
+ assert.equal(cornerSurvey(approach,keys,.55,0).best.percent,55);
+ assert.equal(JSON.stringify([s.previous,s.laps,s.tyres,s.mechanics,s.contact.lane,r]),before);
+});
+test('Corner survey groups capped steps, handles timeouts and leaves the saved controller alone',()=>{
+ const k=cornerControls(),[start]=cornerStarts(recordedReapplication().r);
+ k.setMaximum(65);k.setRise(75,55);k.set(0,55);
+ const before=JSON.stringify(k);
+ const {rows}=cornerSurvey(start,k,.8,4);
+ assert.deepEqual(rows.map(row=>row.names),[['Z','X'],['V','Пробел']]);
+ assert.deepEqual(rows.map(row=>row.percent),[55,65]);
+ const long=cornerSurvey({...start,distance:999},k,.8,4);
+ assert.equal(long.best,null);
+ assert.ok(long.rows.every(row=>row.cells.every(c=>c.status!=='finished'&&c.remaining>0&&!c.seconds)));
+ assert.ok(long.rows.some(row=>row.cells.some(c=>c.status==='timeout')));
+ assert.equal(JSON.stringify(k),before);
+ const run=new CornerRun(start,k);
+ assert.equal(run.keys.rise,75);assert.equal(run.keys.start,55);assert.equal(run.keys.maximum,65);
+});
+test('Corner survey at full trigger, pointer and space matches all 12 forecasts at different rates',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),k=cornerControls();
+ k.setRise(75,55);
+ const {rows}=cornerSurvey(start,k,.55,0);
+ for(const {cells} of rows)for(const trial of cells)for(const [code,rate,hz] of [
+  ['Pointer',.25,30],['Space',.5,75],[null,1,144]
+ ]){
+  const run=new CornerRun(start,k,rate,trial);
+  const binding=code?null:'pad';
+  if(code)run.press(code,100);
+  else{
+   run.update(0,binding,1,1,.55,0);
+   assert.equal(run.status,'ready');assert.ok(run.gate.waiting);
+   run.update(40,binding,0,0,.55,0);
+   run.update(100,binding,1,1,.55,0);
+  }
+  for(let i=1;i<1000&&run.active;i++)run.update(100+i*1000/hz,binding,+!code,+!code,.55,0);
+  assert.equal(run.status,trial.status);
+  if(run.status==='finished'){
+   assert.equal(run.seconds,trial.seconds);assert.equal(run.speed*3.6,trial.speed);
+  }else assert.equal(run.goal-run.distance,trial.remaining);
+  assert.ok(run.gas<=trial.percent/100);
+ }
+});
+test('Corner survey keeps partial trigger control and release immediate with a temporary ramp',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),k=cornerControls();
+ const run=new CornerRun(start,k,1,{percent:55,ms:200});
+ run.update(0,'pad',0,0,.55,2);run.update(10,'pad',1,1,.55,2);
+ run.update(60,'pad',1,1,.55,2);assert.ok(Math.abs(run.gas-.25)<1e-9);
+ run.update(65,'pad',.2,.12,.55,2);assert.equal(run.gas,.12);
+ run.update(70,'pad',0,0,.55,2);assert.equal(run.gas,0);
+ run.update(75,'pad',1,1,.55,2);assert.ok(run.gas>0&&run.gas<.05);
+ run.update(80,null,0,0,.55,2);assert.equal(run.status,'interrupted');
+ assert.equal(k.maximum,100);assert.equal(k.rise,0);
+});
+
+test('Corner survey notices a moved brake or choke without overwriting live controller input',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),k=cornerControls();
+ const trial=cornerSurvey(start,k,.33,1).best;
+ const run=new CornerRun(start,k,1,trial);
+ run.update(10,null,0,0,.4,1);assert.equal(run.changed,true);
+ run.update(20,null,0,0,.33,1);assert.equal(run.changed,false);
+ run.press('Space',20);
+ run.update(35,null,0,0,.33,4);
+ assert.equal(run.changed,true);assert.equal(run.car.pilotStep,4);
+ run.update(60,null,0,0,.33,1);
+ assert.equal(run.car.pilotStep,1);assert.equal(run.changed,true);
+ assert.equal(trial.step,1);assert.equal(trial.brake,.33);
+});

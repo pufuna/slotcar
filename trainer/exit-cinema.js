@@ -25,7 +25,7 @@ export function closeFilm(back=false){
  $('lapBook').classList.remove('screening');
  document.body.classList.remove('screening');
  $('exitCinema').hidden=true;
- for(const id of ['filmToggle','filmAngle','filmRate','filmBack','filmPress','filmExit','filmCursor','filmSound','filmRail','filmLimit','filmPeak','filmPair','pair100','pair200']){
+ for(const id of ['filmToggle','filmAngle','filmRate','filmBack','filmPress','filmExit','filmCursor','filmSound','filmRail','filmLimit','filmPeak','filmPair','filmTune','pair100','pair200']){
   const node=$(id);node.onclick=node.oninput=node.onchange=null;
  }
  stage.close();
@@ -49,7 +49,7 @@ function seek(frame){
 export function filmKey(e){
  if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
- const act={KeyV:'filmPair',KeyT:'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
+ const act={KeyD:'filmTune',KeyV:'filmPair',KeyT:'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
  if(act){
   e.preventDefault();
   if(!e.repeat&&!$(act).hidden)$(act).click();
@@ -68,6 +68,7 @@ function configureRange(trial){
  clip.stop=trial?(trial.off??exit):end;
  $('exitCinema').classList.toggle('paired',!!trial);
  $('pairInfo').hidden=!trial;
+ $('filmTune').hidden=!trial||$('exitDrive').hidden;
  for(const ms of [100,200])$('pair'+ms).setAttribute('aria-pressed',String(trial?.ms===ms));
  const input=$('filmCursor');
  input.min=clip.begin;input.max=clip.stop;
@@ -119,7 +120,7 @@ function prepareSound(course){
 
 export function prepareFilm(course,track,report,lane,position,returnTo,spin){
  const open=$('exitMovie'),film=filmFor(report);
- prepareCorner(stage,course,track,report,film,lane,position,returnTo);
+ const openCorner=prepareCorner(stage,course,track,report,film,lane,position,returnTo);
  open.hidden=!stage||!film?.tail.length;
  if(open.hidden)return;
  open.onclick=()=>{
@@ -139,6 +140,12 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   const variants=exitTrials(report);
   const preferred=variants.find(t=>$('exitCompare').value==='rise-'+t.ms);
   const choices=preferred?[preferred,...variants.filter(t=>t!==preferred)]:variants;
+  $('filmTune').onclick=()=>{
+   const ms=clip.trial?.ms;
+   if(!ms||!openCorner)return;
+   closeFilm(true);
+   openCorner(ms);
+  };
   $('filmPair').hidden=!choices.length;
   $('filmPair').onclick=()=>compare(choices[choices.indexOf(clip.trial)+1]);
   for(const ms of [100,200]){

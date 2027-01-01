@@ -123,6 +123,7 @@ app.whenReady().then(async()=>{
   console.log(name,bounds);
   for(const [id,x,y,inside] of bounds)assert.ok(x<=1&&y<=1&&inside,id+' overflows');
  }
+ const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasTable','gasRows','gasNormal','gasDetail'];
  const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack','exitSpin','exitTread'];
  if(!panel){
   await until("shown('practice')&&!el('modal').open&&!!document.querySelector('[data-tool=body]')?.style.top");
@@ -179,6 +180,22 @@ app.whenReady().then(async()=>{
     assert.ok(await js("shown('filmPair')&&shown('filmPeak')&&read('filmState')==='Вылет'"));
     await check('return',meters);
     console.log('ES-24 paired cameras, shared clock and return OK');
+    await js("tap(0,true);tap(0,true);0");
+    await until("shown('filmTune')&&el('pair200').getAttribute('aria-pressed')==='true'");
+    await check('transfer',[...pair,'filmTune']);
+    for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'D'});
+    await until("shown('gasSheet')");
+    assert.deepEqual(await js("[document.activeElement.dataset.percent,document.activeElement.dataset.ms]"),['100','200']);
+    await check('plan',table);
+    await js("tap(12);tap(12);tap(12);tap(14);tap(14);tap(0);0");
+    await until("shown('cornerPreset')&&read('cornerForecast').includes('0,644 с')");
+    await check('trial',['cornerTitle','cornerTime','cornerTune','cornerTarget','cornerForecast','cornerPower']);
+    wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+    await until("el('cornerState').dataset.state==='finished'||el('cornerState').dataset.state==='off'");
+    wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+    assert.deepEqual(await js("[read('cornerTime'),read('cornerGas'),read('cornerState')]"),['0,644 с','30%','Участок пройден']);
+    await check('result',['cornerTitle','cornerTime','cornerHint','cornerPreset','cornerForecast','cornerState']);
+    console.log('ES-24 from paired replay to complete sector OK');
     await js("tap(1);0");
     await until("shown('exitPosition')&&read('exitTime')==='0'");
     if(error)throw Error(error);
@@ -249,6 +266,24 @@ app.whenReady().then(async()=>{
   wc.sendInputEvent({type:'keyUp',keyCode:'X'});
   assert.deepEqual(await js("[read('cornerTime'),read('cornerBest'),read('cornerGas')]"),['0,448 с','0,448 с','55%']);
   await check('finished',corner);
+  hit('T');await until("shown('gasSheet')");
+  await check('plan',table);
+  assert.ok(await js("!shown('cornerPower')&&el('gasRows').querySelectorAll('button').length===12"));
+  hit('Escape');await until("shown('cornerPower')&&read('cornerTime')==='0,448 с'");
+  await js("tap(3);0");
+  assert.ok(await js("shown('gasSheet')"));
+  const cell="[...el('gasRows').querySelectorAll('button')].find(b=>b.dataset.percent==='55'&&b.dataset.ms==='100')";
+  const forecast=await js(cell+".firstChild.textContent");
+  await js(cell+".click();0");
+  await until("shown('cornerPreset')&&el('cornerState').dataset.state==='ready'");
+  assert.ok(await js("read('cornerTarget').includes('55%')&&read('cornerForecast').includes("+JSON.stringify(forecast)+")"));
+  wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+  await until("el('cornerState').dataset.state==='finished'||el('cornerState').dataset.state==='off'");
+  wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+  assert.equal(await js("read('cornerTime')"),forecast);
+  assert.ok(await js("read('cornerForecast').includes('время совпало')"));
+  await check('confirmed',[...corner,'cornerPreset','cornerTune','cornerTarget','cornerForecast']);
+  console.log('Production-24 predicted and finished',forecast);
   await js("tap(1);0");
   await until("shown('exitPosition')&&read('exitTime')==='0'");
   assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
@@ -258,6 +293,10 @@ app.whenReady().then(async()=>{
   await js("tap(8);tap(8);tap(8);0");
   await until("read('cornerAngle')==='Привод'");
   await check('small-ready',[...corner,'cornerDrive']);
+  await js("tap(3);0");
+  await check('small-plan',table);
+  await js("tap(1);0");
+  assert.ok(await js("shown('cornerPower')&&!shown('cornerPreset')"));
   const point=await js("(()=>{const b=el('cornerPower').getBoundingClientRect();return {x:Math.round(b.x+12),y:Math.round(b.y+12)}})()");
   wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});
   await until("el('cornerState').dataset.state==='off'");
@@ -395,7 +434,7 @@ app.whenReady().then(async()=>{
   await js("tap(0,true);tap(3);drawRun();0");
   assert.deepEqual(await js("[shown('pairInfo'),shown('filmDrive'),read('actualState'),read('trialState'),read('pairGap')]"),
    [true,false,'Вылет','В пазу','Расчёт на 29,9 см позади']);
-  await check('small-pair',['pairClock','pairInfo','pairHeading','pairGap','pair100','pair200','filmPress','filmAngle','filmCursor']);
+  await check('small-pair',['filmTune','pairClock','pairInfo','pairHeading','pairGap','pair100','pair200','filmPress','filmAngle','filmCursor']);
   await js("tap(0,true);drawRun();0");
   assert.equal(await js("read('pairGap')"),'Расчёт на 69,7 см позади');
   await js("tap(0,true);drawRun();0");
@@ -452,7 +491,9 @@ app.whenReady().then(async()=>{
    ['true','В пазу','Вылет','Сначала']);
   assert.ok(await js("el('filmCursor').max===el('filmCursor').value"));
   await check('early-pair',['pairInfo','pairClock','pairGap','trialState','actualState','filmCursor']);
-  await js("tap(15);drawRun();tap(1);0");
+  await js("tap(15);drawRun();tap(10);drawRun();0");
+  assert.deepEqual(await js("[shown('gasSheet'),document.activeElement.dataset.ms]"),[true,'200']);
+  await js("tap(1);tap(1);0");
   assert.equal(await js("read('exitTime')"),'175');
  }
  assert.equal(await js("document.activeElement.id"),'exitPosition');
@@ -478,9 +519,20 @@ app.whenReady().then(async()=>{
  if(panel){
   await js("tap(10);drawRun();0");
   assert.ok(await js("shown('cornerStart')&&read('cornerLength')==='2,43 м'&&el('cornerStart').value==='press'"));
+  await js("tap(3);drawRun();0");
+  assert.deepEqual(await js("[document.activeElement.dataset.percent,document.activeElement.dataset.ms,document.activeElement.firstChild.textContent]"),['80','0','0,252 с']);
+  await check('press-plan',table);
+  await js("tap(13);tap(15);0");
+  assert.match(await js("read('gasDetail')"),/Вылет за 23 см/);
+  await js("tap(15);tap(0);drawRun();0");
+  assert.ok(await js("!shown('gasSheet')&&shown('cornerPreset')&&read('cornerForecast').includes('0,285 с')"));
+  await js("tap(3);tap(2);drawRun();0");
+  assert.ok(await js("!shown('cornerPreset')&&shown('cornerPower')"));
+  await js("tap(3);tap(0);drawRun();0");
   await js("tap(15);drawRun();0");
   assert.ok(await js("shown('cornerGas')&&read('cornerGas')==='0%'&&!shown('pairInfo')&&!shown('exitCinema')"));
   assert.equal(await js("read('cornerLength')"),'6,68 м');
+  assert.ok(await js("!shown('cornerPreset')"));
   await js("tap(14);drawRun();tap(2);drawRun();0");
   assert.equal(await js("el('cornerState').dataset.state"),'running');
   await js("tap(1);0");

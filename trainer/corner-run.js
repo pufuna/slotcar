@@ -12,10 +12,12 @@ export function cornerSettings(storage,course,lane,id){
  return {keys,brake};
 }
 
+export const sectorSeconds=5;
+
 // A stand-alone sector. Measure distance travelled on the groove, not
 // wheel rotation or lap position. The finish may be past the timing line.
 export class CornerRun{
- constructor(start,controls,rate=1){
+ constructor(start,controls,rate=1,trial=null){
   this.start=start;this.car=start.create();this.origin=this.car.rollTravel;
   this.goal=start.distance+1;this.rate=rate;
   this.status='ready';this.ticks=0;this.gas=0;
@@ -23,6 +25,10 @@ export class CornerRun{
   this.keys=new StagedThrottle({});
   const {values,rise,maximum,start:first}=controls;
   Object.assign(this.keys,{values:[...values],rise,maximum,start:first});
+  // The chosen cell only shapes this exercise. Keep the hardware
+  // curve, class stop and stored keyboard settings intact.
+  this.trial=trial;this.changed=false;
+  if(trial)Object.assign(this.keys,{maximum:Math.min(maximum,trial.percent),rise:trial.ms,start:0});
  }
  get distance(){return this.car.rollTravel-this.origin}
  get active(){return this.status==='running'}
@@ -49,6 +55,11 @@ export class CornerRun{
   if(this.active&&this.gate.source&&this.gate.source!==source){
    this.interrupt();return;
   }
+  // A real controller can change braking or choke between opening
+  // the table and driving. A different run must not claim a match.
+  if(this.trial?.brake!=null&&(!this.active||!this.changed)){
+   this.changed=this.trial.step!==step||Math.abs(this.trial.brake-brake)>.005;
+  }
   const enabled=this.gate.accept(source,raw,true);
   const trigger=enabled?command:0;
   if(this.status==='ready'&&enabled&&raw>.08&&trigger>0)this.go(now);
@@ -57,7 +68,8 @@ export class CornerRun{
   const count=Math.floor((now-this.since+1e-7)/period);
   while(this.active&&this.ticks<count){
    const target=this.keys.at(this.since+(this.ticks+.5)*period);
-   this.tick(Math.max(trigger,this.keys.sample(target,dt)),brake,step);
+   const gas=this.trial?this.keys.sample(Math.max(target,trigger),dt):Math.max(trigger,this.keys.sample(target,dt));
+   this.tick(gas,brake,step);
   }
  }
  tick(gas,brake,step){
@@ -74,7 +86,7 @@ export class CornerRun{
    this.wheel=wheel+(s.wheelSpeed-wheel)*time/dt;
    this.speed=Math.sqrt(v*v+(s.v*s.v-v*v)*part);
    this.status='finished';
-  }else if(this.seconds>=5)this.status='timeout';
+  }else if(this.seconds>=sectorSeconds)this.status='timeout';
  }
  view(){
   const s=this.car;

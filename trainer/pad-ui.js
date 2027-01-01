@@ -1,3 +1,4 @@
+import {moveCell} from './corner-sheet.js';
 import {adjacentPot,changePigment} from './pigments.js';
 
 // Web Gamepad standard mapping. Copy values because Chromium can reuse pad objects.
@@ -229,19 +230,26 @@ export function padUI(ui){
    }
    if(menu===$('lapBook')){
     if(available($('cornerRun'))){
-     const key={accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry'}[action];
+     if(available($('gasSheet'))){
+      if(['left','right','up','down'].includes(action))moveCell(action);
+      else if(action==='back'||action==='camera')$('gasBack').click();
+      else if(action==='inspect')$('gasNormal').click();
+      else if(action==='accept'&&$('gasSheet').contains(document.activeElement))document.activeElement.click();
+      mark(available($('gasSheet'))?document.activeElement:initial(menu));return;
+     }
+     const key={camera:'cornerTune',accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry'}[action];
      if(key){if(available($(key)))$(key).click()}
      else if(action==='up'||action==='down'){
       if(available($('cornerRate')))adjust($('cornerRate'),action==='up'?1:-1);
      }else if(action==='left'||action==='right'){
       if(available($('cornerStart')))adjust($('cornerStart'),action==='right'?1:-1);
      }
-     mark(initial(menu));return;
+     mark(available($('gasSheet'))?document.activeElement:initial(menu));return;
     }
     if(available($('filmCursor'))){
      // Same LT+X / LT+Y edges used for the camera and stations on track.
      const key=lt&&action==='accept'&&!$('filmPair').hidden?'filmPair':panel==='lens'?'filmLimit':panel==='stations'?'filmPeak':
-      {accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:'filmRail'}[action];
+      {accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:available($('filmTune'))?'filmTune':'filmRail'}[action];
      // In comparison mode the action moves to the 100 / 200 ms selector.
      if(key){if(key==='filmPair'||available($(key)))$(key).click()}
      else if(action==='up'||action==='down')adjust($('filmRate'),action==='up'?1:-1);
