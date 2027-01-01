@@ -1,4 +1,4 @@
-// electron portrait-check.cjs --out gallery.jpg [--tips | --tails | --coil | --band | --taper | --rim | --flax | --crown | --fringe | --fade | --whorl | --flick | --gather | --rhythm | --lineup | --nails | --grasp | --squeeze | --contour | --features | --throat | --line | --pivot | --studio | --sweepkey | --kit | --close | --hands | --cuff | --watch | --press | --turn | --follow | --specs | --ears | --lenses | --tie | --sweep | --part | --sight | --elbow | --reach | --upper | --focus | --comb | --nape | --blink | --motion | --mood | --cuts | --beard | --smile | --temple | --cap | --legs | --tailoring | --folds | --shoe | --instep | --body | --balance | --shift | --lower | --sequence] [--group 0..5]
+// electron portrait-check.cjs --out gallery.jpg [--fibres [--double] [--no-aa] | --tips | --tails | --coil | --band | --taper | --rim | --flax | --crown | --fringe | --fade | --whorl | --flick | --gather | --rhythm | --lineup | --nails | --grasp | --squeeze | --contour | --features | --throat | --line | --pivot | --studio | --sweepkey | --kit | --close | --hands | --cuff | --watch | --press | --turn | --follow | --specs | --ears | --lenses | --tie | --sweep | --part | --sight | --elbow | --reach | --upper | --focus | --comb | --nape | --blink | --motion | --mood | --cuts | --beard | --smile | --temple | --cap | --legs | --tailoring | --folds | --shoe | --instep | --body | --balance | --shift | --lower | --sequence] [--group 0..5]
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const fs=require('node:fs'),path=require('node:path');
@@ -11,7 +11,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><base href="'+pathToFileURL(__dirname+path.sep).href+'">');
   const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
   const code=buildSync({entryPoints:[path.join(__dirname,'portrait-check.js')],bundle:true,write:false}).outputFiles[0].text;
-  const mode=['--tips','--tails','--coil','--band','--taper','--rim','--flax','--crown','--fringe','--fade','--whorl','--flick','--gather','--rhythm','--lineup','--nails','--grasp','--squeeze','--contour','--features','--throat','--pivot','--line','--studio','--sweepkey','--kit','--close','--hands','--cuff','--watch','--press','--turn','--follow','--specs','--ears','--lenses','--tie','--sweep','--part','--sight','--elbow','--reach','--upper','--focus','--comb','--nape','--blink','--motion','--mood','--cuts','--beard','--smile','--temple','--cap','--legs','--tailoring','--folds','--shoe','--instep','--body','--balance','--shift','--lower','--sequence'].find(flag=>process.argv.includes(flag))??'--faces';
+  const mode=['--fibres','--tips','--tails','--coil','--band','--taper','--rim','--flax','--crown','--fringe','--fade','--whorl','--flick','--gather','--rhythm','--lineup','--nails','--grasp','--squeeze','--contour','--features','--throat','--pivot','--line','--studio','--sweepkey','--kit','--close','--hands','--cuff','--watch','--press','--turn','--follow','--specs','--ears','--lenses','--tie','--sweep','--part','--sight','--elbow','--reach','--upper','--focus','--comb','--nape','--blink','--motion','--mood','--cuts','--beard','--smile','--temple','--cap','--legs','--tailoring','--folds','--shoe','--instep','--body','--balance','--shift','--lower','--sequence'].find(flag=>process.argv.includes(flag))??'--faces';
   const group=process.argv.indexOf('--group'),out=process.argv.indexOf('--out');
   const index=group<0?0:Number(process.argv[group+1]);
   assert.ok(Number.isInteger(index)&&index>=0&&index<6&&out>0);
@@ -21,13 +21,14 @@ app.whenReady().then(async()=>{
    if(/INVALID_|Shader Error|CONTEXT_LOST|Uncaught/.test(e.message))error??=e.message;
   });
   await w.loadFile(file);
-  const result=await w.webContents.executeJavaScript(code+';window.sheet('+JSON.stringify(mode)+','+index+')');
+  const opts={double:process.argv.includes('--double'),noAA:process.argv.includes('--no-aa')};
+  const result=await w.webContents.executeJavaScript(code+';window.sheet('+JSON.stringify(mode)+','+index+','+JSON.stringify(opts)+')');
   const save=(file,data)=>{
    assert.equal(error,undefined);
    fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'));
   };
   const dest=process.argv[out+1];
-  if(mode==='--flick'||mode==='--gather'||mode==='--rhythm'||mode==='--squeeze'||mode==='--contour'||mode==='--pivot'||mode==='--sweepkey'||mode==='--sequence'||mode==='--shift'||mode==='--lower'||mode==='--press'||mode==='--reach'||mode==='--lenses'||mode==='--turn'||mode==='--follow'||mode==='--focus'){
+  if(mode==='--fibres'||mode==='--flick'||mode==='--gather'||mode==='--rhythm'||mode==='--squeeze'||mode==='--contour'||mode==='--pivot'||mode==='--sweepkey'||mode==='--sequence'||mode==='--shift'||mode==='--lower'||mode==='--press'||mode==='--reach'||mode==='--lenses'||mode==='--turn'||mode==='--follow'||mode==='--focus'){
    fs.mkdirSync(dest,{recursive:true});
    for(let n=0;n<result;n++){
     const png=await w.webContents.executeJavaScript('window.frameAt('+n+')');

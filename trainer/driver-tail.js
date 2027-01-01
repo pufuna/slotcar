@@ -132,7 +132,7 @@ function bunPoint(p,k,a,lift,seed){
  return (.91+.082*wave)*(1-.69*smoothstep(k,8,12));
 }
 
-export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,accent,bun,photo,id){
+export function gatheredHair({loft,finish,count,vertex,triangles,reduced,flyaways},hair,accent,bun,photo,id){
  const seed=id*1.93;
  const p=new Vector3();
  const layer=bun?3:2;
@@ -195,6 +195,12 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
     target.y+=(trim-9.3)*end;
     target.x+=(1.89*v+.94*sin(phase*3))*end;
     target.z+=(1.32*u+.97*cos(phase*2))*end;
+    if(fine){
+     // Loose hairs relax at different rates as they leave the lock.
+     const loose=1-smoothstep(t,.12,.58);
+     target.x+=1.46*loose*cos(8.7*t+2.7*phase+u);
+     target.z+=1.27*loose*sin(8.7*t+1.9*phase+v);
+    }
     // Longer locks lean in towards the axis as they leave
     // the core. Preserve the edge width where the two sides converge.
     const inset=gather*(1-smoothstep(k,0,4.1)),edge=side*4.104*s;
@@ -214,6 +220,10 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
    }
    return value;
   }
+  // Keep the paired guides for skinning, section widths and clearance
+  // checks. Draw these fine hairs only once, in the soft edge pass.
+  const thread=!bun&&fine;
+  if(thread)flyaways.push({first:count(),rows:length+1});
   for(let k=0;k<=length;k++){
    const j=count(),s=sin(PI*k/length);
    const spread=halfWidth(k/length,s);
@@ -224,7 +234,7 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
     const value=path(p,k,side);
     vertex(p.x,p.y,p.z,hair,value*(.94+.23*cos(n*2.15)+.085*side),0,tip);
    }
-   if(k){
+   if(k&&!thread){
     triangles.push(j-2,j-1,j,j,j-1,j+1);
     if(!photo)reduced.push(j-2,j-1,j,j,j-1,j+1);
    }

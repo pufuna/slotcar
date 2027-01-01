@@ -19182,7 +19182,7 @@ test('Both gathered cuts have swept temple strands and individually wound locks 
   const style=driverStyle(id),bun=style.cut==='bun';
   if(!bun&&style.cut!=='tied')continue;
   const rig=prizeWinner(id),g=rig.mesh.geometry;
-  assert.ok(g.index.count+(rig.lenses?.geometry.index.count??0)<=3*12500);
+  assert.ok(g.index.count+(rig.lenses?.geometry.index.count??0)+(rig.strands?.geometry.index.count??0)<=3*12500);
   const {finish:f,position:p}=g.attributes;
   const left=new Set(),right=new Set(),shape=[];
   for(let i=0;i<f.count;i++){
@@ -19265,6 +19265,67 @@ test('Gathered hair carries a continuous winding and the highlight follows the b
   const style=localStyle({cut,glasses:1});
   inspect(prizeWinner(0,style),style);
   inspect(steward(0,true,style),style);
+ }
+});
+
+test('Fine flyaways track the skinned guides in one soft pass with no opaque duplicate',()=>{
+ const camera=new OrthographicCamera(-1,1,1,-1,.1,10),origin=new Vector3();
+ for(const cut of outfitOptions.cut.keys()){
+  const look=localStyle({cut,glasses:1});
+  for(const rig of [steward(0,true,look),prizeWinner(0,look)]){
+   const {mesh,lenses,strands,nearCount,joints:j}=rig;
+   if(cut!==3){
+    assert.equal(strands,null);
+    releaseStanding(rig);
+    continue;
+   }
+   assert.equal(strands.parent,mesh);
+   assert.equal(strands.skeleton,mesh.skeleton);
+   assert.ok(strands.material.transparent&&strands.material.depthTest&&!strands.material.depthWrite);
+   assert.ok(strands.material.forceSinglePass);
+   const g=strands.geometry,{position,normal,uv}=g.attributes;
+   assert.equal(g.index.count,9*10*6);
+   assert.equal(position.count,9*11*2);
+   if(!nearCount)assert.ok(g.index.count+mesh.geometry.index.count+lenses.geometry.index.count<=12500*3);
+   const opaque=new Set(mesh.geometry.index.array);
+   const {finish,position:p}=mesh.geometry.attributes;
+   const guides=[];
+   for(let i=0;i<finish.count;i++){
+    if(finish.getZ(i)===-3&&finish.getY(i)===2&&!opaque.has(i))guides.push(i);
+   }
+   assert.equal(guides.length,position.count);
+   const a=new Vector3(),b=new Vector3(),c=new Vector3();
+   for(let i=0;i<position.count;i+=2){
+    a.fromBufferAttribute(p,guides[i]);b.fromBufferAttribute(p,guides[i+1]);
+    assert.ok(Math.abs(uv.getY(i)*2-a.distanceTo(b))<1e-8);
+    assert.ok(uv.getY(i)>0&&uv.getY(i)<.0006);
+    assert.deepEqual([uv.getX(i),uv.getX(i+1)],[-1,1]);
+    assert.ok(Math.abs(c.fromBufferAttribute(normal,i).length()-1)<1e-6);
+    assert.ok(c.fromBufferAttribute(position,i).distanceTo(a.lerp(b,.5))<1e-7);
+   }
+   for(const yaw of [-1,0,1]){
+    mesh.rotation.y=-.3;mesh.scale.setScalar(.97);
+    j.head.rotation.set(.052,yaw,0,'YXZ');
+    gaze(j,1,0);mesh.updateMatrixWorld(true);
+    for(let i=0;i<position.count;i+=2){
+     strands.getVertexPosition(i,c);
+     assert.ok(c.equals(strands.getVertexPosition(i+1,b)));
+     mesh.getVertexPosition(guides[i],a);mesh.getVertexPosition(guides[i+1],b);
+     assert.ok(c.distanceTo(a.lerp(b,.5))<.0001);
+    }
+   }
+   if(nearCount){
+    for(const [zoom,selected,visible] of [[1,false,false],[1,true,true],[1,false,false],[4,false,true]]){
+     camera.zoom=zoom;camera.updateProjectionMatrix();
+     driverDetail(rig,camera,origin,1080,selected);
+     assert.equal(strands.visible,visible);
+    }
+   }
+   let releases=0;
+   for(const asset of [g,strands.material])asset.addEventListener('dispose',()=>releases++);
+   releaseStanding(rig);
+   assert.equal(releases,2);assert.equal(strands.parent,null);
+  }
  }
 });
 

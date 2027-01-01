@@ -31,7 +31,19 @@ function check(id){
    body.push({tri:corners.map(vertex),box:new Box3(),part});
   }
  }
- assert.ok(j.tail&&edges.size&&body.length);
+ // The transparent filaments are drawn around a moving centreline.
+ // Reconstruct each segment from its two connected sections, excluding
+ // the duplicate edge vertices and the shader's pixel-wide filter.
+ const {strands}=rig,thread=new Map(),index=strands.geometry.index.array;
+ function centre(i){
+  if(!thread.has(i))thread.set(i,new Vector3());
+  return thread.get(i);
+ }
+ for(let k=0;k<index.length;k+=6){
+  const a=centre(index[k]),b=centre(index[k+2]);
+  edges.set('hair'+k,[a,b]);hair.add(a);hair.add(b);
+ }
+ assert.ok(j.tail&&edges.size&&body.length&&thread.size);
  const s={triggerInput:0,pilotBrake:.55,pilotStep:0,v:8};
  const envelope=new Box3(),line=new Box3(),hit=new Vector3(),ray=new Ray(),target=new Vector3();
  const initial=[-11,11,0,1.8,1.8,-1.8,0,0];
@@ -59,6 +71,7 @@ function check(id){
   }
   mesh.updateMatrixWorld(true);
   points.forEach((v,i)=>mesh.getVertexPosition(i,v));
+  thread.forEach((v,i)=>strands.getVertexPosition(i,v));
   envelope.makeEmpty();
   for(const p of hair)envelope.expandByPoint(p);
   const nearby=body.filter(({box,tri})=>box.setFromPoints(tri).intersectsBox(envelope));

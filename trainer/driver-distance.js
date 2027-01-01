@@ -62,5 +62,8 @@ export function driverDetail(rig,camera,centre,height,selected=false){
  // controller would otherwise switch off details on the nearer legs.
  const reduce=!selected&&px<(far?84:74);
  if(rig.lenses)rig.lenses.visible=!reduce;
+ // The fine edge hairs contribute less than a fraction of a pixel
+ // in the distant row. Keep the opaque locks in both topologies.
+ if(rig.strands)rig.strands.visible=!reduce;
  if(far!==reduce)g.setDrawRange(reduce?nearCount:0,reduce?g.index.count-nearCount:nearCount);
 }

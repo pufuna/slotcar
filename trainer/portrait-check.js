@@ -6,7 +6,8 @@ import {fingerFrame} from './trigger-hand.js';
 import {followTail} from './driver-tail.js';
 import {drivePose,gaze} from './pilot-scene.js';
 
-window.sheet=(mode,group)=>{
+window.sheet=(mode,group,options={})=>{
+ const fibres=mode==='--fibres';
  const features=mode==='--features';
  const instep=mode==='--instep';
  const legs=mode==='--legs',shoe=instep||mode==='--shoe',body=mode==='--body';
@@ -25,7 +26,7 @@ window.sheet=(mode,group)=>{
  const cuff=mode==='--cuff',watch=mode==='--watch',wrist=cuff||watch;
  const kit=mode==='--kit',hands=wrist||mode==='--hands',detail=features||specs||ears||tie||part||elbow||upper||comb||nape||beard||temple||full||cap||mood||motion||blink||hands||mode==='--close';
  const [w,h,rows]=detail?[480,640,1]:[360,410,2];
- const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene();
+ const renderer=new T.WebGLRenderer({antialias:!fibres||!options.noAA}),scene=new T.Scene();
  renderer.setDrawingBufferSize(1440,h*rows,1);
  scene.background=new T.Color(0xa6afbb);
  const camera=new T.PerspectiveCamera(20,w/h,.01,6);
@@ -118,8 +119,8 @@ window.sheet=(mode,group)=>{
  }
  // A close view from the aisle. Turn the head through the same
  // angles in both builds, leaving the elastic and the tip visible.
- if(mode==='--gather'||mode==='--flick'){
-  const flick=mode==='--flick';
+ if(mode==='--gather'||mode==='--flick'||fibres){
+  const flick=fibres||mode==='--flick';
   const id=0,outfit=localStyle({cut:3,tint:2,tone:3,kit:4,glasses:0});
   const rig={...steward(id,true,outfit),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
   const {mesh,joints:j}=rig;
@@ -128,7 +129,7 @@ window.sheet=(mode,group)=>{
   mesh.position.copy(j.head.position).applyQuaternion(mesh.quaternion).negate();
   scene.add(mesh);
   const width=flick?480:416,height=464;
-  renderer.setDrawingBufferSize(width,height,1);
+  renderer.setDrawingBufferSize(width,height,fibres&&options.double?2:1);
   camera.aspect=width/height;
   if(flick){
    camera.position.set(0,.045,.749);
@@ -153,12 +154,17 @@ window.sheet=(mode,group)=>{
    gaze(j,1,0,0,followTail(rig,1/20));
   }
   for(let n=-48;n<0;n++)turn(n);
+  // Simulate each time step in order even when saving only the six
+  // views for the screen-space coverage check.
+  const picks=[0,24,30,44,53,63];
+  let last=-1;
   window.frameAt=n=>{
-   turn(n);
+   const frame=fibres?picks[n]:n;
+   while(last<frame)turn(++last);
    renderer.render(scene,camera);
    return renderer.domElement.toDataURL();
   };
-  return flick?120:96;
+  return fibres?picks.length:flick?120:96;
  }
  // Side and rear view check. Hold the lens relative to the shoulders so
  // a rotation of the head cannot hide stretching at the collar.
