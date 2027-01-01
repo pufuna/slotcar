@@ -159,7 +159,7 @@ function assembly(car,id,setup){
  }
  const rearSet=car.getObjectByName('rear-wheels').userData.kit;
  const spec=rearSet.spindle?.bearing;
- const cages=spec&&fitRearBearings({id,frame,car,rear,spec,add,steel,titanium,metal});
+ const bearings=spec&&fitRearBearings({id,frame,car,rear,spec,add,steel,titanium});
  // Frame-only inspection uses the first range of each existing material
  // batch. There is no second mesh or additional race-time draw call.
  const ranges=new Map();
@@ -687,7 +687,11 @@ function assembly(car,id,setup){
   gear.position.y=gauge?gauge.vertical/gearMM:0;
   gear.rotation.z=rotor.rotation.z;
   if(movingShaft)movingShaft.rotation.z=rotor.rotation.z;
-  if(cages)cages.rotation.z=-(distance/rotor.userData.radius*cages.userData.orbit)%tau;
+  if(bearings){
+   const {inner,cages}=bearings;
+   inner.rotation.z=rotor.rotation.z;
+   if(cages)cages.rotation.z=-(distance/rotor.userData.radius*cages.userData.orbit)%tau;
+  }
   const rotation=(distance/rotor.userData.radius*ratio+(gauge?.rock??0))*pinionDirection(id);
   armature.rotation.z=pinion.rotation.z=rotation%tau;
   for(const [item,fraction] of moving)item.rotation.z=rotation*fraction%tau;

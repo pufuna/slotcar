@@ -1,4 +1,4 @@
-import {solder} from './joint-finish.js';
+import {solder,flipSupport} from './joint-finish.js';
 import {hawkClass} from './frame-family.js';
 import * as T from 'three';
 import {productionAxle} from './wheel-kit.js';
@@ -305,7 +305,7 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   cheek.push([2.57,h+2.67+rise],[1.3,h+3.46+rise],[-1.42,h+3.46+rise],[-3.2,h+2.45+rise],[-4,h+.54]);
   upright(stock,rear.x,z,cheek,holes,.92);
   const bronze=axleBush(bush).scale(1/unit,1/unit,1/unit);
-  if(s<0)bronze.rotateY(Math.PI);
+  if(s<0)flipSupport(bronze);
   add(brass,bronze,rear.x,h,z+s*flangeSeat);
   // Pin locations are shared with the pins in the body skirt. Mount the
   // sleeve on the fold rather than soldering through an empty side window.

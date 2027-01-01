@@ -116,12 +116,30 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   turn.setAttribute('aria-valuetext',text);
   if(!spin.hidden)pits.turnArm(+turn.value);
  };
+ const support=$('bearingSpin'),ring=$('bearingTurn'),cover=$('bearingCover');
+ let uncover=false;
+ ring.value=0;
+ ring.oninput=()=>{
+  if(support.hidden)return;
+  const angle=pits.turnBearing(+ring.value,uncover);
+  $('bearingAngle').textContent=ring.value+'°';
+  ring.setAttribute('aria-valuetext',ring.value+'°');
+  $('fitHint').textContent=angle==null?'Поворот кольца':'Сепаратор ≈ '+fmt(angle)+'°';
+  cover.textContent=uncover?'Поставить шайбу справа':'Снять шайбу справа';
+ };
+ cover.onclick=()=>{
+  if(support.hidden||cover.hidden)return;
+  uncover=!uncover;
+  ring.oninput();
+ };
  $('fitReset').onclick=()=>{
   turn.value=0;
+  ring.value=0;uncover=false;
   pits.fit(profile,task(),variants,shown,true,wear);
   comparison=null;
   if(!preview.hidden)showBrush();
   if(!spin.hidden)turn.oninput();
+  if(!support.hidden)ring.oninput();
  };
  const service=$('tuneService');
  const defaults=tunedProfile(id,tyres);
@@ -514,6 +532,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    fittedWear=state.carbon??0;
    hint.textContent='Износ щёток · '+Math.round(fittedWear*100)+'%'+(fittedWear>=.8?' · Пора менять':'');
   }
+  support.hidden=task()!=='bushes'||!profile.wheels.spindle?.bearing;
+  cover.hidden=support.hidden||!profile.wheels.spindle.bearing.shield;
   spin.hidden=task()!=='rotorSide';
   if(!spin.hidden)hint.textContent='Износ коллектора · '+Math.round((state.collector??0)*100)+'%';
   shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels,repaired,plan?.restart):state;
@@ -521,6 +541,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   pits.fit(profile,task(),variants,shown,false,wear);
   if(brush)showBrush();
   if(!spin.hidden)turn.oninput();
+  if(!support.hidden)ring.oninput();
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===AERO)windTunnel(profile,defaults);
   const forecast=active===GEAR&&straightForecast(profile,game.course,game.index);
@@ -601,7 +622,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    if(playViews.includes(partView))desc.textContent='Две шайбы JK U54 у шестерни. С другой стороны стоят проставка Koford M734 и шайба JK U72. Сдвиг до упора показан только на стапеле. Величина люфта расчётная.';
    if(partView==='posts')desc.textContent='Ось снята. Поверните раму и посмотрите через '+(bearing?'внутренние кольца. Фланцы':'обе буксы. Буртики')+' обращены к колёсам.';
    if(partView==='bushes')desc.textContent=bearing?
-    (bearing.shield?'Закрытые подшипники. Шарики и сепаратор скрыты под стальными шайбами.':'Открытые подшипники. Видны шарики, сепаратор и оба кольца.')+' Слева фланец снизу, справа сверху.':
+    'Поверните внутреннее кольцо ползунком. '+(bearing.shield?'Снимите шайбу справа, чтобы увидеть сепаратор. ':'')+
+    'Красные метки показывают, как сепаратор отстаёт от кольца. Слева фланец снизу, справа сверху.':
     'Бронзовые буксы показаны с двух сторон. Наружная канавка служит для регулировки положения оси. Буксы требуют смазки.';
    if(partView==='bearingParts')desc.textContent='Наружное кольцо с фланцем, сепаратор с шариками и внутреннее кольцо.'+
     (bearing.shield?' По краям лежат две защитные шайбы.':'')+

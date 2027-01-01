@@ -168,15 +168,25 @@ export function fitWear(car){
  const pivot=new T.Group(),assembly=new T.Group();
  pivot.name='rear-ride-height';
  const front=car.getObjectByName('front-axle');
- pivot.position.x=front?.position.x??car.guide.position.x+5;
+ const origin=front?.position.x??car.guide.position.x+5;
+ // Establish a uniform space at the front support. Otherwise a tilt
+ // inside the stretched ES-32 shell shears the shaft and bearings even
+ // when the rolling elements themselves rotate in millimetres.
+ assembly.scale.set(car.scale.x/car.scale.y,1,car.scale.z/car.scale.y);
+ pivot.position.x=origin*assembly.scale.x;
  assembly.position.x=-pivot.position.x;
  for(const part of [...car.children]){
   if(!['guide-pickup','frame-contact','shadow'].includes(part.name))assembly.add(part);
  }
- pivot.add(assembly);car.add(pivot);
- const base=pivot.position.x-rear.position.x;
+ pivot.add(assembly);
+ if(assembly.scale.x!==1||assembly.scale.z!==1){
+  const level=new T.Group();
+  level.scale.divide(assembly.scale);
+  level.add(pivot);car.add(level);
+ }else car.add(pivot);
+ const base=(origin-rear.position.x)*assembly.scale.x;
  car.userData.wear=null;
- const gauge=2*axle.userData.kit.offset*car.scale.y/car.scale.z;
+ const gauge=2*axle.userData.kit.offset;
  car.setWear=wear=>{
   // Match the finish to the mounted sponge in the race, after lane
   // changes, at the workbench and in a reversible forecast. A cut

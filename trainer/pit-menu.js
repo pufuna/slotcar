@@ -133,6 +133,7 @@ export function pitMenu(world){
   magnify:command=>scene?.magnify(command),
   previewBrush:wear=>scene?.previewBrush(wear),
   turnArm:degrees=>scene?.turnArm(degrees),
+  turnBearing:(degrees,uncover)=>scene?.turnBearing(degrees,uncover),
   moveRoll:reading=>scene?.moveRoll(reading),
   atTable(entry,style,reset=false){
    const dest=$(entry.fitting?'formView':style?'stationPage':'deskStage');

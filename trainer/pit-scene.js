@@ -450,6 +450,13 @@ export function pitScene(canvas,world,onLens=()=>{}){
    renderer.shadowMap.needsUpdate=true;
    invalidate();
   },
+  turnBearing(degrees,uncover){
+   if(task!=='bushes'||!count||!focusSeat?.displayPart?.turn)return;
+   const angle=focusSeat.displayPart.turn(degrees,uncover);
+   renderer.shadowMap.needsUpdate=true;
+   invalidate();
+   return angle;
+  },
   turnArm(degrees){
    if(task!=='rotorSide'||!count||!focusSeat?.displayPart?.turn)return;
    focusSeat.displayPart.turn(degrees);
@@ -553,7 +560,12 @@ export function pitScene(canvas,world,onLens=()=>{}){
      }
      else if(task==='spindle'){yaw=0;angle=.82}
      else if(task==='spindleEnd'){yaw=.98;angle=.33}
-     else if(task==='bushes'){yaw=-.14;angle=.87}
+     else if(task==='bushes'){
+      const support=entries[0].profile.wheels.spindle.bearing;
+      // Look over the lip and the taller inner race of a shielded
+      // bearing. Both witness marks must clear the top edge.
+      yaw=-.14;angle=support?.shield?1.34:support?1.18:.87;
+     }
      else if(task==='bearingParts'){yaw=-.12;angle=1.06}
      else if(playViews.includes(task)){yaw=-Math.PI/2;angle=.39}
      else if(task==='archLeft'||task==='archRight'){yaw=task==='archLeft'?Math.PI+.18:-.18;angle=.24}

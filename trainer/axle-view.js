@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {bronzeTag,supportFinish} from './joint-finish.js';
+import {metal} from './model-finish.js';
 
 // Profiles in real mm. Positive Z faces the wheel. Only the catalogue
 // diameters and length are specified. Shoulders, chamfers, running gap
@@ -23,7 +25,7 @@ export function axleBush({bore,od,length},n=48){
   shade.push(.75*k,.57*k,.77*k);
  }
  g.userData.bronze=shade;
- return g;
+ return supportFinish(g,bronzeTag,bore/2);
 }
 export function rearSpindle({spindle,axle},n=40){
  const h=spindle.length/2,r=axle/2;
@@ -55,7 +57,8 @@ export function rearSpindle({spindle,axle},n=40){
 // Use the same turned section as the installed parts, without shell scale.
 export function bushDisplay({spindle:{bush}}){
  const group=new T.Group();
- const bronze=new T.MeshStandardMaterial({color:0xd3a258,roughness:.37,metalness:.52,vertexColors:true});
+ const bronze=metal(0xd3a258,.56,.31);
+ bronze.vertexColors=true;
  const geometry=axleBush(bush,112);
  geometry.setAttribute('color',new T.Float32BufferAttribute(geometry.userData.bronze,3));
  const patch=new T.RingGeometry(0,4.2,64,20).rotateX(-Math.PI/2);

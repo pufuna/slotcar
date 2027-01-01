@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {solderTag,tubeTag,gearTag,collectorTag,varnishTag,shaftTag,caseTag} from './joint-finish.js';
+import {solderTag,tubeTag,gearTag,collectorTag,varnishTag,shaftTag,caseTag,raceTag,shieldTag,bronzeTag,ballTag,cageTag} from './joint-finish.js';
 import {clubImage,clubReady} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
@@ -51,7 +51,14 @@ function surface(material,key,fragment,sheetVertices=0){
    along=normalize(modelMatrix[0].xyz);
    brushed=float(gl_VertexID)<sheetVertices?1.:0.;
    ${hardware?`
-    joint=vec2(uv.x == ${caseTag}.0 ? 6. : uv.x == ${shaftTag}.0 ? 5. :
+    if(uv.x<${raceTag}.0+.5 && uv.x>${cageTag}.0-.5){
+     float tag=floor(uv.x+.5);
+     vec2 radial=vec2(8.*(uv.x-tag),uv.y);
+     float finish=tag == ${raceTag}.0 ? 7. : tag == ${shieldTag}.0 ? 8. :
+                  tag == ${bronzeTag}.0 ? 9. : tag == ${ballTag}.0 ? 10. : 11.;
+     joint=vec2(finish,length(radial));
+     if(finish<9.5)along=normalize(radial.x*along+radial.y*normalize(modelMatrix[1].xyz));
+    }else joint=vec2(uv.x == ${caseTag}.0 ? 6. : uv.x == ${shaftTag}.0 ? 5. :
                uv.x == ${varnishTag}.0 ? 4. : uv.x == ${collectorTag}.0 ? 3. :
                uv.x == ${gearTag}.0 ? 2. : uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
     if(joint.x!=0.)brushed=0.;`:''}`);
@@ -87,7 +94,31 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
  return surface(material,'hardware',`
    float load=panelPos.z*frameHand<0.?finishState.x:finishState.y;
    float pan=brushed*load*smoothstep(1.,32.,-panelPos.x)*smoothstep(9.,26.,abs(panelPos.z));
-   if(joint.x>4.5){
+   if(joint.x>6.5){
+    // Flange, stamped cover, bronze bush, balls and ribbon. The
+    // annular highlight stays in the room as the races turn.
+    vec3 ray=reflect(-V,N);
+    float cover=1.-step(.45,abs(joint.x-8.));
+    float brass=1.-step(.45,abs(joint.x-9.));
+    float ball=1.-step(.45,abs(joint.x-10.));
+    float web=step(10.5,joint.x);
+    float windowBand=abs(ray.y-.64+ray.x*.24);
+    float glint=1.-smoothstep(.0,.32-.19*ball+.5*fwidth(windowBand),windowBand);
+    float sky=smoothstep(-.26,.52,ray.y);
+    float edge=.35+.65*smoothstep(.01,.115,joint.y);
+    outgoingLight*=.45+.42*sky-.14*cover;
+    vec3 tint=mix(vec3(.94,.97,1.),vec3(1.,.64,.32),brass+.65*web);
+    outgoingLight+=tint*((.026+.085*sky)+(.27+.42*ball-.10*cover)*glint+.048*rim);
+    if(joint.x<9.5){
+     // The face was turned about the shaft. Its radial brush direction
+     // is independent of the sheet grain and the frame handedness.
+     float face=1.-smoothstep(.15,.55,abs(dot(N,along)));
+     float lobe=dot(along,normalize(vec3(.29,.92,.26)+V));
+     float streak=clamp(lobe*lobe,0.,1.);
+     outgoingLight+=tint*face*(.025+streak*streak*streak*(.20-.08*cover));
+    }
+    outgoingLight*=edge*(1.-.23*web-.17*cover);
+   }else if(joint.x>4.5){
     // Wide soft light on rolled steel, a narrower highlight on a
     // polished spindle. Keep the reflection in hall space even when
     // the shaft rotates. Widen it smoothly for a distant axle.
@@ -147,6 +178,15 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     if(joint.x<-.5){
      float heat=smoothstep(.07,.89,joint.y+joint.y*(.46*patina+.19*fine.g));
      outgoingLight*=mix(vec3(1.),vec3(.55,.30,.21),heat);
+    }else if(joint.x>6.5){
+     // Use actual radial distance for the turning marks even on the
+     // pair merged into the frame. Fade well before subpixel detail.
+     float r=joint.y;
+     float clear=1.-smoothstep(.011,.039,fwidth(r));
+     float marks=sin(142.*r+.85*fine.r)+.48*sin(269.*r);
+     float bronze=1.-step(.45,abs(joint.x-9.));
+     float machined=1.-step(9.5,joint.x);
+     outgoingLight*=1.+machined*(clear*.055*marks+.08*patina+.095*bronze*fine.b);
     }else if(joint.x>4.5){
      // Trace grinding around the spindle and the draw of the sheet
      // along the motor. The grain follows the part and its own scale.

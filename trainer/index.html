@@ -765,6 +765,11 @@
     <input type="range" min="0" max="360" step="1" value="0" id="armTurn" aria-label="Поворот якоря на опорах">
     <output id="armAngle" for="armTurn">0°</output>
    </div>
+   <div id="bearingSpin" hidden>
+    <label for="bearingTurn">Кольцо</label>
+    <input type="range" min="0" max="360" step="1" value="0" id="bearingTurn" aria-label="Поворот внутреннего кольца подшипника">
+    <output id="bearingAngle" for="bearingTurn">0°</output>
+   </div>
    <div id="brushPreview" hidden>
     <label for="brushWear">Сравнить</label>
     <input type="range" min="0" max="100" step="1" value="0" id="brushWear" aria-label="Износ щёток двигателя для сравнения" aria-describedby="fitHint">
@@ -881,6 +886,7 @@
     <button data-view="playGear">Сдвинуть к шестерне</button>
     <button data-view="playWheel">К другому колесу</button>
    </div>
+   <button id="bearingCover" hidden>Снять шайбу справа</button>
    <div id="bridgeStats" aria-live="polite">
     <span>Диаметр оси<b id="spindleOD"></b></span>
     <span id="bridgeLength"></span>

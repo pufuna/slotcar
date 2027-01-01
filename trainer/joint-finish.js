@@ -3,6 +3,29 @@
 // These negative tags are outside the planar UV range of the stampings.
 export const solderTag=-1024,tubeTag=-1025,gearTag=-1026,collectorTag=-1027,varnishTag=-1028;
 export const shaftTag=-1029,caseTag=-1030;
+// Preserve the profile coordinate before turning a support over, shifting
+// it into the frame batch or scaling an ES-32 into shell coordinates.
+export const raceTag=-1031,shieldTag=-1032,bronzeTag=-1033,ballTag=-1034,cageTag=-1035;
+export function supportFinish(g,tag,datum=0){
+ const {position:p,uv}=g.attributes;
+ for(let i=0;i<uv.count;i++){
+  const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y);
+  // x stays within ±4 mm on these supports. The nearest integer is
+  // the finish code. The vector length is the distance from the bore.
+  const unit=(r-datum)/r;
+  uv.setXY(i,tag+unit*x/8,unit*y);
+ }
+ return g;
+}
+
+export function flipSupport(g){
+ const {uv}=g.attributes;
+ for(let i=0;i<uv.count;i++){
+  const u=uv.getX(i);
+  uv.setX(i,2*Math.round(u)-u);
+ }
+ return g.rotateY(Math.PI);
+}
 
 // Keep the tags on the original parts before any axial translation,
 // including spindles that are merged with the stationary frame.

@@ -9178,6 +9178,120 @@ test('Bore check preserves the radial gap and both stationary pole stacks after 
 import {bearingParts,bearingDisplay} from './euro-bearing.js';
 import {euroPost} from './euro-frame.js';
 
+test('Retainer pockets and shields clear the steel balls in full and assembled rear bearings',()=>{
+ const center=new Vector3(),nearest=new Vector3(),face=new Triangle();
+ for(const id of ['es32','es24','junior24','g7','f132']){
+  const b=tunedProfile(id).wheels.spindle.bearing;
+  const pitch=(b.bore+b.od)/4,ball=.43*(b.od-b.bore)/3;
+  for(const detail of [false,true]){
+   const parts=bearingParts(b,detail);
+   assert.equal(parts.some(x=>x.name==='cage'),detail||!b.shield);
+   for(const {name,g,z} of parts){
+    const {position,uv}=g.attributes;
+    for(let i=0;i<position.count;i++){
+     assert.ok(Number.isFinite(uv.getX(i)+uv.getY(i)));
+     const x=position.getX(i),y=position.getY(i),r=Math.hypot(x,y);
+     const u=uv.getX(i),v=uv.getY(i);
+     assert.ok(Math.abs(Math.hypot((u-Math.round(u))*8,v)-(r-b.bore/2))<.00051);
+     if(name==='cage')assert.ok(Math.abs(r-pitch)<ball*.74);
+    }
+    if(name!=='balls'){
+     let gap=Infinity;
+     for(let i=0;i<g.index.count;i+=3){
+      face.setFromAttributeAndIndices(position,g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2));
+      for(let j=0;j<b.balls;j++){
+       const a=Math.PI*2*j/b.balls;
+       center.set(pitch*Math.cos(a),pitch*Math.sin(a),b.lip-b.length/2-z);
+       gap=Math.min(gap,face.closestPointToPoint(center,nearest).distanceTo(center)-ball);
+      }
+     }
+     assert.ok(gap>0,id+' '+name+' '+detail+' gap '+gap);
+    }
+    g.dispose();
+   }
+  }
+ }
+});
+
+test('Both rear inner rings follow wheel travel and the cage stays circular throughout the orbit, including ES-32',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es32','es24','junior24','g7','f132','prod24','prod32','junior32']){
+   const p=tunedProfile(id),car=buildModel(id,'mint',false,p.tyres,false,p.setup);
+   const get=k=>car.getObjectByName(k),frame=get('chassis');
+   const rings=frame.children.find(x=>x.userData.rearRings);
+   const cage=frame.children.find(x=>x.userData.rearCages);
+   const rotor=get('rear-wheels'),spec=p.wheels.spindle.bearing;
+   assert.equal(!!rings,!!spec);assert.equal(!!cage,!!spec&&!spec.shield);
+   car.setWear({leftLoss:.17,rightLoss:.31});
+   const origin=new Vector3(),v=new Vector3();
+   for(let i=-24;spec&&i<=24;i++){
+    const angle=Math.PI*i/12;
+    const orbit=(1-.43*(spec.od-spec.bore)/3/((spec.od+spec.bore)/4))/2;
+    car.setWheelTravel(-angle*rotor.userData.radius/orbit);car.updateMatrixWorld(true);
+    assert.equal(rings.rotation.z,rotor.rotation.z);
+    if(cage)assert.ok(Math.abs(Math.sin((cage.rotation.z-angle)/2))<1e-8);
+    for(const mesh of [rings,cage].filter(Boolean)){
+     const pos=mesh.geometry.attributes.position;
+     mesh.getWorldPosition(origin);
+     assert.ok(origin.distanceTo(get('rear-axle').getWorldPosition(v))<1e-8);
+     // A slot car body can have three different scale factors. Bearings
+     // must preserve real millimetres both radially and along the shaft.
+     const x=new Vector3(1,0,0).transformDirection(mesh.matrixWorld);
+     const y=new Vector3(0,1,0).transformDirection(mesh.matrixWorld);
+     assert.ok(Math.abs(x.dot(y))<1e-7);
+     for(let j=0;j<pos.count;j+=43){
+      const size=v.fromBufferAttribute(pos,j).length();
+      assert.ok(Math.abs(v.applyMatrix4(mesh.matrixWorld).distanceTo(origin)*1000-size)<1e-5,id+' '+angle);
+     }
+    }
+   }
+   if(spec){
+    for(const mode of id==='junior24'?['posts','bridge','playGear','playWheel']:['posts','bridge']){
+     withBareFrame(car,()=>{
+      assert.ok(rings.visible);assert.equal(rings.position.z,0);
+      if(cage)assert.ok(cage.visible);
+     },mode);
+    }
+   }
+   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+  }
+ }finally{delete globalThis.document}
+});
+
+test('The bearing demonstration turns both faces together, uncovers one shield and leaves the exploded layout still',()=>{
+ for(const id of ['es32','es24','junior24','g7','f132']){
+  const b=tunedProfile(id).wheels.spindle.bearing;
+  const pair=bearingDisplay(b,false),parts=bearingDisplay(b,true);
+  assert.equal(parts.turn,undefined);
+  const items=pair.group.children;
+  assert.equal(items.filter(m=>m.name==='inner'&&m.getObjectByName('witness')).length,2);
+  for(const side of [-1,1]){
+   const marks=['inner','cage'].map(name=>{
+    const mesh=items.find(m=>m.name===name&&Math.sign(m.position.x)===side);
+    const dot=mesh.getObjectByName('witness');
+    // Paint must not add anything to the measurement, even when
+    // viewed from the back of a shielded bearing.
+    if(name==='inner')assert.equal(dot.position.z,side*b.length/2);
+    return Math.atan2(dot.position.y,dot.position.x);
+   });
+   assert.ok(Math.abs(marks[0]-marks[1])<1e-8);
+  }
+  for(const degrees of [0,210,360,70,0]){
+   const actual=pair.turn(degrees,!!degrees);
+   const expected=degrees*(1-.43*(b.od-b.bore)/3/((b.od+b.bore)/4))/2;
+   assert.ok(Math.abs(actual-expected)<1e-8);
+   for(const mesh of items.filter(m=>m.name)){
+    const rotation=['balls','cage'].includes(mesh.name)?expected:mesh.name==='inner'?degrees:0;
+    assert.ok(Math.abs(mesh.rotation.z+Math.sign(mesh.position.x)*rotation*Math.PI/180)<1e-8);
+    assert.equal(mesh.visible,!(mesh.position.x>0&&mesh.name==='front-shield'&&degrees));
+   }
+  }
+  pair.dispose();parts.dispose();
+ }
+});
+
 test('GRW rings, shields and retainer fit the stationary seat and the two bench layouts',()=>{
  for(const id of ['es24','es32']){
   const spec=tunedProfile(id).wheels.spindle.bearing,shield=id==='es24';
