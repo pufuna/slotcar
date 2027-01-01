@@ -228,7 +228,7 @@ export function padUI(ui){
    }
    if(menu===$('lapBook')){
     if(available($('filmCursor'))){
-     const key={accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle'}[action];
+     const key={accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:'filmRail'}[action];
      if(key){if(available($(key)))$(key).click()}
      else if(action==='up'||action==='down')adjust($('filmRate'),action==='up'?1:-1);
      else{

@@ -102,19 +102,42 @@ app.whenReady().then(async()=>{
   assert.equal(await js("read('exitLane')"),'Дорожка 3');
   const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
   await check('graph',[...view,'exitMovie']);
-  const movie=['lapBook','exitCinema','filmTitle','filmCursor','filmToggle','filmAngle','filmBack'];
+  const movie=['lapBook','exitCinema','filmTitle','filmCursor','filmToggle','filmAngle','filmBack','filmSound','filmRail','filmRPM'];
+  await js(`{
+   window.replaySources=[];
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){
+    if(this.context instanceof AudioContext&&this.buffer?.numberOfChannels===2&&args[1]>=.086)
+     replaySources.push([args[1],this.playbackRate.value]);
+    return start.apply(this,args);
+   };
+  }0`);
   await js("click('exitMovie');0");
   await until("shown('filmCursor')&&read('filmState')!==''");
   console.log('Replay',await js("[read('filmTitle'),read('filmTime'),el('filmCursor').max]"));
   await until("+el('filmCursor').value>0");
+  console.log('Audio state',await js("[el('filmSound').title,el('filmSound').disabled,replaySources]"));
+  assert.ok(await js("!el('filmSound').disabled"));
+  await until("replaySources.length>0");
+  assert.equal(await js("replaySources[0][1]"),Math.fround(.1));
   await js("click('filmExit');0");
   await until("read('filmState')==='Вылет'");
   assert.equal(await js("read('filmTime')"),'0 мс');
   await check('release',movie);
+  assert.equal(await js("read('filmRPM').replace(/[^0-9]/g,'')"),'62256');
   await js("tap(8);tap(5);0");
   await until("read('filmTime')==='+50 мс'");
   assert.equal(await js("read('filmGas')"),'—');
   await check('slide',movie);
+  await js("tap(10);0");
+  await until("read('filmState')==='Удар о борт'");
+  console.log('Rail',await js("[read('filmTime'),read('filmRPM'),read('filmSpeed')]"));
+  await check('rail',movie);
+  await js("tap(11);0");
+  assert.equal(await js("el('filmSound').getAttribute('aria-pressed')"),'false');
+  // Jump and step before the renderer gets a frame, including on slow GPUs.
+  assert.equal(await js("tap(11);tap(3);tap(5);+el('filmCursor').value"),132);
+  assert.equal(await js("el('filmSound').getAttribute('aria-pressed')"),'true');
   await js("tap(8);tap(4);tap(4);0");
   await until("read('filmTime')==='−50 мс'");
   await check('side',movie);

@@ -535,15 +535,22 @@
  </section>
  <section id="exitCinema" aria-label="Повтор вылета" hidden>
   <div class="filmTop"><div><small>ПОВТОР 3D</small><strong id="filmTitle"></strong></div>
+   <button id="filmSound" aria-label="Звук повтора" aria-pressed="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+     <path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path d="m16 9 6 6m0-6-6 6"/>
+    </svg>
+   </button>
    <button id="filmBack" title="К графику · Esc">К графику <span>Esc</span></button>
   </div>
   <div class="filmDeck">
    <div class="filmReadings">
     <strong id="filmState"></strong><b id="filmTime"></b>
     <div><small>Скорость</small><b id="filmSpeed"></b> км/ч</div>
+    <div><small>Об/мин</small><b id="filmRPM"></b></div>
     <div><small>Газ</small><b id="filmGas"></b></div>
    </div>
    <div class="filmStrip">
+    <span id="filmRailMarks" aria-hidden="true"></span>
     <i id="filmPressMark" hidden></i><i id="filmReleaseMark"></i>
     <input id="filmCursor" type="range" min="0" step="1" aria-label="Время повтора">
    </div>
@@ -553,6 +560,7 @@
     <button id="filmAngle" title="Следующий ракурс · C"></button>
     <button id="filmPress" title="К нажатию после сброса · X">К подаче газа</button>
     <button id="filmExit" title="Момент вылета · Y">К вылету</button>
+    <button id="filmRail" hidden title="К удару о борт · H / L3">К удару</button>
    </div>
   </div>
  </section>

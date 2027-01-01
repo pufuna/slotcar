@@ -9,6 +9,8 @@ import {practiceTick} from './practice.js';
 import {beforeExit,lastExit} from './exit-trace.js';
 import {unseated} from './motion.js';
 import {releaseFrame,endFrame,filmPose} from './exit-film.js';
+import {filmRPM,filmVoice,railFrames} from './exit-audio.js';
+import {carSound} from './motor.js';
 import {StagedThrottle} from './stages.js';
 
 let cases=0,ticks=0,clear=0,lateral=0,short=0,frames=0,rail=0;
@@ -22,9 +24,13 @@ for(const {id:venue} of venues){
    const p=new Session(i,profile,course),ref=new Session(i,profile,course);
    if(worn)for(const s of [p,ref])s.tyres.advance(1800);
    let steps=0;
+   const rpm=[],walls=[];
    while(!p.out&&steps<12/dt){
     const gas=keys.sample(1,dt);
+    const ratio=ref.tyres.ratio;
     practiceTick(p,gas,.55,0,false);ref.tick(gas,.55,0);
+    // Force sampling precedes this tick's tyre wear.
+    rpm.push(Math.round(60*carSound(ref,ref).shaftHz*ratio/ref.tyres.ratio));
     for(const field of ['v','s','slide','out','overload','guideRise','guideVelocity','motorTemp','spin'])
      assert.equal(p[field],ref[field],field);
     steps++;
@@ -42,7 +48,9 @@ for(const {id:venue} of venues){
    if(r.clear)clear++;
    if(r.lateral)lateral++;
    if(r.speed.length<121)short++;
-   let anchor=releaseFrame(r),hit=false;
+   const sample=filmVoice(r,course,p.track);
+   rpm.slice(-r.speed.length).forEach((actual,i)=>assert.equal(filmRPM(r,i),actual));
+   let anchor=releaseFrame(r),hit=false,hits=0;
    while(p.out>0&&steps<15/dt){
     if(!ref.loose.rest){
      const b=unseated(ref.loose,ref.car),view=filmPose(r,p.track,anchor);
@@ -51,12 +59,16 @@ for(const {id:venue} of venues){
      assert.equal(view.drive,ref.driveTravel);
      assert.equal(view.roll,ref.rollTravel);
      assert.equal(view.speed,Math.hypot(b.vx,b.vz)*3.6);
-     if(b.hits)hit=true;
+     const v=sample(anchor-1),tone=carSound(v,v),reference=carSound(ref,ref);
+     for(const key of ['detached','powered','shaftHz','base','speed','slip','pan','distance'])assert.equal(tone[key],reference[key],key);
+     assert.equal(filmRPM(r,anchor-1),Math.round(60*reference.shaftHz));
+     if(b.hits>hits){hit=true;walls.push(anchor-1);hits=b.hits}
      frames++;
     }
     practiceTick(p,0,.55,0,false);ref.tick(0,.55,0);
     assert.equal(p.out,ref.out);steps++;
    }
+   assert.deepEqual(railFrames(r),walls);
    if(hit)rail++;
    assert.equal(endFrame(r),anchor-1);
    assert.equal(filmPose(r,p.track,endFrame(r)).speed,0);

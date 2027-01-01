@@ -10,7 +10,7 @@ import {hasPassage,passageAt} from './practice-trace.js';
 // Never attach samples to a Session, a network message or a saved lap.
 const windows=new WeakMap(),reports=new WeakMap();
 const size=1+Math.round(.5/dt);
-const fields=['distance','lap','speed','gas','lift','load','brake','choke','slide','drift','drive','rolling'];
+const fields=['distance','lap','speed','gas','lift','load','brake','choke','slide','drift','drive','rolling','wheel','power','ratio','gap','rub'];
 export const lastExit=laps=>reports.get(laps);
 export const breakExitTrace=s=>windows.delete(s);
 
@@ -38,6 +38,10 @@ export function recordExit(s,clear,lateral){
  r.choke[i]=s.pilotStep;
  r.slide[i]=s.slide;r.drift[i]=s.drift;
  r.drive[i]=s.driveTravel;r.rolling[i]=s.rollTravel;
+ // Wheel travel alone averages two ticks. Keep the actual shaft speed,
+ // pickup command and tyre state at the instant of the force sample.
+ r.wheel[i]=s.wheelSpeed;r.power[i]=s.throttle;
+ r.ratio[i]=s.tyres.ratio;r.gap[i]=s.tyres.clearance;r.rub[i]=s.tyres.rub;
  if(!clear&&!lateral)return;
  const report={clear,lateral,depth:1000*bladeTravel(s.car),setup:lapSetup(s.car).key,
   temperature:s.motorTemp,clearance:s.tyres.clearance};

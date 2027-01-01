@@ -9,7 +9,7 @@ export const releaseFrame=report=>report.speed.length-1;
 export const endFrame=report=>releaseFrame(report)+Math.max(0,filmFor(report).tail.length-1);
 
 export function startFilm(s,report){
- const film={index:s.index,car:s.car,damage:{...s.damage},mechanics:{...s.mechanics},
+ const film={index:s.index,car:s.car,wheelbase:s.wheelbase,damage:{...s.damage},mechanics:{...s.mechanics},
   wear:{leftLoss:s.tyres.leftLoss,rightLoss:s.tyres.rightLoss,exposure:s.tyres.exposure},tail:[]};
  films.set(report,film);
  sliding.set(s,{film,at:s.clock});
@@ -26,8 +26,8 @@ export function slideFrame(s,paint){
  }
  const {film}=active;
  if(!film.tail.length)film.paint=paint;
- const {x,y,z,roll,pitch,yaw,lift,vx,vz}=b;
- film.tail.push({x,y,z,roll,pitch,yaw,lift,speed:Math.hypot(vx,vz)*3.6,
+ const {x,y,z,roll,pitch,yaw,lift,vx,vz,hits}=b;
+ film.tail.push({x,y,z,roll,pitch,yaw,lift,vx,vz,hits,wheel:s.wheelSpeed,speed:Math.hypot(vx,vz)*3.6,
   drive:s.driveTravel,rollTravel:s.rollTravel,damage:{...s.damage}});
  active.at=s.clock+dt;
  if(!vx&&!vz||film.tail.length>=1.5/dt)sliding.delete(s);

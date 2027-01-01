@@ -15,10 +15,14 @@ const voices={
 };
 const motion=speed=>Math.min(1,speed/2.5)**.65;
 const carSpeed=r=>r.loose?Math.hypot(r.loose.vx,r.loose.vz):r.v;
+export function shaftPitch(id,setup){
+ const d=drives[id],tooth=setup?.pinion??d.pinion;
+ return d.hzPerMetre*(factoryRadius(id)/outerRadius(id,setup?.clearance))*(setup?setup.spur/tooth/d.ratio:1);
+}
 export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=0,wheelSpeed=speed,setup,mid=3.5){
  const [texture,brightness]=usesFalcon(id,setup?.frame)?[.63,.65]:voices[id];
  const d=drives[id],tooth=setup?.pinion??d.pinion;
- const pitch=d.hzPerMetre*(factoryRadius(id)/outerRadius(id,setup?.clearance))*(setup?setup.spur/tooth/d.ratio:1);
+ const pitch=shaftPitch(id,setup);
  const {p,yaw}=pose;
  const ear=pilotStation({stationX,station,mid},index);
  const dx=p[0]-ear.x,dz=p[2]-ear.eyeZ;
@@ -310,6 +314,7 @@ export function motor(connect){
    update=audioGraph(context,connect);
   }
   if(context.state==='suspended')context.resume().catch(()=>{});
+  return context;
  }
  for(const event of ['pointerdown','keydown'])window.addEventListener(event,unlock);
  function play(game,running,gas,volume,mix,opponents,heat,pass){

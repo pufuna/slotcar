@@ -35,7 +35,8 @@ import {BotHeat} from './racing.js';
 import {GroupPractice,practiceTime,lapsDriven} from './group-practice.js';
 import {standings,nextLane,nickname} from './heat.js';
 import {playback} from './playback.js';
-import {attachCinema,drawFilm} from './exit-cinema.js';
+import {filmBuffer,filmPlayer} from './exit-audio.js';
+import {attachCinema,drawFilm,pauseFilm} from './exit-cinema.js';
 import {filmLens} from './exit-lens.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoPad} from './pico.js';
@@ -1405,6 +1406,7 @@ screen.onlostpointercapture=window.onpointerup=window.onpointercancel=e=>{
  if(inspect)screen.style.cursor='grab';
 };
 function loseFocus(){
+ pauseFilm();
  if(prefs.muteBackground||!multiplayer.active)announcer.cancel();
  releaseControls();brakeKeys.clear();
  if(desk.rolling)engine(game,false,0,0);
@@ -1518,6 +1520,12 @@ const filmCamera=new T.PerspectiveCamera(35,1,.005,50);
 filmCamera.layers.enable(3);
 let filmModel,filmData;
 attachCinema({
+ async sound(venue,track,report){
+  const level=audioLevel();
+  if(!level)return null;
+  const context=engine.unlock();
+  return filmPlayer(context,await filmBuffer(report,venue,track,prefs,level));
+ },
  open(venue,film){
   if(venue!==course||running||inspect||desk.active||multiplayer.active||botRace||graphicsLost)return false;
   const {car:profile,index,paint}=film;

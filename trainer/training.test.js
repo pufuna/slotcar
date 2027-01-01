@@ -20343,3 +20343,105 @@ test('Exit film centres each angle on the recorded lane at the same instant even
   }
  }
 });
+
+import {filmRPM,filmVoice,railFrames,filmPlayer,filmLead} from './exit-audio.js';
+
+test('Replay audio keeps the actual pickup command and spinning wheel speed on worn tyres',()=>{
+ const course=circuit('anaconda'),index=laneIndex(3,course);
+ for(const id of ['es32','prod24','es24','g7']){
+  const profile=id==='es32'?tunedProfile(id,null,{frame:'dubick',drive:'bldc'}):tunedProfile(id);
+  const s=new Session(index,profile,course);
+  s.tyres.advance(1800);
+  s.s=9;s.damage.brush=.05;
+  const samples=[];
+  for(let j=0;j<800&&!s.out;j++){
+   const ratio=s.tyres.ratio;
+   practiceTick(s,1,.55,0,false);
+   samples.push({throttle:s.throttle,wheel:s.wheelSpeed,ratio});
+  }
+  assert.ok(s.out);
+  finishPracticeDeslot(s);
+  const r=lastExit(s.laps),exit=releaseFrame(r);
+  const voice=filmVoice(r,course,s.track);
+  const frames=samples.slice(-r.distance.length);
+  assert.ok(frames[0].throttle<1&&frames[0].throttle>0);
+  if(id==='g7'||id==='es24')assert.ok(frames.some((f,i)=>f.wheel-r.speed[i]/3.6>.5));
+  s.replaceTyres();s.damage.brush=0;
+  let previous;
+  for(let i=0;i<=endFrame(r);i++){
+   const v=voice(i),a=carSound(v,v);
+   if(previous)assert.equal(v,previous);
+   previous=v;
+   assert.equal(a.brushless,id==='es32');
+   assert.equal(a.detached,i>=exit);
+   assert.equal(filmRPM(r,i),Math.round(60*a.shaftHz));
+   if(i<exit){
+    assert.equal(v.throttle,frames[i].throttle);
+    assert.equal(v.tyres.ratio,frames[i].ratio);
+    assert.equal(v.wheelSpeed,frames[i].wheel);
+   }else assert.equal(v.throttle,0);
+  }
+  assert.equal(filmRPM(r,endFrame(r)),0);
+  assert.ok(filmRPM(r,exit)>0);
+ }
+});
+
+test('Replay audio locates each board strike once and follows an unfinished recording',()=>{
+ const c=circuit('anaconda');
+ const s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ for(let i=0;i<600&&!s.out;i++)practiceTick(s,1,.55,0,false);
+ const r=lastExit(s.laps),exit=releaseFrame(r);
+ assert.deepEqual(railFrames(r),[]);
+ const sample=filmVoice(r,c,s.track);
+ assert.equal(sample(exit-1).out,0);
+ assert.equal(sample(exit).loose.hits,0);
+ let count=0;
+ for(let j=0;j<240&&s.out&&!s.loose.rest;j++){
+  practiceTick(s,0,.55,0,false);
+  const frames=railFrames(r);
+  if(s.loose.hits>count){
+   count=s.loose.hits;
+   assert.equal(frames.at(-1),endFrame(r));
+  }
+  assert.equal(frames.length,count);
+ }
+ assert.ok(count>0);
+ const marks=railFrames(r);
+ for(const k of marks){
+  const n=sample(k).loose.hits;
+  assert.equal(sample(k-1).loose.hits,n-1);
+  assert.equal(sample(k).loose.hits,n);
+ }
+ finishPracticeDeslot(s);
+ assert.deepEqual(railFrames(r),marks);
+});
+
+test('Replay audio rate changes, pausing and seeking leave no old source running',()=>{
+ const nodes=[];
+ const context={state:'running',currentTime:0,destination:{},
+  createBufferSource(){
+   const source={playbackRate:{},connect(target){return target},disconnect(){},
+    start(t,offset){this.offset=offset},stop(){this.stopped=true}};
+   nodes.push(source);return source;
+  },
+  createGain(){return {connect(){},disconnect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelAndHoldAtTime(){}}}}
+ };
+ const player=filmPlayer(context,{});
+ player.sync(.24,.1);
+ assert.equal(nodes[0].offset,filmLead+.24);
+ context.currentTime=.5;
+ player.sync(.29,.1);
+ assert.equal(nodes.length,1);
+ player.sync(.29,.5);
+ assert.equal(nodes[0].stopped,true);
+ assert.equal(nodes[1].playbackRate.value,.5);
+ nodes[0].onended();
+ player.sync(.12,.5);
+ assert.equal(nodes[1].stopped,true);
+ assert.equal(nodes[2].offset,filmLead+.12);
+ player.pause();player.pause();
+ assert.equal(nodes[2].stopped,true);
+ context.state='suspended';
+ player.sync(.4,1);
+ assert.equal(nodes.length,3);
+});

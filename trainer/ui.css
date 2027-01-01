@@ -2707,18 +2707,25 @@ body.screening main:after{display:none}
 #exitCinema{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(12px,3vh,36px) 3vw}
 .filmTop,.filmReadings,.filmButtons{display:flex;align-items:center;gap:12px}
 .filmTop{justify-content:space-between}
-.filmTop>div,.filmDeck,#lapBook #filmBack{border:var(--line);box-shadow:0 6px 26px #24171029;border-radius:13px;background:#fffaf4f5;backdrop-filter:blur(14px)}
+.filmTop>div,.filmDeck,#lapBook #filmSound,#lapBook #filmBack{border:var(--line);box-shadow:0 6px 26px #24171029;border-radius:13px;background:#fffaf4f5;backdrop-filter:blur(14px)}
 .filmTop>div{padding:10px 18px;font-size:15px}
 .filmTop small{color:var(--red);font-weight:800;letter-spacing:.13em;margin-bottom:3px}
 #lapBook #filmBack{height:46px;color:var(--primary);padding:0 17px}
-#lapBook #filmBack:hover{background:white}
+#lapBook #filmSound{margin-left:auto;width:46px;height:46px;padding:0;justify-content:center;color:var(--primary)}
+#lapBook #filmBack:hover,#lapBook #filmSound:hover{background:white}
+#filmSound svg{width:22px;height:22px}
+#filmSound[aria-pressed=true] path:last-child,#filmSound[aria-pressed=false] path:nth-child(2){display:none}
+#lapBook #filmRail{color:#995100}
+#filmRailMarks i{background:#c47512}
+#filmRPM{min-width:72px;white-space:nowrap}
+#filmSound:disabled{opacity:.68}
 #filmBack span{font-size:11px;color:var(--muted);border:var(--line);border-radius:4px;padding:2px 6px}
 .filmDeck{align-self:center;width:min(760px,94vw);padding:13px 20px 15px}
-.filmReadings{font-size:13px;gap:24px}
+.filmReadings{font-size:13px;gap:20px;flex-wrap:wrap}
 .filmReadings>div{display:flex;align-items:baseline;gap:7px;min-width:102px}
 .filmReadings small{font-size:10px}
-.filmReadings b{font:600 23px/1 Barlow}
-#filmState{min-width:96px;font-size:15px}
+.filmReadings b{font:600 23px/1.25 Barlow}
+#filmState{min-width:102px;font-size:15px}
 #filmTime{color:var(--red);margin-right:auto;font:800 16px Manrope;white-space:nowrap}
 #filmGas,#lapBook #filmPress{color:var(--good)}
 .filmStrip{position:relative;height:34px;margin:2px 7px 5px}
@@ -2726,7 +2733,7 @@ body.screening main:after{display:none}
 #filmPressMark{background:var(--good)}
 #filmCursor{position:absolute;width:calc(100% + 14px);margin:0;left:-7px;inset-block:0;cursor:ew-resize;accent-color:var(--primary)}
 .filmStrip i{z-index:1}
-.filmButtons{gap:9px}
+.filmButtons{gap:9px;flex-wrap:wrap}
 .filmButtons button,.filmButtons select{height:38px;font-size:14px;padding:0 14px;font-weight:700}
 #filmToggle{min-width:103px}
 #filmAngle{margin-right:auto}
@@ -2745,6 +2752,7 @@ body.screening main:after{display:none}
 }
 @media(max-width:600px){
  .filmReadings{flex-wrap:wrap}
- .filmReadings small,#filmBack span{display:none}
+ .filmReadings small{font-size:9px}
+ #filmBack span{display:none}
  .filmReadings>div,#filmState,#filmToggle{min-width:auto}
 }
