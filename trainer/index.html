@@ -495,18 +495,22 @@
  <section id="exitPanel" aria-label="Последний вылет" hidden>
   <div class="traceBar">
    <strong id="exitLane"></strong><span id="exitLap"></span>
+   <label id="exitPair" hidden title="Чистые круги на этой дорожке с той же сборкой, от быстрого к медленному. Пунктир показывает замеры в тех же точках трассы.">
+    <select id="exitCompare" aria-label="Сравнить с чистым кругом"></select>
+   </label>
    <strong id="exitReason"></strong>
   </div>
   <div class="traceContent">
    <div class="tracePlan">
     <svg id="exitMap" role="img"></svg>
     <div id="exitMark"></div>
+    <div id="exitDelta" hidden></div>
    </div>
    <div class="traceDetail">
     <div class="traceStats">
-     <div><small>Скорость, км/ч</small><b id="exitSpeed"></b></div>
-     <div><small>Газ, %</small><b id="exitGas"></b></div>
-     <div><small>До вылета, мс</small><b id="exitTime"></b></div>
+     <div><small>Скорость, км/ч</small><b id="exitSpeed"></b><span id="exitRefSpeed" class="traceOther"></span></div>
+     <div><small>Газ, %</small><b id="exitGas"></b><span id="exitRefGas" class="traceOther"></span></div>
+     <div><small>До вылета, мс</small><b id="exitTime"></b><span id="exitRefMark" class="traceOther">В той же точке</span></div>
     </div>
     <div class="traceChart">
      <svg id="exitPlot" viewBox="0 0 640 200" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -523,6 +527,7 @@
   <div class="bookBottom">
    <button id="exitPrev" title="На 50 мс назад · LB">−50 мс</button>
    <button id="exitNext" title="На 50 мс вперёд · RB">+50 мс</button>
+   <button id="exitPress" title="К последней подаче газа после нуля · X на геймпаде" hidden>К подаче газа</button>
    <button id="exitEnd">К вылету</button>
    <button id="exitCSV">Данные CSV</button><button id="exitBack" class="hot">К кругам</button>
   </div>

@@ -228,6 +228,12 @@ export function padUI(ui){
    if(menu===$('lapBook')){
     if(action==='camera'&&available($('bookExit'))){activate($('bookExit'));return}
     if(available($('exitPosition'))){
+     if(action==='inspect'&&available($('exitPress'))){
+      $('exitPress').click();mark($('exitPosition'));return;
+     }
+     if(action==='view'&&available($('exitCompare'))){
+      mark(focus===$('exitCompare')?$('exitPosition'):$('exitCompare'));return;
+     }
      if(action==='back'){activate($('exitBack'));return}
      if(action==='prev'||action==='next'||action==='camera'){
       const key=$(action==='camera'?'exitEnd':action==='prev'?'exitPrev':'exitNext');

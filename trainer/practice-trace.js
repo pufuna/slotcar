@@ -68,7 +68,44 @@ function watchRelease(state,s,from,v,origin,gas,brake){
  state.at=s.clock;state.impacts=s.impacts;state.gas=s.out?0:gas;
 }
 
-export function traceTick(s,from,v,started,origin,gas,lap,brake=.55){
+// The ordinary 384-point graph can miss a whole throttle pulse between
+// samples. For solo comparisons store each moving step in a separate
+// index with the same lifetime as the retained lap trace.
+const passages=new WeakMap();
+function markPassage(state,d,speed,gas){
+ const pass=state.pass??={metres:[],speed:[],gas:[]};
+ const n=pass.metres.length;
+ // A stationary or crawling car must not grow the log indefinitely.
+ // Keep the outgoing command if several steps start in the same mm.
+ if(n&&d-pass.metres[n-1]<.001){
+  pass.gas[n-1]=gas;
+  return;
+ }
+ pass.metres.push(d);pass.speed.push(speed);pass.gas.push(gas);
+}
+function savePassage({pass,trace}){
+ if(!pass||pass.metres[0]!==0)return;
+ // The last partial interval ends exactly at the timing line.
+ pass.metres.push(trace.length);pass.speed.push(trace.speed[intervals]);
+ passages.set(trace,{metres:new Float64Array(pass.metres),
+  speed:new Float32Array(pass.speed),gas:new Float32Array(pass.gas)});
+ trace.clean=true;
+}
+export function passageAt(trace,d){
+ const p=passages.get(trace);
+ if(!p||d<0||d>trace.length)return null;
+ let lo=0,hi=p.gas.length;
+ while(hi-lo>1){
+  const mid=(lo+hi)>>1;
+  if(p.metres[mid]<=d)lo=mid;else hi=mid;
+ }
+ // Velocity squared is linear in distance during the simulation step.
+ // Hold the trigger constant until the next edge, never blend commands.
+ const f=(d-p.metres[lo])/(p.metres[hi]-p.metres[lo]);
+ return {speed:Math.sqrt((1-f)*p.speed[lo]**2+f*p.speed[hi]**2),gas:p.gas[lo]*100};
+}
+
+export function traceTick(s,from,v,started,origin,gas,lap,brake=.55,solo=false){
  if(!s.started)return;
  const prior=started&&pending.get(s);
  if(prior)watchRelease(prior,s,from,v,origin,gas,brake);
@@ -82,12 +119,14 @@ export function traceTick(s,from,v,started,origin,gas,lap,brake=.55){
   }
   return;
  }
+ if(solo&&prior&&!s.lapOffs&&!lap?.offs)markPassage(prior,from,3.6*v,gas);
  if(lap){
   const state=prior;
   if(state&&!lap.mixed){
    sample(state,s,gas,from,v,advance,origin,intervals);
    if(state.next===intervals+1){
     state.trace.time[intervals]=lap.time;
+    if(solo&&!lap.offs)savePassage(state);
     save(s.laps,lap,state.trace);
    }
   }
@@ -97,6 +136,7 @@ export function traceTick(s,from,v,started,origin,gas,lap,brake=.55){
  if(current){
   if(current!==prior)watchRelease(current,s,from,v,s.lapStart,gas,brake);
   sample(current,s,gas,from,v,advance,s.lapStart,intervals-1);
+  if(solo&&current!==prior&&s.s>0)markPassage(current,0,current.trace.speed[0],gas);
  }
 }
 

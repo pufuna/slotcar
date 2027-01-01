@@ -2,7 +2,7 @@ import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
 import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
-import {exitReason,exitCSV,beforeExit} from './exit-trace.js';
+import {exitReason,exitCSV,beforeExit,exitReferences,alignExit,lastPress} from './exit-trace.js';
 import {saveCSV} from './results.js';
 import {alignLap,sampleTrace,splitGaps} from './compare-trace.js';
 
@@ -58,7 +58,7 @@ function plan(track,gaps,jump,map=$('traceMap'),segment){
   car.setAttribute('cx',x);car.setAttribute('cy',z);
  };
 }
-function plot(trace,ref,chart=$('tracePlot')){
+function plot(trace,ref,chart=$('tracePlot'),press=-1){
  chart.replaceChildren();
  const peak=Math.max(1,...trace.speed,...(ref?.speed??[]));
  const last=trace.speed.length-1;
@@ -69,15 +69,22 @@ function plot(trace,ref,chart=$('tracePlot')){
  for(const i of [last/3,2*last/3]){
   svg(chart,'line',{x1:x(i),x2:x(i),y1:0,y2:200,stroke:'#b7aba1','stroke-dasharray':'4 4'});
  }
- function line(data,base,scale,color,ghost){
-  const d=Array.from(data,(v,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+(base-scale*v).toFixed(2)).join('');
+ function line(data,base,scale,color,ghost,steps=false){
+  // A trace that starts on the grid has no reference before the line.
+  const d=Array.from(data,(v,i)=>{
+   if(v==null)return '';
+   const px=x(i).toFixed(2),py=(base-scale*v).toFixed(2);
+   if(data[i-1]==null)return 'M'+px+' '+py;
+   return steps?'H'+px+'V'+py:'L'+px+' '+py;
+  }).join('');
   svg(chart,'path',{d,fill:'none',stroke:ghost?'#85786c':color,'stroke-width':ghost?1.6:2.1,
    'vector-effect':'non-scaling-stroke','stroke-linejoin':'round','stroke-dasharray':ghost?'4 4':'none'});
  }
  for(const t of [ref,trace])if(t){
   line(t.speed,115,110/peak,'#cc3927',t===ref);
-  line(t.gas,195,.58,'#08735f',t===ref);
+  line(t.gas,195,.58,'#08735f',t===ref,chart.id==='exitPlot');
  }
+ if(press>=0)svg(chart,'path',{d:'M'+x(press)+' 133 l-6 -10 h12 Z',fill:'#08735f',class:'pressPoint'});
  for(const p of trace.lifts??[]){
   const at=x(p.distance*intervals/trace.length);
   svg(chart,'path',{d:'M'+at+' 132 l-5 -9 h10 Z',fill:'#cc3927','class':'liftPoint'});
@@ -103,11 +110,14 @@ function detailBack(dialog,back){
 export function closeTrace(){
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=$('exitPanel').hidden=true;
- for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitEnd']){
+ for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd']){
   const el=$(id);
   el.oninput=el.onpointermove=el.onclick=null;
  }
  $('exitMap').replaceChildren();$('exitPlot').replaceChildren();
+ $('exitPanel').classList.remove('comparing');
+ $('exitPress').hidden=$('exitDelta').hidden=true;
+ $('exitPair').hidden=true;$('exitCompare').onchange=null;$('exitCompare').replaceChildren();
  $('analysis').onkeydown=null;
  $('analysis').classList.remove('comparing');
  for(const id of ['tracePosition','traceLap','traceCompare','traceLoss','traceBack','traceCSV','traceEarlier','traceLater','traceLiftCSV']){
@@ -272,11 +282,24 @@ export function openTrace(course,rows,first,button,rivals=[]){
 
 // In contrast to distance-indexed lap traces, a solo departure is sampled
 // on every physics tick. It can cross the timing line or predate lap one.
-export function openExit(course,{lane:number,exit:r},button){
+export function openExit(course,entry,button){
+ const {lane:number,exit:r}=entry;
  const dialog=$('lapBook'),position=$('exitPosition'),last=r.speed.length-1;
  const road=lane(laneIndex(number,course),course);
  const move=plan(road,null,null,$('exitMap'),r.distance);
- const follow=plot(r,null,$('exitPlot'));
+ const candidates=exitReferences(entry),compare=$('exitCompare'),press=lastPress(r);
+ let ref,follow;
+ const option=lap=>new Option('Чистый круг '+lap.index+' · '+journalTime(lap.time)+' с',lap.index);
+ compare.replaceChildren(...candidates.map(option),new Option('Без сравнения',''));
+ $('exitPair').hidden=!candidates.length;
+ function select(i){
+  const lap=candidates[compare.selectedIndex];
+  ref=lap?alignExit(r,lap):null;
+  $('exitPanel').classList.toggle('comparing',!!ref);
+  follow=plot(r,ref,$('exitPlot'),press);
+  show(i);
+ }
+ compare.onchange=()=>select(+position.value);
  const back=()=>{closeTrace();button.focus({preventScroll:true})};
  $('exitBack').onclick=back;
  detailBack(dialog,back);
@@ -291,7 +314,7 @@ export function openExit(course,{lane:number,exit:r},button){
  const reason=r.clear?'Флажок поднялся на '+fixed(r.depth)+' мм и вышел из паза.'+
   (r.lateral?' Боковая перегрузка также превысила порог.':''):
   'Накопленная боковая перегрузка достигла '+load+'.';
- set('exitNote',reason+' В момент вылета · '+decimal(r.speed[last])+' км/ч · газ '+decimal(r.gas[last])+
+ set('exitNote','При вылете · '+reason+' '+decimal(r.speed[last])+' км/ч · газ '+decimal(r.gas[last])+
   '% · мотор '+decimal(r.temperature)+' °C · клиренс '+fixed(r.clearance)+' мм');
  position.max=last;
  function show(j){
@@ -301,6 +324,17 @@ export function openExit(course,{lane:number,exit:r},button){
   const mark=fixed(Math.abs(distance))+(distance<0?' м до старта':' м от старта');
   set('exitMark',(r.lap[i]&&r.lap[i]!==r.lap[last]?'Круг '+r.lap[i]+' · ':'')+mark);
   set('exitSpeed',decimal(speed));set('exitGas',decimal(gas));set('exitTime',ms(i));
+  const paired=ref?.speed[i]!=null;
+  $('exitDelta').hidden=!paired;
+  if(paired){
+   const difference=Math.round(speed*10)-Math.round(ref.speed[i]*10);
+   set('exitDelta',difference?'На '+decimal(Math.abs(difference)/10)+' км/ч '+(difference>0?'быстрее':'медленнее'):'Та же скорость');
+  }
+  if(ref){
+   set('exitRefSpeed',paired?decimal(ref.speed[i]):'—');
+   set('exitRefGas',paired?decimal(ref.gas[i]):'—');
+   set('exitRefMark',paired?'В той же точке':'До старта');
+  }
   set('exitLoad',decimal(load)+'% порога');
   set('exitRise',fixed(lift)+' / '+fixed(r.depth)+' мм');
   for(const [id,value] of [['exitLoadBar',load],['exitRiseBar',100*lift/r.depth]]){
@@ -309,21 +343,24 @@ export function openExit(course,{lane:number,exit:r},button){
   }
   $('exitPrev').disabled=i===0;
   $('exitNext').disabled=$('exitEnd').disabled=i===last;
-  position.setAttribute('aria-valuetext',ms(i)+' мс до вылета, '+mark+', '+decimal(speed)+' км/ч, газ '+decimal(gas)+'%');
+  position.setAttribute('aria-valuetext',ms(i)+' мс до вылета, '+mark+', '+decimal(speed)+' км/ч, газ '+decimal(gas)+'%'+
+   (paired?', чистый круг '+ref.index+', '+decimal(ref.speed[i])+' км/ч, газ '+decimal(ref.gas[i])+'%':''));
   move(distance*intervals/road.length);follow(i,speed,gas);
  }
  function jump(i){show(i);position.focus({preventScroll:true})}
  $('exitPrev').onclick=()=>jump(+position.value-12);
  $('exitNext').onclick=()=>jump(+position.value+12);
+ $('exitPress').hidden=press<0;
+ $('exitPress').onclick=()=>jump(press);
  $('exitEnd').onclick=()=>jump(last);
- $('exitCSV').onclick=()=>saveCSV(exitCSV(r,number),'Slotcar-exit-'+course.id+'-'+number+'-'+r.lap[last]+'.csv');
+ $('exitCSV').onclick=()=>saveCSV(exitCSV(r,number,ref),'Slotcar-exit-'+course.id+'-'+number+'-'+r.lap[last]+'.csv');
  position.oninput=()=>show(+position.value);
  position.onpointermove=e=>{
   if(e.pointerType!=='mouse'||e.buttons)return;
   const box=position.getBoundingClientRect();
   show(Math.round(last*(e.clientX-box.left)/box.width));
  };
- show(last);
+ select(last);
  dialog.classList.add('analysing');$('exitPanel').hidden=false;
  position.focus();
 }

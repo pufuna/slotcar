@@ -20149,3 +20149,103 @@ test('Exit recording does not bridge service, a marshal trip or the timing line 
  assert.deepEqual(Array.from(next.lap),[2,3]);
  assert.deepEqual(Array.from(first.lap),[1,2]);
 });
+
+import {passageAt} from './practice-trace.js';
+import {exitReferences,alignExit,lastPress} from './exit-trace.js';
+
+test('Exit comparison finds clean laps from the same lane and build even after a later refit',()=>{
+ const course=circuit('anaconda'),index=laneIndex(3,course);
+ let s=new Session(index,tunedProfile('prod24'),course);
+ for(let i=0;i<600&&!s.out;i++){
+  const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+  practiceTick(s,gas,.55,0,false);
+ }
+ const r=lastExit(s.laps),entry=()=>practiceJournal(s,'Вы').entries[0];
+ assert.ok(r.lateral);
+ assert.deepEqual(exitReferences(entry()),[]);
+ finishPracticeDeslot(s);
+ traceDrive(s,3);
+ const book=entry(),laps=exitReferences(book);
+ assert.ok(!book.rows[0].trace.clean);
+ assert.deepEqual(laps.map(a=>a.index).sort(),[2,3]);
+ assert.ok(laps[0].time<=laps[1].time);
+ assert.deepEqual(book.rows.map(a=>a.index),[1,2,3]);
+ const ref=alignExit(r,laps[0]),t=laps[0].trace;
+ for(const [i,d] of r.distance.entries()){
+  const p=passageAt(t,d);
+  assert.equal(ref.speed[i],p.speed);
+  assert.equal(ref.gas[i],p.gas);
+ }
+ const csv=exitCSV(r,3,ref).split('\r\n'),alone=exitCSV(r,3).split('\r\n');
+ assert.equal(csv.length,alone.length);
+ for(const [i,row] of csv.entries()){
+  assert.ok(row.startsWith(alone[i]+';'));
+  assert.equal(row.split(';').length,17);
+ }
+ assert.equal(csv.at(-1).split(';')[12],'"'+laps[0].index+'"');
+ s=refitPractice(s,tunedProfile('prod24','black',{spur:36}));
+ traceDrive(s,1,true);traceDrive(s);
+ assert.ok(entry().rows.at(-1).trace.clean);
+ assert.deepEqual(exitReferences(entry()).map(a=>a.index),laps.map(a=>a.index));
+});
+
+test('Exit comparison follows the groove through the gate and skips the starting grid',()=>{
+ const s=new Session(7,tunedProfile('es24'),circuit('ufa'));
+ const t=traceDrive(s),L=t.length;
+ const row=practiceJournal(s,'Вы').entries[0].rows[0];
+ assert.ok(t.clean);
+ const r={distance:[-.15,0,L-.01,.01,.01],lap:[0,1,1,2,2]};
+ const ref=alignExit(r,row);
+ assert.equal(ref.speed[0],null);
+ assert.equal(ref.gas[0],null);
+ assert.equal(ref.speed[1],t.speed[0]);
+ assert.equal(ref.gas[2],passageAt(t,L-.01).gas);
+ assert.equal(ref.speed[2],passageAt(t,L-.01).speed);
+ assert.equal(ref.speed[3],passageAt(t,.01).speed);
+ assert.equal(ref.speed[4],ref.speed[3]);
+});
+
+test('Exit comparison excludes other lanes, old setups, service or incident laps and breaks ties by number',()=>{
+ const trace={setup:'a',clean:true},base={trace,lane:2,time:5800};
+ const entry={lane:2,exit:{setup:'a',lap:[3]},rows:[
+  {...base,index:1,mixed:true},{...base,index:2,lane:3},{...base,index:3},
+  {...base,index:4,trace:{...trace,setup:'b'}},{...base,index:5,trace:{...trace,clean:false}},
+  {...base,index:6,trace:null},{...base,index:8},{...base,index:7},{...base,index:9,time:5700}
+ ]};
+ assert.deepEqual(exitReferences(entry).map(a=>a.index),[9,7,8]);
+ assert.deepEqual(exitReferences({...entry,exit:{setup:'a',lap:[0]}}),[]);
+ assert.deepEqual(exitReferences({...entry,exit:null}),[]);
+});
+
+test('Exit comparison jumps only to a recorded press after zero, including analog input',()=>{
+ for(const gas of [[1],[0],[100,100,55,80],[100,0,0]])assert.equal(lastPress({gas:Float64Array.from(gas)}),-1);
+ assert.equal(lastPress({gas:Float64Array.from([0,.01,1,2,20,20,20,100])}),1);
+ assert.equal(lastPress({gas:Float64Array.from([1,0,100,0,0,0,55,0])}),6);
+});
+
+test('Exit comparison preserves a one-step throttle release between journal marks and uses the new command on the edge',()=>{
+ const s=new Session(3,tunedProfile('prod24'),circuit('anaconda'));
+ const go=autoDriver(s,1.35,()=>.5);
+ const spacing=s.track.length/intervals;
+ let edge,resume,steps=0;
+ while(!s.laps.length&&steps<6000){
+  let gas=go(steps++);
+  if(!edge&&s.s>1&&s.v>3&&s.s%spacing<spacing*.3){
+   edge={d:s.s,v:s.v};gas=0;
+  }else if(edge&&!resume){
+   resume={d:s.s,v:s.v};gas=.6875;
+  }
+  practiceTick(s,gas,.55,0,false);
+ }
+ assert.ok(edge&&resume&&s.offs===0);
+ assert.equal(Math.floor(edge.d/spacing),Math.floor(resume.d/spacing));
+ const t=traceFor(s.laps[0]);
+ assert.ok(t.clean);
+ assert.equal(passageAt(t,edge.d).gas,0);
+ assert.equal(passageAt(t,resume.d-1e-8).gas,0);
+ assert.equal(passageAt(t,resume.d).gas,68.75);
+ const mid=passageAt(t,(edge.d+resume.d)/2);
+ assert.ok(Math.abs(mid.speed-3.6*Math.hypot(edge.v,resume.v)/Math.SQRT2)<.00001);
+ assert.equal(passageAt(t,-.01),null);assert.equal(passageAt(t,t.length+.01),null);
+ assert.ok(!JSON.stringify(t).includes('metres'));
+});

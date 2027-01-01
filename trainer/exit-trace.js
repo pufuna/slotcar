@@ -2,6 +2,7 @@ import {dt} from './simulation.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
 import {csvRows} from './results.js';
+import {passageAt} from './practice-trace.js';
 
 // The moving window belongs to a physical run. Only the last completed
 // incident follows the lane's lap array across a transfer or a refit.
@@ -47,12 +48,42 @@ export function recordExit(s,clear,lateral){
 
 export const exitReason=r=>r.clear?(r.lateral?'Подъём флажка и боковая перегрузка':'Подъём флажка от тяги'):'Боковая перегрузка';
 export const beforeExit=(r,i)=>(r.gas.length-1-i)*dt*1000;
-export function exitCSV(r,lane){
+// Read the journal's retained traces only when the pilot opens a report.
+// The two clocks need not agree. Use the same slot coordinate, including
+// the two sides of the timing line, and never project a lap onto the grid.
+export function exitReferences({lane,exit,rows}){
+ if(!exit||!exit.lap.at(-1))return [];
+ return rows.filter(row=>row.lane===lane&&!row.mixed&&row.trace?.clean&&
+  row.trace.setup===exit.setup&&row.index!==exit.lap.at(-1))
+  .sort((a,b)=>a.time-b.time||a.index-b.index);
+}
+export function alignExit(r,row){
+ const {trace,index}=row;
+ const speed=[],gas=[];
+ for(const [i,d] of r.distance.entries()){
+  const p=r.lap[i]?passageAt(trace,d):null;
+  speed.push(p?.speed??null);gas.push(p?.gas??null);
+ }
+ return {index,speed,gas};
+}
+// Require both sides of the actual transition. A recording that starts
+// with the trigger down cannot tell us when the pilot pressed it.
+export const lastPress=r=>r.gas.findLastIndex((v,i)=>v>0&&i>0&&r.gas[i-1]===0);
+
+export function exitCSV(r,lane,ref){
  const rows=[['Дорожка','Круг','До вылета, мс','От старта, м','Скорость, км/ч','Газ, %',
   'Подъём от тяги, мм','Ход флажка, мм','Накопленная боковая перегрузка, % порога','Тормоз, %','Чок','Причина']];
  const num=(v,n=3)=>v.toFixed(n).replace('.',',');
- for(let i=0;i<r.speed.length;i++)rows.push([lane,r.lap[i]||'',num(beforeExit(r,i)),num(r.distance[i]),num(r.speed[i]),
-  num(r.gas[i],2),num(r.lift[i]),num(r.depth),num(r.load[i],2),num(r.brake[i],2),r.choke[i],
-  i===r.speed.length-1?exitReason(r):'']);
+ if(ref)rows[0].push('Чистый круг','Скорость сравнения, км/ч','Газ сравнения, %','Разница скорости, км/ч','Разница газа, п. п.');
+ for(let i=0;i<r.speed.length;i++){
+  const row=[lane,r.lap[i]||'',num(beforeExit(r,i)),num(r.distance[i]),num(r.speed[i]),
+   num(r.gas[i],2),num(r.lift[i]),num(r.depth),num(r.load[i],2),num(r.brake[i],2),r.choke[i],
+   i===r.speed.length-1?exitReason(r):''];
+  if(ref){
+   if(ref.speed[i]==null)row.push('','','','','');
+   else row.push(ref.index,num(ref.speed[i]),num(ref.gas[i],2),num(r.speed[i]-ref.speed[i]),num(r.gas[i]-ref.gas[i],2));
+  }
+  rows.push(row);
+ }
  return csvRows(rows);
 }

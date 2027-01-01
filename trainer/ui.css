@@ -2667,3 +2667,31 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
  #exitPanel .bookBottom,#lapBook>.bookBottom:has(#bookExit:not([hidden])){flex-wrap:wrap}
  #exitMeters>div{display:flex;flex-direction:column;align-items:stretch}
 }
+
+#exitPair{display:flex;align-items:center;margin:0 0 0 auto;min-width:0;gap:8px}
+#exitPair:before{content:'';border-top:2px dashed #716559;width:19px}
+#exitCompare{font-weight:700;color:var(--primary);min-width:0;max-width:29vw;text-overflow:ellipsis}
+#exitPanel.comparing .traceOther{display:flex}
+#exitRefMark{font:600 11px Manrope}
+#exitRefMark:before{display:none}
+#exitPanel.comparing .traceBar{padding-block:10px}
+#exitPanel.comparing .traceChart{height:clamp(96px,19vh,185px)}
+@media(max-height:700px),(max-width:950px){
+ #exitPanel .traceBar{gap:12px;padding-block:8px;font-size:13px}
+ #exitPanel.comparing .traceChart{height:clamp(78px,17vh,115px)}
+ #exitCompare{font-size:13px}
+ #exitPanel.comparing .traceOther{margin-top:2px}
+}
+@media(max-width:835px){
+ #exitPanel .traceBar{flex-wrap:wrap;gap:6px 12px}
+ #exitPair:before{display:none}
+ #exitCompare{max-width:none}
+}
+#exitDelta{padding:0 6px 9px;font-weight:700;text-align:center}
+#exitPanel.comparing #exitMark{padding:5px 0 2px;color:var(--muted);font-size:12px}
+#exitPress{color:var(--good)}
+.gamepad #exitPress:before{content:'X · '}
+@media(max-height:700px),(max-width:950px){
+ #exitPanel.comparing #exitMap{height:clamp(86px,20vh,124px)}
+ #exitDelta{font-size:12px}
+}

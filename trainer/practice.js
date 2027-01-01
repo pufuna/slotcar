@@ -34,7 +34,7 @@ export function practiceTick(s,gas,stop,step,mixed,solo=true){
  s.tick(gas,stop,step,solo?recordExit:undefined);
  const lap=s.laps[before];
  if(lap&&mixed)lap.mixed=true;
- traceTick(s,from,v,started,lapStart,gas,lap,stop);
+ traceTick(s,from,v,started,lapStart,gas,lap,stop,solo);
  if(!lap)return;
  recordSetup(lap,s.car);
  lap.temperature=s.motorTemp;

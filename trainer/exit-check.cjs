@@ -56,7 +56,7 @@ app.whenReady().then(async()=>{
    if(!s.out)throw Error('Missing departure');
    if(complete){
     const go=driver(s,1.5,()=>.5);
-    for(let i=0;i<13000&&!s.laps.length;i++)practiceTick(s,go(i),.55,0,false);
+    for(let i=0;i<24000&&s.laps.length<complete;i++)practiceTick(s,go(i),.55,0,false);
    }
    openJournal(practiceJournal(s,'Вы'));
    window.raceLog=()=>openJournal(sprintJournal(s,'Вы'));
@@ -105,6 +105,8 @@ app.whenReady().then(async()=>{
  await js("click('bookExit');0");await until("shown('exitPosition')");
  assert.equal(await js("read('exitReason')"),'Боковая перегрузка');
  assert.equal(await js("read('exitSpeed')"),'41,4');
+ assert.ok(await js("!shown('exitCompare')&&!shown('exitRefSpeed')"));
+ assert.ok(await js("shown('exitPress')&&el('exitPlot').querySelector('.pressPoint')!==null"));
  await check('exit',view);
  await js("click('exitPrev');click('exitPrev');0");
  assert.equal(await js("read('exitTime')"),'100');
@@ -117,6 +119,7 @@ app.whenReady().then(async()=>{
  await js("openCase(true);click('bookExit');0");
  assert.equal(await js("read('exitReason')"),'Подъём флажка от тяги');
  assert.equal(await js("read('exitRise')"),'4,90 / 4,90 мм');
+ assert.ok(await js("!shown('exitPress')&&!shown('exitCompare')"));
  await check('lift',view);
  wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});
  wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});
@@ -126,6 +129,25 @@ app.whenReady().then(async()=>{
  await check('journal',['lapBook','bookExit','bookTrace','bookBack']);
  await js("click('bookTrace');0");await until("shown('tracePosition')");
  await js("click('traceBack');click('bookClose');0");await sleep(250);
+ await js("openCase(false,3);click('bookExit');0");
+ console.log('Options',await js("[el('exitCompare').options.length,read('exitCompare'),read('exitRefSpeed'),read('exitRefGas')]"));
+ assert.ok(await js("shown('exitCompare')&&shown('exitRefSpeed')&&el('exitCompare').options.length===3"));
+ const paired=[...view,'exitRefSpeed','exitRefGas','exitCompare','exitDelta','exitPress'];
+ await check('compact',paired);
+ await js("tap(4);tap(8);tap(15);0");
+ assert.equal(await js("el('exitCompare').selectedIndex"),1);
+ assert.equal(await js("read('exitTime')"),'50');
+ await js("tap(15);0");
+ assert.ok(await js("!shown('exitRefSpeed')&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===2"));
+ await js("tap(14);tap(14);tap(8);tap(3);0");
+ assert.ok(await js("shown('exitRefSpeed')&&read('exitTime')==='0'&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===4"));
+ w.setContentSize(1390,820);await sleep(300);
+ await check('paired',paired);
+ await js("tap(2);0");
+ console.log('Reapply',await js("[read('exitTime'),read('exitMark'),read('exitDelta'),read('exitRefGas')]"));
+ assert.ok(await js("read('exitTime')!=='0'&&read('exitMark').startsWith('10,21')&&read('exitGas')==='100,0'"));
+ await check('press',paired);
+ await js("click('exitBack');click('bookClose');0");await sleep(250);
  await js("raceLog();0");
  assert.ok(await js("!shown('bookExit')&&!shown('exitPanel')"));
  assert.equal(error,undefined);
