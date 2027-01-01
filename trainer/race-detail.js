@@ -36,7 +36,8 @@ function runningGear(frame,wheel){
  add(new T.BoxGeometry(111,.85,2*(f?14:edge-2.5)).translate(3,1.52,0),0x55585e);
  add(cylinder(spindle.axle/(2*scaleMM),2*(spindle.edge-spindle.rim.width*.28)/scaleMM)
   .scale(stretch,1,1).translate(x,y,0),metal);
- add(cylinder(f?6.55:pitch,face).scale(stretch,1,1).translate(x,y,z),frame.getObjectByName('teeth').material.color);
+ const teeth=frame.getObjectByName('teeth');
+ add(cylinder(f?6.55:pitch,face).scale(stretch,1,1).translate(x,y,z+teeth.position.z),teeth.material.color);
  const shaft=frame.getObjectByName('motor-assembly'),seat=shaft.parent;
  seat.updateMatrix();shaft.updateMatrix();
  const pose=new T.Matrix4().multiplyMatrices(seat.matrix,shaft.matrix);
@@ -53,7 +54,7 @@ function runningGear(frame,wheel){
   mount(cylinder(height*.73,.6).translate(0,0,half),0xb8764a);
  }
  mount(cylinder(shaftR,Math.abs(pinionZ)).translate(0,0,pinionZ/2),metal);
- mount(cylinder(pitchRadius,faceWidth).translate(0,0,pinionZ),0xb77c3f);
+ mount(cylinder(pitchRadius,faceWidth).translate(0,0,pinionZ),shaft.getObjectByName('pinion').material.color);
  const drive=mesh();
  drive.scale.copy(frame.scale);frame.parent.add(drive);
  return drive;

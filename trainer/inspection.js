@@ -123,7 +123,11 @@ export function pairDisplay(car){
  const gear=car.getObjectByName('driven-gear'),pinion=car.getObjectByName('drive-pinion');
  const group=new T.Group();
  car.updateMatrixWorld(true);
- const inverse=gear.parent.matrixWorld.clone().invert();
+ // Undo the ES-32 mould stretch before decomposing the inclined
+ // shaft. Otherwise the freestanding view introduces shear and a
+ // different pinion angle from the installed pair.
+ const inverse=new T.Matrix4().makeScale(1,1,car.scale.z/car.scale.y)
+  .multiply(gear.parent.matrixWorld.clone().invert());
  for(const node of [gear,pinion]){
   const clone=node.clone();
   const local=inverse.clone().multiply(node.matrixWorld);

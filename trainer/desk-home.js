@@ -222,7 +222,7 @@ export function workplace(ui){
    if(page!=='roll')return false;
    if(e.target===$('rollAngle')&&e.code.startsWith('Arrow'))return false;
    if(e.target===$('meshSet')&&e.code.startsWith('Arrow'))return false;
-   if(!$('rollWheels').hidden&&(e.code==='KeyQ'||e.code==='KeyE')){
+   if((!$('rollWheels').hidden||!$('rollPair').hidden)&&(e.code==='KeyQ'||e.code==='KeyE')){
     if(!e.repeat)roll.handle(e.code==='KeyQ'?'up':'down');
     return true;
    }

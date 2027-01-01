@@ -1,6 +1,7 @@
 import {solderControls} from './solder-controls.js';
 import {solderable} from './solder-job.js';
-import {rollReading,wheelReading} from './bench-roll.js';
+import {gearDimensions,formatModule} from './gearing.js';
+import {rollReading,wheelReading,toothStep} from './bench-roll.js';
 import {materials} from './wheel-kit.js';
 import {meshMeter} from './mesh-meter.js';
 import {truerControls} from './truer-controls.js';
@@ -13,7 +14,7 @@ const mm=(n,d=2)=>n.toFixed(d).replace('.',',')+' мм';
 // Bench tools never advance a lap. Only an explicit commit services the car.
 export function rollControls(pits,refresh,ui){
  const angle=$('rollAngle'),play=$('rollPlay'),body=$('rollBody');
- let profile,wear,frame,last,gear=false,bare=false,gauge=false,mode='rear',side=0;
+ let profile,wear,frame,last,gear=false,bare=false,gauge=false,isolated=false,mode='rear',side=0;
  const iron=solderControls(pits,ui,()=>view('gauge'));
  let preset;
  const lathe=truerControls(pits,ui,()=>view('measure'));
@@ -29,11 +30,13 @@ export function rollControls(pits,refresh,ui){
   const degrees=+angle.value,r=rollReading(profile,wear,degrees);
   if(gauge)r.gauge=meter.read(degrees);
   $('rollPath').textContent=gauge?Math.round(r.gauge.offset*1000)+' мкм':mm(r.mm);
-  $('rollDegrees').textContent=degrees+'°';
-  angle.setAttribute('aria-valuetext',degrees+'°, '+$('rollPath').textContent);
+  const label=String(Math.round(degrees*100)/100).replace('.',',')+'°';
+  $('rollDegrees').textContent=label;
+  angle.setAttribute('aria-valuetext',label+', '+$('rollPath').textContent);
   return r;
  }
  function move(to){
+  angle.step=Number.isInteger(to)?'1':'any';
   angle.value=to;
   pits.moveRoll(read());
   if(+angle.value===360||frame==null)stop();
@@ -55,6 +58,10 @@ export function rollControls(pits,refresh,ui){
   frame=requestAnimationFrame(tick);
  }
  function step(degrees){stop();move(+angle.value+degrees)}
+ function tooth(sign){
+  stop();
+  move(toothStep(+angle.value,profile.setup.pinion,sign));
+ }
  function wheel(sign){
   if(mode!=='rear')return;
   stop();
@@ -69,6 +76,7 @@ export function rollControls(pits,refresh,ui){
    if(!['rear','gear'].includes(mode)||!['rear','gear'].includes(next)){
     gauge=next==='gauge';angle.value=0;stop();
    }
+   isolated=false;
    mode=next;
   }
   refresh(true);
@@ -90,13 +98,21 @@ export function rollControls(pits,refresh,ui){
   if(measuring)reading.measurement=tools.open(entry);else tools.close();
   if(truing)reading.measurement=lathe.open(entry);else lathe.close();
   if(welding)reading.measurement=iron.open(entry,preset);else iron.close();
-  Object.assign(entry,{task:'roll',reading,gearView:gear,wheelSide:side,coastView:coast,bare:!!side||gear||bare||coast||measuring||truing||welding});
+  Object.assign(entry,{task:'roll',reading,gearView:gear,pairOnly:isolated,wheelSide:side,coastView:coast,bare:!!side||gear||bare||coast||measuring||truing||welding});
   $('rollModel').querySelector('b').textContent=profile.name+' · '+$('homeFrame').querySelector('b').textContent;
   $('rollModel').querySelector('small').textContent='Трибка '+s.pinion+'  /  Шестерня '+s.spur;
   $('rollAngleText').textContent=gauge?'Задняя ось':'Вал мотора';
   $('rollLengthText').textContent=side?'Слой резины':gauge?'Биение оси':'За оборот вала';
   $('rollPathText').textContent=gauge?'Отклонение':'Путь модели';
   play.title=(gauge?'Повернуть заднюю ось':'Прокатить модель')+' · Пробел';
+  $('rollPair').hidden=mode!=='gear';
+  if(mode==='gear'){
+   const pair=gearDimensions(profile.id,s);
+   const desc=pair?'М'+formatModule(pair.module)+' · '+pair.dp+'P'+(pair.slope?' · '+s.cut+'°':''):'Коронная';
+   $('rollSpec').textContent=desc+' · '+s.pinion+'/'+s.spur;
+   $('rollIsolate').ariaPressed=String(isolated);
+   $('rollIsolate').title=(isolated?'Показать на шасси':'Скрыть остальные детали модели')+' · X';
+  }
   $('rollWheels').hidden=mode!=='rear';
   $('rollLeft').ariaPressed=String(side===-1);
   $('rollRight').ariaPressed=String(side===1);
@@ -116,7 +132,7 @@ export function rollControls(pits,refresh,ui){
   body.textContent=bare?'Поставить кузов':'Снять кузов';
  }
  function reset(next='rear'){
-  angle.value=0;gear=bare=gauge=false;mode=next;side=0;preset=undefined;iron.close();lathe.close();tools.close();test.close();meter.close();stop();
+  angle.step='1';angle.value=0;gear=bare=gauge=isolated=false;mode=next;side=0;preset=undefined;iron.close();lathe.close();tools.close();test.close();meter.close();stop();
   profile=wear=null;
  }
  function handle(action){
@@ -132,8 +148,8 @@ export function rollControls(pits,refresh,ui){
    case 'back':$('rollHead').querySelector('.toDesk').click();break;
    case 'camera':view(gear?'rear':'gear');break;
    case 'view':view(gauge?'gear':'gauge');break;
-   case 'inspect':if(gauge)$('meshRock').click();else if(side)wheel(side);else if(!gear)body.click();break;
-   case 'up':case 'down':if(gauge)meter.adjust(action==='up'?1:-1);else wheel(action==='up'?-1:1);break;
+   case 'inspect':if(gauge)$('meshRock').click();else if(side)wheel(side);else if(gear)$('rollIsolate').click();else body.click();break;
+   case 'up':case 'down':if(gauge)meter.adjust(action==='up'?1:-1);else if(gear)tooth(action==='up'?-1:1);else wheel(action==='up'?-1:1);break;
    case 'prev':$('rollHome').click();break;
    case 'next':stop();move(360);break;
    case 'left':step(-5);break;
@@ -143,7 +159,7 @@ export function rollControls(pits,refresh,ui){
   }
  }
  play.onclick=toggle;
- angle.oninput=()=>{stop();move(+angle.value)};
+ angle.oninput=()=>{stop();move(Math.round(+angle.value))};
  $('rollHome').onclick=()=>{stop();move(0)};
  $('rollMeasure').onclick=()=>view('measure');
  $('rollIron').onclick=()=>view('iron');
@@ -151,6 +167,9 @@ export function rollControls(pits,refresh,ui){
  $('rollCoast').onclick=()=>view('coast');
  $('rollGauge').onclick=()=>view('gauge');
  $('rollGear').onclick=()=>view('gear');
+ $('rollIsolate').onclick=()=>{isolated=!isolated;refresh(true)};
+ $('toothPrev').onclick=()=>tooth(-1);
+ $('toothNext').onclick=()=>tooth(1);
  $('rollLeft').onclick=()=>wheel(-1);
  $('rollRight').onclick=()=>wheel(1);
  $('rollRear').onclick=()=>view('rear');

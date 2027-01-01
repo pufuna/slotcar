@@ -14518,7 +14518,7 @@ test('Only a magnified bench uses cursor depth and a failed pass cannot leave a 
  optics.dispose();
 });
 
-import {rollReading,placeRoll,rollCamera,wheelReading} from './bench-roll.js';
+import {rollReading,placeRoll,rollCamera,wheelReading,withRunningPair,toothStep} from './bench-roll.js';
 
 test('Bench roll turns the fitted gear pair without tyre wear and keeps every guide in the slot',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -14566,6 +14566,95 @@ test('Bench roll turns the fitted gear pair without tyre wear and keeps every gu
    }
   }
   releaseDisplay(plate);
+ }finally{delete globalThis.document}
+});
+
+test('Running pair clears the bore throughout a turn and preserves the installed pitch and angle in the viewer',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,options] of [
+   ['es32',{}],['es32',{frame:'salon',module:.35,pinion:7}],['es24',{module:.3,pinion:6,spur:44}],
+   ['prod24',{module:.35,cut:16,pinion:9,spur:42}],['prod24',{module:.4,pinion:9}],
+   ['junior24',{module:.35,pinion:7,cut:15}],['prod32',{module:.35,pinion:7,cut:15,spur:43}],
+   ['junior32',{module:.4,pinion:8,cut:16}],['g7',{module:.35,pinion:8,spur:35}]
+  ]){
+   const profile=tunedProfile(id,null,options),car=buildModel(id,'mint',false,'black',false,profile.setup);
+   const p=gearDimensions(id,profile.setup),view=pairDisplay(car);
+   const {shaftR}=car.getObjectByName('chassis').userData.outline;
+   const bore=shaftR*car.getObjectByName('motor-assembly').userData.mm;
+   for(const scene of [car,view.group]){
+    const gear=scene.getObjectByName('teeth'),pin=scene.getObjectByName('drive-pinion');
+    const pitch=pin.getWorldPosition(new Vector3()).sub(gear.parent.getWorldPosition(new Vector3())).multiplyScalar(1000);
+    const axis=node=>node.localToWorld(new Vector3(0,0,1)).sub(node.getWorldPosition(new Vector3())).normalize();
+    const rake=axis(gear).angleTo(axis(pin));
+    assert.ok(Math.abs(rake-shaftAngle(id,profile.setup))<1e-6,id);
+    const unit=gear.getWorldScale(new Vector3()).multiplyScalar(1000);
+    const v=gear.geometry.attributes.position;
+    let outer=0,clearance=Infinity;
+    for(let i=0;i<v.count;i++){
+     // Sweep every vertex toward the drive shaft, including both
+     // ends of the cone. The opposite half of its orbit is further away.
+     const r=Math.hypot(v.getX(i),v.getY(i))*unit.y;
+     const z=(v.getZ(i)+gear.position.z)*unit.z+Math.abs(pitch.z);
+     outer=Math.max(outer,r);
+     clearance=Math.min(clearance,(p.center-r)*Math.cos(rake)-z*Math.sin(rake)-bore);
+    }
+    assert.ok(clearance>.03,id+' bore '+clearance);
+    assert.ok(Math.abs(outer-p.radius)<.04,id+' ground clearance');
+   }
+   view.dispose();
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Tooth steps keep the exact pitch through a complete motor revolution in either direction',()=>{
+ for(let n=6;n<=10;n++){
+  let angle=0;
+  for(let i=1;i<=n;i++){
+   angle=toothStep(angle,n,1);
+   assert.ok(Math.abs(angle-i*360/n)<1e-8);
+  }
+  assert.equal(angle,360);assert.equal(toothStep(angle,n,1),360);
+  for(let i=0;i<n;i++)angle=toothStep(angle,n,-1);
+  assert.equal(angle,0);assert.equal(toothStep(angle,n,-1),0);
+  assert.ok(Math.abs(toothStep(toothStep(137,n,1),n,-1)-137)<1e-8);
+ }
+});
+
+test('Isolated live pair keeps its phase on every bench, including Formula, and restores the car on a failed draw',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const row=new Group();
+  row.scale.setScalar(.001);row.rotation.y=-1.87;row.position.set(1,.74,-2);
+  const camera=new PerspectiveCamera(32,950/500,.002,60);
+  for(const id of slots){
+   const profile=tunedProfile(id),model=displayCar(profile,undefined,false,undefined,true);
+   const wear=new TyreSet(id,profile.setup);
+   row.add(model);model.position.set(0,18.1,121);
+   model.showChassis(true);model.setWear(wear);
+   placeRoll(model,rollReading(profile,wear,137));
+   const phase=model.getObjectByName('drive-pinion').rotation.z;
+   const snapshot=()=>{const result=[];model.traverse(o=>result.push(o.visible));return result};
+   const before=snapshot();
+   assert.throws(()=>withRunningPair(model,()=>{
+    rollCamera(camera,model,row,1,id==='f132'?1.09:-1.32,.39,true,0,true);
+    camera.updateProjectionMatrix();
+    const names=[];
+    model.traverseVisible(o=>{if(o.isMesh)names.push(o.name)});
+    assert.ok(names.includes('teeth')&&names.includes('pinion')&&names.includes('grub'),id);
+    assert.ok(!names.includes('hardware')&&!names.includes('tyres'));
+    for(const name of ['drive-pinion','driven-gear']){
+     const point=model.getObjectByName(name).getWorldPosition(new Vector3()).project(camera);
+     assert.ok(Math.abs(point.x)<.54&&Math.abs(point.y)<.55&&Math.abs(point.z)<1,id+' '+name);
+    }
+    throw Error('draw interrupted');
+   }),/draw interrupted/);
+   assert.deepEqual(snapshot(),before);
+   assert.equal(model.getObjectByName('drive-pinion').rotation.z,phase);
+   releaseDisplay(model);
+  }
  }finally{delete globalThis.document}
 });
 

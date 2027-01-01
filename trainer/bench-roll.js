@@ -34,20 +34,48 @@ export function wheelReading(wear,side){
   bed:side<0?wear.bedLeft:wear.bedRight};
 }
 
+// Step from the current crank angle by exactly one pitch, including
+// the 7-tooth case where whole degrees accumulate a visible error.
+export function toothStep(degrees,count,direction){
+ const next=degrees+direction*360/count;
+ return next<1e-8?0:next>360-1e-8?360:next;
+}
+
+// Keep the real drive transforms, eccentricity and wheel travel. Only
+// mask the other branches during this draw, including the contact shadow.
+export function withRunningPair(model,draw){
+ const keep=new Set(),hidden=[];
+ for(const name of ['driven-gear','drive-pinion']){
+  for(let o=model.getObjectByName(name);o!==model;o=o.parent)keep.add(o);
+ }
+ function isolate(node){
+  for(const child of node.children){
+   if(!child.visible)continue;
+   if(!keep.has(child)){
+    child.visible=false;hidden.push(child);
+   }else if(child.name!=='driven-gear'&&child.name!=='drive-pinion')isolate(child);
+  }
+ }
+ try{isolate(model);return draw()}
+ finally{for(const child of hidden)child.visible=true}
+}
+
 // Find the fitted gear, including the reflected anglewinder and the
 // inline crown, in the bench's millimetres. Follow the wear pivot too.
 const centre=new Vector3(),pinion=new Vector3();
-export function rollCamera(camera,model,row,zoom,yaw,pitch,mesh,side=0){
+export function rollCamera(camera,model,row,zoom,yaw,pitch,mesh,side=0,pairOnly=false){
  const part=model.getObjectByName(mesh?'driven-gear':'rear-axle');
  part.getWorldPosition(centre);
  // Aim between the two axes so the tooth contact stays in view on zoom.
- if(mesh)centre.lerp(model.getObjectByName('drive-pinion').getWorldPosition(pinion),.62);
+ if(mesh)centre.lerp(model.getObjectByName('drive-pinion').getWorldPosition(pinion),pairOnly?.23:.62);
  camera.fov=32;
  const wide=model.scale.z>.9&&!model.getObjectByName('front-axle');
  const span=mesh?.054:wide?.136:.111;
  const gap=mesh?.010:.036;
  let distance=gap+Math.max(span/camera.aspect,span*.48)*zoom/(2*Math.tan(Math.PI*camera.fov/360));
- if(side){
+ if(pairOnly){
+  distance=.006+Math.max(.038/camera.aspect,.023)*zoom/(2*Math.tan(Math.PI*camera.fov/360));
+ }else if(side){
   // The carrier follows the car as it rolls and leans on unequal tyres.
   // Target a point inside the outer shoulder, independent of wheel spin.
   const {kit}=part.getObjectByName('rear-wheels').userData;

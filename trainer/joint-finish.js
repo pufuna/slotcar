@@ -1,7 +1,7 @@
-// Hardware is untextured. Keep the two finish masks in the stock UV
+// Hardware is untextured. Keep the finish masks in the stock UV
 // buffer through the existing indexed merges, with no extra mesh passes.
 // These negative tags are outside the planar UV range of the stampings.
-export const solderTag=-1024,tubeTag=-1025;
+export const solderTag=-1024,tubeTag=-1025,gearTag=-1026;
 export function solder(g){
  const uv=g.attributes.uv;
  // Latitude goes from the outside of the wetting area to the crown on

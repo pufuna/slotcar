@@ -1,3 +1,4 @@
+import {runningPair,gearHub} from './gear-cut.js';
 import {fitSolderJoints} from './motor-fillet.js';
 import {solder} from './joint-finish.js';
 import {closedArch,shellShift,shellUnit} from './shell-fit.js';
@@ -43,9 +44,8 @@ function combine(geos){
  for(const g of geos)if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
  return mergeGeometries(geos);
 }
-// Trapezoidal teeth with chamfered tips. Centre each tooth on its pitch
-// circle, retaining the measured running clearances throughout rotation.
-function tooth(radius,halfWidth,depth,face,root=radius-depth){
+// Inline Formula pinion for the face-cut crown.
+function crownTooth(radius,halfWidth,depth,face,root){
  const shape=new T.Shape();
  shape.moveTo(root,-halfWidth);
  shape.lineTo(radius+depth*.55,-halfWidth*.58);
@@ -64,22 +64,6 @@ function sleeve(outer,bore,width,edge=.04){
  const profile=[[bore+e,-h],[outer-e,-h],[outer,-h+e],[outer,h-e],
   [outer-e,h],[bore+e,h],[bore,h-e],[bore,-h+e],[bore+e,-h]];
  return new T.LatheGeometry(profile.map(([r,z])=>new T.Vector2(r,z)),48).rotateX(Math.PI/2);
-}
-// The smaller end of the bevel faces the hub and rear tyre (+Z in
-// local gear space). Keep the hub cylindrical and cut the whole rim,
-// including the root and tip of every tooth, on the same cone.
-function taper(g,slope){
- if(!slope)return g;
- const p=g.attributes.position;
- for(let i=0;i<p.count;i++){
-  const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y);
-  if(r>0){
-   const f=1-p.getZ(i)*slope/r;
-   p.setXY(i,x*f,y*f);
-  }
- }
- g.computeVertexNormals();
- return g;
 }
 function part(parent,name,geometry,material){
  const mesh=new T.Mesh(geometry,material);
@@ -203,24 +187,19 @@ function assembly(car,id,setup){
  // Production-32 geometry is in shell units before the 3/4 transform.
  const gearMM=1000*car.scale.y;
  const pitch=pair?pair.gear/gearMM:6.25;
- const depth=pair?pair.pitch/gearMM-.026:.4;
- const rim=f?6.55:pitch-depth*.93;
  const face=pair?pair.width/gearMM:1.75;
- // Turn a recessed web and boss, leaving the axle ends and bearings exposed.
- const teeth=[taper(sleeve(rim,2.77,.57),pair?.slope),sleeve(3.2,2.48,1.42)];
- for(const side of [-1,1]){
-  teeth.push(taper(new T.TorusGeometry(rim-.41,.39,8,64).translate(0,0,.23*side),pair?.slope));
-  teeth.push(new T.TorusGeometry(3.18,.13,8,48).translate(0,0,.4*side));
+ if(f){
+  const teeth=[sleeve(6.55,2.77,.57),sleeve(3.2,2.48,1.42)];
+  for(const side of [-1,1]){
+   teeth.push(new T.TorusGeometry(6.14,.39,8,64).translate(0,0,.23*side));
+   teeth.push(new T.TorusGeometry(3.18,.13,8,48).translate(0,0,.4*side));
+  }
+  for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
+   .translate(5.88,0,-.95).rotateZ(tau*i/spur));
+  part(gear,'teeth',mergeGeometries(teeth),drive);
+  part(gear,'collar',sleeve(2.54,axleRadius+.016,3.3,.12),steel);
+  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,-1.02),ink);
  }
- if(!f){
-  const blank=taper(tooth(pitch,pitch*1.64/spur,depth,face),pair.slope);
-  for(let i=0;i<spur;i++)teeth.push(blank.clone().rotateZ(tau*i/spur));
- }else for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
-  .translate(5.88,0,-.95).rotateZ(tau*i/spur));
- part(gear,'teeth',mergeGeometries(teeth),drive);
- // On Production the grub screw faces the wheel, clear of the bearing flange.
- part(gear,'collar',sleeve(2.54,axleRadius+.016,prod?sideGear.width:3.3,.12).translate(0,0,prod?sideGear.offset:0),steel);
- part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,prod?1.06:-1.02),ink);
  if(rearSet.spindle?.flats){
   const face=axleRadius-rearSet.spindle.depth;
   part(gear,'set-screw',new T.CylinderGeometry(.44,.4,2.13-face,16)
@@ -534,14 +513,22 @@ function assembly(car,id,setup){
  }
  }
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ+armature.position.z;shaft.add(pinion);
- const toothDepth=f?.33:salon?depth*gearMM:depth;
- const root=Math.max(shaftR+.06,pitchRadius-toothDepth);
- const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
- {
-  const blank=tooth(pitchRadius,f?.286:pitchRadius*1.59/count,toothDepth,faceWidth,root);
-  for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count+(f?0:Math.PI+Math.PI/count)));
+ if(f){
+  const root=Math.max(shaftR+.06,pitchRadius-.33);
+  const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
+  const blank=crownTooth(pitchRadius,.286,.33,faceWidth,root);
+  for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
+  part(pinion,'pinion',mergeGeometries(cogs),brass);
+ }else{
+  const cut=runningPair({pair,count,spur,rake:-tilt,inset,shaft:shaftR,faceWidth,
+   unit:gearMM,motorUnit:scaleMM,zUnit:1000*car.scale.z,prod});
+  part(gear,'teeth',cut.teeth,drive).position.z=cut.offset;
+  const hub=gearHub(axleRadius+.016,prod?sideGear.offset-sideGear.width/2:-1.65,
+   prod?sideGear.offset+sideGear.width/2:1.65,prod);
+  part(gear,'collar',hub.collar,steel);
+  part(gear,'grub',hub.grub,ink);
+  part(pinion,'pinion',cut.pinion,prod?brass:steel);
  }
- part(pinion,'pinion',mergeGeometries(cogs),brass);
  // Guide plate, paired braids and silicone lead wires.
  const guide=pivotMM(id,setup?.frame)+5;
  pickups(car,guide,metal,open);

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {solderTag,tubeTag} from './joint-finish.js';
+import {solderTag,tubeTag,gearTag} from './joint-finish.js';
 import {clubImage,clubReady} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
@@ -47,7 +47,7 @@ function surface(material,key,fragment,sheetVertices=0){
    along=normalize(modelMatrix[0].xyz);
    brushed=float(gl_VertexID)<sheetVertices?1.:0.;
    ${hardware?`
-    joint=vec2(uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
+    joint=vec2(uv.x == ${gearTag}.0 ? 2. : uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
     if(joint.x!=0.)brushed=0.;`:''}`);
   shader.fragmentShader=varyings+specular+`
    uniform samplerCube clubImage;
@@ -122,6 +122,19 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     if(joint.x<-.5){
      float heat=smoothstep(.07,.89,joint.y+joint.y*(.46*patina+.19*fine.g));
      outgoingLight*=mix(vec3(1.),vec3(.55,.30,.21),heat);
+    }else if(joint.x>1.5){
+     // Shaded roots, moulded edges and bores follow the rotating mesh.
+     // Filter the tool marks as soon as the pitch becomes subpixel.
+     outgoingLight*=joint.y;
+     if(metalness>.45){
+      float r=length(panelPos.xy);
+      float fade=1.-smoothstep(.013,.05,fwidth(r));
+      float lathe=sin(r*91.+.46*fine.g)+.6*sin(r*149.);
+      outgoingLight*=1.+(.071*lathe+.15*fine.r)*fade;
+     }else{
+      outgoingLight*=1.+.13*patina+.08*fine.r;
+      outgoingLight+=.035*diffuseColor.rgb*rim;
+     }
     }else if(joint.x>.5){
      // Rosin is thickest near the foot of the meniscus. Let the crown
      // pick up an untinted room highlight across its uneven surface.
