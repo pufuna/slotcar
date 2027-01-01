@@ -31,13 +31,13 @@ export function afterService(s){
 // Store a sample on the fixed tick crossing the gate. Rendering may
 // run several simulation steps later, especially on slower machines.
 export function practiceTick(s,gas,stop,step,mixed,solo=true,paint){
- const before=s.laps.length,{s:from,v,started,lapStart}=s;
+ const before=s.laps.length,{s:from,v,wheelSpeed,started,lapStart}=s;
  if(solo&&!s.out)prepareExitTick(s,gas);
  s.tick(gas,stop,step,solo?recordExit:undefined);
  if(solo&&s.loose)slideFrame(s,paint);
  const lap=s.laps[before];
  if(lap&&mixed)lap.mixed=true;
- traceTick(s,from,v,started,lapStart,gas,lap,stop,solo);
+ traceTick(s,from,v,started,lapStart,gas,lap,stop,solo,wheelSpeed);
  if(!lap)return;
  recordSetup(lap,s.car);
  lap.temperature=s.motorTemp;

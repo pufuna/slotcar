@@ -4,7 +4,8 @@ import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
 import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
 import {exitTrials} from './exit-trial.js';
-import {exitReason,exitCSV,beforeExit,exitReferences,alignExit,lastPress} from './exit-trace.js';
+import {driveReadings} from './drive-meter.js';
+import {exitReason,exitCSV,beforeExit,exitReferences,alignExit,lastPress,wheelspin} from './exit-trace.js';
 import {saveCSV} from './results.js';
 import {alignLap,sampleTrace,splitGaps} from './compare-trace.js';
 
@@ -60,16 +61,24 @@ function plan(track,gaps,jump,map=$('traceMap'),segment){
   car.setAttribute('cx',x);car.setAttribute('cy',z);
  };
 }
-function plot(trace,ref,chart=$('tracePlot'),press=-1){
+function plot(trace,ref,chart=$('tracePlot'),press=-1,spin){
  chart.replaceChildren();
  const peak=Math.max(1,...trace.speed,...(ref?.speed??[]));
  const last=trace.speed.length-1;
  const x=i=>last?640*i/last:640;
- for(const y of [5,60,115,137,195]){
+ const height=spin?292:200;
+ const ghostSpin=spin&&ref?wheelspin(ref):null;
+ const spinScale=spin?70/Math.max(1,...spin.values,...(ghostSpin?.values??[])):0;
+ const blue='#245f9e';
+ if(spin){
+  const area=spin.values.map((n,i)=>x(i).toFixed(2)+','+(286-spinScale*n).toFixed(2));
+  svg(chart,'polygon',{points:[x(0)+',286',...area,'640,286'].join(' '),fill:'#277bc126'});
+ }
+ for(const y of spin?[5,60,115,137,195,216,286]:[5,60,115,137,195]){
   svg(chart,'line',{x1:0,x2:640,y1:y,y2:y,stroke:'#d9cec4'});
  }
  for(const i of [last/3,2*last/3]){
-  svg(chart,'line',{x1:x(i),x2:x(i),y1:0,y2:200,stroke:'#b7aba1','stroke-dasharray':'4 4'});
+  svg(chart,'line',{x1:x(i),x2:x(i),y1:0,y2:height,stroke:'#b7aba1','stroke-dasharray':'4 4'});
  }
  function line(data,base,scale,color,ghost,steps=false){
   // A trace that starts on the grid has no reference before the line.
@@ -85,12 +94,24 @@ function plot(trace,ref,chart=$('tracePlot'),press=-1){
  for(const t of [ref,trace])if(t){
   line(t.speed,115,110/peak,'#cc3927',t===ref);
   line(t.gas,195,.58,'#08735f',t===ref,chart.id==='exitPlot');
+  if(spin)line((t===ref?ghostSpin:spin).values,286,spinScale,blue,t===ref);
  }
+ // Rounded line caps keep points circular when a short window
+ // compresses the graph vertically but leaves its width unchanged.
+ function dot(parent,fill,edge,radius){
+  const node=svg(parent,'g',{});
+  for(const [color,r] of [[edge,radius],[fill,radius-1.6]]){
+   svg(node,'line',{x1:0,x2:.001,y1:0,y2:0,stroke:color,'stroke-linecap':'round',
+    'stroke-width':r*2,'vector-effect':'non-scaling-stroke'});
+  }
+  return node;
+ }
+ const place=(node,x,y)=>node.setAttribute('transform','translate('+x+' '+y+')');
  if(ref?.ms&&ref.off!=null&&ref.off<last){
   const px=x(ref.off);
-  svg(chart,'line',{class:'trialEnd',x1:px,x2:px,y1:0,y2:200,stroke:'#95591a','stroke-width':1.4,'stroke-dasharray':'5 3'});
-  for(const y of [115-110*ref.speed[ref.off]/peak,195-.58*ref.gas[ref.off]]){
-   svg(chart,'circle',{r:5,cx:px,cy:y,fill:'#fffaf4',stroke:'#95591a','stroke-width':2});
+  svg(chart,'line',{class:'trialEnd',x1:px,x2:px,y1:0,y2:height,stroke:'#95591a','stroke-width':1.4,'stroke-dasharray':'5 3'});
+  for(const y of [115-110*ref.speed[ref.off]/peak,195-.58*ref.gas[ref.off],286-spinScale*ghostSpin.values[ref.off]]){
+   place(dot(chart,'#fffaf4','#95591a',4.3),px,y);
   }
  }
  if(press>=0)svg(chart,'path',{d:'M'+x(press)+' 133 l-6 -10 h12 Z',fill:'#08735f',class:'pressPoint'});
@@ -98,13 +119,21 @@ function plot(trace,ref,chart=$('tracePlot'),press=-1){
   const at=x(p.distance*intervals/trace.length);
   svg(chart,'path',{d:'M'+at+' 132 l-5 -9 h10 Z',fill:'#cc3927','class':'liftPoint'});
  }
+ if(spin?.peak>=0){
+  const {peak:i,values}=spin;
+  const p=dot(chart,'white',blue,5.6);
+  p.setAttribute('class','spinPoint');
+  place(p,x(i),286-spinScale*values[i]);
+ }
  const cursor=svg(chart,'g',{stroke:'#282322'});
- svg(cursor,'line',{x1:0,x2:0,y1:0,y2:200,'stroke-width':1.5});
- const rpm=svg(cursor,'circle',{r:5,fill:'#cc3927',stroke:'white','stroke-width':2});
- const gas=svg(cursor,'circle',{r:5,fill:'#08735f',stroke:'white','stroke-width':2});
+ svg(cursor,'line',{x1:0,x2:0,y1:0,y2:height,'stroke-width':1.5});
+ const rpm=dot(cursor,'#cc3927','white',4.5);
+ const gas=dot(cursor,'#08735f','white',4.5);
+ const tyre=spin&&dot(cursor,blue,'white',4.5);
  return (i,speed,throttle)=>{
+  if(tyre)place(tyre,0,286-spinScale*spin.values[i]);
   cursor.setAttribute('transform','translate('+x(i)+' 0)');
-  rpm.setAttribute('cy',115-110*speed/peak);gas.setAttribute('cy',195-.58*throttle);
+  place(rpm,0,115-110*speed/peak);place(gas,0,195-.58*throttle);
  };
 }
 
@@ -114,6 +143,9 @@ function detailBack(dialog,back){
  dialog.onkeydown=e=>{
   if(e.key==='Escape'){e.preventDefault();if(!e.repeat)screening()?closeFilm(true):back()}
   else if(screening())filmKey(e);
+  else if(e.code==='KeyP'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!$('exitPanel').hidden&&!$('spinMarks').hidden){
+   e.preventDefault();if(!e.repeat)$('spinPeak').click();
+  }
   else if(e.code==='KeyD'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!$('exitDrive').hidden){
    e.preventDefault();if(!e.repeat)$('exitDrive').click();
   }
@@ -126,7 +158,7 @@ export function closeTrace(){
  $('exitDrive').hidden=true;$('exitDrive').onclick=null;
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=$('exitPanel').hidden=true;
- for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd','exitTrialJump']){
+ for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd','exitTrialJump','spinStart','spinPeak']){
   const el=$(id);
   el.oninput=el.onpointermove=el.onclick=null;
  }
@@ -305,7 +337,7 @@ export function openExit(course,entry,button){
  const move=plan(road,null,null,$('exitMap'),r.distance);
  const candidates=exitReferences(entry),compare=$('exitCompare'),press=lastPress(r);
  let ref,follow;
- const trials=exitTrials(r);
+ const trials=exitTrials(r),spin=wheelspin(r);
  const option=lap=>new Option('Чистый круг '+lap.index+' · '+journalTime(lap.time)+' с',lap.index);
  const simulations=trials.map(t=>new Option('Расчёт · плавно за '+t.ms+' мс','rise-'+t.ms));
  compare.replaceChildren(...candidates.map(option),...simulations,new Option('Без сравнения',''));
@@ -325,7 +357,7 @@ export function openExit(course,entry,button){
    $('exitTrial').classList.toggle('released',off!==null);
   }
   $('exitPanel').classList.toggle('comparing',!!ref);
-  follow=plot(r,ref,$('exitPlot'),press);
+  follow=plot(r,ref,$('exitPlot'),press,spin);
   show(i);
  }
  compare.onchange=()=>select(+position.value);
@@ -338,6 +370,15 @@ export function openExit(course,entry,button){
  set('exitReason',exitReason(r));
  const ms=i=>Math.round(beforeExit(r,i));
  set('exitBegin',last?'За '+ms(0)+' мс':'Один шаг');
+ const {start,peak}=spin;
+ $('spinMarks').hidden=peak<0;
+ if(peak>=0){
+  const at=i=>i===last?'при вылете':'−'+ms(i)+' мс';
+  const excess=driveReadings(r.speed[peak],r.wheel[peak])[2];
+  $('spinStart').hidden=start===peak;
+  set('spinStart',start===0?'С начала записи':'Начало · '+at(start));
+  set('spinPeak','Пик +'+decimal(excess/10)+' км/ч · '+at(peak));
+ }
  const fixed=n=>n.toFixed(2).replace('.',',');
  const load=decimal(r.load[last])+'% порога';
  const reason=r.clear?'Флажок поднялся на '+fixed(r.depth)+' мм и вышел из паза.'+
@@ -348,15 +389,18 @@ export function openExit(course,entry,button){
  position.max=last;
  function show(j){
   const i=Math.max(0,Math.min(last,j));
+  if(i!==peak)spin.selected=false;
   position.value=i;
   const speed=r.speed[i],gas=r.gas[i],lift=r.lift[i],load=r.load[i],distance=r.distance[i];
   const mark=fixed(Math.abs(distance))+(distance<0?' м до старта':' м от старта');
   set('exitMark',(r.lap[i]&&r.lap[i]!==r.lap[last]?'Круг '+r.lap[i]+' · ':'')+mark);
+  const [,wheel,extra]=driveReadings(speed,r.wheel[i]);
   set('exitSpeed',decimal(speed));set('exitGas',decimal(gas));set('exitTime',ms(i));
+  set('exitTread',decimal(wheel/10));set('exitSpin',decimal(extra/10));
   const paired=ref?.speed[i]!=null;
   $('exitDelta').hidden=!paired;
-  $('exitRefSpeed').classList.toggle('noEstimate',!paired);
-  $('exitRefGas').classList.toggle('noEstimate',!paired);
+  for(const key of ['exitRefSpeed','exitRefGas','exitRefTread','exitRefSpin'])
+   $(key).classList.toggle('noEstimate',!paired);
   if(paired){
    const difference=Math.round(speed*10)-Math.round(ref.speed[i]*10);
    set('exitDelta',difference?'На '+decimal(Math.abs(difference)/10)+' км/ч '+(difference>0?'быстрее':'медленнее'):'Та же скорость');
@@ -364,6 +408,9 @@ export function openExit(course,entry,button){
   if(ref){
    set('exitRefSpeed',paired?decimal(ref.speed[i]):'—');
    set('exitRefGas',paired?decimal(ref.gas[i]):'—');
+   const pair=paired&&driveReadings(ref.speed[i],ref.wheel[i]);
+   set('exitRefTread',paired?decimal(pair[1]/10):'—');
+   set('exitRefSpin',paired?decimal(pair[2]/10):'—');
    set('exitRefMark',ref.ms?(paired?'В тот же момент':i<ref.press?'До нажатия':'После вылета'):(paired?'В той же точке':'До старта'));
   }
   const estimated=paired&&!!ref.ms;
@@ -381,11 +428,14 @@ export function openExit(course,entry,button){
   $('exitPrev').disabled=i===0;
   $('exitNext').disabled=$('exitEnd').disabled=i===last;
   position.setAttribute('aria-valuetext',ms(i)+' мс до вылета, '+mark+', '+decimal(speed)+' км/ч, газ '+decimal(gas)+'%'+
+   ', задние шины '+decimal(wheel/10)+' км/ч, пробуксовка '+decimal(extra/10)+' км/ч'+
    (paired?(ref.ms?', расчёт с плавным газом за '+ref.ms+' мс, ':', чистый круг '+ref.index+', ')+decimal(ref.speed[i])+' км/ч, газ '+decimal(ref.gas[i])+'%':''));
   move(distance*intervals/road.length);follow(i,speed,gas);
  }
  function jump(i){show(i);position.focus({preventScroll:true})}
- prepareFilm(course,road,r,number,position,jump);
+ prepareFilm(course,road,r,number,position,jump,spin);
+ $('spinStart').onclick=()=>jump(start);
+ $('spinPeak').onclick=()=>{spin.selected=true;jump(peak)};
  $('exitPrev').onclick=()=>jump(+position.value-12);
  $('exitNext').onclick=()=>jump(+position.value+12);
  $('exitPress').hidden=press<0;

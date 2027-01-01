@@ -510,13 +510,21 @@
     <div class="traceStats">
      <div><small>Скорость, км/ч</small><b id="exitSpeed"></b><span id="exitRefSpeed" class="traceOther"></span></div>
      <div><small>Газ, %</small><b id="exitGas"></b><span id="exitRefGas" class="traceOther"></span></div>
+     <div title="Окружная скорость задних шин"><small>Шины, км/ч</small><b id="exitTread"></b><span id="exitRefTread" class="traceOther"></span></div>
+     <div title="На сколько скорость задних шин превышает скорость модели вдоль паза"><small>Пробуксовка, км/ч</small><b id="exitSpin"></b><span id="exitRefSpin" class="traceOther"></span></div>
      <div><small>До вылета, мс</small><b id="exitTime"></b><span id="exitRefMark" class="traceOther">В той же точке</span></div>
     </div>
     <div class="traceChart">
-     <svg id="exitPlot" viewBox="0 0 640 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+     <svg id="exitPlot" viewBox="0 0 640 292" preserveAspectRatio="none" aria-hidden="true"></svg>
      <input id="exitPosition" aria-label="Момент до вылета" type="range" min="0" step="1">
     </div>
-    <div class="traceAxis"><span id="exitBegin"></span><span>Вылет</span></div>
+    <div class="traceAxis"><span id="exitBegin"></span>
+     <div id="spinMarks" hidden>
+      <button id="spinStart" title="Первый шаг этого участка с пробуксовкой от 0,1 км/ч"></button>
+      <button id="spinPeak" title="К пику пробуксовки · P / R3"></button>
+     </div>
+     <span>Вылет</span>
+    </div>
    </div>
   </div>
   <div id="exitMeters">

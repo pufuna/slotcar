@@ -38,7 +38,7 @@ app.whenReady().then(async()=>{
   import {attachCinema,drawFilm} from './exit-cinema.js';
   import {updateCorner} from './corner-play.js';
   if(${panel}){
-   attachCinema({open:()=>true,close:()=>{},draw:()=>{}});
+   attachCinema({open:()=>true,close:()=>{},draw:()=>{},sound:async()=>null});
    window.drawRun=()=>{
     updateCorner(performance.now(),null,0,0,null,0,false);
     return drawFilm(performance.now(),true);
@@ -74,6 +74,21 @@ app.whenReady().then(async()=>{
    openJournal(practiceJournal(s,'Вы'));
    window.raceLog=()=>openJournal(sprintJournal(s,'Вы'));
   };
+  import {bladeTravel} from './motion.js';
+  window.peakAtRelease=()=>{
+   const c=circuit('ufa'),s=new Session(laneIndex(1,c),tunedProfile('g7'),c);
+   s.started=true;s.s=28.03;s.v=s.wheelSpeed=2.2;
+   practiceTick(s,0,.55,0,false);
+   s.guideRise=bladeTravel(s.car)*.99;s.guideVelocity=1;
+   practiceTick(s,1,.55,0,false);practiceTick(s,0,.55,0,false);
+   openJournal(practiceJournal(s,'Вы'));
+  };
+  window.spinCase=()=>{
+   const c=circuit('ufa'),s=new Session(laneIndex(1,c),tunedProfile('g7'),c);
+   for(let i=0;i<5;i++)practiceTick(s,0,.55,0,false);
+   for(let i=0;i<500&&!s.out;i++)practiceTick(s,1,.55,0,false);
+   openJournal(practiceJournal(s,'Вы'));
+  };
   window.earlyCase=()=>{
    const s=new Session(3,tunedProfile('prod24'),circuit('ufa'));
    s.started=true;s.s=s.track.length*165/200;s.v=s.wheelSpeed=14;s.turn=s.slide=1;
@@ -101,7 +116,7 @@ app.whenReady().then(async()=>{
   console.log(name,bounds);
   for(const [id,x,y,inside] of bounds)assert.ok(x<=1&&y<=1&&inside,id+' overflows');
  }
- const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack'];
+ const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack','exitSpin','exitTread'];
  if(!panel){
   await until("shown('practice')&&!el('modal').open&&!!document.querySelector('[data-tool=body]')?.style.top");
   await js("click('practice');0");
@@ -120,16 +135,24 @@ app.whenReady().then(async()=>{
   await js("click('bookExit');0");
   if(spin){
    assert.equal(await js("read('exitLane')"),'Дорожка 1');
-   await js("click('exitMovie');tap(3);tap(8);tap(8);tap(8);tap(13);0");
-   await until("shown('filmDrive')&&read('filmAngle')==='Привод'");
-   // 34 physics steps before the release, near peak wheelspin.
-   await js("el('filmCursor').stepDown(34);el('filmCursor').dispatchEvent(new Event('input'));0");
-   await until("read('filmTime')==='−142 мс'");
+   assert.ok(await js("shown('spinPeak')&&el('exitPlot').querySelector('.spinPoint')!==null"));
+   await js("tap(11);0");
+   await until("read('exitTime')==='142'");
+   assert.deepEqual(await js("[read('exitSpeed'),read('exitTread'),read('exitSpin')]"),['13,8','20,3','6,5']);
+   await check('peak',[...view,'spinPeak','spinStart','exitDrive','exitMovie']);
+   await js("tap(0);tap(13);0");
+   await until("shown('filmDrive')&&read('filmAngle')==='Привод'&&read('filmTime')==='−142 мс'");
+   await js("tap(3);tap(8);0");
+   await until("read('filmTime')==='0 мс'&&read('filmAngle')==='За моделью'");
+   for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'P'});
+   await until("read('filmTime')==='−142 мс'&&read('filmAngle')==='Привод'");
    await check('spin',['filmDrive','filmTitle','filmCursor','filmTime','filmSpeed','filmAngle','filmRPM','filmRate']);
    const values=await js("Array.from(el('filmDrive').querySelectorAll('b'),e=>e.textContent)");
    console.log('Wheelspin',values);
    assert.equal(values[0],await js("read('filmSpeed')"));
    assert.ok(Number(values[2].replace(',','.'))>5);
+   await js("tap(1);0");
+   await until("shown('exitPosition')&&read('exitTime')==='142'");
    if(error)throw Error(error);
    console.log('G7 rear drive OK');
    app.exit(0);return;
@@ -279,18 +302,45 @@ app.whenReady().then(async()=>{
  assert.ok(await js("shown('bookExit')&&!shown('exitPanel')"));
  await js("click('bookClose');0");await sleep(250);
  w.setContentSize(920,560);await sleep(300);
+ await js("spinCase();click('bookExit');0");
+ assert.ok(await js("shown('spinPeak')&&shown('exitTrial')"));
+ await js("click('spinStart');0");
+ assert.equal(await js("read('exitTime')"),'204');
+ for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'P'});
+ await until("read('exitTime')==='142'");
+ assert.equal(await js("document.activeElement.id"),'exitPosition');
+ assert.deepEqual(await js("[read('exitSpeed'),read('exitTread'),read('exitSpin'),read('exitRefSpin')]"),['13,8','20,3','6,5','0,6']);
+ await check('spin-compare',[...view,'exitTrial','spinStart','spinPeak','exitRefSpin','exitRefTread']);
+ await js("tap(3);tap(11);tap(8);tap(15);0");
+ assert.deepEqual(await js("[read('exitTime'),read('exitSpin'),read('exitRefSpin')]"),['142','6,5','0,0']);
+ await js("click('exitBack');click('bookClose');0");await sleep(250);
+ console.log('Wheelspin onset, peak, gamepad and both ramps OK');
+ if(panel){
+  await js("peakAtRelease();click('bookExit');0");
+  assert.ok(await js("shown('spinPeak')&&!shown('spinStart')&&read('exitTime')==='0'"));
+  await js("click('exitMovie');drawRun();0");
+  assert.deepEqual(await js("[read('filmAngle'),read('filmTime'),read('filmToggle')]"),['За моделью','−4 мс','Пауза']);
+  await js("tap(1);tap(11);tap(0);drawRun();0");
+  assert.deepEqual(await js("[read('filmAngle'),read('filmTime'),read('filmToggle')]"),['Привод','0 мс','Пуск']);
+  assert.equal(await js("el('filmDrive').querySelectorAll('b')[2].textContent"),'+1,9');
+  await js("tap(15);drawRun();0");
+  assert.equal(await js("el('filmDrive').querySelectorAll('b')[2].textContent"),'—');
+  await js("tap(1);click('exitBack');click('bookClose');0");await sleep(250);
+  console.log('Peak at release, rewind and slide OK');
+ }
  await js("openCase(true);click('bookExit');0");
  assert.equal(await js("read('exitReason')"),'Подъём флажка от тяги');
  assert.equal(await js("read('exitRise')"),'4,90 / 4,90 мм');
  assert.ok(await js("!shown('exitPress')&&!shown('exitCompare')&&!shown('exitTrial')"));
  await check('lift',view);
+ console.log('Lift episode',await js("[read('exitSpin'),read('exitTread'),read('spinPeak'),read('spinStart')]"));
  wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});
  wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});
  await until("shown('bookExit')&&!shown('exitPanel')");
  await js("el('lapBook').close();0");await sleep(250);
  await js("earlyCase();click('bookExit');tap(8);tap(15);0");
  assert.match(await js("read('exitVerdict')"),/Вылет на 175 мс раньше/);
- assert.ok(await js("!shown('exitCalcLoad')&&!shown('exitDelta')&&read('exitRefMark')==='После вылета'"));
+ assert.ok(await js("!shown('exitCalcLoad')&&!shown('exitDelta')&&read('exitRefMark')==='После вылета'&&read('exitRefSpin')==='—'&&read('exitRefTread')==='—'"));
  assert.ok(await js("el('exitPlot').querySelector('.trialEnd')!==null"));
  await check('earlier',[...view,'exitCompare','exitTrial','exitVerdict','exitTrialJump']);
  await js("click('exitTrialJump');0");
@@ -328,9 +378,9 @@ app.whenReady().then(async()=>{
   await js("tap(8);0");
  }
  await js("tap(15);tap(15);0");
- assert.ok(await js("!shown('exitRefSpeed')&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===2"));
+ assert.ok(await js("!shown('exitRefSpeed')&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===3"));
  await js("tap(14);tap(14);tap(14);tap(14);tap(8);tap(3);0");
- assert.ok(await js("shown('exitRefSpeed')&&read('exitTime')==='0'&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===4"));
+ assert.ok(await js("shown('exitRefSpeed')&&read('exitTime')==='0'&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===6"));
  w.setContentSize(1390,820);await sleep(300);
  await check('paired',paired);
  await js("tap(2);0");

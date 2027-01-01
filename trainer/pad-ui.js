@@ -253,6 +253,9 @@ export function padUI(ui){
     }
     if(action==='camera'&&available($('bookExit'))){activate($('bookExit'));return}
     if(available($('exitPosition'))){
+     if(action==='rear'&&available($('spinPeak'))){
+      $('spinPeak').click();mark($('exitPosition'));return;
+     }
      if(action==='chassis'&&available($('exitDrive'))){activate($('exitDrive'));return}
      if(action==='accept'&&available($('exitMovie'))&&(focus===$('exitPosition')||focus===$('exitMovie'))){
       activate($('exitMovie'));return;

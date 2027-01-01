@@ -2643,6 +2643,27 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
 #exitLane{white-space:nowrap}
 #exitLap{color:var(--muted)}
 #exitReason{color:var(--red);margin-left:auto;text-align:right}
+#exitPanel .traceStats{align-items:flex-start;column-gap:8px}
+#exitPanel .traceStats>div{min-width:0}
+#exitPanel .traceStats b{line-height:1.2}
+#exitSpin{color:#245f9e}
+#exitPanel .traceAxis{margin-top:9px;min-height:23px}
+#exitPanel .traceAxis:has(#spinMarks[hidden]){min-height:0}
+#spinMarks{display:flex;align-items:center;gap:7px}
+#lapBook #spinMarks button{height:28px;padding:0 10px;font-size:12px;border-radius:6px;white-space:nowrap}
+#lapBook #spinPeak{color:#1b518b;background:#e6eff9;border-color:#cddced}
+#lapBook #spinPeak:hover{background:#d6e8fa}
+#spinPeak:before{content:'P';font:800 10px Manrope;border:1px solid #285b8444;border-radius:4px;padding:0 4px;margin-right:5px}
+.gamepad #spinPeak:before{content:'R3'}
+@media(max-height:700px),(max-width:950px){
+ #exitPanel .traceStats small{font-size:9px;letter-spacing:.04em}
+ #exitPanel .traceAxis{margin-top:6px}
+ #lapBook #spinMarks button{height:23px;padding-inline:7px;font-size:11px}
+}
+@media(max-width:800px){
+ #exitPanel .traceContent{grid-template-columns:27% 1fr;gap:14px}
+ #spinMarks,#exitPanel .traceAxis{flex-wrap:wrap}
+}
 #exitSpeed{color:var(--red)}
 #exitGas{color:var(--good)}
 #exitMark{padding:10px 0}

@@ -92,16 +92,34 @@ export function exitReferences({lane,exit,rows}){
 }
 export function alignExit(r,row){
  const {trace,index}=row;
- const speed=[],gas=[];
+ const speed=[],gas=[],wheel=[];
  for(const [i,d] of r.distance.entries()){
   const p=r.lap[i]?passageAt(trace,d):null;
-  speed.push(p?.speed??null);gas.push(p?.gas??null);
+  speed.push(p?.speed??null);gas.push(p?.gas??null);wheel.push(p?.wheel??null);
  }
- return {index,speed,gas};
+ return {index,speed,gas,wheel};
 }
 // Require both sides of the actual transition. A recording that starts
 // with the trigger down cannot tell us when the pilot pressed it.
 export const lastPress=r=>r.gas.findLastIndex((v,i)=>v>0&&i>0&&r.gas[i-1]===0);
+
+// Both speeds refer to the contact patch before the guide releases.
+// Wheel speed is already linear. The worn radius belongs only in the
+// conversion to motor rpm, and must not be applied again here.
+export const wheelExcess=(speed,wheel)=>Math.max(0,3.6*wheel-speed);
+export function wheelspin(trace){
+ const values=Array.from(trace.speed,(v,i)=>{
+  const w=trace.wheel[i];
+  return w==null||v==null?null:wheelExcess(v,w);
+ });
+ // Locate the strongest recorded episode, including a peak that begins
+ // before the capture window. Ignore differences below 0.1 km/h.
+ let peak=-1;
+ for(const [i,n] of values.entries())if(n>=.1&&(peak<0||n>values[peak]))peak=i;
+ let start=peak;
+ while(start>0&&values[start-1]>=.1)start--;
+ return {values,peak,start};
+}
 
 export function exitCSV(r,lane,ref){
  const rows=[['Дорожка','Круг','До вылета, мс','От старта, м','Скорость, км/ч','Газ, %',
@@ -110,6 +128,15 @@ export function exitCSV(r,lane,ref){
  if(ref?.ms)rows[0].push('Расчёт полного хода, мс','Расчёт скорости, км/ч','Расчёт газа, %',
   'Расчёт подъёма, мм','Расчёт перегрузки, % порога','Опережение записи, см','Состояние в расчёте');
  else if(ref)rows[0].push('Чистый круг','Скорость сравнения, км/ч','Газ сравнения, %','Разница скорости, км/ч','Разница газа, п. п.');
+ // Preserve the column positions in all three earlier CSV layouts.
+ rows[0].push('Задние шины, км/ч','Пробуксовка, км/ч');
+ if(ref)rows[0].push(...(ref.ms?['Расчёт шин, км/ч','Расчёт пробуксовки, км/ч']:
+  ['Шины сравнения, км/ч','Пробуксовка сравнения, км/ч']));
+ function tyres(row,trace,i){
+  const wheel=trace.wheel[i],speed=trace.speed[i];
+  if(wheel==null||speed==null)row.push('','');
+  else row.push(num(3.6*wheel),num(wheelExcess(speed,wheel)));
+ }
  for(let i=0;i<r.speed.length;i++){
   const row=[lane,r.lap[i]||'',num(beforeExit(r,i)),num(r.distance[i]),num(r.speed[i]),
    num(r.gas[i],2),num(r.lift[i]),num(r.depth),num(r.load[i],2),num(r.brake[i],2),r.choke[i],
@@ -122,6 +149,8 @@ export function exitCSV(r,lane,ref){
    if(ref.speed[i]==null)row.push('','','','','');
    else row.push(ref.index,num(ref.speed[i]),num(ref.gas[i],2),num(r.speed[i]-ref.speed[i]),num(r.gas[i]-ref.gas[i],2));
   }
+  tyres(row,r,i);
+  if(ref)tyres(row,ref,i);
   rows.push(row);
  }
  return csvRows(rows);

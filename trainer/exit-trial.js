@@ -54,10 +54,11 @@ function run(r,state,press,ms){
  const s=pressSnapshot(state),keys=new StagedThrottle({});
  keys.rise=ms;
  const n=r.gas.length,blank=()=>Array(n).fill(null);
- const out={ms,press,off:null,speed:blank(),gas:blank(),lift:blank(),load:blank(),gap:blank()};
+ const out={ms,press,off:null,speed:blank(),wheel:blank(),gas:blank(),lift:blank(),load:blank(),gap:blank()};
  let i=press,changed=false;
  function observe(t,clear,lateral){
   out.speed[i]=t.v*3.6;
+  out.wheel[i]=t.wheelSpeed;
   out.gas[i]=t.triggerInput*100;
   out.lift[i]=clear?r.depth:t.guideRise*1000;
   out.load[i]=t.overload*100/(t.car.releaseLimit??.006);
@@ -72,7 +73,7 @@ function run(r,state,press,ms){
    // Replay the unmodified input as a control. If any intervening
    // intervention is missing from this recording, suppress the estimate.
    const close=(a,b)=>a!=null&&Math.abs(a-b)<1e-8;
-   if(!close(out.speed[i],r.speed[i])||!close(out.gap[i],0)||
+   if(!close(out.speed[i],r.speed[i])||!close(out.wheel[i],r.wheel[i])||!close(out.gap[i],0)||
     !close(s.previous.s,r.distance[i])||!close(out.load[i],r.load[i])||!close(out.lift[i],r.lift[i]))return null;
   }
  }

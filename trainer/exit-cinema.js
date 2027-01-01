@@ -3,7 +3,7 @@ import {dt} from './simulation.js';
 import {releaseFrame,endFrame,filmFor,filmPose} from './exit-film.js';
 import {filmRPM,railFrames} from './exit-audio.js';
 import {lastPress} from './exit-trace.js';
-import {filmAngles as labels} from './exit-lens.js';
+import {driveAngle,filmAngles as labels} from './exit-lens.js';
 import {driveMeter} from './drive-meter.js';
 
 const $=id=>document.getElementById(id);
@@ -46,6 +46,13 @@ function seek(frame){
 export function filmKey(e){
  if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='KeyP'&&clip.peak>=0){
+  e.preventDefault();
+  if(!e.repeat){
+   clip.angle=driveAngle;set('filmAngle',labels[driveAngle]);seek(clip.peak);
+  }
+  return;
+ }
  const act={Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
  if(act){
   e.preventDefault();
@@ -85,7 +92,7 @@ function prepareSound(course){
  });
 }
 
-export function prepareFilm(course,track,report,lane,position,returnTo){
+export function prepareFilm(course,track,report,lane,position,returnTo,spin){
  const open=$('exitMovie'),film=filmFor(report);
  prepareCorner(stage,course,track,report,film,lane,position,returnTo);
  open.hidden=!stage||!film?.tail.length;
@@ -94,7 +101,11 @@ export function prepareFilm(course,track,report,lane,position,returnTo){
   const exit=releaseFrame(report),end=endFrame(report),press=lastPress(report);
   const from=+position.value;
   if(!stage.open(course,film))return;
-  clip={track,report,exit,end,returnTo,hits:railFrames(report),frame:from===exit?0:from,dirty:true,angle:0};
+  // The graph opens at release. An explicit peak jump must still
+  // pause there when the largest excess occurred on that very tick.
+  const peak=spin.peak,focus=from===peak&&(from!==exit||spin.selected);
+  const rewind=from===exit&&!focus,angle=focus?driveAngle:0;
+  clip={track,report,exit,end,returnTo,hits:railFrames(report),frame:rewind?0:from,dirty:true,angle,peak};
   $('lapBook').classList.add('screening');document.body.classList.add('screening');
   $('exitCinema').hidden=false;
   set('filmTitle',film.car.name+'  /  Дорожка '+lane);
@@ -123,13 +134,13 @@ export function prepareFilm(course,track,report,lane,position,returnTo){
   };
   $('filmBack').onclick=()=>closeFilm(true);
   $('filmRate').onchange=()=>{clip.audio?.pause();clip.previous=null};
-  set('filmAngle',labels[0]);
+  set('filmAngle',labels[angle]);
   $('filmAngle').onclick=()=>{
    clip.angle=(clip.angle+1)%labels.length;
    set('filmAngle',labels[clip.angle]);clip.dirty=true;
   };
   input.focus({preventScroll:true});
-  play(from===exit&&end>0);
+  play(rewind&&end>0);
  };
 }
 
@@ -162,7 +173,9 @@ export function drawFilm(now,redraw){
  set('filmRPM',rpmFormat.format(filmRPM(report,clip.frame)));
  set('filmGas',view.gas==null?'—':Math.round(view.gas)+'%');
  $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent);
- driveMeter('filmDrive',clip.angle,view.speed,view.wheel,view.loose);
+ // At the exact transition the recorder still has the last seated
+ // sample. Only the subsequent skid lacks a longitudinal comparison.
+ driveMeter('filmDrive',clip.angle,view.speed,view.wheel,clip.frame>exit);
  stage.draw(view,track,clip.angle);
  if(clip.playing&&audible)clip.audio?.sync(clip.frame*dt,rate);
  return true;

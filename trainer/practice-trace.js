@@ -72,8 +72,8 @@ function watchRelease(state,s,from,v,origin,gas,brake){
 // samples. For solo comparisons store each moving step in a separate
 // index with the same lifetime as the retained lap trace.
 const passages=new WeakMap();
-function markPassage(state,d,speed,gas){
- const pass=state.pass??={metres:[],speed:[],gas:[]};
+function markPassage(state,d,speed,gas,wheel){
+ const pass=state.pass??={metres:[],speed:[],gas:[],wheel:[]};
  const n=pass.metres.length;
  // A stationary or crawling car must not grow the log indefinitely.
  // Keep the outgoing command if several steps start in the same mm.
@@ -81,14 +81,14 @@ function markPassage(state,d,speed,gas){
   pass.gas[n-1]=gas;
   return;
  }
- pass.metres.push(d);pass.speed.push(speed);pass.gas.push(gas);
+ pass.metres.push(d);pass.speed.push(speed);pass.gas.push(gas);pass.wheel.push(wheel);
 }
-function savePassage({pass,trace}){
+function savePassage({pass,trace},wheel){
  if(!pass||pass.metres[0]!==0)return;
  // The last partial interval ends exactly at the timing line.
- pass.metres.push(trace.length);pass.speed.push(trace.speed[intervals]);
+ pass.metres.push(trace.length);pass.speed.push(trace.speed[intervals]);pass.wheel.push(wheel);
  passages.set(trace,{metres:new Float64Array(pass.metres),
-  speed:new Float32Array(pass.speed),gas:new Float32Array(pass.gas)});
+  speed:new Float32Array(pass.speed),gas:new Float32Array(pass.gas),wheel:new Float32Array(pass.wheel)});
 }
 export const hasPassage=trace=>passages.has(trace);
 export function passageAt(trace,d){
@@ -102,10 +102,14 @@ export function passageAt(trace,d){
  // Velocity squared is linear in distance during the simulation step.
  // Hold the trigger constant until the next edge, never blend commands.
  const f=(d-p.metres[lo])/(p.metres[hi]-p.metres[lo]);
- return {speed:Math.sqrt((1-f)*p.speed[lo]**2+f*p.speed[hi]**2),gas:p.gas[lo]*100};
+ // Tyre speed is linear in elapsed time, not in distance. Keep wheel
+ // speed in m/s, as in the log of the actual exit and the 3D replay.
+ const t=travelTime(p.speed[lo],p.speed[hi],f)/dt;
+ return {speed:Math.sqrt((1-f)*p.speed[lo]**2+f*p.speed[hi]**2),gas:p.gas[lo]*100,
+  wheel:p.wheel[lo]+t*(p.wheel[hi]-p.wheel[lo])};
 }
 
-export function traceTick(s,from,v,started,origin,gas,lap,brake=.55,solo=false){
+export function traceTick(s,from,v,started,origin,gas,lap,brake=.55,solo=false,wheel){
  if(!s.started)return;
  const prior=started&&pending.get(s);
  if(prior)watchRelease(prior,s,from,v,origin,gas,brake);
@@ -119,14 +123,16 @@ export function traceTick(s,from,v,started,origin,gas,lap,brake=.55,solo=false){
   }
   return;
  }
- if(solo&&prior&&!s.lapOffs&&!lap?.offs)markPassage(prior,from,3.6*v,gas);
+ if(solo&&prior&&!s.lapOffs&&!lap?.offs)markPassage(prior,from,3.6*v,gas,wheel);
+ // Interpolate once at the gate and reuse on both sides of the lap.
+ const gate=solo&&(lap||!started)?wheel+(s.wheelSpeed-wheel)*travelTime(v,s.v,(advance-s.s)/advance)/dt:0;
  if(lap){
   const state=prior;
   if(state&&!lap.mixed){
    sample(state,s,gas,from,v,advance,origin,intervals);
    if(state.next===intervals+1){
     state.trace.time[intervals]=lap.time;
-    if(solo&&!lap.offs)savePassage(state);
+    if(solo&&!lap.offs)savePassage(state,gate);
     save(s.laps,lap,state.trace);
    }
   }
@@ -136,7 +142,7 @@ export function traceTick(s,from,v,started,origin,gas,lap,brake=.55,solo=false){
  if(current){
   if(current!==prior)watchRelease(current,s,from,v,s.lapStart,gas,brake);
   sample(current,s,gas,from,v,advance,s.lapStart,intervals-1);
-  if(solo&&current!==prior&&s.s>0)markPassage(current,0,current.trace.speed[0],gas);
+  if(solo&&current!==prior&&s.s>0)markPassage(current,0,current.trace.speed[0],gas,gate);
  }
 }
 
