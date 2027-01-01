@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {steelFinish,caseTag} from './joint-finish.js';
 import {bellFit} from './bell-fit.js';
 import {stamping} from './frame.js';
 import {wingSeat,wingFoot} from './wing-spec.js';
@@ -112,7 +113,7 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   ...(stepped?[[bore,shoulder-2*e],[bore,shoulder-e],[bore-e,shoulder],
    [seatR,shoulder],[seatR,shoulder+e]]:[]),
   [seatR,tip-2*e],[seatR,tip-e],[seatR-e,tip],[0,tip]]);
- part(shaft,'motor-spindle',spindle,steel).userData={bore:spec.bore,seat:spec.shaft,shoulder};
+ part(shaft,'motor-spindle',steelFinish(spindle),steel).userData={bore:spec.bore,seat:spec.shaft,shoulder};
  if(stepped){
   // Standard 2 x 3 mm spacers and a thin shim. Leave running clearance
   // at the shoulder, never widen the 1.5 mm pinion seat.
@@ -145,7 +146,10 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  }
  const sleeve=(radius,z,length,n=64,start=0,arc=tau)=>new T.CylinderGeometry(radius,radius,length,n,1,true,start,arc)
    .rotateX(Math.PI/2).translate(0,0,z);
- part(armature,'rotor-bell',sleeve(r,(front+rear)/2,front-rear),barrel);
+ const wall=sleeve(r,(front+rear)/2,front-rear);
+ // Only a bare steel bell can reuse its UVs for the ground finish.
+ if(spec.custom)steelFinish(wall,caseTag);
+ part(armature,'rotor-bell',wall,barrel);
  // The inside of the cup seats the backs of the magnets. Keep the
  // printed outer wall separate so the lettering never appears inside.
  const inside=fit.magnetOuter*mm;

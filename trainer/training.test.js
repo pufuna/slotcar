@@ -10905,6 +10905,86 @@ test('The brushed stock range ends before the spindle and the motor even in one 
  }finally{delete globalThis.document}
 });
 
+test('Rolled cheeks have open ends, continuous steel skins and clearance to pole cards on both sides',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,config] of [
+   ['prod24',{can:'o'}],['prod24',{can:'u'}],['prod24',{can:'ul'}],
+   ['es32',{rotor:'h240',segments:2}],['es24',{rotor:'h300',segments:6}],['g7',{}]
+  ]){
+   const profile=tunedProfile(id,null,config),car=buildModel(id,'mint',false,null,false,profile.setup);
+   const assembly=car.getObjectByName('motor-assembly'),mm=assembly.userData.mm;
+   const sheets=assembly.children.filter(m=>m.name===(config.can?'can-cheek':'field-strap'));
+   assert.equal(sheets.length,2);
+   const half=car.getObjectByName('chassis').userData.outline.half;
+   const poles=profile.kit.can?.magnet.length??profile.kit.field.length;
+   for(const {geometry:g,position} of sheets){
+    const sheet=new Mesh(g);
+    sheet.position.copy(position);sheet.updateMatrixWorld();
+    const {position:p,normal,uv}=g.attributes,side=Math.sign(p.getX(0));
+    const at=(y,z)=>new Raycaster(new Vector3(22*side,y,z),new Vector3(-side,0,0))
+     .intersectObject(sheet).length>0;
+    const label=id+' '+(config.can??profile.kit.field.can)+' '+side;
+    assert.ok(at(0,0),label+' centre');
+    // X-12 joins its window plate at the top and bottom corners.
+    // The open Euro motor has narrow pads at y = ±3.65.
+    for(const sign of [-1,1])assert.ok(at(sign*(config.can?6.6:3.65),-half+.25),label+' tab');
+    assert.equal(at(0,-half+.35),config.can==='o',label+' relief');
+    if(config.can)assert.ok(!at(0,half-.55)&&at(0,half-1.8));
+    if(side>0&&id!=='g7'){
+     const joints=assembly.userData.seams;
+     assert.equal(joints.length,2);
+     for(const {root:[x,y,z]} of joints){
+      const ray=new Raycaster(new Vector3(x+1,y,z),new Vector3(-1,0,0));
+      const hit=ray.intersectObject(sheet)[0];
+      assert.ok(hit&&hit.distance>.8&&hit.distance<1,label+' solder root');
+     }
+    }
+    // Weld equal positions only for the topology check. A sharp cut
+    // must keep its own normal without leaving a hole in the sheet.
+    const keys=[],edges=new Map();
+    for(let i=0;i<p.count;i++){
+     keys.push([p.getX(i),p.getY(i),p.getZ(i)].join(','));
+     assert.equal(uv.getX(i),caseTag);
+     assert.ok(Math.abs(new Vector3().fromBufferAttribute(normal,i).length()-1)<1e-5);
+     assert.ok(Math.abs(p.getZ(i)+position.z)*mm>poles/2);
+    }
+    for(let i=0;i<g.index.count;i+=3){
+     const ids=[0,1,2].map(j=>keys[g.index.getX(i+j)]);
+     for(let j=0;j<3;j++){
+      const pair=[ids[j],ids[(j+1)%3]].sort().join('/');
+      edges.set(pair,(edges.get(pair)??0)+1);
+     }
+    }
+    assert.ok([...edges.values()].every(n=>n===2));
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Steel finish follows both shafts on every class and leaves printed outrunner lettering intact',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes)for(const mode of [{},{drive:'bldc',unit:bldc[id][0][0]},
+   ...(id==='es24'?[{drive:'bldc',unit:'zh6'}]:[])]){
+   const p=tunedProfile(id,null,mode),car=buildModel(id,'mint',false,null,false,p.setup);
+   const motor=car.getObjectByName('motor-spindle'),bell=car.getObjectByName('rotor-bell');
+   const marked=(g,tag)=>g.attributes.uv.array.some((v,i)=>i%2===0&&v===tag);
+   assert.ok(marked(motor.geometry,shaftTag));
+   const frame=car.getObjectByName('chassis');
+   assert.ok(frame.children.some(o=>o.isMesh&&o.geometry.attributes.uv&&marked(o.geometry,shaftTag)));
+   if(mode.drive==='bldc'){
+    const bare=p.kit.bell.spec.custom;
+    assert.equal(marked(bell.geometry,caseTag),bare);
+    assert.equal(!!bell.material.map,!bare);
+    if(!bare)assert.ok(bell.geometry.attributes.uv.array.every(v=>v>=0&&v<=1));
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
 test('The stationary races clear the BLDC windings, rotating cap and shaft steps on all eight classes',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
@@ -15025,7 +15105,7 @@ test('Bench roll tracks the moving axle and both gear centres on a rotated desk'
  }finally{delete globalThis.document}
 });
 
-import {solderTag,tubeTag} from './joint-finish.js';
+import {solderTag,tubeTag,shaftTag,caseTag} from './joint-finish.js';
 import {rearCut,skirtCut} from './lexan.js';
 import {cutLip} from './shell-fit.js';
 

@@ -1,4 +1,4 @@
-import {BufferGeometry,Float32BufferAttribute} from 'three';
+import {rolledCheek} from './motor-steel.js';
 import {stamping} from './frame.js';
 import {euroHousing} from './euro-field.js';
 
@@ -22,32 +22,21 @@ function sector(side,inside,outside,low,high,length,bevel,mm){
 
 // Join the two radii at each height. A single triangulated end cap
 // would bridge the curved axle notch when the lip is drawn back.
-function curvedStrap(side,{inside,outside,height},half,relief,mm){
- const data=[],b=.018,steps=80;
- function triangle(a,b,c){
-  if(side>0)data.push(...a,...b,...c);
-  else data.push(...a,...c,...b);
- }
- let prev;
+function curvedStrap(side,{inside,outside,height},half,relief,window,mm){
+ const rows=[],b=.018,steps=80;
  for(let i=0;i<=steps;i++){
   const y=height*(i/steps-.5);
   const lip=half-relief*Math.max(0,1-(y/2.1)**2)**2;
+  // Leave two fingers at the brush end, clear of the pole cards and
+  // the pads centred on y = ±3.65 in seat coordinates.
+  const blend=Math.min(1,Math.max(0,(Math.abs(y)/mm-2.16)/.59));
+  const tail=window*(1-blend*blend*(3-2*blend))-half;
   const point=(r,z)=>[side*Math.sqrt(r*r-y*y)/mm,y/mm,z/mm];
-  const row=[point(outside,b-half),point(outside,lip-b),point(outside-b,lip),point(inside+b,lip),
-   point(inside,lip-b),point(inside,b-half),point(inside+b,-half),point(outside-b,-half)];
-  if(prev)for(let k=0;k<8;k++){
-   const j=(k+1)%8;
-   triangle(prev[k],row[k],row[j]);triangle(prev[k],row[j],prev[j]);
-  }
-  if(i===0||i===steps)for(let k=1;k<7;k++){
-   if(i===0)triangle(row[0],row[k],row[k+1]);else triangle(row[0],row[k+1],row[k]);
-  }
-  prev=row;
+  const row=[point(outside,tail+b),point(outside,lip-b),point(outside-b,lip),point(inside+b,lip),
+   point(inside,lip-b),point(inside,tail+b),point(inside+b,tail),point(outside-b,tail)];
+  rows.push(row);
  }
- const g=new BufferGeometry();
- g.setAttribute('position',new Float32BufferAttribute(data,3));
- g.computeVertexNormals();
- return g;
+ return rolledCheek(side,rows);
 }
 
 export function fitEuroField({pack,shaft,mm,half,pinionZ,bore,pair,axle,part,combine,field,strap,mbox}){
@@ -58,6 +47,8 @@ export function fitEuroField({pack,shaft,mm,half,pinionZ,bore,pair,axle,part,com
  const angle=-shaft.rotation.y;
  const limit=pinionZ*mm+(pair.center-radius*Math.cos(angle)-axle/2-.16)/Math.sin(angle);
  const relief=Math.max(0,half*mm-limit);
+ // The M652 photograph gives the shape, not the finished depth.
+ const window=pack.can?.startsWith('M')?Math.max(0,Math.min(half*mm-pack.length/2-.24,2.4*mm)):0;
  const edge=pack.height/2;
  for(const side of [-1,1]){
   let cursor=-edge;
@@ -74,7 +65,7 @@ export function fitEuroField({pack,shaft,mm,half,pinionZ,bore,pair,axle,part,com
   });
   const pole=part(shaft,'field-segments',combine(sections),field);
   pole.userData={side,count:sections.length,code:pack.code,seams};
-  const sheet=curvedStrap(side,can,half*mm,side<0?relief:0,mm);
+  const sheet=curvedStrap(side,can,half*mm,side<0?relief:0,window,mm);
   const cheek=part(shaft,'field-strap',sheet,strap);
   cheek.userData={side,can:pack.can,relief:side<0?relief:0,radius,inside:can.inside};
   // Narrow solder lands at the ends of the open straps meet the

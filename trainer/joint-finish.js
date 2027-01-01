@@ -2,6 +2,18 @@
 // buffer through the existing indexed merges, with no extra mesh passes.
 // These negative tags are outside the planar UV range of the stampings.
 export const solderTag=-1024,tubeTag=-1025,gearTag=-1026,collectorTag=-1027,varnishTag=-1028;
+export const shaftTag=-1029,caseTag=-1030;
+
+// Keep the tags on the original parts before any axial translation,
+// including spindles that are merged with the stationary frame.
+export function steelFinish(g,tag=shaftTag){
+ const {uv,position:p,normal:n}=g.attributes;
+ for(let i=0;i<uv.count;i++){
+  const inside=p.getX(i)*n.getX(i)+p.getY(i)*n.getY(i)<-.02;
+  uv.setXY(i,tag,inside?.34:1);
+ }
+ return g;
+}
 
 export function brushTrack(geometry){
  const {uv,position:p,normal:n}=geometry.attributes;

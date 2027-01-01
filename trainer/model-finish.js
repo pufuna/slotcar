@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {solderTag,tubeTag,gearTag,collectorTag,varnishTag} from './joint-finish.js';
+import {solderTag,tubeTag,gearTag,collectorTag,varnishTag,shaftTag,caseTag} from './joint-finish.js';
 import {clubImage,clubReady} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
@@ -51,7 +51,8 @@ function surface(material,key,fragment,sheetVertices=0){
    along=normalize(modelMatrix[0].xyz);
    brushed=float(gl_VertexID)<sheetVertices?1.:0.;
    ${hardware?`
-    joint=vec2(uv.x == ${varnishTag}.0 ? 4. : uv.x == ${collectorTag}.0 ? 3. :
+    joint=vec2(uv.x == ${caseTag}.0 ? 6. : uv.x == ${shaftTag}.0 ? 5. :
+               uv.x == ${varnishTag}.0 ? 4. : uv.x == ${collectorTag}.0 ? 3. :
                uv.x == ${gearTag}.0 ? 2. : uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
     if(joint.x!=0.)brushed=0.;`:''}`);
   shader.fragmentShader=varyings+specular+`
@@ -86,6 +87,24 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
  return surface(material,'hardware',`
    float load=panelPos.z*frameHand<0.?finishState.x:finishState.y;
    float pan=brushed*load*smoothstep(1.,32.,-panelPos.x)*smoothstep(9.,26.,abs(panelPos.z));
+   if(joint.x>4.5){
+    // Wide soft light on rolled steel, a narrower highlight on a
+    // polished spindle. Keep the reflection in hall space even when
+    // the shaft rotates. Widen it smoothly for a distant axle.
+    float shaft=1.-step(5.5,joint.x);
+    float elevation=reflect(-V,N).y;
+    float spread=mix(.42,.14,shaft);
+    float width=spread+.55*fwidth(elevation);
+    float strip=1.-smoothstep(.0,width,abs(elevation-.78));
+    float bounce=smoothstep(.15,.43,-elevation)*(1.-smoothstep(.5,.94,-elevation));
+    float sky=smoothstep(-.25,.42,elevation);
+    float efficiency=spread/width;
+    outgoingLight*=.52+.34*sky+.08*shaft;
+    outgoingLight+=vec3(.69,.80,1.)*sky*.055;
+    outgoingLight+=vec3(1.,.90,.79)*(.032+.063*shaft)*bounce;
+    outgoingLight+=vec3(.98,.985,1.)*(.14+.27*shaft)*strip*efficiency;
+    outgoingLight*=joint.y;
+   }
    if(detailLevel>1.5){
     float conductor=smoothstep(.22,.62,metalness);
     vec3 transverse=cross(N,along);
@@ -128,6 +147,17 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     if(joint.x<-.5){
      float heat=smoothstep(.07,.89,joint.y+joint.y*(.46*patina+.19*fine.g));
      outgoingLight*=mix(vec3(1.),vec3(.55,.30,.21),heat);
+    }else if(joint.x>4.5){
+     // Trace grinding around the spindle and the draw of the sheet
+     // along the motor. The grain follows the part and its own scale.
+     float shaft=1.-step(5.5,joint.x);
+     float z=panelPos.z;
+     float fade=1.-smoothstep(.016,.054,fwidth(z));
+     float lathe=fade*(sin(82.*z+.36*fine.r)+.5*sin(127.*z));
+     vec2 draw=vec2(panelPos.y+.31*panelPos.x,z);
+     vec2 uvSteel=mix(draw*vec2(.030,.00048),vec2(.52,z*.059),shaft);
+     float streak=texture2D(grainMap,uvSteel).r-.5;
+     outgoingLight*=1.+.24*streak+.056*shaft*lathe+.09*patina;
     }else if(joint.x>3.5){
      outgoingLight*=joint.y*(1.+.14*patina);
      outgoingLight+=light*(.033+.11*rim)*joint.y;
@@ -174,9 +204,9 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
      float coverage=pan*(.25+.23*patina+.59*crumbs);
      outgoingLight=mix(outgoingLight,vec3(.035,.032,.031)*(.9+.74*grit.y),coverage);
     }
-   }else if(joint.x>3.5){
+   }else if(joint.x>3.5&&joint.x<4.5){
     outgoingLight*=joint.y;
-   }else if(joint.x>2.5){
+   }else if(joint.x>2.5&&joint.x<3.5){
     float path=(1.-smoothstep(.90,1.02,abs(panelPos.z)))*smoothstep(2.31,2.38,length(panelPos.xy));
     outgoingLight*=joint.y*(1.-.66*collectorWear*path);
    }else outgoingLight*=1.-.34*pan;`,sheetVertices);

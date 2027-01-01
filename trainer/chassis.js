@@ -1,7 +1,8 @@
 import {runningPair,gearHub} from './gear-cut.js';
 import {fitSolderJoints} from './motor-fillet.js';
 import {armatureCopper} from './armature-copper.js';
-import {solder,brushTrack,varnishTag} from './joint-finish.js';
+import {x12Cheek} from './motor-steel.js';
+import {solder,brushTrack,varnishTag,caseTag,steelFinish} from './joint-finish.js';
 import {closedArch,shellShift,shellUnit} from './shell-fit.js';
 import {archView} from './arch-view.js';
 import {bodyPin,euroMounts} from './euro-mounts.js';
@@ -170,6 +171,7 @@ function assembly(car,id,setup){
  // A shaft with machined flats or a measurable shim stack must
  // move independently of the bearing frame during inspection.
  const stops=id==='junior24'?axleStops(rearSet):null;
+ steelFinish(axle);
  const spindle=stops?combine([axle,...stops.washers.map(({width,z})=>
   sleeve(width>1?1.91:1.86,axleRadius+.025,width).translate(0,0,z))]):axle;
  const movingShaft=(stops||rearSet.spindle?.flats)&&part(frame,'rear-spindle',spindle,steel);
@@ -271,7 +273,7 @@ function assembly(car,id,setup){
  const fieldLength=sealed?half*1.72:can?(can.magnet?.length??12.7):stack+.13;
  const poleAngle=boxed?1.05:Math.asin((height-.48)/fieldRadius);
  const field=sealed?titanium:pack?metal(0x716c71,.38,.35):metal(0x363136,.32,.4);
- const strap=boxed?steel:metal(0x605952,.58,.32);
+ const strap=boxed?steel:metal(0x87898a,.61,.32);
  const rect=(w,l)=>[[-w,-l],[w,-l],[w,l],[-w,l]];
  if(open||compact&&!salon||g7){
   fitEuroField({pack,shaft,mm:scaleMM,half,pinionZ,bore:fieldRadius*scaleMM,pair,axle:rearSet.axle,part,combine,field,strap,mbox});
@@ -321,7 +323,8 @@ function assembly(car,id,setup){
    pole.userData={side:s,count:pack.shares.length,code:pack.code};
   }
   // Retain the stamped ends but smooth the rolled wall of the can.
-  const shell=toCreasedNormals(stamping(profile,[],half*2,.035),.53).rotateX(-Math.PI/2);
+  const shell=x12?x12Cheek(s,width,height,half,can.code):
+   steelFinish(toCreasedNormals(stamping(profile,[],half*2,.035),.53).rotateX(-Math.PI/2),caseTag);
   if(can)part(shaft,'can-cheek',shell,strap).position.z=half;
   else if(boxed)motor(strap,shell,0,0,half);
   else{
@@ -386,7 +389,7 @@ function assembly(car,id,setup){
  // Terminate the shaft at the pinion rather than inside the rear tyre.
  const tip=pinionZ+faceWidth/2+.045;
  const back=axial?fitBearings({k:axial,shaft,armature,half,mm:scaleMM,steel,brass,ink,metal,sleeve,part,combine,hawk})/scaleMM:-half-5;
- const spindle=part(shaft,'motor-spindle',rod(shaftR,tip-back),steel);
+ const spindle=part(shaft,'motor-spindle',steelFinish(rod(shaftR,tip-back)),steel);
  armature.position.z=(axial?.shift??0)/1000/scaleMM;
  spindle.position.z=(tip+back)/2+armature.position.z;
  if(!axial){
