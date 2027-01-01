@@ -12,7 +12,7 @@
 
 Пока судья говорит, звук моделей плавно становится тише. Ползунок **Приглушать модели** по умолчанию установлен на 30%. Выберите 0%, чтобы сохранить постоянную громкость моторов. Для сигналов старта есть отдельная настройка.
 
-[Послушать дубли](https://raw.githubusercontent.com/pufuna/slotcar/v0.190.0/docs/referee-01900/takes.mp3) · [Два круга в Орске](https://raw.githubusercontent.com/pufuna/slotcar/v0.190.0/docs/referee-01900/orsk.mp3) · [Настройки звука](docs/referee-01900/)
+[Послушать дубли](https://raw.githubusercontent.com/pufuna/slotcar/v0.190.0/docs/referee-01900/takes.mp3) · [Два круга в Орске](https://raw.githubusercontent.com/pufuna/slotcar/v0.190.0/docs/referee-01900/orsk.mp3) · [Настройки звука](docs/referee-01900/) · [Проверка обновления в Windows](docs/windows-01900/)
 
 ## Пик пробуксовки · 0.189.0
 
