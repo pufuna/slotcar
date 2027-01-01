@@ -1,7 +1,19 @@
 // Hardware is untextured. Keep the finish masks in the stock UV
 // buffer through the existing indexed merges, with no extra mesh passes.
 // These negative tags are outside the planar UV range of the stampings.
-export const solderTag=-1024,tubeTag=-1025,gearTag=-1026;
+export const solderTag=-1024,tubeTag=-1025,gearTag=-1026,collectorTag=-1027,varnishTag=-1028;
+
+export function brushTrack(geometry){
+ const {uv,position:p,normal:n}=geometry.attributes;
+ for(let i=0;i<uv.count;i++){
+  // The cut side walls have tangential normals. Keep them dark even
+  // with a bright environment map shining directly into the groove.
+  const facing=(p.getX(i)*n.getX(i)+p.getY(i)*n.getY(i))/2.39;
+  const exposure=Math.max(Math.abs(n.getZ(i)),facing);
+  uv.setXY(i,collectorTag,.075+.925*Math.min(1,exposure*exposure*1.03));
+ }
+ return geometry;
+}
 export function solder(g){
  const uv=g.attributes.uv;
  // Latitude goes from the outside of the wetting area to the crown on

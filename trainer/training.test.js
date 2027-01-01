@@ -5071,6 +5071,77 @@ test('Bare copper area, pole resistance, inertia, braking and heating change tog
  assert.ok(tunedProfile(id,null,{shaft:2}).weight>ref.weight);
 });
 
+test('Armature copper stays under the shoes and the bound leads rotate on stationary supports',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [id,setup] of [['es24',{rotor:'s300',motor:'t23g25'}],['es32',{rotor:'z25'}],
+    ['f132',{rotor:'s235',motor:'t50g30'}],['g7',{}],['prod24',{arm12:'ps'}]]){
+   const profile=tunedProfile(id,null,setup);
+   const car=buildModel(id,'mint',false,'black',false,profile.setup);
+   car.setWheelTravel(.074);
+   const original=car.getObjectByName('armature'),phase=original.rotation.z;
+   const d=motorDisplay(car,profile,false,'rotorSide'),get=name=>d.group.getObjectByName(name);
+   const a=get('armature'),zero=a.rotation.z;
+   d.group.updateMatrixWorld(true);
+   const v=get('v-block'),block=v.matrixWorld.clone();
+   const spec=profile.kit.armature??profile.kit.can;
+   const mm=car.getObjectByName('motor-assembly').userData.mm;
+   assert.equal(get('winding').userData.turns,profile.kit.coil?.turns??spec.turns);
+   assert.ok(get('segments').visible===false&&original.getObjectByName('segments').visible);
+   const binding=get('binding').geometry;
+   binding.computeBoundingBox();
+   for(const name of ['winding','connections','binding','terminals','commutator','comm-core']){
+    const piece=get(name),g=piece.geometry,points=g.attributes.position;
+    assert.equal(piece.parent,a);
+    for(let i=0;i<points.count;i++){
+     const radius=Math.hypot(points.getX(i),points.getY(i))*mm;
+     assert.ok(radius<spec.diameter/2-.02,id+' '+name);
+    }
+    if(name==='winding'){
+     g.computeBoundingBox();
+     assert.ok(g.boundingBox.min.z>binding.boundingBox.max.z);
+    }
+   }
+   for(const degrees of [73,360,0]){
+    d.turn(degrees);d.group.updateMatrixWorld(true);
+    assert.ok(Math.abs(a.rotation.z-zero-degrees*Math.PI/180)<1e-10);
+    assert.equal(get('motor-spindle').rotation.z,degrees*Math.PI/180);
+    assert.ok(v.matrixWorld.equals(block));
+    assert.equal(original.rotation.z,phase);
+   }
+   d.dispose();
+   const dial=motorDisplay(car,profile,false,'rotorEnd');
+   const arm=dial.group.getObjectByName('armature'),datum=arm.rotation.z;
+   dial.turn(45);
+   assert.equal(arm.rotation.z,datum);
+   dial.dispose();
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Brush track follows collector service on the car and inspection copy without dirtying another motor',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const p=tunedProfile('es32'),state={damage:intact(),mechanics:newMechanics()};
+  const make=()=>buildModel(p.id,'mint',false,'black',false,p.setup);
+  const car=make(),other=make(),d=motorDisplay(car,p,false,'rotorSide');
+  const track=model=>model.getObjectByName('commutator').material.collectorWear.value;
+  state.mechanics.collector=.82;
+  car.setDamage(state.damage,state.mechanics);
+  assert.equal(track(car),.82);assert.equal(track(d.group),.82);
+  assert.equal(track(other),0);
+  assert.ok(overhaul(state.mechanics,p,'brushes'));
+  car.setDamage(displayCondition(state,true));
+  assert.equal(track(d.group),.82);
+  assert.ok(overhaul(state.mechanics,p,'collector'));
+  car.setDamage(displayCondition(state));
+  assert.equal(track(d.group),0);
+  d.dispose();
+ }finally{delete globalThis.document}
+});
+
 test('Inspecting an armature shows actual winding count and shaft size without mutating a car or its BLDC bell',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
@@ -5390,6 +5461,10 @@ test('M3S rotor turns independently of the visible Hawk cover, screws, brush spr
    const stand=motorDisplay(car,p),copy=stand.group.getObjectByName('hawk-endbell');
    assert.ok(copy.position.z<bell.position.z-8);assert.notEqual(copy,bell);
    assert.ok(motorLabel(p).includes(p.kit.hawk.bell));
+   assert.ok(stand.group.getObjectByName('winding').userData.illustrative);
+   assert.ok(stand.group.getObjectByName('laminations').scale.x>1);
+   assert.equal(shaft.getObjectByName('laminations').scale.x,1);
+   if(!swap)assert.equal(stand.group.getObjectByName('binding').material,bell.getObjectByName('hawk-resin').material);
    car.setWheelTravel(.013);
    assert.equal(bell.rotation.z,0);assert.notEqual(shaft.getObjectByName('armature').rotation.z,0);
    stand.dispose();

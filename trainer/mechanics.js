@@ -61,7 +61,7 @@ export function collectDust(m,metres,lostL,lostR){
 // Use a snapshot for the desk, drawer and repair preview. The running
 // meshes take both live objects directly, with no allocation per frame.
 export function displayCondition({damage,mechanics:m},clean=false){
- return {...damage,motorSeat:m.motorSeat,dustL:clean?0:m.dustL,dustR:clean?0:m.dustR};
+ return {...damage,collector:m.collector,motorSeat:m.motorSeat,dustL:clean?0:m.dustL,dustR:clean?0:m.dustR};
 }
 
 // Integrate actual sponge rotation including slip and de-slot coast.

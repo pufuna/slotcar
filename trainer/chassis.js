@@ -1,6 +1,7 @@
 import {runningPair,gearHub} from './gear-cut.js';
 import {fitSolderJoints} from './motor-fillet.js';
-import {solder} from './joint-finish.js';
+import {armatureCopper} from './armature-copper.js';
+import {solder,brushTrack,varnishTag} from './joint-finish.js';
 import {closedArch,shellShift,shellUnit} from './shell-fit.js';
 import {archView} from './arch-view.js';
 import {bodyPin,euroMounts} from './euro-mounts.js';
@@ -232,7 +233,7 @@ function assembly(car,id,setup){
  const falcon=usesFalcon(id,setup?.frame),sealed=hawkClass(id)||falcon,boxed=prod||salon||falcon,x12=can?.group===12;
  const hawk=hawkClass(id)&&setup?.drive!=='bldc'?hawkSpec(setup??{}):null;
  const rotorBlank=can??(setup?.drive!=='bldc'&&rotorSpec(id,setup?.rotor));
- const enamel=metal(rotorBlank?.zhb?.slotted?0x934519:can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):0xd5381b,.33,.23);
+ const enamel=metal(rotorBlank?.zhb?.slotted?0x904411:can?.code==='d16'?0x9e572b:hawk?0xb4551d:sealed?0x266c54:x12?(can.arm==='ps'?0xc35627:can.arm==='hand'?0xda8d36:0xc57922):f?0xad531a:0xb54b18,.55,.215);
  const resin=metal(hawk?(hawk.ps?0x0d5363:0xe9c887):falcon?0x292a2e:can?.code==='u'?0xbd345e:x12?0x173968:0x1d1b20,.12,.43);
  const compact=id==='es32';
  const width=sealed?7.45:can?can.diameter/2+.18+(can.magnet?.thickness??3.81)+.58:g7?8.24:open?7.875:compact?7.645/scaleMM:7.55;
@@ -391,33 +392,27 @@ function assembly(car,id,setup){
   cap(2.15,half+1.26,1.24,brass);
   cap(1.33,half+2,1.38,titanium);
  }
- part(armature,'commutator',rod(2.39,3),copper).position.z=-half-1.6;
+ part(armature,'commutator',brushTrack(rod(2.39,3)),copper).position.z=-half-1.6;
  if(!axial){
   cap(boxed?3.23:2.61,-half-3.68,1.02,boxed?resin:steel);
   cap(1.64,-half-4.12,1.5,brass);
  }
  // Individual winding bundles wrap the laminated poles. Their angular
  // position follows the pinion rather than the slower rear axle.
- const coils=[],laminations=[rod(2.18,stack)];
+ const phase=(can?.timing??setup?.timing??0)*Math.PI/180;
+ const winding={radius:rotorRadius,stack,z:-half-.1,phase,x12};
+ const {coils,leads,tie}=armatureCopper(winding);
+ const laminations=[rod(2.18,stack)];
  const shaftScale=rotorRadius/4.5;
  const poleHalf=x12?.68:.47;
  // The slotted S-arm in the shop photo has a red surface finish.
  // Relief width and balance marks are estimated from that side view.
  const slot=rotorBlank?.zhb?.slotted?0.72/scaleMM:0;
- const varnish=slot?metal(0x9c1124,.43,.24):x12?metal(can.arm==='ps'?0x235e68:can.arm==='hand'?0x66162c:0x9b2031,.35,.22):null;
+ const varnish=slot||f&&!sealed?metal(0x9c1124,.43,.24):x12?metal(can.arm==='ps'?0x235e68:can.arm==='hand'?0x66162c:0x9b2031,.35,.22):null;
  if(x12)armature.userData.rotor=can.label;
  if(rotorBlank?.zhb)armature.userData.rotor=rotorBlank.name;
  for(let i=0;i<3;i++){
   const t=(i+.5)*tau/3;
-  for(let j=0;j<6;j++){
-   const path=[];
-   for(const sign of [1,-1])for(let k=0;k<=8;k++){
-    const a=k*Math.PI/8;
-    path.push(new T.Vector3((2.26+j*.24)*sign*Math.cos(a)*shaftScale,(2.27-j*.057)*shaftScale,
-     sign*(stack*.51+(1.1+j*.29)*Math.sin(a))));
-   }
-   coils.push(new T.TubeGeometry(new T.CatmullRomCurve3(path,true),30,.155,6,true).rotateZ(t));
-  }
   // The edges of a rectangular pole shoe would sweep through the
   // magnet tips. Machine the outside to a constant radius instead.
   const shoe=[];
@@ -428,12 +423,25 @@ function assembly(car,id,setup){
   const depth=slot?(stack-slot)/2:stack;
   for(const end of slot?[-slot/2,stack/2]:[stack/2]){
    const cap=stamping(shoe,[],depth-.03,.015).rotateX(-Math.PI/2).translate(0,0,end-.015).rotateZ(t);
+   if(slot){
+    // Occlusion inside the narrow relief between the two red shoes.
+    // The recess stays open, including the view from the shaft end.
+    const {position:p,uv,normal:n}=cap.attributes;
+    for(let k=0;k<p.count;k++){
+     if(Math.abs(p.getZ(k))<=slot/2+.03&&Math.abs(n.getZ(k))>.5)uv.setXY(k,varnishTag,.08);
+    }
+   }
    cap.setIndex(Array.from({length:cap.attributes.position.count},(_,i)=>i));
    laminations.push(cap);
   }
-  laminations.push(new T.BoxGeometry(1.82*shaftScale,2.1*shaftScale,stack).translate(0,2.86*shaftScale,0).rotateZ(t));
+  const web=new T.BoxGeometry(1.82*shaftScale,2.1*shaftScale,stack-.04).translate(0,2.86*shaftScale,0).rotateZ(t);
+  if(slot){
+   const {uv}=web.attributes;
+   for(let j=0;j<uv.count;j++)uv.setXY(j,varnishTag,.17);
+  }
+  laminations.push(web);
  }
- part(armature,'winding',mergeGeometries(coils),enamel);
+ part(armature,'winding',mergeGeometries([...coils,...leads]),enamel).userData.blank=winding;
  part(armature,'poles',mergeGeometries(laminations),varnish??(hawk&&!hawk.replacement?metal(0x456148,.41):titanium));
  {
   // Laminations along each exposed pole and the commutator segment gaps.
@@ -465,7 +473,10 @@ function assembly(car,id,setup){
    if(slit)slots.push(new T.BoxGeometry(.14,.92,.07).translate(0,1.94,-half-3.1).rotateZ(a));
   }
   part(armature,'laminations',combine(plates),ink);
-  part(armature,'segments',mergeGeometries(slots),ink).rotation.z=(can?.timing??setup?.timing??0)*Math.PI/180;
+  // A single sleeve under the lead ends in race views. The stand
+  // substitutes the individual tabs and lashing for this batch.
+  slots.push(rod(tie,.76).translate(0,0,winding.z+.57),rod(1.89,-winding.z).translate(0,0,winding.z/2));
+  part(armature,'segments',mergeGeometries(slots),ink).rotation.z=phase;
   if(boxed&&!hawk)for(const s of [-1,1]){
    motor(brass,rod(.84,.92),s*3.47,3.55,-half-.31);
    motor(ink,new T.BoxGeometry(1.25,.23,.09).rotateZ(s*.6),s*3.47,3.55,-half-.79);

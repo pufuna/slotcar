@@ -94,7 +94,19 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  for(const b of boardViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
  let shown=game.damage,wear=0;
- $('fitReset').onclick=()=>pits.fit(profile,task(),variants,shown,true,wear);
+ const spin=$('armSpin'),turn=$('armTurn');
+ turn.value=0;
+ turn.oninput=()=>{
+  const text=turn.value+'°';
+  $('armAngle').textContent=text;
+  turn.setAttribute('aria-valuetext',text);
+  if(!spin.hidden)pits.turnArm(+turn.value);
+ };
+ $('fitReset').onclick=()=>{
+  turn.value=0;
+  pits.fit(profile,task(),variants,shown,true,wear);
+  if(!spin.hidden)turn.oninput();
+ };
  const service=$('tuneService');
  const defaults=tunedProfile(id,tyres);
  const WHEELS=2,AERO=3,BENCH=4,INSPECT=5,GEAR=6,RACK=7,REPAIR=8;
@@ -472,9 +484,15 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    }
   }
   const state=plan?.restart?intact():repairs.preview();
+  // A new motor or armature gets a clean commutator. Changing
+  // brushes alone leaves the original brush track on the copper.
+  if(plan?.motor||plan?.rotor)state.collector=0;
+  spin.hidden=task()!=='rotorSide';
+  if(!spin.hidden)hint.textContent='Износ коллектора · '+Math.round((state.collector??0)*100)+'%';
   shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels,repaired,plan?.restart):state;
   if(plan?.restart)service.hidden=true;
   pits.fit(profile,task(),variants,shown,false,wear);
+  if(!spin.hidden)turn.oninput();
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===AERO)windTunnel(profile,defaults);
   const forecast=active===GEAR&&straightForecast(profile,game.course,game.index);

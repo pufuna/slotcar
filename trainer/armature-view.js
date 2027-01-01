@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {brushTrack} from './joint-finish.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Close-up hardware in local motor millimetres. Borrow the car's finishes.
@@ -15,9 +16,7 @@ export function armDetails(arm,can,steel){
  }
  const ring=(r,t,z)=>new T.TorusGeometry(r,t,8,48).translate(0,0,z);
  const collar=(r,len,z)=>new T.CylinderGeometry(r,r,len,48).rotateX(Math.PI/2).translate(0,0,z);
- const ties=[],shims=[collar(1.35,.72,8.35),collar(1.51,.3,8.83),collar(1.45,.31,-12.97)];
- for(let i=0;i<5;i++)ties.push(ring(2.42,.093,-8.19+i*.18));
- add('binding',ties,can.arm==='ps'?dark:copper);
+ const shims=[collar(1.35,.72,8.35),collar(1.51,.3,8.83),collar(1.45,.31,-12.97)];
  add('shims',shims,steel);
  add('oil-rings',[ring(1.28,.14,9.12),ring(1.31,.14,-12.65)],copper);
  // Two recessed balance marks on the green stack. Their location is
@@ -163,7 +162,7 @@ export function openArmDetails(arm){
    depth:2.94,bevelSize:.026,bevelThickness:.03,bevelSegments:2
   }).translate(0,0,-1.47));
  }
- comm.geometry=mergeGeometries(sectors);
+ comm.geometry=brushTrack(mergeGeometries(sectors));
  const hub=new T.CylinderGeometry(1.49,1.49,3.02,48).rotateX(Math.PI/2);
  const core=new T.Mesh(hub,arm.getObjectByName('segments').material);
  core.name='comm-core';core.position.z=comm.position.z;arm.add(core);

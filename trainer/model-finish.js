@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {solderTag,tubeTag,gearTag} from './joint-finish.js';
+import {solderTag,tubeTag,gearTag,collectorTag,varnishTag} from './joint-finish.js';
 import {clubImage,clubReady} from './reflection.js';
 import {specular,roomUniforms,modelExposure} from './light.js';
 
@@ -7,6 +7,8 @@ import {specular,roomUniforms,modelExposure} from './light.js';
 // reflected with the anglewinder. Shell coordinates already match the car.
 export function bindFinish(car){
  const state={value:new T.Vector4(0,0,0,0)};
+ const copper=car.getObjectByName('commutator')?.material;
+ if(copper)copper.collectorWear={value:0};
  const hand=car.getObjectByName('chassis').scale.z;
  car.traverse(o=>{
   const m=o.material;
@@ -21,6 +23,7 @@ export function bindFinish(car){
   const shift=damage.shift??0;
   const left=damage.body?Math.min(1,Math.max(0,shift*2,(damage.foldL??0)*.8)):0;
   const right=damage.body?Math.min(1,Math.max(0,-shift*2,(damage.foldR??0)*.8)):0;
+  if(copper)copper.collectorWear.value=m.collector??0;
   state.value.set(m.dustL??0,m.dustR??0,left,right);
  };
 }
@@ -37,6 +40,7 @@ function surface(material,key,fragment,sheetVertices=0){
   Object.assign(shader.uniforms,{modelExposure,laneLight:material.laneLight,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
   const hardware=key==='hardware';
   if(material.finishState)shader.uniforms.finishState=material.finishState;
+  if(hardware)shader.uniforms.collectorWear=material.collectorWear??{value:0};
   if(hardware)shader.uniforms.frameHand=material.frameHand??{value:1};
   const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n'+
    (hardware?'varying vec2 joint;\n':'');
@@ -47,7 +51,8 @@ function surface(material,key,fragment,sheetVertices=0){
    along=normalize(modelMatrix[0].xyz);
    brushed=float(gl_VertexID)<sheetVertices?1.:0.;
    ${hardware?`
-    joint=vec2(uv.x == ${gearTag}.0 ? 2. : uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
+    joint=vec2(uv.x == ${varnishTag}.0 ? 4. : uv.x == ${collectorTag}.0 ? 3. :
+               uv.x == ${gearTag}.0 ? 2. : uv.x == ${solderTag}.0 ? 1. : uv.x == ${tubeTag}.0 ? -1. : 0., uv.y);
     if(joint.x!=0.)brushed=0.;`:''}`);
   shader.fragmentShader=varyings+specular+`
    uniform samplerCube clubImage;
@@ -56,6 +61,7 @@ function surface(material,key,fragment,sheetVertices=0){
    uniform vec3 laneLight;
    uniform vec4 finishState;
    uniform float frameHand;
+   uniform float collectorWear;
   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
    // The end-on motor gauges use parallel rays even at the edge of the frame.
    vec3 V=inverseTransformDirection(isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition),viewMatrix);
@@ -122,6 +128,21 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
     if(joint.x<-.5){
      float heat=smoothstep(.07,.89,joint.y+joint.y*(.46*patina+.19*fine.g));
      outgoingLight*=mix(vec3(1.),vec3(.55,.30,.21),heat);
+    }else if(joint.x>3.5){
+     outgoingLight*=joint.y*(1.+.14*patina);
+     outgoingLight+=light*(.033+.11*rim)*joint.y;
+    }else if(joint.x>2.5){
+     // The 1.96 mm brush leaves a circumferential path between bright
+     // shoulders. Even a fresh commutator has fine turning marks.
+     float z=panelPos.z;
+     float fade=1.-smoothstep(.012,.049,fwidth(z));
+     float grooves=(sin(z*89.+.30*fine.r)+.5*sin(z*148.))*fade;
+     float contact=(1.-smoothstep(.90,1.02,abs(z)))*smoothstep(2.31,2.38,length(panelPos.xy));
+     float wear=collectorWear*contact;
+     outgoingLight*=vec3(1.,1.14,1.28)*(1.+(.069+.13*wear)*grooves);
+     outgoingLight*=mix(vec3(1.),vec3(.33,.31,.32)+.28*patina+.18*fine.g,wear);
+     outgoingLight+=light*(.048+.073*wear);
+     outgoingLight*=joint.y;
     }else if(joint.x>1.5){
      // Shaded roots, moulded edges and bores follow the rotating mesh.
      // Filter the tool marks as soon as the pitch becomes subpixel.
@@ -153,6 +174,11 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
      float coverage=pan*(.25+.23*patina+.59*crumbs);
      outgoingLight=mix(outgoingLight,vec3(.035,.032,.031)*(.9+.74*grit.y),coverage);
     }
+   }else if(joint.x>3.5){
+    outgoingLight*=joint.y;
+   }else if(joint.x>2.5){
+    float path=(1.-smoothstep(.90,1.02,abs(panelPos.z)))*smoothstep(2.31,2.38,length(panelPos.xy));
+    outgoingLight*=joint.y*(1.-.66*collectorWear*path);
    }else outgoingLight*=1.-.34*pan;`,sheetVertices);
 }
 

@@ -636,7 +636,15 @@
    <button id="boxReset" title="Вернуть вид ящика">Вернуть вид</button>
   </div>
   <div class="fitHeader"><small id="fitLabel"></small><b id="fitName"></b></div>
-  <div id="fitFoot"><span id="fitHint"></span><button id="fitReset">Вернуть вид</button></div>
+  <div id="fitFoot">
+   <span id="fitHint"></span>
+   <div id="armSpin" hidden>
+    <label for="armTurn">Поворот</label>
+    <input type="range" min="0" max="360" step="1" value="0" id="armTurn" aria-label="Поворот якоря на опорах">
+    <output id="armAngle" for="armTurn">0°</output>
+   </div>
+   <button id="fitReset">Вернуть вид</button>
+  </div>
  </div>
  <div id="fitSide">
  <div id="fitScroll">

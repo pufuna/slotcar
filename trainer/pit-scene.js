@@ -444,6 +444,12 @@ export function pitScene(canvas,world,onLens=()=>{}){
    renderer.shadowMap.needsUpdate=true;
  }
  return {
+  turnArm(degrees){
+   if(task!=='rotorSide'||!count||!focusSeat?.displayPart?.turn)return;
+   focusSeat.displayPart.turn(degrees);
+   renderer.shadowMap.needsUpdate=true;
+   invalidate();
+  },
   moveRoll(reading){
    if(task!=='roll'||!count)return;
    if(reading.measurement){
