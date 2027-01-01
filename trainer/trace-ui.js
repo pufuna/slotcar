@@ -2,6 +2,7 @@ import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
 import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
+import {exitReason,exitCSV,beforeExit} from './exit-trace.js';
 import {saveCSV} from './results.js';
 import {alignLap,sampleTrace,splitGaps} from './compare-trace.js';
 
@@ -20,8 +21,7 @@ function svg(parent,tag,attributes){
  parent.append(node);
  return node;
 }
-function plan(track,gaps,jump){
- const map=$('traceMap');
+function plan(track,gaps,jump,map=$('traceMap'),segment){
  map.replaceChildren();
  const points=Array.from({length:intervals+1},(_,i)=>track.at(track.length*i/intervals));
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]);
@@ -30,7 +30,16 @@ function plan(track,gaps,jump){
  map.setAttribute('viewBox',[x-2*r,z-2*r,w+4*r,h+4*r].join(' '));
  const d=points.map(([x,,z],i)=>(i?'L':'M')+x+' '+z).join('');
  svg(map,'path',{d,fill:'none',stroke:'#c5bab0','stroke-width':r*1.35,'stroke-linejoin':'round'});
- const progress=!gaps&&svg(map,'path',{d,fill:'none',stroke:'#cc3927','stroke-width':r*.7,
+ if(segment){
+  const part=Array.from(segment,(distance,i)=>{
+   const [x,,z]=track.at(distance);
+   return (i?'L':'M')+x+' '+z;
+  }).join('');
+  svg(map,'path',{d:part,fill:'none',stroke:'#cc3927','stroke-width':r*.85,'stroke-linecap':'round','stroke-linejoin':'round'});
+  const [x,,z]=track.at(segment.at(-1));
+  svg(map,'circle',{r:r*1.6,cx:x,cy:z,fill:'none',stroke:'#cc3927','stroke-width':r*.45});
+ }
+ const progress=!gaps&&!segment&&svg(map,'path',{d,fill:'none',stroke:'#cc3927','stroke-width':r*.7,
   'stroke-linecap':'round','stroke-linejoin':'round',pathLength:intervals});
  if(gaps)for(const {start,end,gap} of gaps){
   const seg=points.slice(start,end+1).map(([x,,z],i)=>(i?'L':'M')+x+' '+z).join('');
@@ -40,7 +49,7 @@ function plan(track,gaps,jump){
    ' м · '+(gap>0?'+':'')+journalTime(gap)+' с';
   path.onclick=()=>jump(end);
  }
- map.setAttribute('aria-label',gaps?'Потери времени красным, выигрыш зелёным. Выберите отрезок на трассе.':'Точка на схеме дорожки');
+ map.setAttribute('aria-label',segment?'Участок до вылета и положение модели на дорожке':gaps?'Потери времени красным, выигрыш зелёным. Выберите отрезок на трассе.':'Точка на схеме дорожки');
  svg(map,'circle',{r:r*.85,cx:xs[0],cy:zs[0],fill:'#282322'});
  const car=svg(map,'circle',{r,stroke:'#fffaf4','stroke-width':r*.45,fill:'#cc3927'});
  return i=>{
@@ -49,15 +58,15 @@ function plan(track,gaps,jump){
   car.setAttribute('cx',x);car.setAttribute('cy',z);
  };
 }
-function plot(trace,ref){
- const chart=$('tracePlot');
+function plot(trace,ref,chart=$('tracePlot')){
  chart.replaceChildren();
  const peak=Math.max(1,...trace.speed,...(ref?.speed??[]));
- const x=i=>640*i/intervals;
+ const last=trace.speed.length-1;
+ const x=i=>last?640*i/last:640;
  for(const y of [5,60,115,137,195]){
   svg(chart,'line',{x1:0,x2:640,y1:y,y2:y,stroke:'#d9cec4'});
  }
- for(const i of [intervals/3,2*intervals/3]){
+ for(const i of [last/3,2*last/3]){
   svg(chart,'line',{x1:x(i),x2:x(i),y1:0,y2:200,stroke:'#b7aba1','stroke-dasharray':'4 4'});
  }
  function line(data,base,scale,color,ghost){
@@ -69,7 +78,7 @@ function plot(trace,ref){
   line(t.speed,115,110/peak,'#cc3927',t===ref);
   line(t.gas,195,.58,'#08735f',t===ref);
  }
- for(const p of trace.lifts){
+ for(const p of trace.lifts??[]){
   const at=x(p.distance*intervals/trace.length);
   svg(chart,'path',{d:'M'+at+' 132 l-5 -9 h10 Z',fill:'#cc3927','class':'liftPoint'});
  }
@@ -83,9 +92,22 @@ function plot(trace,ref){
  };
 }
 
+function detailBack(dialog,back){
+ // Chromium can send a non-cancellable cancel if the view was opened
+ // with a gamepad. Handle the key before it dismisses the entire log.
+ dialog.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();if(!e.repeat)back()}
+ };
+ dialog.oncancel=e=>{e.preventDefault();back()};
+}
 export function closeTrace(){
  $('lapBook').classList.remove('analysing');
- $('analysis').hidden=true;
+ $('analysis').hidden=$('exitPanel').hidden=true;
+ for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitEnd']){
+  const el=$(id);
+  el.oninput=el.onpointermove=el.onclick=null;
+ }
+ $('exitMap').replaceChildren();$('exitPlot').replaceChildren();
  $('analysis').onkeydown=null;
  $('analysis').classList.remove('comparing');
  for(const id of ['tracePosition','traceLap','traceCompare','traceLoss','traceBack','traceCSV','traceEarlier','traceLater','traceLiftCSV']){
@@ -93,7 +115,7 @@ export function closeTrace(){
   el.oninput=el.onchange=el.onpointermove=el.onpointerdown=el.onclick=null;
  }
  for(const id of ['traceLap','traceCompare','traceMap','tracePlot','traceSectors'])$(id).replaceChildren();
- $('lapBook').oncancel=null;
+ $('lapBook').onkeydown=$('lapBook').oncancel=null;
 }
 
 export function openTrace(course,rows,first,button,rivals=[]){
@@ -105,7 +127,7 @@ export function openTrace(course,rows,first,button,rivals=[]){
  const comparisons=new Map();
  const goBack=()=>{closeTrace();button.focus({preventScroll:true})};
  $('traceBack').onclick=goBack;
- dialog.oncancel=e=>{e.preventDefault();goBack()};
+ detailBack(dialog,goBack);
  set('traceLane','Дорожка '+first.lane);
  $('traceLane').style.setProperty('--swatch',stripeColor(first.lane,course.lanes));
  set('traceEnd',decimal(road.length)+' м');
@@ -245,5 +267,63 @@ export function openTrace(course,rows,first,button,rivals=[]){
  select.value=first.index;
  choose();
  dialog.classList.add('analysing');$('analysis').hidden=false;
+ position.focus();
+}
+
+// In contrast to distance-indexed lap traces, a solo departure is sampled
+// on every physics tick. It can cross the timing line or predate lap one.
+export function openExit(course,{lane:number,exit:r},button){
+ const dialog=$('lapBook'),position=$('exitPosition'),last=r.speed.length-1;
+ const road=lane(laneIndex(number,course),course);
+ const move=plan(road,null,null,$('exitMap'),r.distance);
+ const follow=plot(r,null,$('exitPlot'));
+ const back=()=>{closeTrace();button.focus({preventScroll:true})};
+ $('exitBack').onclick=back;
+ detailBack(dialog,back);
+ set('exitLane','Дорожка '+number);
+ $('exitLane').style.setProperty('--swatch',stripeColor(number,course.lanes));
+ set('exitLap','Последний вылет · '+(r.lap[last]?'Круг '+r.lap[last]:'До старта'));
+ set('exitReason',exitReason(r));
+ const ms=i=>Math.round(beforeExit(r,i));
+ set('exitBegin',last?'За '+ms(0)+' мс':'Один шаг');
+ const fixed=n=>n.toFixed(2).replace('.',',');
+ const load=decimal(r.load[last])+'% порога';
+ const reason=r.clear?'Флажок поднялся на '+fixed(r.depth)+' мм и вышел из паза.'+
+  (r.lateral?' Боковая перегрузка также превысила порог.':''):
+  'Накопленная боковая перегрузка достигла '+load+'.';
+ set('exitNote',reason+' В момент вылета · '+decimal(r.speed[last])+' км/ч · газ '+decimal(r.gas[last])+
+  '% · мотор '+decimal(r.temperature)+' °C · клиренс '+fixed(r.clearance)+' мм');
+ position.max=last;
+ function show(j){
+  const i=Math.max(0,Math.min(last,j));
+  position.value=i;
+  const speed=r.speed[i],gas=r.gas[i],lift=r.lift[i],load=r.load[i],distance=r.distance[i];
+  const mark=fixed(Math.abs(distance))+(distance<0?' м до старта':' м от старта');
+  set('exitMark',(r.lap[i]&&r.lap[i]!==r.lap[last]?'Круг '+r.lap[i]+' · ':'')+mark);
+  set('exitSpeed',decimal(speed));set('exitGas',decimal(gas));set('exitTime',ms(i));
+  set('exitLoad',decimal(load)+'% порога');
+  set('exitRise',fixed(lift)+' / '+fixed(r.depth)+' мм');
+  for(const [id,value] of [['exitLoadBar',load],['exitRiseBar',100*lift/r.depth]]){
+   $(id).style.width=Math.min(100,value)+'%';
+   $(id).classList.toggle('atLimit',value>=100);
+  }
+  $('exitPrev').disabled=i===0;
+  $('exitNext').disabled=$('exitEnd').disabled=i===last;
+  position.setAttribute('aria-valuetext',ms(i)+' мс до вылета, '+mark+', '+decimal(speed)+' км/ч, газ '+decimal(gas)+'%');
+  move(distance*intervals/road.length);follow(i,speed,gas);
+ }
+ function jump(i){show(i);position.focus({preventScroll:true})}
+ $('exitPrev').onclick=()=>jump(+position.value-12);
+ $('exitNext').onclick=()=>jump(+position.value+12);
+ $('exitEnd').onclick=()=>jump(last);
+ $('exitCSV').onclick=()=>saveCSV(exitCSV(r,number),'Slotcar-exit-'+course.id+'-'+number+'-'+r.lap[last]+'.csv');
+ position.oninput=()=>show(+position.value);
+ position.onpointermove=e=>{
+  if(e.pointerType!=='mouse'||e.buttons)return;
+  const box=position.getBoundingClientRect();
+  show(Math.round(last*(e.clientX-box.left)/box.width));
+ };
+ show(last);
+ dialog.classList.add('analysing');$('exitPanel').hidden=false;
  position.focus();
 }

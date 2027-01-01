@@ -2136,7 +2136,7 @@ body:not(.gamepad) .gridPadHint{display:none}
 .sprintBook #bookTimes,.practiceBook #bookTimes{container-type:size}
 #lapBook:is(.sprintBook,.practiceBook) #bookTimes :is(th,td){line-height:18px;padding-block:clamp(0px,calc(5.55cqh - 10px),6px)}
 #lapBook.analysing #bookBuildPicker,#lapBook.analysing>.bookBody,#lapBook.analysing>.bookBottom{display:none}
-#analysis{overflow:auto}
+#analysis,#exitPanel{overflow:auto}
 .traceBar,.traceStats,#traceSectors,.traceAxis{display:flex;align-items:center}
 .traceBar{padding:15px 22px;gap:20px;font-size:14px}
 #traceLane{white-space:nowrap}
@@ -2166,13 +2166,13 @@ body:not(.gamepad) .gridPadHint{display:none}
 @media(max-height:620px){
  #analysis.comparing .traceChart{height:clamp(94px,19vh,118px)}
 }
-#traceLane:before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:var(--swatch);box-shadow:inset 0 0 0 1px #0002}
+#traceLane:before,#exitLane:before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:var(--swatch);box-shadow:inset 0 0 0 1px #0002}
 #traceLap{font-weight:800;min-width:195px}
 #traceRef{color:var(--muted);font-size:13px;margin-left:auto}
 #traceRef.hasRef:before{content:'';display:inline-block;width:30px;border-top:2px dashed #85786c;vertical-align:middle;margin-right:10px}
 .traceContent{display:grid;grid-template-columns:32% 1fr;padding:0 22px;gap:26px}
 .tracePlan{display:flex;flex-direction:column;justify-content:center;align-items:center;border:var(--line);border-radius:11px;background:linear-gradient(90deg,#75604909 1px,transparent 1px),linear-gradient(#75604909 1px,transparent 1px),var(--tile);background-size:18px 18px;font-size:13px}
-#traceMap{width:93%;height:clamp(115px,23vh,220px)}
+#traceMap,#exitMap{width:93%;height:clamp(115px,23vh,220px)}
 #traceMark{padding-top:12px;font-variant-numeric:tabular-nums}
 #traceReleases{display:flex;align-items:center;gap:12px;margin-right:auto;font-size:14px}
 #traceReleases button{width:39px;height:39px;font-size:22px;padding:0}
@@ -2190,11 +2190,11 @@ body:not(.gamepad) .gridPadHint{display:none}
 #traceSpeed{color:var(--red)}
 #traceGas{color:var(--good)}
 .traceChart{position:relative;margin:12px 0 0;height:clamp(110px,22vh,204px)}
-#tracePlot,#tracePosition{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
-#tracePlot{overflow:visible}
-#tracePosition{appearance:none;cursor:crosshair;background:none;border:0;box-shadow:none}
-#tracePosition::-webkit-slider-thumb{appearance:none;background:transparent;width:1px;height:100%}
-#tracePosition:focus-visible{outline:2px solid #cc392760;outline-offset:4px}
+#tracePlot,#tracePosition,#exitPlot,#exitPosition{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+#tracePlot,#exitPlot{overflow:visible}
+#tracePosition,#exitPosition{appearance:none;cursor:crosshair;background:none;border:0;box-shadow:none}
+#tracePosition::-webkit-slider-thumb,#exitPosition::-webkit-slider-thumb{appearance:none;background:transparent;width:1px;height:100%}
+#tracePosition:focus-visible,#exitPosition:focus-visible{outline:2px solid #cc392760;outline-offset:4px}
 .traceAxis{justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px}
 #traceSectors{gap:12px;padding:18px 22px}
 #traceSectors button{flex:1;background:var(--tile);border:1px solid transparent;justify-content:space-between;padding:0 14px;height:50px}
@@ -2634,4 +2634,36 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
  #keyTravel .travelChart{grid-template-columns:1fr;gap:6px}
  #travelTimes{display:flex;justify-content:space-between}
  #travelTimes div,#travelTimes div:last-child{flex-direction:column;border:0;gap:0}
+}
+
+/* Solo practice, per-tick recording before the last departure. */
+#bookExit{white-space:nowrap;color:var(--red);background:var(--wash)}
+#bookExit:hover{box-shadow:inset 0 0 0 1px var(--red)}
+.gamepad #bookExit:before{content:'Y · '}
+#exitLane{white-space:nowrap}
+#exitLap{color:var(--muted)}
+#exitReason{color:var(--red);margin-left:auto;text-align:right}
+#exitSpeed{color:var(--red)}
+#exitGas{color:var(--good)}
+#exitMark{padding:10px 0}
+#exitMeters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin:20px 22px 12px}
+#exitMeters>div{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:13px;gap:8px}
+#exitMeters>div>div{grid-column:span 2;height:6px;border-radius:4px;background:var(--hover);overflow:hidden}
+#exitMeters i{display:block;height:100%;background:#7c6d63}
+#exitMeters i.atLimit{background:var(--red)}
+#exitNote{margin:0 22px 17px;font-size:13px;line-height:1.55;color:var(--muted)}
+#exitCSV{margin-left:auto}
+#exitPanel .bookBottom button{white-space:nowrap}
+@media(max-height:700px),(max-width:950px){
+ #exitPanel .traceChart{height:clamp(84px,19vh,128px)}
+ #exitMap{height:clamp(96px,23vh,153px)}
+ #exitMeters{margin:12px 16px 9px;gap:20px}
+ #exitMeters>div{font-size:12px;gap:6px}
+ #exitNote{margin:0 16px 10px;font-size:12px}
+ #exitPanel .bookBottom{padding:8px 16px}
+ #exitPanel button,#lapBook>.bookBottom:has(#bookExit:not([hidden])) button{padding-inline:10px;font-size:13px}
+}
+@media(max-width:735px){
+ #exitPanel .bookBottom,#lapBook>.bookBottom:has(#bookExit:not([hidden])){flex-wrap:wrap}
+ #exitMeters>div{display:flex;flex-direction:column;align-items:stretch}
 }

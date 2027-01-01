@@ -1,5 +1,6 @@
 import {Session,cooled} from './simulation.js';
 import {traceTick} from './practice-trace.js';
+import {recordExit,breakExitTrace} from './exit-trace.js';
 import {recordSetup} from './lap-setup.js';
 import {remember} from './playback.js';
 import {meshFit} from './mesh-fit.js';
@@ -17,6 +18,7 @@ export function setMotorSeat(s,mm){
 // An inspection is just a pause. After hands-on work, put the guide back
 // on its mark at rest. Do not fast-forward wear, heat or the lap clock.
 export function afterService(s){
+ breakExitTrace(s);
  s.meshFace=s.meshFree=0;
  s.v=s.wheelSpeed=s.volts=s.throttle=s.command=s.spin=s.settledDrive=0;
  s.turn=s.drift=s.slide=s.overload=s.rollDelta=s.pitchDelta=0;
@@ -27,9 +29,9 @@ export function afterService(s){
 
 // Store a sample on the fixed tick crossing the gate. Rendering may
 // run several simulation steps later, especially on slower machines.
-export function practiceTick(s,gas,stop,step,mixed){
+export function practiceTick(s,gas,stop,step,mixed,solo=true){
  const before=s.laps.length,{s:from,v,started,lapStart}=s;
- s.tick(gas,stop,step);
+ s.tick(gas,stop,step,solo?recordExit:undefined);
  const lap=s.laps[before];
  if(lap&&mixed)lap.mixed=true;
  traceTick(s,from,v,started,lapStart,gas,lap,stop);

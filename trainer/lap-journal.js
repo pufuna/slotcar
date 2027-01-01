@@ -5,6 +5,7 @@ import {stintCondition} from './stint-condition.js';
 import {choices} from './setup.js';
 import {lapSetup,setupAtLine,crossingOrder} from './lap-setup.js';
 import {traceFor} from './practice-trace.js';
+import {lastExit} from './exit-trace.js';
 import {laneNumber,venues} from './track.js';
 import {classes} from './classes.js';
 import {csvRows,safeName} from './results.js';
@@ -83,6 +84,7 @@ export function practiceJournal(s,name,group=false){
  const entries=Array.from(lanes,([i,laps])=>{
   const n=laneNumber(i,course);
   const entry=stint(n,'Дорожка '+n,laps);
+  if(!group&&lastExit(laps))entry.exit=lastExit(laps);
   for(const [j,row] of entry.rows.entries()){
    const trace=traceFor(laps[j]);
    if(!group)row.build=tag(setupAtLine(laps[j],s.car),crossingOrder(laps[j]));

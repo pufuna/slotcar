@@ -20040,3 +20040,112 @@ test('SC54 polling and a 750 ms stall keep all 180 steps of a long trigger movem
  assert.equal(sent.length,45);assert.equal(trace.length,180);
  for(const [i,gas] of trace.entries())assert.ok(Math.abs(gas-(.4+.6*(i+1)/240))<1e-10);
 });
+
+import {lastExit,beforeExit,exitReason,exitCSV} from './exit-trace.js';
+
+test('Exit recording catches the actual lateral threshold before resetting velocity and preserves the timed lap',()=>{
+ const course=circuit('anaconda'),index=laneIndex(3,course);
+ const s=new Session(index,tunedProfile('prod24'),course);
+ const reference=new Session(index,s.car,course);
+ const marks=[];
+ for(let i=0;i<600&&!s.out;i++){
+  const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+  marks.push([s.s,gas*100]);
+  practiceTick(s,gas,.55,0,false);reference.tick(gas,.55,0);
+  assert.deepEqual([s.s,s.v,s.guideRise,s.overload,s.out],[reference.s,reference.v,reference.guideRise,reference.overload,reference.out]);
+ }
+ assert.ok(s.out&&s.started&&!s.laps.length);
+ const r=lastExit(s.laps);
+ assert.ok(r.lateral&&!r.clear&&r.load.at(-1)>100);
+ assert.equal(exitReason(r),'Боковая перегрузка');
+ assert.equal(s.v,0);assert.ok(Math.abs(r.speed.at(-1)-Math.hypot(s.loose.vx,s.loose.vz)*3.6)<1e-10);
+ assert.equal(r.speed.length,121);assert.equal(beforeExit(r,0),500);
+ assert.equal(beforeExit(r,120),0);
+ for(const [i,[at,gas]] of marks.slice(-121).entries()){
+  assert.equal(r.distance[i],at);assert.equal(r.gas[i],gas);
+ }
+ assert.equal(r.lap.at(-1),1);
+ assert.equal(lastExit(reference.laps),undefined);
+ const log=practiceJournal(s,'Вы');
+ assert.equal(log.entries[0].exit,r);
+ assert.equal(practiceJournal(s,'Вы',true).entries[0].exit,undefined);
+ assert.equal(sprintJournal(s,'Вы').entries[0].exit,undefined);
+ const csv=exitCSV(r,3).split('\r\n');
+ assert.equal(csv.length,122);assert.match(csv[1],/^"3";"1";"500,000";/);
+ assert.match(csv.at(-1),/;"Боковая перегрузка"$/);
+ assert.ok(!journalCSV(log).includes('Боковая перегрузка'));
+ finishPracticeDeslot(s);
+ const trace=traceDrive(s);
+ assert.equal(s.laps.length,1);assert.equal(s.laps[0].offs,1);
+ assert.equal(trace.time[intervals],s.laps[0].time);
+ assert.equal(lastExit(s.laps),r);
+});
+
+test('Exit recording identifies the lift threshold on worn G-7 tyres and ignores the marshal delay',()=>{
+ const s=new Session(7,tunedProfile('g7'),circuit('ufa'));
+ s.s=28.03;s.v=s.wheelSpeed=2.2;s.started=true;s.tyres.advance(1800);
+ s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/s.car.grip;
+ const k=new StagedThrottle({});k.select('ufa',1);k.setRise(75,55);
+ for(let i=0;i<30&&!s.out;i++)practiceTick(s,k.sample(1,dt),.55,0,false);
+ const r=lastExit(s.laps);
+ assert.ok(r.clear&&!r.lateral);assert.equal(r.lift.length,15);
+ assert.ok(r.lift.at(-2)<r.depth);assert.equal(r.lift.at(-1),1000*bladeTravel(s.car));
+ assert.equal(r.gas.at(-1).toFixed(1),'92.5');
+ assert.equal(r.load.at(-1),0);
+ assert.ok(r.clearance<.5);
+ const csv=exitCSV(r,1);
+ while(s.out)practiceTick(s,1,.55,0,false);
+ assert.equal(exitCSV(lastExit(s.laps),1),csv);
+ assert.ok(!JSON.stringify(s.laps).includes('lift'));
+});
+
+test('Exit recording survives lane and drawer swaps but not a fresh practice or another class',()=>{
+ const course=circuit('orsk'),bank=freshLanes(),cabinet=new PracticeCase();
+ const initial=laneIndex(1,course);
+ let s=new Session(initial,tunedProfile('prod24'),course,bank[initial]);
+ for(let i=0;i<500&&!s.out;i++)practiceTick(s,1,.55,0,false);
+ const a=lastExit(s.laps);assert.ok(a);
+ s=changePracticeLane(s,laneIndex(4,course),bank);
+ const book=practiceJournal(s,'Вы');
+ assert.equal(book.entries[book.selected].exit,undefined);
+ assert.equal(book.entries.find(e=>e.lane===1).exit,a);
+ const next=cabinet.exchange(s,cabinet.preview(s,tunedProfile('es24'),bank));
+ assert.equal(lastExit(next.laps),undefined);
+ s=cabinet.exchange(next,cabinet.preview(next,tunedProfile('prod24'),bank));
+ s=changePracticeLane(s,initial,bank);
+ assert.equal(lastExit(s.laps),a);
+ s=refitPractice(s,tunedProfile('prod24','black',{spur:36}));
+ assert.equal(lastExit(s.laps),a);
+ assert.notEqual(a.setup,lapSetup(s.car).key);
+ const fresh=new Session(initial,s.car,course);
+ assert.equal(lastExit(fresh.laps),undefined);
+ for(let i=0;i<500&&!fresh.out;i++)practiceTick(fresh,1,.55,0,false,false);
+ assert.ok(fresh.out);assert.equal(lastExit(fresh.laps),undefined);
+});
+
+test('Exit recording does not bridge service, a marshal trip or the timing line with invented samples',()=>{
+ const s=new Session(7,tunedProfile('es24'),circuit('ufa'));
+ for(let i=0;i<140;i++)practiceTick(s,0,.55,0,false);
+ assert.equal(lastExit(s.laps),undefined);
+ afterService(s);
+ function cross(){
+  s.s=s.track.length-.001;s.started=true;s.v=s.wheelSpeed=1;
+  practiceTick(s,.1,.55,0,false);
+  assert.ok(s.s>=0&&s.s<.01);
+  s.guideRise=bladeTravel(s.car)*.99;s.guideVelocity=1;
+  s.overload=.012;s.slide=1.5;
+  practiceTick(s,.8,.55,0,false);
+  assert.ok(s.out);
+  return lastExit(s.laps);
+ }
+ const first=cross();
+ assert.ok(first.clear&&first.lateral);
+ assert.equal(first.speed.length,2);
+ assert.deepEqual(Array.from(first.lap),[1,2]);
+ assert.ok(first.distance[0]>first.distance[1]);
+ finishPracticeDeslot(s);
+ const next=cross();
+ assert.notEqual(first,next);
+ assert.deepEqual(Array.from(next.lap),[2,3]);
+ assert.deepEqual(Array.from(first.lap),[1,2]);
+});

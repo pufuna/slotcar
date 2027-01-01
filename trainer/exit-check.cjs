@@ -1,0 +1,134 @@
+// Run electron exit-check.cjs after building. The --panel option isolates
+// the real journal and physics from the 3D room for quick layout checks.
+const {app,BrowserWindow}=require('electron');
+const {join}=require('node:path');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {buildSync}=require('esbuild');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+app.whenReady().then(async()=>{
+ const at=process.argv.indexOf('--shots'),panel=process.argv.includes('--panel');
+ const w=new BrowserWindow({width:1390,height:820,frame:false,useContentSize:true,
+  webPreferences:{partition:'exit-qa',backgroundThrottling:false,contextIsolation:true,sandbox:true}});
+ const wc=w.webContents,js=code=>wc.executeJavaScript(code);
+ let error;
+ wc.on('console-message',e=>{if(/Uncaught|CONTEXT_LOST|Shader Error/.test(e.message))error=e.message});
+ const file=join(__dirname,'index.html');
+ wc.session.webRequest.onBeforeRequest((d,done)=>done({cancel:d.resourceType==='script'}));
+ await w.loadFile(file);
+ wc.session.webRequest.onBeforeRequest(null);
+ await js("Object.assign(localStorage,{course:'anaconda',model:'prod24',graphicsQuality:'low',lane:'5',view:'pilot'});0");
+ if(!panel)await w.loadFile(file);
+ w.focus();wc.focus();
+ async function until(expression){
+  const limit=Date.now()+150000;
+  do{
+   if(error)throw Error(error);
+   if(await js(expression))return;
+   await sleep(120);
+  }while(Date.now()<limit);
+  throw Error('Timed out '+expression);
+ }
+ const scenario=`
+  import {openJournal} from './lap-journal-ui.js';
+  import {Session} from './simulation.js';
+  import {practiceTick} from './practice.js';
+  import {circuit,laneIndex} from './track.js';
+  import {practiceJournal,sprintJournal} from './lap-journal.js';
+  import {padUI} from './pad-ui.js';
+  import {driver} from './racing.js';
+  import {tunedProfile} from './setup.js';
+  window.el=id=>document.getElementById(id);
+  window.shown=id=>!!el(id).getClientRects().length;
+  window.click=id=>el(id).click();
+  window.read=id=>el(id).textContent;
+  window.openCase=(lift=false,complete=false)=>{
+   const course=circuit(lift?'ufa':'anaconda'),index=laneIndex(lift?1:3,course);
+   const p=tunedProfile(lift?'g7':'prod24'),s=new Session(index,p,course);
+   if(lift){
+    s.tyres.advance(1800);s.s=28.03;s.v=s.wheelSpeed=2.2;
+    s.started=true;s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/p.grip;
+   }
+   for(let i=0;i<500&&!s.out;i++){
+    const gas=lift?Math.min(1,.55+.45*(i+1)/18):s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+    practiceTick(s,gas,.55,0,false);
+   }
+   if(!s.out)throw Error('Missing departure');
+   if(complete){
+    const go=driver(s,1.5,()=>.5);
+    for(let i=0;i<13000&&!s.laps.length;i++)practiceTick(s,go(i),.55,0,false);
+   }
+   openJournal(practiceJournal(s,'Вы'));
+   window.raceLog=()=>openJournal(sprintJournal(s,'Вы'));
+  };
+  const nav=padUI({inspect:()=>false,running:()=>false});
+  let now=0;
+  window.pad=button=>nav({id:'qa',index:0,axes:[0,0,0,0],mapping:'standard',
+   buttons:Array.from({length:17},(_,i)=>({value:Number(button===i)}))},'',now+=30,.03);
+  window.tap=n=>{pad();pad(n);pad()};
+  window.fits=ids=>ids.map(id=>{
+   const e=el(id),r=e.getBoundingClientRect();
+   return [id,Math.ceil(e.scrollWidth-e.clientWidth),Math.ceil(e.scrollHeight-e.clientHeight),r.top>=0&&r.bottom<=innerHeight+1&&r.height>0];
+  });
+ `;
+ const source=buildSync({stdin:{contents:scenario,resolveDir:__dirname},bundle:true,write:false}).outputFiles[0].text;
+ await js(source+';0');
+ async function check(name,ids){
+  await js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
+  for(let i=0;i<2;i++)await js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
+  if(at>0)fs.writeFileSync(join(process.argv[at+1],name+'.jpg'),(await wc.capturePage()).toJPEG(95));
+  const bounds=await js('fits('+JSON.stringify(ids)+')');
+  console.log(name,bounds);
+  for(const [id,x,y,inside] of bounds)assert.ok(x<=1&&y<=1&&inside,id+' overflows');
+ }
+ const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack'];
+ if(!panel){
+  await until("shown('practice')&&!el('modal').open&&!!document.querySelector('[data-tool=body]')?.style.top");
+  await js("click('practice');0");
+  await until("document.body.classList.contains('driving')");
+  wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+  await until("read('pct')==='100%'||read('message').startsWith('Круг · ')");
+  console.log('Under power',await js("[read('roadSpeed'),read('lapClock'),read('badge'),read('pct')]"));
+  await until("read('message').startsWith('Круг · ')");
+  console.log('Departure',await js("[read('message'),read('badge')]"));
+  wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+  for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'J'});
+  await until("el('lapBook').open");
+  assert.ok(await js("shown('bookExit')"));
+  await js("click('bookExit');0");
+  assert.equal(await js("read('exitLane')"),'Дорожка 3');
+ }
+ // Reopen without waiting for the queued close event (slow renderer).
+ await js("el('lapBook').close();openCase();0");
+ console.log('Practice log',await js("[shown('bookExit'),shown('bookTrace'),read('bookCount'),el('lapBook').className]"));
+ assert.ok(await js("shown('bookExit')&&!shown('bookTrace')&&read('bookCount')==='0'"));
+ await js("click('bookExit');0");await until("shown('exitPosition')");
+ assert.equal(await js("read('exitReason')"),'Боковая перегрузка');
+ assert.equal(await js("read('exitSpeed')"),'41,4');
+ await check('exit',view);
+ await js("click('exitPrev');click('exitPrev');0");
+ assert.equal(await js("read('exitTime')"),'100');
+ await js("click('exitBack');tap(3);tap(4);0");
+ assert.equal(await js("read('exitTime')"),'50');
+ await js('tap(5);tap(1);0');
+ assert.ok(await js("shown('bookExit')&&!shown('exitPanel')"));
+ await js("click('bookClose');0");await sleep(250);
+ w.setContentSize(920,560);await sleep(300);
+ await js("openCase(true);click('bookExit');0");
+ assert.equal(await js("read('exitReason')"),'Подъём флажка от тяги');
+ assert.equal(await js("read('exitRise')"),'4,90 / 4,90 мм');
+ await check('lift',view);
+ wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+ wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+ await until("shown('bookExit')&&!shown('exitPanel')");
+ await js("el('lapBook').close();0");await sleep(250);
+ await js("openCase(false,true);0");
+ await check('journal',['lapBook','bookExit','bookTrace','bookBack']);
+ await js("click('bookTrace');0");await until("shown('tracePosition')");
+ await js("click('traceBack');click('bookClose');0");await sleep(250);
+ await js("raceLog();0");
+ assert.ok(await js("!shown('bookExit')&&!shown('exitPanel')"));
+ assert.equal(error,undefined);
+ console.log('Solo recording, lane, gamepad, trace and race isolation OK');
+ app.exit(0);
+}).catch(e=>{console.error(e);app.exit(1)});

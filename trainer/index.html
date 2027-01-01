@@ -487,10 +487,46 @@
  </div>
  <div class="bookBottom">
   <p id="bookNote"></p>
+  <button id="bookExit" hidden title="Последний вылет на этой дорожке · Y на геймпаде">Последний вылет</button>
   <button id="bookWear" hidden title="Износ и сервис · X на геймпаде">Износ и сервис</button>
   <button id="bookTrace" hidden>Разбор круга</button>
   <button id="bookCSV">Сохранить CSV</button><button id="bookBack" class="hot">Назад</button>
  </div>
+ <section id="exitPanel" aria-label="Последний вылет" hidden>
+  <div class="traceBar">
+   <strong id="exitLane"></strong><span id="exitLap"></span>
+   <strong id="exitReason"></strong>
+  </div>
+  <div class="traceContent">
+   <div class="tracePlan">
+    <svg id="exitMap" role="img"></svg>
+    <div id="exitMark"></div>
+   </div>
+   <div class="traceDetail">
+    <div class="traceStats">
+     <div><small>Скорость, км/ч</small><b id="exitSpeed"></b></div>
+     <div><small>Газ, %</small><b id="exitGas"></b></div>
+     <div><small>До вылета, мс</small><b id="exitTime"></b></div>
+    </div>
+    <div class="traceChart">
+     <svg id="exitPlot" viewBox="0 0 640 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+     <input id="exitPosition" aria-label="Момент до вылета" type="range" min="0" step="1">
+    </div>
+    <div class="traceAxis"><span id="exitBegin"></span><span>Вылет</span></div>
+   </div>
+  </div>
+  <div id="exitMeters">
+   <div><span>Боковая перегрузка</span><strong id="exitLoad"></strong><div><i id="exitLoadBar"></i></div></div>
+   <div><span>Подъём от тяги</span><strong id="exitRise"></strong><div><i id="exitRiseBar"></i></div></div>
+  </div>
+  <p id="exitNote"></p>
+  <div class="bookBottom">
+   <button id="exitPrev" title="На 50 мс назад · LB">−50 мс</button>
+   <button id="exitNext" title="На 50 мс вперёд · RB">+50 мс</button>
+   <button id="exitEnd">К вылету</button>
+   <button id="exitCSV">Данные CSV</button><button id="exitBack" class="hot">К кругам</button>
+  </div>
+ </section>
  <section id="analysis" aria-label="Разбор круга" hidden>
   <div class="traceBar">
    <strong id="traceLane"></strong>

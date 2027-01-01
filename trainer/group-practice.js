@@ -34,7 +34,7 @@ export class GroupPractice extends BotHeat{
   }
   return null;
  }
- move(car,gas,brake,choke){practiceTick(car,gas,brake,choke,false)}
+ move(car,gas,brake,choke){practiceTick(car,gas,brake,choke,false,false)}
  step(gas,brake,choke){
   if(this.player.finish!=null)return;
   super.step(gas,brake,choke);

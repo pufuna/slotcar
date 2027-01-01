@@ -178,7 +178,7 @@ export class Session{
    this.roll(this.wheelSpeed*dt,current);
   }else{this.thermal();this.loose=null;this.wheelSpeed=0}
  }
- tick(throttle,brake=.55,choke=0){
+ tick(throttle,brake=.55,choke=0,observe){
   remember(this);
   this.clock+=dt;
   this.contact.lane.advanceTime(dt);
@@ -284,7 +284,11 @@ export class Session{
   const kick=this.dynamicLift?0:angle*surge/(9.81*this.guideLoad)*.13;
   const excess=Math.max(Math.abs(this.slide),kick)-1;
   this.overload=Math.max(0,this.overload+dt*excess*(excess>0?1:2));
-  if(bladeClear||this.overload>(this.car.releaseLimit??.006)){
+  const lateral=this.overload>(this.car.releaseLimit??.006);
+  // Solo diagnostics need the actual thresholds and the speed before
+  // deslot() clears the driven state. Observe the force evaluation point.
+  if(observe)observe(this,bladeClear,lateral);
+  if(bladeClear||lateral){
    this.deslot(pose);return;
   }
   const advance=(previous+this.v)*.5*dt;

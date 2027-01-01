@@ -1,5 +1,5 @@
 import {stripeColor} from './lanes.js';
-import {openTrace,closeTrace} from './trace-ui.js';
+import {openTrace,closeTrace,openExit} from './trace-ui.js';
 import {saveCSV} from './results.js';
 import {conditionCSV} from './stint-condition.js';
 import {drawCondition} from './stint-condition-ui.js';
@@ -88,6 +88,8 @@ function motorChart(entry){
 
 export function openJournal(book,showWear=false){
  const dialog=$('lapBook'),lanes=$('bookLanes'),body=$('bookRows');
+ // A quick reopen may precede the previous dialog's queued close event.
+ if(dialog.classList.contains('analysing'))closeTrace();
  const {name,model,mode,course,practice,entries,qual,split}=book;
  const wear=$('bookWear'),panel=$('bookCondition');
  wear.hidden=!book.visits?.length&&!entries.some(e=>e.condition);
@@ -229,6 +231,10 @@ export function openJournal(book,showWear=false){
   wear.title=(inspect?'Время кругов':'Износ и сервис')+' · X на геймпаде';
   $('bookCSV').disabled=!inspect&&!session.count&&!distance;
   highlight?.();
+  const exit=$('bookExit'),entry=entries[selected];
+  const available=!inspect&&entry?.exit&&(!filter||book.builds[filter-1]?.spec.key===entry.exit.setup);
+  exit.hidden=!available;
+  exit.onclick=available?()=>openExit(course,entry,exit):null;
   if(inspect){
    $('bookTrace').hidden=true;
    const list=currentList();
@@ -312,7 +318,7 @@ export function openJournal(book,showWear=false){
    $(id).onchange=null;$(id).replaceChildren();
   }
   $('bookPicker').hidden=true;$('bookBuildPicker').hidden=true;
-  for(const id of ['bookPrev','bookNext','bookCSV','bookSort','bookTrace'])$(id).onclick=null;
+  for(const id of ['bookPrev','bookNext','bookCSV','bookSort','bookTrace','bookExit'])$(id).onclick=null;
  };
  draw();if(!dialog.open)dialog.showModal();
  buttons.get(selected)?.scrollIntoView({block:'nearest'});
