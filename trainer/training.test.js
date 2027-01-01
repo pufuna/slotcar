@@ -1388,6 +1388,62 @@ test('Trued foam wraps once without a seam, keeps both bore seats and rolls with
  }
 });
 
+test('Rear rims have one watertight turned section, with a clear bore and two seated lips in millimetres',()=>{
+ for(const {id} of classes)for(const rim of rims[id]){
+  const car=new Group();
+  car.scale.setScalar(drives[id].scale);
+  if(id==='es32')car.scale.set(.00081,drives[id].scale,.00077);
+  fitWheels(car,id,'black',{rim:rim.code});
+  const wheel=car.getObjectByName('rear-wheels'),{kit}=wheel.userData;
+  const radial=1000*car.scale.y,axial=1000*car.scale.z;
+  const label=id+' '+rim.code;
+  // Weld coincident points on the lathe seam and across material batches.
+  // Each oriented edge must have one opposite partner. A separate torus
+  // would also pass that check, so walk the meridian as a single loop.
+  const borders=new Set(),ids=new Map(),next=new Map();
+  let triangles=0;
+  for(const name of ['hubs','rims']){
+   const {attributes:{position:p},index}=wheel.getObjectByName(name).geometry;
+   const vertices=[];
+   for(let i=0;i<p.count;i++){
+    const x=p.getX(i)*radial,y=p.getY(i)*radial,z=p.getZ(i)*axial;
+    const r=Math.hypot(x,y),d=kit.edge-Math.abs(z);
+    assert.ok(r>=kit.axle/2&&r<=rim.diameter/2+.00001&&d>0&&d<=rim.width-.049,label);
+    const key=[x,y,z].map(v=>Math.round(v*10000)).join('/');
+    if(!ids.has(key))ids.set(key,ids.size);
+    vertices.push(ids.get(key));
+   }
+   triangles+=index.count/3;
+   for(let i=0;i<index.count;i+=3)for(let k=0;k<3;k++){
+    const a=index.getX(i+k),b=index.getX(i+(k+1)%3);
+    const u=vertices[a],v=vertices[b];
+    assert.notEqual(u,v,label);
+    const forward=u*65536+v;
+    const reverse=v*65536+u;
+    if(!borders.delete(reverse)){
+     assert.ok(!borders.has(forward),label);
+     borders.add(forward);
+    }
+    const cut=j=>Math.abs(p.getX(j))<.00001&&p.getY(j)>0&&p.getZ(j)>0;
+    if(cut(a)&&cut(b)&&p.getX(index.getX(i+(k+2)%3))>0){
+     assert.ok(!next.has(u),label);
+     next.set(u,v);
+    }
+   }
+  }
+  assert.equal(borders.size,0,label);
+  assert.ok(triangles<11264,label);
+  const start=next.keys().next().value;
+  let u=start;
+  do{
+   const v=next.get(u);
+   assert.ok(next.delete(u),label);
+   u=v;
+  }while(u!==start);
+  assert.equal(next.size,0,label);
+ }
+});
+
 test('All rear rims have a continuous sloping web recessed inside the tyre',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
@@ -11770,6 +11826,22 @@ test('Distant race cars keep their real shells, axle wear and moving wheels on e
      const box=new Box3().setFromObject(part,true);
      assert.ok([...box.min,...box.max].every(a=>Number.isFinite(a)&&Math.abs(a)<.09),id+' '+frame);
     }
+    // A black moulded lip must not flash silver on the first far frame.
+    // Sample the front face just inside the foam, on both sides.
+    const {kit}=axle.userData,lip=axle.getObjectByName('hubs').material.color;
+    const r=(kit.rim.diameter/2-.23)/(car.scale.y*1000);
+    wheel.updateWorldMatrix(true,false);
+    for(const sign of [-1,1]){
+     const from=wheel.localToWorld(new Vector3(0,r,sign*kit.edge/(car.scale.z*1000)));
+     const ray=new Raycaster(from,new Vector3(0,0,-sign));
+     const hit=ray.intersectObject(wheel)[0];
+     assert.ok(hit&&hit.distance<.0002,id+' '+frame);
+     const colour=wheel.geometry.attributes.color;
+     for(const i of [hit.face.a,hit.face.b,hit.face.c]){
+      assert.ok(Math.abs(colour.getX(i)-lip.r)<1e-6,id);
+     }
+    }
+    assert.ok(wheel.geometry.index.count/3<=824);
     const pos=wheel.geometry.attributes.position,fresh=pos.array.slice();
     state.restore();assert.deepEqual(visible(),full);
     car.setWear({leftLoss:.24,rightLoss:0});

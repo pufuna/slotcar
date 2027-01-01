@@ -3,6 +3,7 @@ import {formulaFront} from './formula-front.js';
 import {wheelKit, freshClearance} from './wheel-kit.js';
 import {bedFraction,referenceSpeed} from './wear.js';
 import {drives,hubInset} from './drive.js';
+import {rimProfile} from './rim-profile.js';
 import {grainFinish,unwrapFoam} from './materials.js';
 import {detailLevel} from './light.js';
 import * as T from 'three';
@@ -56,7 +57,8 @@ function rearWheels(car,x,stock,width,edge,kit){
  const rubber=[],alloy=[],dark=[],marks=[];
  const bore=kit.rim.diameter/(2*scale);
  const metallic=['magnesium','dural'].includes(kit.rim.material);
- const shaft=kit.axle/(2*scale);
+ const {b,w,tip,depth,hub,throat,boss}=rimProfile(kit);
+ const back=w-hubInset,root=[b-.88,depth+.19];
  const band=Math.min(1,(r-bore)/2.4);
  for(const sign of [-1,1]){
   const face=edge*sign;
@@ -66,12 +68,6 @@ function rearWheels(car,x,stock,width,edge,kit){
    const shell=new T.LatheGeometry(path,64);
    if(parts===rubber)unwrapFoam(shell,scale,car.scale.z*1000,sign);
    parts.push(shell.rotateX(sign*Math.PI/2).translate(0,0,face));
-  }
-  function ring(parts,radius,tube,depth){
-   parts.push(new T.TorusGeometry(radius,tube,8,64).translate(0,0,face-sign*depth));
-  }
-  function cylinder(parts,radius,len,depth,n=48){
-   parts.push(new T.CylinderGeometry(radius,radius,len,n).rotateX(Math.PI/2).translate(0,0,face-sign*depth));
   }
   // A trued cylinder with a light break on the inside and a larger
   // rounded outer shoulder. Cut the edge into the sponge itself. Angles
@@ -85,27 +81,26 @@ function rearWheels(car,x,stock,width,edge,kit){
   lathe(rubber,[[bore,width],[bore+.18*radial,width],...arc(.55,true),
    ...arc(.94,false),[bore+.28*radial,0],[bore+.12*radial,.04*axial],
    [bore,.21*axial],[bore,width]]);
-  // Open barrel and continuous conical web, viewed from the outside.
-  // Leave the bore open to the steel spindle on equipped cars.
-  const depth=width*(kit.rim.offset?.48:.28),hub=shaft+.98/scale;
-  lathe(dark,[[bore+.03,width],[bore+.03,.28],[bore-.06,.1],[bore-.28,.1],
-   [bore-.42,.28],[bore-.5,1.5],[bore-.7,depth-.85],[bore-.79,depth-.57],
-   [hub+.08,depth+.44],[hub,width-.27],[hub+.14,width-.08],[bore,width]]);
-  lathe(alloy,[[bore-.67,depth-.81],[bore-.84,depth-.72],[hub+.22,depth+.18],
-   [hub,depth+.12],[hub-.1,depth-.6],[hub-.28,depth-.68],[shaft+.13,depth-.68],
-   [shaft+.01,depth-.5],[shaft+.01,width-hubInset],[hub,width-hubInset]]);
-  // A plastic barrel has a dark moulded lip around its metal insert.
-  const lip=metallic?alloy:dark;
-  ring(lip,bore-.29,.069,.17);
-  ring(dark,shaft+.32,.063,depth-.68);
-  if(!kit.spindle)cylinder(dark,shaft,.21,depth-.15);
-  // Turned lip. A recessed screw and socket mark the clamping hub.
-  ring(lip,bore-.38,.044,.16);
-  if(!kit.spindle){
-   cylinder(alloy,shaft*.94,.25,depth-.29);
-   const recess=sign*(edge-depth+.46);
-   dark.push(new T.CylinderGeometry(.28,.28,.13,6).rotateX(Math.PI/2).translate(0,0,recess));
-  }
+  // Turn both faces from a single closed section in physical mm. The
+  // rim and barrel meet along two shared circles, without floating trim.
+  // Keep the seat against the sponge and the inboard land at the washer.
+  const turn=(parts,profile)=>lathe(parts,profile.map(([radius,d])=>[radius/scale,d/(car.scale.z*1000)]));
+  // Rounded lip, straight barrel, then the back of the recessed web.
+  turn(dark,[root,[b-.64,depth+.21],[b-.53,depth+.44],[b-.53,w-.39],
+   [b-.47,w-.19],[b-.31,w-.09],[b-.1,w-.09],[b,w-.21],
+   [b,.24],[b-.04,.15],[b-.13,.09],[b-.23,.08],[b-.32,.11],
+   [b-.41,.19],[b-.47,.33],[b-.49,.54],[b-.49,depth-1.42],
+   [b-.55,depth-1.22],[b-.66,depth-1.07],throat]);
+  // One uninterrupted cone, a fillet at the boss and a shallow turned
+  // groove on its end. The real shaft shows through the open bore.
+  turn(alloy,[throat,boss,[hub+.22,depth+.37],
+   [hub+.08,depth+.3],[hub,depth+.14],[hub,depth-.49],
+   [hub-.04,depth-.62],[hub-.15,depth-.72],[hub-.3,depth-.75],
+   [tip+.48,depth-.75],[tip+.43,depth-.69],[tip+.37,depth-.75],
+   [tip+.18,depth-.75],[tip+.07,depth-.69],[tip+.01,depth-.57],
+   [tip+.01,back-.11],[tip+.12,back],[hub-.14,back],
+   [hub,back-.15],[hub,depth+1.93],[hub+.09,depth+1.66],
+   [hub+.33,depth+1.49],root]);
   // A short paint witness mark makes rotation visible at inspection speed.
   marks.push(new T.TorusGeometry(r-1.6*band,.19*band,6,9,.29).scale(1,1,.085).translate(0,0,face-sign*.01*band));
  }

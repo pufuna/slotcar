@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {bellSpec} from './equipment.js';
 import {shellParts} from './shell-detail.js';
 import {bellFit} from './bell-fit.js';
+import {rimProfile} from './rim-profile.js';
 
 // At 100 px per car the commutator, ball races and tooth gaps are each
 // narrower than one pixel. Batch their exterior outline in chassis space.
@@ -24,17 +25,17 @@ function batch(name){
  };
 }
 const cylinder=(r,h)=>new T.CylinderGeometry(r,r,h,16).rotateX(Math.PI/2);
-function runningGear(frame,wheel){
+function runningGear(frame,wheel,axial){
  const {edge,f,scaleMM,half,width,height,shaftR,bl,unit,pinionZ,faceWidth,pitchRadius,pitch,face}=frame.userData.outline;
  const {add,mesh}=batch('race-drive');
  const {x,y,z}=frame.getObjectByName('gear-bearing').position;
  const metal=0x9ca1a6;
- const spindle=wheel.userData.kit;
+ const {kit}=wheel.userData;
  // The axle and gear live under the reflected frame, the motor on a
  // separate angled seat which cancels the scale of the ES-32 mould.
  const stretch=wheel.parent.scale.x;
  add(new T.BoxGeometry(111,.85,2*(f?14:edge-2.5)).translate(3,1.52,0),0x55585e);
- add(cylinder(spindle.axle/(2*scaleMM),2*(spindle.edge-spindle.rim.width*.28)/scaleMM)
+ add(cylinder(kit.axle/(2*scaleMM),kit.spindle.length/axial)
   .scale(stretch,1,1).translate(x,y,0),metal);
  const teeth=frame.getObjectByName('teeth');
  add(cylinder(f?6.55:pitch,face).scale(stretch,1,1).translate(x,y,z+teeth.position.z),teeth.material.color);
@@ -64,13 +65,20 @@ function rollingPair(car,wheel,units){
  const {kit}=wheel.userData,mm=units*car.scale.y;
  const r=kit.radius/mm,bore=kit.rim.diameter/(2*mm),width=kit.rim.width/(units*car.scale.z);
  const edge=kit.edge/(units*car.scale.z),sponge=wheel.getObjectByName('tyres').material.color;
- const alloy=wheel.getObjectByName('rims').material.color;
+ const alloy=wheel.getObjectByName('rims').material.color.clone().multiplyScalar(.48);
+ const barrel=wheel.getObjectByName('hubs').material.color;
+ const {b,w,tip,depth,throat,boss}=rimProfile(kit);
+ const section=points=>points.map(([radius,d])=>[radius/mm,d/(units*car.scale.z)]);
+ const lip=section([[b,0],[b-.43,.16],throat]);
+ const cone=section([throat,boss,[tip,depth-.6],[tip,w],[b,w]]);
  for(const s of [-1,1]){
   const face=edge*s;
   const turn=(path,color)=>add(new T.LatheGeometry(path.map(([a,z])=>new T.Vector2(a,-z)),20)
    .rotateX(s*Math.PI/2).translate(0,0,face),color);
-  turn([[bore,width],[r,width],[r,.35],[r-.25,0],[bore,0],[bore,width]],sponge);
-  turn([[bore,width],[bore,0],[bore-.4,0],[1.2,width*(kit.rim.offset?.48:.28)],[1.2,width],[bore,width]],alloy);
+  // Omit the buried cylindrical seat to pay for the separate lip.
+  turn([[bore,width],[r,width],[r,.35],[r-.25,0],[bore,0]],sponge);
+  turn(lip,barrel);
+  turn(cone,alloy);
   add(new T.BoxGeometry(.8,1,.2).translate(0,r-.7,face),0xf6c868);
  }
  const pair=mesh();wheel.add(pair);
@@ -114,7 +122,7 @@ function prepare(car,units=1000){
  const state={level:0,show(open=false){
   const far=state.level===2;
   if(far){
-   drive??=runningGear(frame,wheel);
+   drive??=runningGear(frame,wheel,units*car.scale.z);
    rolling??=rollingPair(car,wheel,units);
    if(units===1){
     const sample=wheel.getObjectByName('tyres');

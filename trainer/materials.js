@@ -85,29 +85,40 @@ export function grainFinish(material,kind,detailLevel,wear={value:0},bed,section
     }
    `,
    rim:`
-    // The open cone gets less bounce behind the turned lip. Use
-    // world-space normals for a stable highlight while the axle turns.
-    float depth=wheelSection.x-abs(localPos.z);
+    // Occlusion from the nearest opening of the through barrel.
+    // Keep a dark return around the insert even at the lower presets.
+    float z=wheelSection.x-abs(localPos.z);
+    float depth=min(z,wheelSection.y-z);
     float radius=length(localPos.xy);
-    float lip=1.-smoothstep(.04,.44,abs(wheelSection.z-radius-.31));
-    float recessed=smoothstep(.35,.47*wheelSection.y,depth);
+    float radial=radius/wheelSection.z;
+    float lip=smoothstep(.88,.96,radial)*(1.-smoothstep(.0,.73,depth));
     float metal=wheelSection.w;
-    float radial=texture2D(grainMap,vec2(.37,radius*.057)).g-.5;
-    float tool=texture2D(grainMap,vec2(depth*.063,.29)).b-.5;
-    // Concentric marks on the turned cone. Use axial tool paths
-    // inside the straight part of the barrel.
-    float face=smoothstep(.15,.55,abs(normalize(cross(dFdx(localPos),dFdy(localPos))).z));
-    float grain=mix(tool,radial,max(lip,face));
-    float turn=cos(89.*radius+.7*radial)*(1.-smoothstep(.015,.055,fwidth(radius)));
-    vec3 viewDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
-    vec3 ray=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
-    float grazing=1.-clamp(dot(viewDir,normal),0.,1.);
-    float strip=pow(max(0.,ray.y),mix(6.,22.,metal));
-    float polish=metal*(1.+.44*grain);
-    outgoingLight*=1.-recessed*(.59-.23*metal);
-    outgoingLight*=1.+(.055+.34*metal)*grain+.09*metal*face*turn;
-    outgoingLight+=mix(vec3(.74,.82,.92),vec3(1.,.96,.89),strip)
-      *(.016+.32*polish+.05*lip)*(strip+.18*lip+grazing*grazing*.33);
+    float recess=smoothstep(.01,.32,depth/wheelSection.y);
+    float mould=(1.-step(.9,metal))*smoothstep(.63,.82,radial);
+    float ao=1.-recess*(.50+.32*smoothstep(.45,.87,radial));
+    outgoingLight*=ao*(1.-.89*mould*step(.5,metal));
+    outgoingLight+=vec3(.014,.016,.019)*lip;
+    if(detailLevel>1.5){
+     // Tool paths follow the face on the cone and the axis in the barrel.
+     // Filter fine concentric cuts as the wheel shrinks on screen.
+     float face=smoothstep(.15,.55,abs(normalize(cross(dFdx(localPos),dFdy(localPos))).z));
+     float tool=texture2D(grainMap,vec2(depth*.063,.29)).b-.5;
+     float grain=mix(tool,texture2D(grainMap,vec2(.37,radius*.057)).g-.5,max(lip,face));
+     float turn=cos(89.*radius+.7*grain)*(1.-smoothstep(.015,.055,fwidth(radius)));
+     vec3 viewDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+     vec3 ray=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
+     float grazing=1.-clamp(dot(viewDir,normal),0.,1.);
+     float polish=metal*(1.-.84*mould);
+     // Reflected ceiling and worktop stay still as the spindle turns.
+     float sky=smoothstep(-.4,.74,ray.y);
+     float strip=pow(max(0.,ray.y),mix(6.,22.,polish));
+     float glint=pow(max(0.,dot(ray,vec3(-.8,.6,0.))),18.);
+     outgoingLight*=1.+(.055+.34*polish)*grain+.14*polish*face*turn;
+     outgoingLight*=1.-.35*polish*(1.-sky);
+     outgoingLight+=mix(vec3(1.,.86,.68),vec3(.84,.92,1.),sky)
+       *(.024+.47*polish+.075*lip)*(.22+.78*ao)
+       *(strip+.57*glint+.16*lip+grazing*grazing*.33);
+    }
    `,
    plywood:`
     vec3 q=localPos;
@@ -129,7 +140,7 @@ export function grainFinish(material,kind,detailLevel,wear={value:0},bed,section
    `
   };
   shader.fragmentShader=(wheel?contactShader+'uniform vec4 wheelSection;uniform float tyreWear;uniform vec2 tyreBed;uniform vec3 laneLight;':'')+coords+'uniform float detailLevel;uniform sampler2D grainMap;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    ${foam?finishes.foam:'if(detailLevel>1.5){'+finishes[kind]+'}'}
+    ${wheel?finishes[kind]:'if(detailLevel>1.5){'+finishes[kind]+'}'}
     ${wheel?'outgoingLight*=laneLight*localShadow(cameraPosition-inverseTransformDirection(normalize(vViewPosition),viewMatrix)*length(vViewPosition));':''}
     #include <opaque_fragment>`);
  };
