@@ -14,7 +14,7 @@ export function driverSurface(shader,style,id){
   groom:{value:groomMap()},
   strandTile:{value:strandMap()},
   taperTile:{value:taperMap()},
-  lockTile:{value:style.cut==='short'||style.cut==='swept'?lockMap():strandMap()},
+  lockTile:{value:style.cut==='cap'||style.cut==='crop'?strandMap():lockMap()},
   skinTile:{value:skinMap()},
   combStyle:{value:haircut(style.cut,id)},
   hairTint:{value:new Color(style.hair)},
@@ -30,6 +30,12 @@ export function driverSurface(shader,style,id){
     vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
     float soften=finish.y>3.5?.85:mix(1.,.64,smoothstep(.15,.43,finish.y));
     objectNormal=normalize(mix(objectNormal,n,soften));
+   }
+   if(finish.z== -3.&&finish.y==2.){
+    // Ease the tied section back into the normals of the combed scalp.
+    float root=smoothstep(9.,11.,floor(finish.x));
+    vec3 n=normalize((position-vec3(0.,.11,-.009))*vec3(1.47,1.,.86));
+    objectNormal=normalize(mix(objectNormal,n,.84*root));
    }
    if(finish.z== -8.){
     // A steeper optical dome over the iris (7.9 mm radius) keeps the
@@ -70,6 +76,10 @@ export function driverSurface(shader,style,id){
    vFinish.z=-9.;
   }
   if(finish.z== -16.||finish.z== -4.||finish.z== -3.||finish.z== -2.){vPlate=finish.y;vFinish.y=0.;}
+  if(finish.z== -3.&&(finish.y==2.||finish.y==3.)){
+   float root=finish.y==2.?smoothstep(9.,11.,floor(finish.x)):0.;
+   vFinish.x=mix(.72,.78,root);
+  }
   if(finish.z== -5.){
    vPlate=finish.y*(1.-dot(boneMatX[1].xyz,boneMatY[1].xyz));
    vFinish.y=0.;

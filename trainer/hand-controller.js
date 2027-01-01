@@ -226,6 +226,6 @@ export function driverMaterial(style,firstHead,id){
   expressionShader(shader,expression);
   wristMaterial(shader,clock);
  };
- m.customProgramCacheKey=()=> 'driver-finishes-23';
+ m.customProgramCacheKey=()=> 'driver-finishes-24';
  return m;
 }

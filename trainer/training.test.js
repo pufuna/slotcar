@@ -18245,7 +18245,7 @@ test('Scalp profiles meet across the polar seam and the strand tile is shared at
    assert.equal(shader.uniforms.strandTile.value,map);
    assert.equal(shader.uniforms.taperTile.value,taperMap());
    assert.ok(shader.fragmentShader.includes("textureLod(taperTile"));
-   const longer=style.cut==='short'||style.cut==='swept';
+   const longer=['short','swept','tied','bun'].includes(style.cut);
    assert.equal(shader.uniforms.lockTile.value,longer?lockMap():map);
    assert.equal(shader.uniforms.combStyle.value.z,haircut(style.cut,0).z);
    assert.ok(shader.vertexShader.includes('mat3(skinMatrix)*fibre'));
@@ -19202,6 +19202,70 @@ test('Both gathered cuts have swept temple strands and individually wound locks 
   releaseStanding(rig);
  }
  assert.ok(knots.size>=4);
+});
+
+test('Gathered hair carries a continuous winding and the highlight follows the bent strands',()=>{
+ function inspect(rig,style){
+  const g=rig.mesh.geometry,{position,finish,nail}=g.attributes;
+  const bun=style.cut==='bun',layer=bun?3:2,vertices=[];
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)===-3&&finish.getY(i)===layer)vertices.push(i);
+  }
+  const point=i=>new Vector3().fromBufferAttribute(position,vertices[i]);
+  const key=i=>finish.getX(vertices[i]);
+  const angle=i=>8*(key(i)-Math.floor(key(i))-.5);
+  const wrapped=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  function tangent(i){
+   const k=vertices[i];
+   assert.equal(nail.getX(k),0);
+   const v=new Vector3(nail.getY(k)-128,nail.getZ(k)-128,nail.getW(k)-128);
+   assert.ok(Math.abs(v.length()-127)<1);
+   return v.normalize();
+  }
+  const sides=bun?26:18,rows=bun?13:15,bands=bun?23:27,levels=bun?11:9;
+  assert.equal(vertices.length,sides*rows+2*bands*levels);
+  // Follow a constant azimuth on the tail, or a helix on the bun.
+  // Compare the stored tangent to the independently interpolated
+  // neighbours, including across the angular seam.
+  const delta=bun?.187*sides/(2*Math.PI):0;
+  const at=(r,c)=>r*sides+(sides+c)%sides;
+  for(let r=0;r<rows;r++)for(let c=0;c<sides;c++){
+   const k=at(r,c);
+   assert.equal(Math.floor(key(k)),r);
+   assert.ok(Math.abs(wrapped(angle(at(r,c+1))-angle(k))-2*Math.PI/sides)<.00002);
+   if(r===0||r===rows-1)continue;
+   const prev=point(k-sides).lerp(point(at(r-1,c-1)),delta);
+   const next=point(k+sides).lerp(point(at(r+1,c+1)),delta);
+   assert.ok(tangent(k).angleTo(next.sub(prev))<.025);
+  }
+  // The secondary locks have different lengths and bends. Check
+  // their own centre lines and both edges all the way to the ends.
+  const centre=i=>angle(i)+.5*wrapped(angle(i+1)-angle(i));
+  for(let b=0;b<bands;b++){
+   const base=rows*sides+2*b*levels;
+   for(let j=0;j<levels;j++){
+    const left=base+2*j;
+    const a=wrapped(angle(left+1)-angle(left));
+    assert.ok(a>0&&a<.32);
+    assert.ok(Math.abs(wrapped(centre(left)-centre(base)))<.00002);
+    for(const i of [left,left+1]){
+     assert.equal(Math.floor(key(i)),bun?j+1:j);
+     const prev=point(j?i-2:i),next=point(j===levels-1?i:i+2);
+     assert.ok(tangent(i).angleTo(next.sub(prev))<.009);
+    }
+   }
+  }
+  releaseStanding(rig);
+ }
+ for(let id=0;id<48;id++){
+  const style=driverStyle(id);
+  if(['bun','tied'].includes(style.cut))inspect(prizeWinner(id),style);
+ }
+ for(const cut of [3,4]){
+  const style=localStyle({cut,glasses:1});
+  inspect(prizeWinner(0,style),style);
+  inspect(steward(0,true,style),style);
+ }
 });
 
 test('Short and long ponytail ends flex independently and stay coupled to the same bundle',()=>{

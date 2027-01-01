@@ -238,7 +238,7 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
      const z=v*sin(tilt)+cos(beta)*cos(tilt);
      const a=Math.atan2(x,z);
      const t=clamp(1-acos(y)/edgeAngle(a),0,1);
-     const lift=(1.16+.42*rand)*bow-3.6*(1-bow)**2;
+     const lift=(.82+.34*rand)*bow-3.6*(1-bow)**2;
      const shade=lock(p,a,t,lift);
      finish(.59+.18*u,4+2*n+.5+.5*dir,-3);
      vertex(p.x,p.y,p.z,hair,shade*(1+.14*rand+.063*dir));
@@ -432,13 +432,14 @@ export const strandAxis=`
    axis=mix(axis,flow/max(1.e-5,length(flow)),smoothstep(.0,.13,r));
   }
   if(abs(combStyle.z)<.25)axis=vec3(0.,combStyle.z>.05?.46:.098,-1.);
-  if(finish.y==2.){
-   float d=max(0.,.093-position.y);
-   axis=vec3(-.254*cos(d*41.),1.,.11+.77*smoothstep(.054,.103,position.y)-.23*smoothstep(.076,.124,d));
-  }
-  if(finish.y==3.){
-   float v=dot(position.yz-vec2(.158,-.108),vec2(.888,.46));
-   axis=vec3(v,-.888*position.x,-.46*position.x);
+  if(finish.y==2.||finish.y==3.){
+   // gatheredHair stores the rest tangent in the unused hand channels.
+   // Unpack angle before interpolation to avoid a seam around the coil.
+   float phase=(fract(finish.x)-.5)*8.;
+   vHeadX=vec3(sin(phase),cos(phase),floor(finish.x));
+   vec3 strand=normalize(nail.yzw-128.);
+   float root=finish.y==2.?smoothstep(9.,11.,vHeadX.z):0.;
+   axis=mix(strand,axis,root);
   }
   vec3 fibre=axis-scalpNormal*dot(axis,scalpNormal);
   vStrandAxis=mat3(modelViewMatrix)*mat3(skinMatrix)*fibre;
@@ -476,34 +477,34 @@ export const hairMaterial=`
    curve=mix(curve,sweep*heading*(along-.48)+.016*sin(6.6*along+seed+q.x*5.),crown);
   }
   if(abs(combStyle.z)<.25){
-   // The axis passes through the elastic for the tail and through
-   // the base of the twist for the bun.
-   float slope=combStyle.z>.05?.46:.098;
-   section=vec2(p.x,p.y-106.+slope*(p.z+9.))/88.;
+   // Pull the roots towards the knot, breaking the radial lines into
+   // waves of different lengths. Both charts meet behind the elastic.
+   bool bun=combStyle.z>.05;
+   float slope=bun?.46:.098;
+   section=vec2(p.x+(bun?0.:3.),p.y-(bun?106.:89.)+slope*(p.z+9.))/88.;
    along=-q.z;
-   curve=.063*along;
+   vec2 gather=section*4.6+along*vec2(1.7,-.85)+seed;
+   float bend=grain(gather),curl=grain(gather*2.7+.3*seed);
+   curve=.063*along+(.072*bend+.017*curl)*smoothstep(.1,.55,length(section));
+   along+=.044*bend;
   }
-  if(t>1.5&&t<3.5){
-   float below=max(0.,93.-p.y);
-   float x=6.2*sin(below*.041)-3.+2.21*sin(seed+below*.053)*smoothstep(0.,66.,below);
-   // Measure distance normal to the band at the tie and along the
-   // centre of the loose section further down. Both maps meet smoothly.
-   float z=-149.+.0019*(p.y-9.)*(p.y-9.);
-   float root=smoothstep(48.,89.,p.y);
-   section=vec2(p.x-x,mix((p.z-z)*1.12,dot(p.yz-vec2(95.,-124.),vec2(-.674,.739)),root))/19.;
-   along=p.y*.011;
-   curve=-.14*sin(below*.039);
-   repeatCount=2.;
-   if(t>2.5){
-    vec2 d=p.yz-vec2(158.,-108.);
-    float height=dot(d,vec2(.46,-.888));
-    section=vec2(p.x-.11*height,dot(d,vec2(.888,.46)))/38.;
-    along=atan(height,length(section)*38.)*.7;
-    curve=-.91*along-.58*(1.-length(section));
-    repeatCount=3.;
-   }
+  // Hide the change of chart underneath the two turns of the band.
+  if((t>2.5&&t<3.5)||(t>1.5&&t<2.5&&vHeadX.z<9.)){
+   // Actual row of the loose hair, independent of the animated bones.
+   // A narrow lock keeps its azimuth as it bends or curls into the bun.
+   float row=vHeadX.z;
+   section=vHeadX.xy;
+   along=t<2.5?row*.148:row*.112;
+   repeatCount=t<2.5?2.:3.;
+   curve=.026*sin(4.3*along+.57*seed)+.012*sin(8.7*along+1.12*seed);
   }
   spread=length(section);
+  if(t>1.5&&t<3.5){
+   // Fade the glints at the tucked centre and the two hidden end caps.
+   float row=vHeadX.z;
+   spread*=t<2.5?mix(.17,.95,smoothstep(0.,2.8,row)):
+    1.-smoothstep(8.,12.,row);
+  }
   // Twist the flow gradually around a small off-centre whorl instead
   // of converging in straight lines at the top of a short haircut.
   if(abs(combStyle.z)>.25){
@@ -829,11 +830,38 @@ export const hairMaterial=`
     fibreGlint.y*=1.+centre*(.78*growth-.21);
    }
   }
+  if(abs(combStyle.z)<.25){
+   // Streaks over the temples fan out into shorter hairs. Use the same
+   // winding on both sides of the wrap. Mips handle foreshortening.
+   vec2 side=vec2(sin(a),cos(a));
+   float warp=grain(6.7*side+vec2(3.1,-4.7)*h+combStyle.w);
+   float mass=grain(19.2*side+vec2(4.6,5.1)*h+.41*combStyle.w);
+   float free=step(1.5,t)*(1.-step(3.5,t));
+   if(t<2.5)free*=1.-smoothstep(8.7,9.3,vHeadX.z);
+   float wraps=mix(2.,1.,free);
+   float stretch=mix(1.23,.9,free);
+   float level=log2(max(1.,max(pitch*110.*wraps,px*2.25)));
+   vec2 uv=vec2(a*.159154943*wraps+.012*warp+.003*mass,h*stretch+.041*mass)+.39*combStyle.w;
+   vec2 tufts=textureLod(lockTile,uv,level).rg-128./255.;
+   vec2 lower=vec2(a*.159154943*(wraps+1.)-.015*warp+.006*sin(6.*h+side.y),
+                    h*2.06-.039*mass+.25*combStyle.w);
+   vec2 crossing=textureLod(strandTile,lower,level+.34).rg-.5;
+   float mixIn=smoothstep(-.23,.47,mass-.31*warp+.79*tufts.r);
+   float scatter=mix(1.89*tufts.r+.23*mass,1.66*crossing.r-.067,mixIn);
+   light=light*(.34+.66*(1.-fine))+body*fine*(scatter+.79*strand.r+.17*warp+.27*mass);
+   fibreGlint.x+=body*fine*(.49*tufts.g+.36*crossing.g+.078*warp);
+   fibreGlint.y*=1.+body*fine*clamp(2.1*tufts.r+.85*crossing.r+.46*mass,-.78,1.28);
+   flowing=fine;
+  }
   col*=max(.22,1.+light+(1.-.71*flowing)*(1.86*strand.r+.73*strand.g));
   if(t>1.5&&t<3.5){
    // Occlusion immediately under the elastic and the tucked-in coil.
    float band=dot(p.yz-vec2(95.,-124.),vec2(.739,.674));
    float shadow=t<2.5?spot(vec2(band*.129,0.)):1.-smoothstep(.12,.54,spread);
+   if(t<2.5){
+    float socket=smoothstep(9.,11.5,vHeadX.z)*smoothstep(94.,125.,-p.z);
+    col*=1.-.36*socket*spot(vec2(p.x*.024,(p.y-109.)*.023));
+   }
    fibreGlint.y*=1.-.78*shadow;
    return col*(1.-.46*shadow);
   }
