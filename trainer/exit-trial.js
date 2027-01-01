@@ -1,4 +1,5 @@
 import {Session,dt} from './simulation.js';
+import {unseated} from './motion.js';
 import {StagedThrottle} from './stages.js';
 
 // Only solo practice calls this, before applying the next input. Share fixed
@@ -54,9 +55,14 @@ function run(r,state,press,ms){
  const s=pressSnapshot(state),keys=new StagedThrottle({});
  keys.rise=ms;
  const n=r.gas.length,blank=()=>Array(n).fill(null);
- const out={ms,press,off:null,speed:blank(),wheel:blank(),gas:blank(),power:blank(),request:blank(),lift:blank(),load:blank(),gap:blank()};
+ const out={ms,press,off:null,speed:blank(),wheel:blank(),gas:blank(),power:blank(),request:blank(),
+  lift:blank(),load:blank(),gap:blank(),distance:blank(),slide:blank(),drift:blank(),drive:blank(),rolling:blank()};
  let i=press,changed=false;
  function observe(t,clear,lateral,request){
+  // Sample the position before the step advances the guide, just as
+  // recordExit does. A speed integral alone would lose the rear yaw.
+  out.distance[i]=t.s;out.slide[i]=t.slide;out.drift[i]=t.drift;
+  out.drive[i]=t.driveTravel;out.rolling[i]=t.rollTravel;
   out.speed[i]=t.v*3.6;
   out.wheel[i]=t.wheelSpeed;
   out.power[i]=t.throttle;out.request[i]=request;
@@ -79,6 +85,7 @@ function run(r,state,press,ms){
     !close(s.previous.s,r.distance[i])||!close(out.load[i],r.load[i])||!close(out.lift[i],r.lift[i]))return null;
   }
  }
+ if(ms&&s.loose)out.releasedBody=unseated(s.loose,s.car);
  if(!ms)return out.off===n-1&&out.clear===r.clear&&out.lateral===r.lateral;
  return changed?out:null;
 }

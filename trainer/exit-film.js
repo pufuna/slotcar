@@ -46,6 +46,11 @@ export function filmPose(report,track,frame){
    drive:at(a.drive,b.drive),roll:at(a.rollTravel,b.rollTravel),damage:a.damage,
    speed:at(a.speed,b.speed),wheel:at(a.wheel,b.wheel),gas:k===0&&t===0?report.gas[exit]:null};
  }
+ return guidedFrame(report,track,car,damage,i,t,exit);
+}
+
+function guidedFrame(report,track,car,damage,i,t,exit){
+ const at=(a,b)=>a+(b-a)*t;
  const j=Math.min(i+1,exit),a=report.distance[i],b=report.distance[j];
  // Interpolate on the groove. A chord between Cartesian points could cut
  // across an inner rail, and the lap clock can reset anywhere in the clip.
@@ -55,4 +60,17 @@ export function filmPose(report,track,frame){
   value('load')*(car.releaseLimit??.006)/100,value('lift')/1000);
  return {body,distance:s,loose:false,damage,drive:value('drive'),roll:value('rolling'),
   speed:value('speed'),wheel:value('wheel'),gas:report.gas[i]};
+}
+
+// The two drives share a clock only from the press up to the first
+// release. Outside this interval don't extrapolate or park a second car.
+export function trialPose(report,trial,track,frame){
+ const last=trial.off??releaseFrame(report);
+ if(frame<trial.press||frame>last)return null;
+ const {car,damage}=filmFor(report),i=Math.floor(frame),t=frame-i;
+ const v=guidedFrame(trial,track,car,damage,i,t,last);
+ if(frame===trial.off){v.body=trial.releasedBody;v.loose=true}
+ const a=trial.gap[i],b=trial.gap[Math.min(i+1,last)];
+ v.gap=a+(b-a)*t;
+ return v;
 }

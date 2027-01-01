@@ -38,7 +38,7 @@ export function padReader(){
     :edge(14)?'showOrder':edge(15)?'showCondition':edge(12)?'showNames':undefined;
   }
   previous=buttons;device=id;
-  return {action,panel,x:stick(axes[2]),y:stick(axes[3]),zoom:stick((buttons[7]||0)-(buttons[6]||0))};
+  return {action,panel,lt:pad?.mapping==='standard'&&pressed(6),x:stick(axes[2]),y:stick(axes[3]),zoom:stick((buttons[7]||0)-(buttons[6]||0))};
  };
 }
 
@@ -189,7 +189,7 @@ export function padUI(ui){
   if(!deskPad)deskTrigger=null;
   else if(pad.buttons[7]?.value<=.18)deskTrigger=pad.index+':'+pad.id;
   const freeRT=deskPad&&deskTrigger===pad.index+':'+pad.id;
-  const {action,panel,x,y,zoom}=read(pad,freeRT||inspecting&&!menu&&channel==='b7'?'':channel,now);
+  const {action,panel,lt,x,y,zoom}=read(pad,freeRT||inspecting&&!menu&&channel==='b7'?'':channel,now);
   if(menu===$('layoutView')&&(x||y||zoom))ui.layoutViewer.move(x,y,zoom,Math.min(delta,.06));
   if((menu===$('studio')||menu===$('mould')||menu===$('modal')&&(!$('tunePanel').hidden||menu.classList.contains('serviceDesk')))&&(x||y||zoom))ui.desk.orbit(x,y,zoom,Math.min(delta,.06));
   if(!menu){
@@ -240,9 +240,10 @@ export function padUI(ui){
     }
     if(available($('filmCursor'))){
      // Same LT+X / LT+Y edges used for the camera and stations on track.
-     const key=panel==='lens'?'filmLimit':panel==='stations'?'filmPeak':
+     const key=lt&&action==='accept'&&!$('filmPair').hidden?'filmPair':panel==='lens'?'filmLimit':panel==='stations'?'filmPeak':
       {accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:'filmRail'}[action];
-     if(key){if(available($(key)))$(key).click()}
+     // In comparison mode the action moves to the 100 / 200 ms selector.
+     if(key){if(key==='filmPair'||available($(key)))$(key).click()}
      else if(action==='up'||action==='down')adjust($('filmRate'),action==='up'?1:-1);
      else{
       const amount={left:-1,right:1,prev:-12,next:12}[action];

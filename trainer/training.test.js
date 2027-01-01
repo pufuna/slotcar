@@ -20633,8 +20633,9 @@ test('Exit comparison preserves a one-step throttle release between journal mark
  assert.ok(!JSON.stringify(t).includes('metres'));
 });
 
-import {filmFor,releaseFrame,endFrame,filmPose} from './exit-film.js';
-import {driveAngle,filmAngles,filmLens} from './exit-lens.js';
+import {trialOverlay} from './exit-overlay.js';
+import {filmFor,releaseFrame,endFrame,filmPose,trialPose} from './exit-film.js';
+import {driveAngle,filmAngles,filmLens,pairLens} from './exit-lens.js';
 import {driveReadings} from './drive-meter.js';
 import {unseated} from './motion.js';
 
@@ -21294,4 +21295,76 @@ test('Exit grip distinguishes repeated saturation from wheelspin, including part
  assert.deepEqual(last.starts,[0]);
  assert.doesNotMatch(last.line+last.fill+last.bar,/NaN|Infinity/);
  assert.ok(last.bar&&last.line&&last.fill);
+});
+
+test('Paired replay keeps a continuous gap and an equal scale across the timing line',()=>{
+ const c=circuit('ufa'),s=new Session(laneIndex(1,c),tunedProfile('es24'),c);
+ s.s=s.track.length-.2;s.started=true;s.v=s.wheelSpeed=1.5;
+ for(let i=0;i<5;i++)practiceTick(s,0,.55,0,false);
+ for(let i=0;i<500&&!s.out;i++)practiceTick(s,1,.55,0,false);
+ const r=lastExit(s.laps),[t]=exitTrials(r),csv=exitCSV(r,1,t);
+ const laps=s.laps.length,clock=s.clock,actual=i=>filmPose(r,s.track,i),predicted=i=>trialPose(r,t,s.track,i);
+ const i=r.distance.findIndex((d,i)=>d<2&&t.distance[i]>15);
+ assert.ok(i>t.press);
+ assert.equal(predicted(t.press-.1),null);
+ assert.equal(predicted(t.press).gap,0);
+ for(const key of ['x','z'])assert.ok(Math.abs(predicted(t.press).body[key]-actual(t.press).body[key])<.001);
+ const cam=new OrthographicCamera();
+ for(const tick of [i-1,i-.5,i,i+.5,i+1]){
+  const a=actual(tick),b=predicted(tick);
+  assert.ok(b.gap<0&&b.gap>-15);
+  assert.ok(Math.abs((b.distance-a.distance-b.gap/100)/s.track.length-
+   Math.round((b.distance-a.distance-b.gap/100)/s.track.length))<1e-8);
+  pairLens(cam,s.track,4/3,s.car.scale,a,b);
+  const position=({x,y,z})=>new Vector3(x,y,z).project(cam);
+  const left=position(b.body),right=position(a.body);
+  assert.ok(left.x<right.x&&left.x>-.95&&right.x<.95);
+  assert.ok(left.y>0&&right.y>0);
+ }
+ assert.equal(s.clock,clock);assert.equal(s.laps.length,laps);
+ assert.equal(exitCSV(r,1,t),csv);
+});
+test('Paired replay ends at the earlier calculated release and preserves the original body',()=>{
+ const r=fastTrialEntry(0),t=exitTrials(r).find(t=>t.ms===200);
+ const track=new Session(3,tunedProfile('prod24'),circuit('ufa')).track;
+ const frame=i=>trialPose(r,t,track,i),a=filmPose(r,track,t.off);
+ assert.ok(t.off>t.press&&t.off<releaseFrame(r));
+ assert.equal(frame(t.off-.01).loose,false);
+ assert.equal(frame(t.off).loose,true);
+ assert.equal(frame(t.off).body,t.releasedBody);
+ assert.equal(frame(t.off+.01),null);
+ assert.equal(frame(releaseFrame(r)),null);
+ assert.equal(a.loose,false);
+ assert.deepEqual(filmPose(r,track,t.off),a);
+});
+test('Trial overlay restores the car, lens, render target and background after either rendering pass fails',()=>{
+ const overlay=trialOverlay(),car=new Group(),parent=new Group(),camera=new OrthographicCamera();
+ parent.add(car);
+ camera.layers.enable(2);
+ const mask=camera.layers.mask,original={},clear=new LightColor(0x56789a);
+ for(const fail of [1,2,0]){
+  let count=0,target=original,alpha=.3;
+  const renderer={
+   autoClear:true,getDrawingBufferSize:v=>v.set(1920,1080),
+   getRenderTarget:()=>target,setRenderTarget:v=>{target=v},
+   getClearColor:v=>v.copy(clear),getClearAlpha:()=>alpha,
+   setClearColor:(c,a)=>{clear.set(c);alpha=a},
+   render(){
+    if(++count===1){
+     assert.notEqual(car.parent,parent);assert.equal(camera.layers.mask,4);
+     assert.equal(target.width,1600);assert.equal(alpha,0);
+    }else{
+     assert.equal(car.parent,parent);assert.equal(target,original);
+     assert.equal(this.autoClear,false);
+    }
+    if(fail===count)throw Error('interrupted draw');
+   }
+  };
+  if(fail)assert.throws(()=>overlay.draw(renderer,camera,car),/interrupted draw/);
+  else overlay.draw(renderer,camera,car);
+  assert.equal(count,fail||2);assert.equal(car.parent,parent);assert.equal(camera.layers.mask,mask);
+  assert.equal(renderer.autoClear,true);assert.equal(alpha,.3);assert.equal(target,original);
+  assert.equal(clear.getHex(),0x56789a);
+ }
+ overlay.dispose();
 });

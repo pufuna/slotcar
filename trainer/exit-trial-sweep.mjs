@@ -1,6 +1,11 @@
 // node exit-trial-sweep.mjs. Re-run each estimate as a separate drive
 // from before the press, without a snapshot or the journal's recorder.
 import assert from 'node:assert/strict';
+import {OrthographicCamera,Vector3} from 'three';
+import {guided,unseated} from './motion.js';
+import {trialPose,filmPose} from './exit-film.js';
+import {pairLens} from './exit-lens.js';
+import {bodyBox} from './drive.js';
 import {Session,dt} from './simulation.js';
 import {circuit,venues,laneNumber} from './track.js';
 import {classes} from './classes.js';
@@ -9,6 +14,18 @@ import {practiceTick,finishPracticeDeslot} from './practice.js';
 import {exitTrials} from './exit-trial.js';
 import {lastExit,lastPress} from './exit-trace.js';
 
+const camera=new OrthographicCamera(),point=new Vector3();
+function inFrame(a,b,track,profile){
+ const [l,w,c=0]=bodyBox(profile);
+ for(const aspect of [4/3,21/9]){
+  pairLens(camera,track,aspect,profile.scale,a,b);
+  for(const {body:d} of [a,b])for(const x of [c-l,c+l])for(const z of [-w,w]){
+   const u=Math.cos(d.yaw),v=Math.sin(d.yaw);
+   point.set(d.x+x*u-z*v,d.y+.06*profile.scale,d.z+x*v+z*u).project(camera);
+   assert.ok(Math.abs(point.x)<1&&point.y<.69&&point.y>-.27&&point.z>=-1&&point.z<=1,JSON.stringify([profile.id,profile.scale,a.body,b.body,point]));
+  }
+ }
+}
 let cases=0,comparisons=0,samples=0,earlier=0,same=0,seated=0;
 for(const {id:venue} of venues.filter(v=>!v.plan)){
  const course=circuit(venue);
@@ -53,11 +70,14 @@ for(const {id:venue} of venues.filter(v=>!v.plan)){
     const s=setup(factor);
     s.tick(0,.62,0);
     let gas=0,off=null;
+    assert.equal(trialPose(r,t,path,0),null);
     for(let j=1;j<r.gas.length;j++){
      if(s.out){assert.equal(t.speed[j],null);assert.equal(t.wheel[j],null);assert.equal(t.power[j],null);assert.equal(t.request[j],null);continue}
      const n=j-1;
      gas=Math.min(target(n),gas+1000*dt/t.ms);
+     let expected;
      s.tick(gas,brake(n),choke(n),(a,clear,lateral,request)=>{
+      expected=guided(path.pose(a.s),a.slide,p,a.drift,path,a.s,a.overload,a.guideRise);
       const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,label);
       close(t.power[j],a.throttle);close(t.request[j],request);
       close(t.gas[j],gas*100);close(t.speed[j],a.v*3.6);close(t.wheel[j],a.wheelSpeed);
@@ -67,7 +87,14 @@ for(const {id:venue} of venues.filter(v=>!v.plan)){
       if(clear||lateral){off=j;assert.equal(t.clear,clear);assert.equal(t.lateral,lateral)}
       samples++;
      });
+     const v=trialPose(r,t,path,j);
+     if(s.loose)expected=unseated(s.loose,p);
+     for(const k of ['x','y','z','yaw','pitch'])assert.ok(Math.abs(v.body[k]-expected[k])<1e-8,label+' '+k);
+     assert.ok(Math.abs(v.drive-s.driveTravel)<1e-10);
+     assert.ok(Math.abs(v.gap-100*(t.rolling[j]-r.rolling[j]))<1e-8);
+     inFrame(filmPose(r,path,j),v,path,p);
     }
+    assert.equal(trialPose(r,t,path,(off??r.speed.length-1)+.01),null);
     assert.equal(t.off,off,label);
     if(off===null)seated++;else if(off===r.gas.length-1)same++;else earlier++;
     comparisons++;

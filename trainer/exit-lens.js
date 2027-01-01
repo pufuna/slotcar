@@ -54,3 +54,24 @@ export function filmLens(camera,course,track,index,scale,{body,distance,exercise
  camera.lookAt(x,h,z);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }
+
+// In the paired replay one pixel represents the same distance at either
+// end of a bridge. Follow the tangent halfway along the groove, without
+// rotating with either driver's tail slide. Travel is left to right.
+export function pairLens(camera,track,aspect,scale,view,other){
+ const a=view.body,b=other.body;
+ const yaw=track.pose(view.distance+other.gap/200).yaw;
+ const u=Math.cos(yaw),v=Math.sin(yaw),dx=b.x-a.x,dz=b.z-a.z;
+ const along=Math.abs(dx*u+dz*v)*.5,across=Math.abs(dx*v-dz*u)*.5;
+ const size=Math.max(.78,scale);
+ // Reserve the bottom of the window for both rows of telemetry.
+ const radius=Math.max(.224*size,(along+.124*size)/(.9*aspect),(across+.114*size)/.42);
+ camera.left=-radius*aspect;camera.right=radius*aspect;
+ camera.top=.8*radius;camera.bottom=-1.2*radius;
+ const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5,y=Math.max(a.y,b.y);
+ camera.position.set(x,y+1,z);
+ camera.up.set(v,0,-u);
+ camera.near=.922;camera.far=6;
+ camera.lookAt(x,y,z);
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}

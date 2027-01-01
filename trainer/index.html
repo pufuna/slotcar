@@ -577,7 +577,7 @@
   </div>
  </section>
  <section id="exitCinema" aria-label="Повтор вылета" hidden>
-  <div class="filmTop"><div><small>ПОВТОР 3D</small><strong id="filmTitle"></strong></div>
+  <div class="filmTop"><div><small id="filmMode">ПОВТОР 3D</small><strong id="filmTitle"></strong></div>
    <div id="filmDrive" class="driveMeter" title="Окружная скорость задних шин и её превышение над скоростью модели в пазу. Все значения в км/ч" hidden>
     <span><small>Модель</small><b></b></span>
     <span><small>Задние шины</small><b></b></span>
@@ -592,6 +592,20 @@
    <button id="filmBack" title="К графику · Esc">К графику <span>Esc</span></button>
   </div>
   <div class="filmDeck">
+   <div id="pairInfo" hidden>
+    <div id="pairHeading">
+     <strong id="pairClock"></strong><span id="pairGap"></span>
+     <div role="group" aria-label="Время набора газа">
+      <button id="pair100" title="Плавный газ за 100 мс">100 мс</button>
+      <button id="pair200" title="Плавный газ за 200 мс">200 мс</button>
+     </div>
+    </div>
+    <div class="pairRows">
+     <span></span><small>Газ</small><small>Скорость</small><small>Букс</small><small>Состояние</small>
+     <strong>Запись</strong><b id="actualGas"></b><b id="actualSpeed"></b><b id="actualSlip"></b><span id="actualState"></span>
+     <strong>Расчёт</strong><b id="trialGas"></b><b id="trialSpeed"></b><b id="trialSlip"></b><span id="trialState"></span>
+    </div>
+   </div>
    <div class="filmReadings">
     <strong id="filmState"></strong><b id="filmTime"></b>
     <div><small>Скорость</small><b id="filmSpeed"></b> км/ч</div>
@@ -602,6 +616,7 @@
    <div class="filmGrip">
     <span title="Запрос тяги на задних шинах относительно доступного продольного зацепа. Красные отрезки отмечают превышение 100%">Тяга / зацеп <b id="filmRequest"></b></span>
     <span title="На сколько окружная скорость задних шин выше скорости модели вдоль паза">Букс <b id="filmSlip"></b> км/ч</span>
+    <button id="filmPair" hidden title="Сравнить с плавной подачей газа с той же точки · V / LT + A">Сравнить газ</button>
     <button id="filmLimit" hidden title="К началу следующего превышения 100% · T / LT + X">Выше предела</button>
     <button id="filmPeak" hidden title="К наибольшей пробуксовке · P / LT + Y">Пик букса</button>
    </div>

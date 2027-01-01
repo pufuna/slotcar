@@ -162,6 +162,23 @@ app.whenReady().then(async()=>{
     await until("read('filmTime')==='+50 мс'");
     assert.ok(await js("['filmGas','filmPower','filmRequest','filmSlip'].every(k=>read(k)==='—')"));
     await check('after',meters);
+    assert.ok(await js("shown('filmPair')"));
+    await js("tap(0,true);0");
+    await until("shown('pairInfo')&&read('actualState')==='Вылет'&&read('trialState')==='В пазу'");
+    const pair=['filmCursor','pairInfo','pairClock','pair100','pair200','pairGap','actualSpeed','trialSpeed','filmAngle','filmPress','filmExit'];
+    assert.deepEqual(await js("[read('actualSpeed'),read('trialSpeed'),read('pairGap')]"),['37,8 км/ч','32,5 км/ч','Расчёт на 40,0 см позади']);
+    await check('pair100',pair);
+    await js("tap(0,true);0");
+    await until("el('pair200').getAttribute('aria-pressed')==='true'&&read('trialSpeed')!=='32,5 км/ч'");
+    await check('pair200',pair);
+    await js("click('pair100');tap(2);tap(5);0");
+    await until("read('pairClock')==='50 мс от нажатия'");
+    await check('opening',pair);
+    await js("tap(3);tap(8);0");
+    await until("!shown('pairInfo')&&shown('filmDrive')&&read('filmTime')==='0 мс'");
+    assert.ok(await js("shown('filmPair')&&shown('filmPeak')&&read('filmState')==='Вылет'"));
+    await check('return',meters);
+    console.log('ES-24 paired cameras, shared clock and return OK');
     await js("tap(1);0");
     await until("shown('exitPosition')&&read('exitTime')==='0'");
     if(error)throw Error(error);
@@ -187,7 +204,14 @@ app.whenReady().then(async()=>{
    assert.equal(await js("read('filmRequest')"),'128%');
    await js("tap(3);tap(2,true);0");
    await until("read('filmTime')==='−204 мс'&&read('filmToggle')==='Пуск'");
-   await check('grip',['filmCursor','filmLimit','filmPlot','filmPower','filmRequest','filmPeak','filmSlip']);
+   await check('grip',['filmCursor','filmLimit','filmPlot','filmPower','filmRequest','filmPeak','filmSlip','filmPair']);
+   for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'V'});
+   await until("shown('pairInfo')&&read('pairClock')==='0 мс от нажатия'");
+   await js("tap(3);0");
+   await until("read('actualState')==='Вылет'");
+   await check('pair',['pairHeading','pairClock','trialState','actualState','filmPress','filmExit','filmCursor']);
+   await js("tap(8);0");
+   await until("!shown('pairInfo')&&read('filmTime')==='0 мс'");
    await js("tap(3,true);0");
    await until("read('filmTime')==='−142 мс'");
    await js("tap(1);0");
@@ -367,7 +391,15 @@ app.whenReady().then(async()=>{
   assert.equal(await js("read('filmTime')"),'−8 мс');
   await js("tap(2,true);drawRun();0");
   assert.equal(await js("read('filmTime')"),'−204 мс');
-  await check('small-grip',['filmCursor','filmPlot','filmRequest','filmPeak','filmLimit','filmDrive','filmExit','filmPower']);
+  await check('small-grip',['filmCursor','filmPlot','filmRequest','filmPeak','filmLimit','filmDrive','filmExit','filmPower','filmPair']);
+  await js("tap(0,true);tap(3);drawRun();0");
+  assert.deepEqual(await js("[shown('pairInfo'),shown('filmDrive'),read('actualState'),read('trialState'),read('pairGap')]"),
+   [true,false,'Вылет','В пазу','Расчёт на 29,9 см позади']);
+  await check('small-pair',['pairClock','pairInfo','pairHeading','pairGap','pair100','pair200','filmPress','filmAngle','filmCursor']);
+  await js("tap(0,true);drawRun();0");
+  assert.equal(await js("read('pairGap')"),'Расчёт на 69,7 см позади');
+  await js("tap(0,true);drawRun();0");
+  assert.ok(await js("shown('filmDrive')&&!shown('pairInfo')&&read('filmTime')==='0 мс'"));
   const point=await js("(()=>{const b=el('filmPlot').getBoundingClientRect();return {x:Math.round(b.left+b.width/2),y:Math.round(b.top+7)}})()");
   for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,...point,button:'left',clickCount:1});
   await until("drawRun()&&Math.abs(+el('filmCursor').value-el('filmCursor').max/2)<=.5");
@@ -397,6 +429,11 @@ app.whenReady().then(async()=>{
  assert.equal(await js("read('exitRise')"),'4,90 / 4,90 мм');
  assert.ok(await js("!shown('exitPress')&&!shown('exitCompare')&&!shown('exitTrial')"));
  await check('lift',view);
+ if(panel){
+  await js("click('exitMovie');drawRun();0");
+  assert.ok(await js("!shown('filmPair')&&!shown('pairInfo')"));
+  await js("tap(1);0");
+ }
  console.log('Lift episode',await js("[read('exitSpin'),read('exitTread'),read('spinPeak'),read('spinStart')]"));
  wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});
  wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});
@@ -409,6 +446,15 @@ app.whenReady().then(async()=>{
  await check('earlier',[...view,'exitCompare','exitTrial','exitVerdict','exitTrialJump']);
  await js("click('exitTrialJump');0");
  assert.equal(await js("read('exitTime')"),'175');
+ if(panel){
+  await js("click('exitMovie');click('filmPair');drawRun();0");
+  assert.deepEqual(await js("[el('pair200').getAttribute('aria-pressed'),read('actualState'),read('trialState'),read('filmToggle')]"),
+   ['true','В пазу','Вылет','Сначала']);
+  assert.ok(await js("el('filmCursor').max===el('filmCursor').value"));
+  await check('early-pair',['pairInfo','pairClock','pairGap','trialState','actualState','filmCursor']);
+  await js("tap(15);drawRun();tap(1);0");
+  assert.equal(await js("read('exitTime')"),'175');
+ }
  assert.equal(await js("document.activeElement.id"),'exitPosition');
  await js("tap(2);0");
  assert.ok(await js("shown('exitCalcLoad')&&shown('exitDelta')&&read('exitRefMark')==='В тот же момент'"));
@@ -433,7 +479,7 @@ app.whenReady().then(async()=>{
   await js("tap(10);drawRun();0");
   assert.ok(await js("shown('cornerStart')&&read('cornerLength')==='2,43 м'&&el('cornerStart').value==='press'"));
   await js("tap(15);drawRun();0");
-  assert.ok(await js("['filmGas','filmPower','filmSlip','filmRequest'].every(k=>read(k)==='—')"));
+  assert.ok(await js("shown('cornerGas')&&read('cornerGas')==='0%'&&!shown('pairInfo')&&!shown('exitCinema')"));
   assert.equal(await js("read('cornerLength')"),'6,68 м');
   await js("tap(14);drawRun();tap(2);drawRun();0");
   assert.equal(await js("el('cornerState').dataset.state"),'running');

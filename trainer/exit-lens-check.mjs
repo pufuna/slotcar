@@ -10,8 +10,8 @@ import {tunedProfile} from './setup.js';
 import {classes} from './classes.js';
 import {Session} from './simulation.js';
 import {guided,unseated} from './motion.js';
-import {driveAngle,filmAngles,filmLens} from './exit-lens.js';
-import {Box3,Ray,Vector3 as V,PerspectiveCamera} from 'three';
+import {driveAngle,filmAngles,filmLens,pairLens} from './exit-lens.js';
+import {Box3,Ray,Vector3 as V,PerspectiveCamera,OrthographicCamera} from 'three';
 const cam=new PerspectiveCamera(35,16/9,.005,50);
 const aim=new V(),temp=new V(),ray=new Ray();
 for(const {id} of venues){
@@ -40,12 +40,12 @@ for(const {id} of venues){
   return {b,l:tree(parts.slice(0,parts.length>>1)),r:tree(parts.slice(parts.length>>1))};
  }
  const root=tree(spans);
- function hit(node,far){
+ function hit(node,far,lens=cam){
   if(!ray.intersectsBox(node.b))return;
-  if(!node.parts)return hit(node.l,far)||hit(node.r,far);
+  if(!node.parts)return hit(node.l,far,lens)||hit(node.r,far,lens);
   for(const p of node.parts){
    const [a,b,c,d]=p.points;
-   const near=p.fascia?cam.userData.railCut-cam.near:0;
+   const near=p.fascia?(lens.userData.railCut??lens.near)-lens.near:0;
    if(ray.intersectTriangle(a,b,c,false,temp)){
     const depth=temp.distanceTo(ray.origin);
     if(depth>=near&&depth<far)return p;
@@ -56,6 +56,28 @@ for(const {id} of venues){
    }
   }
  }
+ // Both guides must remain visible from a single near plane, even
+ // when the gap places just one of the cars under a bridge.
+ const top=new OrthographicCamera(),car=tunedProfile('es24');
+ let rays=0;
+ for(let i=0;i<c.lanes;i++){
+  const t=lane(i,c),pose=s=>guided(t.pose(s),.5,car,.04,t,s);
+  for(let j=0;j<600;j++){
+   const distance=t.length*j/600,body=pose(distance);
+   for(const gap of [-75,-40,40,75]){
+    const other=pose(distance+gap/100);
+    pairLens(top,t,16/9,car.scale,{body,distance},{body:other,gap});
+    for(const b of [body,other]){
+     ray.origin.set(b.x,top.position.y-top.near,b.z);
+     ray.direction.set(0,-1,0);
+     const d=ray.origin.y-b.y-.012;
+     assert.ok(d>0&&!hit(root,d,top),[id,i,j,gap,d].join(' '));
+     rays++;
+    }
+   }
+  }
+ }
+ console.log(id,'paired lines of sight',rays);
  const counts=filmAngles.map(()=>0),bad=filmAngles.map(()=>0);
  const exercise=process.argv.includes('--exercise');
  for(const model of ['prod24','es32']){

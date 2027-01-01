@@ -39,7 +39,8 @@ import {playback} from './playback.js';
 import {filmBuffer,filmPlayer} from './exit-audio.js';
 import {updateCorner,cornerLimit} from './corner-play.js';
 import {attachCinema,drawFilm,pauseFilm} from './exit-cinema.js';
-import {filmLens} from './exit-lens.js';
+import {filmLens,pairLens} from './exit-lens.js';
+import {trialOverlay} from './exit-overlay.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoPad} from './pico.js';
 import {triggerPanel} from './trigger-ui.js';
@@ -1543,7 +1544,18 @@ function updateTiming(now){
 // A replay borrows the hall, never the active model or pilot camera.
 const filmCamera=new T.PerspectiveCamera(35,1,.005,50);
 filmCamera.layers.enable(3);
-let filmModel,filmData;
+const pairCamera=new T.OrthographicCamera();
+pairCamera.layers.enable(3);
+let filmModel,filmData,filmOverlay;
+function placeInFilm(view,track){
+ const {body,loose,distance}=view;
+ filmModel.position.set(body.x,body.y+.0001,body.z);
+ filmModel.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
+ if(loose)filmModel.aimPickup(0);else filmModel.aimPickup(body.heading,body.grade);
+ filmModel.setLaneLight(course.laneLight,filmData.index,track.roadUV(distance),loose);
+ filmModel.setDamage(view.damage,filmData.mechanics);
+ filmModel.setWheelTravel(view.drive,view.roll);
+}
 attachCinema({
  async sound(venue,track,report){
   const level=audioLevel();
@@ -1566,27 +1578,31 @@ attachCinema({
   snap=true;
   return true;
  },
- draw(view,track,angle){
-  const {body,loose,distance}=view;
-  const {index,car:profile,mechanics}=filmData;
-  filmModel.position.set(body.x,body.y+.0001,body.z);
-  filmModel.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
-  if(loose)filmModel.aimPickup(0);else filmModel.aimPickup(body.heading,body.grade);
-  filmModel.setLaneLight(course.laneLight,index,track.roadUV(distance),loose);
-  filmModel.setDamage(view.damage,mechanics);
-  filmModel.setWheelTravel(view.drive,view.roll);
-  filmCamera.aspect=camera.aspect;
-  filmLens(filmCamera,course,track,index,profile.scale,view,angle);
+ draw(view,track,angle,other){
+  const {index,car:profile}=filmData;
+  placeInFilm(view,track);
+  const lens=other?pairCamera:filmCamera;
+  if(other)pairLens(lens,track,camera.aspect,profile.scale,view,other);
+  else{
+   lens.aspect=camera.aspect;
+   filmLens(lens,course,track,index,profile.scale,view,angle);
+  }
   const visible=car.visible;
   car.visible=false;
   try{
    contact.draw(scene,filmModel,quality.level);
-   throughRail(room,filmCamera,renderer,()=>optics.draw(scene,filmCamera,quality.level,0));
+   throughRail(room,lens,renderer,()=>optics.draw(scene,lens,quality.level,0));
+   if(other){
+    filmOverlay??=trialOverlay();
+    placeInFilm(other,track);
+    filmOverlay.draw(renderer,lens,filmModel);
+   }
   }finally{car.visible=visible}
  },
  close(){
   if(activeCorner){engine(activeCorner.car,false,0,0);activeCorner=null}
   contact.release();
+  filmOverlay?.dispose();filmOverlay=null;
   scene.remove(filmModel);disposeModel(filmModel);
   filmModel=filmData=null;
   snap=true;

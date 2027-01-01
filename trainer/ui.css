@@ -2797,6 +2797,38 @@ body.screening main:after{display:none}
 #lapBook .filmGrip button:hover{filter:brightness(.95)}
 .filmGrip button:before{content:'T';font-size:10px;border:var(--line);border-radius:4px;padding:0 4px}
 #filmPeak:before{content:'P'}
+#lapBook #filmPair{background:#d9efe8;color:#08594c}
+#filmPair:before{content:'V'}
+.gamepad #filmPair:before{content:'LT + A'}
+#exitCinema.paired :is(.filmGrip,.filmReadings,#filmPlot,.filmStrip i){display:none}
+#exitCinema.paired #filmAngle{color:var(--good)}
+#exitCinema.paired #filmMode{color:var(--good)}
+#pairHeading{display:flex;align-items:center;gap:14px;padding-bottom:7px;border-bottom:var(--line)}
+#pairClock{min-width:145px;font:800 14px Manrope}
+#pairGap{color:var(--good);font:800 14px Manrope}
+#pairHeading>div{display:flex;gap:4px;margin-left:auto}
+#lapBook #pairHeading button{height:30px;font:750 13px Manrope;min-width:68px;padding:0 10px}
+#lapBook #pairHeading button[aria-pressed=true]{background:var(--good);color:white}
+.pairRows{display:grid;grid-template-columns:1.04fr .83fr 1.15fr 1.08fr .83fr;align-items:baseline;row-gap:2px;margin:6px 0}
+.pairRows small{letter-spacing:.08em;font-size:10px;margin-bottom:0}
+.pairRows strong,.pairRows span{font:800 14px Manrope}
+.pairRows b{font:600 19px/1.2 Barlow}
+.pairRows strong:nth-of-type(2),.pairRows b:nth-last-of-type(-n+3),#trialState{color:#056555}
+.pairRows strong:before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:#342c28;margin-right:8px}
+.pairRows strong:nth-of-type(2):before{background:#19b398;box-shadow:0 0 0 1px #096558}
+.pairRows .released,#trialState.released{color:var(--red)}
+@media(max-height:610px),(max-width:780px){
+ #pairHeading{padding-bottom:4px;gap:8px}
+ #pairHeading :is(strong,span),.pairRows :is(strong,span){font-size:12px}
+ #pairClock{min-width:118px}
+ .pairRows b{font-size:16px}
+ .pairRows small{font-size:9px}
+ .pairRows{margin-block:4px}
+}
+@media(max-width:720px){
+ #pairHeading{flex-wrap:wrap}
+ .pairRows{grid-template-columns:1fr .65fr 1.15fr 1fr .9fr}
+}
 .gamepad #filmLimit:before{content:'LT + X'}
 .gamepad #filmPeak:before{content:'LT + Y'}
 .filmStrip{position:relative;margin:0 7px 6px;padding-bottom:24px;--cursor:0%}
