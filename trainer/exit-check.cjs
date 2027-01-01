@@ -32,6 +32,15 @@ app.whenReady().then(async()=>{
  }
  const scenario=`
   import {openJournal} from './lap-journal-ui.js';
+  import {attachCinema,drawFilm} from './exit-cinema.js';
+  import {updateCorner} from './corner-play.js';
+  if(${panel}){
+   attachCinema({open:()=>true,close:()=>{},draw:()=>{}});
+   window.drawRun=()=>{
+    updateCorner(performance.now(),null,0,0,null,0,false);
+    return drawFilm(performance.now(),true);
+   };
+  }
   import {Session} from './simulation.js';
   import {practiceTick} from './practice.js';
   import {circuit,laneIndex} from './track.js';
@@ -108,7 +117,46 @@ app.whenReady().then(async()=>{
   await js("click('bookExit');0");
   assert.equal(await js("read('exitLane')"),'Дорожка 3');
   const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
-  await check('graph',[...view,'exitMovie']);
+  await check('graph',[...view,'exitMovie','exitDrive']);
+  const corner=['lapBook','cornerRun','cornerDeck','cornerTitle','cornerTime','cornerPower','cornerState','cornerBack'];
+  const hit=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
+  hit('D');
+  await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
+  assert.equal(await js("read('cornerLength')"),'4,79 м');
+  await check('ready',corner);
+  wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+  await until("el('cornerState').dataset.state==='off'");
+  wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+  console.log('Reproduced release',await js("[read('cornerTime'),read('cornerHint'),read('cornerGas')]"));
+  assert.equal(await js("read('cornerTime')"),'0,271 с');
+  await check('off',corner);
+  await js("tap(0);tap(8);tap(12);0");
+  await until("el('cornerState').dataset.state==='ready'&&read('cornerAngle')==='Сверху'");
+  assert.equal(await js("+el('cornerRate').value"),.5);
+  wc.sendInputEvent({type:'keyDown',keyCode:'X'});
+  await until("el('cornerState').dataset.state==='finished'");
+  wc.sendInputEvent({type:'keyUp',keyCode:'X'});
+  assert.deepEqual(await js("[read('cornerTime'),read('cornerBest'),read('cornerGas')]"),['0,448 с','0,448 с','55%']);
+  await check('finished',corner);
+  await js("tap(1);0");
+  await until("shown('exitPosition')&&read('exitTime')==='0'");
+  assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
+  await js("tap(10);0");
+  await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
+  w.setContentSize(920,560);await sleep(250);
+  await check('small-ready',corner);
+  const point=await js("(()=>{const b=el('cornerPower').getBoundingClientRect();return {x:Math.round(b.x+12),y:Math.round(b.y+12)}})()");
+  wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});
+  await until("el('cornerState').dataset.state==='off'");
+  wc.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...point});
+  hit('R');
+  await until("el('cornerState').dataset.state==='ready'");
+  hit('Escape');
+  await until("shown('exitPosition')&&read('exitTime')==='0'");
+  assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
+  w.setContentSize(1390,820);await sleep(250);
+  console.log('Driven corner, mouse, keys, pad, timing and return OK');
+  if(process.argv.includes('--corner-only')){app.exit(0);return}
   const movie=['lapBook','exitCinema','filmTitle','filmCursor','filmToggle','filmAngle','filmBack','filmSound','filmRail','filmRPM'];
   await js(`{
    window.replaySources=[];
@@ -224,6 +272,18 @@ app.whenReady().then(async()=>{
  await js("tap(15);0");
  assert.ok(await js("shown('exitTrial')&&!shown('exitTrialJump')&&read('exitTime')==='50'&&el('exitCompare').value==='rise-100'"));
  await check('trial-small',[...paired,'exitTrial','exitCalcLoad','exitCalcLift']);
+ if(panel){
+  await js("tap(10);drawRun();0");
+  assert.ok(await js("shown('cornerStart')&&read('cornerLength')==='2,43 м'&&el('cornerStart').value==='press'"));
+  await js("tap(15);drawRun();0");
+  assert.equal(await js("read('cornerLength')"),'6,68 м');
+  await js("tap(14);drawRun();tap(2);drawRun();0");
+  assert.equal(await js("el('cornerState').dataset.state"),'running');
+  await js("tap(1);0");
+  assert.ok(await js("read('exitTime')==='50'&&el('exitCompare').value==='rise-100'&&!shown('cornerPower')"));
+  console.log('Both start points and cursor return OK');
+  await js("tap(8);0");
+ }
  await js("tap(15);tap(15);0");
  assert.ok(await js("!shown('exitRefSpeed')&&el('exitPlot').querySelectorAll('path:not(.pressPoint)').length===2"));
  await js("tap(14);tap(14);tap(14);tap(14);tap(8);tap(3);0");

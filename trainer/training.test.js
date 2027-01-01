@@ -20612,3 +20612,114 @@ test('Exit trial never draws, times or exports an on-slot trace after an earlier
  assert.match(rows[trial.off+1],/Вылет · /);
  assert.ok(rows.slice(trial.off+2).every(line=>line.split(';').slice(12).every(v=>v==='""')));
 });
+
+import {cornerStarts} from './exit-trial.js';
+import {CornerRun,cornerSettings} from './corner-run.js';
+function cornerControls(){
+ const k=new StagedThrottle({});
+ k.select('anaconda',3);k.selectClass('prod24');return k;
+}
+test('Corner practice restores both the approach and the last press after a change of lane and service',()=>{
+ const {s,r}=recordedReapplication();
+ finishPracticeDeslot(s);
+ const surfaces=Array.from({length:8},()=>new RubberLane());
+ const next=changePracticeLane(s,4,surfaces);
+ next.replaceTyres();next.motorTemp=70;next.contact.lane.film.fill(1);
+ const snapshot=()=>JSON.stringify([s.laps,next.laps,next.clock,next.tyres,next.mechanics,next.damage,next.contact.lane,next.motorTemp]);
+ const before=snapshot(),csv=exitCSV(r,3);
+ const starts=cornerStarts(r);
+ assert.deepEqual(starts.map(s=>s.id),['press','approach']);
+ assert.equal(starts[0].at,lastPress(r));assert.ok(starts[1].at<starts[0].at);
+ for(const start of starts){
+  const run=new CornerRun(start,cornerControls()),spare=new CornerRun(start,cornerControls());
+  assert.equal(run.car.index,s.index);
+  assert.notEqual(run.car.contact.lane.film,spare.car.contact.lane.film);
+  assert.equal(spare.car.s,r.distance[start.at]);
+  run.go(0);
+  for(let i=start.at;i<r.speed.length;i++){
+   assert.ok(run.active);
+   run.tick(r.gas[i]/100,r.brake[i]/100,r.choke[i]);
+  }
+  assert.equal(run.status,'off');assert.ok(run.view().loose);
+  assert.ok(Math.abs(run.distance-start.distance)<1e-10);
+  assert.equal(spare.seconds,0);assert.equal(spare.car.s,r.distance[start.at]);
+  assert.deepEqual(spare.car.tyres,start.create().tyres);
+ }
+ assert.equal(snapshot(),before);assert.equal(exitCSV(r,3),csv);
+});
+test('Corner practice works with continuous power and identical timing at slow and real-time rates',()=>{
+ const c=circuit('anaconda'),s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ for(let i=0;i<600&&!s.out;i++)practiceTick(s,1,.55,0,false);
+ const r=lastExit(s.laps),starts=cornerStarts(r);
+ assert.equal(lastPress(r),-1);
+ assert.deepEqual(starts.map(seed=>seed.id),['approach']);
+ const k=cornerControls();
+ let best;
+ for(const rate of [.25,.5,1])for(const fps of [30,75,144]){
+  const run=new CornerRun(starts[0],k,rate);
+  run.press('KeyX',112);
+  for(let i=1;i<2000&&run.active;i++)run.update(112+1000*i/fps,null,0,0,.55,0);
+  assert.equal(run.status,'finished');
+  assert.equal(run.seconds.toFixed(3),'0.448');
+  best??=run.seconds;assert.equal(run.seconds,best);
+  assert.ok(run.distance>=run.goal&&run.seconds<=run.ticks*dt);
+  assert.ok(run.seconds>(run.ticks-1)*dt);assert.equal(run.gas,.55);
+  assert.ok(!run.view().loose);assert.equal(k.gas,0);assert.equal(k.level,0);
+ }
+});
+test('Corner practice uses the class stop, overlapping key edges and the lane response on a separate clock',()=>{
+ const start=cornerStarts(recordedReapplication().r)[0],k=cornerControls();
+ k.setMaximum(65);k.setRise(75,55);
+ const run=new CornerRun(start,k,.25);
+ run.press('KeyZ',0);run.press('Pointer',50);run.release('Pointer',150);run.release('KeyZ',200);
+ run.update(50,null,0,0,.55,2);assert.equal(run.gas,.3);
+ run.update(100,null,0,0,.55,2);assert.ok(run.gas>.55&&run.gas<.65);
+ run.update(150,null,0,0,.55,2);assert.equal(run.gas,.65);
+ run.update(200,null,0,0,.55,2);assert.equal(run.gas,.3);
+ run.update(220,null,0,0,.55,2);assert.equal(run.gas,0);
+ assert.equal(run.car.pilotStep,2);assert.equal(run.car.pilotBrake,.55);
+ assert.equal(run.ticks,13);assert.equal(k.changes.length,0);
+});
+test('Corner practice waits for a new squeeze and cancels on disconnect, blur or an expired run',()=>{
+ const seed=cornerStarts(recordedReapplication().r)[0],k=cornerControls(),source={};
+ const run=new CornerRun(seed,k);
+ run.update(1000,source,1,1,.55,0);assert.equal(run.status,'ready');
+ run.update(1100,source,0,0,.55,0);assert.equal(run.status,'ready');
+ run.update(1300,source,.55,.41,.55,0);assert.ok(run.active);
+ run.update(1310,source,.55,.41,.55,0);assert.equal(run.gas,.41);
+ run.update(1320,null,0,0,.55,0);assert.equal(run.status,'interrupted');
+ const blocked=new CornerRun(seed,k);
+ blocked.press('Space',0);blocked.interrupt();
+ blocked.update(200,source,.8,.8,.55,0);assert.equal(blocked.status,'interrupted');
+ assert.equal(blocked.ticks,0);assert.equal(blocked.keys.gas,0);
+ const wait=new CornerRun({...seed,distance:1e3},k);
+ wait.go(100);wait.update(6100,null,0,0,.8,0);
+ assert.equal(wait.status,'timeout');assert.equal(wait.seconds,5);
+});
+
+test('Corner practice reads the journal lane controls even when the real driver has moved and keeps Pico braking',()=>{
+ const db={'key-gas-orsk-3':'[22,33,66,100,0]','key-gas-orsk-7':'[24,55,80,0,0]',
+  'control-maximum-prod24':'90','control-brake':'65','lane-brake-orsk-3':'41',getItem(k){return this[k]}};
+ const original=JSON.stringify(db);
+ const {keys,brake}=cornerSettings(db,'orsk',3,'prod24');
+ assert.equal(keys.maximum,90);assert.equal(keys.rise,100);
+ assert.deepEqual(keys.values,[22,33,66]);
+ assert.equal(brake.fraction(),.41);assert.equal(brake.fraction({brake:.88}),.88);
+ const other=cornerSettings(db,'orsk',7,'prod24');
+ assert.equal(other.brake.fraction(),.65);assert.equal(other.keys.rise,0);
+ assert.equal(JSON.stringify(db),original);
+});
+
+test('Corner practice keeps the approach point independent of the wait before a standing launch',()=>{
+ const course=circuit('anaconda'),index=laneIndex(3,course);
+ let reference;
+ for(const idle of [0,1,3,7,10,31,43,59,61,72,187,492]){
+  const s=new Session(index,tunedProfile('prod24'),course);
+  for(let i=0;i<idle;i++)practiceTick(s,0,.55,0,false);
+  for(let i=0;i<600&&!s.out;i++)practiceTick(s,1,.55,0,false);
+  const [start]=cornerStarts(lastExit(s.laps));
+  const result=[start.id,start.at,start.distance,start.create().s,start.create().v];
+  reference??=result;assert.deepEqual(result,reference);
+  assert.equal((start.distance+1).toFixed(2),'4.79');
+ }
+});

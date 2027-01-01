@@ -1,7 +1,7 @@
 import {Session,cooled} from './simulation.js';
 import {traceTick} from './practice-trace.js';
 import {slideFrame} from './exit-film.js';
-import {recordExit,breakExitTrace,beginExitPress} from './exit-trace.js';
+import {recordExit,breakExitTrace,prepareExitTick} from './exit-trace.js';
 import {recordSetup} from './lap-setup.js';
 import {remember} from './playback.js';
 import {meshFit} from './mesh-fit.js';
@@ -32,7 +32,7 @@ export function afterService(s){
 // run several simulation steps later, especially on slower machines.
 export function practiceTick(s,gas,stop,step,mixed,solo=true,paint){
  const before=s.laps.length,{s:from,v,started,lapStart}=s;
- if(solo&&gas>0&&s.triggerInput===0&&!s.out)beginExitPress(s);
+ if(solo&&!s.out)prepareExitTick(s,gas);
  s.tick(gas,stop,step,solo?recordExit:undefined);
  if(solo&&s.loose)slideFrame(s,paint);
  const lap=s.laps[before];

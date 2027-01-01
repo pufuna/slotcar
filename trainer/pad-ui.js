@@ -49,6 +49,7 @@ const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
  if(root===$('outfit'))return $('chooseCut');
+ if(root===$('lapBook')&&available($('cornerRun')))return $('cornerRun');
  if(root===$('lapBook')&&available($('filmCursor')))return $('filmCursor');
  if(root===$('lapBook')&&available($('exitPosition')))return $('exitPosition');
  if(root===$('lapBook'))return available($('tracePosition'))?$('tracePosition'):$('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
@@ -227,6 +228,16 @@ export function padUI(ui){
     }
    }
    if(menu===$('lapBook')){
+    if(available($('cornerRun'))){
+     const key={accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry'}[action];
+     if(key){if(available($(key)))$(key).click()}
+     else if(action==='up'||action==='down'){
+      if(available($('cornerRate')))adjust($('cornerRate'),action==='up'?1:-1);
+     }else if(action==='left'||action==='right'){
+      if(available($('cornerStart')))adjust($('cornerStart'),action==='right'?1:-1);
+     }
+     mark(initial(menu));return;
+    }
     if(available($('filmCursor'))){
      const key={accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:'filmRail'}[action];
      if(key){if(available($(key)))$(key).click()}
@@ -242,6 +253,7 @@ export function padUI(ui){
     }
     if(action==='camera'&&available($('bookExit'))){activate($('bookExit'));return}
     if(available($('exitPosition'))){
+     if(action==='chassis'&&available($('exitDrive'))){activate($('exitDrive'));return}
      if(action==='accept'&&available($('exitMovie'))&&(focus===$('exitPosition')||focus===$('exitMovie'))){
       activate($('exitMovie'));return;
      }

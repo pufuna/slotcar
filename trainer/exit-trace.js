@@ -1,5 +1,5 @@
 import {dt} from './simulation.js';
-import {pressSnapshot,attachPress} from './exit-trial.js';
+import {pressSnapshot,attachStarts} from './exit-trial.js';
 import {startFilm} from './exit-film.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
@@ -15,19 +15,33 @@ const fields=['distance','lap','speed','gas','lift','load','brake','choke','slid
 export const lastExit=laps=>reports.get(laps);
 export const breakExitTrace=s=>windows.delete(s);
 
-export function beginExitPress(s){
- const r=windows.get(s);
- // Require the preceding zero in the same uninterrupted recording.
- if(r?.count&&r.at===s.clock&&r.gas[(r.next+size-1)%size]===0)r.seed=pressSnapshot(s);
-}
-
-export function recordExit(s,clear,lateral){
+function windowFor(s){
  let r=windows.get(s);
  if(!r){
   r={next:0,count:0};
   for(const name of fields)r[name]=new Float64Array(size);
   windows.set(s,r);
  }
+ return r;
+}
+
+// One pre-tick checkpoint per quarter second, plus the latest press.
+// Keep just the checkpoints inside the half-second force history.
+export function prepareExitTick(s,gas){
+ const r=windowFor(s);
+ if(r.count&&s.clock!==r.at)r.count=r.next=0;
+ // Anchor the cadence to the launch, not to the time spent waiting
+ // for the first press. Keep the zero sample for the press comparison.
+ if(!r.count||s.v===0&&gas>0&&s.triggerInput===0)r.recent=r.earlier=r.seed=null;
+ if(!r.recent||s.clock-r.recent.clock>=.25-dt/2){
+  r.earlier=r.recent;r.recent=pressSnapshot(s);
+ }
+ if(r.count&&gas>0&&s.triggerInput===0&&r.gas[(r.next+size-1)%size]===0)
+  r.seed=r.recent.clock===s.clock?r.recent:pressSnapshot(s);
+}
+
+export function recordExit(s,clear,lateral){
+ const r=windowFor(s);
  if(s.clock-r.at>1.5*dt||s.clock<=r.at)r.next=r.count=0;
  if(r.seed&&(!r.count||!s.triggerInput||s.clock-r.seed.clock>(size-.5)*dt))r.seed=null;
  const i=r.next;
@@ -57,8 +71,9 @@ export function recordExit(s,clear,lateral){
   const values=report[name]=new Float64Array(r.count);
   for(let j=0;j<r.count;j++)values[j]=r[name][(r.next+size-r.count+j)%size];
  }
- attachPress(report,r.seed,lastPress(report));
- r.seed=null;
+ const approach=r.earlier??r.recent;
+ if(approach)attachStarts(report,approach,r.count-Math.round((s.clock-approach.clock)/dt),r.seed,lastPress(report));
+ r.earlier=r.recent=r.seed=null;
  startFilm(s,report);
  reports.set(s.laps,report);
  r.count=r.next=0;

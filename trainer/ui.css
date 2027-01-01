@@ -2802,3 +2802,47 @@ body.screening main:after{display:none}
 #exitTrialJump{background:none;color:#85480f;border:0;padding:0 4px;margin-left:auto;min-height:0;height:auto;font-size:12px;font-weight:800;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 #exitTrialJump:hover{color:var(--red)}
 #exitPanel .noEstimate:before{display:none}
+
+/* Solo corner practice shares the 3D replay camera, never the lap clock. */
+#lapBook.screening.practising>#cornerRun:not([hidden]){display:flex!important}
+#cornerRun{outline:none;flex:1;flex-direction:column;justify-content:space-between;padding:clamp(12px,3vh,36px) 3vw;touch-action:none;cursor:crosshair}
+#cornerRun>div{cursor:default}
+#lapBook #cornerBack{border:var(--line);box-shadow:0 6px 26px #24171029;border-radius:13px;background:#fffaf4f5;color:var(--primary);height:46px;padding:0 17px}
+#cornerBack span{font-size:11px;color:var(--muted);border:var(--line);border-radius:4px;padding:2px 6px}
+#lapBook #exitDrive{color:var(--good);background:#d9efe8}
+#exitDrive:not([hidden])+#exitCSV{margin-left:0}
+.gamepad #exitDrive:before{content:'L3 · '}
+#cornerDeck{width:min(812px,94vw);padding:16px 21px 12px}
+.cornerTitleRow,.cornerMeters,.cornerKeys{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cornerTitleRow{margin-bottom:13px}
+#cornerHint,.cornerKeys,.cornerPad{font-size:12px;font-weight:600;color:var(--muted)}
+#cornerState{font-size:17px}
+#cornerState[data-state=finished],#cornerGas,#cornerBest{color:var(--good)}
+#cornerState[data-state=off]{color:var(--red)}
+.cornerMeters small{font-size:10px}
+.cornerMeters b{font:650 23px Barlow}
+.cornerMeters>div{min-width:12%}
+.cornerStrip{position:relative;margin:12px 0 16px;height:7px;background:#ddd5cb;border-radius:5px}
+#cornerProgress{display:block;height:100%;border-radius:5px;background:var(--good)}
+#cornerMark{position:absolute;top:-5px;height:17px;width:3px;border-radius:2px;background:var(--red);outline:1px solid white;transform:translateX(-50%)}
+#cornerAngle{margin-right:auto}
+#cornerDeck .filmButtons>*{padding-inline:12px}
+#lapBook #cornerPower{min-width:85px;user-select:none;touch-action:none}
+#lapBook #cornerPower.pressed{background:var(--good)}
+.cornerKeys,.cornerPad{justify-content:center;gap:20px;margin-top:10px;font-size:11px;text-align:center}
+.cornerPad,.gamepad .cornerKeys{display:none}
+.gamepad .cornerPad{display:block}
+#exitPanel .bookBottom:has(#exitDrive:not([hidden])){gap:7px}
+#exitPanel .bookBottom:has(#exitDrive:not([hidden])) button{padding-inline:10px;font-size:13px}
+@media(max-height:650px),(max-width:980px){
+ #exitPanel .bookBottom:has(#exitDrive:not([hidden])) button{padding-inline:7px;font-size:12px}
+ #cornerDeck{padding:10px 15px}
+ .cornerTitleRow{margin-bottom:7px}
+ .cornerMeters b{font-size:20px}
+ .cornerStrip{margin:8px 0 11px}
+ #cornerDeck .filmButtons>*{padding-inline:9px;font-size:13px}
+ .cornerKeys,.cornerPad{margin-top:7px}
+}
+@media(max-width:890px){
+ #exitPanel .bookBottom:has(#exitDrive:not([hidden])){flex-wrap:wrap}
+}

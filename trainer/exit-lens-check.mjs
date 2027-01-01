@@ -47,6 +47,7 @@ for(const {id} of venues){
   }
  }
  const counts=[0,0,0],bad=[0,0,0];
+ const exercise=process.argv.includes('--exercise');
  for(const model of ['prod24','es32']){
   const car=tunedProfile(model);
   for(let i=0;i<c.lanes;i++){
@@ -55,8 +56,12 @@ for(const {id} of venues){
     const distance=t.length*j/600;
     const body=guided(t.pose(distance),.5,car,.04,t,distance);
     for(let angle=0;angle<3;angle++){
-     filmLens(cam,c,t,i,car.scale,{body,distance},angle);
+     filmLens(cam,c,t,i,car.scale,{body,distance,exercise},angle);
      aim.set(body.x,body.y+.012*car.scale,body.z);
+     if(exercise){
+      temp.copy(aim).project(cam);
+      assert.ok(Math.abs(temp.x)<1e-6&&Math.abs(temp.y-.17)<1e-6);
+     }
      ray.origin.copy(cam.position);
      ray.direction.subVectors(aim,cam.position).normalize();ray.recast(cam.near);
      const block=hit(root,ray.origin.distanceTo(aim)-.002);

@@ -11,9 +11,11 @@ import {unseated} from './motion.js';
 import {releaseFrame,endFrame,filmPose} from './exit-film.js';
 import {filmRPM,filmVoice,railFrames} from './exit-audio.js';
 import {carSound} from './motor.js';
+import {cornerStarts} from './exit-trial.js';
+import {CornerRun} from './corner-run.js';
 import {StagedThrottle} from './stages.js';
 
-let cases=0,ticks=0,clear=0,lateral=0,short=0,frames=0,rail=0;
+let cases=0,ticks=0,clear=0,lateral=0,short=0,frames=0,rail=0,starts=0;
 for(const {id:venue} of venues){
  const course=circuit(venue);
  for(const {id} of classes)for(let i=0;i<course.lanes;i++){
@@ -73,6 +75,21 @@ for(const {id:venue} of venues){
    assert.equal(endFrame(r),anchor-1);
    assert.equal(filmPose(r,p.track,endFrame(r)).speed,0);
    assert.equal(p.out,0);
+   const seeds=cornerStarts(r);
+   assert.ok(seeds.length,venue+' '+id+' '+lane);
+   for(const seed of seeds){
+    const repeat=new CornerRun(seed,keys);
+    repeat.go(0);
+    for(let j=seed.at;j<r.gas.length;j++){
+     assert.ok(repeat.active);
+     assert.ok(Math.abs(repeat.car.s-r.distance[j])<1e-8);
+     repeat.tick(r.gas[j]/100,r.brake[j]/100,r.choke[j]);
+    }
+    assert.equal(repeat.status,'off');
+    assert.ok(Math.abs(repeat.distance-seed.distance)<1e-8);
+    assert.ok(repeat.view().loose);
+    starts++;
+   }
    assert.equal(lastExit(p.laps),r);
    assert.equal(p.s,ref.s);assert.equal(p.clock,ref.clock);
    assert.deepEqual(p.damage,ref.damage);assert.deepEqual(p.tyres,ref.tyres);
@@ -81,5 +98,5 @@ for(const {id:venue} of venues){
   }
  }
  console.log(venue,{cases,ticks,clear,lateral,short});
- console.log('Replay frames',frames,'runs with rail impact',rail);
+ console.log('Replay frames',frames,'runs with rail impact',rail,'reproduced exits',starts);
 }

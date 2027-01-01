@@ -1,7 +1,7 @@
 import {Session,dt} from './simulation.js';
 import {StagedThrottle} from './stages.js';
 
-// Only solo practice calls this, on a zero-to-positive edge. Share fixed
+// Only solo practice calls this, before applying the next input. Share fixed
 // track geometry and hardware specifications. Copy everything that tick()
 // can write, without retaining lap history, previous cars or the workshop.
 const copy=o=>Object.assign(Object.create(Object.getPrototypeOf(o)),o);
@@ -21,8 +21,30 @@ export function pressSnapshot(s){
 }
 
 const trials=new WeakMap();
-export function attachPress(report,state,press){
- if(press>0&&state)trials.set(report,{state,press});
+export function attachStarts(report,approach,at,state,press){
+ const item={};
+ if(at>=0&&at<report.gas.length)item.approach={state:approach,at};
+ if(press>0&&state)item.press={state,at:press};
+ trials.set(report,item);
+}
+
+// Verify each candidate only once. The seed itself is never handed out.
+// A new attempt gets its own tyres, drive, damage and rubber on the lane.
+function checked(r,source){
+ if(!source)return false;
+ return source.valid??=!!run(r,source.state,source.at,0);
+}
+export function cornerStarts(r){
+ const item=trials.get(r);
+ if(!item)return [];
+ const starts=[];
+ for(const id of ['press','approach']){
+  const source=item[id];
+  if(!checked(r,source)||starts.some(s=>s.at<=source.at))continue;
+  const {at,state}=source;
+  starts.push({id,at,distance:r.rolling.at(-1)-state.rollTravel,create:()=>pressSnapshot(state)});
+ }
+ return starts;
 }
 
 // The observer runs at the same instant as recordExit, before advancing
@@ -58,14 +80,11 @@ function run(r,state,press,ms){
  return changed?out:null;
 }
 
-// Compute on first inspection, outside the drive loop. Discard the lane
-// copy after that. No object here is sent to a peer or saved on a lap.
+// Compute on first inspection, outside the drive loop. All copies are
+// private to the report. Nothing is sent to a peer or saved on a lap.
 export function exitTrials(r){
  const item=trials.get(r);
- if(!item)return [];
- if(item.results)return item.results;
- const {state,press}=item;
- const results=run(r,state,press,0)?[100,200].map(ms=>run(r,state,press,ms)).filter(Boolean):[];
- trials.set(r,{results});
- return results;
+ if(!checked(r,item?.press))return [];
+ const {state,at}=item.press;
+ return item.results??=[100,200].map(ms=>run(r,state,at,ms)).filter(Boolean);
 }

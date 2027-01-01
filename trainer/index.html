@@ -531,7 +531,35 @@
    <button id="exitPress" title="К последней подаче газа после нуля · X на геймпаде" hidden>К подаче газа</button>
    <button id="exitEnd">К вылету</button>
    <button id="exitMovie" hidden title="Замедленный повтор · A на геймпаде">Повтор 3D</button>
+   <button id="exitDrive" hidden title="Повторить участок самому · D / L3">Проехать</button>
    <button id="exitCSV">Данные CSV</button><button id="exitBack" class="hot">К кругам</button>
+  </div>
+ </section>
+ <section id="cornerRun" tabindex="-1" aria-label="Тренировка участка" hidden>
+  <div class="filmTop">
+   <div><small>ТРЕНИРОВКА УЧАСТКА</small><strong id="cornerTitle"></strong></div>
+   <button id="cornerBack" title="Вернуться к графику · Esc / B">К графику <span>Esc</span></button>
+  </div>
+  <div id="cornerDeck" class="filmDeck">
+   <div class="cornerTitleRow"><strong id="cornerState" role="status"></strong><span id="cornerHint"></span></div>
+   <div class="cornerMeters">
+    <div><small>Участок</small><b id="cornerLength"></b></div>
+    <div><small>Время</small><b id="cornerTime"></b></div>
+    <div><small>Лучшее</small><b id="cornerBest"></b></div>
+    <div><small>Скорость</small><b id="cornerSpeed"></b></div>
+    <div><small>Газ</small><b id="cornerGas"></b></div>
+   </div>
+   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета"><i id="cornerProgress"></i><b id="cornerMark"></b></div>
+   <div class="filmButtons">
+    <select id="cornerStart" aria-label="Точка старта"></select>
+    <select id="cornerRate" aria-label="Скорость тренировки"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
+    <button id="cornerAngle" title="Ракурс · C / View">За моделью</button>
+    <button id="cornerRetry" title="Вернуть модель на исходную позицию · R / A">Заново</button>
+    <button id="cornerCoast" title="Начать без газа · G / X">Без газа</button>
+    <button id="cornerPower" class="hot" title="Удерживайте левую кнопку мыши или пробел">Газ</button>
+   </div>
+   <div class="cornerKeys"><span>Пробел · газ</span><span>Z X V · ступени</span><span>R · заново</span><span>G · без газа</span></div>
+   <div class="cornerPad">Курок · газ　 A · заново　 X · без газа　 View · камера　 ↑↓ · темп　 ←→ · старт</div>
   </div>
  </section>
  <section id="exitCinema" aria-label="Повтор вылета" hidden>

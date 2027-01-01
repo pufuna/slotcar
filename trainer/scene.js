@@ -37,6 +37,7 @@ import {GroupPractice,practiceTime,lapsDriven} from './group-practice.js';
 import {standings,nextLane,nickname} from './heat.js';
 import {playback} from './playback.js';
 import {filmBuffer,filmPlayer} from './exit-audio.js';
+import {updateCorner,cornerLimit} from './corner-play.js';
 import {attachCinema,drawFilm,pauseFilm} from './exit-cinema.js';
 import {filmLens} from './exit-lens.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
@@ -379,6 +380,7 @@ function resize(){
 }
 let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
+ pauseFilm();
  announcer.cancel();officials.release();pilots.release();
  releaseControls();graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
  releaseContext(scene);
@@ -1412,7 +1414,7 @@ function loseFocus(){
  pauseFilm();
  if(prefs.muteBackground||!multiplayer.active)announcer.cancel();
  releaseControls();brakeKeys.clear();
- if(desk.rolling)engine(game,false,0,0);
+ if(desk.rolling||activeCorner)engine(game,false,0,0);
  if(inspect)screen.style.cursor='grab';
  if(running&&!multiplayer.active)change();
 }
@@ -1489,6 +1491,7 @@ const getThrottle=joystick(()=>{
  if(pad&&pico)navigatePad(picoPad(pad,inspect),'',now,delta);
  else navigatePad(pad,channel,now,delta);
 },()=>prefs.deadZone/100);
+let activeCorner=null;
 function input(now,delta){
  const pad=getThrottle(now,delta);
  const age=now-stamp;
@@ -1506,9 +1509,10 @@ function input(now,delta){
   if(!physical)brakes.preview(game.car);
   limitPanel.preview(game,physical?.step??choke,physical);
  }
- const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device,staged.maximum);
+ const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device,cornerLimit()??staged.maximum);
  const blocked=desk.active||multiplayer.open||document.hidden||!document.hasFocus();
  const enabled=!blocked&&!inspect&&!$('modal').open&&!$('lapBook').open&&!$('dispatch').open;
+ activeCorner=updateCorner(now,binding,gas,command,physical,physical?.step??choke,blocked||!$('lapBook').open);
  const accepted=triggerGate.accept(binding,gas,enabled);
  if(startOnGas(gas,accepted&&prefs.gasResume&&!running))change();
  if(running){
@@ -1566,6 +1570,7 @@ attachCinema({
   }finally{car.visible=visible}
  },
  close(){
+  if(activeCorner){engine(activeCorner.car,false,0,0);activeCorner=null}
   contact.release();
   scene.remove(filmModel);disposeModel(filmModel);
   filmModel=filmData=null;
@@ -1941,7 +1946,8 @@ function frame(now){
  const {listener,field}=director.audio(game,opponents,botRace?.spectator);
  const heat=multiplayer.active?multiplayer:preparing?null:botRace;
  const sound=audioLevel();
- engine(listener,running&&!preparing&&!botRace?.stoppage,listener===game?gas:listener.throttle,
+ if(activeCorner)engine(activeCorner.car,true,activeCorner.gas,sound,prefs);
+ else engine(listener,running&&!preparing&&!botRace?.stoppage,listener===game?gas:listener.throttle,
   sound,prefs,field,heat,desk.spindle);
  const testing=$('modal').open&&!$('settings').hidden&&!$('sound').hidden;
  announcer.frame(heat,game,running&&!preparing,sound,prefs,testing);

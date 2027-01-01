@@ -1,13 +1,17 @@
 // Keep the lens on the infield side of the selected slot. During a
 // spin the chassis can rotate independently of the observer.
-export function filmLens(camera,course,track,index,scale,{body,distance},angle){
+export function filmLens(camera,course,track,index,scale,{body,distance,exercise=false},angle){
  const {x,y,z}=body,h=y+.012*scale;
  const size=Math.max(.78,scale)*Math.max(1,1.35/camera.aspect);
- camera.fov=angle===1?41:35;
+ // Leave room for the practice controls below the car, with a wider
+ // view of the bend. The very same camera also serves close-up replays.
+ camera.fov=exercise?54:angle===1?41:35;
+ if(exercise)camera.setViewOffset(camera.aspect,1,0,.085,camera.aspect,1);
+ else if(camera.view?.enabled)camera.clearViewOffset();
  if(angle===1){
   // Cut away any upper deck in plan view. Neither the road nor the
   // model is hidden by the near plane, even under a crossover.
-  const height=.55*size;
+  const height=(exercise?1.12:.55)*size;
   camera.position.set(x,h+height,z);
   camera.up.set(0,0,-1);
   camera.near=height-.072;

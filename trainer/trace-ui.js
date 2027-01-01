@@ -114,12 +114,16 @@ function detailBack(dialog,back){
  dialog.onkeydown=e=>{
   if(e.key==='Escape'){e.preventDefault();if(!e.repeat)screening()?closeFilm(true):back()}
   else if(screening())filmKey(e);
+  else if(e.code==='KeyD'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!$('exitDrive').hidden){
+   e.preventDefault();if(!e.repeat)$('exitDrive').click();
+  }
  };
  dialog.oncancel=e=>{e.preventDefault();screening()?closeFilm(true):back()};
 }
 export function closeTrace(){
  closeFilm();
  $('exitMovie').hidden=true;$('exitMovie').onclick=null;
+ $('exitDrive').hidden=true;$('exitDrive').onclick=null;
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=$('exitPanel').hidden=true;
  for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd','exitTrialJump']){

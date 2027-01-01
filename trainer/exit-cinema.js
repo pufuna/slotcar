@@ -1,3 +1,4 @@
+import {drivingCorner,closeCorner,prepareCorner,cornerKey,pauseCorner,drawCorner} from './corner-play.js';
 import {dt} from './simulation.js';
 import {releaseFrame,endFrame,filmFor,filmPose} from './exit-film.js';
 import {filmRPM,railFrames} from './exit-audio.js';
@@ -10,8 +11,9 @@ const labels=['За моделью','Сверху','Сбоку'];
 const rpmFormat=new Intl.NumberFormat('ru-RU');
 let stage,clip,audible=true;
 export const attachCinema=renderer=>{stage=renderer};
-export const screening=()=>!!clip;
+export const screening=()=>!!clip||drivingCorner();
 export function closeFilm(back=false){
+ if(drivingCorner())return closeCorner(back);
  if(!clip)return;
  const {returnTo,frame,exit}=clip;
  clip.audio?.pause();
@@ -41,6 +43,7 @@ function seek(frame){
  cursor.focus({preventScroll:true});
 }
 export function filmKey(e){
+ if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
  const act={Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
  if(act){
@@ -53,6 +56,7 @@ export function filmKey(e){
 }
 
 export function pauseFilm(){
+ pauseCorner();
  if(clip?.playing)play(false);
 }
 
@@ -82,6 +86,7 @@ function prepareSound(course){
 
 export function prepareFilm(course,track,report,lane,position,returnTo){
  const open=$('exitMovie'),film=filmFor(report);
+ prepareCorner(stage,course,track,report,film,lane,position,returnTo);
  open.hidden=!stage||!film?.tail.length;
  if(open.hidden)return;
  open.onclick=()=>{
@@ -130,6 +135,7 @@ export function prepareFilm(course,track,report,lane,position,returnTo){
 // The game loop still reads the gamepad, but the practice clock stays
 // paused. Use a separate playback clock anchored to the first drawn pose.
 export function drawFilm(now,redraw){
+ if(drivingCorner())return drawCorner(redraw);
  if(!clip)return false;
  if(!$('lapBook').open){closeFilm();return false}
  if(document.hidden||!document.hasFocus())pauseFilm();
