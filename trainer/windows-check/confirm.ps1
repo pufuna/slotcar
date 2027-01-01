@@ -36,15 +36,15 @@ do {
         $reported = $seen.ContainsKey($handle)
         $seen[$handle] = $true
         if (-not $reported) { Write-Output "Window $($window.Current.ClassName) $($window.Current.Name)" }
-        if ($window.Current.Name -ne 'Обновление Slotcar Training' -and $window.Current.ClassName -ne '#32770') { continue }
+        if ($window.Current.Name -ne 'Обновление Slotcar Training' -or $window.Current.ClassName -ne '#32770') { continue }
         $controls = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
         $expected = "Установить версию $env:TARGET с GitHub и перезапустить тренажёр?"
         $matchesVersion = @($controls | Where-Object { $_.Current.Name -eq $expected }).Count -gt 0
         foreach ($control in $controls) {
             if (-not $reported) { Write-Output "$($control.Current.ClassName) $($control.Current.Name)" }
-            if ($control.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
+            if ($control.Current.ClassName -ne 'CCCommandLink' -and $control.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
             if ($control.Current.Name.Replace('&','') -ne 'Обновить') { continue }
-            if (-not $matchesVersion -and $window.Current.Name -ne 'Обновление Slotcar Training') { continue }
+            if (-not $matchesVersion) { continue }
             $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
             Write-Output 'Accepted the in-game Windows confirmation'
             exit 0
