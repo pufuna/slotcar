@@ -9,6 +9,27 @@ Add-Type -AssemblyName UIAutomationTypes
 # Owned dialogs can be nested below their owner in Windows UI Automation.
 # Locate this game's exact top-level dialog, then check its process ID.
 Add-Type -Name GameWindow -Namespace InstalledTest -MemberDefinition @'
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+private struct Point {public int X,Y;}
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern System.IntPtr WindowFromPoint(Point pt);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern System.IntPtr GetAncestor(System.IntPtr hwnd, int flags);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern bool ScreenToClient(System.IntPtr hwnd, ref Point pt);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern bool PostMessage(System.IntPtr hwnd, int message, System.IntPtr key, System.IntPtr coords);
+// DirectUI command links can expose their bounds but no InvokePattern.
+// Deliver a click solely to the window within the verified game dialog.
+public static void Click(System.IntPtr dialog, int x, int y) {
+    var p = new Point { X=x, Y=y };
+    var child = WindowFromPoint(p);
+    if (child == System.IntPtr.Zero || GetAncestor(child, 2) != dialog || !ScreenToClient(child, ref p))
+        throw new System.Exception("The command link is not within the update dialog");
+    var coords = new System.IntPtr((p.Y << 16) | p.X);
+    if (!PostMessage(child, 0x0201, new System.IntPtr(1), coords) ||
+        !PostMessage(child, 0x0202, System.IntPtr.Zero, coords)) throw new System.Exception("Click failed");
+}
 private delegate bool Window(System.IntPtr hwnd, System.IntPtr arg);
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 private static extern bool EnumWindows(Window visit, System.IntPtr arg);
@@ -45,7 +66,9 @@ do {
             if ($control.Current.ClassName -ne 'CCCommandLink' -and $control.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
             if ($control.Current.Name.Replace('&','') -ne 'Обновить') { continue }
             if (-not $matchesVersion) { continue }
-            $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $box = $control.Current.BoundingRectangle
+            if ($box.IsEmpty -or $control.Current.IsOffscreen -or -not $control.Current.IsEnabled) { continue }
+            [InstalledTest.GameWindow]::Click($handle,($box.X+$box.Width/2),($box.Y+$box.Height/2))
             Write-Output 'Accepted the in-game Windows confirmation'
             exit 0
         }
