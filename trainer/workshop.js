@@ -94,6 +94,20 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  for(const b of boardViews)b.onclick=()=>{partView=b.dataset.focus;draw()};
  $('mountView').onclick=()=>{partView=partView==='mount'?'ride':'mount';draw()};
  let shown=game.damage,wear=0;
+ const preview=$('brushPreview'),slider=$('brushWear');
+ let fittedWear=0,comparison=null,brushKey;
+ function showBrush(){
+  const value=comparison??fittedWear;
+  slider.value=Math.round(value*100);
+  $('brushLoss').textContent=slider.value+'%';
+  slider.setAttribute('aria-valuetext',slider.value+'%');
+  pits.previewBrush(value);
+ }
+ slider.oninput=()=>{
+  if(preview.hidden)return;
+  comparison=+slider.value/100;
+  showBrush();
+ };
  const spin=$('armSpin'),turn=$('armTurn');
  turn.value=0;
  turn.oninput=()=>{
@@ -105,6 +119,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
  $('fitReset').onclick=()=>{
   turn.value=0;
   pits.fit(profile,task(),variants,shown,true,wear);
+  comparison=null;
+  if(!preview.hidden)showBrush();
   if(!spin.hidden)turn.oninput();
  };
  const service=$('tuneService');
@@ -354,7 +370,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     v.textContent=fmt(value*100,Math.abs(value*100-Math.round(value*100))<.01?0:1)+'%';
     row.append(name,v);summary.append(row);
    }
-   $('brushNote').textContent='Расчёт относительно штатной пары при одинаковом токе. '+
+   $('brushNote').textContent='Ползунок меняет только вид щёток. Показатели даны относительно штатной пары при одинаковом токе. '+
     (b.spring==='c255'?'Пружина 255 по каталогу на 8% сильнее 254. ':'')+
     (b.short?'Укороченная щётка с пазом имеет меньший запас длины. ':b.soft?'Более мягкая щётка быстрее расходуется и меньше изнашивает коллектор. ':'')+
     (b.wire?'Шунт подводит ток прямо к щётке. Сравните торможение при износе 70% на стенде.':'Сильнее прижим — меньше потери в контакте, но больше трение.');
@@ -487,11 +503,23 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   // A new motor or armature gets a clean commutator. Changing
   // brushes alone leaves the original brush track on the copper.
   if(plan?.motor||plan?.rotor)state.collector=0;
+  if(plan?.motor||plan?.carbon)state.carbon=0;
+  preview.hidden=!brush;
+  // Compare only the inspection copy. Changing parts or leaving the
+  // inspection returns to actual wear, toggling covers keeps the preview.
+  const key=brush?JSON.stringify([s,state.carbon]):null;
+  if(key!==brushKey)comparison=null;
+  brushKey=key;
+  if(brush){
+   fittedWear=state.carbon??0;
+   hint.textContent='Износ щёток · '+Math.round(fittedWear*100)+'%'+(fittedWear>=.8?' · Пора менять':'');
+  }
   spin.hidden=task()!=='rotorSide';
   if(!spin.hidden)hint.textContent='Износ коллектора · '+Math.round((state.collector??0)*100)+'%';
   shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels,repaired,plan?.restart):state;
   if(plan?.restart)service.hidden=true;
   pits.fit(profile,task(),variants,shown,false,wear);
+  if(brush)showBrush();
   if(!spin.hidden)turn.oninput();
   $('wheelLathe').hidden=active!==WHEELS;
   if(active===AERO)windTunnel(profile,defaults);

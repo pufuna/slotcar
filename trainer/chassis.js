@@ -13,7 +13,7 @@ import {fitRearBearings} from './euro-bearing.js';
 import {rearSpindle} from './axle-view.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
-import {fitBrushes} from './brush-view.js';
+import {brushMotion,fitBrushes} from './brush-view.js';
 import {formulaParts,panEdge} from './formula-spec.js';
 import {fitEuroField} from './euro-casing.js';
 import {euroField,formulaField,euroHousing} from './euro-field.js';
@@ -91,6 +91,7 @@ export function fitMounts(car,id,setup){
  const brush=car.getObjectByName('brush-left'),height=brush.position.y;
  const flex=closedArch(id)&&archView(id,body,car);
  const finish=bindFinish(car);
+ const applyCarbon=brushMotion(car.getObjectByName('motor-assembly'));
  const heights=body.map(m=>m.position.y),unit=1000*drives[id].scale;
  let float=0,raised=0;
  function lift(){
@@ -102,6 +103,7 @@ export function fitMounts(car,id,setup){
  car.setDamage=(d,condition=d,motion=0)=>{
   if(float!==motion){float=motion;lift()}
   finish(d,condition);
+  applyCarbon(condition.carbon??0);
   car.setMotorSeat(condition.motorSeat??0);
   const offset=shellShift(id,d)/shellUnit(id);
   for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+offset;

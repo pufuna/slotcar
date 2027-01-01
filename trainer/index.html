@@ -643,6 +643,11 @@
     <input type="range" min="0" max="360" step="1" value="0" id="armTurn" aria-label="Поворот якоря на опорах">
     <output id="armAngle" for="armTurn">0°</output>
    </div>
+   <div id="brushPreview" hidden>
+    <label for="brushWear">Сравнить</label>
+    <input type="range" min="0" max="100" step="1" value="0" id="brushWear" aria-label="Износ щёток двигателя для сравнения" aria-describedby="fitHint">
+    <output id="brushLoss" for="brushWear">0%</output>
+   </div>
    <button id="fitReset">Вернуть вид</button>
   </div>
  </div>

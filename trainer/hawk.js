@@ -1,4 +1,4 @@
-import {carbonBlock} from './brush-view.js';
+import {carbonBlock,foldedHood,screwHead,shuntBraid,slidingPart} from './brush-view.js';
 import * as T from 'three';
 import {stamping} from './frame.js';
 
@@ -31,30 +31,38 @@ export function hawkBell({shaft,half,shaftR,steel,ink,brass,copper,resin,metal,r
    box(side*5.98,4.77,-3.31,1.30,.58,.21));
   if(spec.ps)tabs.push(box(side*6.57,4.62,-3.34,1.06,.95,.24));
   // Copper hoods leave both inner ends open for the two sliding brushes.
-  for(const s of [-1,1])hoods.push(box(side*4.49,s*.97,-1.89,3.47,.22,2.29));
-  hoods.push(box(side*4.49,0,-3.09,3.47,2.13,.22));
+  hoods.push(foldedHood(6.54,.87).translate(0,0,-1.86).rotateZ(side<0?Math.PI:0));
+  for(const s of [-1,1]){
+   const cy=s*1.49,cx=side*3.86;
+   hoods.push(box(cx,cy,-.91,2.29,1.14,.18));
+   posts.push(rod(.41,.14).translate(cx,cy,-1.07),...screwHead(cx,cy,-1.13,.37,side*.44+s*.2));
+  }
   carbon.push(carbonBlock(6.54,.8,2.02,brushes.groove).rotateY(side<0?Math.PI:0).translate(0,0,-1.86));
-  posts.push(rod(.56,1.16).translate(x,y,-3.11));
-  part(bell,'hawk-screw',rod(.73,.51),spec.ps?steel:metal(side<0?0x9e181f:0x28282a,.36))
-   .position.set(x,y,-3.66);
-  posts.push(box(0,0,0,1.26,.17,.08).rotateZ(side*.52).translate(x,y,-3.93));
-  const helix=[new T.Vector3(x-side*1.6,y+.87,-2.62)];
+  posts.push(rod(.63,1.07).translate(x,y,-3.07),...screwHead(x,y,-3.59,.48,side*.52));
+  part(bell,'hawk-screw',sleeve(.88,.58,.41),spec.ps?steel:metal(side<0?0x9e181f:0x28282a,.36))
+   .position.set(x,y,-3.81);
+  posts.push(rod(.23,2.38).translate(x-side*1.04,y+.57,-1.75));
+  const helix=[new T.Vector3(x-side*1.36,y+.31,-2.62),new T.Vector3(x-side*1.34,y+.91,-2.62)];
   for(let j=0;j<=42;j++){
    const a=(1-j/42*(4*brushes.turns+1))*Math.PI/2;
    helix.push(new T.Vector3(x+side*.91*Math.cos(a),y+.91*Math.sin(a),-2.65-j*.017));
   }
-  helix.push(new T.Vector3(side*6.64,1,-2.71),new T.Vector3(side*6.64,.07,-2.28),new T.Vector3(side*6.52,.07,-1.74));
+  helix.push(new T.Vector3(side*6.64,1,-2.71),new T.Vector3(side*6.64,.07,-2.28),new T.Vector3(side*6.63,.07,-1.74));
   spring.push(new T.TubeGeometry(new T.CatmullRomCurve3(helix),68,brushes.spring==='fx'?.096:.083,6));
-  if(spec.shunts)tabs.push(box(side*4.17,-1.25,-.67,.88,1.05,.24));
-  if(spec.shunts)for(let i=-1;i<=1;i++){
-   const path=[[brushes.groove?6.24:6.54,-.39,-1.95],[6.88,-1.52,-2.71],[5.5,-1.88,-3.57],[4.17,-1.49,-3.31],[4.17,-1.62,-.69],[4.17,-.99,-.67]]
-    .map(([a,b,c])=>new T.Vector3(side*a,b+i*.135,c));
-   braid.push(new T.TubeGeometry(new T.CatmullRomCurve3(path),14,.075,6));
+  if(spec.shunts){
+   tabs.push(box(side*5.25,-1.34,-.67,1.22,1.38,.24),
+    new T.SphereGeometry(.35,16,10).translate(side*5.42,-1.73,-.93));
+   braid.push(...shuntBraid([[brushes.groove?6.28:6.54,-.39,-2.36],[6.88,-.65,-2.71],
+    [6.9,-1.76,-3.21],[5.53,-1.84,-2.54],[5.42,-1.73,-.95]]
+    .map(([a,b,c])=>[side*a,b,c])));
   }
  }
  for(const [name,parts,finish] of [['resin',mould,resin],['terminal',tabs,steel],['hoods',hoods,brass],
   ['posts',posts,ink],['brushes',carbon,ink],['springs',spring,metal(0x5c5350,.56,.26)],['shunts',braid,brushes.shunts==='silver'?steel:copper]]){
-  if(parts.length)part(bell,'hawk-'+name,combine(parts),finish);
+  if(!parts.length)continue;
+  const item=part(bell,'hawk-'+name,combine(parts),finish);
+  const moving={brushes:'carbon',springs:'spring',shunts:'shunt'}[name];
+  if(moving)slidingPart(item,6.54,moving);
  }
  return side=>new T.Vector3(side*5.98,4.77,-half-3.51);
 }

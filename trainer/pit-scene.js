@@ -115,6 +115,7 @@ function updateSeat(root,entry,display){
    main.position.y=level+.05-contact.userData.floor;
   }
   main.showChassis(entry.bare??!!body);
+  main.setDamage(entry.damage??{axle:0,body:0,brush:0});
   const brushes=entry.task?.startsWith('brush')&&profile.kit?.brushes;
   const axle=entry.task?.startsWith('axial')&&profile.kit?.axial;
   const bushes=['bushes','bearingParts','spindle','spindleEnd'].includes(entry.task)&&profile.wheels?.spindle;
@@ -133,7 +134,6 @@ function updateSeat(root,entry,display){
    root.add(group);
   }
   main.setWear(entry.wear??0);
-  main.setDamage(entry.damage??{axle:0,body:0,brush:0});
   if(wheelCase){
    main.visible=false;
    const box=part('wheelCase',wheelCase.fits.map(f=>f.pair),()=>tyreDrawer(wheelCase.fits));
@@ -444,6 +444,12 @@ export function pitScene(canvas,world,onLens=()=>{}){
    renderer.shadowMap.needsUpdate=true;
  }
  return {
+  previewBrush(wear){
+   if(!task?.startsWith('brush')||!count||!focusSeat?.displayPart?.wear)return;
+   focusSeat.displayPart.wear(wear);
+   renderer.shadowMap.needsUpdate=true;
+   invalidate();
+  },
   turnArm(degrees){
    if(task!=='rotorSide'||!count||!focusSeat?.displayPart?.turn)return;
    focusSeat.displayPart.turn(degrees);

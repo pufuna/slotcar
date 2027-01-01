@@ -11,9 +11,9 @@ export async function speechBuffer(context){
 // decoder can resample it to the audio device's own rate.
 export function microphone(c,destination,buffer){
  const gain=c.createGain(),filter=c.createBiquadFilter(),delay=c.createDelay(.2),room=c.createGain();
- filter.type='lowpass';filter.frequency.value=6400;filter.Q.value=-2;
+ filter.type='lowpass';filter.frequency.value=8200;filter.Q.value=-2;
  gain.gain.value=room.gain.value=0;
- delay.delayTime.value=.057;
+ delay.delayTime.value=.039;
  filter.connect(gain);filter.connect(delay).connect(room).connect(gain);
  gain.connect(destination);
  let clip;
@@ -44,7 +44,7 @@ export function microphone(c,destination,buffer){
  }
  function level(value,echo,t=c.currentTime){
   gain.gain.setTargetAtTime(value*.89,t,.008);
-  room.gain.setTargetAtTime(echo*.13,t,.012);
+  room.gain.setTargetAtTime(echo*.08,t,.012);
  }
  return {play,stop,level,get active(){return !!clip}};
 }

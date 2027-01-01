@@ -131,6 +131,7 @@ export function pitMenu(world){
   hide,park,fit,restore,studio:id=>scene.studio(id),
   orbit:(...args)=>scene?.orbit(...args),
   magnify:command=>scene?.magnify(command),
+  previewBrush:wear=>scene?.previewBrush(wear),
   turnArm:degrees=>scene?.turnArm(degrees),
   moveRoll:reading=>scene?.moveRoll(reading),
   atTable(entry,style,reset=false){

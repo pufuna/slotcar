@@ -6613,6 +6613,77 @@ test('Brush stand repeats actual drive and braking losses at fixed initial wear'
  assert.deepEqual(bench(bl,c),bench(bl,c,false,.9));
 });
 
+test('Sliding carbons retain the contact radius and move the spring and braid on all eight classes',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const p=tunedProfile(id,'black',{drive:'dc',carbon:id==='prod24'?'k476':'slot',shunts:'braid'});
+   const car=buildModel(id,'mint',false,'black',false,p.setup);
+   const moving=[];
+   car.traverse(o=>{if(o.userData.slidingBrush)moving.push(o)});
+   const hawk=!!car.getObjectByName('hawk-endbell');
+   assert.equal(moving.length,hawk?3:6,id);
+   const v=new Vector3();
+   for(const amount of [0,.5,1]){
+    car.setDamage(intact(),newMechanics({carbon:amount}));
+    for(const piece of moving){
+     const carbon=/carbon|brushes/.test(piece.name),spring=/spring/.test(piece.name);
+     const pos=piece.geometry.attributes.position;
+     let radius=Infinity,travel=0,fixed=0;
+     for(let i=0;i<pos.count;i++){
+      piece.getVertexPosition(i,v);
+      const shift=Math.abs(pos.getX(i))-Math.abs(v.x);
+      assert.ok(shift>=-1e-6&&shift<1.7,id);
+      travel=Math.max(travel,shift);
+      radius=Math.min(radius,Math.hypot(v.x,v.y));
+      if(carbon?Math.abs(v.x)<2.45:spring?v.y>2.32:v.y<-1.5){
+       fixed++;
+       assert.equal(shift,0,piece.name);
+      }
+     }
+     assert.ok(fixed>0&&travel>=amount,id+' '+piece.name);
+     if(carbon)assert.ok(radius>2.41&&radius<2.44,id);
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Brush comparison is local to the fixture and service leaves the commutator and pickups alone',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es32','prod24','prod32']){
+   const p=tunedProfile(id,'black',{shunts:'silver'});
+   const car=buildModel(id,'mint',false,'black',false,p.setup);
+   const state={damage:{...intact(),brush:.23},mechanics:newMechanics({carbon:.87,collector:.42})};
+   car.setDamage(displayCondition(state));
+   const part=id==='prod32'?'hawk-brushes':'brush-carbon';
+   const weight=root=>root.getObjectByName(part).morphTargetInfluences[0];
+   const closed=brushDisplay(car),open=brushDisplay(car,true);
+   const copper=car.getObjectByName('commutator');
+   assert.notEqual(open.group.getObjectByName('commutator').geometry,copper.geometry);
+   assert.equal(weight(open.group),.87);
+   open.wear(0);assert.equal(weight(open.group),0);
+   open.wear(2);assert.equal(weight(open.group),1);
+   assert.equal(weight(car),.87);assert.equal(weight(closed.group),.87);
+   assert.equal(state.mechanics.carbon,.87);
+   closed.dispose();open.dispose();
+   overhaul(state.mechanics,p,'brushes');
+   car.setDamage(displayCondition(state));
+   assert.equal(weight(car),0);
+   assert.equal(state.mechanics.collector,.42);
+   assert.equal(state.damage.brush,.23);
+  }
+  for(const [id,setup] of [['prod24',{drive:'bldc'}],['f132',{frame:'mack'}]]){
+   const p=tunedProfile(id,'black',setup),car=buildModel(id,'mint',false,'black',false,p.setup);
+   car.setDamage(intact(),newMechanics({carbon:1}));
+   car.traverse(o=>assert.ok(!o.userData.slidingBrush));
+  }
+ }finally{delete globalThis.document}
+});
+
 test('Brush pairs stay outside the turning collector, with independent inspection covers and actual spring turns',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
@@ -16055,6 +16126,11 @@ import {phrases} from './referee.js';
 import {holdGrid} from './marshal.js';
 
 test('Referee has a non-overlapping local speech cue for every lane and colour',()=>{
+ // The last possible warning is .78 s before power returns. Allow
+ // for the room reflection as well as the dry recording.
+ assert.ok(phrases.ready[1]+.039<.78);
+ for(const key of ['practice','quali','trial'])assert.ok(phrases[key][1]+.039<2);
+ assert.ok(phrases.start[1]+.039<1);
  let until=0;
  for(const [offset,duration,line] of Object.values(phrases)){
   assert.ok(offset>until&&duration>.38&&line.length>2,line);
