@@ -20150,7 +20150,7 @@ test('Exit recording does not bridge service, a marshal trip or the timing line 
  assert.deepEqual(Array.from(first.lap),[1,2]);
 });
 
-import {passageAt} from './practice-trace.js';
+import {hasPassage,passageAt} from './practice-trace.js';
 import {exitReferences,alignExit,lastPress} from './exit-trace.js';
 
 test('Exit comparison finds clean laps from the same lane and build even after a later refit',()=>{
@@ -20166,7 +20166,7 @@ test('Exit comparison finds clean laps from the same lane and build even after a
  finishPracticeDeslot(s);
  traceDrive(s,3);
  const book=entry(),laps=exitReferences(book);
- assert.ok(!book.rows[0].trace.clean);
+ assert.ok(!hasPassage(book.rows[0].trace));
  assert.deepEqual(laps.map(a=>a.index).sort(),[2,3]);
  assert.ok(laps[0].time<=laps[1].time);
  assert.deepEqual(book.rows.map(a=>a.index),[1,2,3]);
@@ -20185,7 +20185,7 @@ test('Exit comparison finds clean laps from the same lane and build even after a
  assert.equal(csv.at(-1).split(';')[12],'"'+laps[0].index+'"');
  s=refitPractice(s,tunedProfile('prod24','black',{spur:36}));
  traceDrive(s,1,true);traceDrive(s);
- assert.ok(entry().rows.at(-1).trace.clean);
+ assert.ok(hasPassage(entry().rows.at(-1).trace));
  assert.deepEqual(exitReferences(entry()).map(a=>a.index),laps.map(a=>a.index));
 });
 
@@ -20193,7 +20193,7 @@ test('Exit comparison follows the groove through the gate and skips the starting
  const s=new Session(7,tunedProfile('es24'),circuit('ufa'));
  const t=traceDrive(s),L=t.length;
  const row=practiceJournal(s,'Вы').entries[0].rows[0];
- assert.ok(t.clean);
+ assert.ok(hasPassage(t));
  const r={distance:[-.15,0,L-.01,.01,.01],lap:[0,1,1,2,2]};
  const ref=alignExit(r,row);
  assert.equal(ref.speed[0],null);
@@ -20206,14 +20206,19 @@ test('Exit comparison follows the groove through the gate and skips the starting
 });
 
 test('Exit comparison excludes other lanes, old setups, service or incident laps and breaks ties by number',()=>{
- const trace={setup:'a',clean:true},base={trace,lane:2,time:5800};
- const entry={lane:2,exit:{setup:'a',lap:[3]},rows:[
+ const course=circuit('orsk'),i=laneIndex(2,course);
+ const trace=traceDrive(new Session(i,tunedProfile('prod24'),course));
+ const other=traceDrive(new Session(i,tunedProfile('prod24','black',{spur:36}),course));
+ assert.ok(hasPassage(trace)&&hasPassage(other));
+ assert.ok(!Object.hasOwn(trace,'clean'));
+ const base={trace,lane:2,time:5800};
+ const entry={lane:2,exit:{setup:trace.setup,lap:[3]},rows:[
   {...base,index:1,mixed:true},{...base,index:2,lane:3},{...base,index:3},
-  {...base,index:4,trace:{...trace,setup:'b'}},{...base,index:5,trace:{...trace,clean:false}},
+  {...base,index:4,trace:other},{...base,index:5,trace:{...trace}},
   {...base,index:6,trace:null},{...base,index:8},{...base,index:7},{...base,index:9,time:5700}
  ]};
  assert.deepEqual(exitReferences(entry).map(a=>a.index),[9,7,8]);
- assert.deepEqual(exitReferences({...entry,exit:{setup:'a',lap:[0]}}),[]);
+ assert.deepEqual(exitReferences({...entry,exit:{setup:trace.setup,lap:[0]}}),[]);
  assert.deepEqual(exitReferences({...entry,exit:null}),[]);
 });
 
@@ -20240,7 +20245,7 @@ test('Exit comparison preserves a one-step throttle release between journal mark
  assert.ok(edge&&resume&&s.offs===0);
  assert.equal(Math.floor(edge.d/spacing),Math.floor(resume.d/spacing));
  const t=traceFor(s.laps[0]);
- assert.ok(t.clean);
+ assert.ok(hasPassage(t));
  assert.equal(passageAt(t,edge.d).gas,0);
  assert.equal(passageAt(t,resume.d-1e-8).gas,0);
  assert.equal(passageAt(t,resume.d).gas,68.75);

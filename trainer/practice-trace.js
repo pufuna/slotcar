@@ -89,8 +89,8 @@ function savePassage({pass,trace}){
  pass.metres.push(trace.length);pass.speed.push(trace.speed[intervals]);
  passages.set(trace,{metres:new Float64Array(pass.metres),
   speed:new Float32Array(pass.speed),gas:new Float32Array(pass.gas)});
- trace.clean=true;
 }
+export const hasPassage=trace=>passages.has(trace);
 export function passageAt(trace,d){
  const p=passages.get(trace);
  if(!p||d<0||d>trace.length)return null;

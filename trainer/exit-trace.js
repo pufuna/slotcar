@@ -2,7 +2,7 @@ import {dt} from './simulation.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
 import {csvRows} from './results.js';
-import {passageAt} from './practice-trace.js';
+import {hasPassage,passageAt} from './practice-trace.js';
 
 // The moving window belongs to a physical run. Only the last completed
 // incident follows the lane's lap array across a transfer or a refit.
@@ -53,7 +53,7 @@ export const beforeExit=(r,i)=>(r.gas.length-1-i)*dt*1000;
 // the two sides of the timing line, and never project a lap onto the grid.
 export function exitReferences({lane,exit,rows}){
  if(!exit||!exit.lap.at(-1))return [];
- return rows.filter(row=>row.lane===lane&&!row.mixed&&row.trace?.clean&&
+ return rows.filter(row=>row.lane===lane&&!row.mixed&&hasPassage(row.trace)&&
   row.trace.setup===exit.setup&&row.index!==exit.lap.at(-1))
   .sort((a,b)=>a.time-b.time||a.index-b.index);
 }
