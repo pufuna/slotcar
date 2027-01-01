@@ -2784,3 +2784,21 @@ body.screening main:after{display:none}
  .limitSpeeds{margin:5px 0}
  #gasStops button{font-size:12px}
 }
+
+/* A calculated throttle ramp is aligned in time with the actual run. */
+#exitTrial{margin:0 22px 9px;padding:8px 12px;display:flex;align-items:baseline;gap:12px;background:#e4f1e9;color:#12594b;border-radius:8px;font-size:13px;font-weight:650}
+#exitTrial.released{background:var(--tile);color:var(--primary)}
+#exitTrial strong{font-weight:850}
+#exitCalcLoad,#exitCalcLift{margin-right:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+#exitCalcLoad:before,#exitCalcLift:before{content:'';display:inline-block;width:15px;margin-right:5px;border-top:2px dashed #716559;vertical-align:middle}
+@media(max-height:700px),(max-width:950px){
+ #exitTrial{margin:0 16px 6px;padding:6px 10px;font-size:12px}
+ #exitCalcLoad,#exitCalcLift{margin-right:8px}
+}
+@media(max-width:835px){
+ #exitTrial{gap:7px}
+ #exitMeters>div>strong{display:flex;flex-wrap:wrap}
+}
+#exitTrialJump{background:none;color:#85480f;border:0;padding:0 4px;margin-left:auto;min-height:0;height:auto;font-size:12px;font-weight:800;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#exitTrialJump:hover{color:var(--red)}
+#exitPanel .noEstimate:before{display:none}

@@ -1,4 +1,5 @@
 import {dt} from './simulation.js';
+import {pressSnapshot,attachPress} from './exit-trial.js';
 import {startFilm} from './exit-film.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
@@ -14,6 +15,12 @@ const fields=['distance','lap','speed','gas','lift','load','brake','choke','slid
 export const lastExit=laps=>reports.get(laps);
 export const breakExitTrace=s=>windows.delete(s);
 
+export function beginExitPress(s){
+ const r=windows.get(s);
+ // Require the preceding zero in the same uninterrupted recording.
+ if(r?.count&&r.at===s.clock&&r.gas[(r.next+size-1)%size]===0)r.seed=pressSnapshot(s);
+}
+
 export function recordExit(s,clear,lateral){
  let r=windows.get(s);
  if(!r){
@@ -22,6 +29,7 @@ export function recordExit(s,clear,lateral){
   windows.set(s,r);
  }
  if(s.clock-r.at>1.5*dt||s.clock<=r.at)r.next=r.count=0;
+ if(r.seed&&(!r.count||!s.triggerInput||s.clock-r.seed.clock>(size-.5)*dt))r.seed=null;
  const i=r.next;
  r.at=s.clock;
  r.next=(i+1)%size;
@@ -49,6 +57,8 @@ export function recordExit(s,clear,lateral){
   const values=report[name]=new Float64Array(r.count);
   for(let j=0;j<r.count;j++)values[j]=r[name][(r.next+size-r.count+j)%size];
  }
+ attachPress(report,r.seed,lastPress(report));
+ r.seed=null;
  startFilm(s,report);
  reports.set(s.laps,report);
  r.count=r.next=0;
@@ -82,12 +92,18 @@ export function exitCSV(r,lane,ref){
  const rows=[['Дорожка','Круг','До вылета, мс','От старта, м','Скорость, км/ч','Газ, %',
   'Подъём от тяги, мм','Ход флажка, мм','Накопленная боковая перегрузка, % порога','Тормоз, %','Чок','Причина']];
  const num=(v,n=3)=>v.toFixed(n).replace('.',',');
- if(ref)rows[0].push('Чистый круг','Скорость сравнения, км/ч','Газ сравнения, %','Разница скорости, км/ч','Разница газа, п. п.');
+ if(ref?.ms)rows[0].push('Расчёт полного хода, мс','Расчёт скорости, км/ч','Расчёт газа, %',
+  'Расчёт подъёма, мм','Расчёт перегрузки, % порога','Опережение записи, см','Состояние в расчёте');
+ else if(ref)rows[0].push('Чистый круг','Скорость сравнения, км/ч','Газ сравнения, %','Разница скорости, км/ч','Разница газа, п. п.');
  for(let i=0;i<r.speed.length;i++){
   const row=[lane,r.lap[i]||'',num(beforeExit(r,i)),num(r.distance[i]),num(r.speed[i]),
    num(r.gas[i],2),num(r.lift[i]),num(r.depth),num(r.load[i],2),num(r.brake[i],2),r.choke[i],
    i===r.speed.length-1?exitReason(r):''];
-  if(ref){
+  if(ref?.ms){
+   if(ref.speed[i]==null)row.push('','','','','','','');
+   else row.push(ref.ms,num(ref.speed[i]),num(ref.gas[i],2),num(ref.lift[i]),num(ref.load[i],2),
+    num(ref.gap[i],2),i===ref.off?'Вылет · '+exitReason(ref):'В пазу');
+  }else if(ref){
    if(ref.speed[i]==null)row.push('','','','','');
    else row.push(ref.index,num(ref.speed[i]),num(ref.gas[i],2),num(r.speed[i]-ref.speed[i]),num(r.gas[i]-ref.gas[i],2));
   }

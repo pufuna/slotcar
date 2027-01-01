@@ -3,6 +3,7 @@ import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
 import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
+import {exitTrials} from './exit-trial.js';
 import {exitReason,exitCSV,beforeExit,exitReferences,alignExit,lastPress} from './exit-trace.js';
 import {saveCSV} from './results.js';
 import {alignLap,sampleTrace,splitGaps} from './compare-trace.js';
@@ -85,6 +86,13 @@ function plot(trace,ref,chart=$('tracePlot'),press=-1){
   line(t.speed,115,110/peak,'#cc3927',t===ref);
   line(t.gas,195,.58,'#08735f',t===ref,chart.id==='exitPlot');
  }
+ if(ref?.ms&&ref.off!=null&&ref.off<last){
+  const px=x(ref.off);
+  svg(chart,'line',{class:'trialEnd',x1:px,x2:px,y1:0,y2:200,stroke:'#95591a','stroke-width':1.4,'stroke-dasharray':'5 3'});
+  for(const y of [115-110*ref.speed[ref.off]/peak,195-.58*ref.gas[ref.off]]){
+   svg(chart,'circle',{r:5,cx:px,cy:y,fill:'#fffaf4',stroke:'#95591a','stroke-width':2});
+  }
+ }
  if(press>=0)svg(chart,'path',{d:'M'+x(press)+' 133 l-6 -10 h12 Z',fill:'#08735f',class:'pressPoint'});
  for(const p of trace.lifts??[]){
   const at=x(p.distance*intervals/trace.length);
@@ -114,7 +122,7 @@ export function closeTrace(){
  $('exitMovie').hidden=true;$('exitMovie').onclick=null;
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=$('exitPanel').hidden=true;
- for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd']){
+ for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd','exitTrialJump']){
   const el=$(id);
   el.oninput=el.onpointermove=el.onclick=null;
  }
@@ -293,12 +301,25 @@ export function openExit(course,entry,button){
  const move=plan(road,null,null,$('exitMap'),r.distance);
  const candidates=exitReferences(entry),compare=$('exitCompare'),press=lastPress(r);
  let ref,follow;
+ const trials=exitTrials(r);
  const option=lap=>new Option('Чистый круг '+lap.index+' · '+journalTime(lap.time)+' с',lap.index);
- compare.replaceChildren(...candidates.map(option),new Option('Без сравнения',''));
- $('exitPair').hidden=!candidates.length;
+ const simulations=trials.map(t=>new Option('Расчёт · плавно за '+t.ms+' мс','rise-'+t.ms));
+ compare.replaceChildren(...candidates.map(option),...simulations,new Option('Без сравнения',''));
+ $('exitPair').hidden=compare.options.length===1;
  function select(i){
   const lap=candidates[compare.selectedIndex];
-  ref=lap?alignExit(r,lap):null;
+  const trial=trials.find(t=>compare.value==='rise-'+t.ms);
+  ref=lap?alignExit(r,lap):trial;
+  $('exitTrial').hidden=!trial;
+  $('exitTrialJump').hidden=trial?.off==null||trial.off===last;
+  if(trial){
+   const {off,gap}=trial,cm=gap[last];
+   const offset=Math.abs(cm)<.05?'в той же точке':'на '+decimal(Math.abs(cm))+' см '+(cm>0?'впереди':'позади');
+   const verdict=off===null?'К моменту вылета модель ещё в пазу, '+offset+'.':
+    (off===last?'Вылет в тот же момент':'Вылет на '+ms(off)+' мс раньше')+' · '+exitReason(trial).toLowerCase()+'.';
+   set('exitVerdict',verdict);
+   $('exitTrial').classList.toggle('released',off!==null);
+  }
   $('exitPanel').classList.toggle('comparing',!!ref);
   follow=plot(r,ref,$('exitPlot'),press);
   show(i);
@@ -330,6 +351,8 @@ export function openExit(course,entry,button){
   set('exitSpeed',decimal(speed));set('exitGas',decimal(gas));set('exitTime',ms(i));
   const paired=ref?.speed[i]!=null;
   $('exitDelta').hidden=!paired;
+  $('exitRefSpeed').classList.toggle('noEstimate',!paired);
+  $('exitRefGas').classList.toggle('noEstimate',!paired);
   if(paired){
    const difference=Math.round(speed*10)-Math.round(ref.speed[i]*10);
    set('exitDelta',difference?'На '+decimal(Math.abs(difference)/10)+' км/ч '+(difference>0?'быстрее':'медленнее'):'Та же скорость');
@@ -337,7 +360,13 @@ export function openExit(course,entry,button){
   if(ref){
    set('exitRefSpeed',paired?decimal(ref.speed[i]):'—');
    set('exitRefGas',paired?decimal(ref.gas[i]):'—');
-   set('exitRefMark',paired?'В той же точке':'До старта');
+   set('exitRefMark',ref.ms?(paired?'В тот же момент':i<ref.press?'До нажатия':'После вылета'):(paired?'В той же точке':'До старта'));
+  }
+  const estimated=paired&&!!ref.ms;
+  $('exitCalcLoad').hidden=$('exitCalcLift').hidden=!estimated;
+  if(estimated){
+   set('exitCalcLoad',decimal(ref.load[i])+'%');
+   set('exitCalcLift',fixed(ref.lift[i])+' мм');
   }
   set('exitLoad',decimal(load)+'% порога');
   set('exitRise',fixed(lift)+' / '+fixed(r.depth)+' мм');
@@ -348,7 +377,7 @@ export function openExit(course,entry,button){
   $('exitPrev').disabled=i===0;
   $('exitNext').disabled=$('exitEnd').disabled=i===last;
   position.setAttribute('aria-valuetext',ms(i)+' мс до вылета, '+mark+', '+decimal(speed)+' км/ч, газ '+decimal(gas)+'%'+
-   (paired?', чистый круг '+ref.index+', '+decimal(ref.speed[i])+' км/ч, газ '+decimal(ref.gas[i])+'%':''));
+   (paired?(ref.ms?', расчёт с плавным газом за '+ref.ms+' мс, ':', чистый круг '+ref.index+', ')+decimal(ref.speed[i])+' км/ч, газ '+decimal(ref.gas[i])+'%':''));
   move(distance*intervals/road.length);follow(i,speed,gas);
  }
  function jump(i){show(i);position.focus({preventScroll:true})}
@@ -358,6 +387,7 @@ export function openExit(course,entry,button){
  $('exitPress').hidden=press<0;
  $('exitPress').onclick=()=>jump(press);
  $('exitEnd').onclick=()=>jump(last);
+ $('exitTrialJump').onclick=()=>{if(ref?.off!=null)jump(ref.off)};
  $('exitCSV').onclick=()=>saveCSV(exitCSV(r,number,ref),'Slotcar-exit-'+course.id+'-'+number+'-'+r.lap[last]+'.csv');
  position.oninput=()=>show(+position.value);
  position.onpointermove=e=>{

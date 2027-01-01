@@ -20521,3 +20521,94 @@ test('Five metre throttle trial isolates tyre wear and choke from the real sessi
   assert.equal(JSON.stringify([s.tyres,s.mechanics,s.damage,s.clock,s.s]),state);
  }
 });
+
+import {exitTrials} from './exit-trial.js';
+
+function recordedReapplication(){
+ const c=circuit('anaconda'),s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ for(let i=0;i<600&&!s.out;i++){
+  const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+  practiceTick(s,gas,.55,0,false);
+ }
+ assert.ok(s.out);
+ return {s,r:lastExit(s.laps)};
+}
+test('Exit trial overlays are time aligned, stop at release and never change the run or its CSV',()=>{
+ const {s,r}=recordedReapplication(),csv=exitCSV(r,3);
+ const snapshot=()=>JSON.stringify([s.previous,s.v,s.s,s.loose,s.laps,s.mechanics,s.tyres,s.damage,
+  s.clock,s.contact.lane,s.contact.weights,s.motorTemp,s.driveTravel,s.offs,s.out]);
+ const before=snapshot(),trials=exitTrials(r);
+ assert.deepEqual(trials.map(t=>t.ms),[100,200]);
+ const [first,second]=trials;
+ assert.equal(first.press,lastPress(r));assert.equal(first.off,null);
+ assert.equal(first.gap[first.press],0);
+ assert.equal(first.speed[first.press-1],null);
+ assert.ok(Math.abs(first.gas[first.press]-100/24)<1e-10);
+ assert.equal(first.gas[first.press+23],100);
+ assert.equal(first.gap.at(-1).toFixed(1),'-22.6');
+ assert.equal(first.speed.at(-1).toFixed(1),'34.7');
+ assert.equal(second.speed.at(-1).toFixed(1),'28.0');
+ const rows=exitCSV(r,3,first).split('\r\n');
+ assert.equal(rows.length,r.gas.length+1);
+ assert.ok(rows.every(row=>row.split(';').length===19));
+ assert.match(rows[0],/Расчёт полного хода/);assert.doesNotMatch(rows[0],/Чистый круг/);
+ assert.match(rows.at(-1),/;"В пазу"$/);
+ assert.equal(snapshot(),before);assert.equal(exitCSV(r,3),csv);
+ assert.equal(exitTrials(r),trials);
+});
+test('Exit trial uses the original tyres, motor, surface and heat even after returning to the desk',()=>{
+ const {s,r}=recordedReapplication();
+ finishPracticeDeslot(s);
+ s.contact.lane.film.fill(1);s.contact.lane.warmth.fill(1);
+ s.mechanics.gear=.6;s.damage.axle=.17;
+ s.motorTemp=74;s.tyres.advance(2800);afterService(s);
+ const before=s.tyres.clearance;
+ const options=exitTrials(r);
+ assert.deepEqual(options,exitTrials(recordedReapplication().r));
+ assert.equal(s.tyres.clearance,before);assert.equal(s.motorTemp,74);
+ assert.equal(s.mechanics.gear,.6);assert.equal(s.contact.lane.film[0],1);
+});
+test('Exit trial rejects unrepeatable state, a missing release edge and a press interrupted by service',()=>{
+ const {r}=recordedReapplication();
+ r.speed[lastPress(r)]+=.5;
+ assert.deepEqual(exitTrials(r),[]);
+ const c=circuit('anaconda');
+ for(const service of [false,true]){
+  const s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+  if(service){practiceTick(s,0,.7,1,false);afterService(s)}
+  for(let i=0;i<800&&!s.out;i++)practiceTick(s,1,.55,0,false);
+  const event=lastExit(s.laps);assert.ok(event);
+  assert.equal(lastPress(event),-1);assert.deepEqual(exitTrials(event),[]);
+ }
+});
+function fastTrialEntry(ms){
+ const s=new Session(3,tunedProfile('prod24'),circuit('ufa'));
+ s.started=true;s.s=s.track.length*165/200;
+ s.v=s.wheelSpeed=14;s.turn=s.slide=1;
+ practiceTick(s,0,.55,0,false);
+ for(let i=0;i<120&&!s.out;i++)practiceTick(s,ms?Math.min(1,(i+1)*dt*1000/ms):1,.55,0,false);
+ return lastExit(s.laps);
+}
+test('Exit trial skips ramps that would repeat the recorded input and never extrapolates to the next bend',()=>{
+ const r=fastTrialEntry(0),smooth=fastTrialEntry(100);
+ assert.deepEqual(exitTrials(smooth).map(t=>t.ms),[200]);
+ assert.deepEqual(exitTrials(fastTrialEntry(200)),[]);
+ assert.deepEqual(exitTrials(fastTrialEntry(300)),[]);
+ const trial=exitTrials(r)[0];
+ assert.equal(trial.off,null);
+ assert.equal(trial.gas.length,r.gas.length);
+ assert.ok(smooth.gas.length>trial.gas.length);
+ for(let i=trial.press;i<trial.speed.length;i++)assert.ok(Math.abs(trial.speed[i]-smooth.speed[i])<1e-8);
+});
+test('Exit trial never draws, times or exports an on-slot trace after an earlier calculated deslot',()=>{
+ const r=fastTrialEntry(0),trial=exitTrials(r).find(t=>t.ms===200);
+ assert.ok(trial.off>0&&trial.off<r.gas.length-1);
+ assert.ok(trial.clear||trial.lateral);
+ for(const key of ['speed','gas','lift','load','gap']){
+  assert.ok(Number.isFinite(trial[key][trial.off]));
+  assert.ok(trial[key].slice(trial.off+1).every(v=>v===null));
+ }
+ const rows=exitCSV(r,5,trial).split('\r\n');
+ assert.match(rows[trial.off+1],/Вылет · /);
+ assert.ok(rows.slice(trial.off+2).every(line=>line.split(';').slice(12).every(v=>v==='""')));
+});
