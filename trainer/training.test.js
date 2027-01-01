@@ -20254,3 +20254,92 @@ test('Exit comparison preserves a one-step throttle release between journal mark
  assert.equal(passageAt(t,-.01),null);assert.equal(passageAt(t,t.length+.01),null);
  assert.ok(!JSON.stringify(t).includes('metres'));
 });
+
+import {filmFor,releaseFrame,endFrame,filmPose} from './exit-film.js';
+import {filmLens} from './exit-lens.js';
+import {unseated} from './motion.js';
+
+test('Exit film matches the physical slide, wheel travel and every recorded step without advancing the car',()=>{
+ const course=circuit('anaconda'),index=laneIndex(3,course);
+ const s=new Session(index,tunedProfile('prod24'),course);
+ for(let i=0;i<600&&!s.out;i++){
+  const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+  practiceTick(s,gas,.55,0,false,true,'mint');
+ }
+ assert.ok(s.out);
+ const r=lastExit(s.laps),release=releaseFrame(r),f=filmFor(r);
+ assert.equal(f.index,index);assert.equal(f.paint,'mint');
+ assert.equal(release,120);assert.equal(endFrame(r),release);
+ let last;
+ for(let i=0;i<360&&s.loose&&!s.loose.rest;i++){
+  const b=s.loose;
+  const frame=filmPose(r,s.track,release+i);
+  assert.equal(endFrame(r),release+i);
+  assert.ok(frame.loose);
+  assert.equal(frame.drive,s.driveTravel);assert.equal(frame.roll,s.rollTravel);
+  assert.equal(frame.speed,3.6*Math.hypot(b.vx,b.vz));
+  assert.equal(frame.gas,i?null:100);
+  const body=unseated(b,s.car);
+  for(const key of ['x','y','z','yaw','roll','pitch'])assert.equal(frame.body[key],body[key]);
+  assert.deepEqual(frame.damage,s.damage);
+  if(last){
+   const mid=filmPose(r,s.track,release+i-.5);
+   assert.ok(Math.abs(mid.body.x-.5*(last.body.x+frame.body.x))<1e-10);
+  }
+  last=frame;
+  practiceTick(s,0,.55,0,false);
+ }
+ assert.ok(last&&last.speed===0);
+ const count=endFrame(r);
+ finishPracticeDeslot(s);
+ assert.equal(endFrame(r),count);
+ assert.deepEqual(filmPose(r,s.track,count+300),last);
+ const before=[s.clock,s.s,s.driveTravel,JSON.stringify(s.damage),s.tyres.clearance];
+ for(let i=count;i>=0;i-=.25){
+  const v=filmPose(r,s.track,i);
+  assert.ok(Number.isFinite(v.body.x+v.body.y+v.body.z+v.speed+v.drive+v.roll));
+ }
+ assert.deepEqual([s.clock,s.s,s.driveTravel,JSON.stringify(s.damage),s.tyres.clearance],before);
+ assert.notEqual(f.damage,s.damage);
+ assert.notEqual(f.mechanics,s.mechanics);
+});
+
+test('Exit film follows the groove through the timing line and survives a paused service and lane transfer',()=>{
+ const c=circuit('ufa'),bank=freshLanes(),s=new Session(7,tunedProfile('es24'),c,bank[7]);
+ s.s=s.track.length-.001;s.started=true;s.v=s.wheelSpeed=1;
+ practiceTick(s,.1,.55,0,false);
+ s.guideRise=bladeTravel(s.car)*.99;s.guideVelocity=1;
+ practiceTick(s,.8,.55,0,false);
+ const r=lastExit(s.laps);
+ assert.ok(r.clear);
+ const mid=filmPose(r,s.track,.5);
+ assert.ok(!mid.loose&&Math.abs(mid.distance)<.005);
+ assert.equal(mid.gas,10);
+ const second=changePracticeLane(s,4,bank);
+ assert.ok(endFrame(r)>releaseFrame(r));
+ const last=filmPose(r,s.track,endFrame(r));
+ assert.equal(last.speed,0);
+ const wear={...filmFor(r).wear};
+ second.replaceTyres();second.damage.axle=1;
+ assert.deepEqual(filmFor(r).wear,wear);
+ assert.deepEqual(filmPose(r,s.track,endFrame(r)),last);
+ assert.equal(lastExit(second.laps),undefined);
+});
+
+test('Exit film centres each angle on the recorded lane at the same instant even after rewind',()=>{
+ const camera=new PerspectiveCamera(35,16/9,.01,50);
+ for(const id of ['ufa','orsk','kuznetsk','umelets','anaconda']){
+  const course=circuit(id),s=new Session(1,tunedProfile('es32'),course);
+  for(let i=0;i<1600&&!s.out;i++)practiceTick(s,1,.55,0,false);
+  const r=lastExit(s.laps);assert.ok(r);
+  finishPracticeDeslot(s);
+  for(const frame of [releaseFrame(r),endFrame(r),.5,releaseFrame(r)-.5]){
+   const view=filmPose(r,s.track,frame),p=view.body;
+   for(const a of [0,2,1,0]){
+    filmLens(camera,course,s.track,s.index,s.car.scale,view,a);
+    const q=new Vector3(p.x,p.y+.012*s.car.scale,p.z).project(camera);
+    assert.ok(Math.abs(q.x)<1e-8&&Math.abs(q.y)<1e-8&&Math.abs(q.z)<1);
+   }
+  }
+ }
+});

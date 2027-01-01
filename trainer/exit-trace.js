@@ -1,4 +1,5 @@
 import {dt} from './simulation.js';
+import {startFilm} from './exit-film.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
 import {csvRows} from './results.js';
@@ -9,7 +10,7 @@ import {hasPassage,passageAt} from './practice-trace.js';
 // Never attach samples to a Session, a network message or a saved lap.
 const windows=new WeakMap(),reports=new WeakMap();
 const size=1+Math.round(.5/dt);
-const fields=['distance','lap','speed','gas','lift','load','brake','choke'];
+const fields=['distance','lap','speed','gas','lift','load','brake','choke','slide','drift','drive','rolling'];
 export const lastExit=laps=>reports.get(laps);
 export const breakExitTrace=s=>windows.delete(s);
 
@@ -35,6 +36,8 @@ export function recordExit(s,clear,lateral){
  r.load[i]=100*s.overload/(s.car.releaseLimit??.006);
  r.brake[i]=100*s.pilotBrake;
  r.choke[i]=s.pilotStep;
+ r.slide[i]=s.slide;r.drift[i]=s.drift;
+ r.drive[i]=s.driveTravel;r.rolling[i]=s.rollTravel;
  if(!clear&&!lateral)return;
  const report={clear,lateral,depth:1000*bladeTravel(s.car),setup:lapSetup(s.car).key,
   temperature:s.motorTemp,clearance:s.tyres.clearance};
@@ -42,6 +45,7 @@ export function recordExit(s,clear,lateral){
   const values=report[name]=new Float64Array(r.count);
   for(let j=0;j<r.count;j++)values[j]=r[name][(r.next+size-r.count+j)%size];
  }
+ startFilm(s,report);
  reports.set(s.laps,report);
  r.count=r.next=0;
 }

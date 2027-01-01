@@ -1,3 +1,4 @@
+import {prepareFilm,closeFilm,filmKey,screening} from './exit-cinema.js';
 import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
@@ -103,11 +104,14 @@ function detailBack(dialog,back){
  // Chromium can send a non-cancellable cancel if the view was opened
  // with a gamepad. Handle the key before it dismisses the entire log.
  dialog.onkeydown=e=>{
-  if(e.key==='Escape'){e.preventDefault();if(!e.repeat)back()}
+  if(e.key==='Escape'){e.preventDefault();if(!e.repeat)screening()?closeFilm(true):back()}
+  else if(screening())filmKey(e);
  };
- dialog.oncancel=e=>{e.preventDefault();back()};
+ dialog.oncancel=e=>{e.preventDefault();screening()?closeFilm(true):back()};
 }
 export function closeTrace(){
+ closeFilm();
+ $('exitMovie').hidden=true;$('exitMovie').onclick=null;
  $('lapBook').classList.remove('analysing');
  $('analysis').hidden=$('exitPanel').hidden=true;
  for(const id of ['exitPosition','exitCSV','exitBack','exitPrev','exitNext','exitPress','exitEnd']){
@@ -348,6 +352,7 @@ export function openExit(course,entry,button){
   move(distance*intervals/road.length);follow(i,speed,gas);
  }
  function jump(i){show(i);position.focus({preventScroll:true})}
+ prepareFilm(course,road,r,number,position,jump);
  $('exitPrev').onclick=()=>jump(+position.value-12);
  $('exitNext').onclick=()=>jump(+position.value+12);
  $('exitPress').hidden=press<0;

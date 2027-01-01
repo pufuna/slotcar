@@ -2695,3 +2695,56 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
  #exitPanel.comparing #exitMap{height:clamp(86px,20vh,124px)}
  #exitDelta{font-size:12px}
 }
+
+/* The existing WebGL canvas remains in the hall. Only the modal playback
+   controls are drawn in the top layer, with the time sheet underneath. */
+body.screening :is(header,footer),body.screening main>:not(#screen){display:none!important}
+body.screening main{width:100vw;height:100vh}
+body.screening main:after{display:none}
+#lapBook.screening{inset:0;width:100vw;height:100vh;max-width:none;max-height:none;border:0;border-radius:0;margin:0;background:transparent;box-shadow:none}
+#lapBook.screening::backdrop{background:transparent;backdrop-filter:none}
+#lapBook.screening>:not(#exitCinema){display:none!important}
+#exitCinema{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(12px,3vh,36px) 3vw}
+.filmTop,.filmReadings,.filmButtons{display:flex;align-items:center;gap:12px}
+.filmTop{justify-content:space-between}
+.filmTop>div,.filmDeck,#lapBook #filmBack{border:var(--line);box-shadow:0 6px 26px #24171029;border-radius:13px;background:#fffaf4f5;backdrop-filter:blur(14px)}
+.filmTop>div{padding:10px 18px;font-size:15px}
+.filmTop small{color:var(--red);font-weight:800;letter-spacing:.13em;margin-bottom:3px}
+#lapBook #filmBack{height:46px;color:var(--primary);padding:0 17px}
+#lapBook #filmBack:hover{background:white}
+#filmBack span{font-size:11px;color:var(--muted);border:var(--line);border-radius:4px;padding:2px 6px}
+.filmDeck{align-self:center;width:min(760px,94vw);padding:13px 20px 15px}
+.filmReadings{font-size:13px;gap:24px}
+.filmReadings>div{display:flex;align-items:baseline;gap:7px;min-width:102px}
+.filmReadings small{font-size:10px}
+.filmReadings b{font:600 23px/1 Barlow}
+#filmState{min-width:96px;font-size:15px}
+#filmTime{color:var(--red);margin-right:auto;font:800 16px Manrope;white-space:nowrap}
+#filmGas,#lapBook #filmPress{color:var(--good)}
+.filmStrip{position:relative;height:34px;margin:2px 7px 5px}
+.filmStrip i{position:absolute;height:20px;top:7px;width:3px;border-radius:3px;background:var(--red);pointer-events:none;transform:translateX(-1px)}
+#filmPressMark{background:var(--good)}
+#filmCursor{position:absolute;width:calc(100% + 14px);margin:0;left:-7px;inset-block:0;cursor:ew-resize;accent-color:var(--primary)}
+.filmStrip i{z-index:1}
+.filmButtons{gap:9px}
+.filmButtons button,.filmButtons select{height:38px;font-size:14px;padding:0 14px;font-weight:700}
+#filmToggle{min-width:103px}
+#filmAngle{margin-right:auto}
+#lapBook #filmExit,#lapBook #exitMovie{color:var(--red)}
+#lapBook #exitMovie{margin-left:auto;background:var(--wash);white-space:nowrap}
+#exitMovie:not([hidden])+#exitCSV{margin-left:0}
+.gamepad #exitMovie:before{content:'A · '}
+@media(max-height:610px),(max-width:780px){
+ .filmDeck{padding:10px 14px}
+ .filmReadings{gap:12px}
+ .filmButtons{gap:6px;flex-wrap:wrap}
+ .filmButtons button,.filmButtons select{padding-inline:10px;height:34px;font-size:13px}
+ .filmStrip{height:28px;margin-block:0 4px}
+ .filmStrip i{top:4px}
+ .filmTop>div{padding:6px 12px;font-size:13px}
+}
+@media(max-width:600px){
+ .filmReadings{flex-wrap:wrap}
+ .filmReadings small,#filmBack span{display:none}
+ .filmReadings>div,#filmState,#filmToggle{min-width:auto}
+}

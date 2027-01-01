@@ -7,9 +7,11 @@ import {tunedProfile} from './setup.js';
 import {classes} from './classes.js';
 import {practiceTick} from './practice.js';
 import {beforeExit,lastExit} from './exit-trace.js';
+import {unseated} from './motion.js';
+import {releaseFrame,endFrame,filmPose} from './exit-film.js';
 import {StagedThrottle} from './stages.js';
 
-let cases=0,ticks=0,clear=0,lateral=0,short=0;
+let cases=0,ticks=0,clear=0,lateral=0,short=0,frames=0,rail=0;
 for(const {id:venue} of venues){
  const course=circuit(venue);
  for(const {id} of classes)for(let i=0;i<course.lanes;i++){
@@ -40,10 +42,24 @@ for(const {id:venue} of venues){
    if(r.clear)clear++;
    if(r.lateral)lateral++;
    if(r.speed.length<121)short++;
+   let anchor=releaseFrame(r),hit=false;
    while(p.out>0&&steps<15/dt){
+    if(!ref.loose.rest){
+     const b=unseated(ref.loose,ref.car),view=filmPose(r,p.track,anchor);
+     assert.equal(endFrame(r),anchor++);
+     for(const k of ['x','y','z','yaw','pitch','roll'])assert.equal(view.body[k],b[k]);
+     assert.equal(view.drive,ref.driveTravel);
+     assert.equal(view.roll,ref.rollTravel);
+     assert.equal(view.speed,Math.hypot(b.vx,b.vz)*3.6);
+     if(b.hits)hit=true;
+     frames++;
+    }
     practiceTick(p,0,.55,0,false);ref.tick(0,.55,0);
     assert.equal(p.out,ref.out);steps++;
    }
+   if(hit)rail++;
+   assert.equal(endFrame(r),anchor-1);
+   assert.equal(filmPose(r,p.track,endFrame(r)).speed,0);
    assert.equal(p.out,0);
    assert.equal(lastExit(p.laps),r);
    assert.equal(p.s,ref.s);assert.equal(p.clock,ref.clock);
@@ -53,4 +69,5 @@ for(const {id:venue} of venues){
   }
  }
  console.log(venue,{cases,ticks,clear,lateral,short});
+ console.log('Replay frames',frames,'runs with rail impact',rail);
 }

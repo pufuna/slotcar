@@ -17,11 +17,12 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onBeforeRequest((d,done)=>done({cancel:d.resourceType==='script'}));
  await w.loadFile(file);
  wc.session.webRequest.onBeforeRequest(null);
- await js("Object.assign(localStorage,{course:'anaconda',model:'prod24',graphicsQuality:'low',lane:'5',view:'pilot'});0");
+ const quality=process.argv.includes('--high')?'high':'low';
+ await js(`Object.assign(localStorage,{course:'anaconda',model:'prod24',graphicsQuality:'${quality}',lane:'5',view:'pilot'});0`);
  if(!panel)await w.loadFile(file);
  w.focus();wc.focus();
  async function until(expression){
-  const limit=Date.now()+150000;
+  const limit=Date.now()+(quality==='high'?350000:150000);
   do{
    if(error)throw Error(error);
    if(await js(expression))return;
@@ -92,11 +93,40 @@ app.whenReady().then(async()=>{
   await until("read('message').startsWith('Круг · ')");
   console.log('Departure',await js("[read('message'),read('badge')]"));
   wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+  // Let the car finish sliding before looking at the last recording.
+  await until("!read('message').startsWith('Круг · ')");
   for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'J'});
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
   assert.equal(await js("read('exitLane')"),'Дорожка 3');
+  const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
+  await check('graph',[...view,'exitMovie']);
+  const movie=['lapBook','exitCinema','filmTitle','filmCursor','filmToggle','filmAngle','filmBack'];
+  await js("click('exitMovie');0");
+  await until("shown('filmCursor')&&read('filmState')!==''");
+  console.log('Replay',await js("[read('filmTitle'),read('filmTime'),el('filmCursor').max]"));
+  await until("+el('filmCursor').value>0");
+  await js("click('filmExit');0");
+  await until("read('filmState')==='Вылет'");
+  assert.equal(await js("read('filmTime')"),'0 мс');
+  await check('release',movie);
+  await js("tap(8);tap(5);0");
+  await until("read('filmTime')==='+50 мс'");
+  assert.equal(await js("read('filmGas')"),'—');
+  await check('slide',movie);
+  await js("tap(8);tap(4);tap(4);0");
+  await until("read('filmTime')==='−50 мс'");
+  await check('side',movie);
+  await js("tap(1);0");
+  await until("shown('exitPosition')&&read('exitTime')==='50'");
+  await js("tap(0);0");
+  await until("shown('filmCursor')&&read('filmTime')==='−50 мс'");
+  wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+  wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+  await until("shown('exitPosition')&&read('exitTime')==='50'");
+  assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
+  console.log('Movie pause and return OK');
  }
  // Reopen without waiting for the queued close event (slow renderer).
  await js("el('lapBook').close();openCase();0");

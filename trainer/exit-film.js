@@ -1,0 +1,58 @@
+import {dt} from './simulation.js';
+import {guided,unseated} from './motion.js';
+
+// No pose data on the car, the time sheet or the wire. The weak key is
+// the same report that owns the graph, even across a lane or car change.
+const films=new WeakMap(),sliding=new WeakMap();
+export const filmFor=report=>films.get(report);
+export const releaseFrame=report=>report.speed.length-1;
+export const endFrame=report=>releaseFrame(report)+Math.max(0,filmFor(report).tail.length-1);
+
+export function startFilm(s,report){
+ const film={index:s.index,car:s.car,damage:{...s.damage},mechanics:{...s.mechanics},
+  wear:{leftLoss:s.tyres.leftLoss,rightLoss:s.tyres.rightLoss,exposure:s.tyres.exposure},tail:[]};
+ films.set(report,film);
+ sliding.set(s,{film,at:s.clock});
+}
+
+// The observer in Session.tick sees the forces immediately before release.
+// Take the body pose just after that same tick, then follow the actual skid.
+// Never simulate the future to fill a recording opened while it is in flight.
+export function slideFrame(s,paint){
+ const active=sliding.get(s),b=s.loose;
+ if(!active)return;
+ if(!b||b.rest||Math.abs(s.clock-active.at)>dt*.25){
+  sliding.delete(s);return;
+ }
+ const {film}=active;
+ if(!film.tail.length)film.paint=paint;
+ const {x,y,z,roll,pitch,yaw,lift,vx,vz}=b;
+ film.tail.push({x,y,z,roll,pitch,yaw,lift,speed:Math.hypot(vx,vz)*3.6,
+  drive:s.driveTravel,rollTravel:s.rollTravel,damage:{...s.damage}});
+ active.at=s.clock+dt;
+ if(!vx&&!vz||film.tail.length>=1.5/dt)sliding.delete(s);
+}
+
+export function filmPose(report,track,frame){
+ const {car,tail,damage}=filmFor(report),exit=releaseFrame(report);
+ const cursor=Math.max(0,Math.min(frame,endFrame(report)));
+ const i=Math.floor(cursor),t=cursor-i;
+ const at=(a,b)=>a+(b-a)*t;
+ if(i>=exit&&tail.length){
+  const k=i-exit,a=tail[k],b=tail[k+1]??a;
+  const loose={};
+  for(const key of ['x','y','z','yaw','pitch','roll','lift'])loose[key]=at(a[key],b[key]);
+  return {body:unseated(loose,car),distance:report.distance[exit],loose:true,
+   drive:at(a.drive,b.drive),roll:at(a.rollTravel,b.rollTravel),damage:a.damage,
+   speed:at(a.speed,b.speed),gas:k===0&&t===0?report.gas[exit]:null};
+ }
+ const j=Math.min(i+1,exit),a=report.distance[i],b=report.distance[j];
+ // Interpolate on the groove. A chord between Cartesian points could cut
+ // across an inner rail, and the lap clock can reset anywhere in the clip.
+ const s=at(a>b?a-track.length:a,b);
+ const value=field=>at(report[field][i],report[field][j]);
+ const body=guided(track.pose(s),value('slide'),car,value('drift'),track,s,
+  value('load')*(car.releaseLimit??.006)/100,value('lift')/1000);
+ return {body,distance:s,loose:false,damage,drive:value('drive'),roll:value('rolling'),
+  speed:value('speed'),gas:report.gas[i]};
+}

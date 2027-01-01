@@ -35,6 +35,8 @@ import {BotHeat} from './racing.js';
 import {GroupPractice,practiceTime,lapsDriven} from './group-practice.js';
 import {standings,nextLane,nickname} from './heat.js';
 import {playback} from './playback.js';
+import {attachCinema,drawFilm} from './exit-cinema.js';
+import {filmLens} from './exit-lens.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoPad} from './pico.js';
 import {triggerPanel} from './trigger-ui.js';
@@ -1511,6 +1513,51 @@ function input(now,delta){
 function updateTiming(now){
  room.userData.updateTiming(game,opponents,boardRecords,cup&&botRace?botRace.title:botRace?.groupPractice?'Тренировка с ботами':botRace?'bots':multiplayer.active,running,now);
 }
+// A replay borrows the hall, never the active model or pilot camera.
+const filmCamera=new T.PerspectiveCamera(35,1,.005,50);
+filmCamera.layers.enable(3);
+let filmModel,filmData;
+attachCinema({
+ open(venue,film){
+  if(venue!==course||running||inspect||desk.active||multiplayer.active||botRace||graphicsLost)return false;
+  const {car:profile,index,paint}=film;
+  filmModel=buildModel(profile.id,paint??finishId(schemeFor(profile.id),profile.shell??0),
+   quality.level===3,profile.tyres,false,profile.setup,laneMark(index));
+  filmModel.traverse(o=>{
+   if(o.isMesh&&o.name!=='shadow'&&o.name!=='frame-contact')o.layers.enable(2);
+  });
+  filmModel.setWear(film.wear);
+  configureScene(filmModel,quality,renderer);
+  filmData=film;
+  scene.add(filmModel);
+  snap=true;
+  return true;
+ },
+ draw(view,track,angle){
+  const {body,loose,distance}=view;
+  const {index,car:profile,mechanics}=filmData;
+  filmModel.position.set(body.x,body.y+.0001,body.z);
+  filmModel.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
+  if(loose)filmModel.aimPickup(0);else filmModel.aimPickup(body.heading,body.grade);
+  filmModel.setLaneLight(course.laneLight,index,track.roadUV(distance),loose);
+  filmModel.setDamage(view.damage,mechanics);
+  filmModel.setWheelTravel(view.drive,view.roll);
+  filmCamera.aspect=camera.aspect;
+  filmLens(filmCamera,course,track,index,profile.scale,view,angle);
+  const visible=car.visible;
+  car.visible=false;
+  try{
+   contact.draw(scene,filmModel,quality.level);
+   optics.draw(scene,filmCamera,quality.level,0);
+  }finally{car.visible=visible}
+ },
+ close(){
+  contact.release();
+  scene.remove(filmModel);disposeModel(filmModel);
+  filmModel=filmData=null;
+  snap=true;
+ }
+});
 function render(delta,now){
  updateTiming(now);
  function place(mesh,race,preview=false){
@@ -1839,7 +1886,7 @@ function frame(now){
       acc=0;driveSince=performance.now();break;
      }
     }else{
-     practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n);
+     practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n,true,car.userData.livery);
      practiceBox.advance(dt);
     }
     acc=Math.max(0,acc-dt);
@@ -1887,6 +1934,9 @@ function frame(now){
  if(preview)previewTravel+=.12*delta;
  if(!shouldDraw(now,prefs.frameCap)){
   requestAnimationFrame(frame);return;
+ }
+ if(drawFilm(now,snap)){
+  snap=false;lastDraw=now;requestAnimationFrame(frame);return;
  }
  hud(gas,listener);
  if(prefs.drivers==='off')director.stations=false;

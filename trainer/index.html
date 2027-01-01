@@ -529,7 +529,31 @@
    <button id="exitNext" title="На 50 мс вперёд · RB">+50 мс</button>
    <button id="exitPress" title="К последней подаче газа после нуля · X на геймпаде" hidden>К подаче газа</button>
    <button id="exitEnd">К вылету</button>
+   <button id="exitMovie" hidden title="Замедленный повтор · A на геймпаде">Повтор 3D</button>
    <button id="exitCSV">Данные CSV</button><button id="exitBack" class="hot">К кругам</button>
+  </div>
+ </section>
+ <section id="exitCinema" aria-label="Повтор вылета" hidden>
+  <div class="filmTop"><div><small>ПОВТОР 3D</small><strong id="filmTitle"></strong></div>
+   <button id="filmBack" title="К графику · Esc">К графику <span>Esc</span></button>
+  </div>
+  <div class="filmDeck">
+   <div class="filmReadings">
+    <strong id="filmState"></strong><b id="filmTime"></b>
+    <div><small>Скорость</small><b id="filmSpeed"></b> км/ч</div>
+    <div><small>Газ</small><b id="filmGas"></b></div>
+   </div>
+   <div class="filmStrip">
+    <i id="filmPressMark" hidden></i><i id="filmReleaseMark"></i>
+    <input id="filmCursor" type="range" min="0" step="1" aria-label="Время повтора">
+   </div>
+   <div class="filmButtons">
+    <button id="filmToggle" class="hot" title="Пуск или пауза · Пробел">Пуск</button>
+    <select id="filmRate" aria-label="Скорость повтора"><option value=".1" selected>0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
+    <button id="filmAngle" title="Следующий ракурс · C"></button>
+    <button id="filmPress" title="К нажатию после сброса · X">К подаче газа</button>
+    <button id="filmExit" title="Момент вылета · Y">К вылету</button>
+   </div>
   </div>
  </section>
  <section id="analysis" aria-label="Разбор круга" hidden>

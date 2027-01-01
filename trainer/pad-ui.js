@@ -49,6 +49,7 @@ const editing=el=>el.matches('select,input[type=range]');
 const items=root=>[...root.querySelectorAll('button,input,select,#reply')].filter(available);
 function initial(root){
  if(root===$('outfit'))return $('chooseCut');
+ if(root===$('lapBook')&&available($('filmCursor')))return $('filmCursor');
  if(root===$('lapBook')&&available($('exitPosition')))return $('exitPosition');
  if(root===$('lapBook'))return available($('tracePosition'))?$('tracePosition'):$('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
  if(root===$('dispatch'))return $('callStart');
@@ -226,8 +227,24 @@ export function padUI(ui){
     }
    }
    if(menu===$('lapBook')){
+    if(available($('filmCursor'))){
+     const key={accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle'}[action];
+     if(key){if(available($(key)))$(key).click()}
+     else if(action==='up'||action==='down')adjust($('filmRate'),action==='up'?1:-1);
+     else{
+      const amount={left:-1,right:1,prev:-12,next:12}[action];
+      if(amount){
+       const cursor=$('filmCursor');
+       cursor.stepUp(amount);cursor.dispatchEvent(new Event('input'));
+      }
+     }
+     mark(initial(menu));return;
+    }
     if(action==='camera'&&available($('bookExit'))){activate($('bookExit'));return}
     if(available($('exitPosition'))){
+     if(action==='accept'&&available($('exitMovie'))&&(focus===$('exitPosition')||focus===$('exitMovie'))){
+      activate($('exitMovie'));return;
+     }
      if(action==='inspect'&&available($('exitPress'))){
       $('exitPress').click();mark($('exitPosition'));return;
      }

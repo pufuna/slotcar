@@ -1,5 +1,6 @@
 import {Session,cooled} from './simulation.js';
 import {traceTick} from './practice-trace.js';
+import {slideFrame} from './exit-film.js';
 import {recordExit,breakExitTrace} from './exit-trace.js';
 import {recordSetup} from './lap-setup.js';
 import {remember} from './playback.js';
@@ -29,9 +30,10 @@ export function afterService(s){
 
 // Store a sample on the fixed tick crossing the gate. Rendering may
 // run several simulation steps later, especially on slower machines.
-export function practiceTick(s,gas,stop,step,mixed,solo=true){
+export function practiceTick(s,gas,stop,step,mixed,solo=true,paint){
  const before=s.laps.length,{s:from,v,started,lapStart}=s;
  s.tick(gas,stop,step,solo?recordExit:undefined);
+ if(solo&&s.loose)slideFrame(s,paint);
  const lap=s.laps[before];
  if(lap&&mixed)lap.mixed=true;
  traceTick(s,from,v,started,lapStart,gas,lap,stop,solo);
@@ -45,7 +47,7 @@ export function practiceTick(s,gas,stop,step,mixed,solo=true){
 // only the remaining off-slot ticks so a pending rail strike, damage and
 // lost lap time match a normal return with the trigger released.
 export function finishPracticeDeslot(s){
- while(s.out>0)s.tick(0);
+ while(s.out>0){s.tick(0);slideFrame(s)}
 }
 
 // Transfer the same car by hand to a standing start before the new gate.
