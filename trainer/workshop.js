@@ -582,7 +582,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
   cover.hidden=support.hidden||!profile.wheels.spindle.bearing.shield;
   spin.hidden=task()!=='rotorSide';
   if(!spin.hidden)hint.textContent='Износ коллектора · '+Math.round((state.collector??0)*100)+'%';
-  shown=!$('repairPanel').hidden?repair.draw(profile,state,wheels,repaired,plan?.restart):state;
+  shown=state;
+  if(!$('repairPanel').hidden){
+   const inspection=repair.draw(profile,state,wheels,repaired,plan?.restart);
+   shown=inspection.damage;
+   wear=inspection.tyres;
+  }
   if(plan?.restart)service.hidden=true;
   pits.fit(profile,task(),variants,shown,false,wear);
   if(!play.hidden)showPlay();

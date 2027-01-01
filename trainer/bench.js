@@ -23,10 +23,10 @@ function startTemperature(profile,course,warm,wear){
 
 // Match the existing repair trial exactly. Keep the clock, contact
 // patches, tyres, motor and axle of the measured car completely idle.
-export function coastTrial(game,mechanics=game.mechanics,{profile=game.car,damage=game.damage,tyres=game.tyres,trace=true}={}){
+export function coastTrial(game,mechanics=game.mechanics,{profile=game.car,damage=game.damage,tyres=game.tyres,trace=true,fitted=tyres===game.tyres}={}){
  const s=straight(profile,game.course);
  Object.assign(s.tyres,tyres);
- if(tyres===game.tyres){
+ if(fitted){
   Object.assign(s.mechanics,mechanics);
   s.motorTemp=game.motorTemp;
  }
@@ -40,8 +40,8 @@ export function coastTrial(game,mechanics=game.mechanics,{profile=game.car,damag
  }
  return {distance:s.s,time:ticks*dt,curve};
 }
-export function shellCoast(profile,game,damage,tyres,preview){
- const roll=damage=>coastTrial(game,game.mechanics,{profile,damage,tyres,trace:false}).distance;
+export function shellCoast(profile,game,damage,tyres,preview,fitted=tyres===game.tyres){
+ const roll=damage=>coastTrial(game,game.mechanics,{profile,damage,tyres,trace:false,fitted}).distance;
  if(!preview){preview={...damage};straighten(preview)}
  return {before:roll(damage),after:roll(preview)};
 }

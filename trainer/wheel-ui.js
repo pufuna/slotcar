@@ -43,14 +43,19 @@ export function matchCut(t){
  }
  return best;
 }
+// Both the lathe and the repair cutaway start from the fitted pair.
+export function forecastPair(profile,installed,minutes){
+ const pair=Object.assign(new TyreSet(profile.id,profile.setup),installed);
+ pair.advance(minutes*60);
+ return pair;
+}
 export function lathe(profile,installed){
- const {wheels,setup:s,id}=profile;
+ const {wheels}=profile;
  const {rim,axle}=wheels;
- const t=Object.assign(new TyreSet(id,s),installed);
  const minutes=+$('wheelTime').value;
- const warning=gearWarning(t);
- const note=warning?{critical:true,text:warning}:forecastNote(t.firstContact,minutes);
- t.advance(minutes*60);
+ const warning=gearWarning(installed);
+ const note=warning?{critical:true,text:warning}:forecastNote(installed.firstContact,minutes);
+ const t=forecastPair(profile,installed,minutes);
  const sizes=diameters(t);
  $('wheelLeft').textContent=fmt(sizes.left/1000,3)+' мм';
  $('wheelRight').textContent=fmt(sizes.right/1000,3)+' мм';

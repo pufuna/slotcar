@@ -66,7 +66,8 @@ export function conditionData(s){
  dims.push(['Ø Л / П',diameter(t.leftLoss)+' / '+diameter(t.rightLoss)+' мм'],
   ['Мотор',temp==null?'—':'≈ '+(temp/10).toFixed(1).replace('.',',')+' °C'],['Остаток смазки',Math.round(100*(1-m.dry))+'%',m.dry>=.8]);
  if(d.body&&s.archDrag!==false&&(d.foldL||d.foldR)){
-  const l=archFit(s.car.id,d,t,-1).compression,r=archFit(s.car.id,d,t,1).compression;
+  const l=archFit(s.car.id,d,t,-1,s.roundShoulder).compression;
+  const r=archFit(s.car.id,d,t,1,s.roundShoulder).compression;
   if(l||r)dims.push(['Трёт шину',l&&r?'Обе арки':l?'Левая арка':'Правая арка',true]);
  }
  return {dims,wear,damage:[['Кузов',d.body],['Ось',d.axle],['Токосъёмник',d.brush]]};

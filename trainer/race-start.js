@@ -16,6 +16,7 @@ export class RaceStart{
   // SC54 exchanges inputs, so even one older peer must switch the
   // entire heat to the last common model for each physical effect.
   this.archDrag=host;
+  this.roundShoulder=host;
   this.splitHeat=host;
   this.stockHeat=host;
   this.splitBed=host;
@@ -40,7 +41,7 @@ export class RaceStart{
  loaded(now){
   if(this.ready.has(this.local))throw Error('already loaded');
   this.ready.add(this.local);
-  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1,stockHeat:1,bed:1,scrub:1,gate:1,hits:1,lift:1,steps:1}]];
+  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,shoulder:1,heat:1,stockHeat:1,bed:1,scrub:1,gate:1,hits:1,lift:1,steps:1}]];
   return this.begin(now);
  }
  begin(now){
@@ -60,6 +61,7 @@ export class RaceStart{
    if(this.ready.has(lane))return [];
    this.ready.add(lane);
    if(packet.arch!==1)this.archDrag=false;
+   if(packet.shoulder!==1||!this.archDrag)this.roundShoulder=false;
    if(packet.heat!==1)this.splitHeat=false;
    if(packet.stockHeat!==1)this.stockHeat=false;
    if(packet.bed!==1)this.splitBed=false;
@@ -93,6 +95,7 @@ export class RaceStart{
    const clock=this.clocks.get(lane);
    const packet={t:'start'};
    if(this.archDrag)packet.arch=1;
+   if(this.roundShoulder)packet.shoulder=1;
    if(this.splitHeat)packet.heat=1;
    if(this.stockHeat)packet.stockHeat=1;
    if(this.splitBed)packet.bed=1;
@@ -128,6 +131,7 @@ export class RaceStart{
   // still enforces its own duration and lead limits independently.
   if(green>now+countdown+maxRoundTrip/2||green<now-9000)throw Error('clock timeout');
   this.archDrag=packet.arch===1;
+  this.roundShoulder=this.archDrag&&packet.shoulder===1;
   this.splitHeat=packet.heat===1;
   this.stockHeat=packet.stockHeat===1;
   this.splitBed=packet.bed===1;

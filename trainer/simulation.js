@@ -59,6 +59,7 @@ export class Session{
   this.driveTravel=0;
   this.meshFace=this.meshFree=0;
   this.axleScrub=true;this.preciseGate=true;this.splitBed=true;
+  this.roundShoulder=true;
   this.dynamicLift=true;this.guideRise=this.guideVelocity=0;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;

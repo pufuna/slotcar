@@ -4,6 +4,7 @@ import {wheelKit, freshClearance} from './wheel-kit.js';
 import {bedFraction,referenceSpeed} from './wear.js';
 import {drives,hubInset} from './drive.js';
 import {rimProfile} from './rim-profile.js';
+import {outerShoulder,shoulderBand} from './tyre-section.js';
 import {grainFinish,unwrapFoam} from './materials.js';
 import {detailLevel} from './light.js';
 import * as T from 'three';
@@ -59,7 +60,7 @@ function rearWheels(car,x,stock,width,edge,kit){
  const metallic=['magnesium','dural'].includes(kit.rim.material);
  const {b,w,tip,depth,hub,throat,boss}=rimProfile(kit);
  const back=w-hubInset,root=[b-.88,depth+.19];
- const band=Math.min(1,(r-bore)/2.4);
+ const band=shoulderBand(kit.wall,scale);
  for(const sign of [-1,1]){
   const face=edge*sign;
   // Turn a radial profile about the axle. Positive depth recedes into the rim.
@@ -73,13 +74,13 @@ function rearWheels(car,x,stock,width,edge,kit){
   // rounded outer shoulder. Cut the edge into the sponge itself. Angles
   // are in real mm even where the shell stretches the axial dimension.
   const radial=band/scale,axial=band/(car.scale.z*1000);
-  const arc=(radius,inside)=>Array.from({length:6},(_,i)=>{
-   const a=(inside?i:5-i)*Math.PI/10;
-   const d=radius*(1-Math.cos(a))*axial;
-   return [r-radius*(1-Math.sin(a))*radial,inside?width-d:d];
+  const inside=Array.from({length:6},(_,i)=>{
+   const a=i*Math.PI/10;
+   return [r-.55*(1-Math.sin(a))*radial,width-.55*(1-Math.cos(a))*axial];
   });
-  lathe(rubber,[[bore,width],[bore+.18*radial,width],...arc(.55,true),
-   ...arc(.94,false),[bore+.28*radial,0],[bore+.12*radial,.04*axial],
+  const outside=outerShoulder.map(([d,h])=>[r-h*radial,d*axial]).reverse();
+  lathe(rubber,[[bore,width],[bore+.18*radial,width],...inside,
+   ...outside,[bore+.28*radial,0],[bore+.12*radial,.04*axial],
    [bore,.21*axial],[bore,width]]);
   // Turn both faces from a single closed section in physical mm. The
   // rim and barrel meet along two shared circles, without floating trim.

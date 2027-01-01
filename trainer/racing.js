@@ -51,6 +51,7 @@ export class HeatQueue{
   const motors=new Map();
   for(const s of this.cars){
    s.archDrag=start.archDrag;
+   s.roundShoulder=start.roundShoulder===true;
    s.splitHeat=start.splitHeat;
    s.splitBed=start.splitBed;
    s.axleScrub=start.axleScrub;

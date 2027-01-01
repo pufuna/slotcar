@@ -1,5 +1,7 @@
 import {archFit,closedArch,shellShift} from './shell-fit.js';
 import {displayCondition} from './mechanics.js';
+import {archSection} from './arch-section.js';
+import {forecastPair,forecastNote,gearWarning} from './wheel-ui.js';
 import {shellCoast} from './bench.js';
 import {impact,intact,parts,straighten,worst} from './damage.js';
 const $=id=>document.getElementById(id);
@@ -79,12 +81,33 @@ export function repairSelection(game,redraw){
  };
 }
 
+function drawSection(id,tyres,side,fit){
+ const {diameter,touch,label,value,x,y,foam,sheet,guide,zoom}=archSection(id,tyres,side,fit);
+ $('archSection').classList.toggle('contact',touch);
+ $('archScale').textContent=zoom===1?'1 мм':'0,25 мм';
+ $('archZoom').textContent=zoom===1?'':'×4';
+ $('archSide').setAttribute('transform',side<0?'translate(168 0) scale(-1 1)':'translate(0 0)');
+ $('archFoam').setAttribute('d',foam);
+ $('archSheet').setAttribute('d',sheet);
+ $('archDim').setAttribute('d',guide);
+ $('archDim').setAttribute('stroke-dasharray',touch?'3 2':'none');
+ $('archTouch').setAttribute('cx',x);
+ $('archTouch').setAttribute('cy',y);
+ $('archDiameter').textContent=mm(diameter);
+ $('archDent').textContent=mm(fit.fold);
+ $('archMetric').textContent=label;
+ $('archReading').textContent=value>0&&value<.005?'< 0,01 мм':mm(value);
+}
+
 export function repairView(game,redraw){
  const id=game.car.id;
  const arch=closedArch(id),slider=$('impactSpeed'),example=$('exampleHit');
  const angles=[...$('repairViews').children];
  let view='repair',sample=false;
  const side=()=>view==='archLeft'?-1:view==='archRight'?1:0;
+ const time=$('archTime');
+ time.value=0;
+ time.oninput=redraw;
  slider.value='9';
  slider.oninput=redraw;
  for(const b of angles){
@@ -98,17 +121,31 @@ export function repairView(game,redraw){
  example.hidden=!arch;
  example.onclick=()=>{
   sample=!sample;
+  time.value=0;
   if(sample&&!side())view='archLeft';
   redraw();
+  // On a laptop show the sliders and the resulting two coast distances
+  // together. Leave the scroll position alone during subsequent drags.
+  if(sample)$('repairPanel').scrollIntoView({block:'nearest'});
  };
  return {
   get view(){return view},
-  draw(profile,damage,tyres,repaired,reset){
+  draw(profile,damage,installed,repaired,reset){
    const s=side();
+   const minutes=sample?+time.value:0;
+   const tyres=minutes?forecastPair(profile,installed,minutes):installed;
+   if(sample){
+    const limit=forecastNote(installed.firstContact,minutes),warning=gearWarning(installed);
+    $('archTimeValue').textContent=minutes?'+'+minutes+' мин':'Сейчас';
+    time.setAttribute('aria-valuetext',$('archTimeValue').textContent);
+    $('archLimit').classList.toggle('warn',!!warning||limit.critical);
+    $('archLimit').textContent=warning||(limit.critical?limit.text:'Пример удара и износ не сохраняются.');
+   }
    for(const b of angles)b.setAttribute('aria-pressed',view===b.dataset.view);
    $('tuneService').hidden=sample;
    $('impactControls').hidden=!sample;
-   $('foldReadings').hidden=!arch;
+   $('foldReadings').hidden=!arch||!!s;
+   $('archSection').hidden=!s;
    example.setAttribute('aria-pressed',sample);
    example.textContent=sample?'К своей модели':'Пример удара';
    $('impactValue').textContent=slider.value.replace('.',',')+' м/с';
@@ -127,10 +164,10 @@ export function repairView(game,redraw){
    };
    const l=arch&&reading('leftFold',-1),r=arch&&reading('rightFold',1);
    const f=s<0?l:r;
+   if(s)drawSection(id,tyres,s,f);
    const text=!arch?'У этой модели нет закрытых задних арок.':
-    s?(f.compression?'Край арки трёт шину. Расчётное сжатие '+mm(f.compression)+'.':
-      f.overlap<=0?'Край арки снаружи колеса. Боковой зазор '+mm(-f.overlap)+'.':
-      'Зазор над шиной '+mm(f.gap)+'. Касания нет.'):
+    s?(f.compression?'Край арки трёт шину. Красная точка отмечает контакт.':
+      f.overlap<=0?'Край арки снаружи колеса. Касания нет.':'Шина проходит под аркой свободно.'):
     l.compression||r.compression?'Шина трёт об арку. Проверьте кузов перед заездом.':
      'Обе шины вращаются свободно.';
    note.textContent=text;
@@ -139,7 +176,7 @@ export function repairView(game,redraw){
    $('coastCompare').hidden=!compare;
    if(compare){
     const preview=sample?null:repaired?d:intact();
-    const {before,after}=shellCoast(profile,game,sample?d:game.damage,tyres,preview);
+    const {before,after}=shellCoast(profile,game,sample?d:game.damage,tyres,preview,installed===game.tyres);
     $('rollAfterLabel').textContent=sample?'После правки':repaired?'После работ':'Полный ремонт';
     for(const [key,value] of [['rollBefore',before],['rollAfter',after]]){
      const label=$(key);
@@ -147,7 +184,7 @@ export function repairView(game,redraw){
      label.previousElementSibling.style.setProperty('--length',100*value/Math.max(.001,before,after)+'%');
     }
    }
-   return d;
+   return {damage:d,tyres};
   }
  };
 }

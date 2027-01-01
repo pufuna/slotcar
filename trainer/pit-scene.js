@@ -116,6 +116,8 @@ function updateSeat(root,entry,display){
    main.position.y=level+.05-contact.userData.floor;
   }
   main.showChassis(entry.bare??!!body);
+  // The damaged lip settles against the currently fitted shoulder.
+  main.setWear(entry.wear??0);
   main.setDamage(entry.damage??{axle:0,body:0,brush:0});
   const brushes=entry.task?.startsWith('brush')&&profile.kit?.brushes;
   const axle=entry.task?.startsWith('axial')&&profile.kit?.axial;
@@ -134,7 +136,6 @@ function updateSeat(root,entry,display){
    group.position.set(0,surface-floor,121);
    root.add(group);
   }
-  main.setWear(entry.wear??0);
   if(wheelCase){
    main.visible=false;
    const box=part('wheelCase',wheelCase.fits.map(f=>f.pair),()=>tyreDrawer(wheelCase.fits));

@@ -1050,11 +1050,41 @@
    <div class="shellRow"><span>Вмятина слева</span><b id="leftFold"></b></div>
    <div class="shellRow"><span>Вмятина справа</span><b id="rightFold"></b></div>
   </div>
+  <div id="archSection" hidden>
+   <svg id="archCut" viewBox="0 0 168 106" aria-hidden="true">
+    <defs>
+     <pattern id="archGrid" width="21" height="21" patternUnits="userSpaceOnUse" x="100" y="58">
+      <path d="M21 0H0V21" fill="none" stroke="#dbe9f5" stroke-opacity=".16"/>
+     </pattern>
+     <pattern id="spongeCut" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#43505c"/>
+      <path d="M0 6L6 0" stroke="#62717c" stroke-width="1.5"/>
+     </pattern>
+    </defs>
+    <rect width="168" height="106" fill="url(#archGrid)"/>
+    <g id="archSide" stroke-linejoin="round">
+     <path id="archFoam" fill="url(#spongeCut)" stroke="#dce8f2" stroke-width="1.5"/>
+     <path id="archSheet" fill="none" stroke="#ffaf70" stroke-width="4" stroke-linecap="round"/>
+     <path id="archDim" stroke="currentColor" fill="none" stroke-width="1.5"/>
+     <circle id="archTouch" r="3.5" fill="currentColor" stroke="#202832" stroke-width="1.2"/>
+    </g>
+    <path d="M9 96v-5m0 3h21m0 2v-5" stroke="#fffaf4" stroke-width="1.6"/>
+    <text id="archScale" x="35" y="97" fill="#fffaf4" font-size="11" font-weight="700"></text>
+    <text id="archZoom" x="158" y="97" text-anchor="end" fill="#fffaf4" font-size="12" font-weight="700"></text>
+   </svg>
+   <div>
+    <div class="shellRow"><span>Ø шины</span><b id="archDiameter"></b></div>
+    <div class="shellRow"><span>Вмятина</span><b id="archDent"></b></div>
+    <div class="shellRow"><span id="archMetric"></span><b id="archReading"></b></div>
+   </div>
+  </div>
   <p id="shellNote" role="status"></p>
   <div id="impactControls" hidden>
-   <label for="impactSpeed">Боковая скорость удара <b id="impactValue"></b></label>
+   <label for="impactSpeed">Боковой удар <b id="impactValue"></b></label>
    <input id="impactSpeed" type="range" min="1" max="10" step=".5">
-   <p>Расчёт на целом кузове с текущими шинами. Повреждения примера не сохраняются.</p>
+   <label for="archTime">Износ при 8 м/с <b id="archTimeValue"></b></label>
+   <input id="archTime" type="range" min="0" max="60" step="1" value="0">
+   <p id="archLimit"></p>
   </div>
   <div id="coastCompare" hidden>
    <strong>Выбег с 5 м/с · тормоз 0%</strong>

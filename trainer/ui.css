@@ -489,9 +489,25 @@ dialog:has(.raceNav:not([hidden])) #close{z-index:3}
 #repairPanel p{font-size:13px;line-height:1.55;color:var(--muted)}
 #repairPanel #shellNote{color:var(--good);font-weight:700}
 #repairPanel .warn,#repairPanel #shellNote.warn{color:#b43317}
-#impactControls{background:var(--paper);padding:12px 14px;border-radius:9px}
-#impactControls input{width:100%;margin:12px 0 0}
-#impactControls p{margin:5px 0 0}
+#impactControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;row-gap:5px;background:var(--tile);padding:12px 14px;border-radius:9px}
+#impactControls label{grid-row:1;font-size:13px;margin:0}
+#impactControls input{width:100%;min-width:0;margin:0;height:22px}
+#repairPanel #archLimit{grid-column:1/-1;margin:0;font-size:12px}
+#archSection{display:grid;grid-template-columns:42% 1fr;align-items:center;gap:14px;margin:10px 0}
+#archCut{display:block;width:100%;max-height:135px;background:#1d2731;color:#75e3bd;border-radius:8px}
+#archSection .shellRow{padding:7px 0;gap:4px}
+#archSection .shellRow:last-child{border:0}
+#archSection .shellRow:last-child b{color:var(--good)}
+#archSection.contact .shellRow:last-child b{color:#b43317}
+#archSection.contact #archCut{color:#ff765a}
+#archTimeValue{font-variant-numeric:tabular-nums}
+@media(max-height:780px){
+ #archSection{margin:5px 0}
+ #archSection .shellRow{padding:5px 0;font-size:13px}
+ #archCut{max-height:94px}
+ #impactControls{column-gap:14px;row-gap:2px}
+ #impactControls label{font-size:12px}
+}
 #coastCompare{margin:12px 0;font-size:13px;font-variant-numeric:tabular-nums}
 #coastCompare>div{display:grid;grid-template-columns:116px auto 68px;align-items:center;margin-top:8px;color:var(--muted)}
 #coastCompare i{width:100%;height:6px;border-radius:4px;background:var(--tile);overflow:hidden}

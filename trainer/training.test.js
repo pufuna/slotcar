@@ -10675,6 +10675,19 @@ test('Rear arch geometry folds only the struck lip and returns exactly after rep
      assert.ok(count>0,label+' '+o.name);
     }
     assert.deepEqual(coords(wheel),before[2]);
+    // The rendered lip actually meets the rubber at the axle centre,
+    // including the coarse rival shell and the stretched ES-32 mould.
+    const pos=liner.geometry.attributes.position,fit=archFit(id,s.damage,s.tyres,-side);
+    let at=-1;
+    for(let i=0;i<pos.count;i++){
+     if(Math.abs(pos.getX(i)+51)>.0001||pos.getZ(i)*side>-36)continue;
+     if(at<0||pos.getY(i)<pos.getY(at))at=i;
+    }
+    assert.ok(at>=0,label+' missing arch crown');
+    const height=(pos.getY(at)-get('rear-axle').position.y)*1000*car.scale.y;
+    const edge=-side*(pos.getZ(at)+liner.position.z)*1000*car.scale.z;
+    assert.ok(Math.abs(height-s.tyres.wheels.radius+fit.relief)<.00001,label);
+    assert.ok(Math.abs(s.tyres.wheels.edge-edge-fit.overlap)<.00001,label);
     const folded=coords(skin).slice();
     car.setDamage(s.damage);assert.deepEqual(coords(skin),folded);
     straighten(s.damage);car.setDamage(s.damage);
@@ -12618,7 +12631,7 @@ test('Bench batches preserve metal and rubber finishes, keep label UVs inside th
 });
 
 import {scrubWork,scrubResistance} from './wear.js';
-import {gearWarning,matchCut,forecastNote,wheelTime,gripEffect} from './wheel-ui.js';
+import {gearWarning,matchCut,forecastNote,wheelTime,gripEffect,forecastPair} from './wheel-ui.js';
 import {inkAction,pigments} from './bench-supplies.js';
 import {nextPigment,pigmentName,adjacentPot} from './pigments.js';
 
@@ -21524,4 +21537,93 @@ test('Corner survey notices a moved brake or choke without overwriting live cont
  run.update(60,null,0,0,.33,1);
  assert.equal(run.car.pilotStep,1);assert.equal(run.changed,true);
  assert.equal(trial.step,1);assert.equal(trial.brake,.33);
+});
+import {archSection} from './arch-section.js';
+
+test('Rear arch clearance follows actual worn lathe facets at either shoulder, including ES-32 stretch',()=>{
+ let measured=0;
+ for(const {id} of classes.filter(c=>closedArch(c.id)))for(const rim of rims[id]){
+  const car=new Group(),setup={rim:rim.code,clearance:1.4};
+  car.scale.setScalar(drives[id].scale);
+  if(id==='es32')car.scale.set(.00081,.00089,.00077);
+  car.guide=new Group();car.guide.position.x=59;
+  fitWheels(car,id,'black',setup);fitWear(car);
+  const p=car.getObjectByName('tyres').geometry.attributes.position;
+  const tyres=new TyreSet(id,setup),sy=1000*car.scale.y,sz=1000*car.scale.z;
+  const d={...intact(),body:1,foldL:.85*sy,foldR:.85*sy};
+  for(const worn of [false,true]){
+   if(worn)tyres.advance(1700,1700,.7);
+   car.setWear(tyres);
+   for(const side of [-1,1]){
+    const loss=side<0?car.userData.leftLoss:car.userData.rightLoss;
+    const r=tyres.freshRadius-loss,points=[];
+    // Intersect a meridian of the rendered mesh. Use the actual
+    // polygon edges rather than a second copy of the rounding formula.
+    for(let i=0;i<p.count;i++){
+     if(side*p.getZ(i)<0||Math.abs(p.getX(i))>.00001||p.getY(i)<0)continue;
+     const depth=tyres.wheels.edge-side*p.getZ(i)*sz,h=p.getY(i)*sy;
+     if(depth<1&&r-h<1)points.push([depth,r-h]);
+    }
+    const cut=[...new Map(points.map(pt=>[pt[0],pt])).values()].sort((a,b)=>a[0]-b[0]);
+    assert.equal(cut.length,6,id+' '+rim.code);
+    for(let i=1;i<cut.length;i++){
+     const [a,u]=cut[i-1],[b,v]=cut[i];
+     const target=(a+b)/2;
+     d.shift=0;
+     d.shift=side*(archFit(id,d,tyres,side).overlap-target);
+     const fit=archFit(id,d,tyres,side);
+     assert.ok(Math.abs(fit.overlap-target)<1e-8);
+     // The 3D wheel only uploads positions at 1 µm increments.
+     assert.ok(Math.abs(fit.relief-(u+v)/2)<.0006,id+' '+rim.code+' facet '+i);
+     measured++;
+    }
+   }
+  }
+ }
+ assert.equal(measured,580);
+});
+
+test('Arch example uses the fitted pair, changes both contact and free roll, and cannot wear the real car',()=>{
+ const s=new Session(3,tunedProfile('es24'));
+ const d=intact();impact({car:s.car,damage:d},8,-.65,1);
+ const original=JSON.stringify([s.tyres,s.mechanics,s.damage,s.motorTemp]);
+ const fresh=archFit('es24',d,s.tyres,-1);
+ assert.ok(fresh.compression>0);
+ const future=forecastPair(s.car,s.tyres,20);
+ const worn=archFit('es24',d,future,-1);
+ assert.equal(worn.compression,0);
+ assert.ok(worn.gap>.1);
+ const start=archSection('es24',s.tyres,-1,fresh),end=archSection('es24',future,-1,worn);
+ assert.ok(start.touch&&!end.touch&&end.diameter<start.diameter);
+ assert.equal(start.zoom,4);assert.equal(end.zoom,4);
+ assert.equal(archSection('es24',s.tyres,-1,archFit('es24',intact(),s.tyres,-1)).zoom,1);
+ assert.equal(start.label,'Сжатие');assert.equal(end.label,'Зазор сверху');
+ assert.ok(Math.abs(start.y-58)<1e-8&&end.y<58);
+ const now=shellCoast(s.car,s,d,s.tyres);
+ assert.ok(now.before<now.after);
+ const later=shellCoast(s.car,s,d,future,null,true);
+ assert.equal(later.before,later.after);
+ assert.equal(JSON.stringify([s.tyres,s.mechanics,s.damage,s.motorTemp]),original);
+});
+
+test('SC54 falls back to the original rear arch calculation for every seat with any pre-0.199 peer',()=>{
+ const car=tunedProfile('prod24',null,{rim:'bsv105',clearance:1.35});
+ const seats=[0,5,3];
+ for(const old of [-1,5,3])for(const start of stockRoom(seats,old,'shoulder')){
+  assert.equal(start.roundShoulder,old<0);
+  assert.ok(start.archDrag&&start.dynamicLift);
+  const cars=seats.map(i=>new Session(i,car)),queue=new HeatQueue(cars,0);
+  queue.configure(start);
+  for(const s of cars){
+   impact(s,7,-.65,1);
+   const fit=archFit(car.id,s.damage,s.tyres,-1,s.roundShoulder);
+   assert.ok(Math.abs(fit.gap-(old<0?.05531875:-.01823412))<1e-7);
+   assert.equal(shellDrag(s,5)>0,old>=0);
+   assert.equal(conditionData(s).dims.some(r=>r[0]==='Трёт шину'),old>=0);
+  }
+ }
+ const oldHost=new RaceStart(false,5,seats);
+ oldHost.loaded(0);oldHost.receive(0,{t:'clock',seq:1},5);
+ oldHost.receive(0,{t:'start',seq:1,delay:3010,arch:1},20);
+ assert.ok(oldHost.archDrag&&!oldHost.roundShoulder);
 });

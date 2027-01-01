@@ -86,7 +86,11 @@ export function loftShell(add,trim,fine,stations,upper,radius,stretch,rival=fals
  // Preserve the same envelope and wheel cutouts on distant opponents.
  const step=rival?2.6:fine?.5:1;
  const xs=[];
- for(let i=0;i<=Math.round(169/step);i++)xs.push(-85+i*step);
+ // The coarse grid must also pass through the crown of the rear tyre.
+ for(let i=0;i<=Math.round(169/step);i++){
+  const x=-85+i*step;
+  xs.push(Math.abs(x-rearStation)<step/2?rearStation:x);
+ }
  // Exact lower corners keep the wheel opening from leaning with tessellation.
  const well=archRadius(radius),span=well*stretch;
  for(const side of [-1,1])xs.push(rearStation+side*span,rearStation+side*(span+.01));
