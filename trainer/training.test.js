@@ -17825,9 +17825,53 @@ test('Wrist joins stay inside both bands through the full trigger travel and lat
 });
 
 import {strandMap} from './driver-strands.js';
-import {haircut} from './driver-hair.js';
+import {haircut,templeLine} from './driver-hair.js';
 import {scalpPoint,steps as scalpSteps,pitch as scalpPitch} from './driver-scalp.js';
 import {RepeatWrapping,LinearMipmapLinearFilter} from 'three';
+
+test('Sideburn follows a low, rounded arc from above the ear to the temple',()=>{
+ // Projected heights in mm. Keep a broad patch of short growth in
+ // front of the ear instead of ending in a pointed tip.
+ const ear=templeLine(0),base=templeLine(.26);
+ assert.ok(ear>100&&ear<108);
+ assert.ok(ear-base>9&&ear-base<16);
+ for(let k=19;k<=34;k++)assert.ok(Math.abs(templeLine(k/100)-base)<2);
+ assert.ok(templeLine(.52)>base+32&&templeLine(.75)>base+65);
+ let last=templeLine(-1);
+ for(let k=-999;k<=1000;k++){
+  const y=templeLine(k/1000);
+  assert.ok(Math.abs(y-last)<.3);
+  last=y;
+ }
+});
+
+test('Clipper fade extends below both raised temple edges and widens on the shortest cut',()=>{
+ const bands=new Map();
+ for(const cut of ['swept','short','crop']){
+  const style=localStyle({cut:outfitOptions.cut.indexOf(cut)});
+  const rig=steward(0,true,style);
+  const {finish,position}=rig.mesh.geometry.attributes;
+  const {x:width}=haircut(cut,0),p=new Vector3(),edges=[];
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)!==-3||finish.getY(i)!==0)continue;
+   p.fromBufferAttribute(position,i).multiplyScalar(1000);
+   p.set(p.x/(86*width),(p.y-110)/95,(p.z+9)/114).normalize();
+   const c=p.z/Math.hypot(p.x,p.z);
+   if(c<.18||c>.37)continue;
+   edges.push({side:Math.sign(p.x),height:110+95*p.y-templeLine(c)});
+  }
+  for(const side of [-1,1]){
+   const band=edges.filter(v=>v.side===side).map(v=>v.height);
+   assert.ok(band.length>=2&&band.every(height=>height>0&&height<24));
+   bands.set(cut+side,band.reduce((a,b)=>a+b)/band.length);
+  }
+  releaseStanding(rig);
+ }
+ for(const side of [-1,1]){
+  assert.ok(bands.get('crop'+side)>bands.get('short'+side)+7);
+  assert.ok(bands.get('short'+side)>bands.get('swept'+side)+1);
+ }
+});
 
 test('Scalp profiles meet across the polar seam and the strand tile is shared at every distance',()=>{
  const map=strandMap(),{width,height,data}=map.image;
