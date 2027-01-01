@@ -287,7 +287,9 @@ export class Session{
   const lateral=this.overload>(this.car.releaseLimit??.006);
   // Solo diagnostics need the actual thresholds and the speed before
   // deslot() clears the driven state. Observe the force evaluation point.
-  if(observe)observe(this,bladeClear,lateral);
+  // Positive request before the tyre force is capped. A brake or
+  // overrun does not count as a demand for forward traction.
+  if(observe)observe(this,bladeClear,lateral,Math.max(0,demand)/limit);
   if(bladeClear||lateral){
    this.deslot(pose);return;
   }

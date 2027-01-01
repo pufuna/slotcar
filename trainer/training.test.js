@@ -20446,7 +20446,7 @@ test('Exit recording catches the actual lateral threshold before resetting veloc
  const csv=exitCSV(r,3).split('\r\n');
  assert.equal(csv.length,122);assert.match(csv[1],/^"3";"1";"500,000";/);
  assert.equal(csv.at(-1).split(';')[11],'"Боковая перегрузка"');
- assert.ok(csv.every(row=>row.split(';').length===14));
+ assert.ok(csv.every(row=>row.split(';').length===16));
  assert.ok(!journalCSV(log).includes('Боковая перегрузка'));
  finishPracticeDeslot(s);
  const trace=traceDrive(s);
@@ -20555,8 +20555,8 @@ test('Exit comparison finds clean laps from the same lane and build even after a
  assert.equal(csv.length,alone.length);
  for(const [i,row] of csv.entries()){
   const values=row.split(';');
-  assert.equal(values.length,21);
-  assert.deepEqual([...values.slice(0,12),...values.slice(17,19)],alone[i].split(';'));
+  assert.equal(values.length,23);
+  assert.deepEqual([...values.slice(0,12),...values.slice(17,19),...values.slice(21)],alone[i].split(';'));
  }
  assert.equal(csv.at(-1).split(';')[12],'"'+laps[0].index+'"');
  s=refitPractice(s,tunedProfile('prod24','black',{spur:36}));
@@ -20930,7 +20930,7 @@ test('Exit trial overlays are time aligned, stop at release and never change the
  assert.equal(second.speed.at(-1).toFixed(1),'28.0');
  const rows=exitCSV(r,3,first).split('\r\n');
  assert.equal(rows.length,r.gas.length+1);
- assert.ok(rows.every(row=>row.split(';').length===23));
+ assert.ok(rows.every(row=>row.split(';').length===27));
  assert.match(rows[0],/Расчёт полного хода/);assert.doesNotMatch(rows[0],/Чистый круг/);
  assert.equal(rows.at(-1).split(';')[18],'"В пазу"');
  assert.ok(rows[first.press].endsWith(';"";""'));
@@ -20985,7 +20985,7 @@ test('Exit trial never draws, times or exports an on-slot trace after an earlier
  const r=fastTrialEntry(0),trial=exitTrials(r).find(t=>t.ms===200);
  assert.ok(trial.off>0&&trial.off<r.gas.length-1);
  assert.ok(trial.clear||trial.lateral);
- for(const key of ['speed','gas','lift','load','gap','wheel']){
+ for(const key of ['speed','gas','lift','load','gap','wheel','power','request']){
   assert.ok(Number.isFinite(trial[key][trial.off]));
   assert.ok(trial[key].slice(trial.off+1).every(v=>v===null));
  }
@@ -20993,7 +20993,7 @@ test('Exit trial never draws, times or exports an on-slot trace after an earlier
  assert.match(rows[trial.off+1],/Вылет · /);
  for(const line of rows.slice(trial.off+2)){
   const cols=line.split(';');
-  assert.ok([...cols.slice(12,19),...cols.slice(21)].every(v=>v==='""'));
+  assert.ok([...cols.slice(12,19),...cols.slice(21,23),...cols.slice(25)].every(v=>v==='""'));
   assert.ok(cols.slice(19,21).every(v=>v!=='""'));
  }
 });
@@ -21217,7 +21217,9 @@ test('Exit wheelspin at the red SYuT start agrees with the replay and both ramp 
  assert.equal(wheelspin(b).values[peak],0);
  assert.equal(wheelspin(a).values[start-1],null);
  const row=exitCSV(r,1,a).split('\r\n')[peak+1].split(';');
- assert.deepEqual(row.slice(-4),['"20,255"','"6,455"','"8,776"','"0,545"']);
+ assert.deepEqual(row.slice(19,23),['"20,255"','"6,455"','"8,776"','"0,545"']);
+ const cell=n=>'"'+(n*100).toFixed(3).replace('.',',')+'"';
+ assert.deepEqual(row.slice(-4),[r.power[peak],r.request[peak],a.power[peak],a.request[peak]].map(cell));
 });
 
 test('Exit wheelspin interpolates a moving gate crossing by time on both sides of the lap',()=>{
@@ -21241,4 +21243,55 @@ test('Exit wheelspin interpolates a moving gate crossing by time on both sides o
  assert.equal(end.wheel,first.wheel);
  assert.ok(wheelExcess(first.speed,first.wheel)>1);
  assert.ok(!JSON.stringify(a).includes('wheel'));
+});
+
+import {gripTimeline,tractionReadout} from './exit-grip.js';
+
+test('Exit grip retains controller and motor separately, even with pickup wear and an ESC ramp',()=>{
+ const c=circuit('ufa');
+ function record(setup,choke=0){
+  const s=new Session(laneIndex(1,c),tunedProfile('es24',null,setup),c);
+  s.damage.brush=.19;
+  for(let i=0;i<5;i++)practiceTick(s,0,.55,0,false);
+  for(let i=0;i<750&&!s.out;i++)practiceTick(s,i===10?0:1,.55,choke,false);
+  return lastExit(s.laps);
+ }
+ const dc=record({}),esc=record({drive:'bldc',esc:'soft'}),choked=record({},2);
+ for(const r of [dc,esc,choked]){
+  assert.equal(r.gas[5],100);
+  assert.equal(tractionReadout(r,4.99).motor,'0%');
+  assert.equal(tractionReadout(r,15).traction,'0%');
+  assert.equal(tractionReadout(r,15.3).motor,'0%');
+  assert.ok(tractionReadout(r,releaseFrame(r)));
+  assert.equal(tractionReadout(r,releaseFrame(r)+.001),null);
+ }
+ assert.equal(tractionReadout(dc,5).motor,'94%');
+ assert.equal(tractionReadout(esc,5).motor,'7%');
+ assert.ok(dc.request[5]>1&&esc.request[5]<1);
+ assert.equal(dc.power[5],choked.power[5]);
+ assert.ok(dc.request[5]>choked.request[5]);
+ assert.ok(wheelspin(dc).values[15]>.8);
+ assert.equal(tractionReadout(dc,15).over,false);
+ const row=exitCSV(esc,1).split('\r\n')[6].split(';');
+ assert.equal(row[5],'"100,00"');
+ assert.equal(row[14],'"'+(100*esc.power[5]).toFixed(3).replace('.',',')+'"');
+});
+
+test('Exit grip distinguishes repeated saturation from wheelspin, including partial and one-tick recordings',()=>{
+ const report={request:[1.001,1.3,1,.98,1.6,0,1.2],power:[1,1,1,1,1,0,1]};
+ const spin={values:[0,1,1,.5,1.2,.9,1],peak:4};
+ const times=gripTimeline(report,spin,12);
+ assert.deepEqual(times.starts,[0,4,6]);
+ assert.ok(tractionReadout(report,0).over);
+ assert.equal(tractionReadout(report,0).traction,'>100%');
+ assert.equal(tractionReadout(report,2).over,false);
+ assert.equal(tractionReadout(report,2).traction,'100%');
+ assert.equal(times.bar.split('M').length,4);
+ assert.match(times.bar,/H500$/);
+ assert.match(times.line,/L500 /);
+ assert.deepEqual(gripTimeline({request:[0]}, {values:[0],peak:-1},0),{line:'',bar:'',fill:'',starts:[]});
+ const last=gripTimeline({request:[1.1]}, {values:[2],peak:0},0);
+ assert.deepEqual(last.starts,[0]);
+ assert.doesNotMatch(last.line+last.fill+last.bar,/NaN|Infinity/);
+ assert.ok(last.bar&&last.line&&last.fill);
 });

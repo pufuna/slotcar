@@ -239,7 +239,9 @@ export function padUI(ui){
      mark(initial(menu));return;
     }
     if(available($('filmCursor'))){
-     const key={accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:'filmRail'}[action];
+     // Same LT+X / LT+Y edges used for the camera and stations on track.
+     const key=panel==='lens'?'filmLimit':panel==='stations'?'filmPeak':
+      {accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:'filmRail'}[action];
      if(key){if(available($(key)))$(key).click()}
      else if(action==='up'||action==='down')adjust($('filmRate'),action==='up'?1:-1);
      else{

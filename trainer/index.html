@@ -596,9 +596,20 @@
     <strong id="filmState"></strong><b id="filmTime"></b>
     <div><small>Скорость</small><b id="filmSpeed"></b> км/ч</div>
     <div><small>Об/мин</small><b id="filmRPM"></b></div>
-    <div><small>Газ</small><b id="filmGas"></b></div>
+    <div title="Газ от пульта после настроек управления"><small>Пульт</small><b id="filmGas"></b></div>
+    <div title="Команда после регулятора и токосъёмника. Влияние чока учитывается в запросе тяги"><small>Мотор</small><b id="filmPower"></b></div>
+   </div>
+   <div class="filmGrip">
+    <span title="Запрос тяги на задних шинах относительно доступного продольного зацепа. Красные отрезки отмечают превышение 100%">Тяга / зацеп <b id="filmRequest"></b></span>
+    <span title="На сколько окружная скорость задних шин выше скорости модели вдоль паза">Букс <b id="filmSlip"></b> км/ч</span>
+    <button id="filmLimit" hidden title="К началу следующего превышения 100% · T / LT + X">Выше предела</button>
+    <button id="filmPeak" hidden title="К наибольшей пробуксовке · P / LT + Y">Пик букса</button>
    </div>
    <div class="filmStrip">
+    <svg id="filmPlot" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
+     <path id="filmOver"></path><path id="filmFill"></path><path id="filmLine"></path>
+    </svg>
+    <span id="filmNeedle" aria-hidden="true"></span>
     <span id="filmRailMarks" aria-hidden="true"></span>
     <i id="filmPressMark" hidden></i><i id="filmReleaseMark"></i>
     <input id="filmCursor" type="range" min="0" step="1" aria-label="Время повтора">

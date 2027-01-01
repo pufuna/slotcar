@@ -4,7 +4,8 @@ import {releaseFrame,endFrame,filmFor,filmPose} from './exit-film.js';
 import {filmRPM,railFrames} from './exit-audio.js';
 import {lastPress} from './exit-trace.js';
 import {driveAngle,filmAngles as labels} from './exit-lens.js';
-import {driveMeter} from './drive-meter.js';
+import {driveMeter,driveReadings} from './drive-meter.js';
+import {gripTimeline,tractionReadout} from './exit-grip.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,value)=>{const node=$(id);if(node.textContent!==value)node.textContent=value};
@@ -22,7 +23,7 @@ export function closeFilm(back=false){
  $('lapBook').classList.remove('screening');
  document.body.classList.remove('screening');
  $('exitCinema').hidden=true;
- for(const id of ['filmToggle','filmAngle','filmRate','filmBack','filmPress','filmExit','filmCursor','filmSound','filmRail']){
+ for(const id of ['filmToggle','filmAngle','filmRate','filmBack','filmPress','filmExit','filmCursor','filmSound','filmRail','filmLimit','filmPeak']){
   const node=$(id);node.onclick=node.oninput=node.onchange=null;
  }
  stage.close();
@@ -46,14 +47,7 @@ function seek(frame){
 export function filmKey(e){
  if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
- if(e.code==='KeyP'&&clip.peak>=0){
-  e.preventDefault();
-  if(!e.repeat){
-   clip.angle=driveAngle;set('filmAngle',labels[driveAngle]);seek(clip.peak);
-  }
-  return;
- }
- const act={Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
+ const act={KeyT:'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
  if(act){
   e.preventDefault();
   if(!e.repeat&&!$(act).hidden)$(act).click();
@@ -103,9 +97,10 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   if(!stage.open(course,film))return;
   // The graph opens at release. An explicit peak jump must still
   // pause there when the largest excess occurred on that very tick.
-  const peak=spin.peak,focus=from===peak&&(from!==exit||spin.selected);
+  const {peak,start}=spin;
+  const focus=(from===peak||from===start)&&(from!==exit||spin.selected);
   const rewind=from===exit&&!focus,angle=focus?driveAngle:0;
-  clip={track,report,exit,end,returnTo,hits:railFrames(report),frame:rewind?0:from,dirty:true,angle,peak};
+  clip={track,report,exit,end,returnTo,hits:railFrames(report),frame:rewind?0:from,dirty:true,angle};
   $('lapBook').classList.add('screening');document.body.classList.add('screening');
   $('exitCinema').hidden=false;
   set('filmTitle',film.car.name+'  /  Дорожка '+lane);
@@ -114,8 +109,22 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   input.oninput=()=>seek(+input.value);
   for(const [id,index] of [['filmReleaseMark',exit],['filmPressMark',press]]){
    $(id).hidden=index<0;
-   $(id).style.left=(end?100*index/end:100)+'%';
+   $(id).style.left=(end?100*index/end:0)+'%';
   }
+  const {bar,fill,line,starts}=gripTimeline(report,spin,end);
+  $('filmOver').setAttribute('d',bar);
+  $('filmFill').setAttribute('d',fill);
+  $('filmLine').setAttribute('d',line);
+  clip.strip=input.parentElement;
+  clip.strip.classList.toggle('hasPlot',!!(bar||line));
+  $('filmPeak').hidden=peak<0;
+  $('filmLimit').hidden=!starts.length;
+  const jump=frame=>{
+   if(frame==null||frame<0)return;
+   clip.angle=driveAngle;set('filmAngle',labels[driveAngle]);seek(frame);
+  };
+  $('filmPeak').onclick=()=>jump(peak);
+  $('filmLimit').onclick=()=>jump(starts.find(i=>i>clip.frame)??starts[0]);
   const marks=$('filmRailMarks');
   marks.replaceChildren();
   for(const frame of clip.hits){
@@ -165,14 +174,23 @@ export function drawFilm(now,redraw){
  clip.previous=now;clip.dirty=false;
  const view=filmPose(report,track,clip.frame);
  const ms=Math.round((clip.frame-exit)*dt*1000);
+ clip.strip.style.setProperty('--cursor',(end?100*clip.frame/end:0)+'%');
  $('filmCursor').value=Math.round(clip.frame);
  set('filmTime',signed(ms)+' мс');
  const hit=clip.hits.some(i=>clip.frame>=i&&clip.frame-i<4);
- set('filmState',hit?'Удар о борт':ms<0?'В пазу':ms===0?'Вылет':view.speed>.01?'Скольжение':'Остановка');
+ set('filmState',hit?'Удар о борт':clip.frame<exit?'В пазу':clip.frame===exit?'Вылет':view.speed>.01?'Скольжение':'Остановка');
  set('filmSpeed',view.speed.toFixed(1).replace('.',','));
  set('filmRPM',rpmFormat.format(filmRPM(report,clip.frame)));
  set('filmGas',view.gas==null?'—':Math.round(view.gas)+'%');
- $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent);
+ const demand=tractionReadout(report,clip.frame);
+ set('filmPower',demand?.motor??'—');
+ set('filmRequest',demand?.traction??'—');
+ $('filmRequest').classList.toggle('over',!!demand?.over);
+ const excess=driveReadings(view.speed,view.wheel,!demand)[2];
+ set('filmSlip',excess==null?'—':(excess/10).toFixed(1).replace('.',','));
+ const text=demand?', пульт '+$('filmGas').textContent+', мотор '+demand.motor+
+  ', запрос тяги '+demand.traction+' от предела, пробуксовка '+$('filmSlip').textContent+' км/ч':'';
+ $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent+text);
  // At the exact transition the recorder still has the last seated
  // sample. Only the subsequent skid lacks a longitudinal comparison.
  driveMeter('filmDrive',clip.angle,view.speed,view.wheel,clip.frame>exit);

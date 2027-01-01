@@ -54,11 +54,12 @@ for(const {id:venue} of venues.filter(v=>!v.plan)){
     s.tick(0,.62,0);
     let gas=0,off=null;
     for(let j=1;j<r.gas.length;j++){
-     if(s.out){assert.equal(t.speed[j],null);assert.equal(t.wheel[j],null);continue}
+     if(s.out){assert.equal(t.speed[j],null);assert.equal(t.wheel[j],null);assert.equal(t.power[j],null);assert.equal(t.request[j],null);continue}
      const n=j-1;
      gas=Math.min(target(n),gas+1000*dt/t.ms);
-     s.tick(gas,brake(n),choke(n),(a,clear,lateral)=>{
+     s.tick(gas,brake(n),choke(n),(a,clear,lateral,request)=>{
       const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,label);
+      close(t.power[j],a.throttle);close(t.request[j],request);
       close(t.gas[j],gas*100);close(t.speed[j],a.v*3.6);close(t.wheel[j],a.wheelSpeed);
       close(t.gap[j],100*(a.rollTravel-r.rolling[j]));
       close(t.lift[j],clear?r.depth:a.guideRise*1000);

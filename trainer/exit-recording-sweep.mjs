@@ -6,7 +6,8 @@ import {circuit,venues,laneNumber} from './track.js';
 import {tunedProfile} from './setup.js';
 import {classes} from './classes.js';
 import {practiceTick} from './practice.js';
-import {beforeExit,lastExit} from './exit-trace.js';
+import {beforeExit,lastExit,wheelspin} from './exit-trace.js';
+import {gripTimeline,tractionReadout} from './exit-grip.js';
 import {unseated} from './motion.js';
 import {releaseFrame,endFrame,filmPose} from './exit-film.js';
 import {filmRPM,filmVoice,railFrames} from './exit-audio.js';
@@ -26,11 +27,12 @@ for(const {id:venue} of venues){
    const p=new Session(i,profile,course),ref=new Session(i,profile,course);
    if(worn)for(const s of [p,ref])s.tyres.advance(1800);
    let steps=0;
-   const rpm=[],walls=[];
+   const rpm=[],walls=[],controls=[];
+   const capture=(s,clear,lateral,request)=>controls.push([s.throttle,request]);
    while(!p.out&&steps<12/dt){
     const gas=keys.sample(1,dt);
     const ratio=ref.tyres.ratio;
-    practiceTick(p,gas,.55,0,false);ref.tick(gas,.55,0);
+    practiceTick(p,gas,.55,0,false);ref.tick(gas,.55,0,capture);
     // Force sampling precedes this tick's tyre wear.
     rpm.push(Math.round(60*carSound(ref,ref).shaftHz*ratio/ref.tyres.ratio));
     for(const field of ['v','s','slide','out','overload','guideRise','guideVelocity','motorTemp','spin'])
@@ -72,6 +74,18 @@ for(const {id:venue} of venues){
     assert.equal(p.out,ref.out);steps++;
    }
    assert.deepEqual(railFrames(r),walls);
+   const timeline=gripTimeline(r,wheelspin(r),endFrame(r));
+   assert.doesNotMatch(timeline.bar+timeline.line+timeline.fill,/NaN|Infinity/);
+   const expected=[];
+   controls.slice(-r.speed.length).forEach(([power,request],i)=>{
+    assert.ok(Number.isFinite(request)&&request>=0);
+    assert.equal(r.power[i],power);assert.equal(r.request[i],request);
+    const reading=tractionReadout(r,i);
+    assert.equal(reading.over,request>1);
+    if(request>1&&!(r.request[i-1]>1))expected.push(i);
+   });
+   assert.deepEqual(timeline.starts,expected);
+   assert.equal(tractionReadout(r,releaseFrame(r)+.01),null);
    if(hit)rail++;
    assert.equal(endFrame(r),anchor-1);
    assert.equal(filmPose(r,p.track,endFrame(r)).speed,0);

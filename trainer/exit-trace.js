@@ -11,7 +11,7 @@ import {hasPassage,passageAt} from './practice-trace.js';
 // Never attach samples to a Session, a network message or a saved lap.
 const windows=new WeakMap(),reports=new WeakMap();
 const size=1+Math.round(.5/dt);
-const fields=['distance','lap','speed','gas','lift','load','brake','choke','slide','drift','drive','rolling','wheel','power','ratio','gap','rub'];
+const fields=['distance','lap','speed','gas','lift','load','brake','choke','slide','drift','drive','rolling','wheel','power','request','ratio','gap','rub'];
 export const lastExit=laps=>reports.get(laps);
 export const breakExitTrace=s=>windows.delete(s);
 
@@ -40,7 +40,7 @@ export function prepareExitTick(s,gas){
   r.seed=r.recent.clock===s.clock?r.recent:pressSnapshot(s);
 }
 
-export function recordExit(s,clear,lateral){
+export function recordExit(s,clear,lateral,request){
  const r=windowFor(s);
  if(s.clock-r.at>1.5*dt||s.clock<=r.at)r.next=r.count=0;
  if(r.seed&&(!r.count||!s.triggerInput||s.clock-r.seed.clock>(size-.5)*dt))r.seed=null;
@@ -62,7 +62,7 @@ export function recordExit(s,clear,lateral){
  r.drive[i]=s.driveTravel;r.rolling[i]=s.rollTravel;
  // Wheel travel alone averages two ticks. Keep the actual shaft speed,
  // pickup command and tyre state at the instant of the force sample.
- r.wheel[i]=s.wheelSpeed;r.power[i]=s.throttle;
+ r.wheel[i]=s.wheelSpeed;r.power[i]=s.throttle;r.request[i]=request;
  r.ratio[i]=s.tyres.ratio;r.gap[i]=s.tyres.clearance;r.rub[i]=s.tyres.rub;
  if(!clear&&!lateral)return;
  const report={clear,lateral,depth:1000*bladeTravel(s.car),setup:lapSetup(s.car).key,
@@ -132,6 +132,12 @@ export function exitCSV(r,lane,ref){
  rows[0].push('Задние шины, км/ч','Пробуксовка, км/ч');
  if(ref)rows[0].push(...(ref.ms?['Расчёт шин, км/ч','Расчёт пробуксовки, км/ч']:
   ['Шины сравнения, км/ч','Пробуксовка сравнения, км/ч']));
+ rows[0].push('Команда мотора, %','Запрос тяги, % от предела зацепа');
+ if(ref?.ms)rows[0].push('Расчёт команды мотора, %','Расчёт запроса тяги, % от предела зацепа');
+ function demand(row,trace,i){
+  if(trace.power[i]==null)row.push('','');
+  else row.push(num(100*trace.power[i]),num(100*trace.request[i]));
+ }
  function tyres(row,trace,i){
   const wheel=trace.wheel[i],speed=trace.speed[i];
   if(wheel==null||speed==null)row.push('','');
@@ -151,6 +157,8 @@ export function exitCSV(r,lane,ref){
   }
   tyres(row,r,i);
   if(ref)tyres(row,ref,i);
+  demand(row,r,i);
+  if(ref?.ms)demand(row,ref,i);
   rows.push(row);
  }
  return csvRows(rows);
