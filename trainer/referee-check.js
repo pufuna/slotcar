@@ -1,4 +1,4 @@
-import {microphone,phrases,speechBuffer} from './referee.js';
+import {microphone,takes,clipTime,speechBuffer} from './referee.js';
 import {audioGraph} from './motor.js';
 import {BotHeat,driver} from './racing.js';
 import {RaceCalls} from './race-calls.js';
@@ -16,11 +16,15 @@ function levels(samples){
 }
 window.probeVoice=async rate=>{
  const c=new OfflineAudioContext(1,rate*10,rate);
- const buffer=await speechBuffer(c);
- const rows=Object.entries(phrases).map(([key,[start,length]])=>{
-  const sample=buffer.getChannelData(0).subarray(Math.round(start*rate),Math.round((start+length)*rate));
-  return {key,...levels(sample),length:sample.length/rate};
- });
+ let opening;
+ const before=performance.now(),buffer=await speechBuffer(c,()=>opening=Math.round(performance.now()-before));
+ const decoded=Math.round(performance.now()-before);
+ const rows=Object.entries(takes).flatMap(([key,clips])=>clips.map(([start,length])=>{
+  const offset=clipTime(start),b=offset===start?buffer.first:buffer.rest;
+  const hz=b.sampleRate;
+  const sample=b.getChannelData(0).subarray(Math.round(offset*hz),Math.round((offset+length)*hz));
+  return {key,...levels(sample),length:sample.length/hz};
+ }));
  const mic=microphone(c,c.destination,buffer);
  mic.level(.72,1,0);
  mic.play('ready',.1);
@@ -29,10 +33,13 @@ window.probeVoice=async rate=>{
  mic.play('quali',3.3);
  mic.stop(3.43);
  mic.level(0,.5,5);mic.play('start',5.3);
- mic.level(.36,1,7);mic.play('ready',7.1);
+ // Use a separate sequence to compare identical takes at two volumes.
+ const half=microphone(c,c.destination,buffer);
+ half.level(.36,1,7);half.play('ready',7.1);
  const a=(await c.startRendering()).getChannelData(0);
  const at=(s,t)=>levels(a.subarray(s*rate,t*rate));
- return {rate,rows,ready:at(.1,.98),half:at(7.1,7.98),stop:at(1.48,1.93),tail:at(2.2,3.2),
+ const bytes=(buffer.first.length+buffer.rest.length)*4;
+ return {rate,rows,opening,decoded,bytes,ready:at(.1,.98),half:at(7.1,7.98),stop:at(1.48,1.93),tail:at(2.2,3.2),
   pause:at(3.62,4.7),mute:at(5.25,6.42),peak:at(0,10).peak};
 };
 
@@ -42,7 +49,7 @@ window.mixVoice=async()=>{
  const rate=48000,seconds=25,context=new OfflineAudioContext(2,rate*seconds,rate);
  const buffer=await speechBuffer(context);
  let desk;
- const update=audioGraph(context,(c,output)=>desk=microphone(c,output,buffer));
+ const update=audioGraph(context,(c,output,cars)=>desk=microphone(c,output,buffer,cars));
  desk.level(.72,1);
  const course=circuit('orsk');
  const player=new Session(3,tunedProfile('es32'),course);
@@ -60,7 +67,7 @@ window.mixVoice=async()=>{
   if(!(tick%4)){
    const active=player.finish==null;
    const call=calls.next(heat,player,active,'race');
-   if(call){events.push({t,call});desk.play(call,t)}
+   if(call){events.push({t,call});desk.play(call,t,.30)}
    update(player,active&&!heat.stoppage,trigger,.87,t,{},[],heat);
   }
   if(heat.stoppage){
@@ -76,4 +83,49 @@ window.mixVoice=async()=>{
  }
  window.pcm=pcm;
  return {events,length:pcm.length,laps:player.laps.length,peak:Math.max(levels(l).peak,levels(r).peak)};
+};
+
+// Compare the same eight cars with and without speech automation. Keep
+// the microphone itself on a separate, unconnected output while metering
+// so its level is not included in the motors or in the start tone.
+window.probeField=async()=>{
+ const rate=48000,course=circuit('orsk');
+ const voices=await speechBuffer(new OfflineAudioContext(1,1,rate));
+ async function render(duck,mode){
+  const c=new OfflineAudioContext(2,rate*3,rate);
+  const old=Math.random;
+  let seed=5,desk,update;
+  try{
+   Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
+   update=audioGraph(c,(c,output,cars)=>desk=microphone(c,c.createGain(),voices,cars));
+  }finally{Math.random=old}
+  const grid=Array.from({length:8},(_,lane)=>new Session(lane,tunedProfile('es24'),course));
+  const field=grid.slice(1).map(rival=>({rival}));
+  const heat={countdown:1};
+  for(let i=0;i<180;i++){
+   const t=i/60;
+   const bench=mode==='bench',signal=mode==='signal';
+   for(const [j,s] of grid.entries()){
+    s.v=s.wheelSpeed=signal?0:15+j/10;s.throttle=1;s.s=.4+j/20;
+   }
+   if(i===12)desk.play('lane8',t,duck?.30:0);
+   if(i===36)heat.countdown=0;
+   // Replace the previous announcement before it has finished.
+   if(i===66)desk.play('under',t,duck?.60:0);
+   if(i===132)desk.stop(t);
+   update(grid[0],!bench,signal?0:1,.16,t,{},field,signal?heat:null,bench?{spin:.9,touching:2}:null);
+  }
+  const b=await c.startRendering();
+  function rms(a,z){
+   const v=b.getChannelData(0).subarray(a*rate,z*rate);
+   return levels(v).rms;
+  }
+  return [rms(.04,.1),rms(.65,.90),rms(2,2.1),rms(2.8,2.95)];
+ }
+ const result={};
+ for(const mode of ['grid','bench','signal']){
+  const a=await render(false,mode),b=await render(true,mode);
+  result[mode]=a.map((v,i)=>v>1e-8?b[i]/v:null);
+ }
+ return result;
 };

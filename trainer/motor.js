@@ -138,7 +138,10 @@ export function audioGraph(c,connect){
  const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
  bus.gain.value=master.gain.value=0;
  const damp=c.createBiquadFilter();damp.type='lowpass';damp.Q.value=-3;
- bus.connect(damp).connect(pan).connect(master);
+ // Only the cars and their reflections share this fader. The starting
+ // clock and workshop must remain independent of race announcements.
+ const cars=c.createGain();cars.connect(master);
+ bus.connect(damp).connect(pan).connect(cars);
  // Short irregular stereo reflections in a club room.
  // The two impulse responses are independent. Blend their mono sum
  // back in as width narrows, preserving the reflections at zero width.
@@ -151,11 +154,11 @@ export function audioGraph(c,connect){
   for(let n=Math.floor(c.sampleRate*.011);n<a.length;n++)
    a[n]=(Math.random()*2-1)*Math.exp(-n/(.067*c.sampleRate));
  }
- room.buffer=ir;damp.connect(room).connect(wet).connect(master);
- room.connect(center).connect(master);
+ room.buffer=ir;damp.connect(room).connect(wet).connect(cars);
+ room.connect(center).connect(cars);
  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
  master.connect(limiter).connect(c.destination);
- connect?.(c,limiter);
+ connect?.(c,limiter,cars.gain);
  const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=noise.getChannelData(0);
  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
  const brush=c.createBufferSource();brush.buffer=noise;brush.loop=true;brush.start();
@@ -222,7 +225,7 @@ export function audioGraph(c,connect){
  function rivalChannel(index){
   const bus=c.createGain(),stereo=c.createStereoPanner(),filter=c.createBiquadFilter();
   filter.type='lowpass';filter.Q.value=-3;bus.gain.value=0;
-  bus.connect(filter).connect(stereo);stereo.connect(master);stereo.connect(room);
+  bus.connect(filter).connect(stereo);stereo.connect(cars);stereo.connect(room);
   const texture=c.createBufferSource();
   texture.buffer=noise;texture.loop=true;texture.start(0,(index*.271+.13)%2);
   const drive=driveVoices(bus,texture,true);

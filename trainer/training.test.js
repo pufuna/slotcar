@@ -16204,7 +16204,66 @@ test('Solder iron sits on the two real feet, clears the disconnected leads and r
 });
 
 import {RaceCalls} from './race-calls.js';
-import {phrases} from './referee.js';
+import {phrases,takes,clipTime,voiceSequence} from './referee.js';
+
+test('Three local takes per judge call rotate independently, even across a restart and an early decode',()=>{
+ const next=voiceSequence();
+ assert.equal(Object.keys(takes).length,36);
+ assert.equal(voiceSequence()('ready',true),takes.ready[0]);
+ assert.equal(next('ready',true),takes.ready[0]);
+ assert.equal(next('start'),takes.start[0]);
+ assert.equal(next('ready'),takes.ready[1]);
+ assert.equal(next('start'),takes.start[1]);
+ const all=Object.values(takes).flat().sort(([a],[b])=>a-b);
+ assert.equal(new Set(all.map(([at])=>clipTime(at))).size,108);
+ let until=0;
+ for(const [at,len] of all){
+  assert.ok(at>until&&len>.38);
+  until=at+len;
+ }
+ for(const [key,clips] of Object.entries(takes)){
+  const read=voiceSequence();
+  assert.equal(clips.length,3);
+  assert.deepEqual([read(key),read(key),read(key),read(key)],[...clips,clips[0]]);
+  for(const [,len] of clips){
+   const budget={ready:.78,trial:2,quali:2,practice:2,start:1,stop:.69,pile:1.92,
+    over:1.65,under:1.65,sensors:1.65,pilots:1.65,ten:1.4,last:1.4};
+   assert.ok(len+.039<(budget[key]??(key.startsWith('marshal')?1:2)),key);
+  }
+ }
+});
+test('Late stop reports leave room for a complete ready warning and only one green call',()=>{
+ for(const [reason,normal] of [['Завал','pile'],['У пилотов','pilots'],['Датчики','sensors'],['На мосту','over'],['Под мостом','under']]){
+  for(let ticks=1;ticks<=720;ticks++){
+   const h={countdown:0,stoppage:{reason,left:ticks}},p={laps:[],clock:4};
+   const calls=new RaceCalls(),next=()=>calls.next(h,p,true,'race');
+   const cue=next(),left=ticks*dt;
+   if(cue&&cue!=='ready'){
+    assert.ok(cue===normal||cue==='stop');
+    for(const [,duration] of takes[cue])assert.ok(duration+.039<=left-1.05);
+    if(ticks===720)assert.equal(cue,normal);
+   }
+   if(left<.78)assert.equal(cue,undefined);
+   if(left>=.78&&left<=1.05)assert.equal(cue,'ready');
+   assert.equal(next(),undefined);
+   if(left>1.05){
+    h.stoppage.left=240;assert.equal(next(),'ready');assert.equal(next(),undefined);
+   }
+   h.stoppage=null;assert.equal(next(),'start');assert.equal(next(),undefined);
+  }
+ }
+});
+test('Marshal calls leave space for the final countdown and finish in timed heats only',()=>{
+ for(const left of [1,2,3,11,12,13,undefined]){
+  const h=practiceGroup();h.cars[1].out=1.2;
+  const heat={countdown:0,cars:h.cars,remaining:left};
+  const calls=new RaceCalls(),next=()=>calls.next(heat,h.player,true,'marshal');
+  assert.equal(next(),[1,2,11,12].includes(left)?undefined:'marshal2');
+  if(left===11||left===12){
+   heat.remaining=10;assert.equal(next(),'ten');assert.equal(next(),undefined);
+  }
+ }
+});
 import {holdGrid} from './marshal.js';
 
 test('Referee has a non-overlapping local speech cue for every lane and colour',()=>{

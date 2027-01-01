@@ -1200,11 +1200,9 @@
  <label>Объявления<select id="judgeMode"><option value="basic">Основные команды</option><option value="race">Ход заезда</option><option value="marshal">С вызовом маршалов</option></select></label>
  <p class="note" id="judgeHelp"></p>
  <div id="judgeAudition"><select id="judgeExample" aria-label="Пример объявления">
-  <option value="under">Стоп, под мостом!</option>
-  <option value="ready">Внимание!</option><option value="start">Старт!</option>
-  <option value="last">Последний круг!</option><option value="marshal3">Зелёная!</option>
-  <option value="lane5">Смена. Пятая дорожка.</option>
  </select><button id="judgePlay" aria-pressed="false">Прослушать</button></div>
+ <p class="note" id="judgeTakes">Нажмите снова, чтобы услышать другой дубль.</p>
+ <label>Приглушать модели<input type="range" min="0" max="60" step="5" id="judgeDuck"><output></output></label>
 </div>
 <label>Двигатель<input type="range" id="motorGain"><output></output></label>
 <label>Трибка и шестерня<input type="range" id="gearGain"><output></output></label>

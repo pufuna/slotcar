@@ -12,15 +12,23 @@ app.whenReady().then(async()=>{
  await js(code+';0');
  for(const rate of [44100,48000,96000]){
   const m=await js('window.probeVoice('+rate+')');
-  assert.equal(m.rows.length,36);
+  assert.equal(m.rows.length,108);
+  assert.ok(m.bytes<14*1024*1024);
   for(const row of m.rows){
    assert.ok(row.rms>.11&&row.rms<.24&&row.peak<1&&row.length>.38,JSON.stringify(row));
   }
   assert.ok(m.peak<1&&m.stop.rms>.05&&m.ready.rms>.05);
   assert.ok(Math.abs(m.ready.rms/m.half.rms-2)<.01);
   for(const k of ['tail','mute','pause'])assert.ok(m[k].peak<.0001,k+' '+m[k].peak);
-  console.log(rate,m.rows.length,m.peak,m.ready.rms);
+  console.log(rate,m.rows.length,m.peak,m.ready.rms,'opening / all ms',m.opening,m.decoded,'PCM bytes',m.bytes);
  }
+ const field=await js('window.probeField()');
+ console.log('Car, bench and start ratios',JSON.stringify(field));
+ for(const [i,n] of [1,.70,.40,1].entries()){
+  assert.ok(Math.abs(field.grid[i]-n)<.002);
+  assert.ok(Math.abs(field.bench[i]-1)<.002);
+ }
+ assert.ok(Math.abs(field.signal[1]-1)<.00001);
  const mix=await js('window.mixVoice()');
  console.log(mix);
  assert.equal(mix.laps,2);assert.ok(mix.peak<1);

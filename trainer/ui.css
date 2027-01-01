@@ -2535,6 +2535,11 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
 #judgeControls{border-bottom:var(--line);padding-bottom:14px}
 #settingsPage #judgeControls label{border-bottom:0}
 #settingsPage #judgeControls .note{margin:0 0 12px;font-size:13px;line-height:1.38}
+#settingsPage #judgeControls #judgeTakes{margin:7px 0 0}
+@media(max-height:650px){
+ #settingsPage #sound>label,#settingsPage #judgeControls label{min-height:39px}
+ #settingsPage #judgeControls .note{font-size:12px}
+}
 #judgeAudition{display:flex;align-items:center;gap:12px}
 #settingsPage #judgeExample{margin:0;min-width:0;max-width:none;flex:1}
 #judgePlay{background:var(--wash);color:var(--red);font-size:14px;min-width:134px;height:36px;border-radius:8px}

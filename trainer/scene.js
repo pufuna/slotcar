@@ -59,7 +59,7 @@ import {RaceView,raceViews as views,raceKey,lensFor,onTrack} from './race-view.j
 import {racePanels} from './race-panel-ui.js';
 import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
-import {referee} from './referee.js';
+import {referee,phrases} from './referee.js';
 import {pilotTeam,stationCamera,showDrivers} from './pilot-scene.js';
 import {marshalTeam,showOfficials} from './marshal-scene.js';
 import {version} from './package.json';
@@ -447,11 +447,24 @@ const settingsPage=settings({
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
 const audioLevel=()=>muted||prefs.muteBackground&&(!document.hasFocus()||document.hidden)?0:volume/100;
+for(const [title,keys] of [
+ ['Заезд',['ready','start','last','ten','finish','session','change']],
+ ['Остановка',['stop','pile','over','under','sensors','pilots']],
+ ['Тренировка и квалификация',['practice','practiceEnd','trial','trialEnd','quali','runEnd','qualEnd']],
+ ['Смена дорожек',Object.keys(phrases).filter(k=>k.startsWith('lane'))],
+ ['Вызов маршала',Object.keys(phrases).filter(k=>k.startsWith('marshal'))]
+]){
+ const group=document.createElement('optgroup');group.label=title;
+ for(const key of keys)group.append(new Option(phrases[key][2],key));
+ $('judgeExample').append(group);
+}
+$('judgeExample').value='under';
 $('judgePlay').onclick=()=>{
  engine.unlock();
  announcer.demo($('judgeExample').value,audioLevel(),prefs);
+ judgePanel();
 };
-$('judgeExample').onchange=()=>announcer.cancel();
+$('judgeExample').onchange=()=>{announcer.cancel();judgePanel()};
 function judgePanel(){
  const button=$('judgePlay');
  button.disabled=announcer.failed||!volume||muted||!prefs.judgeGain;

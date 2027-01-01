@@ -2,14 +2,40 @@ import bank from './referee-ru.json' with {type:'json'};
 import {RaceCalls} from './race-calls.js';
 
 export const phrases=bank.cues;
-export async function speechBuffer(context){
- const bytes=Uint8Array.from(atob(bank.opus),c=>c.charCodeAt(0));
- return context.decodeAudioData(bytes.buffer);
+export const takes=Object.fromEntries(Object.entries(phrases).map(([key,[offset,length]])=>
+ [key,[[offset,length],...bank.takes[key]]]));
+
+// Rotate takes independently for each command. A restart must not
+// repeat the initial take, even if other calls came between the two.
+export function voiceSequence(){
+ const count=new Map();
+ return (key,openingOnly=false)=>{
+  const i=openingOnly?0:count.get(key)??0;
+  count.set(key,(i+1)%takes[key].length);
+  return takes[key][i];
+ };
+}
+// Load the first five calls before decoding the longer variations.
+// Offsets are measured in seconds on the continuous recording.
+export function clipTime(offset){
+ return offset<bank.split?offset:offset-bank.split;
+}
+export async function speechBuffer(context,opened){
+ // The mono master is 24 kHz. Resample only the playing clip at
+ // output, not the entire two-minute library on a 96 kHz device.
+ const decoder=context.sampleRate>24000?new OfflineAudioContext(1,1,24000):context;
+ function decode(data){
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  return decoder.decodeAudioData(bytes.buffer);
+ }
+ const audio={first:await decode(bank.open)};
+ opened?.(audio);
+ audio.rest=await decode(bank.opus);
+ return audio;
 }
 
-// All phrases share one local Opus stream. Slice in seconds so the
-// decoder can resample it to the audio device's own rate.
-export function microphone(c,destination,buffer){
+export function microphone(c,destination,buffer,cars){
+ const next=voiceSequence();
  const gain=c.createGain(),filter=c.createBiquadFilter(),delay=c.createDelay(.2),room=c.createGain();
  filter.type='lowpass';filter.frequency.value=8200;filter.Q.value=-2;
  gain.gain.value=room.gain.value=0;
@@ -17,36 +43,47 @@ export function microphone(c,destination,buffer){
  filter.connect(gain);filter.connect(delay).connect(room).connect(gain);
  gain.connect(destination);
  let clip;
+ // Automate on the audio clock. A slow video frame cannot keep the
+ // motors quiet, and an interrupted line cannot release a newer one.
+ function envelope(t,depth=0,end){
+  if(!cars)return;
+  cars.cancelScheduledValues(t);
+  cars.setTargetAtTime(1-depth,t,depth?.012:.06);
+  if(depth)cars.setTargetAtTime(1,end,.08);
+ }
  function stop(t=c.currentTime){
   if(!clip)return;
   const {amp,source}=clip;
   amp.gain.cancelScheduledValues(t);
   amp.gain.setTargetAtTime(0,t,.002);
   source.stop(t+.014);
+  if(clip.depth)envelope(t);
   clip=null;
  }
- function play(key,t=c.currentTime){
+ function play(key,t=c.currentTime,depth=0){
   stop(t);
-  const [offset,length]=phrases[key];
+  const [offset,length]=next(key,!buffer.rest);
+  if(depth)envelope(t,depth,t+length);
   const amp=c.createGain(),source=c.createBufferSource();
-  source.buffer=buffer;
+  source.buffer=offset<bank.split?buffer.first:buffer.rest;
   source.connect(amp).connect(filter);
   amp.gain.setValueAtTime(0,t);
   amp.gain.linearRampToValueAtTime(1,t+.005);
   amp.gain.setValueAtTime(1,t+length-.014);
   amp.gain.linearRampToValueAtTime(0,t+length);
-  clip={source,amp};
+  clip={source,amp,depth};
   source.onended=()=>{
    source.disconnect();amp.disconnect();
    if(clip?.source===source)clip=null;
   };
-  source.start(t,offset,length);
+  source.start(t,clipTime(offset),length);
  }
  function level(value,echo,t=c.currentTime){
   gain.gain.setTargetAtTime(value*.89,t,.008);
   room.gain.setTargetAtTime(echo*.08,t,.012);
  }
- return {play,stop,level,get active(){return !!clip}};
+ const ready=key=>!!buffer.rest||phrases[key][0]<bank.split;
+ return {play,stop,level,ready,get active(){return !!clip}};
 }
 
 export function referee(){
@@ -55,20 +92,25 @@ export function referee(){
  function cancel(){
   mic?.stop();queued=preview=null;
  }
- function connect(c,output){
-  speechBuffer(c).then(buffer=>{
-   mic=microphone(c,output,buffer);
-   if(queued&&(preview||performance.now()-now<225)){
+ function connect(c,output,cars){
+  function load(buffer){
+   mic??=microphone(c,output,buffer,cars);
+   if(!queued||!mic.ready(queued.key))return;
+   // Only the opening announcement may tolerate a slow cold start.
+   // Green, restarts and incident calls must never be replayed late.
+   const beforeStart=calls.left>=2&&phrases[queued.key][0]<phrases.start[0];
+   if(preview||performance.now()-now<(beforeStart?550:225)){
     mic.level(queued.gain,queued.echo);
-    mic.play(queued.key);
+    mic.play(queued.key,undefined,queued.depth);
    }
    queued=null;
-  }).catch(()=>{failed=true;cancel()});
+  }
+  speechBuffer(c,load).then(load).catch(()=>{failed=true;cancel()});
  }
- function play(key,gain,echo){
+ function play(key,gain,echo,depth=0){
   if(!gain||failed)return;
-  if(mic){mic.level(gain,echo);mic.play(key)}
-  else{queued={key,gain,echo};now=performance.now()}
+  if(mic?.ready(key)){queued=null;mic.level(gain,echo);mic.play(key,undefined,depth)}
+  else{queued={key,gain,echo,depth};now=performance.now()}
  }
  function demo(key,volume,prefs){
   if(preview){cancel();return}
@@ -87,7 +129,9 @@ export function referee(){
   if(!gain)return;
   if(cue){
    preview=null;
-   play(cue,gain,echo);
+   // A nearly muted judge should not make the track audibly pump.
+   const depth=(prefs.judgeDuck??0)/100*Math.min(1,prefs.judgeGain/72);
+   play(cue,gain,echo,depth);
   }else if(mic?.active)mic.level(gain,echo);
  }
  return {connect,frame,cancel,demo,get testing(){return !!preview},get failed(){return failed}};

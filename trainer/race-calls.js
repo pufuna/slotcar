@@ -64,7 +64,11 @@ export class RaceCalls{
    const event=heat.stoppage;
    if(event!==this.cut){
     this.cut=event;this.warned=false;
-    return reasons.get(event.reason)??'stop';
+    // A cut may first reach the renderer partway through the hold.
+    // Leave room for "ready" at 1.05 s, including the room reflection.
+    const left=event.left*dt,place=reasons.get(event.reason)??'stop';
+    if(left>=(place==='pile'?2.97:2.70))return place;
+    if(left>=1.74)return 'stop';
    }
    if(!this.warned&&event.left*dt<=1.05){
     this.warned=true;
@@ -92,6 +96,10 @@ export class RaceCalls{
    return 'last';
   }
   if(mode!=='marshal'||heat.qual||now<this.quietUntil||!heat.cars)return;
+  // The timer is rounded up. Do not start a colour call just
+  // before the ten-second warning or the end of a timed round.
+  const sec=this.remaining;
+  if(sec!=null&&(sec<=2||sec>10&&sec<=12))return;
   // Let the judge detect an actual track cut first. Call a single
   // accessible car by paint stripe while the marshal can still act.
   for(const s of heat.cars){
