@@ -1227,7 +1227,7 @@ test('Angled pinions clear the inside face of the sponge tyre throughout a revol
  }finally{delete globalThis.document}
 });
 
-import {tyreUse} from './wheels.js';
+import {tyreUse,fitWheels,fitWear} from './wheels.js';
 import {contactUniforms,makeContact} from './contact.js';
 test('ES-24 inspection keeps the race outline, open rear and clearance above the leads',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -1337,6 +1337,55 @@ test('Inspection and race shells have closed front lips and broad Production bon
    }
   }
  }finally{delete globalThis.document}
+});
+
+test('Trued foam wraps once without a seam, keeps both bore seats and rolls with each worn pair',()=>{
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<.00001,a+' vs '+b);
+ for(const {id} of classes)for(const rim of rims[id])for(const clearance of [Math.min(...cuts),Math.max(...cuts)]){
+  const setup={rim:rim.code,clearance},tyres=new TyreSet(id,setup),car=new Group();
+  car.scale.setScalar(drives[id].scale);
+  if(id==='es32')car.scale.set(.00081,drives[id].scale,.00077);
+  car.guide=new Group();car.guide.position.x=59;
+  fitWheels(car,id,'black',setup);fitWear(car);
+  const rotor=car.getObjectByName('rear-wheels'),tread=rotor.getObjectByName('tyres');
+  const {position:p,uv}=tread.geometry.attributes;
+  const radial=1000*car.scale.y,axial=1000*car.scale.z;
+  const half=p.count/2,profile=half/65;
+  const radius=i=>Math.hypot(p.getX(i),p.getY(i))*radial;
+  const depth=i=>tyres.wheels.edge-Math.abs(p.getZ(i))*axial;
+  assert.ok(Number.isInteger(profile)&&profile>=12);
+  assert.ok(tread.geometry.index.count/3<5000);
+  assert.notEqual(uv.getY(0),uv.getY(half));
+  const coords=uv.array.slice();
+  tyres.advance(1600,1600,.7);
+  for(const used of [false,true]){
+   car.setWear(used?tyres:0);
+   car.setWheelTravel(.013);
+   assert.deepEqual(uv.array,coords);
+   for(const start of [0,half]){
+    // fitWear batches geometry uploads at one micrometre resolution.
+    const loss=used?(start?tyres.rightLoss:tyres.leftLoss):0;
+    const R=tyres.freshRadius-Math.round(loss*1000)/1000;
+    const section=Array.from({length:profile},(_,j)=>start+j);
+    near(Math.min(...section.map(radius)),rim.diameter/2);
+    near(Math.max(...section.map(radius)),R);
+    near(Math.min(...section.map(depth)),0);
+    near(Math.max(...section.map(depth)),rim.width);
+    for(const i of section){
+     const end=i+half-profile;
+     near(p.getX(i),p.getX(end));near(p.getY(i),p.getY(end));near(p.getZ(i),p.getZ(end));
+     near(uv.getX(end)-uv.getX(i),1);near(uv.getY(end),uv.getY(i));
+     if(!used&&i>start){
+      const mm=Math.hypot(radius(i)-radius(i-1),depth(i)-depth(i-1));
+      near(54*(uv.getY(i)-uv.getY(i-1)),mm);
+     }
+    }
+    const contact=section.filter(i=>Math.abs(radius(i)-R)<.00001);
+    assert.ok(contact.length>=2);
+    assert.ok(Math.max(...contact.map(depth))-Math.min(...contact.map(depth))>rim.width*.85);
+   }
+  }
+ }
 });
 
 test('All rear rims have a continuous sloping web recessed inside the tyre',()=>{

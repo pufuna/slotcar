@@ -3,7 +3,7 @@ import {formulaFront} from './formula-front.js';
 import {wheelKit, freshClearance} from './wheel-kit.js';
 import {bedFraction,referenceSpeed} from './wear.js';
 import {drives,hubInset} from './drive.js';
-import {grainFinish} from './materials.js';
+import {grainFinish,unwrapFoam} from './materials.js';
 import {detailLevel} from './light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -63,7 +63,9 @@ function rearWheels(car,x,stock,width,edge,kit){
   // Turn a radial profile about the axle. Positive depth recedes into the rim.
   function lathe(parts,profile){
    const path=profile.map(([radius,depth])=>new T.Vector2(radius,-depth));
-   parts.push(new T.LatheGeometry(path,64).rotateX(sign*Math.PI/2).translate(0,0,face));
+   const shell=new T.LatheGeometry(path,64);
+   if(parts===rubber)unwrapFoam(shell,scale,car.scale.z*1000,sign);
+   parts.push(shell.rotateX(sign*Math.PI/2).translate(0,0,face));
   }
   function ring(parts,radius,tube,depth){
    parts.push(new T.TorusGeometry(radius,tube,8,64).translate(0,0,face-sign*depth));
@@ -71,11 +73,18 @@ function rearWheels(car,x,stock,width,edge,kit){
   function cylinder(parts,radius,len,depth,n=48){
    parts.push(new T.CylinderGeometry(radius,radius,len,n).rotateX(Math.PI/2).translate(0,0,face-sign*depth));
   }
-  // Square-cut sponge tyre with lightly trued shoulders and a recessed bead.
-  lathe(rubber,[[bore,width],[r-.5,width],[r-.1,width-.17],[r,width-.57],
-   [r,.74],[r-.09,.36],[r-.36,.09],[r-.78*band,0],[bore+.23*band,0],[bore,.24],[bore,width]]);
-  ring(rubber,bore+.5*band,.09,.09);
-  ring(rubber,r-.99*band,.075,.075);
+  // A trued cylinder with a light break on the inside and a larger
+  // rounded outer shoulder. Cut the edge into the sponge itself. Angles
+  // are in real mm even where the shell stretches the axial dimension.
+  const radial=band/scale,axial=band/(car.scale.z*1000);
+  const arc=(radius,inside)=>Array.from({length:6},(_,i)=>{
+   const a=(inside?i:5-i)*Math.PI/10;
+   const d=radius*(1-Math.cos(a))*axial;
+   return [r-radius*(1-Math.sin(a))*radial,inside?width-d:d];
+  });
+  lathe(rubber,[[bore,width],[bore+.18*radial,width],...arc(.55,true),
+   ...arc(.94,false),[bore+.28*radial,0],[bore+.12*radial,.04*axial],
+   [bore,.21*axial],[bore,width]]);
   // Open barrel and continuous conical web, viewed from the outside.
   // Leave the bore open to the steel spindle on equipped cars.
   const depth=width*(kit.rim.offset?.48:.28),hub=shaft+.98/scale;
@@ -85,11 +94,13 @@ function rearWheels(car,x,stock,width,edge,kit){
   lathe(alloy,[[bore-.67,depth-.81],[bore-.84,depth-.72],[hub+.22,depth+.18],
    [hub,depth+.12],[hub-.1,depth-.6],[hub-.28,depth-.68],[shaft+.13,depth-.68],
    [shaft+.01,depth-.5],[shaft+.01,width-hubInset],[hub,width-hubInset]]);
-  ring(alloy,bore-.29,.069,.17);
+  // A plastic barrel has a dark moulded lip around its metal insert.
+  const lip=metallic?alloy:dark;
+  ring(lip,bore-.29,.069,.17);
   ring(dark,shaft+.32,.063,depth-.68);
   if(!kit.spindle)cylinder(dark,shaft,.21,depth-.15);
   // Turned lip. A recessed screw and socket mark the clamping hub.
-  ring(alloy,bore-.38,.044,.16);
+  ring(lip,bore-.38,.044,.16);
   if(!kit.spindle){
    cylinder(alloy,shaft*.94,.25,depth-.29);
    const recess=sign*(edge-depth+.46);
@@ -104,7 +115,8 @@ function rearWheels(car,x,stock,width,edge,kit){
   if(name!=='witness-marks'){
    const material=kit.rim.material;
    // Local lathe coordinates before the carrier cancels shell stretch.
-   const section=new T.Vector4(edge,width,bore,metallic?1:material==='carbon'?.42:0);
+   const polish=metallic?1:material==='carbon'?.42:name==='rims'?.64:0;
+   const section=new T.Vector4(edge,width,bore,polish);
    grainFinish(part.material,name==='tyres'?'foam':'rim',detailLevel,car.tyreUse,car.tyreBed,section);
   }
   part.name=name;rotor.add(part);

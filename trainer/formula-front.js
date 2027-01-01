@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {grainFinish} from './materials.js';
+import {grainFinish,unwrapFoam} from './materials.js';
 import {detailLevel} from './light.js';
 import {frontAxle as v,stayFoot} from './formula-spec.js';
 
@@ -28,6 +28,7 @@ export function formulaFront(car,frame){
  const tread=mesh('tyres',turn([[bead,base],[r-.26,base],[r-.09,base+.09],[r,base+.32],
   [r,e-.32],[r-.08,e-.11],[r-.29,e],[bead+.18,e],[bead,e-.09]]),
   {color:0x28292c,roughness:.86});
+ unwrapFoam(tread.geometry);
  grainFinish(tread.material,'foam',detailLevel);
  const rim=mesh('rims',turn([[.88,inner],[1.41,inner],[1.54,inner+.11],[1.54,base-.18],
   [1.76,base],[bead,base],[bead,e-.07],[bead-.09,e],[bead-.38,e],

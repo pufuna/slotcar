@@ -1,4 +1,4 @@
-// Run electron bench-rear-check.cjs [--shots DIRECTORY] [--small] after npm run build.
+// Run electron bench-rear-check.cjs [--shots DIRECTORY] [--small] [--wheels] after npm run build.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
@@ -31,6 +31,12 @@ app.whenReady().then(async()=>{
  async function shot(name){
   if(at<0)return;
   await frames();
+  // Under software WebGL the compositor can lag one camera behind
+  // the DOM. Flush the old surface before recording each wheel.
+  if(name==='left'||name==='right'){
+   await page.capturePage();
+   await frames();
+  }
   fs.writeFileSync(join(process.argv[at+1],(small?'small-':'')+name+'.jpg'),(await page.capturePage()).toJPEG(95));
  }
  const {presets}=await import('./pit-parts.js');
@@ -73,6 +79,10 @@ app.whenReady().then(async()=>{
  assert.deepEqual(await js('stats()'),crank);
  assert.ok(await js("visible('rollBody')&&el('rollRear').ariaPressed==='true'"));
  console.log('Both wheels and crank continuity OK');
+ if(process.argv.includes('--wheels')){
+  assert.equal(await js("localStorage.getItem('pit-desk-v1')"),saved);
+  app.exit(0);return;
+ }
  key('S');await until("visible('ironPanel')&&!visible('rollWheels')");
  for(const label of ['Left','Right']){
   await js("click('iron"+label+"');0");
