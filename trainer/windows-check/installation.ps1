@@ -9,6 +9,8 @@ $wanted = $env:TARGET
 if ($First) {
     if (Test-Path $base) { throw 'Expected a clean runner' }
     $wanted = $env:BASELINE
+}
+if ($First -or $env:METHOD -eq 'installer') {
     $file = Join-Path $env:RUNNER_TEMP "Slotcar-Training-$wanted.exe"
     $setup = Start-Process -FilePath $file -PassThru
     if (-not $setup.WaitForExit(150000) -or $setup.ExitCode -ne 0) { throw 'Setup did not complete successfully' }

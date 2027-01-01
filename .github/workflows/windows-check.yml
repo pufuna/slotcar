@@ -7,6 +7,12 @@ on:
         type: string
         required: true
         default: '0.189.0'
+      method:
+        description: Upgrade from the game or run the new installer over the existing copy
+        type: choice
+        required: true
+        default: game
+        options: [game, installer]
 permissions:
   contents: read
 jobs:
@@ -20,6 +26,7 @@ jobs:
         working-directory: trainer/windows-check
     env:
       BASELINE: ${{ inputs.baseline }}
+      METHOD: ${{ inputs.method }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +41,7 @@ jobs:
         run: npm ci --no-fund --no-audit --ignore-scripts
       - name: Run setup and check the automatic launch
         run: ./installation.ps1 -First
-      - name: Change a preference and install the new version from the game
+      - name: Change a preference, check for updates and follow the selected method
         run: node desktop.cjs update
       - name: Check the updated install, shortcuts and automatic restart
         run: ./installation.ps1

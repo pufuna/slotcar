@@ -73,11 +73,16 @@ async function run(){
    return;
   }
   assert.equal(await page.locator('#updateAction').textContent(),'Установить '+target);
+  if(process.env.METHOD==='installer')return;
+  assert.equal(process.env.METHOD,'game');
   const pid=await app.evaluate(()=>process.pid);
   await click('#updateAction');
   const dialog=await execFile('powershell.exe',['-NoProfile','-NonInteractive','-File',join(__dirname,'confirm.ps1'),String(pid)],{timeout:50000});
   console.log(dialog.stdout.trim());
-  await page.waitForFunction(()=>!document.querySelector('#updateAction').disabled,null,{timeout:340000})
+  // A native dialog must close before a network download is possible.
+  await page.waitForFunction(()=>!document.querySelector('#updateStatus').textContent.startsWith('Подтвердите'),null,{timeout:30000})
+   .catch(err=>{if(!page.isClosed()&&!exited)throw err});
+  if(!exited&&!page.isClosed())await page.waitForFunction(()=>!document.querySelector('#updateAction').disabled,null,{timeout:320000})
    .catch(err=>{if(!page.isClosed()&&!exited)throw err});
   if(!exited&&!page.isClosed()){
    const message=await page.locator('#updateStatus').textContent().catch(()=>null);

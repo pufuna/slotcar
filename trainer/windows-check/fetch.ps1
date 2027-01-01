@@ -16,11 +16,11 @@ foreach ($release in @($old,$new)) {
     if ($asset.Count -ne 1 -or $asset[0].browser_download_url -cne $url -or $asset[0].digest -notmatch '^sha256:[0-9a-f]{64}$') {
         throw 'Missing verified installer'
     }
-    if ($release -eq $old) {
-        if ($tag -cne "v$env:BASELINE") { throw 'Unexpected baseline tag' }
+    if ($release -eq $old -and $tag -cne "v$env:BASELINE") { throw 'Unexpected baseline tag' }
+    if ($release -eq $old -or $env:METHOD -eq 'installer') {
         $file = Join-Path $env:RUNNER_TEMP $name
         curl.exe --retry 2 -fsSL $url -o $file
-        if ($LASTEXITCODE -or "sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)" -ne $asset[0].digest) { throw 'Bad baseline download' }
+        if ($LASTEXITCODE -or "sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)" -ne $asset[0].digest) { throw 'Bad installer download' }
     }
     Write-Output "$tag $($asset[0].digest)"
 }
