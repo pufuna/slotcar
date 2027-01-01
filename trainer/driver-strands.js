@@ -81,3 +81,48 @@ export function lockMap(){
  map.generateMipmaps=true;map.needsUpdate=true;
  return locks=map;
 }
+
+// A band of short, uneven growth. Sample from the bare tips towards
+// the dense roots, wrapping only around the head. One channel carries
+// coverage, the other carries the signed tone of the uppermost fibres.
+let taper;
+export function taperMap(){
+ if(taper)return taper;
+ const width=512,height=256;
+ const pixels=new Uint8ClampedArray(width*height*2);
+ for(let i=1;i<pixels.length;i+=2)pixels[i]=128;
+ let seed=87371;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ function cover(x,y,w,shade){
+  const k=2*(y*width+(x+width)%width);
+  pixels[k]+=(255-pixels[k])*w;
+  pixels[k+1]+=(shade-pixels[k+1])*w;
+ }
+ // Neighbours share the main bend but separate at the tips.
+ for(let n=0;n<390;n++){
+  const x0=rand()*width,dy=rand()**1.31*135;
+  const start=31+dy+10*rand();
+  const length=23+67*rand(),lean=(rand()-.5)*17;
+  const bend=5*(rand()-.5),tone=58*(rand()-.5);
+  const count=3+Math.floor(rand()*10);
+  for(let k=0;k<count;k++){
+   const x=x0+13*(rand()-.5),y=Math.floor(start+24*(rand()-.5));
+   const span=Math.min(height-1-y,Math.floor(length*(.58+.57*rand())));
+   const shift=lean+11*(rand()-.5),curl=bend+3*(rand()-.5);
+   const shade=128+tone+193*(rand()-.5);
+   const strength=.63+.37*rand();
+   for(let j=1;j<span;j++){
+    const u=j/span,h=4*u*(1-u),w=strength*h*(1.22-.52*u);
+    const p=x+shift*u+h*curl,left=Math.floor(p),t=p-left;
+    cover(left,y+j,w*(1-t),shade);
+    cover(left+1,y+j,w*t,shade);
+   }
+  }
+ }
+ taper=new DataTexture(new Uint8Array(pixels.buffer),width,height,RGFormat);
+ taper.name='pilot-taper';
+ taper.wrapS=RepeatWrapping;
+ taper.magFilter=LinearFilter;taper.minFilter=LinearMipmapLinearFilter;
+ taper.generateMipmaps=true;taper.needsUpdate=true;
+ return taper;
+}

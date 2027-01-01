@@ -17888,10 +17888,10 @@ test('Wrist joins stay inside both bands through the full trigger travel and lat
  }
 });
 
-import {strandMap,lockMap} from './driver-strands.js';
+import {strandMap,lockMap,taperMap} from './driver-strands.js';
 import {haircut,templeLine} from './driver-hair.js';
 import {scalpPoint,steps as scalpSteps,pitch as scalpPitch} from './driver-scalp.js';
-import {RepeatWrapping,LinearMipmapLinearFilter} from 'three';
+import {RepeatWrapping,ClampToEdgeWrapping,LinearMipmapLinearFilter} from 'three';
 
 test('Sideburn follows a low, rounded arc from above the ear to the temple',()=>{
  // Projected heights in mm. Keep a broad patch of short growth in
@@ -18002,7 +18002,7 @@ test('Rounded crown has no folds or gaps and the temple locks tuck into the fini
  const ray=new Ray(new Vector3(0,110,-9)),hit=new Vector3(),edge=new Vector3();
  function inspect(rig,id){
   const {mesh,nearCount}=rig,g=mesh.geometry,idx=g.index.array;
-  const {position,finish}=g.attributes,vs=[],shell=[],ends=new Set(),pole=new Set();
+  const {position,finish}=g.attributes,vs=[],shell=[],ends=new Set(),arches=new Set(),pole=new Set();
   const point=i=>vs[i]??=new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
   const borders=new Map();
   for(let k=0;k<(nearCount??idx.length);k+=3){
@@ -18011,9 +18011,11 @@ test('Rounded crown has no folds or gaps and the temple locks tuck into the fini
    const normal=new Vector3().subVectors(point(b),point(a)).cross(edge.subVectors(point(c),point(a))).normalize();
    assert.ok(normal.dot(edge.subVectors(point(a),ray.origin))>0,'fold in hair layer '+tag+' on '+id);
    if(tag>1){
-    // After 37 forehead locks the next 16 rise at the temples.
-    if(tag>=78&&tag<110)for(const v of [a,b,c]){
-     if(finish.getX(v)<.591||finish.getX(v)>.761)ends.add(v);
+    // 37 forehead locks, then 16 temple and 36 nape locks.
+    if(tag>=78&&tag<182)for(const v of [a,b,c]){
+     const u=finish.getX(v);
+     if(u<.591||u>.761)ends.add(v);
+     if(tag>=110&&Math.abs(u-.68)<.001)arches.add(v);
     }
     continue;
    }
@@ -18035,15 +18037,17 @@ test('Rounded crown has no folds or gaps and the temple locks tuck into the fini
   }
   assert.equal(pole.size,1);
   assert.equal(borders.size,0);
-  assert.equal(ends.size,16*4);
-  for(const i of ends){
+  assert.equal(ends.size,(16+36)*4);
+  assert.equal(arches.size,36*2);
+  for(const i of [...ends,...arches]){
    ray.direction.subVectors(point(i),ray.origin).normalize();
    let outer=0;
    for(const f of shell){
     if(ray.intersectTriangle(...f,false,hit))outer=Math.max(outer,hit.distanceTo(ray.origin));
    }
    const gap=point(i).distanceTo(ray.origin)-outer;
-   assert.ok(gap<-.2&&gap> -1.6,'temple lock end on '+id);
+   if(arches.has(i))assert.ok(gap>.25&&gap<1.4,'lift at nape on '+id);
+   else assert.ok(gap<-.2&&gap> -1.6,'temple or nape end on '+id);
   }
   releaseStanding(rig);
  }
@@ -18174,6 +18178,37 @@ test('Layers of overlapping locks taper in the comb direction and wrap without a
  }
 });
 
+test('Tapered short fibres change density towards skin and wrap around the nape only',()=>{
+ const tile=taperMap(),{data,width,height}=tile.image;
+ assert.equal(taperMap(),tile);
+ assert.equal(tile.wrapS,RepeatWrapping);
+ assert.equal(tile.wrapT,ClampToEdgeWrapping);
+ assert.equal(tile.minFilter,LinearMipmapLinearFilter);
+ assert.ok(tile.generateMipmaps);
+ assert.equal(data.byteLength,2*width*height);
+ const samples=width*height;
+ for(const channel of [0,1]){
+  const at=(x,y)=>data[2*(y*width+x%width)+channel];
+  let total=0,across=0,along=0,join=0;
+  const bands=[0,0,0,0];
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const here=at(x,y),dx=Math.abs(here-at(x+1,y));
+   if(y===0||y===height-1)assert.equal(here,channel?128:0);
+   bands[Math.floor(4*y/height)]+=4*here/samples;
+   total+=here;across+=dx;
+   if(y>0)along+=Math.abs(here-at(x,y-1));
+   if(x===width-1)join+=dx;
+  }
+  assert.ok(join*width<1.6*across);
+  assert.ok(across>3*along&&along>samples);
+  if(channel)assert.ok(Math.abs(total/samples-128)<3);
+  else{
+   assert.ok(bands[0]<65&&bands[3]<65);
+   assert.ok(bands[1]>120&&bands[2]>120);
+  }
+ }
+});
+
 test('Scalp profiles meet across the polar seam and the strand tile is shared at every distance',()=>{
  const map=strandMap(),{width,height,data}=map.image;
  assert.equal(map.wrapS,RepeatWrapping);
@@ -18208,6 +18243,8 @@ test('Scalp profiles meet across the polar seam and the strand tile is shared at
    const shader={...ShaderLib.standard,uniforms:{}};
    mesh.material.onBeforeCompile(shader);
    assert.equal(shader.uniforms.strandTile.value,map);
+   assert.equal(shader.uniforms.taperTile.value,taperMap());
+   assert.ok(shader.fragmentShader.includes("textureLod(taperTile"));
    const longer=style.cut==='short'||style.cut==='swept';
    assert.equal(shader.uniforms.lockTile.value,longer?lockMap():map);
    assert.equal(shader.uniforms.combStyle.value.z,haircut(style.cut,0).z);

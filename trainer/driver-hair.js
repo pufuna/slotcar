@@ -283,15 +283,18 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
       // vertical offset sends long tips through the forehead on wider heads.
       const phi=Math.min(1.31,edgeAngle(angle)*(1-t));
       scalpPoint(p,i,angle,phi,width);
-      const gap=j?3.8+1.1*jitter+.54*wave:1.63+.42*jitter;
+      // Give the lock a shallow cross-section. A high, flat strip
+      // breaks into detached flecks at a grazing angle.
+      const tilt=(n%2?sign:-sign)*.29;
+      const gap=j?2.45+.56*jitter+.26*wave+tilt:1.49+.32*jitter;
       p.setLength(p.length()+gap);
       p.y+=110;p.z-=9;
       shade=.82+.17*j+.12*wave;
      }else{
       // Keep the lifted ends clear of the forehead, then lay the
       // full width of the lock back onto the rounded surface.
-      const lift=bang?(1.53+.66*jitter)*curve-2.67*u**3:
-       (.96+.36*jitter)*curve-.72*(1-curve);
+      const rise=bang?.77+.27*jitter:.57+.14*jitter;
+      const lift=bang?rise*curve-2.67*u**3:rise*curve-.72*(1-curve);
       shade=surface(p,angle,layerRow(t),lift);
      }
      finish(.59+.18*u,4+2*n+.5+.5*sign,-3);
@@ -376,8 +379,12 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
     const bend=crop?.058*u*rand:.046*rand*h+sign*.109*u-.083*sweep*u;
     for(const dir of [-1,1]){
      const a=phi+bend+(.003+.007*h+.003*wave*h)*dir;
-     const lift=(crop?.74:1.34)*(.9+.42*wave)*h-3.1*(1-h)**2;
-     const shade=lock(p,a,t,lift);
+     // Follow the triangles of the rounded shell behind the ear,
+     // including the seam at the back. Let one edge run down into
+     // the undercoat so the curved lock reads in silhouette.
+     const lift=(.78+.26*wave+.19*rand*dir)*h-.81*(1-h);
+     const shade=crop?lock(p,a,t,.74*(.9+.42*wave)*h-3.1*(1-h)**2):
+      surface(p,a,layerRow(t),lift);
      finish(.59+.18*u,4+2*(n+bangs)+.5+.5*dir,-3);
      vertex(p.x,p.y,p.z,hair,shade*(1+.14*rand+.081*dir));
     }
@@ -441,7 +448,7 @@ export const strandAxis=`
 export const hairMaterial=`
  uniform vec4 combStyle;
  varying vec3 vStrandAxis;
- uniform highp sampler2D strandTile,lockTile;
+ uniform highp sampler2D strandTile,lockTile,taperTile;
  float scalpMask=0.,fringeShade=0.,tipSheen=1.;
  // Offset and intensity of the longitudinal glint. Both are sampled in
  // head coordinates so a rotation cannot slide detail across the locks.
@@ -686,6 +693,30 @@ export const hairMaterial=`
    float strength=(1.-smoothstep(-.76,-.28,c))*(1.-smoothstep(27.,56.,d));
    veil=mix(veil,taper,strength*(1.-ear)*(.79+.12*hasCap-.21*buzz));
    colour*=1.+strength*(.49*tips+.16*bunch+.14*drift);
+  }
+  // Lay short hairs over the fade. Track millimetres around the nape,
+  // with the seam hidden on the forehead. Follow the ear on the sides.
+  if(d> -21.&&d<44.&&c<.74&&fine>0.){
+   float runner=87.*atan(q.x,-q.z+.00001);
+   float slant=(.23+.28*(1.-loose))*s+.12*sin(.062*runner+combStyle.w);
+   float line=runner+(p.y-104.)*slant+.42*sin(.148*p.y+.15*runner+combStyle.w);
+   float arc=1.75*sin(.25*runner+combStyle.w)+.83*sin(.59*runner);
+   float height=d+arc-3.1*buzz+1.85*(1.-smoothstep(-.97,-.53,c));
+   vec2 uv=vec2(line/83.+.71*combStyle.w,(height*(1.09+1.23*buzz)+19.)/66.);
+   // Use the rest-space derivatives computed before the material split.
+   vec3 tangent=vec3(-angular.x*.55,slant,-angular.y*.55);
+   float delta=abs(dot(tangent,restX))+abs(dot(tangent,restY));
+   float px=max(length(restX),length(restY));
+   float lod=log2(max(1.,max(5.3*delta,px*(4.2+4.6*buzz))));
+   vec2 hairs=textureLod(taperTile,uv,lod).rg;
+   float area=smoothstep(-21.,-9.,d)*(1.-smoothstep(22.,44.,d));
+   area*=fine*(1.-ear)*(1.-smoothstep(.42,.74,c))*(1.-.54*buzz);
+   // Preserve the soft base between hairs. Stagger the last few
+   // millimetres so the lower edge does not form a horizontal band.
+   float wisps=smoothstep(-13.,9.,height)*hairs.r;
+   float band=1.-smoothstep(4.,24.,d);
+   veil=mix(veil,mix(veil*(1.-.27*band),1.,wisps),.78*area);
+   colour*=1.+area*1.57*(hairs.g-128./255.);
   }
   skin*=1.-(.2-.11*buzz)*smoothstep(-12.,9.,d)*(1.-ear);
   scalpMask=smoothstep(-3.,12.,d)*(1.-ear);

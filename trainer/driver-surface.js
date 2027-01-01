@@ -3,7 +3,7 @@ import {fabricMaterial,kneeFold} from './driver-fabric.js';
 import {skinMap,driverLight,driverRelief} from './driver-light.js';
 import {earMaterial} from './driver-ear.js';
 import {haircut,hairMaterial,strandAxis} from './driver-hair.js';
-import {strandMap,lockMap} from './driver-strands.js';
+import {strandMap,lockMap,taperMap} from './driver-strands.js';
 import {eyeSurface,cornealReflection,lidShadow} from './driver-eyes.js';
 import {Color} from 'three';
 
@@ -13,6 +13,7 @@ export function driverSurface(shader,style,id){
  Object.assign(shader.uniforms,{
   groom:{value:groomMap()},
   strandTile:{value:strandMap()},
+  taperTile:{value:taperMap()},
   lockTile:{value:style.cut==='short'||style.cut==='swept'?lockMap():strandMap()},
   skinTile:{value:skinMap()},
   combStyle:{value:haircut(style.cut,id)},
