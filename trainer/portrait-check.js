@@ -3,6 +3,7 @@ import {steward,contacts,fitting} from './marshal-model.js';
 import {localStyle} from './driver-style.js';
 import {hold} from './pilot-model.js';
 import {fingerFrame} from './trigger-hand.js';
+import {followTail} from './driver-tail.js';
 import {drivePose,gaze} from './pilot-scene.js';
 
 window.sheet=(mode,group)=>{
@@ -111,6 +112,35 @@ window.sheet=(mode,group)=>{
    return renderer.domElement.toDataURL();
   };
   return 80;
+ }
+ // A close view from the aisle. Turn the head through the same
+ // angles in both builds, leaving the elastic and the tip visible.
+ if(mode==='--gather'){
+  const id=0,outfit=localStyle({cut:3,tint:2,tone:3,kit:4,glasses:0});
+  const rig={...steward(id,true,outfit),id,grip:hold(id),finger:fingerFrame(),yaw:0,pitch:0};
+  const {mesh,joints:j}=rig;
+  drivePose(rig,{clock:1,v:0,triggerInput:0,pilotBrake:.55,pilotStep:0},new T.Vector3(0,.35,-2),true);
+  mesh.rotation.y=-2.41;
+  mesh.position.copy(j.head.position).applyQuaternion(mesh.quaternion).negate();
+  scene.add(mesh);
+  const width=416,height=464;
+  renderer.setDrawingBufferSize(width,height,1);
+  camera.aspect=width/height;
+  camera.position.set(.033,.077,1.016);
+  camera.lookAt(.033,.077,0);camera.updateProjectionMatrix();
+  function turn(frame){
+   const t=frame*Math.PI/48;
+   rig.yaw=.84*Math.tanh(1.71*Math.cos(t));
+   j.head.rotation.set(.122+.111*Math.sin(2*t+.45),rig.yaw,.031*Math.sin(t),'YXZ');
+   gaze(j,1,0,0,followTail(rig,1/20));
+  }
+  for(let n=-48;n<0;n++)turn(n);
+  window.frameAt=n=>{
+   turn(n);
+   renderer.render(scene,camera);
+   return renderer.domElement.toDataURL();
+  };
+  return 96;
  }
  // Side and rear view check. Hold the lens relative to the shoulders so
  // a rotation of the head cannot hide stretching at the collar.

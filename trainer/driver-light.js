@@ -158,10 +158,13 @@ export const driverLight=`
    vec3 halfway=viewDir+light.direction;
    float span=length(vStrandAxis);
    float ca=dot(halfway,vStrandAxis)/max(.002,span*length(halfway));
-   float lobe=exp(-29.*(ca-.064)*(ca-.064));
-   float soft=exp(-10.*(ca+.18)*(ca+.18));
+   // A narrow cuticle reflection over a softer tinted lobe. The
+   // tangent and the specular offset follow the same combed fibres.
+   float tilt=ca+fibreGlint.x;
+   float lobe=exp(-71.*(tilt-.081)*(tilt-.081));
+   float soft=exp(-14.*(tilt+.156)*(tilt+.156));
    vec3 shade=sqrt(max(vec3(0.),mat.diffuseColor));
-   vec3 shine=(.0028+.049*shade)*lobe+.036*shade*soft;
+   vec3 shine=(.0045+.076*shade)*lobe*fibreGlint.y+.041*shade*soft;
    float raised=smoothstep(.091,.32,vPlate);
    lit.directSpecular+=raised*shine*light.color*smoothstep(.04,.44,span)*max(0.,.084+.916*nl);
   }else if(fibreSheen>0.){

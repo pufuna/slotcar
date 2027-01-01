@@ -160,7 +160,7 @@ function groom(tools,i,{hair,jersey,accent,cut,glasses},photo,width,ear){
  if(cut==='cap'){
   baseballCap(tools,i,jersey,accent,photo);
  }else if(cut==='bun'||cut==='tied'){
-  gatheredHair(tools,hair,accent,cut==='bun',photo);
+  gatheredHair(tools,hair,accent,cut==='bun',photo,i);
  }
  if(glasses)spectacles(tools,width,ear,photo);
 }

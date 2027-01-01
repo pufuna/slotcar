@@ -18699,3 +18699,68 @@ test('Lateral load softens the knees smoothly and the arms follow the shift with
  assert.ok(left<-.006&&centre()>.006&&rig.brace<.001);
  releaseStanding(rig);
 });
+
+test('The angled elastic holds a narrow tail at the pivot while the moving ends fan out',()=>{
+ const tips=new Set();
+ for(let id=0;id<48;id++){
+  if(id&&driverStyle(id).cut!=='tied')continue;
+  const rig=steward(id,true,id===0?localStyle({cut:3}):undefined);
+  const {mesh,joints:j}=rig,{position,finish,skinWeight,skinIndex}=mesh.geometry.attributes;
+  const x=[],y=[];
+  let fixed=0,rim=0,inner=Infinity,outer=0;
+  for(let i=0;i<finish.count;i++){
+   if(mesh.skeleton.bones[skinIndex.getX(i)]!==j.head)continue;
+   const lateral=position.getX(i)*1000+3;
+   const up=position.getY(i)*1000-95,back=position.getZ(i)*1000+124;
+   // Local tangent and normal at the tie. Test the actual geometry,
+   // including the inside of the elastic, in the same cross section.
+   const depth=.739*up+.674*back;
+   const radius=Math.hypot(lateral,.739*back-.674*up);
+   if(finish.getZ(i)===-3&&finish.getY(i)===2){
+    if(Math.abs(depth)<3){
+     assert.equal(skinWeight.getY(i),0);
+     outer=Math.max(outer,radius);fixed++;
+    }
+    if(position.getY(i)<-.015){x.push(lateral);y.push(up)}
+   }else if(Math.abs(depth)<7&&radius<17&&finish.getZ(i)===0){
+    assert.equal(skinWeight.getY(i),0);
+    inner=Math.min(inner,radius);rim++;
+   }
+  }
+  assert.ok(fixed>=12&&rim>=64);
+  assert.ok(outer>10&&outer<inner&&inner-outer<1);
+  assert.ok(Math.max(...y)-Math.min(...y)>20);
+  assert.ok(Math.max(...x)-Math.min(...x)>13);
+  tips.add(y.map(n=>Math.round(n)).join(','));
+  releaseStanding(rig);
+ }
+ assert.equal(tips.size,8);
+});
+
+test('Both gathered cuts have swept temple strands and individually wound locks under the portrait budget',()=>{
+ const knots=new Set();
+ for(let id=0;id<48;id++){
+  const style=driverStyle(id),bun=style.cut==='bun';
+  if(!bun&&style.cut!=='tied')continue;
+  const rig=prizeWinner(id),g=rig.mesh.geometry;
+  assert.ok(g.index.count+(rig.lenses?.geometry.index.count??0)<=3*12500);
+  const {finish:f,position:p}=g.attributes;
+  const left=new Set(),right=new Set(),shape=[];
+  for(let i=0;i<f.count;i++){
+   if(f.getZ(i)!==-3)continue;
+   if(f.getY(i)>3.5){
+    const key=Math.floor((f.getY(i)-4)/2);
+    if(p.getX(i)>.036)right.add(key);
+    if(p.getX(i)<-.036)left.add(key);
+   }
+   if(bun&&f.getY(i)===3)shape.push(Math.round(1000*p.getZ(i)));
+  }
+  assert.ok(left.size>=3&&right.size>=3);
+  if(bun){
+   assert.ok(shape.length>600);
+   knots.add(shape.join(','));
+  }
+  releaseStanding(rig);
+ }
+ assert.ok(knots.size>=4);
+});
