@@ -3,11 +3,12 @@ import {dt} from './simulation.js';
 import {releaseFrame,endFrame,filmFor,filmPose} from './exit-film.js';
 import {filmRPM,railFrames} from './exit-audio.js';
 import {lastPress} from './exit-trace.js';
+import {filmAngles as labels} from './exit-lens.js';
+import {driveMeter} from './drive-meter.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,value)=>{const node=$(id);if(node.textContent!==value)node.textContent=value};
 const signed=n=>n>0?'+'+n:String(n).replace('-','−');
-const labels=['За моделью','Сверху','Сбоку'];
 const rpmFormat=new Intl.NumberFormat('ru-RU');
 let stage,clip,audible=true;
 export const attachCinema=renderer=>{stage=renderer};
@@ -161,6 +162,7 @@ export function drawFilm(now,redraw){
  set('filmRPM',rpmFormat.format(filmRPM(report,clip.frame)));
  set('filmGas',view.gas==null?'—':Math.round(view.gas)+'%');
  $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent);
+ driveMeter('filmDrive',clip.angle,view.speed,view.wheel,view.loose);
  stage.draw(view,track,clip.angle);
  if(clip.playing&&audible)clip.audio?.sync(clip.frame*dt,rate);
  return true;

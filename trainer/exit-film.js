@@ -44,7 +44,7 @@ export function filmPose(report,track,frame){
   for(const key of ['x','y','z','yaw','pitch','roll','lift'])loose[key]=at(a[key],b[key]);
   return {body:unseated(loose,car),distance:report.distance[exit],loose:true,
    drive:at(a.drive,b.drive),roll:at(a.rollTravel,b.rollTravel),damage:a.damage,
-   speed:at(a.speed,b.speed),gas:k===0&&t===0?report.gas[exit]:null};
+   speed:at(a.speed,b.speed),wheel:at(a.wheel,b.wheel),gas:k===0&&t===0?report.gas[exit]:null};
  }
  const j=Math.min(i+1,exit),a=report.distance[i],b=report.distance[j];
  // Interpolate on the groove. A chord between Cartesian points could cut
@@ -54,5 +54,5 @@ export function filmPose(report,track,frame){
  const body=guided(track.pose(s),value('slide'),car,value('drift'),track,s,
   value('load')*(car.releaseLimit??.006)/100,value('lift')/1000);
  return {body,distance:s,loose:false,damage,drive:value('drive'),roll:value('rolling'),
-  speed:value('speed'),gas:report.gas[i]};
+  speed:value('speed'),wheel:value('wheel'),gas:report.gas[i]};
 }

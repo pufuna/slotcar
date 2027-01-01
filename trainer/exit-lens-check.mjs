@@ -1,13 +1,16 @@
 // Run node exit-lens-check.mjs in trainer. Trace the visible part of each
 // sightline to the model centre against the track cross section in hall().
 // Include the underside and both walls. A top-down camera cuts away the
-// upper deck with its near plane, so start each ray at that plane.
+// upper deck and a low rear lens cuts away the barrier behind the tail.
+// Start each ray at the near plane.
 import assert from 'node:assert/strict';
 import {lane,circuit,edge,venues} from './track.js';
 import {deckThickness} from './lanes.js';
 import {tunedProfile} from './setup.js';
-import {guided} from './motion.js';
-import {filmLens} from './exit-lens.js';
+import {classes} from './classes.js';
+import {Session} from './simulation.js';
+import {guided,unseated} from './motion.js';
+import {driveAngle,filmAngles,filmLens} from './exit-lens.js';
 import {Box3,Ray,Vector3 as V,PerspectiveCamera} from 'three';
 const cam=new PerspectiveCamera(35,16/9,.005,50);
 const aim=new V(),temp=new V(),ray=new Ray();
@@ -23,7 +26,7 @@ for(const {id} of venues){
    const now=points(j);
    for(let k=1;k<prev.length;k++){
     const points=[prev[k-1],prev[k],now[k],now[k-1]];
-    spans.push({points,b:new Box3().setFromPoints(points),j,k,sign});
+    spans.push({points,b:new Box3().setFromPoints(points),j,k,sign,fascia:k<prev.length-1});
    }
    prev=now;
   }
@@ -42,11 +45,18 @@ for(const {id} of venues){
   if(!node.parts)return hit(node.l,far)||hit(node.r,far);
   for(const p of node.parts){
    const [a,b,c,d]=p.points;
-   if(ray.intersectTriangle(a,b,c,false,temp)&&temp.distanceTo(ray.origin)<far)return p;
-   if(ray.intersectTriangle(c,d,a,false,temp)&&temp.distanceTo(ray.origin)<far)return p;
+   const near=p.fascia?cam.userData.railCut-cam.near:0;
+   if(ray.intersectTriangle(a,b,c,false,temp)){
+    const depth=temp.distanceTo(ray.origin);
+    if(depth>=near&&depth<far)return p;
+   }
+   if(ray.intersectTriangle(c,d,a,false,temp)){
+    const depth=temp.distanceTo(ray.origin);
+    if(depth>=near&&depth<far)return p;
+   }
   }
  }
- const counts=[0,0,0],bad=[0,0,0];
+ const counts=filmAngles.map(()=>0),bad=filmAngles.map(()=>0);
  const exercise=process.argv.includes('--exercise');
  for(const model of ['prod24','es32']){
   const car=tunedProfile(model);
@@ -55,7 +65,7 @@ for(const {id} of venues){
    for(let j=0;j<600;j++){
     const distance=t.length*j/600;
     const body=guided(t.pose(distance),.5,car,.04,t,distance);
-    for(let angle=0;angle<3;angle++){
+    for(let angle=0;angle<filmAngles.length;angle++){
      filmLens(cam,c,t,i,car.scale,{body,distance,exercise},angle);
      aim.set(body.x,body.y+.012*car.scale,body.z);
      if(exercise){
@@ -72,5 +82,26 @@ for(const {id} of venues){
   }
  }
  console.log(id,counts,bad);
- assert.deepEqual(bad,[0,0,0],id+" replay camera looks through track geometry");
+ assert.deepEqual(bad,filmAngles.map(()=>0),id+" replay camera looks through track geometry");
+ // Follow each actual deslot all the way to rest. A body can spin
+ // broadside and stop in front of the lens after a wall strike.
+ let slides=0,frames=0;
+ for(const {id:model} of classes)for(let i=0;i<c.lanes;i++){
+  const s=new Session(i,tunedProfile(model),c),scale=s.car.scale;
+  for(let n=0;!s.out&&n<2880;n++)s.tick(1);
+  assert.ok(s.loose);
+  slides++;
+  do{
+   const body=unseated(s.loose,s.car);
+   filmLens(cam,c,s.track,i,scale,{body,distance:s.s,exercise},driveAngle);
+   aim.set(body.x,body.y+.012*scale,body.z);
+   ray.origin.copy(cam.position);
+   ray.direction.subVectors(aim,cam.position).normalize();ray.recast(cam.near);
+   const block=hit(root,ray.origin.distanceTo(aim)-.002);
+   assert.ok(!block,[id,model,i,s.clock,block?.j,block?.k,block?.sign].join(' '));
+   frames++;
+   s.tick(0);
+  }while(s.loose&&!s.loose.rest);
+ }
+ console.log(id,slides,'slides',frames,'rear frames');
 }

@@ -538,6 +538,12 @@
  <section id="cornerRun" tabindex="-1" aria-label="Тренировка участка" hidden>
   <div class="filmTop">
    <div><small>ТРЕНИРОВКА УЧАСТКА</small><strong id="cornerTitle"></strong></div>
+   <div id="cornerDrive" class="driveMeter" title="Окружная скорость задних шин и её превышение над скоростью модели в пазу. Все значения в км/ч" hidden>
+    <span><small>Модель</small><b></b></span>
+    <span><small>Задние шины</small><b></b></span>
+    <span><small>Пробуксовка</small><b></b></span>
+    <span>км/ч</span>
+   </div>
    <button id="cornerBack" title="Вернуться к графику · Esc / B">К графику <span>Esc</span></button>
   </div>
   <div id="cornerDeck" class="filmDeck">
@@ -553,7 +559,7 @@
    <div class="filmButtons">
     <select id="cornerStart" aria-label="Точка старта"></select>
     <select id="cornerRate" aria-label="Скорость тренировки"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
-    <button id="cornerAngle" title="Ракурс · C / View">За моделью</button>
+    <button id="cornerAngle" title="За моделью, сверху, сбоку, привод · C / View">За моделью</button>
     <button id="cornerRetry" title="Вернуть модель на исходную позицию · R / A">Заново</button>
     <button id="cornerCoast" title="Начать без газа · G / X">Без газа</button>
     <button id="cornerPower" class="hot" title="Удерживайте левую кнопку мыши или пробел">Газ</button>
@@ -564,6 +570,12 @@
  </section>
  <section id="exitCinema" aria-label="Повтор вылета" hidden>
   <div class="filmTop"><div><small>ПОВТОР 3D</small><strong id="filmTitle"></strong></div>
+   <div id="filmDrive" class="driveMeter" title="Окружная скорость задних шин и её превышение над скоростью модели в пазу. Все значения в км/ч" hidden>
+    <span><small>Модель</small><b></b></span>
+    <span><small>Задние шины</small><b></b></span>
+    <span><small>Пробуксовка</small><b></b></span>
+    <span>км/ч</span>
+   </div>
    <button id="filmSound" aria-label="Звук повтора" aria-pressed="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
      <path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path d="m16 9 6 6m0-6-6 6"/>
@@ -585,8 +597,8 @@
    </div>
    <div class="filmButtons">
     <button id="filmToggle" class="hot" title="Пуск или пауза · Пробел">Пуск</button>
-    <select id="filmRate" aria-label="Скорость повтора"><option value=".1" selected>0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
-    <button id="filmAngle" title="Следующий ракурс · C"></button>
+    <select id="filmRate" aria-label="Скорость повтора"><option value=".01">0,01×</option><option value=".1" selected>0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
+    <button id="filmAngle" title="За моделью, сверху, сбоку, привод · C / View"></button>
     <button id="filmPress" title="К нажатию после сброса · X">К подаче газа</button>
     <button id="filmExit" title="Момент вылета · Y">К вылету</button>
     <button id="filmRail" hidden title="К удару о борт · H / L3">К удару</button>

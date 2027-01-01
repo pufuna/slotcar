@@ -14293,7 +14293,7 @@ test('SC54 foreground samples keep actual edges and never consume a late green o
  }
 });
 
-import {drawDeck} from './deck-view.js';
+import {drawDeck,throughRail} from './deck-view.js';
 import {Frustum,Matrix4} from 'three';
 test('All omitted deck triangles lie outside the lens including bridges, slot walls, the lap seam and Orsk signs',()=>{
  const camera=new PerspectiveCamera(38,16/9,.013,50);
@@ -20256,7 +20256,8 @@ test('Exit comparison preserves a one-step throttle release between journal mark
 });
 
 import {filmFor,releaseFrame,endFrame,filmPose} from './exit-film.js';
-import {filmLens} from './exit-lens.js';
+import {driveAngle,filmAngles,filmLens} from './exit-lens.js';
+import {driveReadings} from './drive-meter.js';
 import {unseated} from './motion.js';
 
 test('Exit film matches the physical slide, wheel travel and every recorded step without advancing the car',()=>{
@@ -20278,6 +20279,7 @@ test('Exit film matches the physical slide, wheel travel and every recorded step
   assert.ok(frame.loose);
   assert.equal(frame.drive,s.driveTravel);assert.equal(frame.roll,s.rollTravel);
   assert.equal(frame.speed,3.6*Math.hypot(b.vx,b.vz));
+  assert.equal(frame.wheel,s.wheelSpeed);
   assert.equal(frame.gas,i?null:100);
   const body=unseated(b,s.car);
   for(const key of ['x','y','z','yaw','roll','pitch'])assert.equal(frame.body[key],body[key]);
@@ -20335,7 +20337,7 @@ test('Exit film centres each angle on the recorded lane at the same instant even
   finishPracticeDeslot(s);
   for(const frame of [releaseFrame(r),endFrame(r),.5,releaseFrame(r)-.5]){
    const view=filmPose(r,s.track,frame),p=view.body;
-   for(const a of [0,2,1,0]){
+   for(const a of [0,2,1,3,0]){
     filmLens(camera,course,s.track,s.index,s.car.scale,view,a);
     const q=new Vector3(p.x,p.y+.012*s.car.scale,p.z).project(camera);
     assert.ok(Math.abs(q.x)<1e-8&&Math.abs(q.y)<1e-8&&Math.abs(q.z)<1);
@@ -20661,6 +20663,7 @@ test('Corner practice works with continuous power and identical timing at slow a
   for(let i=1;i<2000&&run.active;i++)run.update(112+1000*i/fps,null,0,0,.55,0);
   assert.equal(run.status,'finished');
   assert.equal(run.seconds.toFixed(3),'0.448');
+  assert.ok(Number.isFinite(run.wheel)&&Math.abs(run.wheel-run.car.wheelSpeed)<.5);
   best??=run.seconds;assert.equal(run.seconds,best);
   assert.ok(run.distance>=run.goal&&run.seconds<=run.ticks*dt);
   assert.ok(run.seconds>(run.ticks-1)*dt);assert.equal(run.gas,.55);
@@ -20722,4 +20725,79 @@ test('Corner practice keeps the approach point independent of the wait before a 
   reference??=result;assert.deepEqual(result,reference);
   assert.equal((start.distance+1).toFixed(2),'4.79');
  }
+});
+
+test('Exit film drive camera keeps both rear tyres in view on a slope and during a spin',()=>{
+ const camera=new PerspectiveCamera();
+ assert.equal(filmAngles[driveAngle],'Привод');
+ for(const {id} of classes){
+  const car=tunedProfile(id),[,width]=bodyBox(car);
+  for(const aspect of [4/3,16/9,21/9]){
+   camera.aspect=aspect;
+   for(const exercise of [true,false])for(const pitch of [-.21,.17])for(const yaw of [-3,.75,2]){
+    const body={x:2,y:.4,z:-1,yaw,pitch};
+    filmLens(camera,null,null,0,car.scale,{body,exercise},driveAngle);
+    const rotation=new Euler(0,-yaw,pitch,'YXZ');
+    const direction=camera.getWorldDirection(new Vector3());
+    for(const side of [1,-1]){
+     const v=new Vector3(id==='f132'?-.044:-.051*car.scale,.008,width*side);
+     v.applyEuler(rotation).add(new Vector3(body.x,body.y,body.z));
+     assert.ok(v.clone().sub(camera.position).dot(direction)>camera.userData.railCut);
+     v.project(camera);
+     assert.ok(Math.abs(v.x)<.83&&Math.abs(v.y)<.31&&Math.abs(v.z)<1,id);
+    }
+   }
+  }
+ }
+});
+
+test('Exit film drive camera cuts only the barrier and restores the room even on renderer failure',()=>{
+ const room=new Group(),camera=new PerspectiveCamera(35,16/9,.005,50),renderer={localClippingEnabled:false};
+ const c=circuit('orsk'),t=lane(0,c),body=guided(t.pose(2),.2,tunedProfile('prod24'),0,t,2);
+ hall(room,null,c,null,true);
+ const original=new Map();
+ room.traverse(m=>{if(m.isMesh)original.set(m.material,m.material.clippingPlanes)});
+ filmLens(camera,c,t,0,1,{body,distance:2},driveAngle);
+ assert.throws(()=>throughRail(room,camera,renderer,()=>{
+  assert.equal(renderer.localClippingEnabled,true);
+  for(const name of ['running-surface','slot-lining']){
+   const m=room.getObjectByName(name).material;
+   assert.equal(m.clippingPlanes,original.get(m));
+  }
+  const clipped=[...original.keys()].filter(m=>m.clippingPlanes!==original.get(m));
+  assert.ok(clipped.length>=3);
+  const plane=clipped[0].clippingPlanes[0];
+  assert.ok(plane.distanceToPoint(camera.position)<-.1);
+  assert.ok(plane.distanceToPoint(new Vector3(body.x,body.y,body.z))>.09);
+  throw Error('lost frame');
+ }),/lost frame/);
+ assert.equal(renderer.localClippingEnabled,false);
+ for(const [m,before] of original)assert.equal(m.clippingPlanes,before);
+ filmLens(camera,c,t,0,1,{body,distance:2},1);
+ throughRail(room,camera,renderer,()=>assert.equal(renderer.localClippingEnabled,false));
+});
+
+test('Exit film drive readings distinguish wheelspin from an unpowered slide and use worn tread speed',()=>{
+ assert.deepEqual(driveReadings(18,6,false),[180,216,36]);
+ assert.deepEqual(driveReadings(18,6,true),[180,216,null]);
+ assert.deepEqual(driveReadings(0,0,false),[0,0,0]);
+ const course=circuit('ufa'),s=new Session(laneIndex(1,course),tunedProfile('g7'),course);
+ s.tyres.advance(1800);
+ s.s=28.03;s.v=s.wheelSpeed=2.2;
+ s.started=true;s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/s.car.grip;
+ for(let j=0;j<800&&!s.out;j++)practiceTick(s,1,.55,0,false);
+ const r=lastExit(s.laps),exit=releaseFrame(r);
+ assert.ok(exit>0&&r.ratio[0]>1);
+ let peak=0;
+ for(let j=0;j<exit;j++){
+  const v=filmPose(r,s.track,j+.5);
+  assert.ok(Math.abs(v.wheel-(r.wheel[j]+r.wheel[j+1])*.5)<1e-8);
+  const [a,b,spin]=driveReadings(v.speed,v.wheel,v.loose);
+  assert.equal(b,Math.round(v.wheel*36));
+  assert.equal(spin,b-a);
+  peak=Math.max(peak,spin);
+ }
+ assert.equal(peak,62);
+ const last=filmPose(r,s.track,exit);
+ assert.equal(driveReadings(last.speed,last.wheel,last.loose)[2],null);
 });

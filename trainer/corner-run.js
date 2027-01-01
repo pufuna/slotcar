@@ -62,14 +62,16 @@ export class CornerRun{
  }
  tick(gas,brake,step){
   if(!this.active)return;
-  const s=this.car,from=this.distance,v=s.v;
+  const s=this.car,from=this.distance,v=s.v,wheel=s.wheelSpeed;
   this.gas=gas;
   s.tick(gas,brake,step);
   this.ticks++;
   if(s.out){this.status='off';return}
   if(this.distance>=this.goal){
    const part=(this.goal-from)/(this.distance-from);
-   this.finish=(this.ticks-1)*dt+travelTime(v,s.v,part);
+   const time=travelTime(v,s.v,part);
+   this.finish=(this.ticks-1)*dt+time;
+   this.wheel=wheel+(s.wheelSpeed-wheel)*time/dt;
    this.speed=Math.sqrt(v*v+(s.v*s.v-v*v)*part);
    this.status='finished';
   }else if(this.seconds>=5)this.status='timeout';

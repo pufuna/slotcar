@@ -1,4 +1,4 @@
-import {Box3,Frustum,Matrix4,Vector3} from 'three';
+import {Box3,Frustum,Matrix4,Plane,Vector3} from 'three';
 
 // Short longitudinal blocks keep bends tight. Never split the deck across
 // lanes. All strips, both rails and the underside share one visibility test.
@@ -10,7 +10,9 @@ const decks=new WeakMap();
 export function indexDeck(room,segments,strips){
  const boxes=Array.from({length:Math.ceil(segments/step)},()=>new Box3());
  const point=new Vector3();
- const parts=strips.map(([mesh,paths])=>{
+ const trim=new Set();
+ const parts=strips.map(([mesh,paths,fascia])=>{
+  if(fascia)trim.add(mesh.material);
   const {index,attributes:{position}}=mesh.geometry;
   const stride=index.count/segments,perPath=stride/paths;
   const source=index.array.slice();
@@ -31,8 +33,29 @@ export function indexDeck(room,segments,strips){
    groups:Array.from({length:maxRuns+1},(_,n)=>ranges.slice(0,n))};
  });
  for(const box of boxes)box.expandByScalar(.001);
- decks.set(room,{segments,boxes,parts,projection:new Matrix4(),frustum:new Frustum(),
+ decks.set(room,{segments,boxes,parts,cut:[new Plane()],trim:[...trim].map(material=>({material})),projection:new Matrix4(),frustum:new Frustum(),
   runs:Array.from({length:maxRuns},()=>({first:0,end:0}))});
+}
+
+// A low replay can end with the barrier between the lens and the
+// rear axle. Cut only the fascia, never the driving surface, wheels
+// or contact shadow. Leave the regular cameras' materials untouched.
+export function throughRail(room,camera,renderer,draw){
+ const distance=camera.userData.railCut,deck=decks.get(room);
+ if(!distance||!deck)return draw();
+ const {cut,trim}=deck,plane=cut[0],local=renderer.localClippingEnabled;
+ camera.getWorldDirection(plane.normal);
+ plane.constant=-plane.normal.dot(camera.position)-distance;
+ for(const entry of trim){
+  entry.previous=entry.material.clippingPlanes;
+  entry.material.clippingPlanes=cut;
+ }
+ renderer.localClippingEnabled=true;
+ try{return draw()}
+ finally{
+  renderer.localClippingEnabled=local;
+  for(const entry of trim)entry.material.clippingPlanes=entry.previous;
+ }
 }
 
 // Called with the race camera after updateMatrixWorld. Keep off-screen

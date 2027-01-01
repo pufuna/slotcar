@@ -31,7 +31,7 @@ function ribbon(scene,strips,road,stations,profile,material){
  const faces=profile.slice(1).map((end,i)=>[profile[i],end]);
  const part=new T.Mesh(deckStrip(road,stations,faces),material);
  part.castShadow=part.receiveShadow=true;scene.add(part);
- strips.push([part,faces.length]);
+ strips.push([part,faces.length,true]);
 }
 export function paintOrskNumbers(c,w,h){
  // Each 120 mm lane gets 1/8 of the texture. Offset the centre 37.5 mm
@@ -205,7 +205,7 @@ export function hall(scene,refresh,course=circuit(),rubberTexture,tableOnly=fals
    g.setAttribute('position',new T.Float32BufferAttribute(v,3));
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    g.setIndex(faces);g.computeVertexNormals();
-   const side=new T.Mesh(g,letters);side.receiveShadow=true;scene.add(side);strips.push([side,1]);
+   const side=new T.Mesh(g,letters);side.receiveShadow=true;scene.add(side);strips.push([side,1,true]);
   }
   const numbers=canvasMap(128,2048,paintOrskNumbers);
   const stencil=new T.MeshBasicMaterial({map:numbers,transparent:true,depthWrite:false,opacity:.91});

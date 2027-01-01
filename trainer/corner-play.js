@@ -1,12 +1,13 @@
 import {CornerRun,cornerSettings} from './corner-run.js';
 import {cornerStarts} from './exit-trial.js';
 import {stageCodes} from './stages.js';
+import {filmAngles as labels} from './exit-lens.js';
+import {driveMeter} from './drive-meter.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v};
 const stamp=e=>e.isTrusted?e.timeStamp:performance.now();
 const fixed=(n,k=2)=>n.toFixed(k).replace('.',',');
-const labels=['За моделью','Сверху','Сбоку'];
 let drill;
 export const drivingCorner=()=>!!drill;
 export const cornerLimit=()=>drill?.controls.keys.maximum;
@@ -135,6 +136,7 @@ export function drawCorner(redraw){
  $('cornerRate').disabled=$('cornerStart').disabled=run.active;
  $('cornerPower').disabled=done;
  $('cornerPower').classList.toggle('pressed',!!run.gas&&!done);
+ driveMeter('cornerDrive',angle,speed*3.6,run.wheel??s.wheelSpeed,!!s.loose);
  stage.draw(run.view(),track,angle);
  return true;
 }

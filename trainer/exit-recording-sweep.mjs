@@ -60,6 +60,7 @@ for(const {id:venue} of venues){
      for(const k of ['x','y','z','yaw','pitch','roll'])assert.equal(view.body[k],b[k]);
      assert.equal(view.drive,ref.driveTravel);
      assert.equal(view.roll,ref.rollTravel);
+     assert.equal(view.wheel,ref.wheelSpeed);
      assert.equal(view.speed,Math.hypot(b.vx,b.vz)*3.6);
      const v=sample(anchor-1),tone=carSound(v,v),reference=carSound(ref,ref);
      for(const key of ['detached','powered','shaftHz','base','speed','slip','pan','distance'])assert.equal(tone[key],reference[key],key);

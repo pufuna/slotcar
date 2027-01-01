@@ -1,5 +1,6 @@
 // Run electron exit-check.cjs after building. The --panel option isolates
 // the real journal and physics from the 3D room for quick layout checks.
+// --spin runs the red lane on SYuT with a Group 7 car at full throttle.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
@@ -18,7 +19,9 @@ app.whenReady().then(async()=>{
  await w.loadFile(file);
  wc.session.webRequest.onBeforeRequest(null);
  const quality=process.argv.includes('--high')?'high':'low';
- await js(`Object.assign(localStorage,{course:'anaconda',model:'prod24',graphicsQuality:'${quality}',lane:'5',view:'pilot'});0`);
+ const spin=process.argv.includes('--spin');
+ const fixture=spin?{course:'ufa',model:'g7',lane:'7'}:{course:'anaconda',model:'prod24',lane:'5'};
+ await js(`Object.assign(localStorage,${JSON.stringify(fixture)},{graphicsQuality:'${quality}',view:'pilot'});0`);
  if(!panel)await w.loadFile(file);
  w.focus();wc.focus();
  async function until(expression){
@@ -115,6 +118,22 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
+  if(spin){
+   assert.equal(await js("read('exitLane')"),'Дорожка 1');
+   await js("click('exitMovie');tap(3);tap(8);tap(8);tap(8);tap(13);0");
+   await until("shown('filmDrive')&&read('filmAngle')==='Привод'");
+   // 34 physics steps before the release, near peak wheelspin.
+   await js("el('filmCursor').stepDown(34);el('filmCursor').dispatchEvent(new Event('input'));0");
+   await until("read('filmTime')==='−142 мс'");
+   await check('spin',['filmDrive','filmTitle','filmCursor','filmTime','filmSpeed','filmAngle','filmRPM','filmRate']);
+   const values=await js("Array.from(el('filmDrive').querySelectorAll('b'),e=>e.textContent)");
+   console.log('Wheelspin',values);
+   assert.equal(values[0],await js("read('filmSpeed')"));
+   assert.ok(Number(values[2].replace(',','.'))>5);
+   if(error)throw Error(error);
+   console.log('G7 rear drive OK');
+   app.exit(0);return;
+  }
   assert.equal(await js("read('exitLane')"),'Дорожка 3');
   const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
   await check('graph',[...view,'exitMovie','exitDrive']);
@@ -124,6 +143,12 @@ app.whenReady().then(async()=>{
   await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
   assert.equal(await js("read('cornerLength')"),'4,79 м');
   await check('ready',corner);
+  await js("tap(8);tap(8);tap(8);0");
+  await until("read('cornerAngle')==='Привод'");
+  await check('rear-drill',[...corner,'cornerDrive']);
+  assert.equal(await js("el('cornerDrive').querySelector('b').textContent"),'49,9');
+  await js("tap(8);0");
+  await until("read('cornerAngle')==='За моделью'&&!shown('cornerDrive')");
   wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
   await until("el('cornerState').dataset.state==='off'");
   wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
@@ -144,7 +169,9 @@ app.whenReady().then(async()=>{
   await js("tap(10);0");
   await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
   w.setContentSize(920,560);await sleep(250);
-  await check('small-ready',corner);
+  await js("tap(8);tap(8);tap(8);0");
+  await until("read('cornerAngle')==='Привод'");
+  await check('small-ready',[...corner,'cornerDrive']);
   const point=await js("(()=>{const b=el('cornerPower').getBoundingClientRect();return {x:Math.round(b.x+12),y:Math.round(b.y+12)}})()");
   wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});
   await until("el('cornerState').dataset.state==='off'");
@@ -196,6 +223,22 @@ app.whenReady().then(async()=>{
   await js("tap(8);tap(4);tap(4);0");
   await until("read('filmTime')==='−50 мс'");
   await check('side',movie);
+  await js("tap(8);0");
+  await until("read('filmAngle')==='Привод'");
+  await js("tap(13);0");
+  assert.equal(await js("+el('filmRate').value"),.01);
+  await check('rear',[...movie,'filmRate','filmDrive']);
+  assert.equal(await js("el('filmDrive').querySelector('b').textContent===read('filmSpeed')"),true);
+  await js("tap(0);0");
+  await until("replaySources.some(s=>s[1]===Math.fround(.01))");
+  await js("tap(0);0");
+  await js("tap(10);0");
+  await until("read('filmState')==='Удар о борт'");
+  await check('rear-rail',[...movie,'filmDrive']);
+  assert.equal(await js("el('filmDrive').querySelectorAll('b')[2].textContent"),'—');
+  await js("tap(12);0");
+  await js("tap(3);tap(4);0");
+  await until("read('filmTime')==='−50 мс'");
   await js("tap(1);0");
   await until("shown('exitPosition')&&read('exitTime')==='50'");
   await js("tap(0);0");

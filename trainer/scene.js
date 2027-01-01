@@ -50,7 +50,7 @@ import {RubberMap} from './rubber-map.js';
 import {makeReflection,makeProbe} from './reflection.js';
 import {makeOptics} from './optics.js';
 import * as T from 'three';
-import {drawDeck} from './deck-view.js';
+import {drawDeck,throughRail} from './deck-view.js';
 import {raceDetail} from './race-detail.js';
 import {profiles,qualityFor,pixelScale,configureScene,releaseContext} from './graphics.js';
 import {detailLevel,focusDistance,modelExposure,setHallLight} from './light.js';
@@ -1566,7 +1566,7 @@ attachCinema({
   car.visible=false;
   try{
    contact.draw(scene,filmModel,quality.level);
-   optics.draw(scene,filmCamera,quality.level,0);
+   throughRail(room,filmCamera,renderer,()=>optics.draw(scene,filmCamera,quality.level,0));
   }finally{car.visible=visible}
  },
  close(){
