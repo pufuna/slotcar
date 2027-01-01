@@ -254,7 +254,7 @@ test('Flying laps are repeatable across lanes and require braking',()=>{
 });
 
 import {triggerStart,throttleSource,TriggerGate} from './joystick.js';
-import {response,traction,guided,releaseGuide} from './motion.js';
+import {bladeTravel,response,traction,guided,releaseGuide} from './motion.js';
 import {venues,circuit} from './track.js';
 
 test('An idle USB port cannot block the gamepad. Losing calibrated VSC stops drive',()=>{
@@ -1651,11 +1651,86 @@ test('Moving weight forward supports the guide but limits launch, braking reload
  assert.ok(front.guideLoad>front.guideShare);
 });
 
-test('Abrupt drive can lift an angled guide locally. Ramps, choke and a brief pulse recover',()=>{
+test('ES-24 lifts partway then settles on both SYuT exits. Light front ends and excess speed still release',()=>{
+ const course=circuit('ufa'),profile=tunedProfile('es24');
+ for(const [index,at] of [[0,7.3],[7,28.03]]){
+  function run(guideShare=.43,v=2.2,gas=1){
+   const s=new Session(index,{...profile,guideShare},course);
+   s.s=at;s.v=s.wheelSpeed=v;
+   s.turn=s.slide=v*v*s.track.pose(at).k/s.car.grip;
+   let high=0,steps=0;
+   for(;steps<30&&!s.offs;steps++){
+    s.tick(gas);
+    assert.ok(s.guideRise>=0&&s.guideRise<bladeTravel(s.car));
+    const view=playback(s,.5);
+    if(!s.out)assert.ok(Math.abs(view.guideRise-(s.guideRise+s.previous.guideRise)/2)<1e-14);
+    high=Math.max(high,s.guideRise);
+   }
+   assert.equal(s.guideRise,0);
+   assert.equal(s.guideVelocity,0);
+   return {high,steps,s};
+  }
+  const normal=run(),rear=run(.34);
+  assert.ok(normal.high>.001&&normal.high<.003);
+  assert.equal(normal.s.offs,0);assert.ok(normal.s.v>7.5);
+  assert.ok(run(.5).high<normal.high);
+  assert.equal(rear.s.offs,1);
+  assert.ok(rear.steps>4&&rear.high>.003);
+  assert.equal(rear.s.loose.lift,bladeTravel(profile));
+  // Overspeed alone still clears the guide, including under braking.
+  for(const gas of [0,1]){
+   const fast=run(.43,5.3,gas);
+   assert.equal(fast.s.offs,1);
+   assert.equal(fast.high,0);
+  }
+ }
+});
+
+test('Guide travel resolves a peak between ticks and returns without bouncing or leaking into service',()=>{
+ const s=new Session(7,tunedProfile('prod24'));
+ const depth=bladeTravel(s.car),gravity=9.81*s.guideLoad*s.normalScale/(s.guideShare**2+1/12);
+ // Start and end below the rim with the highest point halfway through.
+ s.guideRise=depth-gravity*dt*dt/16;
+ s.guideVelocity=gravity*dt/2;
+ assert.ok(s.climbGuide(0));
+ afterService(s);
+ assert.equal(s.guideRise,0);assert.equal(s.guideVelocity,0);
+ assert.equal(s.previous.guideRise,0);
+ assert.ok(!s.climbGuide(6));assert.ok(s.guideRise>0);
+ const here=s.track.pose(0);
+ const pose=guided(here,0,s.car,0,s.track,0,0,s.guideRise);
+ assert.ok(pose.pitch>Math.atan(here.slope));
+ for(let n=0;n<40;n++)assert.equal(s.climbGuide(0),false);
+ assert.equal(s.guideVelocity,0);assert.equal(s.guideRise,0);
+});
+
+test('A high-geared G-7 can still lift its guide, and a ramp or choke prevents that exit',()=>{
+ const course=circuit('ufa');
+ function exit(pinion,input,choke=0){
+  const car=tunedProfile('g7','black',{pinion});
+  const s=new Session(7,car,course);
+  s.s=28.03;s.v=s.wheelSpeed=2.2;
+  s.turn=s.slide=s.v**2*s.track.pose(s.s).k/car.grip;
+  for(let j=0;j<32&&!s.out;j++){
+   assert.ok(Math.abs(s.slide)<.65);
+   s.tick(input(j),.55,choke);
+  }
+  return s.offs;
+ }
+ const full=()=>1;
+ assert.equal(exit(8,full),0);
+ assert.equal(exit(10,full),1);
+ assert.equal(exit(10,full,6),0);
+ assert.equal(exit(10,j=>Math.min(1,.1+j/18)),0);
+ assert.equal(exit(10,j=>j===0?1:0),0);
+});
+
+test('Mixed SC54 rooms retain the original abrupt guide lift, ramp, choke and pulse behaviour',()=>{
  // Two opposite tight turns of the real Ufa layout, well below lateral release speed.
  for(const [index,at] of [[0,7.3],[7,28]]){
   const run=(input,choke=0,guideShare=.43,start=at)=>{
    const s=new Session(index,{...classes[0],guideShare});
+   s.dynamicLift=false;
    s.s=start;s.v=2.2;
    s.turn=s.slide=s.v**2*s.track.pose(s.s).k/s.car.grip;
    assert.ok(Math.abs(s.slide)<.32);
@@ -7647,12 +7722,17 @@ test('ES-24 keyboard travel softens the initial guide lift on opposite SYuT turn
    const keys=new StagedThrottle({});keys.select('ufa',laneNumber(index,'ufa'));keys.setRise(ms);
    const s=new Session(index,tunedProfile('es24'),circuit('ufa'));
    s.s=at;s.v=2.2;s.turn=s.slide=s.v**2*s.track.pose(at).k/s.car.grip;
-   for(let j=0;j<20&&!s.out;j++)s.tick(keys.sample(1,dt),.55,0);
+   s.peak=0;
+   for(let j=0;j<20&&!s.out;j++){
+    s.tick(keys.sample(1,dt),.55,0);
+    s.peak=Math.max(s.peak,s.guideRise);
+   }
    assert.equal(keys.sample(1,.1),1);assert.equal(keys.sample(0,0),0);
    return s;
   }
-  assert.equal(run(0).offs,1);
-  const gradual=run(100);
+  const instant=run(0),gradual=run(100);
+  assert.equal(instant.offs,0);assert.ok(instant.peak>.001);
+  assert.ok(instant.peak>gradual.peak&&instant.v>gradual.v);
   assert.equal(gradual.offs,0);assert.ok(gradual.v>3.5&&gradual.v<4);
  }
 });
@@ -12223,8 +12303,8 @@ test('Solid axle resistance costs speed and rubber on a bend but leaves matched 
  }
 });
 
-test('SC54 negotiates bedding, pile-ups, gate timing and axle scrub independently before green',()=>{
- for(const oldBed of [false,true])for(const legacy of [false,true])for(const oldGate of [false,true])for(const oldHits of [false,true]){
+test('SC54 negotiates guide lift, bedding, pile-ups, gate timing and axle scrub independently before green',()=>{
+ for(const oldBed of [false,true])for(const legacy of [false,true])for(const oldGate of [false,true])for(const oldHits of [false,true])for(const oldLift of [false,true]){
   const slots=[1,4,6],host=new RaceStart(true,1,slots);
   const guests=slots.slice(1).map(i=>new RaceStart(false,i,slots));
   host.loaded(0);
@@ -12235,6 +12315,7 @@ test('SC54 negotiates bedding, pile-ups, gate timing and axle scrub independentl
    if(legacy&&g.local===6)delete ready.scrub;
    if(oldGate&&g.local===4)delete ready.gate;
    if(oldHits&&g.local===6)delete ready.hits;
+   if(oldLift&&g.local===4)delete ready.lift;
    jobs.push(...host.receive(g.local,ready,10));
   }
   let now=20;
@@ -12244,18 +12325,19 @@ test('SC54 negotiates bedding, pile-ups, gate timing and axle scrub independentl
   }
   for(const peer of [host,...guests]){
    assert.ok(peer.green&&peer.archDrag&&peer.splitHeat);
-   assert.equal(peer.splitBed,!oldBed);
+   assert.equal(peer.splitBed,!oldBed);assert.equal(peer.dynamicLift,!oldLift);
    assert.equal(peer.axleScrub,!legacy);assert.equal(peer.preciseGate,!oldGate);assert.equal(peer.orderedHits,!oldHits);
   }
   const s=new Session(0,tunedProfile('es32'));s.axleScrub=host.axleScrub;
   s.preciseGate=host.preciseGate;
-  s.splitBed=host.splitBed;
+  s.splitBed=host.splitBed;s.dynamicLift=host.dynamicLift;
+  assert.equal(refitPractice(s,tunedProfile('es32')).dynamicLift,!oldLift);
   const next=changePracticeLane(s,1,[null,new RubberLane()]);
-  assert.equal(next.splitBed,!oldBed);
+  assert.equal(next.splitBed,!oldBed);assert.equal(next.dynamicLift,!oldLift);
   assert.equal(next.axleScrub,!legacy);assert.equal(next.preciseGate,!oldGate);
  }
  const g=new RaceStart(false,1,[0,1]);g.loaded(0);g.receive(0,{t:'start'},5);
- assert.equal(g.splitBed,false);assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);assert.equal(g.orderedHits,false);
+ assert.equal(g.splitBed,false);assert.equal(g.axleScrub,false);assert.equal(g.preciseGate,false);assert.equal(g.orderedHits,false);assert.equal(g.dynamicLift,false);
 });
 
 test('Pair truing selects the least cut available on both sides and bench pickup follows the selected set',()=>{
@@ -12484,7 +12566,7 @@ test('Trial fit of the spare rear pair follows lane changes and current gear, wi
 test('A completed solo service places the car at rest on its mark without resetting history or temperature',()=>{
  for(const {id} of classes){
   const s=usedCar(id);
-  const fields=['v','wheelSpeed','turn','drift','slide','rollDelta','pitchDelta','spin','overload','volts','throttle','command','settledDrive'];
+  const fields=['v','wheelSpeed','turn','drift','slide','rollDelta','pitchDelta','spin','overload','guideVelocity','guideRise','volts','throttle','command','settledDrive'];
   for(const key of fields)s[key]=.42;
   s.previous.s=0;s.previous.v=5;
   afterService(s);

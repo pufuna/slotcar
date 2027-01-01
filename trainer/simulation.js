@@ -12,7 +12,7 @@ import {remember} from './playback.js';
 import {TyreSet,exposure,referenceSpeed,scrubWork,scrubResistance} from './wear.js';
 import {RubberLane,TyreContact} from './rubber.js';
 import {classes} from './classes.js';
-import {coast,rearSlip,releaseGuide,traction} from './motion.js';
+import {bladeTravel,coast,rearSlip,releaseGuide,traction} from './motion.js';
 import {circuit,lane} from './track.js';
 export const dt=1/240;
 // Travel is integrated as a trapezoid. For fraction f of the distance
@@ -59,6 +59,7 @@ export class Session{
   this.driveTravel=0;
   this.meshFace=this.meshFree=0;
   this.axleScrub=true;this.preciseGate=true;this.splitBed=true;
+  this.dynamicLift=true;this.guideRise=this.guideVelocity=0;
   this.gripFactor=1;
   this.spin=this.settledDrive=0;
   this.guideShare=car.guideShare??.43;
@@ -97,10 +98,26 @@ export class Session{
   this.leftLoad=rear*(1+this.skew)/2;
   this.rightLoad=rear-this.leftLoad;
  }
+ // Upward guide force per unit car mass, in m/s². Approximate pitch
+ // inertia about the rear axle by a uniform wheelbase-length mass
+ // distribution centred at the actual balance point (parallel-axis rule).
+ // Integrate in metres, including the apex if the velocity reverses
+ // inside a tick. The braids seat back on the rails without a rebound.
+ climbGuide(pry){
+  const net=pry-9.81*this.guideLoad*this.normalScale;
+  if(this.guideRise===0&&net<=0)return false;
+  const a=net/(this.guideShare**2+1/12),v=this.guideVelocity;
+  const peak=a<0?Math.max(0,Math.min(dt,-v/a)):dt;
+  if(this.guideRise+peak*(v+.5*peak*a)>=bladeTravel(this.car))return true;
+  this.guideRise=Math.max(0,this.guideRise+dt*(v+.5*dt*a));
+  this.guideVelocity=this.guideRise>0?v+dt*a:0;
+  return false;
+ }
  deslot(pose=this.track.pose(this.s)){
    this.meshFace=this.meshFree=0;
    this.throttle=0;this.loose=releaseGuide(this,pose);this.command=0;
    this.spin=this.settledDrive=0;this.guideLoad=this.guideShare;
+   this.guideRise=this.guideVelocity=0;
    this.rollDelta=this.pitchDelta=0;
    this.out=1.5;this.offs++;this.lapOffs++;this.v=this.slide=this.drift=this.turn=this.overload=0;
    this.updateLoad(0);
@@ -260,15 +277,14 @@ export class Session{
   const rate=(Math.abs(load)>Math.abs(this.slide)?25:38)*barResponse(this.car.kit,this.guideLoad);
   this.slide+=(load-this.slide)*(1-Math.exp(-dt*rate));
   this.drift=rearSlip(this,drive,dt,this.gripFactor);
-  // A brief peak can settle before the guide pulls out. Sustained
-  // excess load builds instability and a tight, fast turn still deslots.
-  // Sudden rear thrust across an angled guide can lift it in a tight
-  // radius even before steady cornering overload. No kick on a straight.
+  // Separate sustained lateral overload from a transient pitch impulse.
+  // A mixed SC54 room retains the old shared overload integral exactly.
   const angle=Math.min(1,this.wheelbase*Math.abs(k));
-  const kick=angle*surge/(9.81*this.guideLoad)*.13;
+  const bladeClear=this.dynamicLift&&this.climbGuide(angle*surge*.13);
+  const kick=this.dynamicLift?0:angle*surge/(9.81*this.guideLoad)*.13;
   const excess=Math.max(Math.abs(this.slide),kick)-1;
   this.overload=Math.max(0,this.overload+dt*excess*(excess>0?1:2));
-  if(this.overload>(this.car.releaseLimit??.006)){
+  if(bladeClear||this.overload>(this.car.releaseLimit??.006)){
    this.deslot(pose);return;
   }
   const advance=(previous+this.v)*.5*dt;

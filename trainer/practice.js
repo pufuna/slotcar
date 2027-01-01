@@ -20,7 +20,7 @@ export function afterService(s){
  s.meshFace=s.meshFree=0;
  s.v=s.wheelSpeed=s.volts=s.throttle=s.command=s.spin=s.settledDrive=0;
  s.turn=s.drift=s.slide=s.overload=s.rollDelta=s.pitchDelta=0;
- s.guideLoad=s.guideShare;
+ s.guideRise=s.guideVelocity=0;s.guideLoad=s.guideShare;
  s.updateLoad(0);
  remember(s);
 }
@@ -58,7 +58,7 @@ export function changePracticeLane(current,index,surfaces,shared=false){
  else finishPracticeDeslot(current);
  const next=new Session(index,current.car,current.course,surfaces[index]);
  for(const key of ['clock','outfit','tyres','mechanics','damage','motorTemp','offs','impacts',
-  'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate','splitBed'])next[key]=current[key];
+  'wheelTravel','driveTravel','rollTravel','axleScrub','preciseGate','splitBed','dynamicLift'])next[key]=current[key];
  if(current.sparePair){
   next.sparePair=current.sparePair;
   next.olderPairs=current.olderPairs;

@@ -85,7 +85,7 @@ export function refitPractice(current,profile,{installed=null,renew=false}={}){
  if(p.restart)return null;
  const s=new Session(current.index,profile,current.course,current.contact.lane);
  for(const key of ['clock','started','s','laps','lapStart','lapOffs','offs','impacts',
-   'otherLanes','otherLaps','rollTravel','driveTravel','wheelTravel','axleScrub','preciseGate','splitBed']){
+   'otherLanes','otherLaps','rollTravel','driveTravel','wheelTravel','axleScrub','preciseGate','splitBed','dynamicLift']){
   if(key in current)s[key]=current[key];
  }
  s.damage={...current.damage};

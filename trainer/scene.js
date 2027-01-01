@@ -1500,7 +1500,7 @@ function render(delta,now){
   const distance=preview?previewTravel:view.s;
   const pose=race.track.pose(distance),loose=!preview&&view.loose;
   const body=loose?unseated(loose,race.car):
-   guided(pose,preview?0:view.slide,race.car,preview?0:view.drift,race.track,distance,preview?0:view.overload);
+   guided(pose,preview?0:view.slide,race.car,preview?0:view.drift,race.track,distance,preview?0:view.overload,preview?0:view.guideRise);
   mesh.position.set(body.x,body.y+.0001,body.z);
   mesh.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
   if(loose||preview&&stationaryView())mesh.aimPickup(0);

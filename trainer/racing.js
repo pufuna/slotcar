@@ -54,6 +54,7 @@ export class HeatQueue{
    s.splitBed=start.splitBed;
    s.axleScrub=start.axleScrub;
    s.preciseGate=start.preciseGate;
+   s.dynamicLift=start.dynamicLift;
    if(!s.car.kit&&start.stockHeat){
     const {id}=s.car;
     if(!motors.has(id))motors.set(id,tunedProfile(id).kit);

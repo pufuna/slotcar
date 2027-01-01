@@ -26,8 +26,12 @@ export function rearSlip(session,drive,dt,gripFactor=1){
 export function slipAngle(slide,drift){
  return Math.max(-.42,Math.min(.42,drift+.034*slide+.235*slide**3*Math.abs(slide)));
 }
+// Full blade travel in metres, shared by the solver and visible pitch.
+// This includes the small running allowance below the bevel on the nose.
+export const bladeTravel=car=>.0049*drives[car.id].scale*1000;
+
 // The guide stays in the slot while the rear rotates outwards.
-export function guided(pose,slide,car,drift=0,track,s,load=0){
+export function guided(pose,slide,car,drift=0,track,s,load=0,rise=0){
  const {p,yaw,slope}=pose;
  const arm=guideArm(car.id,car.setup?.frame),theta=yaw+slipAngle(slide,drift);
  const station=s+arm;
@@ -40,7 +44,7 @@ export function guided(pose,slide,car,drift=0,track,s,load=0){
   grade=Math.atan2(b[1]-a[1],Math.hypot(b[2]-a[2],b[0]-a[0]));
  }
  // Tilt around the axle while the flag climbs the wall of the slot.
- const lift=.0049*drives[car.id].scale*1000*Math.min(1,load/(car.releaseLimit??.006))**2;
+ const lift=Math.max(rise,bladeTravel(car)*Math.min(1,load/(car.releaseLimit??.006))**2);
  const pitch=Math.atan(slope)+lift/(arm+.051*car.scale);
  const reach=arm*Math.cos(pitch);
  return {x:pivot[0]-reach*Math.cos(theta),y:pivot[1]+lift-arm*Math.sin(pitch),
@@ -52,7 +56,7 @@ export function releaseGuide(session,pose){
  const slip=slipAngle(slide,drift);
  // The axle continues tangentially while yaw depends on existing slip.
  return {...body,section:Math.floor(track.roadUV(s)*session.course.road.length),roll:0,
-  vx:v*Math.cos(pose.yaw),vz:v*Math.sin(pose.yaw),lift:.0049*drives[car.id].scale*1000,
+  vx:v*Math.cos(pose.yaw),vz:v*Math.sin(pose.yaw),lift:bladeTravel(car),
   omega:Math.max(-18,Math.min(18,pose.k*v+slip*v*1.35)),hits:0};
 }
 // A released blade rides over the deck until the marshal reseats it.

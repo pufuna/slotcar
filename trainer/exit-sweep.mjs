@@ -2,6 +2,7 @@
 // Use the same present-day slots for every physics version. Isolate the
 // first 20 ticks from the approach, track changes and the next corner.
 // --speed=3.5 changes the entry speed in m/s, --ticks=30 extends to 125 ms.
+// --all includes every class in the supplied build, --worn uses 30-minute tyres.
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {existsSync} from 'node:fs';
@@ -37,7 +38,8 @@ for(const {id} of venues){
 }
 const modes=['55%','80%','100%','100ms'];
 const clone=o=>Object.assign(Object.create(Object.getPrototypeOf(o)),o);
-for(const id of ['es24','prod24','es32','prod32']){
+const all=process.argv.includes('--all'),worn=process.argv.includes('--worn');
+for(const id of all?classes.map(car=>car.id):['es24','prod24','es32','prod32']){
  const car=stock(id,'black'),base=new Session(3,car,course);
  // Independent straight-line check. Pin curvature and slope to zero,
  // interpolate across the final tick, and keep the original stock drive.
@@ -59,6 +61,7 @@ for(const id of ['es24','prod24','es32','prod32']){
    const s=clone(base);
    for(const prop of ['previous','damage','tyres','mechanics','contact'])if(base[prop])s[prop]=clone(base[prop]);
    s.track=test.track;s.laps=[];
+   if(worn)s.tyres.advance(1800);
    if(s.contact){s.contact.track=s.track;s.contact.lane.clear()}
    s.s=test.at;s.v=s.wheelSpeed=speed;
    s.slide=s.turn=s.v*s.v*k/car.grip;
@@ -66,7 +69,13 @@ for(const id of ['es24','prod24','es32','prod32']){
    keys.select(test.id,test.lane);
    if(name==='100ms')keys.setRise(100);
    const target=name==='100ms'?1:parseInt(name)/100;
-   for(let j=0;j<ticks&&!s.offs;j++)s.tick(keys.sample(target,dt),.55,0);
+   for(let j=0;j<ticks&&!s.offs;j++){
+    s.tick(keys.sample(target,dt),.55,0);
+    if(s.dynamicLift){
+     assert.ok(Number.isFinite(s.guideRise+s.guideVelocity)&&s.guideRise>=0);
+     if(!s.guideRise)assert.equal(s.guideVelocity,0);
+    }
+   }
    assert.ok(Number.isFinite(s.v+s.slide+s.offs));
    counts.push(s.offs?'off@'+Math.round(s.clock/dt):s.v.toFixed(2));
    totals[name]+=s.offs;

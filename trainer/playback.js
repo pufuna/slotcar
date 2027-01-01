@@ -2,7 +2,7 @@
 // distance along the slot, never a chord across a bend or between bridge decks.
 export function remember(car){
  const p=car.previous;
- p.overload=car.overload;p.s=car.s;p.v=car.v;p.slide=car.slide;p.drift=car.drift;
+ p.guideRise=car.guideRise;p.overload=car.overload;p.s=car.s;p.v=car.v;p.slide=car.slide;p.drift=car.drift;
  p.driveTravel=car.driveTravel;p.rollTravel=car.rollTravel;
  if(car.loose){
   const b=car.loose,a=p.loose??={};
@@ -20,6 +20,7 @@ export function playback(car,fraction){
  // offsets, so the few centimetres before the gate still sample the same slot.
  const start=p.s>car.s?p.s-car.track.length:p.s;
  const view={
+  guideRise:mix(p.guideRise,car.guideRise),
   overload:mix(p.overload,car.overload),s:mix(start,car.s),v:mix(p.v,car.v),
   slide:mix(p.slide,car.slide),drift:mix(p.drift,car.drift),
   driveTravel:mix(p.driveTravel,car.driveTravel),rollTravel:mix(p.rollTravel,car.rollTravel),

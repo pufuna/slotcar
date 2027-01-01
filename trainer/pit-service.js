@@ -67,7 +67,7 @@ export function pitPlan(heat,s,job){
 function takeOff(heat,s,job,ticks,continued=false){
  s.servicing=job;s.pitTime=s.clock+ticks*dt;
  s.volts=s.v=s.wheelSpeed=s.throttle=s.command=s.spin=s.overload=s.drift=s.slide=s.turn=s.settledDrive=0;
- s.guideLoad=s.guideShare;s.rollDelta=s.pitchDelta=0;s.updateLoad(0);
+ s.guideRise=s.guideVelocity=0;s.guideLoad=s.guideShare;s.rollDelta=s.pitchDelta=0;s.updateLoad(0);
  if(!russian(heat)){s.workSeconds=ticks*dt;return}
  const row={job,at:s.clock,from:s.s,part:countedPart(s),bench:!trackside(job),continued,ticks};
  if(job==='swap')row.target=3-s.shells.active;

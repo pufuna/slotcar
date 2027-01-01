@@ -35,7 +35,7 @@ export function bendObstacle(course,lane,car,sign,angle,speed){
 // Rotate its offset with the car, including after an oblique impact.
 export function penetration(a,b){
  const pos=s=>{
-  const b=s.loose??guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload);
+  const b=s.loose??guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload,s.guideRise);
   const [,,shift]=bodyBox(s.car);
   return shift?{...b,x:b.x+shift*Math.cos(b.yaw),z:b.z+shift*Math.sin(b.yaw)}:b;
  };

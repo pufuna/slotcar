@@ -7,7 +7,7 @@ import {guided,displace} from './motion.js';
 function envelope(s){
  if(s.clock+1e-8<s.pitTime||s.finish!=null||s.loose?.rest&&s.out<s.loose.rest.duration)return null;
  const pose=s.loose?null:s.track.pose(s.s);
- const b=s.loose||guided(pose,s.slide,s.car,s.drift,s.track,s.s,s.overload);
+ const b=s.loose||guided(pose,s.slide,s.car,s.drift,s.track,s.s,s.overload,s.guideRise);
  const c=Math.cos(b.yaw),d=Math.sin(b.yaw);
  const vx=s.loose?.vx??s.v*Math.cos(pose.yaw),vz=s.loose?.vz??s.v*Math.sin(pose.yaw);
  const [l,w,shift=0]=bodyBox(s.car);
@@ -20,7 +20,7 @@ function start(a){
  const {s}=a,p=s.previous;
  if(p.s===undefined||!!p.loose!==!!s.loose)return a;
  if(p.loose&&Math.abs(Math.sin(p.loose.yaw-s.loose.yaw))>.16)return a;
- const b=p.loose||guided(s.track.pose(p.s),p.slide,s.car,p.drift,s.track,p.s,p.overload);
+ const b=p.loose||guided(s.track.pose(p.s),p.slide,s.car,p.drift,s.track,p.s,p.overload,p.guideRise);
  // Do not sweep a reset, lane change or marshal placement.
  const from=a.shift?{x:b.x+a.shift*Math.cos(b.yaw),z:b.z+a.shift*Math.sin(b.yaw)}:b;
  return (from.x-a.x)**2+(from.z-a.z)**2>.025?a:from;
