@@ -1457,7 +1457,7 @@ body:not(.driving) #lapDelta{display:none}
 #layoutGrooves [aria-pressed=true]{background:var(--primary);color:white;box-shadow:0 0 0 1px var(--primary)}
 #layoutHeight,.layoutToolbar small{color:var(--muted)}
 .layoutToolbar small{margin-left:auto;font-size:.95em}
-#keyRise+output{min-width:70px}
+#settingsPage #keyTravel output{min-width:70px}
 @media(max-width:1150px){.layoutToolbar small{display:none}}
 @media(max-width:750px){
  .layoutToolbar{flex-wrap:wrap;padding:6px}
@@ -2604,3 +2604,34 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
 @media(min-width:780px){.gamepad #outfitKeys{display:block}}
 #outfit #driverFields button.padFocus{outline:2.5px solid var(--good);outline-offset:3px}
 #outfit #driverFields button.padFocus[aria-pressed=true]{box-shadow:0 0 0 2px var(--red)}
+
+/* Virtual trigger travel, local to the selected lane. */
+#keyTravel{margin:18px 0 4px;padding:15px 16px 5px;background:#fffcf8;border:var(--line);border-radius:11px;font-variant-numeric:tabular-nums}
+#keyTravel .travelHeading,#travelTimes div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#keyTravel .travelHeading{flex-wrap:wrap}
+#keyTravel .travelHeading span{font-size:12px;color:var(--muted)}
+#travelModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 6px}
+#travelModes button{background:var(--tile);height:34px;font:750 13px Manrope;padding:4px 8px;min-width:0}
+#travelModes button:hover{background:var(--hover)}
+#travelModes button[aria-pressed=true]{background:var(--red);color:white}
+#settingsPage #keyTravel label{min-height:42px;border:0}
+#keyTravel label:has(input:disabled){opacity:.6}
+#keyTravel .travelChart{display:grid;grid-template-columns:minmax(0,1fr) minmax(128px,31%);gap:14px;align-items:center;padding-top:10px;border-top:var(--line);margin-top:5px}
+#travelGraph{width:100%;max-height:138px;color:var(--red);fill:var(--muted);font:700 12px Manrope}
+#travelTimes{font-size:12px}
+#travelTimes div{min-height:25px}
+#travelTimes div:last-child{border-top:var(--line);min-height:30px}
+#travelTimes b{color:var(--red)}
+#settingsPage #keyRiseNote{line-height:1.42}
+@media(max-height:650px){
+ #keyTravel{padding:10px 14px 2px;margin-bottom:0}
+ #travelModes{margin:7px 0 2px}
+ #settingsPage #keyTravel label{min-height:34px}
+ #keyTravel .travelChart{padding-top:5px;margin-top:3px}
+ #settingsPage #keyRiseNote{margin:6px 0 7px}
+}
+@media(max-width:770px){
+ #keyTravel .travelChart{grid-template-columns:1fr;gap:6px}
+ #travelTimes{display:flex;justify-content:space-between}
+ #travelTimes div,#travelTimes div:last-child{flex-direction:column;border:0;gap:0}
+}

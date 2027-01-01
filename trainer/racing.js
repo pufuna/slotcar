@@ -47,6 +47,7 @@ export class HeatQueue{
   if(this.configured||this.tick||!start.green)throw Error('Invalid race start');
   this.configured=true;
   this.contacts.orderedHits=start.orderedHits;
+  this.triggerSteps=start.triggerSteps===true;
   const motors=new Map();
   for(const s of this.cars){
    s.archDrag=start.archDrag;
@@ -66,7 +67,7 @@ export class HeatQueue{
  sent(lane){return this.streams.get(lane).sent}
  enqueue(lane,data,elapsed){
   const stream=this.streams.get(lane);
-  if(!stream||!validInput(data))return false;
+  if(!stream||!validInput(data,this.triggerSteps))return false;
   if(stream.car.finish!=null)return true;
   // A one-way stall can burst two windows together. The sender may
   // have consumed our entire pending window, then queued its own.
@@ -74,7 +75,9 @@ export class HeatQueue{
   const end=stream.sent+data[0];
   if(end*dt>elapsed+4||end-this.tick>receiveLimit)return false;
   stream.received=Math.max(stream.received,elapsed);
-  stream.sent+=data[0];stream.packets.push([...data]);return true;
+  const packet=[...data];
+  if(Array.isArray(packet[1]))packet[1]=packet[1].slice();
+  stream.sent+=data[0];stream.packets.push(packet);return true;
  }
  // A slow frame is not evidence that a peer stopped sending. Only
  // time out a missing, unfinished lane, starting after the first frame.
@@ -98,7 +101,7 @@ export class HeatQueue{
   const target=keys.gas;
   if(!target&&!keys.changes.length)return;
   const gas=keys.changes.length||keys.level!==target?
-   (limit,age)=>keys.packet(now-age*1000,limit,dt,0):target;
+   (limit,age,steps)=>keys.packet(now-age*1000,limit,dt,0,steps):target;
   this.submit(local,elapsed,gas,brake,choke,send,late);
  }
  // A GPU stall can stop animation callbacks while the data channel is
@@ -157,7 +160,7 @@ export class HeatQueue{
    const limit=Math.min(silent?expired:Infinity,ramp?4:60,due,stop-s.sent);
    // Time from the midpoint of the first due tick to this frame. A
    // timestamped input may request fewer ticks to end at a key edge.
-   const sample=silent?0:ramp?gas(limit,elapsed-(s.sent+.5)*dt):gas;
+   const sample=silent?0:ramp?gas(limit,elapsed-(s.sent+.5)*dt,this.triggerSteps):gas;
    const [n,value]=ramp&&Array.isArray(sample)?sample:[limit,sample];
    if(n>limit)break;
    const data=[n,value,brake,choke];
@@ -178,7 +181,8 @@ export class HeatQueue{
    if(!active)return;
    for(const {car,packets} of this.streams.values())if(car.finish==null){
     const p=packets[0];
-    advance(car,p[1],p[2],p[3],this.laps);
+    const gas=Array.isArray(p[1])?p[1][p[1].length-p[0]]:p[1];
+    advance(car,gas,p[2],p[3],this.laps);
     if(!--p[0])packets.shift();
    }
    this.contacts.resolve(this.cars);

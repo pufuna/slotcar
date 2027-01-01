@@ -14,11 +14,16 @@ export function validHeat(o){
 export function nextLane(used,n=8){
  return centreOut(n).map(k=>n-k).find(i=>!used.includes(i));
 }
-export function validInput(data){
- if(!Array.isArray(data)||data.length!==4||!data.every(Number.isFinite))return false;
+const validGas=v=>Number.isFinite(v)&&v>=0&&v<=1;
+export function validInput(data,steps=false){
+ if(!Array.isArray(data)||data.length!==4)return false;
  const [n,gas,brake,choke]=data;
- return Number.isInteger(n)&&n>=1&&n<=60&&gas>=0&&gas<=1&&brake>=0&&brake<=1&&
-   Number.isInteger(choke)&&choke>=0&&choke<=6;
+ if(!Number.isInteger(n)||n<1||n>60||!validGas(brake)||
+    !Number.isInteger(choke)||choke<0||choke>6)return false;
+ if(!Array.isArray(gas))return validGas(gas);
+ if(steps!==true||n<2||n>4||gas.length!==n)return false;
+ for(let i=0;i<n;i++)if(!validGas(gas[i]))return false;
+ return true;
 }
 export function applyInput(car,data,limit,elapsed){
  if(!car||!validInput(data)||car.clock>elapsed+1||car.finish!=null)return false;

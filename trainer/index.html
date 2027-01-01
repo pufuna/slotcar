@@ -1183,8 +1183,35 @@
 <label>Z · Я <input id="keyGas0" type="range" min="1" max="100"><output></output></label>
 <label>X · Ч <input id="keyGas1" type="range" min="1" max="100"><output></output></label>
 <label>V · М <input id="keyGas2" type="range" min="1" max="100"><output></output></label>
-<label>Набор газа до 100%<input id="keyRise" type="range" min="0" max="1000" step="25"><output></output></label>
-<p class="note" id="keyRiseNote"></p>
+<div id="keyTravel">
+ <div class="travelHeading"><strong>Отклик газа</strong><span id="travelLane"></span></div>
+ <div id="travelModes" role="group" aria-label="Отклик клавиш и мыши">
+  <button type="button" id="travelDirect">Сразу</button>
+  <button type="button" id="travelSoft">Плавно</button>
+  <button type="button" id="travelRoll">Дожим</button>
+ </div>
+ <label>Набор газа до 100%<input id="keyRise" type="range" min="0" max="1000" step="25"><output for="keyRise"></output></label>
+ <label>Начальный газ<input id="keyStart" type="range" min="0" max="90" step="5" aria-describedby="keyRiseNote"><output for="keyStart"></output></label>
+ <div class="travelChart">
+  <svg id="travelGraph" viewBox="0 0 310 120" role="img" aria-label="Подача газа при удержании пробела">
+   <path d="M43 12H297M43 52H297M43 92H297M43 12V92M170 12V92M297 12V92" stroke="#e1d8ce" fill="none"/>
+   <g text-anchor="end"><text x="35" y="16">100%</text><text x="35" y="56">50%</text><text x="35" y="96">0%</text></g>
+   <text x="43" y="112" text-anchor="middle">0</text>
+   <text id="travelHalf" x="170" y="112" text-anchor="middle"></text>
+   <text id="travelEnd" x="297" y="112" text-anchor="end"></text>
+   <path id="travelFill" fill="#cc392715"/>
+   <path id="travelLine" stroke="currentColor" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+   <circle id="travelDot" cy="12" r="4.5" stroke="white" stroke-width="1.5" fill="currentColor"/>
+  </svg>
+  <div id="travelTimes">
+   <div><span>Z</span><b id="travelZ"></b></div>
+   <div><span>X</span><b id="travelX"></b></div>
+   <div><span>V</span><b id="travelV"></b></div>
+   <div><span>Пробел</span><b id="travelFull"></b></div>
+  </div>
+ </div>
+ <p class="note" id="keyRiseNote"></p>
+</div>
 </section>
 <section id="devicesPage" hidden><h2>Устройства</h2>
 <h3>Джойстик и геймпад</h3>

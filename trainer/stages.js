@@ -8,7 +8,7 @@ const tolerance=1e-7;
 export class StagedThrottle{
  constructor(storage){
   this.storage=storage;
-  this.held=new Set();this.rise=0;this.clear();
+  this.held=new Set();this.rise=0;this.start=0;this.clear();
  }
  select(course,lane){
   this.clear();
@@ -18,10 +18,16 @@ export class StagedThrottle{
   this.values=initial.map((n,i)=>Number.isInteger(values?.[i])&&values[i]>0&&values[i]<=100?values[i]:n);
   const rise=values?.[3];
   this.rise=Number.isInteger(rise)&&rise>=0&&rise<=1000&&rise%25===0?rise:0;
+  const start=values?.[4];
+  this.start=this.rise&&Number.isInteger(start)&&start>=0&&start<=90&&start%5===0?start:0;
  }
- save(){this.storage[this.key]=JSON.stringify([...this.values,this.rise])}
+ save(){this.storage[this.key]=JSON.stringify([...this.values,this.rise,this.start])}
  set(i,value){this.values[i]=value;this.save()}
- setRise(ms){this.rise=ms;this.save()}
+ setRise(ms,start=this.start){
+  this.rise=ms;this.start=ms?start:0;this.save();
+ }
+ // Time from rest to any key stop. No key may exceed its own setting.
+ timeTo(percent){return this.rise*Math.max(0,percent-this.start)/(100-this.start)}
  clear(){
   // A new list also ends the foreground input history. The network
   // queue must never bridge a blur, menu visit or controller reset.
@@ -40,16 +46,24 @@ export class StagedThrottle{
  }
  // A network sample can represent several physics ticks. Cut it short at
  // the next throttle edge so the peer applies the same pulse duration.
- packet(time,limit,tick,trigger){
+ packet(time,limit,tick,trigger,steps=false){
   const target=this.at(time),next=this.changes[0];
   let ticks=1;
   while(ticks<limit&&(!next||time+ticks*tick*1000+tolerance<next.time))ticks++;
+  // Four ticks can span most of a short trigger movement. Preserve
+  // each value inside the same packet when the whole room supports it.
+  if(steps&&ticks>1&&this.rise&&target>this.level&&target>this.start/100){
+   const values=[];
+   for(let i=0;i<ticks;i++)values.push(Math.max(trigger,this.sample(target,tick)));
+   return [ticks,values];
+  }
   return [ticks,Math.max(trigger,this.sample(target,ticks*tick))];
  }
- // Linear travel of the virtual trigger. A lower key or a release
- // takes effect immediately, independently of the motor's own ESC.
+ // Take up the initial travel immediately, then move at constant
+ // speed above that point. A lower key or release always wins.
  sample(target,seconds){
-  this.level=this.rise?Math.min(target,this.level+seconds*1000/this.rise):target;
+  const first=this.start/100;
+  this.level=this.rise?Math.min(target,Math.max(this.level,first)+seconds*1000*(1-first)/this.rise):target;
   if(target-this.level<1e-10)this.level=target;
   return this.level;
  }

@@ -2,6 +2,7 @@
 // Use the same present-day slots for every physics version. Isolate the
 // first 20 ticks from the approach, track changes and the next corner.
 // --speed=3.5 changes the entry speed in m/s, --ticks=30 extends to 125 ms.
+// --travel compares immediate, 0 to 100% in 100 ms and 55 to 100% in 75 ms.
 // --all includes every class in the supplied build, --worn uses 30-minute tyres.
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -36,7 +37,7 @@ for(const {id} of venues){
   cases.push({id,lane:laneNumber(i,id),track:t,at});
  }
 }
-const modes=['55%','80%','100%','100ms'];
+const modes=process.argv.includes('--travel')?['100%','100ms','55+75ms']:['55%','80%','100%','100ms'];
 const clone=o=>Object.assign(Object.create(Object.getPrototypeOf(o)),o);
 const all=process.argv.includes('--all'),worn=process.argv.includes('--worn');
 for(const id of all?classes.map(car=>car.id):['es24','prod24','es32','prod32']){
@@ -68,7 +69,8 @@ for(const id of all?classes.map(car=>car.id):['es24','prod24','es32','prod32']){
    const keys=new StagedThrottle({});
    keys.select(test.id,test.lane);
    if(name==='100ms')keys.setRise(100);
-   const target=name==='100ms'?1:parseInt(name)/100;
+   if(name==='55+75ms')keys.setRise(75,55);
+   const target=name.endsWith('ms')?1:parseInt(name)/100;
    for(let j=0;j<ticks&&!s.offs;j++){
     s.tick(keys.sample(target,dt),.55,0);
     if(s.dynamicLift){

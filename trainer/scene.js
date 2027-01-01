@@ -315,14 +315,32 @@ const staged=new StagedThrottle(localStorage);
 function loadStages(number){
  staged.select(course.id,number);
  text('stageTitle','Ступени газа · '+course.name+' · дорожка '+number);
- const rise=$('keyRise');
+ text('travelLane','Клавиатура и мышь · Дорожка '+number);
+ const rise=$('keyRise'),start=$('keyStart');
+ const modes=[['travelDirect',0,0],['travelSoft',100,0],['travelRoll',75,55]];
  function describeRise(){
-  rise.nextElementSibling.textContent=staged.rise?staged.rise+' мс':'Сразу';
-  const times=staged.values.map((v,i)=>'ZXV'[i]+' — '+Math.round(v*staged.rise/100)+' мс');
-  text('keyRiseNote',(staged.rise?'С нуля до ступени '+times.join(', ')+'. ':'Клавиши и мышь подают газ сразу. ')+
-   'Сброс мгновенный. На курок и USB-пульт настройка не влияет.');
+  const ms=staged.rise,first=staged.start;
+  const duration=t=>t?Math.max(1,Math.round(t))+' мс':'Сразу';
+  rise.value=ms;rise.nextElementSibling.textContent=duration(ms);
+  start.disabled=!ms;start.value=first;
+  start.nextElementSibling.textContent=ms?first+'%':'—';
+  for(const [id,t,v] of modes)$(id).setAttribute('aria-pressed',String(t===ms&&v===first));
+  const span=Math.max(100,Math.ceil(ms/100)*100),x=43+254*ms/span;
+  const path='M43 92V'+(92-.8*first)+'L'+x+' 12H297';
+  $('travelLine').setAttribute('d',path);
+  $('travelFill').setAttribute('d',path+'V92Z');
+  $('travelDot').setAttribute('cx',x);
+  text('travelHalf',span/2+' мс');text('travelEnd',span+' мс');
+  staged.values.forEach((v,i)=>text('travel'+'ZXV'[i],duration(staged.timeTo(v))));
+  text('travelFull',duration(ms));
+  const note=!ms?'Каждая клавиша сразу даёт заданный газ.':
+   first?'Газ сразу до '+first+'%, затем плавно до 100% за '+ms+' мс. Ступени Z, X и V ограничивают подачу.':
+   'Газ растёт равномерно от нуля до нажатой ступени. Полный ход занимает '+ms+' мс.';
+  text('keyRiseNote',note+' Сброс мгновенный. На геймпад и пульт не влияет.');
+  $('travelGraph').setAttribute('aria-label','Пробел или левая кнопка мыши. '+note);
  }
- rise.value=staged.rise;rise.oninput=()=>{staged.setRise(rise.valueAsNumber);describeRise()};
+ for(const [id,t,v] of modes)$(id).onclick=()=>{staged.setRise(t,v);describeRise()};
+ rise.oninput=start.oninput=()=>{staged.setRise(rise.valueAsNumber,start.valueAsNumber);describeRise()};
  describeRise();
  staged.values.forEach((value,i)=>{
   const el=$('keyGas'+i);el.value=value;
@@ -1791,9 +1809,9 @@ function frame(now){
   const n=multiplayer.active?networkLaps:game.laps.length;
   if(multiplayer.active){
    // Transmit the actual sampled trigger so peers don't need our settings.
-   const command=!blocked&&(staged.changes.length||staged.level!==target)?(limit,age)=>{
-    const sample=staged.packet(now-age*1000,limit,dt,trigger);
-    gas=sample[1];return sample;
+   const command=!blocked&&(staged.changes.length||staged.level!==target)?(limit,age,steps)=>{
+    const sample=staged.packet(now-age*1000,limit,dt,trigger,steps);
+    gas=Array.isArray(sample[1])?sample[1].at(-1):sample[1];return sample;
    }:gas;
    keyboardOnly=!blocked&&!trigger&&!physical&&!port;
    acc=multiplayer.step(game,command,stop,step,now);

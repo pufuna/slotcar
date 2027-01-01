@@ -13974,7 +13974,7 @@ test('Unnegotiated equal cars leave both motor readings blank, individual motors
  }
 });
 
-function stockRoom(seats,older=-1){
+function stockRoom(seats,older=-1,missing='stockHeat'){
  const all=seats.map((id,i)=>new RaceStart(i===0,id,seats));
  const [leader,...guests]=all;
  const messages=[];
@@ -13982,7 +13982,7 @@ function stockRoom(seats,older=-1){
  leader.loaded(0);
  for(const peer of guests){
   const packet=peer.loaded(now)[0][1];
-  if(peer.local===older)delete packet.stockHeat;
+  if(peer.local===older)delete packet[missing];
   messages.push(...leader.receive(peer.local,packet,now+=3));
  }
  while(messages.length){
@@ -19929,4 +19929,114 @@ test('A quick change of direction keeps the tip response independent of render i
   const fast=trace(rate);
   slow.forEach((v,i)=>assert.ok(Math.abs(fast[i]-v)<1e-10));
  }
+});
+
+test('Trigger take-up keeps three- and four-value presets, stage stops and immediate release by public lane',()=>{
+ const storage={'key-gas-orsk-1':'[18,46,74]','key-gas-orsk-2':'[20,40,60,200]'};
+ const k=new StagedThrottle(storage);
+ k.select('orsk',1);assert.equal(k.start,0);assert.equal(k.sample(1,0),1);
+ k.select('orsk',2);assert.equal(k.start,0);assert.equal(k.sample(1,.05),.25);
+ for(const start of [-5,1,100,95,71.5,'55',false,null]){
+  storage['key-gas-orsk-3']=JSON.stringify([15,40,80,75,start]);
+  k.select('orsk',3);assert.equal(k.start,0);
+ }
+ k.select('anaconda',3);k.setRise(75,55);
+ assert.equal(k.timeTo(55),0);assert.equal(Math.round(k.timeTo(80)),42);
+ k.press('KeyZ',0);assert.equal(k.sample(k.gas,0),.3);
+ k.press('KeyX',1);assert.equal(k.sample(k.gas,0),.55);
+ k.press('Space',2);assert.ok(Math.abs(k.sample(k.gas,.025)-.7)<1e-12);
+ k.press('KeyV',3);k.release('Space',4);assert.equal(k.sample(k.gas,.025),.8);
+ k.release('KeyV',5);assert.equal(k.sample(k.gas,0),.55);
+ k.release('KeyX',6);assert.equal(k.sample(k.gas,0),.3);
+ k.clear();k.press('Pointer',0);
+ for(let i=0;i<17;i++)assert.ok(k.sample(k.gas,dt)<1);
+ assert.equal(k.sample(k.gas,dt),1);
+ k.release('Pointer',100);assert.equal(k.sample(k.gas,0),0);
+ k.select('orsk',3);assert.equal(k.start,0);assert.equal(k.at(1000),0);
+ k.select('anaconda',3);assert.equal(k.start,55);assert.equal(k.rise,75);
+ k.setRise(0);assert.equal(k.start,0);assert.equal(k.sample(1,0),1);
+});
+
+test('Production-24 clears the second Anaconda bend with a 55% take-up and 75 ms travel',()=>{
+ const course=circuit('anaconda'),index=laneIndex(3,course);
+ function exit(time,start=0,v=7.25){
+  const k=new StagedThrottle({}),s=new Session(index,tunedProfile('prod24'),course);
+  k.select('anaconda',3);k.setRise(time,start);
+  s.s=39.33;s.v=s.wheelSpeed=v;
+  s.slide=s.turn=v*v*s.track.pose(s.s).k/s.car.grip;
+  for(let i=0;i<60&&!s.offs;i++)s.tick(k.sample(1,dt),.55,0);
+  return s;
+ }
+ const quick=exit(75,55),soft=exit(100);
+ assert.equal(exit(0).offs,1);assert.equal(quick.offs,0);assert.equal(soft.offs,0);
+ assert.ok(quick.v>soft.v&&quick.s>soft.s);
+ assert.equal(exit(75,55,7.5).offs,1);
+});
+
+test('SC54 trigger samples require all peers, bound their length and remain immutable while queued',()=>{
+ const seats=[3,0,6],p=[4,[.6,.7,.8,.9],.55,0];
+ for(const old of [-1,0,6])for(const stage of stockRoom(seats,old,'steps')){
+  assert.equal(stage.triggerSteps,old<0);
+  const q=new HeatQueue([new Session(3)],0);q.configure(stage);
+  for(const gas of [[],[1,2],[0,0,0,1,1],[1,.5,-1,0],[0,,1,1],[1,null,0,0],[1,.5,NaN,0],[1,.5,1.01,0],[1,1,1,[1]]])
+   assert.equal(q.enqueue(3,[4,gas,.55,0],.1),false);
+  assert.equal(q.enqueue(3,[5,[0,0,0,0,0],.55,0],.1),false);
+  assert.equal(q.enqueue(3,[2,[.5,1],NaN,0],.1),false);
+  assert.equal(q.sent(3),0);
+  const packet=structuredClone(p);
+  assert.equal(q.enqueue(3,packet,.1),old<0);
+  packet[1].fill(0);
+  const seen=[];q.cars[0].tick=gas=>seen.push(gas);
+  q.drain();assert.deepEqual(seen,old<0?p[1]:[]);
+  assert.ok(q.enqueue(3,[2,.35,.55,0],.1));q.drain();
+  assert.deepEqual(seen.slice(-2),[.35,.35]);
+ }
+});
+
+test('SC54 follows every local trigger step at 30, 75 and 144 Hz without sending extra packets',()=>{
+ const [rules]=stockRoom([1,4]);
+ function input(rise,first){
+  const k=new StagedThrottle({});k.select('ufa',2);k.setRise(rise,first);
+  k.press('Space',0);k.press('KeyX',79);k.release('Space',121);
+  k.press('Pointer',173);k.release('KeyX',232);k.release('Pointer',270);
+  k.press('KeyV',453);k.release('KeyV',738);return k;
+ }
+ for(const [rise,first] of [[0,0],[25,0],[75,55],[100,0],[1000,90]]){
+  const local=input(rise,first);
+  const expected=Array.from({length:240},(_,i)=>Math.max(.09,local.sample(local.at((i+.5)*dt*1000),dt)));
+  for(const hz of [30,75,144]){
+   function run(precise){
+    const sender=new HeatQueue([new Session(1)],0),peer=new HeatQueue([new Session(1)],0);
+    for(const q of [sender,peer])q.configure({...rules,triggerSteps:precise});
+    const k=input(rise,first),seen=[],packets=[];
+    peer.cars[0].tick=gas=>seen.push(gas);
+    for(let i=1;i<=hz;i++){
+     const t=i/hz;
+     sender.submit(1,t,(n,age,steps)=>k.packet((t-age)*1000,n,dt,.09,steps),.55,0,p=>{
+      packets.push(p);
+      assert.ok(peer.enqueue(1,JSON.parse(JSON.stringify(p)),t));
+     });
+     sender.drain();peer.drain();
+    }
+    assert.equal(peer.tick,240);
+    if(precise)assert.deepEqual(seen,expected);
+    else assert.ok(packets.every(p=>Number.isFinite(p[1])));
+    return packets.length;
+   }
+   assert.equal(run(true),run(false));
+  }
+ }
+});
+
+test('SC54 polling and a 750 ms stall keep all 180 steps of a long trigger movement',()=>{
+ const q=new HeatQueue([new Session(3)],0),keys=new StagedThrottle({}),sent=[],trace=[];
+ q.configure(stockRoom([3,5])[0]);q.cars[0].tick=gas=>trace.push(gas);
+ keys.select('orsk',4);keys.setRise(1000,40);
+ const emit=p=>sent.push(p);
+ q.exchange(3,0,0,.55,0,emit,0,false,keys);
+ keys.press('Space',0);
+ q.sampleKeys(3,.1,100,keys,.55,0,emit);
+ q.exchange(3,.75,(n,age,steps)=>keys.packet(750-age*1000,n,dt,0,steps),.55,0,emit,0,false,keys);
+ assert.equal(sent.length,45);assert.equal(trace.length,180);
+ for(const [i,gas] of trace.entries())assert.ok(Math.abs(gas-(.4+.6*(i+1)/240))<1e-10);
 });

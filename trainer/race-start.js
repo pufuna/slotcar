@@ -23,6 +23,7 @@ export class RaceStart{
   this.preciseGate=host;
   this.orderedHits=host;
   this.dynamicLift=host;
+  this.triggerSteps=host;
   this.green=0;
   this.late=0;
  }
@@ -39,7 +40,7 @@ export class RaceStart{
  loaded(now){
   if(this.ready.has(this.local))throw Error('already loaded');
   this.ready.add(this.local);
-  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1,stockHeat:1,bed:1,scrub:1,gate:1,hits:1,lift:1}]];
+  if(!this.host)return [[this.lanes[0],{t:'ready',sync:1,arch:1,heat:1,stockHeat:1,bed:1,scrub:1,gate:1,hits:1,lift:1,steps:1}]];
   return this.begin(now);
  }
  begin(now){
@@ -66,6 +67,7 @@ export class RaceStart{
    if(packet.gate!==1)this.preciseGate=false;
    if(packet.hits!==1)this.orderedHits=false;
    if(packet.lift!==1)this.dynamicLift=false;
+   if(packet.steps!==1)this.triggerSteps=false;
    // Older guests do not advertise support. Do not send them probes.
    if(packet.sync===1)this.clocks.set(lane,{seq:0,best:Infinity,done:false});
    return this.begin(now);
@@ -98,6 +100,7 @@ export class RaceStart{
    if(this.preciseGate)packet.gate=1;
    if(this.orderedHits)packet.hits=1;
    if(this.dynamicLift)packet.lift=1;
+   if(this.triggerSteps)packet.steps=1;
    if(clock){
     packet.seq=clock.sample;
     packet.delay=this.green-clock.mid;
@@ -132,6 +135,7 @@ export class RaceStart{
   this.preciseGate=packet.gate===1;
   this.orderedHits=packet.hits===1;
   this.dynamicLift=packet.lift===1;
+  this.triggerSteps=packet.steps===1;
   this.green=green;
   this.late=Math.max(0,(now-green)/1000);
   return [];
