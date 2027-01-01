@@ -17888,7 +17888,7 @@ test('Wrist joins stay inside both bands through the full trigger travel and lat
  }
 });
 
-import {strandMap} from './driver-strands.js';
+import {strandMap,lockMap} from './driver-strands.js';
 import {haircut,templeLine} from './driver-hair.js';
 import {scalpPoint,steps as scalpSteps,pitch as scalpPitch} from './driver-scalp.js';
 import {RepeatWrapping,LinearMipmapLinearFilter} from 'three';
@@ -17998,6 +17998,34 @@ test('Fringe tips follow the actual forehead and stay above the frame on both si
  }
 });
 
+// Reference the direction used for the anisotropic highlight. Work
+// on a unit scalp, discarding the radial lift of the fine silhouette.
+// The centre of the whorl has no unique tangent.
+function lockAngleError(a,b,{x:width,y:sweep}){
+ const size=new Vector3(86*width,95,114),base=new Vector3(0,110,-9);
+ const q=a.clone().lerp(b,.5).sub(base).divide(size).normalize();
+ const v=b.clone().sub(a).divide(size).projectOnPlane(q).normalize();
+ const x=q.x+.19*sweep*q.y,z=q.z+.38*q.y,r=Math.hypot(x,z);
+ if(r<.13)return;
+ const u=Math.max(0,Math.min(1,(q.z+.87)/1.46));
+ const k=u*u*(3-2*u);
+ let bend=.68*sweep,arc=0;
+ if(Math.abs(sweep)>.9){
+  const mid=a.clone().lerp(b,.5);
+  const part=Math.sign(sweep)*mid.x/width-.31*mid.z+.36*(mid.y-193);
+  const m=Math.max(0,Math.min(1,(part+4)/9));
+  const heading=-.83+1.55*m*m*(3-2*m);
+  const along=q.y-.22*q.z;
+  arc=sweep*(heading*(along-.48)-(.68*along-.15))*6*u*(1-u)/1.46;
+  bend+=k*(sweep*heading-bend);
+ }
+ const t=Math.min(1,r/.74);
+ const spin=-Math.sign(sweep)*4.5/.74*t*(1-t)*r;
+ const dx=z+spin*x,dz=-x+spin*z;
+ const grad=new Vector3(dx,.19*sweep*dx+.38*dz+bend*r*r,dz+(arc-.22*bend)*r*r);
+ return Math.asin(Math.min(1,Math.abs(grad.projectOnPlane(q).normalize().dot(v))))*180/Math.PI;
+}
+
 test('Crown strands arch above the mesh and both ends stay buried on short and swept cuts',()=>{
  const ray=new Ray(new Vector3(0,110,-9)),hit=new Vector3(),normal=new Vector3(),edge=new Vector3();
  const directions=new Set();
@@ -18020,9 +18048,13 @@ test('Crown strands arch above the mesh and both ends stay buried on short and s
    if(finish.getX(i)<.591&&tag%2===0)locks.push(i);
   }
   assert.equal(locks.length,42);
+  const comb=haircut(style.cut,id),angles=[];
   // Cast against the actual triangulation, including the wrap at
   // the first column. Check both edges of the root, arch and tip.
   for(const start of locks){
+   const centre=k=>point(start+k).clone().lerp(point(start+k+1),.5);
+   const angle=lockAngleError(centre(2),centre(6),comb);
+   if(angle!==undefined)angles.push(angle);
    for(const offset of [0,1,4,5,8,9]){
     const p=point(start+offset);
     ray.direction.subVectors(p,ray.origin).normalize();
@@ -18035,6 +18067,9 @@ test('Crown strands arch above the mesh and both ends stay buried on short and s
     else assert.ok(gap<-.2&&gap> -1.6,'detached tip on '+id);
    }
   }
+  assert.ok(angles.length>=40);
+  assert.ok(Math.max(...angles)<40,'strand crosses the comb on '+id);
+  assert.ok(angles.reduce((sum,n)=>sum+n,0)/angles.length<8,'glints across the locks on '+id);
   directions.add(style.cut+Math.sign(haircut(style.cut,id).y));
   releaseStanding(rig);
  }
@@ -18047,6 +18082,32 @@ test('Crown strands arch above the mesh and both ends stay buried on short and s
   const style=localStyle({cut});
   inspect(steward(0,true,style),style,0);
   inspect(prizeWinner(0,style),style,0);
+ }
+});
+
+test('Layers of overlapping locks taper in the comb direction and wrap without a stripe',()=>{
+ const map=lockMap(),{data,width,height}=map.image;
+ assert.equal(lockMap(),map);
+ assert.equal(map.wrapS,RepeatWrapping);
+ assert.equal(map.wrapT,RepeatWrapping);
+ assert.equal(map.minFilter,LinearMipmapLinearFilter);
+ assert.ok(map.generateMipmaps);
+ assert.equal(data.byteLength,2*width*height);
+ // Signed brightness and highlight tilt should vary faster across a
+ // shaft than along it. A flat mip level must not tint all the hair.
+ for(const channel of [0,1]){
+  const at=(x,y)=>data[2*((y%height)*width+x%width)+channel];
+  let total=0,across=0,along=0,side=0,end=0;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const here=at(x,y);
+   const dx=Math.abs(here-at(x+1,y)),dy=Math.abs(here-at(x,y+1));
+   total+=here;across+=dx;along+=dy;
+   if(x===width-1)side+=dx;
+   if(y===height-1)end+=dy;
+  }
+  assert.ok(Math.abs(total/(width*height)-128)<3);
+  assert.ok(across>3*along&&along>width*height);
+  assert.ok(side*width<1.6*across&&end*height<1.6*along);
  }
 });
 
@@ -18084,6 +18145,8 @@ test('Scalp profiles meet across the polar seam and the strand tile is shared at
    const shader={...ShaderLib.standard,uniforms:{}};
    mesh.material.onBeforeCompile(shader);
    assert.equal(shader.uniforms.strandTile.value,map);
+   const longer=style.cut==='short'||style.cut==='swept';
+   assert.equal(shader.uniforms.lockTile.value,longer?lockMap():map);
    assert.equal(shader.uniforms.combStyle.value.z,haircut(style.cut,0).z);
    assert.ok(shader.vertexShader.includes('mat3(skinMatrix)*fibre'));
    assert.ok(shader.fragmentShader.includes('textureLod(strandTile'));

@@ -30,6 +30,25 @@ function fringeLine(s,c,sweep,seed){
   -3.4*hump(shift/.24)+1.55*sin(14*shift+seed));
 }
 
+// The continuous part of combField(), without pixel-scale ripples.
+// A line of constant bearing runs along a lock. Sample on the actual
+// triangles so each head's profile and the lift at the part are included.
+function lockBearing(p,width,sweep){
+ const x=p.x/(86*width),y=(p.y-110)/95,z=(p.z+9)/114;
+ const inv=1/Math.sqrt(x*x+y*y+z*z);
+ const across=(x+.19*sweep*y)*inv,front=(z+.38*y)*inv;
+ const along=(y-.22*z)*inv;
+ let bend=sweep*(.68*along-.15);
+ const sign=Math.sign(sweep);
+ if(Math.abs(sweep)>.9){
+  const side=sign*p.x/width-.31*p.z+.36*(p.y-193);
+  const heading=-.83+1.55*smoothstep(side,-4,5);
+  bend+=(sweep*heading*(along-.48)-bend)*smoothstep(z*inv,-.87,.59);
+ }
+ const r=Math.sqrt(across*across+front*front);
+ return Math.atan2(across,front)+bend+sign*.75*(1-smoothstep(r,0,.74));
+}
+
 export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,photo){
  const {x:width,y:sweep,z:fringe,w:seed}=haircut(cut,i);
  const sidePart=cut==='swept',short=cut==='short';
@@ -85,7 +104,10 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
   const tuft=short||sidePart?smoothstep(t,.36,.78)
    *(2.16+(.72*sin(flow*8+5*t)+.35*cos(flow*16-7*t+seed)-.91*part)*(1-smoothstep(t,.61,.92))):0;
   const crownFade=short||sidePart?1-smoothstep(t,.61,.96):1;
-  const length=side+(height+.89-side)*top+crest+ridge*(1-t*t)*crownFade+layer+tuft;
+  // Soften the small ridges towards the top where adjacent sectors
+  // become too narrow to describe a whole lock.
+  const relief=short||sidePart?1-.48*smoothstep(t,.34,.73):1;
+  const length=side+(height+.89-side)*top+crest+relief*ridge*(1-t*t)*crownFade+layer+tuft;
   const depth=rise*(length+lift)-(1-rise)*2.65;
   p.setLength(p.length()+depth);
   p.y+=110;p.z-=9;
@@ -220,6 +242,10 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
     if(!photo)reduced.push(k-2,k-1,k,k,k-1,k+1);
    }
   }
+  function bearing(angle,row){
+   surface(p,angle,row,0);
+   return lockBearing(p,width,sweep);
+  }
   // Keep the same pairs of locks on the podium and at either
   // viewing distance. The second, finer strand breaks the silhouette.
   const pairs=21,tips=crop?69:2*pairs;
@@ -228,28 +254,45 @@ export function crown({loft,finish,count,vertex,triangles,reduced},i,cut,hair,ph
    const rand=cos(17.33*group+seed),side=sin(group*1.343+seed);
    const spread=sin(5.21*n+seed);
    const phi=group*2.39996+seed+(thin?(n%2?.034:-.033):0);
-   const nearPart=sidePart&&cos(phi)>0;
-   const bend=nearPart?(sin(phi)*sweep>.3?.44:-.61)*Math.sign(sweep):sweep;
    const low=crop?.24+.26*(1+rand):4.87+4.37*(rand+1)*.5+.37*spread;
    const length=crop?.071+.033*side:2.36+.44*side+.31*spread;
-   const width=(crop?.0049:thin?.0042:.009)*(1+(crop?.44:.37)*sin(n+seed));
+   const half=(crop?.0049:thin?.0039:.0076)*(1+(crop?.44:.37)*sin(n+seed));
+   let path=phi,row=low,heading=0;
+   const pitch=2*PI/sectors;
    for(let j=0;j<=4;j++){
     const u=j/4,t=low+length*u,h=sin(PI*u);
+    if(!crop){
+     // Trace a contour of the comb field in column/row coordinates.
+     // At the whorl a strand can run almost horizontally. Turn both
+     // edges with the tangent, even where we cross the last column.
+     const value=bearing(path,row);
+     const across=sin(bearing(path+.14*pitch,row)-value);
+     const up=sin(bearing(path,row+.14)-value);
+     const desired=Math.atan2(-up,across)+(.1*side+.074*spread)*cos(u*PI);
+     const turn=desired-heading;
+     // Choose the closest of the two tangent directions and limit
+     // curvature at the part to keep the narrow triangles facing out.
+     const delta=.5*Math.atan2(sin(2*turn),cos(2*turn));
+     heading+=j?clamp(delta,-.38,.38):delta;
+    }
     const k=count();
     for(const dir of [-1,1]){
      let shade;
      if(crop){
-      const a=phi-bend*(t-low)+(.011+.051*side)*h;
+      const a=phi-sweep*(t-low)+(.011+.051*side)*h;
       const lift=1.11*(.91+.37*rand)*h-4.5*u**4-2.67*(1-u)**4;
-      shade=lock(p,a+dir*width*(.048+h),t,lift);
+      shade=lock(p,a+dir*half*(.048+h),t,lift);
      }else{
-      const twist=.058*bend+.047*Math.sign(sweep)*smoothstep(t,8,13);
-      const a=phi-twist*(t-low)+h*(.041*side+.024*spread);
       const lift=(1.48+.38*rand+.52*spread)*h-.87*(1-h);
-      shade=surface(p,a+dir*width*(.052+h),t,lift);
+      const offset=dir*half*(.052+h);
+      shade=surface(p,path+cos(heading)*offset,row-sin(heading)*offset/pitch,lift);
      }
      finish(.59+.18*u,4+2*(36+bangs+n)+.5+.5*dir,-3);
      vertex(p.x,p.y,p.z,hair,shade*(1+.23*rand+.07*dir));
+    }
+    if(!crop){
+     path+=pitch*length*.25*sin(heading);
+     row+=length*.25*cos(heading);
     }
     if(!j)continue;
     triangles.push(k-2,k-1,k,k,k-1,k+1);
@@ -300,15 +343,20 @@ export const strandAxis=`
    vec3 q=normalize((position-vec3(0.,.11,-.009))/size);
    vec2 s=vec2(q.x+.19*sweep*q.y,q.z+.38*q.y);
    float r=length(s),k=clamp(r/.74,0.,1.);
-   float bend=.68*sweep;
+   float bend=.68*sweep,arc=0.;
    if(abs(sweep)>.9){
     float side=position.x*sign(sweep)/combStyle.x-.31*position.z+.36*(position.y-.193);
     float heading=mix(-.83,.72,smoothstep(-.004,.005,side));
-    bend=mix(bend,sweep*heading,smoothstep(-.87,.59,q.z));
+    // The blend from the whorl to the part also varies along z.
+    // Include its slope so the highlight stays on the raised strand.
+    float u=clamp((q.z+.87)/1.46,0.,1.);
+    float along=q.y-.22*q.z;
+    arc=sweep*(heading*(along-.48)-(.68*along-.15))*u*(1.-u)*(6./1.46);
+    bend=mix(bend,sweep*heading,u*u*(3.-2.*u));
    }
    vec2 whirl=-sign(sweep)*(.75*6./.74)*k*(1.-k)*r*s;
    vec2 g=vec2(s.y,-s.x)+whirl;
-   vec3 grad=vec3(g.x,.19*sweep*g.x+.38*g.y,g.y)+r*r*bend*vec3(0.,1.,-.22);
+   vec3 grad=vec3(g.x,.19*sweep*g.x+.38*g.y,g.y)+r*r*vec3(0.,bend,arc-.22*bend);
    vec3 flow=cross(q,grad)*size;
    axis=mix(axis,flow/max(1.e-5,length(flow)),smoothstep(.0,.13,r));
   }
@@ -329,7 +377,7 @@ export const strandAxis=`
 export const hairMaterial=`
  uniform vec4 combStyle;
  varying vec3 vStrandAxis;
- uniform highp sampler2D strandTile;
+ uniform highp sampler2D strandTile,lockTile;
  float scalpMask=0.,fringeShade=0.,tipSheen=1.;
  // Offset and intensity of the longitudinal glint. Both are sampled in
  // head coordinates so a rotation cannot slide detail across the locks.
@@ -354,7 +402,7 @@ export const hairMaterial=`
    float r=partLine(p);
    float crown=smoothstep(-.87,.59,q.z);
    float heading=mix(-.83,.72,smoothstep(-4.,5.,r));
-   curve=mix(curve,sweep*heading*(along-.48)+.044*sin(6.6*along+seed),crown);
+   curve=mix(curve,sweep*heading*(along-.48)+.016*sin(6.6*along+seed+q.x*5.),crown);
   }
   if(abs(combStyle.z)<.25){
    // The axis passes through the elastic for the tail and through
@@ -389,7 +437,8 @@ export const hairMaterial=`
   // of converging in straight lines at the top of a short haircut.
   if(abs(combStyle.z)>.25){
    float whirl=1.-smoothstep(.0,.74,spread);
-   curve+=sign(sweep)*(.75*whirl+.039*sin(seed+along*6.86)*spread);
+   float ripple=abs(sweep)>.25?.012*sin(seed+along*6.86+q.x*3.1):.039*sin(seed+along*6.86);
+   curve+=sign(sweep)*(.75*whirl+ripple*spread);
   }
   if(abs(sweep)>.05){
    // Bend adjacent locks together over the volume of the skull.
@@ -632,23 +681,37 @@ export const hairMaterial=`
    float split=grain(vec2(78.*sin(a)+57.*cos(a),79.*cos(a)+17.*h));
    light+=strength*(1.84*wisps-.051*clump+.61*min(0.,loose.g)+.42*split);
    if(abs(combStyle.y)>.25){
-    // A few shorter, finer hairs cross the main flow before joining
-    // adjacent groups. Attenuate the broad bands on a light crown.
-    float curl=.014*sin(8.*h+5.*a+combStyle.w)+.004*sin(14.*h+11.*a)+.002*split;
-    float stepLod=log2(max(1.,pitch*144.));
-    vec2 ends=textureLod(strandTile,vec2(a*.318309886+curl,h*1.72),max(stepLod,lod-1.44)).rg-.5;
-    float lay=grain(vec2(sin(a)*19.+cos(a)*11.+1.8*h,cos(a)*25.+sin(a)*.5+5.*h));
-    float layer=grain(vec2(sin(a)*49.+cos(a)*30.-8.*h,cos(a)*50.+3.*h));
-    // A second pitch crosses the long locks with short, lightly
-    // lifted hairs. Shorten the coherence of the highlight as well.
-    vec2 fly=vec2(.47746483*a+.023*sin(5.*h-4.*a)+.006*sin(13.*h+8.*a)+.018*lay,
-                  4.3*h+.1*split+.13*combStyle.w);
-    vec2 stray=textureLod(strandTile,fly,max(stepLod+.42,lod-1.14)).rg-.5;
-    float tips=grain(vec2(82.*sin(a)-114.*cos(a)+8.*h,97.*cos(a)+24.*h));
-    float specks=1.12*stray.r+.56*stray.g+.4*tips*(1.-smoothstep(.006,.021,pitch));
-    light=mix(light,light*.26+.71*ends.r+.33*ends.g+.44*lay+.48*layer+specks,strength);
-    fibreGlint.x+=strength*(.23*ends.r+.19*lay-.081*layer+.28*specks);
-    fibreGlint.y*=1.+strength*clamp(1.38*ends.g+.44*layer+1.15*stray.g,-.6,1.36);
+    // Break the comb wave into local arcs. Both coordinates are fixed in
+    // head space. Two turns around the head keep the back seam continuous.
+    vec2 side=vec2(sin(a),cos(a));
+    vec2 field=mat2(11.,5.,4.,-16.)*side+vec2(4.6,-7.3)*h+combStyle.w;
+    float bend=grain(field);
+    float root=grain(field*.51+side*2.7);
+    vec2 uv=vec2(a*.318309886+.022*root+.009*bend,h*.97+.051*root+.023*split);
+    float level=log2(max(1.,max(pitch*164.,px*2.54)));
+    vec2 tuft=textureLod(lockTile,uv+vec2(.13,.21)*combStyle.w,level).rg-128./255.;
+    // A crossing layer is shorter and less dense. Its highlights shift
+    // separately so adjacent locks do not flash as a single sheet.
+    vec2 fly=vec2(a*.47746483-.013*bend+.021*root+.018*sin(3.*a+7.*h),
+                  2.64*h+.047*split+.131*combStyle.w);
+    vec2 ends=textureLod(strandTile,fly,level+.42).rg-.5;
+    // In the shorter locks over the ear the grain turns downwards.
+    // These wisps cross the sweep of the longer hair coming from above.
+    float fall=.027*sin(3.71*h+combStyle.w+.73*side.y)+.008*bend;
+    vec2 under=vec2(a*.318309886+fall+.005*root,h*1.41+.034*root);
+    vec2 lower=textureLod(lockTile,under,level).rg-128./255.;
+    float band=grain(vec2(29.*side.x-20.*side.y-4.*h,35.*side.y+9.*h));
+    float layer=smoothstep(-.19,.44,.74*root-.42*bend+.59*band+1.53*lower.r);
+    float scatter=1.93*tuft.r+.94*ends.r+.25*bend+.14*root+.32*band;
+    scatter=mix(scatter,scatter*.41+lower.r*1.52+.23*band-.078,layer);
+    light=mix(light,light*.18+scatter,strength);
+    float tilt=mix(tuft.g,lower.g,layer);
+    fibreGlint.x+=strength*(.66*tilt+.23*ends.g+.11*bend);
+    fibreGlint.y*=1.+strength*clamp(2.07*tuft.r+.85*lower.r+.77*tilt+1.29*ends.g,-.75,1.19);
+    // Slightly different pigment per lock, most visible in fair hair.
+    float sun=strength*smoothstep(.04,.24,hairTint.r);
+    float tint=clamp(band+.91*tuft.r+.59*lower.r,-.64,.64);
+    col*=1.+sun*(tint*vec3(.11,.23,.46)+vec3(-.054,-.02,.079));
    }
    fibreGlint.x+=strength*(.18*wisps+.05*clump);
    fibreGlint.y*=1.+strength*clamp(2.18*wisps+.56*clump+.84*split,-.84,1.9);
