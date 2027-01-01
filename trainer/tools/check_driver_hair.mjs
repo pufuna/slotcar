@@ -35,10 +35,23 @@ function check(id){
  const s={triggerInput:0,pilotBrake:.55,pilotStep:0,v:8};
  const envelope=new Box3(),line=new Box3(),hit=new Vector3(),ray=new Ray(),target=new Vector3();
  const initial=[-11,11,0,1.8,1.8,-1.8,0,0];
- for(let frame=0;frame<65;frame++){
-  s.clock=frame/12;
-  const x=initial[frame]??Math.tanh(Math.cos(s.clock*4)*6)*9;
-  drivePose(rig,s,target.set(x,.3,-1.2),false);
+ for(let frame=0;frame<137;frame++){
+  if(frame<65){
+   s.clock=frame/12;
+   const x=initial[frame]??Math.tanh(Math.cos(s.clock*4)*6)*9;
+   target.set(x,.3,-1.2);
+  }else{
+   // Track a car just in front of the controller, then look back
+   // across the room. Sample the lag after both hard reversals.
+   const k=frame-65;
+   s.clock=64/12+(k+1)/30;
+   if(k<12||k>=48&&k<60)target.set(.05,0,-.24);
+   else if(k<24)target.set(-9,.32,-1.6);
+   else if(k<36)target.set(9,.32,-1.6);
+   else if(k<48)target.set(-8,.24,-1.1);
+   else target.set(1,.32,-9);
+  }
+  drivePose(rig,s,target,false);
   // Examine both limits of the turn, then a straight and a raised head.
   if(frame<4){
    j.head.rotation.set(frame===3?-.093:.05,[1.09,-1.09,0,0][frame],0,'YXZ');

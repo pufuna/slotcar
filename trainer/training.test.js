@@ -17318,8 +17318,13 @@ test('Hair and comb direction stay identical for the same outfit in all slots an
    const g=mesh.geometry,{finish,position,skinIndex}=g.attributes;
    const points=[];
    for(let i=0;i<finish.count;i++)if(finish.getZ(i)===-3){
-    assert.equal(mesh.skeleton.bones[skinIndex.getX(i)].name,'head');
-    points.push(position.getX(i),position.getY(i),position.getZ(i),finish.getY(i));
+    const loose=cut===3&&finish.getY(i)===2&&position.getY(i)<.045;
+    assert.equal(mesh.skeleton.bones[skinIndex.getX(i)].name,loose?'tail':'head');
+    const w=g.attributes.skinWeight.getY(i);
+    const joint=w?mesh.skeleton.bones[skinIndex.getY(i)].name:'';
+    const bind=['','tail','tailShort','tailCentre','tailLong'].indexOf(joint);
+    assert.ok(bind>=0);
+    points.push(position.getX(i),position.getY(i),position.getZ(i),finish.getY(i),bind,w);
    }
    assert.ok(points.length>900&&points.every(Number.isFinite));
    assert.deepEqual(points,reference??=points);
@@ -18085,14 +18090,20 @@ test('Ponytail stays pinned at the elastic, pauses with the heat and resets on r
  for(let i=0;i<finish.count;i++){
   if(finish.getZ(i)!==-3||finish.getY(i)!==2)continue;
   const y=position.getY(i),w=skinWeight.getY(i);
-  assert.equal(bones[skinIndex.getX(i)],j.head);
   assert.ok(Math.abs(skinWeight.getX(i)+w-1)<1e-6);
-  if(w>0)assert.equal(bones[skinIndex.getY(i)],j.tail);
-  if(y>=.086){assert.equal(w,0);fixed++}
-  else if(y<=.054){
-   assert.equal(w,1);
+  const a=bones[skinIndex.getX(i)],b=bones[skinIndex.getY(i)];
+  if(y<.045){
+   assert.equal(a,j.tail);
+   assert.ok([j.tailCentre,j.tailShort,j.tailLong].includes(b));
+   if(y<=-.012)assert.equal(w,1);
    if(y<-.015)tips.add(y);
-  }else if(w>0&&w<1)blend++;
+  }else{
+   assert.equal(a,j.head);
+   if(w>0)assert.equal(b,j.tail);
+   if(y>=.086){assert.equal(w,0);fixed++}
+   else if(y<=.054)assert.equal(w,1);
+   else if(w>0&&w<1)blend++;
+  }
  }
  assert.ok(fixed&&blend&&tips.size>=18);
  const state={clock:0,triggerInput:.5,pilotBrake:.55,pilotStep:0,v:9};
@@ -18102,21 +18113,24 @@ test('Ponytail stays pinned at the elastic, pauses with the heat and resets on r
  drivePose(rig,state,target,false);
  const band=bone=>new Vector3(-.003,.095,-.124).applyQuaternion(bone.quaternion).add(bone.position);
  assert.ok(band(j.head).distanceTo(band(j.tail))<1e-8);
- assert.ok(Math.abs(rig.tailYaw-rig.yaw)>.2);
- const sample=()=>[rig.tailYaw,rig.tailRate,...j.tail.position.toArray(),...j.tail.quaternion.toArray()];
+ assert.ok(Math.abs(rig.tailMotion.root.yaw-rig.yaw)>.2);
+ const sample=()=>[JSON.stringify(rig.tailMotion),...[j.tail,j.tailCentre,j.tailShort,j.tailLong]
+  .flatMap(b=>[...b.position.toArray(),...b.quaternion.toArray()])];
  const paused=sample();
  for(let i=0;i<10;i++)drivePose(rig,state,target,false);
  assert.deepEqual(sample(),paused);
  for(const clock of [0,1]){
   target.x*=-1;state.clock=clock;
   drivePose(rig,state,target,false);
-  assert.equal(rig.tailYaw,rig.yaw);
-  assert.equal(rig.tailRate,0);
+  for(const key of ['root','short','long']){
+   assert.equal(rig.tailMotion[key].yaw,rig.yaw);
+   assert.equal(rig.tailMotion[key].rate,0);
+  }
  }
  releaseStanding(rig);
  for(const cut of [0,1,2,4,5]){
   const other=steward(id,true,localStyle({cut}));
-  assert.equal(other.joints.tail,undefined);
+  assert.equal(Object.keys(other.joints).some(k=>k.startsWith('tail')),false);
   releaseStanding(other);
  }
 });
@@ -18126,17 +18140,18 @@ test('Ponytail motion follows the same turn at 30, 60 and 144 Hz and settles aft
   const rig={},angles=[];
   for(let n=0;n<=3*hz;n++){
    rig.yaw=Math.min(n/hz,1);
-   const swing=followTail(rig,1/hz);
-   assert.ok(Math.abs(swing)<=.32);
-   if(n%(hz/6)===0)angles.push(swing);
+   const {swing,shortBend,longBend}=followTail(rig,1/hz);
+   assert.ok(Math.abs(swing)<=.32&&Math.abs(shortBend)<=.19&&Math.abs(longBend)<=.225);
+   if(n%(hz/6)===0)angles.push([swing,shortBend,longBend]);
   }
   return angles;
  }
  const slow=sample(30);
- assert.ok(slow[6]>.04&&slow[7]<0&&Math.abs(slow.at(-1))<1e-5);
+ assert.ok(slow[6][0]>.04&&slow[7][0]<0&&Math.abs(slow.at(-1)[0])<1e-5);
+ assert.ok(slow.at(-1).every(angle=>Math.abs(angle)<.0001));
  for(const hz of [60,144]){
   const fast=sample(hz);
-  slow.forEach((angle,k)=>assert.ok(Math.abs(angle-fast[k])<1e-10));
+  slow.forEach((row,k)=>row.forEach((angle,i)=>assert.ok(Math.abs(angle-fast[k][i])<1e-10)));
  }
 });
 
@@ -18709,7 +18724,8 @@ test('The angled elastic holds a narrow tail at the pivot while the moving ends 
   const x=[],y=[];
   let fixed=0,rim=0,inner=Infinity,outer=0;
   for(let i=0;i<finish.count;i++){
-   if(mesh.skeleton.bones[skinIndex.getX(i)]!==j.head)continue;
+   const joint=mesh.skeleton.bones[skinIndex.getX(i)];
+   if(joint!==j.head&&joint!==j.tail)continue;
    const lateral=position.getX(i)*1000+3;
    const up=position.getY(i)*1000-95,back=position.getZ(i)*1000+124;
    // Local tangent and normal at the tie. Test the actual geometry,
@@ -18763,4 +18779,63 @@ test('Both gathered cuts have swept temple strands and individually wound locks 
   releaseStanding(rig);
  }
  assert.ok(knots.size>=4);
+});
+
+test('Short and long ponytail ends flex independently and stay coupled to the same bundle',()=>{
+ const rig=standingRig(2),{mesh,joints:j}=rig;
+ const {finish,position,skinIndex}=mesh.geometry.attributes;
+ const tips=new Map([[j.tailShort,[]],[j.tailCentre,[]],[j.tailLong,[]]]);
+ const bones=mesh.skeleton.bones;
+ for(let i=0;i<finish.count;i++){
+  if(finish.getZ(i)!==-3||finish.getY(i)!==2||position.getY(i)>-.008)continue;
+  const joint=bones[skinIndex.getY(i)];
+  tips.get(joint).push(i);
+ }
+ for(const ids of tips.values())assert.ok(ids.length>=6);
+ const anchor=b=>new Vector3(.003,.045,-.146).applyQuaternion(b.quaternion).add(b.position);
+ const point=new Vector3(),rest=new Vector3();
+ let peakShort=0,peakLong=0,reverse=false;
+ for(let frame=0;frame<=120;frame++){
+  rig.yaw=MathUtils.smoothstep(frame,1,7)*.96;
+  j.head.rotation.set(.08,rig.yaw,0,'YXZ');
+  const motion=followTail(rig,1/30);
+  gaze(j,1,0,0,motion);
+  mesh.updateMatrixWorld(true);
+  for(const [joint,ids] of tips){
+   assert.ok(anchor(joint).distanceTo(anchor(j.tail))<1e-10);
+   let max=0;
+   for(const i of ids){
+    rest.fromBufferAttribute(position,i).applyQuaternion(j.tail.quaternion).add(j.tail.position);
+    mesh.getVertexPosition(i,point);
+    max=Math.max(max,point.distanceTo(rest));
+   }
+   assert.ok(max<.021);
+   if(joint===j.tailShort)peakShort=Math.max(max,peakShort);
+   if(joint===j.tailLong)peakLong=Math.max(max,peakLong);
+   if(frame===120)assert.ok(max<1e-6);
+  }
+  if(frame>7&&motion.longBend<-.005)reverse=true;
+ }
+ assert.ok(peakShort>.0008&&peakLong>peakShort+.002&&reverse);
+ releaseStanding(rig);
+});
+
+test('A quick change of direction keeps the tip response independent of render intervals',()=>{
+ function trace(rate){
+  const rig={},sequence=[];
+  for(const yaw of [0,.83,-.97,.45,-.66,0,0,0]){
+   const initial=rig.yaw??0;
+   for(let i=1;i<=rate;i++){
+    rig.yaw=initial+(yaw-initial)*i/rate;
+    const m=followTail(rig,1/(6*rate));
+    if(i===rate)sequence.push(m.swing,m.shortBend,m.longBend);
+   }
+  }
+  return sequence;
+ }
+ const slow=trace(5);
+ for(const rate of [10,24]){
+  const fast=trace(rate);
+  slow.forEach((v,i)=>assert.ok(Math.abs(fast[i]-v)<1e-10));
+ }
 });

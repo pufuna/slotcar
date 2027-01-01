@@ -71,7 +71,7 @@ export function triggerPosition(s,settings){
  return clamp(s.triggerInput,0,1);
 }
 
-export function gaze(j,open,shift,pitch=0,swing=0){
+export function gaze(j,open,shift,pitch=0,tailMotion){
  const {head,neck,torso}=j;
  // Turning the skull against a fixed collar would compress the blended
  // rings. Let the skin follow part of the twist around the neck centre
@@ -80,7 +80,7 @@ export function gaze(j,open,shift,pitch=0,swing=0){
  neck.position.set(0,0,.018).applyQuaternion(neck.quaternion);
  neck.position.y+=.57;neck.position.z-=.006;
  aimEyes(j,open,shift,pitch);
- if(j.tail)hangTail(j,swing);
+ if(j.tail)hangTail(j,tailMotion);
 }
 
 // A racing stance keeps the elbows just outside the ribcage. Fix the
@@ -140,7 +140,7 @@ export function drivePose(rig,s,target,cut,settings,time=s.clock){
   rig.glance=clamp((yaw-rig.yaw)*.009,-.0026,.0026);
   rig.eyePitch=clamp(elevation-rig.pitch,-.096,.154);
  }
- gaze(j,open,rig.glance,rig.eyePitch,j.tail?followTail(rig,elapsed):0);
+ gaze(j,open,rig.glance,rig.eyePitch,j.tail?followTail(rig,elapsed):undefined);
  // Move the wrists together with the breath, leaving all three plugs
  // untouched. Only the free end of the leads inherits this translation.
  const shift=j.strainRelief.position,tempo=1.27+.067*(id%7);

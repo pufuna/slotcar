@@ -192,7 +192,9 @@ function person(index,driver,photo,outfit,unplugged=false){
   patch(dark,[-13,297,144],23,29);
   for(let y=0;y<3;y++)patch(0x607080,[14,308-y*9,144],20,3);
  }
- if(driver&&style.cut==='tied')attach('tail');
+ if(driver&&style.cut==='tied'){
+  attach('tail');attach('tailCentre');attach('tailShort');attach('tailLong');
+ }
  if(driver)attach('neck');
  const firstHead=count();
  attach('head');
@@ -285,7 +287,7 @@ function person(index,driver,photo,outfit,unplugged=false){
  if(driver){
   attribute('finish',scratch.surfaces,3);
   attribute('nail',scratch.nails,4);
-  if(joints.tail)weightTail(geometry,slots.tail);
+  if(joints.tail)weightTail(geometry,slots);
   // A zero-weight eye reference gives head vertices the current blink
   // amount without adding a uniform or moving the skull with the iris.
   for(let i=0;i<size;i++)if((scratch.surfaces[i*3+2]===-6||scratch.surfaces[i*3+2]===-8)&&!scratch.weights[i*4+1])

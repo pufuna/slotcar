@@ -4,51 +4,86 @@ const {smoothstep,clamp}=MathUtils;
 const hump=x=>Math.exp(-x*x);
 const pivot=new Vector3(-.003,.095,-.124);
 
-// Keep the band and the hair above it rigid on the head. Only the
-// portion below it is affected by the second transform.
-export function weightTail(g,slot){
+// The cloth band stays on the skull. The next section turns at the
+// elastic and the lower end curves about the centre of the loose hair.
+// Only two bones are needed per vertex, including the fine edge strands.
+const bend=new Vector3(.003,.045,-.146);
+export function weightTail(g,slots){
  const {position,finish,skinWeight,skinIndex}=g.attributes;
  for(let i=0;i<finish.count;i++){
   if(finish.getZ(i)!==-3||finish.getY(i)!==2)continue;
+  const y=position.getY(i);
+  if(y<bend.y){
+   const w=1-smoothstep(y,-.012,bend.y);
+   // The ribbons name their tip joint as they are created. The solid
+   // centre of the tail follows the mean of the two outer motions.
+   const tip=skinIndex.getY(i)||slots.tailCentre;
+   skinIndex.setXY(i,slots.tail,tip);
+   skinWeight.setXY(i,1-w,w);
+   continue;
+  }
   // The inner slope of the band reaches below 86 mm. Keep the
   // adjacent roots attached to the skull even in a fast turn.
   const inside=clamp(position.getZ(i)+.124,0,.012);
-  const w=1-smoothstep(position.getY(i),.054,.086-inside);
-  if(w>0){
-   skinIndex.setY(i,slot);
-   skinWeight.setXY(i,1-w,w);
-  }
+  const w=1-smoothstep(y,.054,.086-inside);
+  skinIndex.setY(i,slots.tail);
+  skinWeight.setXY(i,1-w,w);
  }
 }
 
-export function hangTail({head,tail},swing=0){
+const offset=new Vector3();
+function anchor(joint,parent,point){
+ joint.position.copy(point).applyQuaternion(parent.quaternion).add(parent.position);
+ joint.position.sub(offset.copy(point).applyQuaternion(joint.quaternion));
+}
+function curl(joint,tail,angle){
+ joint.quaternion.copy(tail.quaternion);
+ joint.rotateZ(angle);
+ anchor(joint,tail,bend);
+}
+export function hangTail({head,tail,tailCentre,tailShort,tailLong},motion){
  // Counter some of the head pitch, allowing room for the nape.
  const pitch=clamp(.65*(head.rotation.x-.05),-.12,.17);
  tail.quaternion.copy(head.quaternion);
- tail.rotateX(-pitch);tail.rotateZ(swing);
- tail.position.copy(pivot).applyQuaternion(head.quaternion).add(head.position);
- tail.position.sub(offset.copy(pivot).applyQuaternion(tail.quaternion));
+ tail.rotateX(-pitch);tail.rotateZ(motion?.swing??0);
+ anchor(tail,head,pivot);
+ const short=motion?.shortBend??0,long=motion?.longBend??0;
+ curl(tailCentre,tail,.5*(short+long));
+ curl(tailShort,tail,short);
+ curl(tailLong,tail,long);
 }
-const offset=new Vector3();
 
-// The ends lag a turn, overshoot slightly and settle. Integrate the
-// damped spring analytically so rendering a paused frame adds no motion.
+// Exact damped response to a linear change in head angle over a tick.
+// Each length follows the same input. Cascading one sampled spring into
+// the next would make the lag of the tips dependent on the frame rate.
+function advance(state,start,yaw,dt,damping,frequency){
+ const decay=Math.exp(-damping*dt),c=cos(frequency*dt),s=sin(frequency*dt)/frequency;
+ const omega2=frequency**2+damping**2;
+ const rate=(yaw-start)/dt,lag=2*damping*rate/omega2;
+ const delta=state.yaw-start+lag,v=state.rate-rate;
+ state.yaw=yaw-lag+decay*(delta*c+(v+damping*delta)*s);
+ state.rate=rate+decay*(v*c-(damping*v+omega2*delta)*s);
+}
 export function followTail(rig,dt){
  const yaw=rig.yaw;
- if(dt<0||dt>.5||rig.tailYaw===undefined){
-  rig.tailAim=rig.tailYaw=yaw;rig.tailRate=0;
- }else if(dt>0){
-  const decay=Math.exp(-5.4*dt),c=cos(9*dt),s=sin(9*dt)/9;
-  // Linear input over this tick avoids anticipating a fast head turn
-  // on a lower frame rate. Subtract the moving particular solution.
-  const omega2=81+5.4**2;
-  const rate=(yaw-rig.tailAim)/dt,lag=10.8*rate/omega2;
-  const delta=rig.tailYaw-rig.tailAim+lag,v=rig.tailRate-rate;
-  rig.tailYaw=yaw-lag+decay*(delta*c+(v+5.4*delta)*s);
-  rig.tailRate=rate+decay*(v*c-(5.4*v+omega2*delta)*s);
-  rig.tailAim=yaw;
+ if(!rig.tailMotion||dt<0||dt>.5){
+  return rig.tailMotion={
+   aim:yaw,root:{yaw,rate:0},short:{yaw,rate:0},long:{yaw,rate:0},
+   swing:0,shortBend:0,longBend:0
+  };
  }
- return .32*Math.tanh((yaw-rig.tailYaw)*1.6);
+ const m=rig.tailMotion;
+ if(dt===0)return m;
+ advance(m.root,m.aim,yaw,dt,5.4,9);
+ advance(m.short,m.aim,yaw,dt,5.1,7.5);
+ advance(m.long,m.aim,yaw,dt,3.98,5.84);
+ m.aim=yaw;
+ m.swing=.32*Math.tanh((yaw-m.root.yaw)*1.6);
+ // Use only the additional lag relative to the parent joint. Limit
+ // curvature on rapid reversals to keep the wisps close to the core.
+ m.shortBend=.19*Math.tanh((m.root.yaw-m.short.yaw)*2.1);
+ m.longBend=.225*Math.tanh((m.root.yaw-m.long.yaw)*1.74);
+ return m;
 }
 
 // The elastic lies across the sloping ponytail, normal to its centre
@@ -97,14 +132,16 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
  finish(.72,layer,-3);
  loft(hair,(bun?coil:tiedRows).map(([y,r])=>[y,r,r]),bun?26:18,
    (p,a,k)=>[hair,place(p,k,a,0,seed)]);
- // Broad locks model the body of the knot. Narrow wisps share its
- // movement, splay out from the bundle and end at different lengths.
+ // Each ribbon follows one joint along both edges. Choose by actual
+ // length, keeping the shortest strands closest to the main motion.
  const total=bun?23:27;
  const length=bun?10:8;
  for(let n=0;n<total;n++){
   const phase=2*PI*n/total+seed;
   const u=sin(n*8.15+seed),v=cos(n*1.517+seed);
   const fine=n%3===0;
+  const trim=12.4*u+4*v-1.6;
+  const tip=bun?undefined:trim>3?'tailShort':trim< -6?'tailLong':'tailCentre';
   for(let k=0;k<=length;k++){
    const t=k/length,j=count(),s=sin(PI*t);
    const spread=(fine?.009:bun?.068:.14)*(.88+.21*v)*(.044+.956*s);
@@ -118,10 +155,10 @@ export function gatheredHair({loft,finish,count,vertex,triangles,reduced},hair,a
     if(bun){
      p.y+=.67*s*v;p.z-=.89*v*s;
     }else{
-     p.y+=(12.4*u+4*v-1.6)*(1-t)**3;
+     p.y+=trim*(1-t)**3;
      p.x+=4*v*(1-t)**2;
     }
-    vertex(p.x,p.y,p.z,hair,value*(.94+.23*cos(n*2.15)+.085*side));
+    vertex(p.x,p.y,p.z,hair,value*(.94+.23*cos(n*2.15)+.085*side),0,tip);
    }
    if(k){
     triangles.push(j-2,j-1,j,j,j-1,j+1);
