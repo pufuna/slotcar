@@ -35,6 +35,7 @@ export function driverSurface(shader,style,id){
     float dome=smoothstep(.007,.012,position.z);
     objectNormal=normalize(position-vec3(0.,0.,.0059*dome));
    }
+   if(finish.z== -.25)objectNormal=normalize(vec3(position.x*23.,-.61,(position.z-.025)*15.));
    vec3 scalpNormal=objectNormal;
    #include <skinnormal_vertex>
    vHeadX=vHeadZ=vec3(0.);
@@ -71,6 +72,7 @@ export function driverSurface(shader,style,id){
    vPlate=finish.y*(1.-dot(boneMatX[1].xyz,boneMatY[1].xyz));
    vFinish.y=0.;
   }
+  if(finish.z== -.25)vFinish.y=0.;
   if(finish.z== -6.)vFinish.xy=vec2(.61,0.);
   `);
  shader.fragmentShader=shader.fragmentShader
@@ -82,6 +84,7 @@ export function driverSurface(shader,style,id){
  .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+driverRelief+cornealReflection)
  .replace('void main() {',`
  varying float vPlate;
+ varying vec3 vHeadX,vHeadZ;
  uniform vec3 hairTint,scalp,expression;
  uniform float hasBeard,hasCap;
 
@@ -211,7 +214,7 @@ export function driverSurface(shader,style,id){
    float groove=spot(vec2(x*.137,0.));
    col*=1.+side*(under*relief-.21*hollow)-.31*lobule-.067*rear*groove;
   }
-  if(y>35.)col=roots(col,p,px,fine);
+  if(y>25.)col=roots(col,p,px,fine);
   return facialHair(col,p,px);
  }
  // Shade the inside of the actual bend. vPlate carries the signed

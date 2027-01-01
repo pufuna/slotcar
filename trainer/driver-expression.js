@@ -68,6 +68,11 @@ export function expressionShader(shader,state){
     displacement=move*.000125;
     displacement.yz+=.001*blink*finish.xy;
     objectNormal=normalize(objectNormal+(normalDelta+motionKey(uvKey,6)*blink)/63.);
+   }else if(finish.z== -.25){
+    // The tips share a jaw anchor. No eyelid or corneal deformation.
+    int i=int(finish.y);
+    ivec2 cell=ivec2((i%32)*8,i/32);
+    displacement=.000125*(motionKey(cell,0)*expression.x+motionKey(cell,2)*expression.y+motionKey(cell,4)*expression.z);
    }
   #endif
   #include <skinnormal_vertex>`).replace('#include <begin_vertex>',

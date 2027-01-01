@@ -17533,6 +17533,70 @@ test('Strand map keeps coverage away from the mouth, eyes, ears and atlas edges'
  }
 });
 
+test('Beard strands thin out towards the upper cheek, ear and temple without spilling across the lip',()=>{
+ const {data,width}=groomMap().image;
+ function field(x,y){
+  let sum=0;
+  for(let dy=-8;dy<8;dy++)for(let dx=-8;dx<8;dx++){
+   const k=((y+16)*4+dy)*width+(x+128)*4+dx;
+   sum+=data[2*k];
+  }
+  return sum/(256*255);
+ }
+ for(const s of [-1,1]){
+  const chin=field(5*s,5),jaw=field(69*s,32),cheek=field(60*s,47);
+  assert.ok(chin>.88&&jaw>.64&&cheek>.09&&cheek<jaw*.65);
+  const side=field(99*s,86),tip=field(100*s,99),edge=field(114*s,88);
+  assert.ok(side>.6&&tip>.22&&tip<side&&edge<tip);
+  assert.ok(field(18*s,43)>.61&&field(21*s,40)>.25);
+  assert.equal(field(7*s,37),0);
+ }
+});
+
+test('Beard tips use rigid jaw anchors on both render ranges and stay out of the lip and neck',()=>{
+ function inspect(rig,expected){
+  const {mesh,nearCount}=rig,g=mesh.geometry;
+  const {finish,position,skinWeight,skinIndex}=g.attributes;
+  const point=i=>new Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+  const tips=new Set(),sides=new Set();
+  let first;
+  for(let i=0;i<finish.count;i++){
+   if(finish.getZ(i)===-6)first??=i;
+   if(finish.getZ(i)!==-.25)continue;
+   const key=finish.getY(i),anchor=first+key;
+   assert.ok(Number.isInteger(key)&&key>=0);
+   assert.equal(finish.getZ(anchor),-6);
+   assert.equal(skinWeight.getX(anchor),1);
+   const v=point(anchor),base=point(i).lerp(point(i+2),.5),end=point(i+1);
+   assert.ok(v.y<24&&v.z>36&&base.distanceTo(v)<9);
+   assert.ok(end.y<base.y&&end.distanceTo(base)<12&&end.z>30);
+   sides.add(Math.sign(v.x));
+   for(let j=i;j<=i+2;j++){
+    assert.equal(finish.getZ(j),-.25);
+    assert.equal(finish.getY(j),key);
+    assert.equal(skinIndex.getX(j),skinIndex.getX(anchor));
+    assert.equal(skinWeight.getX(j),1);
+    tips.add(j);
+   }
+   i+=2;
+  }
+  if(expected){
+   assert.ok(sides.has(-1)&&sides.has(1)&&sides.has(0));
+   assert.ok(tips.size>=300&&tips.size<=240*3);
+   const near=g.index.array.subarray(0,nearCount).filter(v=>tips.has(v));
+   assert.equal(near.length,tips.size);
+   assert.deepEqual(near,g.index.array.subarray(nearCount).filter(v=>tips.has(v)));
+  }else assert.equal(tips.size,0);
+  releaseStanding(rig);
+ }
+ for(let id=0;id<48;id++)if(driverStyle(id).beard)inspect(steward(id,true),true);
+ const look=localStyle({cut:1,beard:1});
+ inspect(steward(0,true,look),true);
+ inspect(steward(47,true,look),true);
+ inspect(steward(4,true,localStyle({beard:0})),false);
+ inspect(prizeWinner(0,look),false);
+});
+
 test('Facial groom follows the identity across lanes, editor, animation and podium',()=>{
  function read({mesh}){
   const shader={...ShaderLib.standard,uniforms:{}};

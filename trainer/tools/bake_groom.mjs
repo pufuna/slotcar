@@ -46,37 +46,54 @@ function grow(){
  for(const s of [-1,1]){
   // Sideburn, cheek and chin. Leave the skin beside the lower lip
   // exposed. Hairs get longer and point down as they approach the chin.
-  for(let i=0;i<49400;i++){
+  for(let i=0;i<42300;i++){
    const u=rand()*118,y=rand()*112-7;
-   const tip=21-4*spot((u-12)/7)+20*step(u,12,35)+.25*Math.max(0,u-32)
-    +12*step(u,63,102)+31*step(u,87,102)+1.2*sin(u*.108+s);
-   const base=-9+.074*u+9*step(u,55,87)+29*step(u,86,114);
-   const jaw=1-step(y,tip-14,tip+3);
+   const tip=23-3*spot((u-13)/6)+17*step(u,11,32)+.28*Math.max(0,u-29)
+    +10*step(u,49,89)+39*step(u,79,103)+1.4*sin(u*.119+s);
+   const base=-9+.065*u+8*step(u,53,88)+33*step(u,84,117);
+   const jaw=1-step(y,tip-14,tip+5);
    const chin=1-step(u,14,42);
-   const lip=spot(u/5.6)*step(y,10,19)*(1-step(y,24,29));
-   const link=spot((u-22)/3.75)*step(y,20,28)*(1-step(y,38,44));
-   const trim=step(y,36,64)*(1-step(y,65,84));
-   const density=Math.max(jaw,lip,.86*link)*step(y,base-5,base+7)
-    *(1-step(u,101-7*trim,118-5*trim))*(1-step(y,97,106));
-   if(rand()>density*(.84+.16*sin(.26*u+.19*y)))continue;
-   const length=(3.12+2.35*chin+rand()*2.9)*(1-.59*Math.max(lip,link));
-   const angle=.23*sin(.059*u)+.35*step(u,62,88)+.34*signed()+.17*sin(.18*y+u*.16);
-   stroke(s*u,y,-s*angle*length,-length,.55*signed(),.92+.08*chin);
+   const lip=spot(u/6.4)*step(y,10,19)*(1-step(y,24,29));
+   const link=spot((u-23)/4.3)*step(y,20,28)*(1-step(y,38,44));
+   const trim=step(y,34,72)*(1-step(y,71,102));
+   const density=Math.max(jaw,lip,.84*link)*step(y,base-5,base+7)
+    *(1-step(u,101-4*trim,117-2*trim))*(1-step(y,99,106));
+   const patch=.17*sin(.27*u+.19*y+s)+.12*sin(.43*u-.23*y+1.6*s);
+   if(rand()>density*(.81+patch))continue;
+   // Shorter, thinner ends over the upper cheek. Adjacent hairs curl
+   // together, following the lower jaw towards the point of the chin.
+   const side=step(u,70,100),edge=step(y,tip-12,tip+3);
+   // Finish the taper before the first texel of the atlas.
+   const length=Math.min(y+15.35,(2.65+2.85*chin+rand()*3.9)*(1-.52*Math.max(lip,link))*(1-.45*edge));
+   const angle=.26*sin(.078*u)+.27*side+.35*signed()+.34*sin(.149*y+u*.146)
+    +.43*step(u,14,47)*(1-step(y,16,45))-.3*link;
+   const curl=.65*signed()+.31*sin(.32*u+.24*y);
+   stroke(s*u,y,-s*angle*length,-length,s*curl,(.88+.09*chin)*(1-.25*edge));
+  }
+  // Fine, sparse growth on the upper cheeks and around the jaw.
+  for(let i=0;i<1530;i++){
+   const u=27+87*rand(),y=rand()*88+13;
+   const limit=40+.31*(u-27)+7*step(u,48,86)+29*step(u,82,104);
+   if(y>limit+signed()*6||y<17*step(u,78,112)+14)continue;
+   const length=1.1+2.35*rand();
+   stroke(s*u,y,-s*(.22+.42*signed())*length,-length,.35*signed(),.29+.27*rand());
   }
   // Start below each nostril and sweep outwards, clear of the upper lip.
   for(let i=0;i<712;i++){
-   const x=.066+rand()*20.1;
-   const arch=50.7-6.1*step(x,7,23)+1.2*sin(x*.37);
+   const x=.066+rand()*21.6;
+   const arch=51.1-5.8*step(x,6,23)+1.4*sin(x*.39);
    const y=arch+1.35*signed()-3.4*rand();
-   const span=1.1+3.8*rand()+1.13*sin(x*.13);
+   const span=1.62+4.1*rand()+1.41*sin(x*.13);
    if(rand()<.53*(1-step(x,0,2.1))||rand()<step(x,13,22))continue;
-   const end=Math.max(42.1-3.1*step(x,10,22),y-span);
-   stroke(x*s,y,s*span*(.44+.52*rand()),end-y,.34*signed(),.76);
+   const end=Math.max(42.2-5.7*step(x,10,22),y-span);
+   stroke(x*s,y,s*span*(.37+.53*rand()),end-y,.37*signed()+s*.3,.79);
   }
   for(let i=0;i<34;i++){
    const x=1.6*rand();
    stroke(s*x,47.6+1.6*signed(),s*(x+.48),-1.6-2.7*rand(),.22*signed(),.58);
   }
+  // Keep the original brows independent of how many beard hairs grew.
+  seed=s<0?4128385850:958272381;
   // Brow roots grow upwards at the bridge and lean towards the temple.
   for(let i=0;i<560;i++){
    const x=10+rand()*38,t=(x-10)/38;

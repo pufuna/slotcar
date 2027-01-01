@@ -45,7 +45,6 @@ export const driverLight=`
  float translucency=0.;
  float fibreSheen=0.;
 
- varying vec3 vHeadX,vHeadZ;
  vec3 eyeRay=vec3(0.);
  float eyeGlint=0.;
  float eyeRadiusSq=0.;
@@ -148,6 +147,12 @@ export const driverLight=`
    float back=max(0.,-nl)*max(0.,-dot(viewDir,light.direction));
    gain+=vec3(.55,.114,.044)*back*translucency;
    lit.directDiffuse+=gain*key.color*BRDF_Lambert(mat.diffuseColor);
+   if(beardMask>0.){
+    vec3 halfVector=viewDir+key.direction;
+    float tilt=dot(whiskerAxis,halfVector)/max(.001,length(whiskerAxis)*length(halfVector));
+    float lobe=exp(-31.*(tilt-.08)*(tilt-.08));
+    lit.directSpecular+=.011*lobe*key.color*beardMask*max(0.,nl);
+   }
   }else if(eyeGlint>0.){
    vec3 delta=eyeRay-key.direction;
    float d=dot(delta,delta);
@@ -184,7 +189,7 @@ export const driverLight=`
 export const driverRelief=`
  vec3 viewX=-dFdx(vViewPosition)*1000.,viewY=-dFdy(vViewPosition)*1000.;
  bool jersey=abs(surface+1.5)<.97;
- float fold=earHeight+handHeight+denimHeight;
+ float fold=earHeight+handHeight+denimHeight+beardHeight;
  if(jersey&&pixelSize<6.)fold=drape(vPanel,vPlate)*(1.-smoothstep(2.,6.,pixelSize));
  vec2 crease=vec2(dFdx(fold),dFdy(fold));
  bool faceSkin=abs(surface+6.)<.5;
@@ -202,7 +207,7 @@ export const driverRelief=`
    float brow=spot(vec2(x/39.,(y-132.)/21.))*front;
    float lid=spot(vec2((x-30.)/19.,(y-103.)/7.))*front;
    float ear=smoothstep(67.,79.,x)*(1.-smoothstep(8.,18.,abs(z+13.)));
-   float beard=hasBeard*(1.-smoothstep(20.,69.,y))*(1.-lip);
+   float beard=beardMask;
    skinMask*=1.-.84*beard;
    translucency=ear+.17*lip;
    oil=saturate(.63*nose+.55*brow+.91*lip+.42*lid);

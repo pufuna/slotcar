@@ -1,4 +1,5 @@
 import {baseballCap} from './driver-cap.js';
+import {beardTips} from './driver-beard.js';
 import {crown} from './driver-hair.js';
 import {gatheredHair} from './driver-tail.js';
 import {inflateSync} from 'fflate';
@@ -151,6 +152,7 @@ export function portrait(tools,i,style,photo=false){
   if(!photo)reduced.push(a,b,c,d,e,f);
  }
 
+ if(style.beard&&!photo)beardTips(tools,start,i,style.hair);
  groom(tools,i,style,photo,width,ear);
  eyes(tools,i);
 }

@@ -382,7 +382,7 @@ export const hairMaterial=`
   veil*=1.-(.2+.29*buzz)*low*(1.-smoothstep(0.,28.,d));
   // Trace the short hairs downward in millimetres. Put the angular
   // seam on the forehead where this layer has already faded to zero.
-  if(low>0.&&d<44.){
+  if(low>0.&&d<44.&&d> -19.){
    float path=-87.*atan(q.x,-q.z+.00001);
    float bend=.15*sin(path*.38+combStyle.w)+.09*s;
    float strip=path+.036*d+bend*d*.33+.11*sin(.29*d+combStyle.w);
@@ -441,13 +441,40 @@ export const hairMaterial=`
    veil=mix(veil,density*(1.-ear),weight*(1.-smoothstep(27.,54.,d))*(.82-.36*buzz));
    colour*=1.+bristle*(.58-.27*buzz)*fine*weight*(1.-smoothstep(23.,55.,d));
   }
+  // Lay a final, sparse band down the curved nape. Use arc length
+  // measured from the back so hairs cross the crown UV seam. The two
+  // lower tufts sit either side of the hollow above the neck muscles.
+  if(c<-.28&&d<56.&&d> -35.){
+   float path=87.*atan(q.x,-q.z+.00001);
+   float hollow=abs(path-3.*sin(combStyle.w));
+   float contour=spot(vec2((hollow-37.)/17.,0.));
+   float tilt=.17*sin(.063*path+combStyle.w)-.1*s;
+   float strip=path+tilt*d+.37*sin(.17*d+.19*path)+.27*sin(.25*p.y+.45*path);
+   float bunch=grain(vec2(.157*strip,.058*p.y)+combStyle.w);
+   float drift=grain(vec2(.052*path+.18*combStyle.w,.023*p.y));
+   float radius=max(1.,dot(radial,radial));
+   vec3 tangent=vec3(-87.*aspect*radial.y/radius,tilt,87.*radial.x/radius);
+   float footprint=abs(dot(tangent,restX))+abs(dot(tangent,restY));
+   float lod=log2(max(1.,3.8*footprint));
+   vec2 cut=textureLod(strandTile,vec2(.0074*strip,p.y*(.055+.064*buzz))+.31*combStyle.w,lod).rg-.5;
+   float dots=grain(vec2(1.61*strip,1.53*p.y));
+   float tips=fine*mix(.89*cut.r+.48*cut.g+.34*bunch,1.1*dots+.27*cut.r,.23+.68*buzz);
+   float extent=(1.-.49*buzz)*(.77+.23*loose);
+   float hem=d+extent*(4.+4.8*contour+2.9*drift+1.9*bunch);
+   float bed=smoothstep(-9.,19.+11.*buzz+11.*hasCap,hem+2.8*bunch+6.6*tips);
+   float hairs=smoothstep(-10.,11.,hem+2.7*bunch)*smoothstep(.04,.44,tips);
+   float taper=mix(bed,1.,.43*hairs);
+   float strength=(1.-smoothstep(-.76,-.28,c))*(1.-smoothstep(27.,56.,d));
+   veil=mix(veil,taper,strength*(1.-ear)*(.79+.12*hasCap-.21*buzz));
+   colour*=1.+strength*(.49*tips+.16*bunch+.14*drift);
+  }
   skin*=1.-(.2-.11*buzz)*smoothstep(-12.,9.,d)*(1.-ear);
   scalpMask=smoothstep(-3.,12.,d)*(1.-ear);
   skin=mix(skin,scalp*(.84+.16*buzz)*(1.-(.2-.11*buzz)*smoothstep(-12.,9.,d)),scalpMask);
   return mix(skin,colour,veil);
  }
  vec3 roots(vec3 col,vec3 p,float px,float fine){
-  if(p.y<36.||p.y<117.&&p.z>54.)return col;
+  if(p.y<25.||p.y<117.&&p.z>54.)return col;
   float repeats,spread;
   vec2 flow=combField(p,0.,repeats,spread);
   return hairBase(col,p,fine,combTexture(flow,repeats,spread,px));
