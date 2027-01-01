@@ -68,6 +68,19 @@ app.whenReady().then(async()=>{
   }
  }
  assert.ok(reset===original,'Reset did not reproduce the original portrait');
+ // The hairline used to sample a neighbour outside the root layer.
+ // Exercise each cut before comparing the same pose pixel for pixel.
+ const cuts=await js("el('chooseCut').options.length");
+ const portraits=new Set();
+ for(let i=0;i<cuts;i++){
+  await js("field('chooseCut',"+i+");0");
+  portraits.add(await pixels());
+  await js("hit('outfitReset');0");
+  assert.equal(await js("el('chooseCut').selectedIndex"),0);
+  assert.ok(await pixels()===original,'Hairline changed after resetting cut '+i);
+ }
+ assert.equal(portraits.size,cuts);
+ console.log('All',cuts,'haircuts distinct and reset pixel for pixel');
  tap('Escape');await frame();
  assert.equal(await js("el('outfit').open"),false);
  assert.equal(await current(),code);

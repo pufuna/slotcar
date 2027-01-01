@@ -100,6 +100,7 @@ export function driverSurface(shader,style,id){
   return exp(-dot(p,p));
  }
  ${beardCoordinates}
+ vec3 restX,restY;
  ${hairMaterial}
  ${earMaterial}
  ${whiskers}
@@ -322,7 +323,10 @@ export function driverSurface(shader,style,id){
   return complexion(base,uv,fine);
  }
  void main() {`).replace('#include <color_fragment>',`#include <color_fragment>
-  float pixelSize=length(fwidth(vPanel))*.67;
+  // Compute screen derivatives for the whole quad before selecting
+  // a material. The hairline and skin relief share the same footprint.
+  restX=dFdx(vPanel);restY=dFdy(vPanel);
+  float pixelSize=length(abs(restX)+abs(restY))*.67;
   float fineSkin=1.-smoothstep(.38,1.22,pixelSize);
   float surface=vFinish.z;
   float nailGloss=0.;

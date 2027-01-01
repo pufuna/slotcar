@@ -326,7 +326,15 @@ export const hairMaterial=`
   float drift=.91*sin(a*22.+p.y*.09)+slope*(p.y-anchor)*smoothstep(-.9,-.2,c);
   drift+=.73*sin(68.*a+.14*p.y+combStyle.w);
   float across=158.*a+drift;
-  float wisp=mix(threads.r,grain(vec2(across,p.y*.14)),fade*(1.-smoothstep(.65,1.68,fwidth(across))));
+  // A neighbouring fragment may be above the roots and skip hairBase.
+  // Project the angular pitch onto screen space using the derivatives
+  // taken before branching. The gradient of atan also avoids its seam.
+  float aspect=114./(86.*combStyle.x);
+  vec2 radial=vec2(aspect*p.x,p.z+9.);
+  vec2 angular=vec2(aspect*radial.y,-radial.x)*(158./max(1.,dot(radial,radial)));
+  vec3 pitch=vec3(angular.x,slope*smoothstep(-.9,-.2,c),angular.y);
+  float span=abs(dot(pitch,restX))+abs(dot(pitch,restY));
+  float wisp=mix(threads.r,grain(vec2(across,p.y*.14)),fade*(1.-smoothstep(.65,1.68,span)));
   float fringe=mix(threads.g,grain(vec2(42.*a+.16*drift,p.y*.052)),fade);
   float micro=mix(wisp,threads.g,.87*(1.-loose));
   float fibres=fine*(.68*micro+.53*threads.g)+.58*fringe;

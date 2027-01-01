@@ -182,7 +182,6 @@ export const driverLight=`
 // screen derivatives, then project back onto the animated surface. Compute
 // derivatives outside the material branches so small triangles stay valid.
 export const driverRelief=`
- vec3 restX=dFdx(vPanel),restY=dFdy(vPanel);
  vec3 viewX=-dFdx(vViewPosition)*1000.,viewY=-dFdy(vViewPosition)*1000.;
  bool jersey=abs(surface+1.5)<.97;
  float fold=earHeight+handHeight+denimHeight;
