@@ -1,6 +1,6 @@
 import {cooled,dt,travelTime} from './simulation.js';
 import {guided,unseated} from './motion.js';
-import {StagedThrottle} from './stages.js';
+import {StagedThrottle,ThrottleHistory} from './stages.js';
 import {TriggerGate} from './joystick.js';
 import {LaneBrake} from './lane-brake.js';
 
@@ -28,9 +28,10 @@ export function cornerCar(start,condition){
 // A stand-alone sector. Measure distance travelled on the groove, not
 // wheel rotation or lap position. The finish may be past the timing line.
 export class CornerRun{
- constructor(start,controls,rate=1,trial=null,condition='recorded'){
+ constructor(start,controls,rate=1,trial=null,condition='recorded',manual=false){
   this.condition=trial?.condition??condition;
-  this.scoreKey=start.id+'/'+this.condition;
+  this.manual=manual&&!!trial?.hold&&trial.changeAt!=null;
+  this.scoreKey=start.id+'/'+this.condition+(this.manual?'/manual':'');
   this.start=start;this.car=cornerCar(start,this.condition);this.origin=this.car.rollTravel;
   this.goal=start.distance+1;this.rate=rate;
   this.status='ready';this.ticks=0;this.gas=0;
@@ -49,6 +50,11 @@ export class CornerRun{
   // held X may have the same first stage but different second stages.
   this.fullTick=trial?.hold?this.waitTicks+Math.round(trial.hold/(1000*dt)):0;
   this.changeAt=null;
+  if(this.manual){
+   this.padHistory=new ThrottleHistory();
+   this.pointerHistory=new ThrottleHistory();
+   this.squeeze=null;
+  }
   if(trial)Object.assign(this.keys,{maximum:Math.min(maximum,trial.full??trial.percent),rise:trial.ms,start:0});
  }
  get waitLeft(){return Math.max(0,this.waitTicks-this.ticks)*dt*1000}
@@ -66,6 +72,11 @@ export class CornerRun{
   if(this.keys.gas)this.go(time);
  }
  release(code,time){this.keys.release(code,time)}
+ pointer(value,time){
+  if(!this.manual||this.complete)return;
+  this.pointerHistory.record(time,value);
+  if(value>0)this.go(time);
+ }
  interrupt(){
   this.keys.clear();this.gate.reset();
   if(this.active)this.status='interrupted';
@@ -86,10 +97,20 @@ export class CornerRun{
   const trigger=enabled?command:0;
   if(this.status==='ready'&&enabled&&raw>.08&&trigger>0)this.go(now);
   if(!this.active)return;
+  // Don't apply a newly sampled trigger retroactively to the whole
+  // previous frame. Sub-frame changes from keys and mouse keep their
+  // own timestamps, even when the exercise is slowed to quarter speed.
+  if(this.manual)this.padHistory.record(now,trigger);
   const period=dt*1000/this.rate;
   const count=Math.floor((now-this.since+1e-7)/period);
   while(this.active&&this.ticks<count){
-   const target=this.keys.at(this.since+(this.ticks+.5)*period);
+   const at=this.since+(this.ticks+.5)*period;
+   const target=this.keys.at(at);
+   if(this.manual){
+    const request=Math.max(target,this.padHistory.at(at),this.pointerHistory.at(at));
+    this.tick(this.ticks<this.waitTicks?0:this.keys.sample(request,dt),brake,step);
+    continue;
+   }
    // Consume releases even during the delay. Never play back a short
    // tap after the driver has already released the trigger.
    // The second step only raises the ceiling. Never inject throttle
@@ -103,7 +124,14 @@ export class CornerRun{
  tick(gas,brake,step){
   if(!this.active)return;
   const s=this.car,from=this.distance,v=s.v,wheel=s.wheelSpeed;
-  if(this.fullTick&&this.ticks===this.fullTick)this.changeAt=from;
+  if(this.manual){
+   // The threshold matches the whole percentage on the live gas meter.
+   // Measure the first actual command at the class stop, before the car
+   // moves or leaves the slot, rather than the target on the strip.
+   if(!this.squeeze&&Math.round(gas*100)>=this.keys.maximum){
+    this.squeeze={tick:this.ticks,distance:from,deltaMs:Math.round((this.ticks-this.fullTick)*dt*1000)};
+   }
+  }else if(this.fullTick&&this.ticks===this.fullTick)this.changeAt=from;
   this.gas=gas;
   s.tick(gas,brake,step);
   this.ticks++;

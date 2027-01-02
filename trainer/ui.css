@@ -3054,10 +3054,26 @@ body.screening main:after{display:none}
 #cornerOpen{position:absolute;top:-3px;height:13px;width:3px;background:#1f6299;outline:1px solid white;transform:translateX(-50%)}
 #cornerOpen:after{content:'';position:absolute;top:-3px;left:-3px;border:solid transparent;border-width:5px 4.5px 0;border-top-color:#1f6299}
 #cornerFull{position:absolute;top:-1px;width:9px;height:9px;background:#643e9f;border-radius:1px;outline:1.5px solid white;transform:translateX(-50%) rotate(45deg)}
+#cornerActual{position:absolute;top:7px;transform:translateX(-50%);border:solid transparent;border-width:0 6px 8px;border-bottom-color:#ae4f0e;filter:drop-shadow(0 1px 0 white)}
+#cornerDeck.manual .cornerStrip{margin-bottom:19px}
+#cornerTiming{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 10px 8px;font:700 13px Manrope;font-variant-numeric:tabular-nums}
+#cornerAim:before,#cornerMeasured:before{content:'';display:inline-block;margin:0 8px 1px 1px;width:8px;height:8px;background:#643e9f;transform:rotate(45deg)}
+#cornerMeasured:before{background:none;transform:none;width:0;height:0;border:solid transparent;border-width:0 5px 8px;border-bottom-color:#ae4f0e}
+#cornerOffset{color:#522f85}
+#lapBook #cornerManual{font:800 12px Manrope;background:#fff;color:#51357a;border-radius:6px;padding:0 10px;height:28px;gap:6px}
+#lapBook #cornerManual:hover{box-shadow:inset 0 0 0 1px #68459d}
+#cornerManual:before{content:'M';font:800 11px Manrope;border:1px solid #51357a60;padding:0 4px;border-radius:4px}
+.gamepad #cornerManual:before{content:'RB'}
+#cornerDeck.manual #cornerPreset{background:#f0e9fa;color:#51357a}
 #cornerAngle{margin-right:auto}
 #cornerDeck .filmButtons>*{padding-inline:12px}
 #lapBook #cornerPower{min-width:85px;user-select:none;touch-action:none}
 #lapBook #cornerPower.pressed{background:var(--good)}
+#lapBook #cornerDeck.manual #cornerPower{cursor:ew-resize;padding:3px;display:grid;grid-template-columns:repeat(2,1fr);background:#443936;color:white}
+#cornerPower span{display:flex;align-items:center;justify-content:center;height:100%;min-width:52px;border-radius:6px}
+#cornerPower span:first-child{background:#675288}
+#cornerPower span:last-child{background:#af3625}
+#lapBook #cornerPower.pressed:not(.full) span:first-child,#lapBook #cornerPower.full span:last-child{background:#08775e;box-shadow:inset 0 0 0 1.5px white}
 .cornerKeys,.cornerPad{justify-content:center;gap:20px;margin-top:10px;font-size:11px;text-align:center}
 .cornerPad,.gamepad .cornerKeys{display:none}
 .gamepad .cornerPad{display:block}

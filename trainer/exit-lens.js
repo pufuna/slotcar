@@ -3,7 +3,7 @@ export const filmAngles=['За моделью','Сверху','Сбоку','Пр
 
 // The first three views stay oriented to the road during a spin.
 // The transmission view travels with the chassis instead.
-export function filmLens(camera,course,track,index,scale,{body,distance,exercise=false,braking=false,compact=false},angle){
+export function filmLens(camera,course,track,index,scale,{body,distance,exercise=false,braking=false,compact=false,band},angle){
  const {x,y,z}=body,h=y+.012*scale;
  const size=Math.max(.78,scale)*Math.max(1,1.35/camera.aspect);
  // Leave room for the practice controls below the car, with a wider
@@ -14,7 +14,15 @@ export function filmLens(camera,course,track,index,scale,{body,distance,exercise
  // Keep the rear edge above the controls even at the 560 px minimum.
  // Widen the shot without backing into the wall or the deck of a bridge.
  if(compact&&!rear)camera.fov+=braking?6:3;
- const framing=braking?(compact?.155:.125):exercise?.085:compact?.075:0;
+ let framing=braking?(compact?.155:.125):exercise?.085:compact?.075:0;
+ if(exercise&&band&&band.bottom>band.top){
+  // Keep the focus halfway between the title and the actual controls.
+  // Open the field of view for short windows without moving the camera
+  // into a bridge or changing the cut used by the transmission view.
+  framing=.5-(band.top+band.bottom)/2;
+  const widen=Math.max(1,.45/(band.bottom-band.top));
+  if(widen>1)camera.fov=360/Math.PI*Math.atan(Math.tan(camera.fov*Math.PI/360)*widen);
+ }
  if(framing)camera.setViewOffset(camera.aspect,1,0,framing,camera.aspect,1);
  else if(camera.view?.enabled)camera.clearViewOffset();
  if(rear){

@@ -23016,6 +23016,30 @@ test('Full release map handles continuous throttle, the timing line and the last
  }
 });
 
+test('Corner practice frames all four cameras between the actual controls and clears the offset on replay',()=>{
+ const camera=new PerspectiveCamera(35,920/560,.005,50);
+ const band={top:67/560,bottom:282/560},c=circuit('ufa'),t=lane(7,c);
+ const rotation=new Euler();
+ for(const {id} of classes){
+  const car=tunedProfile(id),[length,width,center=0]=bodyBox(car);
+  for(const distance of [0,5,12,23,28.139]){
+   const body=guided(t.pose(distance),.68,car,.04,t,distance);
+   rotation.set(0,-body.yaw,body.pitch,'YXZ');
+   for(let a=0;a<filmAngles.length;a++){
+    filmLens(camera,c,t,7,car.scale,{body,distance,exercise:true,band},a);
+    const axle=id==='f132'?-.044:-.051*car.scale;
+    for(const x of a===driveAngle?[axle]:[center-length,center+length])for(const side of [-1,1]){
+     const point=new Vector3(x,0,width*side).applyEuler(rotation).add(new Vector3(body.x,body.y,body.z));
+     const y=(1-point.project(camera).y)/2;
+     assert.ok(y>band.top&&y<band.bottom,id+' angle '+a+' at '+distance+' projected to '+y);
+    }
+   }
+   filmLens(camera,c,t,7,car.scale,{body,distance},0);
+   assert.equal(camera.view.enabled,false);assert.equal(camera.fov,35);
+  }
+ }
+});
+
 test('Full release panel raises the view temporarily and returns to a centred replay',()=>{
  const camera=new PerspectiveCamera(35,16/9,.005,50);
  const body={x:2,y:0,z:1,yaw:.5,pitch:.1},p=new Vector3(2,.012,1);
@@ -23271,6 +23295,74 @@ test('Two-step gas never forces a released, partial or disconnected controller u
  pad.update(51,'pad',1,1,.55,0);assert.equal(pad.gas,.3);
  pad.update(81,'pad',.4,.4,.55,0);assert.equal(pad.gas,.4);
  pad.update(100,null,0,0,.55,0);assert.equal(pad.status,'interrupted');
+});
+
+test('Manual squeeze uses the first tick at the class stop, including an early deslot and a missed target',()=>{
+ const {s,r}=recordedReapplication(),[start]=cornerStarts(r),keys=cornerControls();
+ const snapshot=()=>JSON.stringify([s.previous,s.laps,s.tyres,s.mechanics,s.contact.lane,s.motorTemp,keys,r]);
+ const before=snapshot(),trial=cornerSurvey(start,keys,.55,0,'recorded',0,'early').best;
+ const auto=new CornerRun(start,keys,1,trial);
+ auto.press('Space',0);auto.update(1000,null,0,0,.55,0);
+ for(const [ms,state] of [[0,'off'],[150,'off'],[200,'finished'],[225,'finished'],[300,'finished']]){
+  for(const rate of [.25,.5,1]){
+   const run=new CornerRun(start,keys,rate,trial,'recorded',true);
+   assert.notEqual(run.scoreKey,auto.scoreKey);
+   run.press('KeyV',100);run.press('Space',100+ms/rate);
+   if(ms<240){
+    run.release('Space',100+240/rate);
+    run.press('Space',100+245/rate);
+   }
+   run.update(2000,null,0,0,.55,0);
+   assert.equal(run.status,state);
+   if(ms===300)assert.equal(run.squeeze,null);
+   else{
+    assert.equal(run.squeeze.tick,ms*.24);
+    assert.equal(run.squeeze.deltaMs,ms-200);
+    if(ms===200)assert.equal(run.squeeze.distance,trial.changeAt);
+    if(ms===0)assert.equal(run.squeeze.distance,0);
+   }
+  }
+ }
+ assert.equal(snapshot(),before);
+});
+
+test('Manual squeeze times a moving trigger at its sample, never at the beginning of a slow frame',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ keys.setMaximum(93);
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',25,'early').rows[1].cells[2];
+ const run=new CornerRun(start,keys,1,trial,'recorded',true);
+ const sample=(t,gas)=>run.update(t,'USB',gas,gas,.55,0);
+ sample(0,1);assert.ok(run.gate.waiting);assert.equal(run.status,'ready');
+ sample(30,0);sample(100,.55);sample(125,.55);
+ assert.equal(run.gas,0);
+ sample(250,.91);assert.equal(run.gas,.55);
+ sample(275,1);assert.equal(run.squeeze,null);
+ assert.equal(run.gas,.91);
+ sample(280,0);
+ assert.equal(run.squeeze.tick,42);assert.equal(run.squeeze.deltaMs,0);
+ assert.equal(run.gas,.93);
+ sample(285,0);assert.equal(run.gas,0);
+ run.update(290,null,0,0,.55,0);
+ assert.equal(run.status,'interrupted');
+});
+
+test('Manual squeeze keeps independent mouse, keyboard and trigger histories between frames',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',50,'early').rows[1].cells[0];
+ const run=new CornerRun(start,keys,1,trial,'recorded',true);
+ run.pointer(.55,0);run.pointer(1,12);run.pointer(0,32);
+ run.update(62,null,0,0,.55,0);
+ assert.equal(run.gas,0);assert.equal(run.squeeze,null);
+ run.press('KeyZ',65);run.pointer(.55,70);run.pointer(1,100);run.pointer(0,105);
+ run.update(113,null,0,0,.55,0);
+ assert.equal(run.gas,.3);assert.equal(run.squeeze.deltaMs,0);
+ assert.equal(run.squeeze.tick,24);
+ const first=run.squeeze;
+ run.press('Space',114);run.update(130,null,0,0,.55,0);
+ assert.equal(run.gas,1);assert.equal(run.squeeze,first);
+ const late=cornerSurvey(start,keys,.55,0,'recorded',0,'late').rows[0].cells[0];
+ assert.equal(new CornerRun(start,keys,1,late,'recorded',true).manual,false);
+ assert.equal(new CornerRun(start,keys,1,null,'recorded',true).manual,false);
 });
 
 test('Delayed opening never queues a released press or starts the ramp before the brake interval ends',()=>{

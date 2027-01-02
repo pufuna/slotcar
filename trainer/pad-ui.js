@@ -239,7 +239,7 @@ export function padUI(ui){
       else if(action==='accept'&&$('gasSheet').contains(document.activeElement))document.activeElement.click();
       mark(available($('gasSheet'))?document.activeElement:initial(menu));return;
      }
-     const key={camera:'cornerTune',accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry'}[action];
+     const key={camera:'cornerTune',accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry',next:'cornerManual'}[action];
      if(key){if(available($(key)))$(key).click()}
      else if(action==='up'||action==='down'){
       if(available($('cornerRate')))adjust($('cornerRate'),action==='up'?1:-1);

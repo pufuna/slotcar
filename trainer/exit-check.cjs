@@ -4,6 +4,7 @@
 // --tail captures the same frame from the chase and drive cameras.
 // --delay checks the pre-throttle wait in a drill and the launch table.
 // --two-step checks a held trigger, the shift point and return to normal.
+// Add --manual to test the pilot's timing, gamepad and manual retry.
 // --brake checks the zero-throttle forecast and return to the original graph.
 // --pickup checks the guide replay. --sequence --shots DIR saves a
 // separate frame at every 240 Hz tick around the actual release.
@@ -48,6 +49,15 @@ app.whenReady().then(async()=>{
    window.drawRun=()=>{
     updateCorner(performance.now(),null,0,0,null,0,false);
     return drawFilm(performance.now(),true);
+   };
+   window.squeeze=(ms,gas)=>{
+    updateCorner(ms,'qa',gas,gas,null,0,false);
+    drawFilm(ms,true);
+   };
+   window.drawMouse=()=>{
+    const now=performance.now()+20;
+    updateCorner(now,null,0,0,null,0,false);drawFilm(now,true);
+    return read('cornerGas');
    };
   }
   import {Session} from './simulation.js';
@@ -183,6 +193,41 @@ app.whenReady().then(async()=>{
   assert.equal(error,undefined);
   console.log('Full release, late tick, pad jump and return OK');
  }
+ const manual=process.argv.includes('--manual');
+ const timing=['cornerDeck','cornerManual','cornerAim','cornerMeasured','cornerTiming','cornerOffset','cornerPower','cornerState','cornerHint','cornerTarget','cornerForecast'];
+ if(panel&&manual){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(8);tap(0);drawRun();tap(5);drawRun();0");
+  assert.ok(await js("shown('cornerTiming')&&read('cornerAim').includes('200 мс')&&!shown('cornerActual')"));
+  await check('manual-ready',timing);
+  for(const [ms,state,offset] of [[150,'off','На 50 мс раньше'],[200,'finished','Точно по времени'],[225,'finished','На 25 мс позже'],[300,'finished','Без дожима']]){
+   await js("tap(0);squeeze(0,0);squeeze(40,.8);squeeze(140,.8);0");
+   assert.ok(await js("el('cornerManual').disabled&&read('cornerGas')==='80%'"));
+   await js('squeeze('+(40+4*ms)+',1);squeeze(2000,1);0');
+   assert.deepEqual(await js("[el('cornerState').dataset.state,read('cornerOffset'),shown('cornerActual')]"),[state,offset,ms<300]);
+   await check('manual-'+ms,timing);
+  }
+  await js("tap(0);drawRun();0");
+  const [left,right]=await js("[...el('cornerPower').children].map(el=>{const r=el.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})");
+  wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...left});
+  await sleep(70);
+  assert.equal(await js("drawMouse()"),'80%');
+  wc.sendInputEvent({type:'mouseMove',button:'left',modifiers:['leftButtonDown'],...right});
+  await sleep(70);
+  assert.equal(await js("drawMouse()"),'100%');
+  wc.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...right});
+  await sleep(70);
+  assert.equal(await js("drawMouse()"),'0%');
+  assert.ok(await js("shown('cornerActual')&&read('cornerOffset').includes('раньше')"));
+  await js("tap(0);drawRun();0");
+  await js("tap(5);drawRun();0");
+  assert.ok(await js("!shown('cornerTiming')&&!shown('cornerActual')&&read('cornerBest')==='—'"));
+  await js("tap(3);el('gasRows').querySelector('[data-percent=\"80\"][data-hold=\"300\"]').click();drawRun();0");
+  assert.ok(await js("!shown('cornerManual')&&!shown('cornerFull')"));
+  assert.equal(error,undefined);
+  console.log('Manual timing, retry, early, exact, late and no squeeze OK');
+  return app.exit(0);
+ }
  if(panel&&process.argv.includes('--two-step')){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
   await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(8);0");
@@ -311,6 +356,20 @@ app.whenReady().then(async()=>{
    if(process.argv.includes('--two-step'))assert.ok(await js("shown('cornerFull')"));
    const fields=['cornerTitle','cornerHint','cornerPreset','cornerGas','cornerTime','cornerPower','cornerState','cornerBack'];
    await check('ready',fields);
+   if(manual){
+    hit('M');await until("shown('cornerTiming')");
+    await check('manual-ready',timing);
+    wc.sendInputEvent({type:'keyDown',keyCode:'Z'});
+    await sleep(1280);
+    wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+    await until("['finished','off'].includes(el('cornerState').dataset.state)");
+    for(const keyCode of ['Space','Z'])wc.sendInputEvent({type:'keyUp',keyCode});
+    assert.ok(await js("shown('cornerActual')&&read('cornerMeasured').includes('мс')"));
+    console.log('Measured keyboard',await js("[read('cornerMeasured'),read('cornerOffset'),read('cornerTime')]"));
+    await check('manual-finished',timing);
+    hit('M');await until("!shown('cornerTiming')&&el('cornerState').dataset.state==='ready'");
+    assert.equal(await js("read('cornerBest')"),'—');
+   }
    wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
    await until("['finished','off'].includes(el('cornerState').dataset.state)");
    wc.sendInputEvent({type:'keyUp',keyCode:'Space'});

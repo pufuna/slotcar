@@ -5,8 +5,24 @@ const initial=[30,55,80];
 // A tick midpoint can fall exactly on a key event. Allow for floating
 // point roundoff when the same instant is reached from different frames.
 const tolerance=1e-7;
-export class StagedThrottle{
+// Keep both edges of a tap, including one entirely between two frames.
+// Pointer, keyboard and animation timestamps share the same time origin.
+export class ThrottleHistory{
+ current=0;
+ changes=[];
+ record(time,value){
+  const last=this.changes.at(-1);
+  if(value===(last?.value??this.current))return;
+  this.changes.push({time:Math.max(time,last?.time??0),value});
+ }
+ at(time){
+  while(this.changes.length&&this.changes[0].time<=time+tolerance)this.current=this.changes.shift().value;
+  return this.current;
+ }
+}
+export class StagedThrottle extends ThrottleHistory{
  constructor(storage){
+  super();
   this.storage=storage;
   this.held=new Set();this.rise=0;this.start=0;this.maximum=100;this.clear();
  }
@@ -46,17 +62,7 @@ export class StagedThrottle{
   // queue must never bridge a blur, menu visit or controller reset.
   this.held.clear();this.level=0;this.current=0;this.changes=[];
  }
- // Keep both edges of a tap, including one entirely between two frames.
- // Pointer, keyboard and animation timestamps share the same time origin.
- record(time){
-  const value=this.gas,last=this.changes.at(-1);
-  if(value===(last?.value??this.current))return;
-  this.changes.push({time:Math.max(time,last?.time??0),value});
- }
- at(time){
-  while(this.changes.length&&this.changes[0].time<=time+tolerance)this.current=this.changes.shift().value;
-  return this.current;
- }
+ record(time){super.record(time,this.gas)}
  // A network sample can represent several physics ticks. Cut it short at
  // the next throttle edge so the peer applies the same pulse duration.
  packet(time,limit,tick,trigger,steps=false){

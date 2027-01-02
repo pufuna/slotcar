@@ -592,7 +592,13 @@
   </section>
   <div id="cornerDeck" class="filmDeck">
    <div class="cornerTitleRow"><strong id="cornerState" role="status"></strong><span id="cornerHint"></span><button type="button" id="cornerTune" title="Проверить ступени газа на всём участке · T / Y">Подбор газа</button></div>
-   <div id="cornerPreset" hidden><strong id="cornerTarget"></strong><span id="cornerForecast"></span></div>
+   <div id="cornerPreset" hidden>
+    <strong id="cornerTarget"></strong><span id="cornerForecast"></span>
+    <button id="cornerManual" type="button" aria-pressed="false" hidden title="Автоматический или ручной дожим · M / RB">Дожать самому</button>
+   </div>
+   <div id="cornerTiming" role="status" hidden>
+    <span id="cornerAim"></span><span id="cornerMeasured"></span><strong id="cornerOffset"></strong>
+   </div>
    <div class="cornerMeters">
     <div><small>Участок</small><b id="cornerLength"></b></div>
     <div><small>Время</small><b id="cornerTime"></b></div>
@@ -600,7 +606,12 @@
     <div><small>Скорость</small><b id="cornerSpeed"></b></div>
     <div><small>Газ</small><b id="cornerGas"></b></div>
    </div>
-   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета"><i id="cornerProgress"></i><b id="cornerOpen" hidden title="Расчётное место подачи газа"></b><b id="cornerMark"></b><b id="cornerFull" hidden title="Расчётное место дожима курка"></b></div>
+   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета">
+    <i id="cornerProgress"></i>
+    <b id="cornerOpen" hidden title="Расчётное место подачи газа"></b>
+    <b id="cornerMark"></b><b id="cornerFull" hidden title="Расчётное место дожима курка"></b>
+    <b id="cornerActual" hidden title="Первый дожим пилота"></b>
+   </div>
    <div class="filmButtons">
     <select id="cornerStart" aria-label="Точка старта"></select>
     <select id="cornerRate" aria-label="Скорость тренировки"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
