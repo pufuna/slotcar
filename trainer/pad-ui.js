@@ -36,6 +36,7 @@ export function padReader(){
    if(pressed(6)&&button==='camera')panel='stations';
    else if(pressed(6)&&button==='inspect')panel='lens';
    else if(!button)panel=pressed(6)&&(edge(12)||edge(13))?(edge(12)?'brakeUp':'brakeDown')
+    :pressed(6)&&(edge(14)||edge(15))?(edge(15)?'chokeUp':'chokeDown')
     :edge(14)?'showOrder':edge(15)?'showCondition':edge(12)?'showNames':undefined;
   }
   previous=buttons;device=id;
@@ -198,7 +199,7 @@ export function padUI(ui){
    else if(inspecting&&(x||y||zoom)){hints(true);ui.orbit(x,y,zoom,delta)}
    else if(!inspecting&&y)ui.zoom(-y,delta);
   }
-  if(panel&&!menu&&!inspecting&&!ui.desk.active&&ui.running()){ui.viewAction(panel);return}
+  if(panel&&!menu&&!inspecting&&!ui.desk.active&&ui.running()){ui.viewAction(panel,now,pad.timestamp);return}
   if(!action)return;
   hints(true);
   if(menu){

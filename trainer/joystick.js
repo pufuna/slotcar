@@ -201,13 +201,16 @@ export function throttleSource(pad,level,low,high,age){
 // A missing sample must never count as a released trigger. Calibration and
 // the curve display still receive live readings while drive is inhibited.
 const released=gas=>gas<.04;
+export function reportTime(now,from,stamp){
+ return from!=null&&stamp>0&&stamp>=from&&stamp>=now-250&&stamp<=now?stamp:null;
+}
 export class TriggerGate{
  source=null;
  waiting=false;
  history=new ThrottleHistory();
  reset(){
   if(this.source)this.history.clear();
-  this.source=null;this.waiting=false;this.opening=null;this.poll=null;
+  this.source=null;this.waiting=false;this.opening=null;this.poll=null;this.timestamp=null;
  }
  // Keep the controller clock separate from the keyboard rise curve. A
  // Gamepad snapshot gives only the last change. Serial reads can preserve
@@ -218,7 +221,7 @@ export class TriggerGate{
   if(!this.accept(source,gas,enabled))return false;
   const h=this.history,from=armed?this.poll:now;
   this.poll=now;
-  const fresh=stamp>0&&stamp>=from&&stamp>=now-250&&stamp<=now;
+  const fresh=reportTime(now,from,stamp);
   // Never extrapolate an old, different command across a stalled frame.
   // Held triggers still work at green, even on a slow rendering machine.
   if(!fresh&&now-from>250&&(h.changes.at(-1)?.value??h.current)!==command)h.clear();
@@ -230,7 +233,7 @@ export class TriggerGate{
   }
   // Old, missing and out-of-domain timestamps give no evidence of an
   // earlier edge. Treat them as observations at the current poll.
-  const t=fresh?stamp:now;
+  const t=this.timestamp=fresh??now;
   if(this.opening==null&&gas>.08&&command>0)this.opening=t;
   h.record(t,command);
   // A muted clock (lobby, red lights, pause) may not consume samples.

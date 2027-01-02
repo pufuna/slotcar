@@ -99,11 +99,14 @@ export class HeatQueue{
   if(this.lastFrame==null)return;
   const gap=elapsed-this.lastFrame;
   if(gap<.08||gap>.25||elapsed-this.sent(local)*dt>.25)return;
-  const target=keys.gas;
-  if(!target&&!keys.changes.length)return;
-  const gas=keys.changes.length||keys.level!==target?
+  const target=keys.gas,dials=keys.dials;
+  const pending=keys.changes.length||dials.changes.length;
+  if(!target&&!pending)return;
+  const gas=pending||keys.level!==target?
    (limit,age,steps)=>keys.packet(now-age*1000,limit,dt,0,steps):target;
-  this.submit(local,elapsed,gas,brake,choke,send,late);
+  // A prior timer may already have consumed the last keyboard adjustment
+  // while the render loop still remembers the preceding frame's settings.
+  this.submit(local,elapsed,gas,dials.current?.brake??brake,dials.current?.step??choke,send,late);
  }
  // A GPU stall can stop animation callbacks while the data channel is
  // still open. Only service old ticks here. Leave 250 ms of recent
@@ -162,9 +165,9 @@ export class HeatQueue{
    // Time from the midpoint of the first due tick to this frame. A
    // timestamped input may request fewer ticks to end at a key edge.
    const sample=silent?0:ramp?gas(limit,elapsed-(s.sent+.5)*dt,this.triggerSteps):gas;
-   const [n,value]=ramp&&Array.isArray(sample)?sample:[limit,sample];
+   const [n,value,pedal=brake,step=choke]=ramp&&Array.isArray(sample)?sample:[limit,sample];
    if(n>limit)break;
-   const data=[n,value,brake,choke];
+   const data=[n,value,pedal,step];
    if(!this.enqueue(local,data,elapsed))break;
    if(silent)neutral+=n;
    if(send(data)===false)break;

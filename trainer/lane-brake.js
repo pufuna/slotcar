@@ -42,6 +42,8 @@ export class BrakeKeys{
    if(!e.repeat)this.held=true;
    return this.held?0:undefined;
   }
+  if(this.held&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))
+   return e.repeat?0:e.code==='ArrowRight'?'chokeUp':'chokeDown';
   if(this.held&&(e.code==='ArrowUp'||e.code==='ArrowDown'))
    return e.repeat?0:e.code==='ArrowUp'?5:-5;
  }

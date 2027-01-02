@@ -61,6 +61,21 @@ app.whenReady().then(async()=>{
  };
  const mid=await check('mid'),soft=await check('soft');
  assert.ok(soft>0&&soft<mid);
+ // Keyboard shortcuts must leave the saved dials alone while Pico is in use.
+ const priority=await js(`(()=>{
+  const key=(code,down)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));
+  const read=()=>[el('bl').textContent,el('choke').value];
+  const before=read();
+  key('KeyB',true);
+  const notices=['ArrowRight','ArrowUp'].map(code=>{
+   key(code,true);key(code,false);return el('viewFeedback').textContent;
+  });
+  key('KeyB',false);
+  return {before,after:read(),notices};
+ })()`);
+ assert.deepEqual(priority.before,priority.after);
+ assert.deepEqual(priority.notices,['Чок Pico · Ступень 0 · Регулятор на пульте','Тормоз Pico · 65% · Регулятор на пульте']);
+ console.log('Pico dial priority OK');
  assert.equal(await check('full'),82);
  assert.equal(await check('turbo'),100);
  await step('gpio17',"pads=[samples.pause]");

@@ -14,6 +14,7 @@ app.whenReady().then(async()=>{
  await win.loadFile(file);win.focus();wc.focus();
  await js(`new Promise(resolve=>{
   const raf=window.requestAnimationFrame.bind(window);
+  window.afterPaint=()=>new Promise(resolve=>raf(()=>raf(()=>resolve(true))));
   let pending=[],clock=performance.now()+1000;
   window.requestAnimationFrame=cb=>pending.push(cb);
   raf(()=>{
@@ -101,6 +102,54 @@ app.whenReady().then(async()=>{
   assert.deepEqual(pair[0],pair[1]);
   console.log('Keyboard and pad',a,b,pair[0].speed,'km/h');
  }
+ // Compare one long frame with a draw just before the same adjustment.
+ await js(`window.tune=(code,n=1)=>{
+  sendKey('KeyB');
+  for(let i=0;i<n;i++){sendKey(code);sendKey(code,false)}
+  sendKey('KeyB',false);
+ };
+ window.adjustRun=(braking,split)=>{
+  begin();put(1);frameFor(150);
+  if(braking)put(0);
+  if(split)frameFor(120);else pass(120);
+  tune(braking?'ArrowUp':'ArrowRight',braking?9:7);
+  const state=frameFor(40);
+  const result={state,brake:el('bl').textContent,choke:localStorage['control-choke']};
+  put(0);tune(braking?'ArrowDown':'ArrowLeft',braking?9:6);
+  return result;
+ };0`);
+ for(const braking of [true,false]){
+  const slow=await js('adjustRun('+braking+',false)');
+  const fast=await js('adjustRun('+braking+',true)');
+  assert.deepEqual(slow,fast);
+  assert.equal(slow.choke,braking?'0':'6');
+  assert.equal(slow.brake,braking?'100%':'55%');
+  console.log('Split frames match',JSON.stringify(slow));
+ }
+ const result=await js(`begin();put(.3);frameFor(140);
+ tune('ArrowRight',2);
+ window.dpad=(i,v)=>{device.timestamp=performance.now();device.buttons[i].value=v};
+ dpad(6,1);dpad(15,1);frameFor(20);frameFor(120);
+ [el('choke').value,el('viewFeedback').textContent,el('viewFeedback').hidden,el('pct').textContent]`);
+ assert.deepEqual(result,['3','Чок · Ступень 3 из 6',false,'30%']);
+ const shot=async name=>{
+  if(!process.argv.includes('--shots'))return;
+  await js("afterPaint()");
+  const dir=process.argv[process.argv.indexOf('--shots')+1];
+  require('node:fs').writeFileSync(path.join(dir,name+'.jpg'),(await wc.capturePage()).toJPEG(93));
+ };
+ await shot('choke');
+ const help=await js(`dpad(15,0);dpad(6,0);sendKey('F1');sendKey('F1',false);frameFor(50);
+ [el('keyRows').textContent,el('cameraHelp').getBoundingClientRect().top,el('cameraHelp').getBoundingClientRect().bottom,innerHeight]`);
+ assert.match(help[0],/Чок 0–6/);
+ assert.ok(help[1]>=0&&help[2]<=help[3]);
+ await shot('help');
+ const backStep=await js(`sendKey('F1');sendKey('F1',false);dpad(6,1);dpad(14,1);frameFor(20);
+ dpad(14,0);dpad(6,0);frameFor(20);el('choke').value`);
+ assert.equal(backStep,'2');
+ await js("tune('ArrowLeft',3);put(0);frameFor(20)");
+ assert.equal(await js("el('choke').value"),'0');
+ console.log('Keyboard and pad dial changes, help and limits OK');
  const tap=await js("begin();pass(25);put(1);pass(70);put(0);frameFor(65)");
  assert.ok(+tap.speed>0&&tap.gas==='0%');
  await js(`(async()=>{

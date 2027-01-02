@@ -1059,7 +1059,7 @@ test('Stopped cars and detached cars do not lay rubber',()=>{
 });
 
 import {encodeLink,decodeLink} from './link.js';
-import {validHeat,nextLane,applyInput,standings} from './heat.js';
+import {validInput,validHeat,nextLane,applyInput,standings} from './heat.js';
 test('Friends use separate lanes and only supported layouts, models and distances',()=>{
  const lanes=[6];
  while(lanes.length<8)lanes.push(nextLane(lanes));
@@ -22298,8 +22298,13 @@ test('Corner survey notices a moved brake or choke without overwriting live cont
  run.update(20,null,0,0,.33,1);assert.equal(run.changed,false);
  run.press('Space',20);
  run.update(35,null,0,0,.33,4);
+ // No hardware timestamp. Ticks through 35 ms used the prior setting.
+ assert.equal(run.changed,false);assert.equal(run.car.pilotStep,1);
+ run.update(42,null,0,0,.33,4);
  assert.equal(run.changed,true);assert.equal(run.car.pilotStep,4);
  run.update(60,null,0,0,.33,1);
+ assert.equal(run.car.pilotStep,4);
+ run.update(67,null,0,0,.33,1);
  assert.equal(run.car.pilotStep,1);assert.equal(run.changed,true);
  assert.equal(trial.step,1);assert.equal(trial.brake,.33);
 });
@@ -23682,4 +23687,98 @@ test('A stalled controller cannot extend an expired squeeze or discard a valid r
  gate.capture(910,'pad',0,true,0,793);
  assert.equal(gate.history.at(792),.8);
  assert.equal(gate.history.at(793),0);
+});
+
+test('Pico sends choke and trigger together on the Production-24 exit at every frame rate',()=>{
+ const [seed]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const drive=(fps,rate)=>{
+  const run=new CornerRun(seed,keys,rate);
+  run.update(50,'pico',0,0,.55,3,50);
+  run.update(100,'pico',.8,.8,.55,3,100);
+  if(!fps){
+   while(run.active){
+    const full=(run.ticks+.5)*dt>=.173;
+    run.tick(full?1:.8,.55,full?0:3);
+   }
+  }else for(let i=1;i<500&&run.active;i++){
+   const elapsed=1000*i/fps,full=elapsed>=173/rate,gas=full?1:.8;
+   run.update(100+elapsed,'pico',gas,gas,.55,full?0:3,full?100+173/rate:100);
+  }
+  return [run.status,run.seconds,run.speed,run.distance,run.car.spin,run.car.overload];
+ };
+ const expected=drive(0,1);
+ assert.equal(expected[0],'finished');assert.equal(expected[1].toFixed(3),'0.251');
+ for(const fps of [6.25,30,60,75,144,240])for(const rate of [.25,.5,1])
+  assert.deepEqual(drive(fps,rate),expected);
+});
+test('Pico brake changes use the report time and changes after the finish do not invalidate a forecast',()=>{
+ const [seed]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const run=new CornerRun(seed,keys),reference=new CornerRun(seed,keys);
+ run.update(80,'pico',0,0,.55,0,80);run.go(100);reference.go(100);
+ run.update(260,'pico',0,0,1,1,250);
+ for(let i=0;i<38;i++)reference.tick(0,i<36?.55:1,i<36?0:1);
+ assert.equal(run.ticks,38);assert.equal(run.car.v,reference.car.v);
+ assert.equal(run.distance,reference.distance);
+ const trial=cornerSurvey(seed,keys,.55,0).best;
+ const end=new CornerRun(seed,keys,1,trial);
+ end.update(80,'pico',0,0,.55,0,80);
+ end.update(100,'pico',1,1,.55,0,100);
+ const ms=trial.seconds*1000;
+ end.update(100+ms-40,'pico',1,1,.55,0,100);
+ end.update(100+ms+65,'pico',1,1,.1,6,100+ms+20);
+ assert.equal(end.status,'finished');assert.equal(end.changed,false);
+ assert.equal(end.seconds,trial.seconds);assert.equal(end.car.pilotStep,0);
+});
+test('Choke shortcuts require B or LT and a fresh left or right edge while driving',()=>{
+ const keys=new BrakeKeys(),press=(code,options={})=>keys.press({code,...options},true);
+ assert.equal(press('ArrowRight'),undefined);press('KeyB');
+ assert.equal(press('ArrowRight'),'chokeUp');
+ assert.equal(press('ArrowRight',{repeat:true}),0);
+ assert.equal(press('ArrowLeft'),'chokeDown');
+ assert.equal(press('ArrowLeft',{altKey:true}),undefined);
+ keys.clear();assert.equal(press('ArrowLeft'),undefined);
+ for(const [index,name,ordinary] of [[14,'chokeDown','showOrder'],[15,'chokeUp','showCondition']]){
+  const pad=mock518(),read=padReader();pad.mapping='standard';
+  const act=(t,channel='b7')=>read(pad,channel,t).panel;
+  act(0);pad.buttons[index].value=1;assert.equal(act(15),ordinary);
+  pad.buttons[6].value=1;assert.equal(act(25),undefined);
+  pad.buttons[index].value=0;act(35);pad.buttons[index].value=1;
+  assert.equal(act(55),name);assert.equal(act(900),undefined);
+  read(null,null,920);assert.equal(act(980),undefined);
+  pad.buttons[index].value=0;act(990);pad.buttons[index].value=1;
+  assert.equal(act(1000,'b'+index),undefined);
+ }
+});
+test('Network brake and choke edges split packets even without throttle, and cannot cross a reset',()=>{
+ for(const steps of [false,true]){
+  const k=cornerControls(),q=new HeatQueue([new Session(3)],0),out=[];
+  k.dials.record(0,.55,0);k.dials.record(12,.6,0);k.dials.record(12,.6,2);
+  k.dials.record(15,.3,2);k.dials.record(22,.3,4);k.dials.record(28,.55,0);
+  q.triggerSteps=steps;
+  q.submit(3,.05,(limit,age,precise)=>k.packet(50-age*1000,limit,dt,0,precise),.55,0,data=>{
+   assert.ok(validInput(data,steps));
+   const [ticks,gas,brake,step]=data;
+   assert.equal(gas,0);
+   for(let j=0;j<ticks;j++)out.push([brake,step]);
+  });
+  assert.equal(out.length,12);
+  for(let i=0;i<12;i++){
+   const t=(i+.5)*dt*1000;
+   assert.deepEqual(out[i],t<12?[.55,0]:t<15?[.6,2]:t<22?[.3,2]:t<28?[.3,4]:[.55,0]);
+  }
+  k.dials.record(90,1,6);k.clear();
+  assert.equal(k.dials.at(100),null);assert.deepEqual(k.packet(110,4,dt,0),[4,0]);
+ }
+});
+test('The foreground keyboard timer keeps the latest brake setting on the next poll',()=>{
+ const k=cornerControls(),q=new HeatQueue([new Session(3)],0),out=[];
+ k.dials.record(0,.55,2);k.press('KeyX',0);
+ q.exchange(3,0,0,.55,2,()=>{},0,false,k);
+ k.dials.record(60,.85,5);
+ const send=([n,gas,brake,step])=>{
+  for(let j=0;j<n;j++)out.push([gas,brake,step]);
+ };
+ for(const t of [100,150,200])q.sampleKeys(3,t/1000,t,k,.55,2,send);
+ assert.equal(out.length,48);
+ for(let j=0;j<48;j++)assert.deepEqual(out[j],j<14?[.55,.55,2]:[.55,.85,5]);
 });

@@ -66,7 +66,7 @@ import {referee,phrases} from './referee.js';
 import {pilotTeam,stationCamera,showDrivers} from './pilot-scene.js';
 import {marshalTeam,showOfficials} from './marshal-scene.js';
 import {version} from './package.json';
-import {joystick,throttleSource,triggerStart,TriggerGate} from './joystick.js';
+import {joystick,throttleSource,triggerStart,TriggerGate,reportTime} from './joystick.js';
 import {classes,recordKey} from './classes.js';
 import {finishId} from './paint.js';
 import {buildModel,liveryFor,liveries} from './model.js';
@@ -1392,7 +1392,20 @@ function viewName(s){
  if(multiplayer.active)return multiplayer.pilotName(s.index)||'Пилот '+laneNumber(s.index,course);
  return botRace?sprintName(s):nickname(localStorage.pilotName)||'Вы';
 }
-function viewAction(action){
+function adjustController(action,time){
+ if(!running||botRace?.spectator)return;
+ // Seed the previous setting even before the first frame after a resume.
+ if(!physical)staged.dials.record(time,brakes.fraction(),choke);
+ if(action==='chokeUp'||action==='chokeDown'){
+  if(physical){overlay.flash('Чок Pico · Ступень '+physical.step+' · Регулятор на пульте');return}
+  const el=$('choke');
+  el.value=choke+(action==='chokeUp'?1:-1);
+  el.oninput();
+  overlay.flash('Чок · '+(choke?'Ступень '+choke+' из 6':'Выключен'));
+ }else overlay.flash(brakes.adjust(action==='brakeUp'?5:action==='brakeDown'?-5:0,physical));
+ if(!physical)staged.dials.record(time,brakes.fraction(),choke);
+}
+function viewAction(action,now,stamp){
  if(['showNames','showOrder','showCondition'].includes(action)){
   if(running){
    overlay.closeHelp();
@@ -1403,8 +1416,8 @@ function viewAction(action){
   }
   return;
  }
- if(action==='brakeUp'||action==='brakeDown'){
-  if(running&&!botRace?.spectator)overlay.flash(brakes.adjust(action==='brakeUp'?5:-5,physical));
+ if(action==='brakeUp'||action==='brakeDown'||action==='chokeUp'||action==='chokeDown'){
+  adjustController(action,reportTime(now,triggerGate.poll,stamp)??now??performance.now());
   return;
  }
  if(action==='help'){overlay.toggleHelp();return}
@@ -1452,10 +1465,10 @@ window.onkeydown=e=>{
  }
  // Consume held F-keys before Chromium can interpret an auto-repeat
  // as a page reload. Never steal input from an open dialog.
- const changeBrake=brakeKeys.press(e,running&&!botRace?.spectator&&!inspect&&!desk.active&&!document.querySelector('dialog[open]'));
- if(changeBrake!==undefined){
+ const adjust=brakeKeys.press(e,running&&!botRace?.spectator&&!inspect&&!desk.active&&!document.querySelector('dialog[open]'));
+ if(adjust!==undefined){
   e.preventDefault();
-  if(!e.repeat)overlay.flash(brakes.adjust(changeBrake,physical));
+  if(!e.repeat)adjustController(adjust===5?'brakeUp':adjust===-5?'brakeDown':adjust,eventTime(e));
   return;
  }
  const action=raceKey(e);
@@ -2029,7 +2042,7 @@ let when=performance.now(),lastDraw=when,acc=0;
 // software GPU. A timer may service a red light, never a driving tick.
 function advanceLights(){
  const now=performance.now(),next=lights.next;
- staged.at(now);staged.sample(0,dt);
+ staged.at(now);staged.dials.at(now);staged.sample(0,dt);
  if(lights.advance(botRace,now)){
   clearTimeout(lightTimer);
   driveSince=when=performance.now();acc=0;
@@ -2057,6 +2070,7 @@ function frame(now){
  if(graphicsLost){requestAnimationFrame(frame);return}
  const analogue=input(now,delta);
  const stop=brakes.fraction(physical),step=physical?.step??choke;
+ if(running)staged.dials.record(physical?triggerGate.timestamp??now:now,stop,step);
  const blocked=analogue==null||cup&&(!botRace||botRace.spectator)||multiplayer.active&&(!multiplayer.driving||game.finish!=null);
  const target=blocked?0:staged.gas;
  const trigger=blocked?0:analogue;
@@ -2072,7 +2086,7 @@ function frame(now){
   if(multiplayer.active){
    // Transmit the actual sampled trigger so peers don't need our settings.
    const history=triggerGate.history;
-   const command=!blocked&&(staged.changes.length||staged.level!==target||history.changes.length)?(limit,age,steps)=>{
+   const command=!blocked&&(staged.changes.length||staged.level!==target||history.changes.length||staged.dials.changes.length)?(limit,age,steps)=>{
     const sample=staged.packet(now-age*1000,limit,dt,history,steps);
     gas=Array.isArray(sample[1])?sample[1].at(-1):sample[1];return sample;
    }:gas;
@@ -2089,14 +2103,15 @@ function frame(now){
    while(acc+1e-12>=dt){
     const at=now-(acc-dt/2)*1000;
     const demand=staged.at(at),held=triggerGate.history.at(at);
+    const dials=staged.dials.at(at);
     const waiting=game.clock+1e-8<game.pitTime;
     gas=Math.max(blocked?0:held,staged.sample(waiting||blocked?0:demand,dt));
     if(botRace){
-     botRace.step(gas,stop,step);
+     botRace.step(gas,dials.brake,dials.step);
      // Anchor the hold when its first announcement can actually play.
      if(botRace.stoppage){advanceLights();gas=0;break}
     }else{
-     practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n,true,car.userData.livery);
+     practiceTick(game,gas,dials.brake,dials.step,mixedLap&&game.laps.length===n,true,car.userData.livery);
      practiceBox.advance(dt);
     }
     acc=Math.max(0,acc-dt);

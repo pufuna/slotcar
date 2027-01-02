@@ -21,7 +21,25 @@ export class ThrottleHistory{
   return this.current;
  }
 }
+// Both dials travel together in a Pico report. Keyboard changes can also
+// land between frames. The first reading belongs to the whole new run.
+class DialHistory{
+ current=null;
+ changes=[];
+ clear(){this.current=null;this.changes.length=0}
+ record(time,brake,step){
+  const last=this.changes.at(-1)??this.current;
+  if(!last){this.current={time,brake,step};return}
+  if(last.brake===brake&&last.step===step)return;
+  this.changes.push({time:Math.max(last.time,time),brake,step});
+ }
+ at(time){
+  while(this.changes.length&&this.changes[0].time<=time+tolerance)this.current=this.changes.shift();
+  return this.current;
+ }
+}
 export class StagedThrottle extends ThrottleHistory{
+ dials=new DialHistory();
  constructor(storage){
   super();
   this.storage=storage;
@@ -61,7 +79,7 @@ export class StagedThrottle extends ThrottleHistory{
  clear(){
   // A new list also ends the foreground input history. The network
   // queue must never bridge a blur, menu visit or controller reset.
-  super.clear();this.held.clear();this.level=0;
+  super.clear();this.dials.clear();this.held.clear();this.level=0;
  }
  record(time){super.record(time,this.gas)}
  // A network sample can represent several physics ticks. Cut it short at
@@ -69,8 +87,9 @@ export class StagedThrottle extends ThrottleHistory{
  packet(time,limit,tick,trigger,steps=false){
   // A calibrated trigger can change inside the same four-tick packet.
   // Both streams use the midpoint of the first due tick as their clock.
-  const target=this.at(time);
-  let edge=this.changes[0]?.time??Infinity;
+  const target=this.at(time),dials=this.dials.at(time);
+  // One brake and choke pair per wire packet, including for older peers.
+  let edge=Math.min(this.changes[0]?.time??Infinity,this.dials.changes[0]?.time??Infinity);
   if(trigger instanceof ThrottleHistory){
    const history=trigger;
    trigger=history.at(time);
@@ -80,12 +99,12 @@ export class StagedThrottle extends ThrottleHistory{
   while(ticks<limit&&time+ticks*tick*1000+tolerance<edge)ticks++;
   // Four ticks can span most of a short trigger movement. Preserve
   // each value inside the same packet when the whole room supports it.
+  let gas;
   if(steps&&ticks>1&&this.rise&&target>this.level&&target>this.start/100){
-   const values=[];
-   for(let i=0;i<ticks;i++)values.push(Math.max(trigger,this.sample(target,tick)));
-   return [ticks,values];
-  }
-  return [ticks,Math.max(trigger,this.sample(target,ticks*tick))];
+   gas=[];
+   for(let i=0;i<ticks;i++)gas.push(Math.max(trigger,this.sample(target,tick)));
+  }else gas=Math.max(trigger,this.sample(target,ticks*tick));
+  return dials?[ticks,gas,dials.brake,dials.step]:[ticks,gas];
  }
  // Take up the initial travel immediately, then move at constant
  // speed above that point. A lower key or release always wins.

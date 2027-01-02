@@ -89,12 +89,14 @@ export class CornerRun{
   }
   // A real controller can change braking or choke between opening
   // the table and driving. A different run must not claim a match.
-  if(this.trial?.brake!=null&&(!this.active||!this.changed)){
-   this.changed=this.trial.step!==step||Math.abs(this.trial.brake-brake)>.005;
-  }
   this.gate.capture(now,source,raw,true,command,stamp,serial);
+  this.keys.dials.record(this.gate.timestamp??now,brake,step);
   if(this.status==='ready'&&this.gate.opening!=null)this.go(this.gate.opening);
-  if(!this.active)return;
+  if(!this.active){
+   this.keys.dials.at(now);
+   this.changed=this.different(brake,step);
+   return;
+  }
   // Don't apply a newly sampled trigger retroactively to the whole
   // previous frame. Sub-frame changes from keys and mouse keep their
   // own timestamps, even when the exercise is slowed to quarter speed.
@@ -103,6 +105,7 @@ export class CornerRun{
   while(this.active&&this.ticks<count){
    const at=this.since+(this.ticks+.5)*period;
    const target=this.keys.at(at),trigger=this.gate.history.at(at);
+   const {brake,step}=this.keys.dials.at(at);
    if(this.manual){
     const request=Math.max(target,trigger,this.pointerHistory.at(at));
     this.tick(this.ticks<this.waitTicks?0:this.keys.sample(request,dt),brake,step);
@@ -118,8 +121,13 @@ export class CornerRun{
    this.tick(gas,brake,step);
   }
  }
+ different(brake,step){
+  return this.trial?.brake!=null&&(this.trial.step!==step||Math.abs(this.trial.brake-brake)>.005);
+ }
  tick(gas,brake,step){
   if(!this.active)return;
+  // Only a setting that reached the model can invalidate the forecast.
+  this.changed=(this.ticks>0&&this.changed)||this.different(brake,step);
   const s=this.car,from=this.distance,v=s.v,wheel=s.wheelSpeed;
   if(this.manual){
    // The threshold matches the whole percentage on the live gas meter.
