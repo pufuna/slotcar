@@ -40,14 +40,14 @@ function elbow(y,z){
   .rotateY(-Math.PI/2).translate(half,y,z);
 }
 
-function foot(z,y,tips){
+function foot(z,y,tips,r){
  // The two toes return over the open motor window, with a round-ended
  // notch between them. The forming line is square to the motor, but
  // the ends lie on the chassis rail, independently of gear choice.
  const plate=new T.Shape();
  plate.moveTo(-half,z);
  for(const side of [-1,1]){
-  const tip=tips[side<0?0:1],r=.79;
+  const tip=tips[side<0?0:1];
   const from=side<0?-half:1.04,to=side<0?-1.04:half;
   const x=tip.x,t=tip.z;
   const join=z+.42;
@@ -60,13 +60,22 @@ function foot(z,y,tips){
  return extrude(plate,gauge).rotateX(Math.PI/2).translate(0,y+gauge-.03,0);
 }
 
-function tin(){
+function tin(compact,side){
  // A flared wetting edge, concave flanks and a low crown on the toe.
- const profile=[[1.54,0],[1.46,.035],[1.34,.1],[1.16,.19],[1.06,.38],[.98,.52],[.86,.63],[.58,.72],[.28,.75],[0,.76]];
+ // On the narrower club rail the solder must climb the edge of the
+ // toe before rolling over its face. A scaled ES bead would stop short.
+ const profile=compact?
+  [[1.54,0],[1.49,.045],[1.45,.12],[1.405,.20],[1.39,.38],[1.38,.54],[1.31,.62],[1.08,.72],[.64,.78],[0,.8]]:
+  [[1.54,0],[1.46,.035],[1.34,.1],[1.16,.19],[1.06,.38],[.98,.52],[.86,.63],[.58,.72],[.28,.75],[0,.76]];
  const pool=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),24);
  const p=pool.attributes.position;
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),z=p.getZ(i),h=p.getY(i);
+  if(compact){
+   const f=1+.032*Math.sin(3*x+side*z)+.019*Math.cos(4*z-side*x);
+   p.setXYZ(i,f*x+side*.083*h,h*(1+.061*Math.cos(3*x+side*z)),z*f+.072*h);
+   continue;
+  }
   const k=1+.046*Math.sin(4*x-1.6*z)+.03*Math.sin(x+4*z);
   p.setXYZ(i,k*x-.12*h,h*(1+.043*Math.sin(3*x+z)),z*k-.23*h);
  }
@@ -74,19 +83,20 @@ function tin(){
  return solder(pool);
 }
 
-export function euroMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink}){
+const euroRail={top:1.825,lands:[[-41.25,14.53],[-35.75,14.53]]};
+export function foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink,rail=euroRail}){
+ const {top,lands,toe=.79,wetX=1,wetZ=.80}=rail;
  // Model the sheet in physical mm. The ES-32 frame is non-uniformly
  // scaled, so transform rail coordinates back to the motor's axes.
  const a=shaft.rotation.y;
- const local=(x,z)=>new T.Vector3(x,1.825,z).sub(seat.position).divide(seat.scale)
+ const local=(x,z)=>new T.Vector3(x,top,z).sub(seat.position).divide(seat.scale)
   .applyAxisAngle(new T.Vector3(0,1,0),-a).divideScalar(mm);
- const lands=[[-41.25,14.53],[-35.75,14.53]];
  const tips=lands.map(([x,z])=>local(x,z));
  const y=tips[0].y,back=(mount-.435)/mm-.04;
  const holes=[-4.05,4.05].map(d=>[d*Math.cos(forkAngle),d*Math.sin(forkAngle)]);
- const stock=[upright(y+bend,back,holes),elbow(y+bend,back+bend),foot(back+bend,y,tips)];
- for(const tip of tips){
-  stock.push(tin().scale(1/(seat.scale.x*mm),1,.80/(seat.scale.z*mm)).rotateY(-a)
+ const stock=[upright(y+bend,back,holes),elbow(y+bend,back+bend),foot(back+bend,y,tips,toe)];
+ for(const [i,tip] of tips.entries()){
+  stock.push(tin(rail.compact,i===0?-1:1).scale(wetX/(seat.scale.x*mm),1,wetZ/(seat.scale.z*mm)).rotateY(-a)
    .translate(tip.x,y,tip.z));
  }
  const metal=part(shaft,'outrunner-bracket',combine(stock).scale(mm,mm,mm),steel);

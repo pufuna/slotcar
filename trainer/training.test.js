@@ -6116,11 +6116,8 @@ test('The 9T windings fit their tooth sectors and close-up of the BSR fork resto
  }finally{delete globalThis.document}
 });
 
-test('Brushless Eurosport fork seats on both frame lands and clears the shaft, rear axle and gear pair',()=>{
- const ctx=new Proxy({},{get:()=>()=>ctx});
- globalThis.document={createElement:()=>({getContext:()=>ctx})};
- const all=process.env.EURO_MOUNT_SWEEP==='1';
- function check(profile){
+function checkFoldedBracket(profile,all,club=false){
+  const deck=club?.8/.75+.74+.15:1.825;
   const {id,setup}=profile;
   const car=buildModel(id,'mint',false,'black',false,setup);
   car.showChassis(true);
@@ -6137,17 +6134,22 @@ test('Brushless Eurosport fork seats on both frame lands and clears the shaft, r
    car.updateMatrixWorld(true);
    const plates=frame.children.filter(o=>o.userData.frameCount);
    const probe=(x,z,meshes)=>{
-    const origin=frame.localToWorld(new Vector3(x,3,z));
+    const origin=frame.localToWorld(new Vector3(x,3.4,z));
     const direction=frame.localToWorld(new Vector3(x,0,z)).sub(origin).normalize();
     return new Raycaster(origin,direction).intersectObjects(meshes,false).map(hit=>frame.worldToLocal(hit.point).y);
    };
+   if(club&&setup.frame==='parma'){
+    const origin=frame.localToWorld(new Vector3(-38.9,17,13.23));
+    const hits=new Raycaster(origin,new Vector3(0,-1,0)).intersectObjects(plates,false);
+    assert.ok(Math.abs(frame.worldToLocal(hits[0].point).y-deck)<.002,'stock motor wall left behind');
+   }
    for(const [x,z] of lands){
     for(const dx of [-.8,0,.8])for(const dz of [-.48,0,.48]){
      const [top]=probe(x+dx,z+dz,plates);
-     assert.ok(Math.abs(top-1.825)<.002,'outside frame rail '+[x,z,top]);
+     assert.ok(Math.abs(top-deck)<.002,'outside frame rail '+[x,z,top]);
     }
     const bead=probe(x,z,[bracket]);
-    assert.ok(bead.length&&bead[0]>1.825+.65*mm,'solder crown');
+    assert.ok(bead.length&&bead[0]>deck+.65*mm,'solder crown');
    }
    const ray=(x,y,target)=>{
     const origin=shaft.localToWorld(new Vector3(x,y,10).multiplyScalar(mm));
@@ -6179,6 +6181,12 @@ test('Brushless Eurosport fork seats on both frame lands and clears the shaft, r
      radial=Math.min(radial,Math.hypot(v.x,v.y)/mm-2.72);
      clear=Math.min(clear,pinion-v.z/mm);
      v.applyMatrix4(matrix);
+     // Inspect the entire perimeter in addition to the centres. A
+     // raised cheek or a toe bonded over the window cannot pass.
+     if(club&&uv.getX(i)===solderTag&&Math.abs(v.y-deck)<.001){
+      const [top]=probe(v.x,v.z,plates);
+      assert.ok(Math.abs(top-deck)<.002,'solder outside flat stock '+[v.x,v.z,top]);
+     }
      bottom=Math.min(bottom,v.y);
      gear=Math.min(gear,(teeth-v.z)*dims.z);
      v.sub(bearing.position).multiply(dims);
@@ -6186,34 +6194,68 @@ test('Brushless Eurosport fork seats on both frame lands and clears the shaft, r
     }
    }
    const gaps=[radial,axle,clear,gear];
-   assert.ok(tin>0&&Math.abs(bottom-1.825)<.001);
+   assert.ok(tin>0&&Math.abs(bottom-deck)<.001);
    assert.ok(gaps.every(x=>Number.isFinite(x)&&x>.02),JSON.stringify({id,setup,gaps}));
-   if(all)console.log([id,setup.frame,setup.unit,setup.module,setup.pinion,setup.spur,...gaps.map(x=>x.toFixed(5))].join(','));
+   if(all)console.log([id,setup.frame,setup.unit,setup.module,...(club?[setup.cut??0]:[]),setup.pinion,setup.spur,...gaps.map(x=>x.toFixed(5))].join(','));
   },'mount');
   assert.ok(hub.visible&&fasteners.visible&&get('stator-hex').visible);
   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
- }
+}
+
+function checkForkRange(ids,clubFrame){
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const club=!!clubFrame,all=process.env[club?'CLUB_MOUNT_SWEEP':'EURO_MOUNT_SWEEP']==='1';
  try{
-  for(const id of ['es24','es32'])for(const [frame] of frameList(id)){
-   if(frameDrive(id,frame)!=='bldc')continue;
+  for(const id of ids)for(const [frame] of frameList(id)){
+   if(club?frame!==clubFrame:frameDrive(id,frame)!=='bldc')continue;
    if(!all){
-    check(tunedProfile(id,null,{frame,unit:id==='es24'?'d6':frame==='genesis'?'p20':'zh12'}));
+    const sample=club?(id==='prod32'?{unit:'adapter'}:{unit:'p9',module:.35,cut:16,pinion:10,spur:42}):
+     {unit:id==='es24'?'d6':frame==='genesis'?'p20':'zh12'};
+    checkFoldedBracket(tunedProfile(id,null,{frame,drive:'bldc',...sample}),false,club);
     continue;
    }
    for(const [unit] of bldc[id]){
     const s={frame,drive:'bldc',unit};
     for(const module of gearChoices(id,s).module[1]){
-     const opts=gearChoices(id,{...s,module});
-     for(const pinion of opts.pinion[1])for(const spur of opts.spur[1]){
-      const chosen={...s,module,pinion,spur};
-      const profile=tunedProfile(id,null,chosen);
-      for(const [k,v] of Object.entries(chosen))assert.equal(profile.setup[k],v);
-      check(profile);
+     for(const cut of gearChoices(id,{...s,module}).cut?.[1]??[undefined]){
+      const opts=gearChoices(id,{...s,module,cut});
+      for(const pinion of opts.pinion[1])for(const spur of opts.spur[1]){
+       const chosen={...s,module,cut,pinion,spur};
+       const profile=tunedProfile(id,null,chosen);
+       for(const [k,v] of Object.entries(chosen))assert.equal(profile.setup[k],v);
+       checkFoldedBracket(profile,true,club);
+      }
      }
     }
    }
   }
  }finally{delete globalThis.document}
+}
+
+test('Parma retains its brass motor wall with the brushed JK Hawk',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['prod32','junior32']){
+   const {setup}=tunedProfile(id,null,{frame:'parma',drive:'dc'});
+   const car=buildModel(id,'mint',false,'black',false,setup);
+   const frame=car.getObjectByName('chassis');
+   car.updateMatrixWorld(true);
+   const origin=frame.localToWorld(new Vector3(-38.9,17,13.23));
+   const plates=frame.children.filter(o=>o.userData.frameCount);
+   const hits=new Raycaster(origin,new Vector3(0,-1,0)).intersectObjects(plates,false);
+   assert.ok(Math.abs(frame.worldToLocal(hits[0].point).y-15.245)<.002);
+   assert.ok(!car.getObjectByName('outrunner-bracket'));
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Brushless Eurosport fork seats on both frame lands and clears the shaft, rear axle and gear pair',()=>{
+ checkForkRange(['es24','es32']);
+});
+for(const frame of ['c1','c5','parma'])test('Club 1/32 fork on '+frame+' seats on both lands and clears the gears',()=>{
+ checkForkRange(['prod32','junior32'],frame);
 });
 
 import {leadDensity} from './ballast.js';
@@ -12052,6 +12094,44 @@ test('The compact deck matches every original groove and its distance UV, includ
     }
    }
   }
+ }
+});
+
+import {TubeGeometry,LineCurve3} from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {registerTurns,runningParts} from './shell-detail.js';
+
+test('Middle view keeps the two ends of odd cable grids and the adjacent hardware intact',()=>{
+ const path=new LineCurve3(new Vector3(0,0,0),new Vector3(0,0,20));
+ const phase=new TubeGeometry(path,28,.39,7),guide=new TubeGeometry(path,49,.86,9);
+ phase.userData.phaseLead=true;
+ guide.userData.lead=20;
+ const anchor=new BoxGeometry(1,1,1);
+ const parts=[phase,anchor,guide,anchor];
+ const original=registerTurns(mergeGeometries(parts),parts);
+ const [{low}]=runningParts(new Mesh(original));
+ const out=low.index.array;
+ assert.equal(out.length,6*(14*4+25*5)+2*anchor.index.count);
+ assert.equal(low.attributes.position,original.attributes.position);
+ let start=0,end=0;
+ for(const part of parts){
+  const pos=original.attributes.position;
+  if(part===anchor){
+   assert.deepEqual(Array.from(out.slice(end,end+part.index.count)),Array.from(part.index.array,n=>n+start));
+   end+=part.index.count;
+  }else{
+   const {tubularSegments:m,radialSegments:n}=part.parameters;
+   const batch=out.slice(end,end+6*Math.ceil(m/2)*Math.ceil(n/2));
+   assert.equal(Math.min(...batch),start);
+   assert.equal(Math.max(...batch),start+part.attributes.position.count-1);
+   const v=i=>new Vector3().fromBufferAttribute(pos,batch[i]);
+   for(let i=0;i<batch.length;i+=3){
+    const normal=Triangle.getNormal(v(i),v(i+1),v(i+2),new Vector3());
+    assert.ok(normal.dot(v(i))>0,'flipped or degenerate cable triangle');
+   }
+   end+=batch.length;
+  }
+  start+=part.attributes.position.count;
  }
 });
 

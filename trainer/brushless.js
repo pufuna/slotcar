@@ -5,10 +5,16 @@ import {stamping} from './frame.js';
 import {wingSeat,wingFoot} from './wing-spec.js';
 import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
-import {euroMount,forkAngle} from './euro-mount.js';
+import {foldedMount,forkAngle} from './folded-mount.js';
+import {clubRail} from './production.js';
+import {hawkClass} from './frame-family.js';
 import {bldc,bellSpec} from './equipment.js';
 const tau=2*Math.PI;
-const wire=(points,r)=>new T.TubeGeometry(new T.CatmullRomCurve3(points),28,r,7,false);
+function wire(points,r){
+ const g=new T.TubeGeometry(new T.CatmullRomCurve3(points),28,r,7,false);
+ g.userData.phaseLead=true;
+ return g;
+}
 const box=(x,y,z)=>new T.BoxGeometry(x,y,z);
 
 // Nine electrical turns around one 0.8 × 5 mm tooth. The thicker
@@ -229,8 +235,9 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  }else{
   // Leave the shaft and front bearing free through the fork.
   const centres=4.05*mm;
-  const euro=id==='es24'||id==='es32';
-  if(euro)euroMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink});
+  const club=hawkClass(id),folded=club||id==='es24'||id==='es32';
+  if(folded)foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink,
+   rail:club?clubRail(setup.frame):undefined});
   else{
    const sole=id==='g7'?wingSeat(setup.frame)-seat.position.y:-7.43;
    const foot=sole+.62;
@@ -261,7 +268,7 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   }
   const centre=new T.Path();centre.absarc(0,0,2.72,0,tau);face.holes.push(centre);
   const flange=new T.ExtrudeGeometry(face,{depth:.91,bevelThickness:.05,bevelSize:.038,bevelSegments:2,curveSegments:7});
-  if(euro)flange.rotateZ(forkAngle);
+  if(folded)flange.rotateZ(forkAngle);
   housing.push(flange.scale(mm,mm,mm).translate(0,0,mount-.435-1*mm));
  }
  mesh(shaft,'stator-hub',finish,housing);

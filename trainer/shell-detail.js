@@ -68,10 +68,13 @@ export function shellParts(car){
 // Preserve the turned cross-section, both end rings and the UV seam.
 // The shorter index skips angular stations only. In particular the
 // tread, the hub and the conical rim still meet at the same angles.
+// Motor and pickup cables use the same grid order. They can also skip
+// alternate sides of each section, retaining the seam and the two ends.
 // Keep just the ranges until a model actually enters the middle view.
 const turns=new WeakMap();
 function reducible(g){
- return g.type==='LatheGeometry'&&g.parameters.segments>=32&&g.parameters.segments%2===0;
+ if(g.type==='TubeGeometry')return g.userData.lead||g.userData.phaseLead;
+ return g.type==='LatheGeometry'&&g.parameters.segments>=24&&g.parameters.segments%2===0;
 }
 export function registerTurns(geometry,parts){
  if(!parts.some(reducible))return geometry;
@@ -79,8 +82,12 @@ export function registerTurns(geometry,parts){
  const ranges=[];
  for(const part of parts){
   if(reducible(part)){
-   const {segments,points}=part.parameters;
-   ranges.push({index,base,segments,width:points.length});
+   const p=part.parameters,wire=part.type==='TubeGeometry';
+   const rows=wire?p.tubularSegments:p.segments;
+   const cols=wire?p.radialSegments:p.points.length-1;
+   const stride=wire?2:1;
+   const saved=6*(rows*cols-Math.ceil(rows/2)*Math.ceil(cols/stride));
+   ranges.push({index,base,rows,cols,stride,saved});
   }
   index+=part.index.count;
   base+=part.attributes.position.count;
@@ -91,21 +98,22 @@ export function registerTurns(geometry,parts){
 
 function alternate(original,ranges){
  const source=original.index.array;
- const saved=ranges.reduce((n,r)=>n+3*r.segments*(r.width-1),0);
+ const saved=ranges.reduce((n,r)=>n+r.saved,0);
  const index=new source.constructor(source.length-saved);
  let from=0,to=0;
- for(const {index:start,base,width,segments} of ranges){
-  // Preserve every unrelated cut, solder joint and lead in the batch.
+ for(const {index:start,base,rows,cols,stride} of ranges){
+  // Preserve every unrelated part in the batch.
   index.set(source.subarray(from,start),to);
   to+=start-from;
-  for(let i=0;i<segments;i+=2){
-   for(let j=0;j<width-1;j++){
-    const a=base+i*width+j,b=a+2*width;
-    index[to++]=a;index[to++]=b;index[to++]=a+1;
-    index[to++]=b+1;index[to++]=a+1;index[to++]=b;
+  for(let i=0;i<rows;i+=2){
+   const advance=Math.min(2,rows-i)*(cols+1);
+   for(let j=0;j<cols;j+=stride){
+    const a=base+i*(cols+1)+j,b=a+advance,step=Math.min(stride,cols-j);
+    index[to++]=a;index[to++]=b;index[to++]=a+step;
+    index[to++]=b+step;index[to++]=a+step;index[to++]=b;
    }
   }
-  from=start+6*segments*(width-1);
+  from=start+6*rows*cols;
  }
  index.set(source.subarray(from),to);
  return indexView(original,new BufferAttribute(index,1));

@@ -25,9 +25,19 @@ export const productionMounts=(id,frame)=>({
  xs:mounts[frame]??mounts[hawkClass(id)?'c1':'c26'],edge:40.4,y:hawkClass(id)?3.54:3.08
 });
 
+const clubBase=.8/production32Scale+.075,clubStock=.74;
+// Club 1/32 conversions. X/Z and solder areas are in frame coordinates,
+// but the bend and toe radius are in mm. Keep the rear joint clear of
+// the folded axle cheek at x=-42. Parma has a much narrower motor window.
+export function clubRail(design){
+ const parma=design==='parma',z=parma?12.26:14.34;
+ return {compact:true,top:clubBase+clubStock+.075,lands:[[-40.42,z],[-34.02,z]],
+  toe:parma?.71:.59,wetX:.91,wetZ:parma?.85:.64};
+}
+
 export function productionCuts(id,design){
- const plans=[],small=hawkClass(id),base=.8/(small?production32Scale:1)+.075;
- const plate=(outline,holes=[],material='steel',y=base,depth=small?.74:.82)=>plans.push({outline,holes,material,y,depth});
+ const plans=[],small=hawkClass(id),base=small?clubBase:.8+.075;
+ const plate=(outline,holes=[],material='steel',y=base,depth=small?clubStock:.82)=>plans.push({outline,holes,material,y,depth});
  function pair(outline,holes=[],...args){
   plate(outline,holes,...args);
   plate(mirror(outline),holes.map(mirror),...args);
@@ -126,7 +136,7 @@ export function productionCuts(id,design){
    [4,11],[43.5,10.9],[54.6,34],[55,39],[58.4,39],[58.8,37],[57.5,32],[48,9],[49,5],[53,2.8]];
  const key=small?9:x25?-9:-7,gap=small?6.6:x25?5:4.7;
  plate(both(spine),[...motor,[[key,-.38],[42,-gap],[42,gap],[key,.38]]],
-  'steel',base,bl?.58:small?.74:.82);
+  'steel',base,bl?.58:small?clubStock:.82);
  // The one-piece pans are a single stamping including the raised
  // bridge. Trace the entire positive half from one root to the other.
  if(aeolos){
@@ -165,7 +175,7 @@ export function productionCuts(id,design){
  return plans;
 }
 
-export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
+export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace,brushless,torsion=barStock.torsion,frontBar=barStock.frontBar,rearBar=barStock.rearBar}){
  const small=hawkClass(id),parma=design==='parma',champion=design==='champion',flexi=design==='flexi2';
  const aeolos=jFrames.includes(design),bl=design==='c95';
  const stock=parma?brass:steel,pan=parma?brass:champion||flexi?steel:titanium;
@@ -265,7 +275,8 @@ export function productionFrame(id,design,{sheet,stamping,add,box,rod,steel,bras
   const latch=new T.CylinderGeometry(3,3,7.6,24,1,true,-Math.PI/2,Math.PI)
    .rotateX(-Math.PI/2);
   add(brass,latch,-.6,2.1,0);
-  upright(brass,-38.9,13.23,[[-7.4,1.37],[7.4,1.37],[7.4,13.2],[5.6,15.2],[-5.6,15.2],[-7.4,13.2]],
+  // The club fork replaces the stock punched face on the conversion.
+  if(!brushless)upright(brass,-38.9,13.23,[[-7.4,1.37],[7.4,1.37],[7.4,13.2],[5.6,15.2],[-5.6,15.2],[-7.4,13.2]],
    [rect(-5.4,4.4,5.4,6.1),[[-5,9.3],[-3.9,7.8],[3.9,7.8],[5.1,9.3],[5.1,11.8],[4,13.45],[-4,13.45],[-5,11.8]]]);
  }else if(!flexi){
   const radius=torsion/(2*(small?production32Scale:1));

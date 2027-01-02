@@ -45,7 +45,7 @@ export function buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,
  if(id==='junior24')return laminateFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y});
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
  if(production)return productionFrame(id,design??(hawkClass(id)?'c1':'c26'),
-  {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace:setup?.brace,torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});
+  {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace:setup?.brace,brushless:setup?.drive==='bldc',torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});
  euroFrame(id,design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,rear});
  fitEuroMounts(euroMounts(id,design),{add,brass,steel,ink});
 }
