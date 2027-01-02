@@ -76,7 +76,8 @@ app.whenReady().then(async()=>{
   console.log(bounds);for(const [,width] of bounds)assert.ok(width<=1);
   assert.equal(await js("el('judgeGain').value"),'72');
   assert.equal(await js("el('judgeDuck').value"),'30');
-  assert.equal(await js("new Set([...el('judgeExample').options].map(o=>o.value)).size"),36);
+  assert.equal(await js("new Set([...el('judgeExample').options].map(o=>o.value)).size"),37);
+  assert.equal(await js("el('judgeExample').querySelector('[value=marshals]').text"),'Маршалы!');
   assert.equal(await js("el('judgeMode').value"),'race');
   await js("slide('judgeMode','marshal');slide('judgeGain',87);slide('judgeDuck',45);click('judgePlay');0");
   await until("clips.includes('under')");
@@ -89,6 +90,11 @@ app.whenReady().then(async()=>{
    await until("el('judgePlay').ariaPressed==='false'");
   }
   assert.ok(await js("new Set(offsets).size===3&&offsets[0]===offsets[3]"));
+  await js("slide('judgeExample','marshals');click('judgePlay');0");
+  await until("clips.includes('marshals')");
+  await until("el('judgePlay').ariaPressed==='false'");
+  await shot('marshals');
+  await js("slide('judgeExample','under');0");
   console.log('Three takes and repeat OK');
   const before=await js("readSession()");
   await js(`window.listen=m=>document.querySelector('[data-listen='+m+']').click();

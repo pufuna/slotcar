@@ -46,7 +46,7 @@ window.probeVoice=async rate=>{
 
 // Short demonstration. Script the judge's power cut and use the game
 // driver to run two laps on the Orsk course between actual light ticks.
-window.mixVoice=async(grid=false)=>{
+window.mixVoice=async(grid=false,incidents=false)=>{
  const rate=48000,seconds=25,context=new OfflineAudioContext(2,rate*seconds,rate);
  const buffer=await speechBuffer(context);
  let desk;
@@ -57,20 +57,31 @@ window.mixVoice=async(grid=false)=>{
  const player=new Session(3,tunedProfile('es32'),course);
  const field=grid?Array.from({length:course.lanes},(_,i)=>i).filter(i=>i!==player.index)
   .map(i=>({rival:new Session(i,player.car,course)})):[];
- const heat=new BotHeat(player,field.map(e=>e.rival),2,2,()=>.999);
+ const heat=new BotHeat(player,field.map(e=>e.rival),incidents?3:2,2,()=>.999);
  const pilot=driver(player,2,()=>.999);
  const calls=new RaceCalls(),events=[];
- let cut=false;
+ let cut=false,finalSlide=false;
  for(let tick=0;tick<seconds/dt;tick++){
   const t=tick*dt;
   const trigger=pilot(heat.tick);
-  if(!cut&&t>=5.2){
-   heat.stoppage={left:720,reason:'Под мостом'};cut=true;
+  // Script only the guide releases. The contacts, return to the slot,
+  // decision to speak and the final line crossing run through game code.
+  if(incidents){
+   if(tick===Math.round(4.3/dt))field[6].rival.deslot();
+   if(tick===Math.round(8.7/dt)){
+    field[2].rival.deslot();field[0].rival.deslot();
+   }
+   if(!finalSlide&&player.laps.length===2&&player.track.length-player.s<6){
+    finalSlide=t;field[6].rival.deslot();
+   }
+  }
+  if(!cut&&t>=(incidents?10.4:5.2)){
+   heat.stoppage={left:720,reason:incidents?'Завал':'Под мостом'};cut=true;
    for(const s of heat.cars)s.v=s.wheelSpeed=s.volts=s.command=s.spin=0;
   }
   if(!(tick%4)){
    const active=player.finish==null;
-   const call=calls.next(heat,player,active,'race');
+   const call=calls.next(heat,player,active,incidents?'marshal':'race');
    if(call){events.push({t,call});desk.play(call,t,depth,soft)}
    update(player,active&&!heat.stoppage,trigger,volume,t,prefs,field,heat);
   }
@@ -90,7 +101,7 @@ window.mixVoice=async(grid=false)=>{
   const at=Math.round(e.t*rate),end=at+Math.round(.5*rate);
   e.rms=Math.hypot(levels(l.subarray(at,end)).rms,levels(r.subarray(at,end)).rms)/Math.SQRT2;
  }
- return {events,length:pcm.length,cars:heat.cars.length,laps:player.laps.length,peak:Math.max(levels(l).peak,levels(r).peak)};
+ return {events,finalSlide,length:pcm.length,cars:heat.cars.length,laps:player.laps.length,peak:Math.max(levels(l).peak,levels(r).peak)};
 };
 
 // Compare the same eight cars with and without speech automation. Keep

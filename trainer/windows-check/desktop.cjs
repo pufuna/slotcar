@@ -57,8 +57,9 @@ async function run(){
   }else{
    assert.equal(await gain.inputValue(),'10');
    assert.equal(await page.locator('#judgeDuck').inputValue(),'30');
-   assert.equal(await page.locator('#judgeExample option').count(),36);
-   console.log('Preserved voice preference, new default and all 36 commands verified');
+   assert.equal(await page.locator('#judgeExample option').count(),37);
+   assert.equal(await page.locator('#judgeExample option[value=marshals]').textContent(),'Маршалы!');
+   console.log('Preserved voice preference, new default and all 37 commands verified');
    await capture('sound');
   }
   await click('#close');

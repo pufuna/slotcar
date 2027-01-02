@@ -1,4 +1,4 @@
-// Run electron referee-check.cjs [--out DIR] [--field]. No audio device needed.
+// Run electron referee-check.cjs [--out DIR] [--field | --incidents]. No audio device needed.
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const assert=require('node:assert/strict');
@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{
  await js(code+';0');
  for(const rate of [44100,48000,96000]){
   const m=await js('window.probeVoice('+rate+')');
-  assert.equal(m.rows.length,108);
+  assert.equal(m.rows.length,111);
   assert.ok(m.bytes<14*1024*1024);
   for(const row of m.rows){
    assert.ok(row.rms>.11&&row.rms<.24&&row.peak<1&&row.length>.38,JSON.stringify(row));
@@ -29,13 +29,19 @@ app.whenReady().then(async()=>{
   assert.ok(Math.abs(field.bench[i]-1)<.002);
  }
  assert.ok(Math.abs(field.signal[1]-1)<.00001);
- const fieldRun=process.argv.includes('--field');
- const mix=await js('window.mixVoice('+fieldRun+')');
+ const incidents=process.argv.includes('--incidents');
+ const fieldRun=incidents||process.argv.includes('--field');
+ const mix=await js('window.mixVoice('+fieldRun+','+incidents+')');
  assert.equal(mix.cars,fieldRun?8:1);
  assert.ok(mix.events.every(e=>e.rms>.01));
  console.log(mix);
- assert.equal(mix.laps,2);assert.ok(mix.peak<1);
- assert.deepEqual(mix.events.map(e=>e.call),['ready','start','under','ready','start','last','finish']);
+ assert.equal(mix.laps,incidents?3:2);assert.ok(mix.peak<1);
+ if(incidents){
+  const remaining=mix.events.at(-1).t-mix.finalSlide;
+  assert.ok(remaining>.25&&remaining<.50);
+ }
+ assert.deepEqual(mix.events.map(e=>e.call),['ready','start',
+  ...(incidents?['marshal1','marshals','pile']:['under']),'ready','start','last','finish']);
  const i=process.argv.indexOf('--out');
  if(i>0){
   const blocks=[];

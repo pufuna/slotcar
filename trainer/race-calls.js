@@ -2,9 +2,45 @@ import {assignedLane} from './competition.js';
 import {dt} from './simulation.js';
 import {laneNumber} from './track.js';
 import {paletteIndex} from './lanes.js';
+import {onTrack} from './race-view.js';
+import {traceFor,intervals} from './practice-trace.js';
 
 const reasons=new Map([['Завал','pile'],['На мосту','over'],['Под мостом','under'],
  ['Датчики','sensors'],['У пилотов','pilots']]);
+
+// Allow a whole colour call, including the room reflection, before
+// the last-lap or finish announcement. Only the local timing line matters.
+// Give the line estimate another 50 ms for variations in lap pace.
+const callSeconds=1,lineWindow=callSeconds+.05;
+function approachingCall(heat,player){
+ if(!heat.laps||player.laps.length<heat.laps-2||!player.started||player.out||!onTrack(player))return false;
+ const distance=player.track.length-player.s;
+ if(distance<=player.v*lineWindow)return true;
+ const last=player.laps.at(-1),trace=!last?.offs&&traceFor(last);
+ if(trace){
+  const i=Math.ceil(player.s*intervals/trace.length);
+  return last.time-trace.time[i]<=lineWindow;
+ }
+ // Without a clean lap, use the distance under full power on a straight.
+ // Ignore drag and bends to leave a margin. No race state is advanced.
+ const {power,emf}=player.car.topEnd??player.car,ratio=player.tyres.ratio;
+ const free=power/(emf*ratio),rate=emf*ratio**2;
+ return distance<=free*lineWindow+(free-player.v)*Math.expm1(-rate*lineWindow)/rate;
+}
+
+function marshalCall(heat,player){
+ let single,count=0;
+ for(const s of heat.cars){
+  if(!s.out||s.out<callSeconds||!onTrack(s))continue;
+  // Wait for the impact and initial slide on every affected lane. A
+  // collision can still turn into a cut, which takes precedence.
+  if(s.out>1.28)return;
+  count++;single=s;
+ }
+ if(!count||approachingCall(heat,player))return;
+ if(count>1)return 'marshals';
+ return 'marshal'+(1+paletteIndex(laneNumber(single.index,single.course),single.course.lanes));
+}
 
 function finishCall(heat){
  if(heat.groupPractice){
@@ -100,13 +136,8 @@ export class RaceCalls{
   // before the ten-second warning or the end of a timed round.
   const sec=this.remaining;
   if(sec!=null&&(sec<=2||sec>10&&sec<=12))return;
-  // Let the judge detect an actual track cut first. Call a single
-  // accessible car by paint stripe while the marshal can still act.
-  for(const s of heat.cars){
-   if(s.out<=1.28&&s.out>.88&&s.finish==null){
-    this.quietUntil=now+4;
-    return 'marshal'+(1+paletteIndex(laneNumber(s.index,s.course),s.course.lanes));
-   }
-  }
+  const cue=marshalCall(heat,player);
+  if(cue)this.quietUntil=now+4;
+  return cue;
  }
 }

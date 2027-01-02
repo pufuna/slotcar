@@ -16607,14 +16607,14 @@ import {phrases,takes,clipTime,voiceSequence} from './referee.js';
 
 test('Three local takes per judge call rotate independently, even across a restart and an early decode',()=>{
  const next=voiceSequence();
- assert.equal(Object.keys(takes).length,36);
+ assert.equal(Object.keys(takes).length,37);
  assert.equal(voiceSequence()('ready',true),takes.ready[0]);
  assert.equal(next('ready',true),takes.ready[0]);
  assert.equal(next('start'),takes.start[0]);
  assert.equal(next('ready'),takes.ready[1]);
  assert.equal(next('start'),takes.start[1]);
  const all=Object.values(takes).flat().sort(([a],[b])=>a-b);
- assert.equal(new Set(all.map(([at])=>clipTime(at))).size,108);
+ assert.equal(new Set(all.map(([at])=>clipTime(at))).size,111);
  let until=0;
  for(const [at,len] of all){
   assert.ok(at>until&&len>.38);
@@ -21792,4 +21792,87 @@ test('The pause edge between two light callbacks preserves elapsed time even wit
  clock.advance(heat,11420);assert.equal(heat.countdown,1);
  assert.equal(clock.advance(heat,12420),true);
  assert.equal(heat.player.clock,0);
+});
+
+test('Single, shared and interrupted marshal calls are independent of grid order and reserve time to put cars back',()=>{
+ const h=practiceGroup();h.tick=0;
+ const [p,a,,b]=h.cars;
+ for(const rows of [[p,a,b],[p,b,a],[a,b,p]]){
+  h.cars=rows;
+  const calls=new RaceCalls(),next=(mode='marshal')=>calls.next(h,p,true,mode);
+  h.stoppage=null;
+  a.out=1.24;b.out=1.46;
+  assert.equal(next(),undefined);
+  a.out=1.04;b.out=1.26;
+  assert.equal(next('race'),undefined);
+  assert.equal(next('basic'),undefined);
+  assert.equal(next(),'marshals');
+  assert.equal(next(),undefined);
+  h.stoppage={reason:'Завал',left:720};
+  assert.equal(next(),'pile');
+  h.stoppage.left=240;assert.equal(next(),'ready');
+  h.stoppage=null;assert.equal(next(),'start');assert.equal(next(),undefined);
+  p.clock+=4;
+  a.out=.98;b.out=1;
+  assert.equal(next(),'marshal4');
+  p.clock+=4;
+  b.out=.94;assert.equal(next(),undefined);
+  b.out=1.1;a.out=1.2;
+  b.finish=12;
+  assert.equal(next(),'marshal2');
+  p.clock+=4;
+  b.finish=null;a.pitTime=a.clock+2;
+  assert.equal(next(),'marshal4');
+  a.pitTime=0;
+ }
+});
+
+test('Marshal calls yield to ten seconds, the last lap, finish and a real cut, even with multiple cars out',()=>{
+ const h=practiceGroup(circuit('umelets'),30,3);h.tick=0;
+ const [p,a,b]=h.cars;
+ a.out=b.out=1.2;
+ const calls=new RaceCalls(),next=()=>calls.next(h,p,true,'marshal');
+ h.tick=h.limit-11/dt;
+ assert.equal(next(),undefined);
+ h.tick+=1/dt;assert.equal(next(),'ten');
+ h.tick=h.limit-2/dt;p.clock=28;
+ assert.equal(next(),undefined);h.stop();assert.equal(next(),'practiceEnd');
+ for(const total of [1,2,4]){
+  const game={cars:h.cars,lapRace:true,countdown:0,laps:total};
+  const signal=(running=true)=>calls.next(game,p,running,'marshal');
+  for(const s of h.cars)s.finish=null;
+  p.laps=[];p.started=true;p.s=p.track.length-.2;p.v=10;
+  if(total===4){
+   assert.equal(signal(),'marshals');
+   p.clock+=5;p.laps.push({time:5},{time:5});
+  }
+  assert.equal(signal(),undefined);
+  if(total>1){
+   p.laps.push({time:5});p.s=0;
+   assert.equal(signal(),'last');
+   p.clock+=4;p.s=p.track.length-.2;
+   assert.equal(signal(),undefined);
+  }
+  p.finish=25;assert.equal(signal(false),'finish');assert.equal(signal(false),undefined);
+ }
+});
+
+test('A previous clean local lap reserves the line call even on a slow approach before accelerating',()=>{
+ const p=new Session(3,tunedProfile('prod24'),circuit('orsk'));
+ const b=new Session(4,p.car,p.course);
+ const heat=new BotHeat(p,[b],2,2,cleanRun);
+ const drive=autoDriver(p,2,cleanRun);
+ for(let i=0;i<60/dt&&!p.laps.length;i++)heat.step(drive(heat.tick),.55,0);
+ const lap=p.laps[0],trace=traceFor(lap);
+ assert.ok(trace&&!lap.offs);
+ const calls=new RaceCalls(),signal=()=>calls.next(heat,p,true,'marshal');
+ assert.equal(signal(),'last');
+ p.clock+=2;
+ b.out=1.2;p.v=.3;
+ const near=trace.time.findIndex(t=>lap.time-t<.85);
+ p.s=near*trace.length/intervals;
+ assert.ok(p.track.length-p.s>p.v);
+ assert.equal(signal(),undefined);
+ p.s=trace.length/3;
+ assert.equal(signal(),'marshal'+(1+colors.indexOf(laneColor(b.index,p.course))));
 });
