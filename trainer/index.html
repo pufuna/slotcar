@@ -645,7 +645,16 @@
     <div title="Газ от пульта после настроек управления"><small>Пульт</small><b id="filmGas"></b></div>
     <div title="Команда после регулятора и токосъёмника. Влияние чока учитывается в запросе тяги"><small>Мотор</small><b id="filmPower"></b></div>
    </div>
-   <div class="filmGrip">
+   <div id="brakeInfo" hidden>
+    <div><small>Причина вылета</small><span id="brakeCause"></span></div>
+    <div title="В расчёте газ остаётся на нуле до точки в 10 см за местом вылета. Видеоповтор и звук остаются исходными.">
+     <small id="brakeAt"></small><span id="brakeOutcome"></span>
+    </div>
+    <button id="brakeJump" hidden title="Последний удачный сброс в расчёте · T / LT + X"></button>
+    <span id="brakeNone" hidden>Нет удачного сброса<br>на этом отрезке</span>
+    <div id="brakeKey"><b>Газ до нуля</b><span>В пазу ещё 10 см</span><span>Вылет</span><span>Не доехала</span></div>
+   </div>
+   <div id="filmGrip" class="filmGrip">
     <span title="Запрос тяги на задних шинах относительно доступного продольного зацепа. Красные отрезки отмечают превышение 100%">Тяга / зацеп <b id="filmRequest"></b></span>
     <span title="На сколько окружная скорость задних шин выше скорости модели вдоль паза">Букс <b id="filmSlip"></b> км/ч</span>
     <button id="filmPair" hidden title="Сравнить с плавной подачей газа с той же точки · V / LT + A">Сравнить газ</button>
@@ -654,6 +663,9 @@
    </div>
    <div class="filmStrip">
     <svg id="filmPlot" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true">
+     <g id="brakeBands">
+      <path id="brakeShort"></path><path id="brakeOff"></path><path id="brakeClear"></path>
+     </g>
      <path id="filmOver"></path><path id="filmFill"></path><path id="filmLine"></path>
     </svg>
     <span id="filmNeedle" aria-hidden="true"></span>
@@ -665,6 +677,7 @@
     <button id="filmToggle" class="hot" title="Пуск или пауза · Пробел">Пуск</button>
     <select id="filmRate" aria-label="Скорость повтора"><option value=".01">0,01×</option><option value=".1" selected>0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
     <button id="filmAngle" title="За моделью, сверху, сбоку, привод, флажок · C / View"></button>
+    <button id="filmBrake" hidden aria-pressed="false" title="Рассчитать полный сброс газа в разных точках записи · G / LT + B">Где сбросить</button>
     <button id="filmTune" hidden title="Подбор газа с последнего нажатия до финиша упражнения · D / L3">Подбор газа</button>
     <button id="filmPress" title="К нажатию после сброса · X">К подаче газа</button>
     <button id="filmExit" title="Момент вылета · Y">К вылету</button>

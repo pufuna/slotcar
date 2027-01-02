@@ -22140,3 +22140,91 @@ test('Pickup camera follows the pivot on both grades and removes its projection 
   }
  }
 });
+
+import {brakeMap,brakeBands,canTestBrake} from './exit-braking.js';
+
+test('Full release map separates the two presses, early stops and a late deslot without changing the race',async()=>{
+ const {s,r}=recordedReapplication();
+ finishPracticeDeslot(s);
+ s.replaceTyres();s.motorTemp=75;s.mechanics.gear=.55;s.contact.lane.film.fill(1);
+ const before=()=>JSON.stringify([s.previous,s.v,s.s,s.loose,s.laps,s.mechanics,s.tyres,s.damage,
+  s.clock,s.contact.lane,s.contact.weights,s.motorTemp,s.driveTravel,s.offs,s.out,r]);
+ const original=before(),csv=exitCSV(r,3);
+ assert.ok(canTestBrake(r));
+ const map=await brakeMap(r),{first,cells,last,latest}=map;
+ assert.equal(cells.length,r.gas.length);
+ assert.equal(last,releaseFrame(r));
+ assert.equal(Math.round(beforeExit(r,latest)),25);
+ assert.equal(Math.round(cells[latest].distance*100),28);
+ assert.equal(cells[latest].status,'clear');
+ assert.equal(cells[latest+1].status,'off');
+ assert.ok(cells.some(cell=>cell?.status==='stopped'));
+ assert.equal(cells[lastPress(r)-1],null);
+ for(const [i,cell] of cells.entries()){
+  if(i<first||!r.gas[i]){assert.equal(cell,null);continue}
+  assert.ok(Math.abs(cell.distance-(r.rolling.at(-1)-r.rolling[i]))<1e-8);
+  assert.equal(cell.status==='clear',cell.past>=.1);
+  if(i>latest)assert.notEqual(cell.status,'clear');
+ }
+ const bands=brakeBands(map,endFrame(r));
+ assert.equal(bands.clear.split('M').length,3);
+ assert.ok(bands.short&&bands.off);
+ assert.equal(await brakeMap(r),map);
+ assert.equal(before(),original);assert.equal(exitCSV(r,3),csv);
+});
+
+test('Full release map rejects missing states, cancels cleanly and handles an unavoidable release',async()=>{
+ const bad=recordedReapplication().r;
+ bad.speed[lastPress(bad)]+=.5;
+ assert.equal(canTestBrake(bad),false);
+ assert.equal(await brakeMap(bad),null);
+ assert.equal(await brakeMap({...bad}),null);
+ const c=circuit('ufa'),s=new Session(laneIndex(1,c),tunedProfile('es24'),c);
+ s.started=true;s.s=s.track.length*165/200;
+ s.v=s.wheelSpeed=14;s.turn=s.slide=1;
+ for(let i=0;i<500&&!s.out;i++)practiceTick(s,i<5?0:1,.55,0,false);
+ const r=lastExit(s.laps);
+ let n=0;
+ assert.equal(await brakeMap(r,()=>++n<7),null);
+ const map=await brakeMap(r);
+ assert.equal(map.latest,-1);
+ assert.equal(map.cells.filter(Boolean).length,r.speed.length-5);
+ assert.equal(brakeBands(map,endFrame(r)).clear,'');
+});
+
+test('Full release map handles continuous throttle, the timing line and the last thrust impulse',async()=>{
+ for(const id of ['es24','g7']){
+  const c=circuit('ufa'),s=new Session(laneIndex(1,c),tunedProfile(id),c);
+  if(id==='g7'){
+   s.tyres.advance(1800);s.s=28.03;s.v=s.wheelSpeed=2.2;
+   s.started=true;s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/s.car.grip;
+  }
+  for(let i=0;i<500&&!s.out;i++)practiceTick(s,id==='g7'?Math.min(1,.55+.45*(i+1)/18):1,.55,0,false);
+  const r=lastExit(s.laps);
+  assert.equal(lastPress(r),-1);
+  const {latest,cells}=await brakeMap(r);
+  if(id==='g7'){
+   assert.ok(r.clear&&!r.lateral);
+   assert.equal(latest,releaseFrame(r));assert.equal(cells[latest].distance,0);
+  }else{
+   assert.ok(r.distance[0]<0&&r.distance.at(-1)>0);
+   assert.equal(Math.round(beforeExit(r,latest)),46);
+   assert.equal(Math.round(cells[latest].distance*100),44);
+   assert.equal(cells[latest+1].status,'off');
+  }
+ }
+});
+
+test('Full release panel raises the view temporarily and returns to a centred replay',()=>{
+ const camera=new PerspectiveCamera(35,16/9,.005,50);
+ const body={x:2,y:0,z:1,yaw:.5,pitch:.1},p=new Vector3(2,.012,1);
+ for(const [compact,braking,offset] of [[false,false,0],[true,false,.15],[true,true,.31],[false,true,.25],[false,false,0]]){
+  filmLens(camera,null,null,0,1,{body,braking,compact},1);
+  const y=p.clone().project(camera).y;
+  assert.ok(Math.abs(y-offset)<1e-6);
+  assert.equal(camera.fov,compact?(braking?47:44):41);
+  filmLens(camera,{mid:4,road:[],halfDeck:1},{direction:1,pose:()=>body},0,1,{body,braking,compact},0);
+  assert.equal(camera.fov,compact?(braking?41:38):35);
+  assert.ok(Math.abs(p.clone().project(camera).y-offset)<1e-6);
+ }
+});

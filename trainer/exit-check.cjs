@@ -1,6 +1,7 @@
 // Run electron exit-check.cjs after building. The --panel option isolates
 // the real journal and physics from the 3D room for quick layout checks.
 // --spin or --es24 runs the red lane on SYuT with a G-7 or ES-24 car.
+// --brake checks the zero-throttle forecast and return to the original graph.
 // --pickup checks the guide replay. --sequence --shots DIR saves a
 // separate frame at every 240 Hz tick around the actual release.
 const {app,BrowserWindow}=require('electron');
@@ -102,6 +103,13 @@ app.whenReady().then(async()=>{
    for(let i=0;i<750&&!s.out;i++)practiceTick(s,i===10?0:1,.55,0,false);
    openJournal(practiceJournal(s,'Вы'));
   };
+  window.unavoidableCase=()=>{
+   const c=circuit('ufa'),s=new Session(laneIndex(1,c),tunedProfile('es24'),c);
+   s.started=true;s.s=s.track.length*165/200;
+   s.v=s.wheelSpeed=14;s.turn=s.slide=1;
+   for(let i=0;i<500&&!s.out;i++)practiceTick(s,i<5?0:1,.55,0,false);
+   openJournal(practiceJournal(s,'Вы'));
+  };
   window.earlyCase=()=>{
    const s=new Session(3,tunedProfile('prod24'),circuit('ufa'));
    s.started=true;s.s=s.track.length*165/200;s.v=s.wheelSpeed=14;s.turn=s.slide=1;
@@ -131,6 +139,67 @@ app.whenReady().then(async()=>{
  }
  const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasVariants','gasRule','gasTable','gasRows','gasNormal','gasDetail'];
  const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack','exitSpin','exitTread'];
+ const brakeFields=['filmBrake','brakeJump','brakeCause','brakeAt','brakeOutcome','filmCursor','filmExit','filmBack'];
+ async function testBrake(){
+  const stamp=await js("[read('lapClock'),read('lap'),read('badge')]");
+  const key=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
+  const draw=async()=>{if(panel)await js("drawRun()")};
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  await js("click('exitMovie');click('filmExit');0");
+  await draw();
+  await until("shown('filmBrake')&&read('filmState')==='Вылет'");
+  if(panel){
+   await js("click('filmBrake');click('filmBrake');tap(1,true);0");
+  }else if(euro)key('G');
+  else await js("tap(1,true);0");
+  await until("shown('brakeJump')||shown('brakeNone')");
+  await draw();
+  await until("el('brakeOutcome').dataset.result==='clear'");
+  assert.ok(await js("!shown('filmGrip')&&shown('brakeJump')&&el('brakeClear').getAttribute('d').length>0"));
+  const atBrake=await js("[read('brakeAt'),read('brakeOutcome'),read('filmTime'),read('filmGas'),read('filmSpeed')]");
+  console.log('Release point',atBrake);
+  await check('brake',brakeFields);
+  await js("tap(15);0");
+  await draw();
+  await until("el('brakeOutcome').dataset.result==='off'");
+  await check('late',brakeFields);
+  await js("tap(2,true);0");
+  await draw();
+  await until("el('brakeOutcome').dataset.result==='clear'");
+  assert.deepEqual(await js("[read('brakeAt'),read('brakeOutcome'),read('filmTime'),read('filmGas'),read('filmSpeed')]"),atBrake);
+  await js("tap(3);tap(5);0");
+  await draw();
+  if(!panel)await until("read('brakeOutcome')==='Модель уже вне паза'");
+  await js("tap(2,true);tap(1,true);0");
+  await draw();
+  await until("shown('filmGrip')&&!shown('brakeInfo')");
+  await check('normal',['filmBrake','filmToggle','filmAngle','filmCursor','filmTime','filmGrip']);
+  await js("tap(1);0");
+  await until("shown('exitPosition')");
+  assert.deepEqual(await js("[read('lapClock'),read('lap'),read('badge')]"),stamp);
+  assert.equal(error,undefined);
+  console.log('Full release, late tick, pad jump and return OK');
+ }
+ if(panel&&process.argv.includes('--brake')){
+  await js("openCase();click('bookExit');0");
+  await testBrake();
+  for(const [fixture,possible] of [['unavoidableCase()',false],['openCase(true)',true]]){
+   await js("el('lapBook').close();0");await sleep(100);
+   await js(fixture+";click('bookExit');click('exitMovie');click('filmBrake');0");
+   await until("shown('brakeJump')||shown('brakeNone')");
+   await js("drawRun();0");
+   assert.equal(await js("shown('brakeJump')"),possible);
+   assert.equal(await js("shown('brakeNone')"),!possible);
+   assert.equal(await js("el('brakeClear').getAttribute('d').length>0"),possible);
+   if(possible)assert.equal(await js("read('brakeCause')"),'Подъём флажка от тяги');
+   await check(possible?'lift':'unavoidable',possible?brakeFields:brakeFields.map(id=>id==='brakeJump'?'brakeNone':id));
+   await js("tap(1);0");
+   await until("shown('exitPosition')");
+  }
+  assert.equal(error,undefined);
+  console.log('Brake forecast handles lift and no usable release OK');
+  return app.exit(0);
+ }
  if(panel&&process.argv.includes('--conditions')){
   await js("openCase(false,false,true);click('bookExit');tap(10);drawRun();tap(3);0");
   for(const id of ['recorded','tyres','cold','clean']){
@@ -162,6 +231,10 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
+  if(process.argv.includes('--brake')){
+   await testBrake();
+   return app.exit(0);
+  }
   if(process.argv.includes('--pickup')){
    if(process.argv.includes('--compact'))w.setContentSize(920,560);
    const fields=['filmPickup','filmTurn','filmLift','filmLoad','filmAngle','filmCursor','filmTime','filmTitle','filmBack'];

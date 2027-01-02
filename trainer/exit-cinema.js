@@ -1,6 +1,8 @@
 import {drivingCorner,closeCorner,prepareCorner,cornerKey,pauseCorner,drawCorner} from './corner-play.js';
 import {dt} from './simulation.js';
 import {releaseFrame,endFrame,filmFor,filmPose,trialPose,filmPickup} from './exit-film.js';
+import {canTestBrake} from './exit-braking.js';
+import {beginBraking,brakeReading} from './brake-readout.js';
 import {exitTrials} from './exit-trial.js';
 import {pairReadings} from './pair-readings.js';
 import {filmRPM,railFrames} from './exit-audio.js';
@@ -25,7 +27,7 @@ export function closeFilm(back=false){
  $('lapBook').classList.remove('screening');
  document.body.classList.remove('screening');
  $('exitCinema').hidden=true;
- for(const id of ['filmToggle','filmAngle','filmRate','filmBack','filmPress','filmExit','filmCursor','filmSound','filmRail','filmLimit','filmPeak','filmPair','filmTune','pair100','pair200']){
+ for(const id of ['filmToggle','filmAngle','filmRate','filmBack','filmPress','filmExit','filmCursor','filmSound','filmRail','filmLimit','filmPeak','filmPair','filmTune','filmBrake','brakeJump','pair100','pair200']){
   const node=$(id);node.onclick=node.oninput=node.onchange=null;
  }
  stage.close();
@@ -49,7 +51,7 @@ function seek(frame){
 export function filmKey(e){
  if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
- const act={KeyD:'filmTune',KeyV:'filmPair',KeyT:'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
+ const act={KeyG:'filmBrake',KeyD:'filmTune',KeyV:'filmPair',KeyT:clip.braking?'brakeJump':'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
  if(e.code==='KeyF'&&!clip.trial){
   e.preventDefault();
   if(!e.repeat)selectAngle(pickupAngle);
@@ -88,10 +90,26 @@ function configureRange(trial){
  set('filmExit',trial?'К концу':'К вылету');
  $('filmExit').title=trial?'До первого вылета · Y':'Момент вылета · Y';
  $('filmRail').hidden=!!trial||!clip.hits.length;
- $('filmLimit').hidden=!!trial||!clip.starts.length;
- $('filmPeak').hidden=!!trial||clip.peak<0;
+ $('filmBrake').hidden=!!trial||!clip.canBrake;
+ brakeMode(false);
  soundButton();
 }
+function brakeMode(on){
+ const {trial,starts,peak}=clip;
+ clip.braking=null;
+ $('exitCinema').classList.toggle('braking',on);
+ $('brakeInfo').hidden=!on;
+ $('brakeJump').hidden=true;
+ $('filmGrip').hidden=on;
+ $('filmLimit').hidden=on||!!trial||!starts.length;
+ $('filmPeak').hidden=on||!!trial||peak<0;
+ $('filmPair').hidden=on||!clip.canCompare;
+ const button=$('filmBrake');
+ button.setAttribute('aria-pressed',String(on));
+ set('filmBrake',on?'Закрыть расчёт':'Где сбросить');
+ button.title=(on?'Вернуть график пробуксовки':'Рассчитать полный сброс газа в разных точках записи')+' · G / LT + B';
+}
+
 function compare(trial){
  configureRange(trial);
  // Opening the comparison mid-play or during a skid shows the result
@@ -155,7 +173,18 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
    closeFilm(true);
    openCorner(ms);
   };
-  $('filmPair').hidden=!choices.length;
+  clip.canCompare=choices.length>0;
+  clip.canBrake=canTestBrake(report);
+  $('filmBrake').onclick=()=>{
+   const owner=clip,on=!clip.braking;
+   seek(Math.round(clip.frame));
+   brakeMode(on);
+   if(on)beginBraking(clip,()=>clip===owner,seek);
+  };
+  $('brakeJump').onclick=()=>{
+   const index=clip.braking?.map?.latest;
+   if(index>=0)seek(index);
+  };
   $('filmPair').onclick=()=>compare(choices[choices.indexOf(clip.trial)+1]);
   for(const ms of [100,200]){
    const trial=variants.find(t=>t.ms===ms);
@@ -259,6 +288,8 @@ function showPickup(view){
 
 function showRecording(view){
  const {report,track,exit}=clip;
+ view.braking=!!clip.braking;
+ view.compact=innerHeight<720;
  const ms=Math.round((clip.frame-exit)*dt*1000);
  set('filmTime',signed(ms)+' мс');
  const hit=clip.hits.some(i=>clip.frame>=i&&clip.frame-i<4);
@@ -274,7 +305,7 @@ function showRecording(view){
  set('filmSlip',excess==null?'—':(excess/10).toFixed(1).replace('.',','));
  const text=demand?', пульт '+$('filmGas').textContent+', мотор '+demand.motor+
   ', запрос тяги '+demand.traction+' от предела, пробуксовка '+$('filmSlip').textContent+' км/ч':'';
- const guideText=showPickup(view);
+ const guideText=showPickup(view)+brakeReading(clip);
  $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent+text+guideText);
  // At the exact transition the recorder still has the last seated
  // sample. Only the subsequent skid lacks a longitudinal comparison.

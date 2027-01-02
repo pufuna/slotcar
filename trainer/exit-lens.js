@@ -3,7 +3,7 @@ export const filmAngles=['За моделью','Сверху','Сбоку','Пр
 
 // The first three views stay oriented to the road during a spin.
 // The transmission view travels with the chassis instead.
-export function filmLens(camera,course,track,index,scale,{body,distance,exercise=false},angle){
+export function filmLens(camera,course,track,index,scale,{body,distance,exercise=false,braking=false,compact=false},angle){
  const {x,y,z}=body,h=y+.012*scale;
  const size=Math.max(.78,scale)*Math.max(1,1.35/camera.aspect);
  // Leave room for the practice controls below the car, with a wider
@@ -11,7 +11,11 @@ export function filmLens(camera,course,track,index,scale,{body,distance,exercise
  const rear=angle===driveAngle;
  camera.userData.railCut=0;
  camera.fov=rear?29:exercise?54:angle===1?41:35;
- if(exercise)camera.setViewOffset(camera.aspect,1,0,.085,camera.aspect,1);
+ // Keep the rear edge above the controls even at the 560 px minimum.
+ // Widen the shot without backing into the wall or the deck of a bridge.
+ if(compact&&!rear)camera.fov+=braking?6:3;
+ const framing=braking?(compact?.155:.125):exercise?.085:compact?.075:0;
+ if(framing)camera.setViewOffset(camera.aspect,1,0,framing,camera.aspect,1);
  else if(camera.view?.enabled)camera.clearViewOffset();
  if(rear){
   // Sight through the cut Lexan just above the axle. Follow the pitch

@@ -249,7 +249,9 @@ export function padUI(ui){
     }
     if(available($('filmCursor'))){
      // Same LT+X / LT+Y edges used for the camera and stations on track.
-     const key=lt&&action==='accept'&&!$('filmPair').hidden?'filmPair':panel==='lens'?'filmLimit':panel==='stations'?'filmPeak':
+     const key=lt&&action==='back'&&available($('filmBrake'))?'filmBrake':
+      lt&&action==='accept'&&!$('filmPair').hidden?'filmPair':
+      panel==='lens'?(available($('brakeJump'))?'brakeJump':'filmLimit'):panel==='stations'?'filmPeak':
       {accept:'filmToggle',back:'filmBack',camera:'filmExit',inspect:'filmPress',view:'filmAngle',start:'filmToggle',rear:'filmSound',chassis:available($('filmTune'))?'filmTune':'filmRail'}[action];
      // In comparison mode the action moves to the 100 / 200 ms selector.
      if(key){if(key==='filmPair'||available($(key)))$(key).click()}

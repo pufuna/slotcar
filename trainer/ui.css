@@ -2902,6 +2902,41 @@ body.screening main:after{display:none}
 .filmStrip:not(.hasPlot) #filmPlot{display:none}
 .filmStrip i{z-index:1}
 .filmButtons{gap:9px;flex-wrap:wrap}
+#exitCinema:not(.paired):has(#filmBrake:not([hidden])) .filmDeck{width:min(870px,94vw)}
+#brakeBands,#exitCinema.braking :is(#filmPressMark,#filmOver,#filmLine,#filmFill){display:none}
+#exitCinema.braking :is(#filmPlot,#brakeBands){display:block}
+#brakeBands path{stroke-width:6;stroke-linecap:butt}
+#brakeShort{stroke:#b7aba2}
+#brakeOff{stroke:var(--red)}
+#brakeClear{stroke:var(--good)}
+#brakeInfo{display:grid;grid-template-columns:1fr 1.48fr auto;align-items:center;gap:12px;margin:6px 0 1px;font:750 13px Manrope}
+#brakeInfo small{display:block;color:var(--muted);font:800 10px Manrope;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+#brakeOutcome[data-result=clear]{color:var(--good)}
+#brakeOutcome[data-result=off]{color:var(--red)}
+#lapBook #brakeJump,#lapBook #filmBrake{font:800 13px Manrope;gap:6px;border-radius:8px;white-space:nowrap;color:#08594c;background:#d9efe8;padding:0 10px}
+#lapBook #filmBrake[aria-pressed=true]{background:#08594c;color:white}
+#lapBook #brakeJump{height:34px}
+#lapBook :is(#brakeJump,#filmBrake):hover{filter:brightness(.93)}
+#filmBrake:before,#brakeJump:before{content:'G';font:800 10px Manrope;border:1px solid currentColor;border-radius:4px;padding:0 4px;opacity:.82}
+#brakeJump:before{content:'T'}
+.gamepad #filmBrake:before{content:'LT + B'}
+.gamepad #brakeJump:before{content:'LT + X'}
+#brakeNone{color:var(--muted);font-size:12px}
+#brakeInfo{row-gap:7px;margin-bottom:8px;border-top:var(--line);padding-top:7px}
+#exitCinema.braking .filmStrip{margin-bottom:9px}
+#exitCinema.braking #filmPlot{height:20px}
+#brakeKey{display:flex;align-items:center;gap:14px;grid-column:1/-1;color:var(--muted);font-size:11px}
+#brakeKey span:before{content:'';display:inline-block;width:14px;height:5px;border-radius:1px;background:var(--good);vertical-align:middle;margin-right:5px}
+#brakeKey span:nth-of-type(2):before{background:var(--red)}
+#brakeKey span:last-child:before{background:#b7aba2}
+@media(max-width:980px){
+ #brakeInfo{font-size:12px;gap:5px 8px}
+ #brakeInfo small{font-size:9px}
+ #lapBook #filmBrake,#lapBook #brakeJump{font-size:12px;padding-inline:8px}
+ #exitCinema .filmButtons>*{padding-inline:9px}
+ #exitCinema .filmStrip{margin-bottom:8px}
+}
+@media(max-width:790px){#brakeInfo{grid-template-columns:1fr auto}#brakeInfo>div:first-child{grid-column:1/-1}}
 .filmButtons button,.filmButtons select{height:38px;font-size:14px;padding:0 14px;font-weight:700}
 #filmToggle{min-width:103px}
 #filmAngle{margin-right:auto}

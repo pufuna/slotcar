@@ -11,6 +11,7 @@ import {circuit,venues,laneNumber} from './track.js';
 import {classes} from './classes.js';
 import {tunedProfile} from './setup.js';
 import {practiceTick,finishPracticeDeslot} from './practice.js';
+import {brakeMap} from './exit-braking.js';
 import {exitTrials} from './exit-trial.js';
 import {lastExit,lastPress} from './exit-trace.js';
 
@@ -26,6 +27,10 @@ function inFrame(a,b,track,profile){
   }
  }
 }
+// --brake also checks every release point with a separate Session,
+// driving from the original entrance rather than from a copied state.
+const brakes=process.argv.includes('--brake');
+const counts={clear:0,off:0,stopped:0,timeout:0};
 let cases=0,comparisons=0,samples=0,earlier=0,same=0,seated=0;
 for(const {id:venue} of venues.filter(v=>!v.plan)){
  const course=circuit(venue);
@@ -64,6 +69,31 @@ for(const {id:venue} of venues.filter(v=>!v.plan)){
     break;
    }
    assert.ok(r,label);assert.equal(lastPress(r),1,label);
+   if(brakes){
+    const map=await brakeMap(r);
+    let latest=-1;
+    assert.equal(map.cells[0],null,label);
+    for(let j=1;j<r.gas.length;j++){
+     const s=setup(factor);
+     s.tick(0,.62,0);
+     for(let k=1;k<j;k++)s.tick(target(k-1),brake(k-1),choke(k-1));
+     const from=s.rollTravel,goal=r.rolling.at(-1)+.10;
+     let status='timeout';
+     for(let k=j;k<j+480;k++){
+      const n=Math.min(r.gas.length-1,k)-1;
+      s.tick(0,brake(n),choke(n));
+      if(s.out){status='off';break}
+      if(s.rollTravel>=goal){status='clear';latest=j;break}
+      if(!s.v){status='stopped';break}
+     }
+     counts[status]++;
+     const cell=map.cells[j];
+     assert.equal(cell.status,status,label);
+     assert.ok(Math.abs((r.rolling.at(-1)-from)-cell.distance)<1e-8,label);
+     assert.ok(Math.abs(s.rollTravel-r.rolling.at(-1)-cell.past)<1e-8,label);
+    }
+    assert.equal(map.latest,latest,label);
+   }
    const variants=exitTrials(r);
    assert.deepEqual(variants.map(v=>v.ms),[100,200],label);
    for(const t of variants){
@@ -105,3 +135,7 @@ for(const {id:venue} of venues.filter(v=>!v.plan)){
  console.log(venue,{cases,comparisons,samples,seated,same,earlier});
 }
 assert.ok(cases&&same&&seated);
+if(brakes){
+ assert.ok(counts.clear&&counts.off);
+ console.log(JSON.stringify({cases,comparisons,samples,counts}));
+}
