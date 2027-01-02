@@ -54,7 +54,7 @@ export function listenToGrid(c,samples,game,mode,key,choose){
   frame(volume,prefs,t=c.currentTime){
    if(!run.advance(t))return false;
    const level=volume*prefs.judgeGain/100;
-   desk.level(level,prefs.reverb/100,t);
+   desk.level(level,prefs.reverb/100,t,run.pilot,prefs.widthStereo/100);
    if(run.cue&&level){
     const {depth,soft}=speechMix(prefs);
     desk.play(run.cue,t,depth,soft);

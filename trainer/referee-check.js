@@ -5,7 +5,7 @@ import {BotHeat,driver} from './racing.js';
 import {RaceCalls} from './race-calls.js';
 import {tunedProfile} from './setup.js';
 import {Session,dt} from './simulation.js';
-import {circuit} from './track.js';
+import {circuit,laneIndex,venues} from './track.js';
 
 // Render the same clips and mixer used in the installed application.
 function levels(samples){
@@ -15,8 +15,8 @@ function levels(samples){
  }
  return {peak,rms:Math.sqrt(sum/samples.length)};
 }
-// Same take, level, room and timing. Two channels are unnecessary for
-// the mono voice. Leave the start and motors for the separate grid test.
+// Render a single channel to compare the voices in the same room.
+// Leave the start and motors for the separate grid test.
 window.compareTones=async()=>{
  const rate=48000,tones=['original','low'];
  const c=new OfflineAudioContext(1,rate*16,rate);
@@ -24,7 +24,7 @@ window.compareTones=async()=>{
  for(const [i,tone] of tones.entries()){
   const samples=await speechBuffer(c,null,tone);
   const mic=microphone(c,c.destination,samples);
-  mic.level(.72,1,0);
+  mic.level(.72,1,0,{course:circuit('orsk'),index:3});
   for(const [key,t] of lines)mic.play(key,i*8+t);
  }
  const y=(await c.startRendering()).getChannelData(0);
@@ -47,7 +47,8 @@ window.probeVoice=async (rate,tone)=>{
   return {key,...levels(sample),length:sample.length/hz};
  }));
  const mic=microphone(c,c.destination,buffer);
- mic.level(.72,1,0);
+ const listener={course:circuit('ufa'),index:5};
+ mic.level(.72,1,0,listener);
  mic.play('ready',.1);
  mic.play('lane8',1.2);
  mic.play('stop',1.46);
@@ -56,7 +57,7 @@ window.probeVoice=async (rate,tone)=>{
  mic.level(0,.5,5);mic.play('start',5.3);
  // Use a separate sequence to compare identical takes at two volumes.
  const half=microphone(c,c.destination,buffer);
- half.level(.36,1,7);half.play('ready',7.1);
+ half.level(.36,1,7,listener);half.play('ready',7.1);
  const a=(await c.startRendering()).getChannelData(0);
  const at=(s,t)=>levels(a.subarray(s*rate,t*rate));
  const bytes=(buffer.first.length+buffer.rest.length)*4;
@@ -72,9 +73,9 @@ window.mixVoice=async(grid=false,incidents=false)=>{
  let desk;
  const update=audioGraph(context,(c,output,cars,green)=>desk=microphone(c,output,buffer,cars,green));
  const volume=.65,{depth,soft}=speechMix(prefs);
- desk.level(volume*prefs.judgeGain/100,prefs.reverb/100);
  const course=circuit('orsk');
  const player=new Session(3,tunedProfile('es32'),course);
+ desk.level(volume*prefs.judgeGain/100,prefs.reverb/100,0,player,prefs.widthStereo/100);
  const field=grid?Array.from({length:course.lanes},(_,i)=>i).filter(i=>i!==player.index)
   .map(i=>({rival:new Session(i,player.car,course)})):[];
  const heat=new BotHeat(player,field.map(e=>e.rival),incidents?3:2,2,()=>.999);
@@ -167,4 +168,49 @@ window.probeField=async()=>{
   result[mode]=a.map((v,i)=>v>1e-8?b[i]/v:null);
  }
  return result;
+};
+
+// Compare the same take at the pilot consoles. Capture a dry reference
+// and lane 1 in each of the five rooms for a level-matched listening test.
+window.probeRooms=async rate=>{
+ const samples=await speechBuffer(new OfflineAudioContext(1,1,rate));
+ async function render(listener,width){
+  const c=new OfflineAudioContext(2,rate*2,rate);
+  const mic=microphone(c,c.destination,samples);
+  mic.level(.72,listener?1:0,0,listener,width);
+  mic.play('under',.10);
+  const b=await c.startRendering();
+  return [b.getChannelData(0),b.getChannelData(1)];
+ }
+ const dry=await render(null,1),base=levels(dry[0]).rms,rows=[];
+ const clips=[dry];
+ const dB=x=>20*Math.log10(x/base);
+ for(const {id} of venues){
+  const course=circuit(id);
+  for(let n=1;n<=course.lanes;n++){
+   if(rate!==48000&&n!==1&&n!==course.lanes)continue;
+   const listener={course,index:laneIndex(n,course)};
+   const [l,r]=await render(listener,1),[a,b]=await render(listener,0);
+   if(n===1)clips.push([l,r]);
+   let mono=0,attack=0,tail=0;
+   for(let i=0;i<l.length;i++){
+    mono=Math.max(mono,Math.abs(a[i]-b[i]),Math.abs(a[i]-(l[i]+r[i])/2));
+    if(i<rate*.1004)attack=Math.max(attack,Math.abs(l[i]-dry[0][i]),Math.abs(r[i]-dry[1][i]));
+    if(i>rate*1.80)tail=Math.max(tail,Math.abs(l[i]),Math.abs(r[i]));
+   }
+   const rms=x=>levels(x).rms;
+   const wet=dB(rms(a.map((x,i)=>x-dry[0][i])));
+   const side=dB(rms(l.map((x,i)=>(x-r[i])/2)));
+   rows.push({id,n,mono,attack,tail,wet,side,gain:dB(rms(a)),peak:Math.max(levels(l).peak,levels(r).peak)});
+  }
+ }
+ if(rate===48000){
+  const pcm=new Int16Array(rate*4*clips.length);
+  for(const [j,[l,r]] of clips.entries())for(let i=0;i<l.length;i++){
+   const k=j*rate*4+i*2;
+   pcm[k]=32767*l[i];pcm[k+1]=32767*r[i];
+  }
+  window.pcm=pcm;
+ }
+ return rows;
 };

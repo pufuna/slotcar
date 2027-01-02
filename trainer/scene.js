@@ -513,7 +513,7 @@ $('judgePlay').onclick=()=>{
  engine.unlock();
  const key=$('judgeExample').value;
  const grid=listenMode==='voice'?null:(c,samples,example)=>listenToGrid(c,samples,game,listenMode,key,example(listenMode));
- announcer.demo(key,audioLevel(),prefs,grid);
+ announcer.demo(key,audioLevel(),prefs,grid,game);
  clearTimeout(checkTimer);
  if(announcer.checking)checkTimer=setTimeout(serviceCheck,17);
  judgePanel();
@@ -534,7 +534,8 @@ function judgePanel(){
   lamps.classList.toggle('go',left===0);
   for(const [i,lamp] of [...lamps.children].entries())lamp.classList.toggle('on',i<left);
  }
- text('judgeTakes',solo?'Нажмите снова, чтобы услышать другой дубль.':
+ const seat=game.course.name+' · Дорожка '+laneNumber(game.index,game.course);
+ text('judgeTakes',solo?seat+' · Повторное нажатие сменит дубль.':
   game.car.name+' · '+lanesText(game.course.lanes)+' · '+(listenMode==='start'?'Сигналы, голос и разгон':'Объявление на фоне моторов'));
  const pressed=String(announcer.testing);
  if(button.ariaPressed!==pressed)button.ariaPressed=pressed;

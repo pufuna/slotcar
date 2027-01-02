@@ -21,6 +21,9 @@ export function hallScale(course){
  return course.id==='ufa'?{sx:1,sz:1}:
   {sx:(course.halfWidth+1.85)/7.7,sz:(course.halfDepth+2.25)/4.7};
 }
+// Position of the timing desk in the room's own coordinates, before
+// the SYuT rotation. The seated judge faces the centre of the raceway.
+export const timingDesk=({sx,sz})=>({x:7.72*sx-.51,z:2.98*sz});
 export function rowPosition(course,n){
  const {sx,sz}=hallScale(course),side=roomSide(course);
  const free=Math.max(0,6.18*sx-n*.49);

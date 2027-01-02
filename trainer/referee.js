@@ -1,6 +1,7 @@
 import bank from './referee-ru.json' with {type:'json'};
 import low from './referee-low.json' with {type:'json'};
 import {RaceCalls} from './race-calls.js';
+import {judgeImpulse} from './judge-room.js';
 
 export const phrases=bank.cues;
 export const takes=Object.fromEntries(Object.entries(phrases).map(([key,[offset,length]])=>
@@ -52,13 +53,31 @@ export async function speechBuffer(context,opened,tone='low'){
 }
 
 export function microphone(c,destination,buffer,cars,green,next=voiceSequence()){
- const gain=c.createGain(),filter=c.createBiquadFilter(),delay=c.createDelay(.2),room=c.createGain();
+ const gain=c.createGain(),filter=c.createBiquadFilter();
  filter.type='lowpass';filter.frequency.value=8200;filter.Q.value=-2;
- gain.gain.value=room.gain.value=0;
- delay.delayTime.value=.039;
- filter.connect(gain);filter.connect(delay).connect(room).connect(gain);
- gain.connect(destination);
- let clip;
+ gain.gain.value=0;
+ filter.connect(gain).connect(destination);
+ const damp=c.createBiquadFilter(),wide=c.createGain(),mono=c.createGain();
+ damp.type='lowpass';damp.frequency.value=4600;damp.Q.value=-3;
+ mono.channelCountMode='explicit';mono.channelCount=1;
+ wide.gain.value=mono.gain.value=0;
+ damp.connect(wide).connect(gain);
+ damp.connect(mono).connect(gain);
+ let clip,room,course,index;
+ function place(listener){
+  if(!listener?.course)return false;
+  if(course===listener.course&&index===listener.index)return true;
+  const [left,right]=judgeImpulse(listener.course,listener.index,c.sampleRate);
+  const ir=c.createBuffer(2,left.length,c.sampleRate);
+  ir.copyToChannel(left,0);ir.copyToChannel(right,1);
+  // One short stereo return per microphone. Replace the node only
+  // on a change of seat. Reusing the buffer setter is not portable.
+  if(room){filter.disconnect(room);room.disconnect()}
+  room=c.createConvolver();room.normalize=false;room.buffer=ir;
+  filter.connect(room).connect(damp);
+  course=listener.course;index=listener.index;
+  return true;
+ }
  // Automate on the audio clock. A slow video frame cannot keep the
  // motors quiet, and an interrupted line cannot release a newer one.
  function envelope(t,depth=0,end){
@@ -108,9 +127,11 @@ export function microphone(c,destination,buffer,cars,green,next=voiceSequence())
   };
   source.start(t,clipTime(offset),length);
  }
- function level(value,echo,t=c.currentTime){
+ function level(value,echo,t=c.currentTime,listener,width=1){
+  const wet=value&&echo&&place(listener)?echo*.13:0;
   gain.gain.setTargetAtTime(value*.89,t,.008);
-  room.gain.setTargetAtTime(echo*.08,t,.012);
+  wide.gain.setTargetAtTime(wet*width,t,.012);
+  mono.gain.setTargetAtTime(wet*(1-width),t,.012);
  }
  const ready=key=>!!buffer.rest||!!buffer.first&&phrases[key][0]<bank.split;
  return {play,stop,level,ready,get active(){return !!clip}};
@@ -156,7 +177,7 @@ export function referee(){
    // Green, restarts and incident calls must never be replayed late.
    const beforeStart=calls.left>=2&&phrases[queued.key][0]<phrases.start[0];
    if(preview||performance.now()-now<(beforeStart?550:225)){
-    mic.level(queued.gain,queued.echo);
+    mic.level(queued.gain,queued.echo,undefined,queued.listener,queued.width);
     mic.play(queued.key,undefined,queued.depth,queued.soft,queued.choose);
    }
    queued=null;
@@ -165,13 +186,13 @@ export function referee(){
    if(ticket===generation){failed=true;cancel()}
   });
  }
- function play(key,gain,echo,{depth,soft}={}){
+ function play(key,gain,echo,listener,width,{depth,soft}={}){
   if(!gain||failed)return;
   const choose=preview?example('voice'):undefined;
-  if(mic?.ready(key)){queued=null;mic.level(gain,echo);mic.play(key,undefined,depth,soft,choose)}
-  else{queued={key,gain,echo,depth,soft,choose};now=performance.now()}
+  if(mic?.ready(key)){queued=null;mic.level(gain,echo,undefined,listener,width);mic.play(key,undefined,depth,soft,choose)}
+  else{queued={key,gain,echo,listener,width,depth,soft,choose};now=performance.now()}
  }
- function demo(key,volume,prefs,build){
+ function demo(key,volume,prefs,build,player){
   if(preview||audition){cancel();return}
   if(build&&volume&&!failed){
    cancel();
@@ -180,7 +201,7 @@ export function referee(){
   }
   const gain=volume*prefs.judgeGain/100;
   if(!gain||failed)return;
-  preview=key;play(key,gain,prefs.reverb/100);
+  preview=key;play(key,gain,prefs.reverb/100,player,(prefs.widthStereo??100)/100);
  }
  // A preview can continue on the audio clock between slow video frames.
  // This path must never consult RaceCalls or consume a real announcement.
@@ -203,10 +224,11 @@ export function referee(){
    if(mic?.active||queued)cancel();
   }
   if(!gain)return;
+  const width=(prefs.widthStereo??100)/100;
   if(cue){
    preview=null;
-   play(cue,gain,echo,speechMix(prefs));
-  }else if(mic?.active)mic.level(gain,echo);
+   play(cue,gain,echo,player,width,speechMix(prefs));
+  }else if(mic?.active)mic.level(gain,echo,undefined,player,width);
  }
  return {connect,setTone,frame,cancel,demo,auditionFrame,get testing(){return !!(preview||audition)},
   get checking(){return !!audition},get status(){return audition?.status},get failed(){return failed}};

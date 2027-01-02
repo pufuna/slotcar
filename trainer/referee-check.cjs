@@ -1,4 +1,4 @@
-// Run electron referee-check.cjs [--out DIR] [--field | --incidents]. No audio device needed.
+// Run electron referee-check.cjs [--out DIR] [--field | --incidents] [--rooms]. No audio device needed.
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const assert=require('node:assert/strict');
@@ -31,6 +31,21 @@ app.whenReady().then(async()=>{
    blocks.push(Buffer.from(Int16Array.from(a).buffer));
   }
   fs.writeFileSync(path.join(process.argv[i+1],name+'.pcm'),Buffer.concat(blocks));
+ }
+ if(process.argv.includes('--rooms'))for(const rate of [44100,96000,48000]){
+  const rows=await js('window.probeRooms('+rate+')');
+  assert.equal(rows.length,rate===48000?40:10);
+  const range=key=>{
+   const values=rows.map(row=>row[key]);
+   return [Math.min(...values),Math.max(...values)];
+  };
+  console.log('Rooms',rate,rows.length,JSON.stringify(Object.fromEntries(
+   ['attack','mono','tail','peak','gain','wet','side'].map(key=>[key,range(key)]))));
+  for(const r of rows){
+   assert.ok(r.attack<1e-5&&r.mono<1e-5&&r.tail<1e-5&&r.peak<1,JSON.stringify(r));
+   assert.ok(Math.abs(r.gain)<2&&r.wet>-35&&r.wet<-9&&r.side>-50,JSON.stringify(r));
+  }
+  if(rate===48000)await save('halls',rate*4*6);
  }
  const comparison=await js('window.compareTones()');
  for(const {key,original,low,difference} of comparison){

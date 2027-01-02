@@ -22298,3 +22298,73 @@ test('Three-quarter replay keeps the rear axle, tyre contact and tread clear of 
   assert.equal(camera.view.enabled,false);
  }
 });
+
+import {judgeImpulse,judgePaths} from './judge-room.js';
+import {microphone} from './referee.js';
+test('Referee room returns follow all forty stations and the reversed hall at SYuT',()=>{
+ const seats=new Set();
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const c=circuit(id);
+  for(let n=1;n<=c.lanes;n++){
+   const index=laneIndex(n,c),paths=judgePaths(c,index);
+   assert.ok(paths.length>=20&&paths.length<=24);
+   for(const p of paths){
+    assert.ok(p.delay>.0005&&p.delay<.086&&Math.abs(p.pan)<=1&&p.gain>0&&p.gain<=1);
+   }
+   const ir=judgeImpulse(c,index,48000);
+   assert.deepEqual(ir,judgeImpulse(c,index,48000));
+   seats.add(JSON.stringify(paths));
+   for(const [ch,x] of ir.entries()){
+    const sign=ch?1:-1;
+    const first=Math.min(...paths.map(p=>Math.floor(48000*(p.delay-sign*.085*p.pan/343))));
+    assert.equal(x.findIndex(v=>v!==0),first);
+    assert.equal(x.length,6240);
+    assert.ok(Math.hypot(...x)>.6&&Math.hypot(...x)<1.6);
+   }
+   // The desk is to the left only when facing the reversed SYuT hall.
+   assert.equal(Math.hypot(...ir[0])>Math.hypot(...ir[1]),id==='ufa');
+  }
+ }
+ assert.equal(seats.size,40);
+});
+test('Referee uses one stereo response per seat and changes the return mix without changing direct gain',()=>{
+ const gains=[],rooms=[];
+ const node=()=>({connect(to){return to},disconnect(to){this.removed=to??true}});
+ const c={sampleRate:44100,currentTime:0,
+  createGain(){
+   const gain={setTargetAtTime(v){this.value=v}};
+   gains.push(gain);
+   return {...node(),gain};
+  },
+  createBiquadFilter:()=>({...node(),frequency:{},Q:{}}),
+  createBuffer(ch,length,hz){
+   assert.deepEqual([ch,length,hz],[2,5733,44100]);
+   return {copyToChannel(x,i){this[i]=x}};
+  },
+  createConvolver(){const ir=node();rooms.push(ir);return ir}
+ };
+ const m=microphone(c,node(),{}),listener={course:circuit('orsk'),index:0};
+ const level=(echo,width=1)=>m.level(.72,echo,0,listener,width);
+ level(0);
+ m.level(0,1,0,listener);
+ assert.equal(rooms.length,0);
+ level(1);
+ const [dry,wide,mono]=gains,direct=dry.value,wet=wide.value;
+ assert.ok(wet>0&&wet<direct&&mono.value===0);
+ assert.equal(rooms[0].normalize,false);
+ assert.notDeepEqual(rooms[0].buffer[0],rooms[0].buffer[1]);
+ level(.5,.5);
+ assert.equal(wide.value,wet/4);
+ assert.equal(mono.value,wet/4);
+ level(1,0);
+ assert.equal(wide.value,0);assert.equal(mono.value,wet);
+ level(0);
+ assert.equal(mono.value,0);assert.equal(wide.value,0);
+ level(1);
+ assert.equal(rooms.length,1);
+ listener.index=1;level(1);
+ listener.course=circuit('ufa');level(1);
+ assert.equal(rooms.length,3);
+ assert.deepEqual(rooms.map(x=>x.removed),[true,true,undefined]);
+ assert.equal(dry.value,direct);
+});

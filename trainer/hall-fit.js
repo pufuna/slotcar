@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {apron,hallDoors,doorPose,doorHead,jambHalf,trimHalf} from './hall-plan.js';
+import {apron,hallDoors,doorPose,doorHead,jambHalf,trimHalf,timingDesk} from './hall-plan.js';
 
 // Metres, measured up from the finished floor. Only the distances between
 // stations scale with the hall. A door leaf or chair keeps its human size.
@@ -190,7 +190,7 @@ export function fitHall({id,sx,sz,scene,canvasMap}){
   const dist=office?.6:.47;
   chair(x+Math.sin(a)*dist,z+Math.cos(a)*dist,a+Math.PI+(x>0?.16:-.085),layer);
  }
- const back=-4.668*sz,right=7.72*sx;
+ const back=-4.668*sz;
  for(const opening of hallDoors(id))entrance(opening);
  if(id==='ufa'){
   for(const x of [-4.6,3.7,5.25])table(x,-3.96,0,'tools');
@@ -205,7 +205,8 @@ export function fitHall({id,sx,sz,scene,canvasMap}){
  if(id==='umelets'||id==='ufa'){
   for(const x of [-5.5,-2,2,5.5])table(x*sx,(4.23+apron)*sz,Math.PI,'books',3);
  }
- table(right-.51,2.98*sz,-Math.PI/2,'timing');
+ const desk=timingDesk({sx,sz});
+ table(desk.x,desk.z,-Math.PI/2,'timing');
  const root=new T.Group();root.name='hall-furniture';scene.add(root);
  for(const {m,layer,geos} of batches.values()){
   const mesh=new T.Mesh(mergeGeometries(geos),m);
