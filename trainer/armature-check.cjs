@@ -1,16 +1,17 @@
-// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--brushes|--bearings|--bushes|--junior [--play]] after npm run build.
+// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--mount|--brushes|--bearings|--bushes|--junior [--play]] after npm run build.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 app.whenReady().then(async()=>{
+ const mount=process.argv.includes('--mount');
  const brushes=process.argv.includes('--brushes');
  const junior=process.argv.includes('--junior'),plain=process.argv.includes('--bushes');
  const supports=plain||junior||process.argv.includes('--bearings');
  const playOnly=junior&&process.argv.includes('--play');
  const small=process.argv.includes('--small'),at=process.argv.indexOf('--shots');
- const win=new BrowserWindow({width:small?950:1280,height:small?580:760,useContentSize:true,frame:false,
+ const win=new BrowserWindow({width:small?950:mount?1520:1280,height:small?580:mount?900:760,useContentSize:true,frame:false,
   webPreferences:{partition:'armature-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
  const page=win.webContents,js=code=>page.executeJavaScript(code);
  const file=join(__dirname,'index.html');
@@ -32,7 +33,7 @@ app.whenReady().then(async()=>{
   if(at>=0){
    // Software WebGL can still be presenting the previous surface when
    // the DOM already reports the new slider or selected cover.
-   if(brushes||supports){
+   if(brushes||supports||mount){
     await page.capturePage();
     await js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
    }
@@ -41,10 +42,11 @@ app.whenReady().then(async()=>{
   console.log(name);
  }
  await win.loadFile(file);
- const id=plain?'prod24':junior?'junior24':supports?(small?'es32':'es24'):(small?'prod24':'es32');
+ const id=plain?'prod24':junior?'junior24':supports||mount?(small?'es32':'es24'):(small?'prod24':'es32');
  const quality=small?'low':'high';
  await js(`Object.assign(localStorage,{course:'orsk',graphicsQuality:'${quality}',model:'${id}',
   'setup-es32':JSON.stringify({frame:'horky',rotor:'z25'}),'setup-prod24':JSON.stringify({arm12:'ps',carbon:'k476',spring:'c255',shunts:'silver'})});0`);
+ if(mount)await js(`localStorage['setup-${id}']=JSON.stringify({frame:'${small?'genesis':'dubick'}',drive:'bldc',unit:'${small?'zh12':'d6'}'});0`);
  await win.loadFile(file);
  await js(`window.el=id=>document.getElementById(id);
   window.shown=id=>!!el(id).getClientRects().length;
@@ -54,6 +56,19 @@ app.whenReady().then(async()=>{
  const key='setup-'+id,before=await js("localStorage['"+key+"']");
  await js("click('homePair');0");
  await until("shown('kitMotor')");
+ if(mount){
+  await js("click('kitMotor');0");
+  await until("shown('mountView')");
+  await js("el('mountView').scrollIntoView({block:'nearest'});click('mountView');0");
+  await until("el('fitName').textContent.startsWith('Стойка')");
+  assert.match(await js("el('fitName').textContent"),small?/Mack Genesis/:/Dubick/);
+  await shot('fork');
+  await js("click('mountView');0");
+  await until("el('mountView').textContent==='Рассмотреть стойку'");
+  await shot('return');
+  assert.equal(await js("localStorage['"+key+"']"),before);
+  console.log('mount OK',id);app.exit(0);return;
+ }
  if(supports){
   await js(`click('kitRide');
    document.querySelector('#barAngles [data-part=bridge]').click();

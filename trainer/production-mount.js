@@ -16,7 +16,7 @@ function slot(x,y){
  path.closePath();
  return path;
 }
-function screwHead(){
+export function socketHead(){
  // M2 x 3, 1.5 mm socket. A real recessed hexagon, open at the top.
  const head=new T.Shape();
  head.absarc(0,0,1.63,0,tau);
@@ -63,7 +63,7 @@ export function productionMount({shaft,part,combine,rod,steel,titanium,ink,seat,
   shape.holes.push(slot(x,y));
   // Opposite screws retain the motor. Show the empty adjustment slots.
   if(a!==b)continue;
-  fasteners.push(rod(.99,3).translate(x,y,z-1.11),screwHead().translate(x,y,z+.54));
+  fasteners.push(rod(.99,3).translate(x,y,z-1.11),socketHead().translate(x,y,z+.54));
   hex.push(rod(.89,.08).translate(x,y,z+.66));
  }
  const plate=new T.ExtrudeGeometry(shape,{depth:.7,bevelThickness:.04,bevelSize:.035,bevelSegments:2});

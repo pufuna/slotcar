@@ -6116,6 +6116,106 @@ test('The 9T windings fit their tooth sectors and close-up of the BSR fork resto
  }finally{delete globalThis.document}
 });
 
+test('Brushless Eurosport fork seats on both frame lands and clears the shaft, rear axle and gear pair',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const all=process.env.EURO_MOUNT_SWEEP==='1';
+ function check(profile){
+  const {id,setup}=profile;
+  const car=buildModel(id,'mint',false,'black',false,setup);
+  car.showChassis(true);
+  const get=name=>car.getObjectByName(name);
+  const shaft=get('motor-assembly'),bracket=get('outrunner-bracket'),frame=get('chassis');
+  const fasteners=get('stator-screw'),hub=get('stator-hub'),bearing=get('gear-bearing');
+  const {holes,lands}=bracket.userData;
+  const mm=.001/car.scale.y;
+  const dims=car.scale.clone().multiplyScalar(1000);
+  assert.equal(holes.length,2);
+  assert.equal(lands.length,2);
+  withBareFrame(car,()=>{
+   assert.ok(bracket.visible&&!hub.visible&&!fasteners.visible&&!get('stator-hex').visible);
+   car.updateMatrixWorld(true);
+   const plates=frame.children.filter(o=>o.userData.frameCount);
+   const probe=(x,z,meshes)=>{
+    const origin=frame.localToWorld(new Vector3(x,3,z));
+    const direction=frame.localToWorld(new Vector3(x,0,z)).sub(origin).normalize();
+    return new Raycaster(origin,direction).intersectObjects(meshes,false).map(hit=>frame.worldToLocal(hit.point).y);
+   };
+   for(const [x,z] of lands){
+    for(const dx of [-.8,0,.8])for(const dz of [-.48,0,.48]){
+     const [top]=probe(x+dx,z+dz,plates);
+     assert.ok(Math.abs(top-1.825)<.002,'outside frame rail '+[x,z,top]);
+    }
+    const bead=probe(x,z,[bracket]);
+    assert.ok(bead.length&&bead[0]>1.825+.65*mm,'solder crown');
+   }
+   const ray=(x,y,target)=>{
+    const origin=shaft.localToWorld(new Vector3(x,y,10).multiplyScalar(mm));
+    const d=shaft.localToWorld(new Vector3(x,y,0).multiplyScalar(mm)).sub(origin).normalize();
+    return new Raycaster(origin,d).intersectObject(target).length>0;
+   };
+   for(const [x,y] of holes){
+    assert.ok(Math.abs(Math.hypot(x,y)-4.05)<.001&&Math.abs(y)>1.5);
+    assert.ok(!ray(x,y,bracket)&&!ray(x,y,hub)&&ray(x,y,fasteners));
+    for(let i=0;i<8;i++){
+     const a=i*Math.PI/4;
+     assert.ok(!ray(x+.68*Math.cos(a),y+.68*Math.sin(a),bracket));
+     assert.ok(ray(x+.94*Math.cos(a),y+.94*Math.sin(a),bracket));
+    }
+   }
+   const inverse=frame.matrixWorld.clone().invert();
+   const minZ=(part,inverse)=>new Box3().setFromBufferAttribute(part.geometry.attributes.position)
+    .applyMatrix4(inverse.clone().multiply(part.matrixWorld)).min.z;
+   const pinion=minZ(get('pinion'),shaft.matrixWorld.clone().invert())/mm;
+   const teeth=minZ(get('teeth'),inverse);
+   const v=new Vector3();
+   let radial=Infinity,axle=Infinity,clear=Infinity,gear=Infinity,bottom=Infinity,tin=0;
+   for(const mesh of [bracket,fasteners]){
+    const matrix=inverse.clone().multiply(mesh.matrixWorld);
+    const {position,uv}=mesh.geometry.attributes;
+    for(let i=0;i<position.count;i++){
+     v.fromBufferAttribute(position,i);
+     if(uv.getX(i)===solderTag)tin++;
+     radial=Math.min(radial,Math.hypot(v.x,v.y)/mm-2.72);
+     clear=Math.min(clear,pinion-v.z/mm);
+     v.applyMatrix4(matrix);
+     bottom=Math.min(bottom,v.y);
+     gear=Math.min(gear,(teeth-v.z)*dims.z);
+     v.sub(bearing.position).multiply(dims);
+     axle=Math.min(axle,Math.hypot(v.x,v.y)-profile.wheels.axle/2);
+    }
+   }
+   const gaps=[radial,axle,clear,gear];
+   assert.ok(tin>0&&Math.abs(bottom-1.825)<.001);
+   assert.ok(gaps.every(x=>Number.isFinite(x)&&x>.02),JSON.stringify({id,setup,gaps}));
+   if(all)console.log([id,setup.frame,setup.unit,setup.module,setup.pinion,setup.spur,...gaps.map(x=>x.toFixed(5))].join(','));
+  },'mount');
+  assert.ok(hub.visible&&fasteners.visible&&get('stator-hex').visible);
+  car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+ }
+ try{
+  for(const id of ['es24','es32'])for(const [frame] of frameList(id)){
+   if(frameDrive(id,frame)!=='bldc')continue;
+   if(!all){
+    check(tunedProfile(id,null,{frame,unit:id==='es24'?'d6':frame==='genesis'?'p20':'zh12'}));
+    continue;
+   }
+   for(const [unit] of bldc[id]){
+    const s={frame,drive:'bldc',unit};
+    for(const module of gearChoices(id,s).module[1]){
+     const opts=gearChoices(id,{...s,module});
+     for(const pinion of opts.pinion[1])for(const spur of opts.spur[1]){
+      const chosen={...s,module,pinion,spur};
+      const profile=tunedProfile(id,null,chosen);
+      for(const [k,v] of Object.entries(chosen))assert.equal(profile.setup[k],v);
+      check(profile);
+     }
+    }
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
 import {leadDensity} from './ballast.js';
 
 test('SC54 transmits every lead cut and each gram is accounted for on the two supports of every frame',()=>{

@@ -5,6 +5,7 @@ import {stamping} from './frame.js';
 import {wingSeat,wingFoot} from './wing-spec.js';
 import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
+import {euroMount,forkAngle} from './euro-mount.js';
 import {bldc,bellSpec} from './equipment.js';
 const tau=2*Math.PI;
 const wire=(points,r)=>new T.TubeGeometry(new T.CatmullRomCurve3(points),28,r,7,false);
@@ -228,13 +229,22 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  }else{
   // Leave the shaft and front bearing free through the fork.
   const centres=4.05*mm;
-  const sole=id==='g7'?wingSeat(setup.frame)-seat.position.y:-7.43;
-  const foot=sole+.62;
-  const tab=id==='g7'?stamping(wingFoot(seat,shaft.rotation.y,12,mount-.9),[],.62,0).translate(0,sole,0):
-   box(12,.62,5.6).translate(0,sole+.31,mount+1.9);
-  mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),-5.35-foot,.87).translate(0,(foot-5.35)/2,mount),
-   ...[-1,1].map(side=>box(1.92,6.6,.87).translate(side*centres,-2.05,mount)),
-   tab]);
+  const euro=id==='es24'||id==='es32';
+  if(euro)euroMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink});
+  else{
+   const sole=id==='g7'?wingSeat(setup.frame)-seat.position.y:-7.43;
+   const foot=sole+.62;
+   const tab=id==='g7'?stamping(wingFoot(seat,shaft.rotation.y,12,mount-.9),[],.62,0).translate(0,sole,0):
+    box(12,.62,5.6).translate(0,sole+.31,mount+1.9);
+   mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),-5.35-foot,.87).translate(0,(foot-5.35)/2,mount),
+    ...[-1,1].map(side=>box(1.92,6.6,.87).translate(side*centres,-2.05,mount)),
+    tab]);
+   for(const sign of [-1,1]){
+    const head=collar(.94*mm,.45*mm,.61*mm).translate(sign*centres,0,mount+.435+.305*mm);
+    const screw=rod(.68*mm,1.74*mm).translate(sign*centres,0,mount+.435-.87*mm);
+    mesh(shaft,'stator-screw',ink,[head,screw]);
+   }
+  }
   // The flat DoSlot and the taller 1105 use the same bolt pattern.
   // Leave two real holes open and retain the other two in the fork.
   const face=new T.Shape();
@@ -251,12 +261,8 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   }
   const centre=new T.Path();centre.absarc(0,0,2.72,0,tau);face.holes.push(centre);
   const flange=new T.ExtrudeGeometry(face,{depth:.91,bevelThickness:.05,bevelSize:.038,bevelSegments:2,curveSegments:7});
+  if(euro)flange.rotateZ(forkAngle);
   housing.push(flange.scale(mm,mm,mm).translate(0,0,mount-.435-1*mm));
-  for(const sign of [-1,1]){
-   const head=collar(.94*mm,.45*mm,.61*mm).translate(sign*centres,0,mount+.435+.305*mm);
-   const screw=rod(.68*mm,1.74*mm).translate(sign*centres,0,mount+.435-.87*mm);
-   mesh(shaft,'stator-screw',ink,[head,screw]);
-  }
  }
  mesh(shaft,'stator-hub',finish,housing);
  for(const position of fit.bearings){

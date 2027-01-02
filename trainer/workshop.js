@@ -525,9 +525,12 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
     kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
   }
-  $('mountView').hidden=active!==0||id!=='prod24'||!kit.brushless||openBell;
-  $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':'Рассмотреть стойку BSR';
-  if(task()==='mount')$('fitName').textContent='Стойка BSR · JK '+s.frame.toUpperCase();
+  const euroFork=id==='es24'||id==='es32';
+  const hasFork=kit.brushless&&(euroFork||id==='prod24');
+  if(!hasFork&&partView==='mount')partView='ride';
+  $('mountView').hidden=active!==0||!hasFork||openBell;
+  $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':euroFork?'Рассмотреть стойку':'Рассмотреть стойку BSR';
+  if(task()==='mount')$('fitName').textContent=euroFork?'Стойка · '+kit.frame:'Стойка BSR · JK '+s.frame.toUpperCase();
   $('repairPanel').hidden=active!==REPAIR||temporary;
   wear=active===WHEELS?lathe(profile,wheels):wheels;
   if(active===WHEELS){
@@ -653,7 +656,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('checkCar').textContent=kit.frame+' · '+kit.name;
    checkSheet($('checkRows'),kit);
   }
-  if(task()==='mount')$('kitDescription').textContent=aeolosConversion(id,s.frame)?
+  if(task()==='mount')$('kitDescription').textContent=euroFork?
+   'Две лапки припаяны к краю рамы со стороны шестерни. Мотор крепится двумя винтами по диагонали. Между ушками остаётся место под подшипник вала.':
+   aeolosConversion(id,s.frame)?
    'Лапка стойки припаяна к краю окна со стороны шестерни. Два винта М2 по диагонали удерживают мотор. Положение стойки зависит от передачи.':
    'Четыре паза под винты М2 и вырез под вал. Поверните шасси, чтобы увидеть крепление со стороны трибки. Положение стойки меняется вместе с передачей.';
   if(active===1&&partView==='ballast'){

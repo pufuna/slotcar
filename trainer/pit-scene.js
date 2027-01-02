@@ -247,6 +247,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    camera.fov=seated?55:36;
    const arch=task==='archLeft'?-1:task==='archRight'?1:0;
    const model=(bar||arch)&&seats.values().next().value.main;
+   const fork=mount&&model.getObjectByName('outrunner-bracket')?.userData.lands;
    const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
    const pin=inspectPin(model,task);
    const front=frontViews.includes(task);
@@ -257,7 +258,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
     task==='pinAll'?Math.max(.163,.236/camera.aspect)*model.scale.x:front?(task==='frontMount'?Math.max(.078,.119/camera.aspect):
     task==='frontRim'?Math.max(.034,.043/camera.aspect):Math.max(.048,.073/camera.aspect)):play?Math.max(.017,.019/camera.aspect):task==='spindleEnd'?Math.max(.009,.012/camera.aspect):bell?(task==='bellBuilt'?Math.max(.052,.054/camera.aspect):task==='bellPair'?Math.max(.046,.068/camera.aspect):Math.max(.037,.037/camera.aspect)):task==='bearingParts'?Math.max(.027,.045/camera.aspect):bushes?Math.max(.019,.026/camera.aspect):bridge?
     (task==='posts'?Math.max(.047,.066/camera.aspect):Math.max(.071,.098/camera.aspect)):
-    display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:task==='rotorSplit'?Math.max(.058,.067/camera.aspect):task==='rotorHousing'?Math.max(.049,.071/camera.aspect):rotor?Math.max(.037,.068/camera.aspect):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.585,.952/camera.aspect):task?
+    display?.detailX!=null?Math.max(.018,.021/camera.aspect):axle?Math.max(task==='axialParts'?.059:.044,.076/camera.aspect):brush?Math.max(.034,.042/camera.aspect)*display.group.scale.y:task==='rotorSplit'?Math.max(.058,.067/camera.aspect):task==='rotorHousing'?Math.max(.049,.071/camera.aspect):rotor?Math.max(.037,.068/camera.aspect):board?Math.max(.043,.056/camera.aspect):weigh?Math.max(.175*model.scale.z,.209*model.scale.x/camera.aspect):fork?Math.max(.030,.042/camera.aspect):mount?Math.max(.051,.071/camera.aspect):support?Math.max(.064,.091/camera.aspect):bar?Math.max(.115,.153/camera.aspect):drawer?Math.max(.585,.952/camera.aspect):task?
     (task==='gear'?Math.max(.145,.195/camera.aspect):task==='motor'||task==='wheels'?Math.max(.208,.255/camera.aspect):Math.max(.315,.43/camera.aspect)):
     detail?Math.max(.345,.49/camera.aspect):
     seated?Math.max(tall?1.09:1,.3+1.07/camera.aspect):Math.max(tall?1.415:1.285,.395+width*1.58/camera.aspect);
@@ -278,9 +279,9 @@ export function pitScene(canvas,world,onLens=()=>{}){
    const height=arch?(model.position.y+(axlePos.y+2)*model.scale.y)*.001:display?(display.group.position.y+(bell||spindle?display.focus:bushes?1.2:task==='rotorField'||task==='rotorSplit'?3:task==='rotorEnd'?6:0))*.001:bar?(model.position.y+(pin?pin.mesh.userData.mounts.y*model.scale.y:front?frontAxle.radius:datum?datum.height:bridge?rearAxle.y*model.scale.y:board?board.position.y*model.scale.y:mount?7:support?5:3.1))*.001:drawer ? .135 : detail ? .026 : seated ? (tall ? .251 : .203) : tall ? .153 : .132;
    const rear=task==='gear'||task==='wheels'||task==='motor';
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
-   const center=task==='solder'?0:arch?axlePos.x*model.scale.x*.001:pin?(pin.p?.x??0)*model.scale.x*.001:front?frontAxle.x*.001:bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
+   const center=task==='solder'?0:arch?axlePos.x*model.scale.x*.001:pin?(pin.p?.x??0)*model.scale.x*.001:front?frontAxle.x*.001:bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:fork?(fork[0][0]+fork[1][0])*.0005*model.scale.x:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
    const frontZ=task==='frontMount'?0:task==='frontSplit'?31:28;
-   target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:datum?(model.position.z-datum.z)*.001:drawer ? .042 : mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
+   target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:datum?(model.position.z-datum.z)*.001:drawer ? .042 : fork?(model.position.z-10*model.scale.z)*.001:mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
   if(task!=='roll'){
    camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
@@ -573,8 +574,10 @@ export function pitScene(canvas,world,onLens=()=>{}){
      else if(task==='mount'){
       // The C95 tab points inwards. Look over the opposite rail on
       // Aeolos frames to keep the soldered return in front of the fork.
-      const outer=seats.values().next().value.main.getObjectByName('mount-solder')?.userData.edge==='outer';
-      yaw=outer?3.43:.58;angle=outer?.94:.43;
+      const car=seats.values().next().value.main;
+      const outer=car.getObjectByName('mount-solder')?.userData.edge==='outer';
+      if(car.getObjectByName('outrunner-bracket')?.userData.lands){yaw=3.12;angle=.62}
+      else{yaw=outer?3.43:.58;angle=outer?.94:.43}
      }
      else if(task==='escTop'||task==='escBack'){yaw=0;angle=1.19}
      else if(bellViews.includes(task)){
