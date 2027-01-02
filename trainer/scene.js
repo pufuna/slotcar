@@ -33,6 +33,7 @@ import {pilotNames as botNames,fieldEntries,abilityName,equipmentLine} from './o
 import {partsMode} from './parts-controls.js';
 import {initRivals,quickGrid,gridPilot,practiceSelected} from './rivals-ui.js';
 import {BotHeat} from './racing.js';
+import {StartClock,GridFrame,redTicks} from './start-clock.js';
 import {GroupPractice,practiceTime,lapsDriven} from './group-practice.js';
 import {standings,nextLane,nickname} from './heat.js';
 import {playback} from './playback.js';
@@ -384,6 +385,7 @@ let graphicsLost=false;
 screen.addEventListener('webglcontextlost',()=>{
  pauseFilm();
  announcer.cancel();officials.release();pilots.release();
+ if(!gridFrame.ready)gridFrame.reset();
  releaseControls();graphicsLost=true;optics.dispose();contact.dispose();reflection.release();probe.release();
  releaseContext(scene);
  rubber.texture.dispose();hostSurface?.texture.dispose();pits.loseContext();
@@ -461,7 +463,17 @@ for(const [title,keys] of [
  $('judgeExample').append(group);
 }
 $('judgeExample').value='under';
-let listenMode='voice';
+let listenMode='voice',checkTimer,lastCheck=0;
+const checkingSound=()=>$('modal').open&&!$('settings').hidden&&!$('sound').hidden;
+function serviceCheck(){
+ if(!announcer.checking)return;
+ if(!checkingSound()||running||graphicsLost){announcer.cancel();return}
+ if(performance.now()-lastCheck>=16){
+  announcer.auditionFrame(audioLevel(),prefs);
+  judgePanel();
+ }
+ if(announcer.checking)checkTimer=setTimeout(serviceCheck,17);
+}
 for(const b of $('judgeModes').children)b.onclick=()=>{
  if(listenMode===b.dataset.listen)return;
  announcer.cancel();
@@ -476,6 +488,8 @@ $('judgePlay').onclick=()=>{
  const key=$('judgeExample').value;
  const grid=listenMode==='voice'?null:(c,samples)=>listenToGrid(c,samples,game,listenMode,key);
  announcer.demo(key,audioLevel(),prefs,grid);
+ clearTimeout(checkTimer);
+ if(announcer.checking)checkTimer=setTimeout(serviceCheck,17);
  judgePanel();
 };
 $('judgeExample').onchange=()=>{announcer.cancel();judgePanel()};
@@ -567,10 +581,12 @@ function loadRecords(){
  boardRecords=colors.map((_,i)=>Number(localStorage[recordKey(model.id,i,course.id,model.tyres)+(model.setupKey??"")])||0);
  record=boardRecords[game.index];
 }
-let networkLaps=0,gridDrawn=false,lightsStarted=false;
+let networkLaps=0,lightTimer;
+const lights=new StartClock(),gridFrame=new GridFrame(renderer.getContext());
 function reset(index=game.index,session){
  releaseControls();
- networkLaps=0;gridDrawn=lightsStarted=false;
+ networkLaps=0;gridFrame.reset();
+ clearTimeout(lightTimer);lights.reset();
  director.reset();overlay.close();
  if(!Number.isInteger(index)||index<0||index>=course.lanes)index=Math.floor(course.lanes/2);
  game=session??new Session(index,model,course,rubber.lanes[index]);
@@ -1032,8 +1048,14 @@ function change(event){
  if(multiplayer.open)return;
  if(graphicsLost&&!running)return;
  if(inspect)mode(viewMode);
- if(running){paused=true;running=false}
- else if(!$('modal').open){paused=false;running=true;driveSince=eventTime(event)}
+ if(running){
+  clearTimeout(lightTimer);lights.pause(eventTime(event));
+  paused=true;running=false;
+ }
+ else if(!$('modal').open){
+  paused=false;running=true;driveSince=eventTime(event);
+  if(gridFrame.ready&&redTicks(botRace))wakeLights();
+ }
  document.body.classList.toggle('driving',running);
  if(botRace&&paused)botSetup();
 }
@@ -1866,7 +1888,8 @@ function hud(throttle,game){
  if($('badge').disabled===canSwitchLane())laneControl($('badge').textContent);
  if($('run').dataset.live!==String(running))$('run').dataset.live=running;
  $('botBar').classList.toggle('judge',!!botRace?.stoppage);
- if(cup&&botRace)text('botBar',raceLabel(botRace,game));
+ if(botRace?.tick<0&&!gridFrame.ready)text('botBar','Подготовка старта…');
+ else if(cup&&botRace)text('botBar',raceLabel(botRace,game));
  else if(botRace?.groupPractice){
   const group=botRace;
   const clock=(group.timed?'Осталось ':'Время ')+practiceTime(group.seconds);
@@ -1918,7 +1941,34 @@ function hud(throttle,game){
 let changed=true,fpsTime=0,frames=0;
 const shouldDraw=frameGate();
 let when=performance.now(),lastDraw=when,acc=0;
+// Rendering the stationary grid may take longer than one light on a
+// software GPU. A timer may service a red light, never a driving tick.
+function advanceLights(){
+ const now=performance.now(),next=lights.next;
+ staged.at(now);staged.sample(0,dt);
+ if(lights.advance(botRace,now)){
+  clearTimeout(lightTimer);
+  driveSince=when=performance.now();acc=0;
+  return;
+ }
+ acc=lights.fraction*dt;
+ if(next!==null&&Math.abs(next-lights.next)<.001)return;
+ clearTimeout(lightTimer);
+ lightTimer=setTimeout(wakeLights,Math.max(0,Math.ceil(lights.next-performance.now())));
+}
+function wakeLights(){
+ if(!running||!gridFrame.ready||graphicsLost||multiplayer.active||!redTicks(botRace))return;
+ lights.next=null;
+ advanceLights();
+ const {listener,field}=director.audio(game,opponents,botRace.spectator);
+ const sound=audioLevel();
+ engine(listener,!botRace.stoppage,0,sound,prefs,field,botRace);
+ announcer.frame(botRace,game,true,sound,prefs,false);
+ hud(0,listener);
+}
 function frame(now){
+ // A timer or a resume can be newer than the compositor timestamp.
+ now=Math.max(now,when);
  const delta=Math.min(.25,Math.max(0,(now-when)/1000));when=now;
  if(graphicsLost){requestAnimationFrame(frame);return}
  const analogue=input(now,delta);
@@ -1931,7 +1981,8 @@ function frame(now){
  // Loading the first on-track shaders can stall a slow GPU. Show the
  // grid before starting the local clock or playing the first signal.
  // Network heats already wait for all peers to render their grids.
- const preparing=botRace?.tick<0&&!gridDrawn;
+ if(gridFrame.pending&&!snap)gridFrame.poll();
+ const preparing=botRace?.tick<0&&!gridFrame.ready;
  if(running&&!preparing){
   const n=multiplayer.active?networkLaps:game.laps.length;
   if(multiplayer.active){
@@ -1944,27 +1995,20 @@ function frame(now){
    acc=multiplayer.step(game,command,stop,step,now);
    networkLaps=game.laps.length;
    multiplayer.display();
+  }else if(redTicks(botRace)){
+   advanceLights();gas=0;
   }else{
-   // Anchor the local three seconds to the frame that plays the first
-   // tone. Loading a new grid or resuming a paused one costs no ticks.
-   if(botRace?.tick<0&&!lightsStarted){
-    lightsStarted=true;driveSince=performance.now();
-   }
    // A resume can happen between frames, or inside input() itself.
    // Preserve the fractional tick but never charge paused wall time.
    acc+=Math.min(delta,Math.max(0,(now-driveSince)/1000));
    while(acc+1e-12>=dt){
     const demand=staged.at(now-(acc-dt/2)*1000);
-    const waiting=botRace&&(botRace.tick<0||botRace.stoppage)||game.clock+1e-8<game.pitTime;
+    const waiting=game.clock+1e-8<game.pitTime;
     gas=Math.max(trigger,staged.sample(waiting||blocked?0:demand,dt));
     if(botRace){
-     const green=botRace.tick===-1||botRace.stoppage?.left===1;
      botRace.step(gas,stop,step);
-     // A late frame can span the last red light and part of the race.
-     // Show green and sound the signal before advancing ANY driver.
-     if(green&&!botRace.stoppage){
-      acc=0;driveSince=performance.now();break;
-     }
+     // Anchor the hold when its first announcement can actually play.
+     if(botRace.stoppage){advanceLights();gas=0;break}
     }else{
      practiceTick(game,gas,stop,step,mixedLap&&game.laps.length===n,true,car.userData.livery);
      practiceBox.advance(dt);
@@ -2008,7 +2052,8 @@ function frame(now){
  if(activeCorner)engine(activeCorner.car,true,activeCorner.gas,sound,prefs);
  else engine(listener,running&&!preparing&&!botRace?.stoppage,listener===game?gas:listener.throttle,
   sound,prefs,field,heat,desk.spindle);
- const testing=$('modal').open&&!$('settings').hidden&&!$('sound').hidden;
+ const testing=checkingSound();
+ if(testing)lastCheck=performance.now();
  announcer.frame(heat,game,running&&!preparing,sound,prefs,testing);
  if(testing)judgePanel();
  const preview=inspect&&playing&&!$('modal').open&&!document.hidden;
@@ -2032,7 +2077,9 @@ function frame(now){
   const metres=preview?previewTravel%lap:lap*pos.valueAsNumber/1000;
   text('previewScale',String(pos.valueAsNumber/10).replace('.',',')+'/100 · '+metres.toFixed(2).replace('.',',')+' м');
  }
- const showFPS=$('fpsToggle').checked&&(running||preview);
+ // Keep the first view of the grid. Camera changes still force a draw.
+ const still=running&&botRace?.tick<0&&(gridFrame.pending||gridFrame.ready)&&!snap;
+ const showFPS=$('fpsToggle').checked&&(running||preview)&&!still;
  $('fps').hidden=!showFPS;
  if(showFPS){
   if(!fpsTime){fpsTime=now;text('fps','… FPS')}
@@ -2041,10 +2088,10 @@ function frame(now){
    text('fps',Math.round(frames*1000/(now-fpsTime))+' FPS'+(prefs.showFrameTime?' · '+((now-fpsTime)/frames).toFixed(1)+' мс':''));frames=0;fpsTime=now;
   }
  }else frames=fpsTime=0;
- if(running||changed||snap)rubber.sync(running&&!snap?now:0);
- if(!pits.active&&(snap||running||changed||preview)){
+ if(!still&&(running||changed||snap))rubber.sync(running&&!snap?now:0);
+ if(!pits.active&&!still&&(snap||running||changed||preview)){
   render(Math.min(.25,(now-lastDraw)/1000),now);lastDraw=now;
-  if(preparing&&running){gridDrawn=true;when=performance.now()}
+  if(preparing&&running){gridFrame.submit();when=performance.now()}
  }
  changed=running;requestAnimationFrame(frame);
 }

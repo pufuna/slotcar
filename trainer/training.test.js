@@ -21687,3 +21687,109 @@ test('The start audition uses a private three-second signal and bounded steps ev
  assert.equal(run.heat.countdown,3);
  assert.equal(game.clock,0);
 });
+
+import {StartClock,GridFrame,redTicks} from './start-clock.js';
+test('The starting grid waits without blocking the CPU. Cancel and context loss cannot start an old grid',()=>{
+ let sent=0,done=0,lost=false,freed=[],flushes=0;
+ const gl={SYNC_GPU_COMMANDS_COMPLETE:7,TIMEOUT_EXPIRED:9,
+  fenceSync(kind,flags){assert.equal(kind,7);assert.equal(flags,0);return ++sent},
+  deleteSync(fence){freed.push(fence)},flush(){flushes++},isContextLost(){return lost},
+  clientWaitSync(fence,flags,timeout){
+   assert.equal(timeout,0);assert.equal(flags,0);return done>=fence?8:9;
+  }};
+ const frame=new GridFrame(gl);
+ frame.poll();assert.ok(!frame.ready);
+ frame.submit();
+ for(let i=0;i<30;i++)frame.poll();
+ assert.equal(sent,1);assert.equal(flushes,1);assert.ok(!frame.ready&&frame.pending);
+ frame.submit();done=1;frame.poll();
+ assert.ok(!frame.ready);assert.deepEqual(freed,[1]);
+ lost=true;done=2;frame.poll();assert.ok(!frame.ready);
+ frame.reset();lost=false;frame.poll();
+ assert.ok(!frame.ready&&!frame.pending);assert.deepEqual(freed,[1,2]);
+ frame.submit();done=3;frame.poll();frame.poll();
+ assert.ok(frame.ready&&!frame.pending);assert.deepEqual(freed,[1,2,3]);
+ gl.fenceSync=()=>null;frame.submit();frame.poll();assert.ok(frame.ready);
+});
+
+test('Slow grid frames still get three seconds in sprint, group practice and qualifying, without one powered tick',()=>{
+ const course=circuit('orsk'),group=practiceGroup(course,10,3);
+ const series=createSeries({count:8,lane:1,qual:15,duration:8,level:1});
+ const qual=new TimedHeat(series,course,classes[0],[freshLanes()],cleanRun);
+ const bots=new BotHeat(new Session(),[new Session(4)],5,1,cleanRun);
+ const clock=new StartClock();
+ for(const h of [bots,qual,group,group]){
+  if(h===group&&group.tick===0)assert.ok(h.rotate(h.next));
+  const {notes,play}=signalProbe(),calls=new RaceCalls(),spoken=[];
+  const keep=()=>h.cars.map(s=>[s.s,s.clock,s.v,s.driveTravel,s.throttle,s.tyres.seconds,s.laps.length]);
+  const before=keep();
+  function at(ms,expected){
+   assert.equal(clock.advance(h,ms),expected===0);
+   assert.equal(h.countdown,expected);
+   play(h,true,.8,ms/1000);
+   const cue=calls.next(h,h.player,true,'race');
+   if(cue)spoken.push(cue);
+  }
+  at(15000,3);at(15000,3);at(15751,3);at(15999.8,3);
+  assert.equal(clock.next,16000);
+  at(16000,2);at(17000,1);
+  assert.equal(redTicks(h),240);
+  at(17999.99,1);at(18000,0);
+  assert.equal(h.tick,0);assert.equal(clock.next,null);
+  assert.equal(clock.advance(h,99999),false);
+  assert.deepEqual(keep(),before);
+  assert.deepEqual(notes.map(a=>a.slice(0,2)),[[15,660],[16,660],[17,660],[18,1320]]);
+  assert.deepEqual(spoken,[h===qual?'quali':h===group?'practice':'ready','start']);
+ }
+ bots.step(1,.55,0);
+ assert.ok(bots.player.v>0);
+});
+
+test('Paused, replaced or badly delayed starts preserve the remaining light and discard post-green overshoot',()=>{
+ const h=practiceGroup(circuit('umelets'),10,2),clock=new StartClock();
+ clock.advance(h,50);clock.advance(h,1063);
+ const left=redTicks(h);
+ clock.pause();assert.equal(clock.next,null);
+ clock.advance(h,80000);assert.equal(redTicks(h),left);
+ assert.ok(Math.abs(clock.next-80987)<1e-8);
+ clock.advance(h,80986.9);assert.equal(h.countdown,2);
+ clock.advance(h,80987);assert.equal(h.countdown,1);
+ assert.ok(h.rotate(h.next));
+ clock.advance(h,100000);assert.equal(redTicks(h),720);
+ assert.equal(clock.advance(h,180000),true);
+ assert.equal(clock.fraction,0);assert.equal(h.tick,0);
+ for(const s of h.cars)assert.equal(s.clock,0);
+});
+
+test('The marshal clock wakes at the ready call and releases all cars at green without using race time',()=>{
+ const g=practiceGroup(circuit('ufa'),10,2);
+ const s=g.player,h={cars:g.cars,grids:[g.cars],contacts:[{touching:new Set()}],stops:[[]],active:0,
+  tick:600,countdown:0,player:s,step(){holdGrid(this)}};
+ const clock=new StartClock(),calls=new RaceCalls();
+ const next=()=>calls.next(h,s,true,'race');
+ for(s.s=0;s.s<s.track.length&&stopZone(s)!=='Датчики';s.s+=.035){}
+ s.deslot();s.out=1.36;checkMarshal(h);
+ assert.equal(h.stoppage.reason,'Датчики');
+ const before=h.cars.map(r=>r.clock);
+ clock.advance(h,500);assert.equal(clock.next,2450);assert.equal(next(),'sensors');
+ clock.advance(h,2449);assert.equal(next(),undefined);
+ clock.advance(h,2450);assert.equal(next(),'ready');assert.equal(clock.next,3500);
+ assert.equal(clock.advance(h,3500),true);assert.equal(h.stoppage,null);
+ assert.equal(next(),'start');assert.equal(next(),undefined);
+ assert.deepEqual(h.cars.map(r=>r.clock),before);
+ assert.equal(s.out,0);assert.equal(h.tick,600);
+});
+
+test('The pause edge between two light callbacks preserves elapsed time even with no rendered frames',()=>{
+ const heat=practiceGroup(),clock=new StartClock();
+ clock.advance(heat,20);
+ clock.pause(720);clock.pause(2000);
+ clock.advance(heat,9120);
+ assert.equal(heat.countdown,3);assert.equal(clock.next,9420);
+ clock.advance(heat,9420);assert.equal(heat.countdown,2);
+ clock.pause(9770);clock.advance(heat,10770);
+ assert.equal(clock.next,11420);assert.equal(heat.countdown,2);
+ clock.advance(heat,11420);assert.equal(heat.countdown,1);
+ assert.equal(clock.advance(heat,12420),true);
+ assert.equal(heat.player.clock,0);
+});

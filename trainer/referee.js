@@ -146,18 +146,21 @@ export function referee(){
   if(!gain||failed)return;
   preview=key;play(key,gain,prefs.reverb/100);
  }
+ // A preview can continue on the audio clock between slow video frames.
+ // This path must never consult RaceCalls or consume a real announcement.
+ function auditionFrame(volume,prefs){
+  if(!audition)return;
+  if(!volume)return cancel();
+  if(audition.build&&samples?.rest)audition=audition.build(context,samples);
+  if(audition.frame&&!audition.frame(volume,prefs))cancel();
+ }
  function frame(heat,player,running,volume,prefs,testing){
   const gain=volume*prefs.judgeGain/100,echo=prefs.reverb/100;
   const changed=heat!==calls.heat||player!==calls.player;
   const cue=calls.next(heat,player,running,prefs.judgeMode);
   if(audition){
    if(!testing||!volume||running||cue)cancel();
-   else{
-    // Do not advance the count or miss a cue during cold decoding.
-    if(audition.build&&samples?.rest)audition=audition.build(context,samples);
-    if(audition.frame&&!audition.frame(volume,prefs))cancel();
-    return;
-   }
+   else return auditionFrame(volume,prefs);
   }
   if(preview&&(!testing||!gain||!queued&&!mic?.active))cancel();
   if(!preview&&(changed||!gain||!running&&!calls.finished)){
@@ -169,5 +172,6 @@ export function referee(){
    play(cue,gain,echo,speechMix(prefs));
   }else if(mic?.active)mic.level(gain,echo);
  }
- return {connect,frame,cancel,demo,get testing(){return !!(preview||audition)},get status(){return audition?.status},get failed(){return failed}};
+ return {connect,frame,cancel,demo,auditionFrame,get testing(){return !!(preview||audition)},
+  get checking(){return !!audition},get status(){return audition?.status},get failed(){return failed}};
 }

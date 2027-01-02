@@ -28,6 +28,14 @@ app.whenReady().then(async()=>{
     for(const fn of callbacks)fn(clock);
     return statusOf();
    };
+   // The fake race clock stays still while WebGL finishes the first grid.
+   window.waitGrid=async()=>{
+    for(let n=0;n<240;n++){
+     await painted();frameFor(0);
+     if(!el('botBar').textContent.includes('Подготовка старта'))return;
+    }
+    throw Error('Start frame never completed');
+   };
    window.el=id=>document.getElementById(id);
    window.click=id=>el(id).click();
    window.sendKey=(code,down=true)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));
@@ -46,7 +54,7 @@ app.whenReady().then(async()=>{
  if(process.argv.includes('--service')){
   await checkService(win,js,process.argv.includes('--group'));app.exit(0);return;
  }
- const start=await js(`(()=>{
+ const start=await js(`(async()=>{
   window.tones=[];
   const on=OscillatorNode.prototype.start;
   OscillatorNode.prototype.start=function(...args){
@@ -55,7 +63,7 @@ app.whenReady().then(async()=>{
    return on.apply(this,args);
   };
   frameFor(40);click('bots');click('sprintMode');el('botCount').value=1;el('botLaps').value=5;click('botGo');
-  sendKey('Space');frameFor(50);
+  sendKey('Space');frameFor(50);await waitGrid();
   for(let i=0;i<26&&!tones.some(([f])=>f===1320);i++)frameFor(173);
   return [tones.map(([f,t])=>[f,Math.round(t-tones[0][1])]),statusOf(),el('botBar').textContent];
  })()`);
@@ -75,9 +83,9 @@ app.whenReady().then(async()=>{
  console.log('Viewed from pause',first);
  assert.equal(first[0],'Время заезда');assert.equal(first[1],'0,000 с');
  assert.notEqual(first[2],'—');assert.equal(first[3],'0,129 с');
- const second=await js(`(()=>{
+ const second=await js(`(async()=>{
   click('bookClose');click('botAgain');sendKey('KeyZ');
-  frameFor(50);frameFor(50);frameFor(250);click('pause');frameFor(180);
+  frameFor(50);await waitGrid();frameFor(50);frameFor(250);click('pause');frameFor(180);
   sendKey('KeyZ',false);pass(3000);click('botGo');frameFor(50);
   return [el('botBar').textContent,tones.map(([f])=>f),statusOf()];
  })()`);
@@ -141,16 +149,16 @@ async function checkService(win,js,group){
   URL.createObjectURL=b=>{if(b.type.startsWith('text/csv'))window.csv=b.text();return create.call(URL,b)};
   HTMLAnchorElement.prototype.click=function(){window.fileName=this.download};
   window.run=ms=>{while(ms>250){frameFor(250);ms-=250}if(ms)frameFor(ms)};
-  window.grid=()=>{
-   frameFor(35);frameFor(35);
+  window.grid=async()=>{
+   frameFor(35);await waitGrid();
    if(!el('botBar').textContent.includes('Старт через 3'))throw Error(el('botBar').textContent);
    run(3000);
   };
   frameFor(30);click('bots');click('${group?'practiceMode':'sprintMode'}');el('botCount').value=2;
   el('botMinutes').value=0;el('botLaps').value=5;click('botGo');
-  grid();run(125);click('pause');
+  (async()=>{await grid();run(125);click('pause');
   if(el('quickRepair').disabled)throw Error('Repair still locked');
-  click('quickRepair');run(1125);0`);
+  click('quickRepair');run(1125)})()`);
  const bar=await js("el('botBar').textContent");
  console.log('Live',bar);
  assert.match(bar,/До выезда 1,9 с/);
@@ -179,7 +187,7 @@ async function checkService(win,js,group){
   console.log('Sprint, pause, pilot selection, CSV and exact completion OK');
   return;
  }
- await js("click('bookClose');click('groupNext');grid();run(1875);click('pause');log();click('bookWear');0");
+ await js("(async()=>{click('bookClose');click('groupNext');await grid();run(1875);click('pause');log();click('bookWear')})()");
  assert.equal(await js("total()"),'1,875 с');
  assert.match(await js("work()"),/продолжение/);
  await shot('continuation');
@@ -234,7 +242,7 @@ async function checkPilots(win,js,wide){
  assert.deepEqual(await js('list()'),grid);
  // Drive the real sprint from green, then inspect two named opponents
  // and the player. No manually edited throttle records or UI fixtures.
- await js("change('botCount',2);click('botGo');frameFor(35);frameFor(35);painted()");
+ await js("change('botCount',2);click('botGo');frameFor(35);waitGrid()");
  // Drain each batch before submitting more draw calls to software WebGL.
  for(let i=0;i<4;i++)await js("for(let i=0;i<4;i++)frameFor(250);painted()");
  await js("frameFor(250);click('pause');openPilot('Илья');0");
