@@ -47,6 +47,11 @@ jobs:
         run: ./installation.ps1
       - name: Check the workbench, audio and preserved settings
         run: node desktop.cjs verify
+      - name: Show the setup stages if available
+        if: always()
+        run: |
+          $log = "$env:LOCALAPPDATA\Programs\Slotcar Training\Slotcar-setup.log"
+          if (Test-Path $log) { Get-Content $log }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
