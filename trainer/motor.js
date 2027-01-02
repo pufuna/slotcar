@@ -1,3 +1,4 @@
+import {audioRoute,raceAudioContext} from './audio-route.js';
 import {motorEarHeight,motorRoom} from './motor-room.js';
 import {seating} from './mesh-fit.js';
 import {panelAt} from './shell-motion.js';
@@ -139,14 +140,16 @@ export function audioGraph(c,connect,random=Math.random){
  const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
  bus.gain.value=master.gain.value=0;
  const damp=c.createBiquadFilter();damp.type='lowpass';damp.Q.value=-3;
+ damp.frequency.automationRate='k-rate';
  // Only the cars and their reflections share this fader. The starting
  // clock and workshop must remain independent of race announcements.
- const cars=c.createGain();cars.connect(master);
+ const cars=c.createGain(),raceRoute=audioRoute(c,cars,master);
  // Only a spoken green light can soften the corresponding long tone.
  const green=c.createGain();green.connect(master);
  const room=motorRoom(c,cars,random);
  const local=c.createGain(),reflect=room.send(local);
- bus.connect(damp).connect(local).connect(pan).connect(cars);
+ const localRoute=audioRoute(c,bus,damp);
+ damp.connect(local).connect(pan).connect(cars);
  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
  master.connect(limiter).connect(c.destination);
  connect?.(c,limiter,cars.gain,green.gain);
@@ -155,14 +158,34 @@ export function audioGraph(c,connect,random=Math.random){
  const brush=c.createBufferSource();brush.buffer=noise;brush.loop=true;brush.start();
  const continuous=[brush];
  function voice(kind,q,target=bus,source=brush){
-  const node=kind==='bandpass'?c.createBiquadFilter():c.createOscillator(),amp=c.createGain();
-  amp.gain.value=0;node.type=kind;
-  if(node.Q){node.Q.value=q;source.connect(node)}
-  else{node.start();continuous.push(node)}
-  node.connect(amp).connect(target);
+  // Unused textures (e.g. brushes on a BLDC or a chassis clear
+  // of the deck) need no live filter. Keep tonal oscillators running
+  // even when muted, so changing the mix never resets their phase.
+  const band=kind==='bandpass';
+  let node,amp,lastHz,lastGain;
+  function open(){
+   node=band?c.createBiquadFilter():c.createOscillator();
+   amp=c.createGain();
+   amp.gain.value=0;node.type=kind;
+   if(band){
+    // One filter coefficient set per render block. Pitch oscillators
+    // and moving delays still interpolate at the full audio rate.
+    node.frequency.automationRate='k-rate';
+    node.Q.value=q;
+    source.connect(node);
+   }else{node.start();continuous.push(node)}
+   node.connect(amp).connect(target);
+  }
+  if(!band)open();
   return (f,g,t)=>{
-   node.frequency.setTargetAtTime(Math.min(f,11000,c.sampleRate*.45),t,.014);
-   amp.gain.setTargetAtTime(g,t,.012);
+   if(!node&&!g)return;
+   const hz=Math.min(f,11000,c.sampleRate*.45);
+   if(!node){
+    open();
+    node.frequency.value=hz;
+   }else if(lastHz!==hz)node.frequency.setTargetAtTime(hz,t,.014);
+   if(lastGain!==g)amp.gain.setTargetAtTime(g,t,.012);
+   lastHz=hz;lastGain=g;
   };
  }
  function driveVoices(target,texture,rival=false){
@@ -217,8 +240,10 @@ export function audioGraph(c,connect,random=Math.random){
  function rivalChannel(index){
   const bus=c.createGain(),stereo=c.createStereoPanner(),filter=c.createBiquadFilter();
   filter.type='lowpass';filter.Q.value=-3;bus.gain.value=0;
+  filter.frequency.automationRate='k-rate';
   const local=c.createGain(),reflect=room.send(local);
-  bus.connect(filter).connect(local).connect(stereo).connect(cars);
+  const route=audioRoute(c,bus,filter);
+  filter.connect(local).connect(stereo).connect(cars);
   const texture=c.createBufferSource();
   texture.buffer=noise;texture.loop=true;texture.start(0,(index*.271+.13)%2);
   continuous.push(texture);
@@ -227,9 +252,13 @@ export function audioGraph(c,connect,random=Math.random){
   let previous,hit=0,off=0,wall=0;
   return (car,listener,t,mix,level)=>{
    if(!car||!onTrack(car)){
-    previous=null;
-    bus.gain.setTargetAtTime(0,t,.01);return;
+    if(previous){
+     previous=null;route(false);
+     bus.gain.setTargetAtTime(0,t,.01);
+    }
+    return;
    }
+   if(!route(level>0)){previous=null;return}
    const a=carSound(car,listener);
    reflect(a,t);
    const m=level*(mix.motorGain??100)/100,r=level*(mix.roadGain??100)/100;
@@ -263,6 +292,9 @@ export function audioGraph(c,connect,random=Math.random){
  }
  function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat,pass){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
+  const audible=raceRoute(running&&volume>0)&&running;
+  const localOn=audible&&onTrack(game);
+  localRoute(localOn);
   if(pass&&!workshop)workshop=makeTruer();
   if(workshop)workshop(running?null:pass,motor,road,t);
   const width=(mix.widthStereo??100)/100;
@@ -273,9 +305,9 @@ export function audioGraph(c,connect,random=Math.random){
   const count=opponents.length,rivals=(mix.rivalGain??70)/100*fieldGain(opponents);
   for(let i=0;i<Math.max(count,field.length);i++){
    const play=field[i]??=rivalChannel(i);
-   play(running&&opponents[i]?.rival,game,t,mix,rivals);
+   play(audible&&opponents[i]?.rival,game,t,mix,rivals);
   }
-  if(!running||!onTrack(game)){
+  if(!localOn){
    bus.gain.setTargetAtTime(0,t,.009);joint=null;previousGame=null;return;
   }
   const tone=carSound(game,game,gas);
@@ -318,7 +350,7 @@ export function motor(connect){
  let context,update,active=false;
  function unlock(){
   if(!context){
-   context=new AudioContext({latencyHint:'interactive'});
+   context=raceAudioContext();
    update=audioGraph(context,connect);
   }
   if(context.state==='suspended')context.resume().catch(()=>{});

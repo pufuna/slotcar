@@ -1,4 +1,5 @@
 // Offline Web Audio regression for audio-check.cjs. No speakers required.
+import {raceAudioContext} from './audio-route.js';
 import {motorRoom,motorImages,motorReturn} from './motor-room.js';
 import {audioGraph,carSound} from './motor.js';
 import {Session,dt} from './simulation.js';
@@ -207,4 +208,64 @@ window.probeWalls=async rate=>{
   for(let i=at;i<at+.09*rate;i++)side=Math.max(side,Math.abs(left[i]-right[i]));
   return {id,index,first,arrival,side};
  });
+};
+
+// Use the actual live routing rules with a silent device. Check the
+// rendered signal and the input connections, including a fast resume.
+window.checkRoutes=async()=>{
+ const context=raceAudioContext(class extends AudioContext{
+  constructor(options){super({...options,sinkId:{type:'none'}})}
+ });
+ const connected=new Set(),filters=[],delays=[],oscillators=[];
+ const count=(name,list)=>{
+  const create=context[name].bind(context);
+  context[name]=()=>{const node=create();list.push(node);return node};
+ };
+ count('createBiquadFilter',filters);
+ count('createDelay',delays);
+ count('createOscillator',oscillators);
+ const create=context.createGain.bind(context);
+ context.createGain=()=>{
+  const gain=create();
+  for(const key of ['connect','disconnect']){
+   const action=gain[key].bind(gain);
+   gain[key]=(to,...args)=>{
+    const result=action(to,...args);
+    if(to instanceof BiquadFilterNode&&to.type==='lowpass'&&to.frequency.automationRate==='k-rate'){
+     if(key==='connect')connected.add(to);
+     else connected.delete(to);
+    }
+    return result;
+   };
+  }
+  return gain;
+ };
+ const meter=context.createAnalyser();
+ meter.fftSize=2048;
+ const signal=new Float32Array(meter.fftSize);
+ const update=audioGraph(context,(_,limiter)=>limiter.connect(meter));
+ const road=circuit('orsk'),cars=Array.from({length:8},(_,i)=>new Session(i,tunedProfile('es32'),road));
+ for(const car of cars){car.v=car.wheelSpeed=6;car.throttle=.76}
+ const [pilot,...rivals]=cars,field=rivals.map(rival=>({rival}));
+ const report=[];
+ const play=(on,opponents=field,mix={})=>update(pilot,on,.76,.65,undefined,mix,opponents);
+ async function read(key){
+  await new Promise(resolve=>setTimeout(resolve,390));
+  meter.getFloatTimeDomainData(signal);
+  let peak=0;
+  for(const v of signal)peak=Math.max(peak,Math.abs(v));
+  report.push({key,peak,channels:connected.size});
+ }
+ try{
+  await context.resume();
+  play(true);await read('grid');
+  play(false);play(true);await read('resume');
+  play(true,[]);await read('practice');
+  play(true,field,{rivalGain:0,reverb:0});await read('solo');
+  play(false);await read('pause');
+  play(true);await read('return');
+  return {report,rate:context.sampleRate,delays:delays.length,tones:oscillators.length,
+   smooth:delays.every(n=>n.delayTime.automationRate==='a-rate')&&oscillators.every(n=>n.frequency.automationRate==='a-rate'),
+   bands:filters.filter(n=>n.type==='bandpass').length};
+ }finally{update.dispose();await context.close()}
 };

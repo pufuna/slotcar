@@ -23363,3 +23363,47 @@ test('Motor audition follows one private driver through mix changes, then stops 
  assert.equal(runs.length,1);
  assert.equal(judge.checking,false);
 });
+
+import {audioRoute,raceAudioContext} from './audio-route.js';
+test('Live mixer requests the replay rate with interactive latency and falls back only on unsupported devices',()=>{
+ const attempts=[];
+ class Output{
+  constructor(options){
+   attempts.push(options);
+   this.rate=options.sampleRate??96000;
+  }
+ }
+ assert.equal(raceAudioContext(Output).rate,48000);
+ assert.deepEqual(attempts,[{latencyHint:'interactive',sampleRate:48000}]);
+ class NativeOnly extends Output{
+  constructor(options){
+   super(options);
+   if(options.sampleRate)throw new DOMException('Unsupported rate','NotSupportedError');
+  }
+ }
+ assert.equal(raceAudioContext(NativeOnly).rate,96000);
+ assert.deepEqual(attempts.slice(1),[attempts[0],{latencyHint:'interactive'}]);
+ class Closed{constructor(){throw Error('device closed')}}
+ assert.throws(()=>raceAudioContext(Closed),/device closed/);
+});
+test('Live routes finish their fade before disconnecting, cancel stale sleeps and never double connect',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const to={},links=[];
+ const from={
+  connect(node){assert.equal(node,to);links.push('on')},
+  disconnect(node){assert.equal(node,to);links.push('off')}
+ };
+ const listen=audioRoute({},from,to);
+ listen(false);listen(true);listen(true);
+ listen(false);t.mock.timers.tick(100);listen(true);t.mock.timers.tick(500);
+ assert.deepEqual(links,['on']);
+ listen(false);t.mock.timers.tick(160);listen(false);
+ assert.deepEqual(links,['on']);
+ t.mock.timers.tick(100);
+ assert.deepEqual(links,['on','off']);
+ listen(false);t.mock.timers.tick(600);listen(true);
+ assert.deepEqual(links,['on','off','on']);
+ const render=audioRoute({startRendering(){}},from,to);
+ render(true);render(false);t.mock.timers.tick(500);
+ assert.deepEqual(links,['on','off','on','on']);
+});

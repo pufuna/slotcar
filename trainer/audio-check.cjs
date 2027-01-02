@@ -10,6 +10,14 @@ app.whenReady().then(async()=>{
  const code=buildSync({entryPoints:[path.join(__dirname,'audio-check.js')],write:false,bundle:true}).outputFiles[0].text;
  await win.loadURL('about:blank');
  await win.webContents.executeJavaScript(code+';0');
+ const live=await win.webContents.executeJavaScript('window.checkRoutes()');
+ console.log('Live',JSON.stringify(live));
+ assert.equal(live.rate,48000);
+ assert.deepEqual(live.report.map(x=>x.channels),[8,8,1,1,0,8]);
+ for(const x of live.report)assert.ok(x.key==='pause'?x.peak<.00001:x.peak>.001,JSON.stringify(x));
+ assert.ok(live.smooth&&live.delays===40&&live.tones===40);
+ assert.ok(live.bands>20&&live.bands<40);
+ if(process.argv.includes('--routes'))return;
  for(const rate of [44100,48000,96000]){
   const probes=await win.webContents.executeJavaScript('window.probeWalls('+rate+')');
   assert.equal(probes.length,10);

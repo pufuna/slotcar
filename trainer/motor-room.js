@@ -1,3 +1,4 @@
+import {audioRoute} from './audio-route.js';
 import {hallScale,roomSide,wallPlane} from './hall-plan.js';
 import {pilotStation} from './lanes.js';
 
@@ -35,7 +36,8 @@ export function motorRoom(c,cars,random){
  const wet=c.createGain(),center=c.createGain();
  center.channelCountMode='explicit';center.channelCount=1;
  wet.gain.value=center.gain.value=0;
- wet.connect(cars);center.connect(cars);
+ const out=c.createGain(),route=audioRoute(c,out,cars);
+ wet.connect(out);center.connect(out);
  const damp=c.createBiquadFilter();
  damp.type='lowpass';damp.frequency.value=5600;damp.Q.value=-3;
  damp.connect(wet);damp.connect(center);
@@ -64,7 +66,7 @@ export function motorRoom(c,cars,random){
    source.connect(line);
    line.connect(left).connect(early,0,0);
    line.connect(right).connect(early,0,1);
-   return {line,left,right};
+   return {line,left,right,l:0,r:0};
   }
   let taps,seat,last=-1;
   return (tone,t)=>{
@@ -76,14 +78,23 @@ export function motorRoom(c,cars,random){
    const reset=seat!==images||t-last>.15;
    seat=images;last=t;
    for(let i=0;i<taps.length;i++){
-    const {line,left,right}=taps[i],{delay,gain,pan}=motorReturn(images[i],tone);
+    const tap=taps[i],{line,left,right}=tap;
+    const {delay,gain,pan}=motorReturn(images[i],tone);
     // Start at the correct delay on entry. Sweeping up from zero
     // produces a short pitch dive after a pause or a lane change.
     if(reset)line.delayTime.setValueAtTime(delay,t);
     else line.delayTime.setTargetAtTime(delay,t,.025);
     const angle=(pan+1)*Math.PI/4;
-    left.gain.setTargetAtTime(gain*Math.cos(angle),t,.022);
-    right.gain.setTargetAtTime(gain*Math.sin(angle),t,.022);
+    const l=gain*Math.cos(angle),r=gain*Math.sin(angle);
+    // Compare with the last scheduled weights so small movements
+    // accumulate. Bound the error per tap at -72 dB relative to
+    // the source. Never quantize the delay or skip a fade to zero.
+    if(reset||(!l&&tap.l)||Math.abs(l-tap.l)>.00025){
+     left.gain.setTargetAtTime(l,t,.022);tap.l=l;
+    }
+    if(reset||(!r&&tap.r)||Math.abs(r-tap.r)>.00025){
+     right.gain.setTargetAtTime(r,t,.022);tap.r=r;
+    }
    }
   };
  }
@@ -94,6 +105,7 @@ export function motorRoom(c,cars,random){
   }
   const depth=(mix.reverb??100)/100;
   enabled=depth>0;
+  route(enabled);
   wet.gain.setTargetAtTime(depth*width,t,.022);
   center.gain.setTargetAtTime(depth*(1-width),t,.022);
  }
