@@ -1,3 +1,4 @@
+import {prepareLimit,clearLimit} from './limit-ui.js';
 import {prepareFilm,closeFilm,filmKey,screening} from './exit-cinema.js';
 import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
@@ -144,9 +145,18 @@ function plot(trace,ref,chart=$('tracePlot'),press=-1,spin){
 function detailBack(dialog,back){
  // Chromium can send a non-cancellable cancel if the view was opened
  // with a gamepad. Handle the key before it dismisses the entire log.
+ function dismiss(){
+  if(screening())closeFilm(true);
+  else if(!$('limitPanel').hidden)$('limitBack').click();
+  else back();
+ }
  dialog.onkeydown=e=>{
-  if(e.key==='Escape'){e.preventDefault();if(!e.repeat)screening()?closeFilm(true):back()}
+  if(e.key==='Escape'){e.preventDefault();if(!e.repeat)dismiss()}
   else if(screening())filmKey(e);
+  else if(!$('limitPanel').hidden)return;
+  else if(e.code==='KeyL'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!$('exitLimit').hidden){
+   e.preventDefault();if(!e.repeat)$('exitLimit').click();
+  }
   else if(e.code==='KeyP'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!$('exitPanel').hidden&&!$('spinMarks').hidden){
    e.preventDefault();if(!e.repeat)$('spinPeak').click();
   }
@@ -154,10 +164,10 @@ function detailBack(dialog,back){
    e.preventDefault();if(!e.repeat)$('exitDrive').click();
   }
  };
- dialog.oncancel=e=>{e.preventDefault();screening()?closeFilm(true):back()};
+ dialog.oncancel=e=>{e.preventDefault();dismiss()};
 }
 export function closeTrace(){
- closeFilm();
+ closeFilm();clearLimit();
  $('exitMovie').hidden=true;$('exitMovie').onclick=null;
  $('exitDrive').hidden=true;$('exitDrive').onclick=null;
  $('lapBook').classList.remove('analysing');
@@ -341,6 +351,7 @@ export function openExit(course,entry,button){
  const move=plan(road,null,null,$('exitMap'),r.distance);
  const candidates=exitReferences(entry),compare=$('exitCompare'),press=lastPress(r);
  let ref,follow;
+ prepareLimit(r,course,number);
  const trials=exitTrials(r),conditions=exitConditions(r),spin=wheelspin(r);
  const estimates=[...trials,...conditions];
  const option=lap=>new Option('Чистый круг '+lap.index+' · '+journalTime(lap.time)+' с',lap.index);

@@ -1,5 +1,6 @@
 import {dt} from './simulation.js';
 import {pressSnapshot,attachStarts,isExitTrial} from './exit-trial.js';
+import {rememberApproach} from './exit-limit.js';
 import {startFilm} from './exit-film.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
@@ -10,7 +11,7 @@ import {hasPassage,passageAt} from './practice-trace.js';
 // incident follows the lane's lap array across a transfer or a refit.
 // Never attach samples to a Session, a network message or a saved lap.
 const windows=new WeakMap(),reports=new WeakMap();
-const size=1+Math.round(.5/dt);
+const size=1+Math.round(2/dt),short=1+Math.round(.5/dt);
 const fields=['distance','lap','speed','gas','lift','load','brake','choke','slide','drift','drive','rolling','wheel','power','request','ratio','gap','rub'];
 export const lastExit=laps=>reports.get(laps);
 export const breakExitTrace=s=>windows.delete(s);
@@ -18,7 +19,7 @@ export const breakExitTrace=s=>windows.delete(s);
 function windowFor(s){
  let r=windows.get(s);
  if(!r){
-  r={next:0,count:0};
+  r={next:0,count:0,starts:[]};
   for(const name of fields)r[name]=new Float64Array(size);
   windows.set(s,r);
  }
@@ -26,15 +27,20 @@ function windowFor(s){
 }
 
 // One pre-tick checkpoint per quarter second, plus the latest press.
-// Keep just the checkpoints inside the half-second force history.
+// The two most recent checkpoints still serve the half-second film.
 export function prepareExitTick(s,gas){
  const r=windowFor(s);
  if(r.count&&s.clock!==r.at)r.count=r.next=0;
  // Anchor the cadence to the launch, not to the time spent waiting
  // for the first press. Keep the zero sample for the press comparison.
- if(!r.count||s.v===0&&gas>0&&s.triggerInput===0)r.recent=r.earlier=r.seed=null;
+ if(!r.count||s.v===0&&gas>0&&s.triggerInput===0){
+  r.recent=r.earlier=r.seed=null;
+  r.starts.length=0;
+ }
  if(!r.recent||s.clock-r.recent.clock>=.25-dt/2){
   r.earlier=r.recent;r.recent=pressSnapshot(s);
+  r.starts.push(r.recent);
+  if(r.starts.length>9)r.starts.shift();
  }
  if(r.count&&gas>0&&s.triggerInput===0&&r.gas[(r.next+size-1)%size]===0)
   r.seed=r.recent.clock===s.clock?r.recent:pressSnapshot(s);
@@ -43,7 +49,7 @@ export function prepareExitTick(s,gas){
 export function recordExit(s,clear,lateral,request){
  const r=windowFor(s);
  if(s.clock-r.at>1.5*dt||s.clock<=r.at)r.next=r.count=0;
- if(r.seed&&(!r.count||!s.triggerInput||s.clock-r.seed.clock>(size-.5)*dt))r.seed=null;
+ if(r.seed&&(!r.count||!s.triggerInput||s.clock-r.seed.clock>(short-.5)*dt))r.seed=null;
  const i=r.next;
  r.at=s.clock;
  r.next=(i+1)%size;
@@ -67,12 +73,15 @@ export function recordExit(s,clear,lateral,request){
  if(!clear&&!lateral)return;
  const report={clear,lateral,depth:1000*bladeTravel(s.car),setup:lapSetup(s.car).key,
   temperature:s.motorTemp,clearance:s.tyres.clearance};
+ const count=Math.min(short,r.count);
  for(const name of fields){
-  const values=report[name]=new Float64Array(r.count);
-  for(let j=0;j<r.count;j++)values[j]=r[name][(r.next+size-r.count+j)%size];
+  const values=report[name]=new Float64Array(count);
+  for(let j=0;j<count;j++)values[j]=r[name][(r.next+size-count+j)%size];
  }
  const approach=r.earlier??r.recent;
- if(approach)attachStarts(report,approach,r.count-Math.round((s.clock-approach.clock)/dt),r.seed,lastPress(report));
+ if(approach)attachStarts(report,approach,count-Math.round((s.clock-approach.clock)/dt),r.seed,lastPress(report));
+ rememberApproach(report,r);
+ r.starts.length=0;
  r.earlier=r.recent=r.seed=null;
  startFilm(s,report);
  reports.set(s.laps,report);

@@ -54,6 +54,7 @@ function initial(root){
  if(root===$('outfit'))return $('chooseCut');
  if(root===$('lapBook')&&available($('cornerRun')))return $('cornerRun');
  if(root===$('lapBook')&&available($('filmCursor')))return $('filmCursor');
+ if(root===$('lapBook')&&available($('limitRange')))return $('limitRange');
  if(root===$('lapBook')&&available($('exitPosition')))return $('exitPosition');
  if(root===$('lapBook'))return available($('tracePosition'))?$('tracePosition'):$('bookLanes').querySelector('[aria-pressed=true]')||$('bookBack');
  if(root===$('dispatch'))return $('callStart');
@@ -275,6 +276,15 @@ export function padUI(ui){
      }
      mark(initial(menu));return;
     }
+    if(available($('limitRange'))){
+     const input=$('limitRange');
+     if(action==='back'){activate($('limitBack'));return}
+     if(action==='left'||action==='right')adjust(input,action==='right'?1:-1);
+     if(action==='prev'||action==='next')adjust(input,action==='next'?5:-5);
+     if(action==='camera')activate($('limitExport'));
+     mark(input);return;
+    }
+    if(lt&&action==='camera'&&available($('exitLimit'))){activate($('exitLimit'));return}
     if(action==='camera'&&available($('bookExit'))){activate($('bookExit'));return}
     if(available($('exitPosition'))){
      if(action==='rear'&&available($('spinPeak'))){

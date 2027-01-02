@@ -6,6 +6,7 @@
 // --choke compares seven switch positions on the same recorded start.
 // --trace compares the selected gas profile with the actual command.
 // --slip with --panel or --spin checks the wheelspin strip in the drill.
+// --captest compares speed at the same track marks. Add --prepared for the recorded lift.
 // --climate tests recorded controls on changed tyres, motor and lane.
 // --coach compares a failed attempt with a verified finish on its own copy.
 // --two-step checks a held trigger, the shift point and return to normal.
@@ -34,7 +35,8 @@ app.whenReady().then(async()=>{
  const euro=process.argv.includes('--es24'),spin=euro||process.argv.includes('--spin');
  const fixture=spin?{course:'ufa',model:euro?'es24':'g7',lane:'7'}:{course:'anaconda',model:'prod24',lane:'5'};
  await js(`Object.assign(localStorage,${JSON.stringify(fixture)},{graphicsQuality:'${quality}',view:'pilot'});0`);
- const prepared=process.argv.includes('--prepared')&&process.argv.includes('--climate')&&!panel;
+ const captest=process.argv.includes('--captest');
+ const prepared=process.argv.includes('--prepared')&&(captest||process.argv.includes('--climate'))&&!panel;
  if(prepared){
   // Compile a test-only entry point with the real renderer and a recorded
   // lift. Do not expose a debug hook or alter the driver's save in the game.
@@ -42,10 +44,12 @@ app.whenReady().then(async()=>{
    window.wornExit=()=>{
     if(running)change();
     const s=new Session(laneIndex(3,course),tunedProfile('prod24'),course);
-    s.tyres.advance(3000,3000,.23);s.motorTemp=56;
-    s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+    if(!${captest}){
+     s.tyres.advance(3000,3000,.23);s.motorTemp=56;
+     s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+    }
     for(let i=0;i<600&&!s.out;i++){
-     const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+     const gas=s.s>${captest?10.5:10.2}?1:s.s>8.8?0:i<30?.55:1;
      practiceTick(s,gas,.55,0,false);
     }
     openJournal(practiceJournal(s,'Вы'));
@@ -96,7 +100,7 @@ app.whenReady().then(async()=>{
   window.shown=id=>!!el(id).getClientRects().length;
   window.click=id=>el(id).click();
   window.read=id=>el(id).textContent;
-  window.openCase=(lift=false,complete=false,conditioned=false)=>{
+  window.openCase=(lift=false,complete=false,conditioned=false,resume=10.2)=>{
    const course=circuit(lift?'ufa':'anaconda'),index=laneIndex(lift?1:3,course);
    const p=tunedProfile(lift?'g7':'prod24'),s=new Session(index,p,course);
    if(conditioned){
@@ -108,7 +112,7 @@ app.whenReady().then(async()=>{
     s.started=true;s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/p.grip;
    }
    for(let i=0;i<500&&!s.out;i++){
-    const gas=lift?Math.min(1,.55+.45*(i+1)/18):s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+    const gas=lift?Math.min(1,.55+.45*(i+1)/18):s.s>resume?1:s.s>8.8?0:i<30?.55:1;
     practiceTick(s,gas,.55,0,false);
    }
    if(!s.out)throw Error('Missing departure');
@@ -228,6 +232,44 @@ app.whenReady().then(async()=>{
  const helpFields=['cornerDeck','cornerState','cornerHint','cornerAdvice','cornerAction','cornerDetail','cornerChange','cornerSample','cornerTrace','cornerHelp','cornerPlan','cornerInput','cornerReview','cornerTimeLabel','cornerBestLabel','cornerLength','cornerTime','cornerGas','cornerBest'];
  const resultFields="[read('cornerTime'),read('cornerBest'),read('cornerLength'),read('cornerHint'),read('cornerGas'),read('cornerState')]";
  const exampleFields="[read('cornerTime'),read('cornerBest'),read('cornerMoment'),read('cornerInput'),read('cornerPlan'),read('cornerGas')]";
+ async function checkLimits(){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  const fields=['lapBook','limitPanel','limitValue','limitRange','limitHelp','limitPlot','limitTable','limitResult','limitPresets','limitExport','limitBack'];
+  const state="[el('exitCompare').value,el('exitPosition').value,read('exitSpeed'),read('exitNote'),read('lapClock'),read('clearance')]";
+  await js("click('exitPrev');0");
+  const stamp=await js(state);
+  await check('controls',[...view,'exitLimit','exitReason','exitMovie','exitCSV']);
+  await js("tap(3,true);0");
+  assert.ok(await js("shown('limitPanel')&&!shown('exitPanel')&&document.activeElement.id==='limitRange'"));
+  assert.equal(await js("read('limitValue')"),'93%');
+  console.log('Limit',await js("[read('limitSpan'),read('limitRows'),read('limitResult')]"));
+  await check('approach',fields);
+  if(panel||prepared){
+   assert.deepEqual(await js("Array.from(el('limitRows').rows[2].cells,c=>c.textContent)"),['Снова газ','10,74','29,42','25,48']);
+   assert.match(await js("read('limitResult')"),/ещё в пазу/);
+  }
+  await js("tap(14);tap(4);0");
+  assert.equal(await js("read('limitValue')"),'87%');
+  await js("tap(15);tap(5);tap(1);0");
+  assert.ok(await js("!shown('limitPanel')&&shown('exitPanel')"));
+  assert.deepEqual(await js(state),stamp);
+  const key=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
+  key('L');await until("shown('limitRange')");
+  await js("el('limitPresets').lastElementChild.click();0");
+  assert.ok(await js("read('limitValue')==='100%'&&read('limitResult').includes('Вылет повторился')"));
+  key('Home');await until("read('limitValue')==='50%'");
+  if(panel||prepared)assert.match(await js("read('limitResult')"),/остановилась/);
+  await check('minimum',fields);
+  key('Escape');await until("shown('exitPosition')");
+  assert.deepEqual(await js(state),stamp);
+  assert.equal(error,undefined);
+  console.log('Approach, trigger limit, keyboard, controller and return OK');
+  app.exit(0);
+ }
+ if(panel&&captest){
+  await js("openCase(false,false,false,10.5);click('bookExit');0");
+  return checkLimits();
+ }
  const climate=process.argv.includes('--climate');
  async function compareConditions(){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
@@ -560,7 +602,7 @@ app.whenReady().then(async()=>{
   await until("document.body.classList.contains('driving')");
   if(prepared){
    await js("wornExit();click('bookExit');0");
-   return compareConditions();
+   return captest?checkLimits():compareConditions();
   }
   wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
   await until("read('pct')==='100%'||read('message').startsWith('Круг · ')");
@@ -574,6 +616,7 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
+  if(captest)return checkLimits();
   if(climate)return compareConditions();
   const choke=process.argv.includes('--choke');
   const trace=process.argv.includes('--trace');

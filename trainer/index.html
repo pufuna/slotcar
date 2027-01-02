@@ -508,6 +508,7 @@
    <label id="exitPair" hidden title="Пунктир показывает чистый круг в тех же точках трассы или расчёт в те же моменты времени. В разделе «Тот же газ, тормоз и чок» меняется одно условие на входе.">
     <select id="exitCompare" aria-label="Сравнение с чистым кругом, плавным газом или другими условиями"></select>
    </label>
+   <button id="exitLimit" title="Сравнить предел газа на подходе · L / LT + Y" hidden>Предел газа</button>
    <strong id="exitReason"></strong>
   </div>
   <div class="traceContent">
@@ -551,6 +552,36 @@
    <button id="exitMovie" hidden title="Замедленный повтор · A на геймпаде">Повтор 3D</button>
    <button id="exitDrive" hidden title="Повторить участок самому · D / L3">Проехать</button>
    <button id="exitCSV">Данные CSV</button><button id="exitBack" class="hot">К кругам</button>
+  </div>
+ </section>
+ <section id="limitPanel" aria-label="Предел газа на подходе" hidden>
+  <div class="limitTop">
+   <strong id="limitLane"></strong><span id="limitSpan"></span>
+   <span id="limitPeak"></span>
+  </div>
+  <div class="limitControl">
+   <label for="limitRange">Предел газа</label><output id="limitValue" for="limitRange"></output>
+   <input type="range" min="50" max="100" step="1" id="limitRange" aria-describedby="limitHelp">
+   <div id="limitPresets" role="group" aria-label="Быстрый выбор предела">
+    <button data-limit="80">80%</button><button data-limit="90">90%</button>
+    <button data-limit="93">93%</button><button data-limit="100">100%</button>
+   </div>
+  </div>
+  <div class="limitBody">
+   <div>
+    <div class="limitLegend"><strong>Скорость, км/ч</strong><span>Запись</span><span>Расчёт</span></div>
+    <svg id="limitPlot" viewBox="0 0 480 178" role="img" aria-label="Скорость по ходу движения"></svg>
+   </div>
+   <table id="limitTable" aria-label="Скорость на отметках в километрах в час">
+    <thead><tr><th>Отметка</th><th>Путь, м</th><th>Запись</th><th>Расчёт</th></tr></thead>
+    <tbody id="limitRows"></tbody>
+   </table>
+  </div>
+  <p id="limitResult" role="status"></p>
+  <p id="limitHelp">Газ, тормоз и чок повторяются по отметкам на трассе. Меняется только предел газа в расчёте.</p>
+  <div class="bookBottom">
+   <button id="limitExport">Данные CSV</button>
+   <button id="limitBack" class="hot">К вылету</button>
   </div>
  </section>
  <section id="cornerRun" tabindex="-1" aria-label="Тренировка участка" hidden>

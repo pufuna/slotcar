@@ -24300,3 +24300,108 @@ test('Exit conditions accept a held trigger, suppress unverifiable histories and
  assert.deepEqual(exitConditions(broken),[]);
  assert.deepEqual(exitConditions({...r}),[]);
 });
+
+import {limitPlan,limitMarks,limitCSV} from './exit-limit.js';
+
+test('Approach limit includes the preceding straight, keeps the two trigger marks and leaves the original short movie alone',()=>{
+ const c=circuit('anaconda'),s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ for(let i=0;i<800&&!s.out;i++){
+  const gas=s.s>10.5?1:s.s>8.8?0:i<30?.55:1;
+  practiceTick(s,gas,.55,0,false);
+ }
+ const r=lastExit(s.laps),state=()=>JSON.stringify([s.previous,s.loose,s.clock,s.s,s.driveTravel,s.motorTemp,
+  s.laps,s.damage,s.tyres,s.mechanics,s.contact.lane,exitCSV(r,3),filmFor(r),exitTrials(r),exitConditions(r)]);
+ const before=state(),p=limitPlan(r);
+ assert.equal(p.reference.steps.length,309);
+ assert.equal(r.gas.length,121);
+ assert.equal(p.compare(100),p.reference);
+ assert.equal(p.reference.status,'off');
+ const run=p.compare(93),marks=limitMarks(p,run);
+ assert.equal(run.status,'reached');
+ assert.deepEqual(marks.map(m=>m.label),['Начало','Сброс','Снова газ','Место вылета']);
+ assert.deepEqual(marks.map(m=>m.actual.speed.toFixed(2)),['0.00','51.27','29.42','40.71']);
+ assert.deepEqual(marks.map(m=>m.other.speed.toFixed(2)),['0.00','47.26','25.48','37.16']);
+ assert.deepEqual(marks.map(m=>Math.round(m.other.gas)),[55,0,93,93]);
+ assert.ok(marks[2].other.time>marks[2].actual.time);
+ for(const {actual,other} of marks){
+  assert.ok(other.at>=actual.at&&other.at-actual.at<.06);
+  assert.equal(actual.brake,other.brake);
+  assert.equal(actual.choke,other.choke);
+ }
+ const stopped=p.compare(50);
+ assert.equal(stopped.status,'stopped');
+ assert.ok(!limitMarks(p,stopped)[2].other);
+ assert.ok(!limitMarks(p,stopped)[3].other);
+ assert.ok(stopped.steps.at(-1).at<marks[2].actual.at);
+ const rows=limitCSV(p,93,3).split('\r\n').map(row=>row.split(';'));
+ assert.ok(rows.every(row=>row.length===12));
+ assert.equal(rows.length,1+p.reference.steps.length+run.steps.length);
+ assert.equal(rows[p.reference.steps.length][11],'"Вылет"');
+ assert.equal(rows.at(-1)[11],'"В пазу у отметки"');
+ assert.equal(rows.at(-1)[2],'"93"');
+ assert.equal(rows.at(-1)[6],rows[p.reference.steps.length][4]);
+ assert.equal(state(),before);assert.equal(limitPlan(r),p);
+ for(const n of [49,101,93.1,NaN])assert.throws(()=>p.compare(n),RangeError);
+});
+
+test('Approach limit follows rolling distance through the gate, an idle grid, a ring rollover and a bench stop',()=>{
+ const c=circuit('anaconda');
+ for(const mode of ['gate','wait','long','service','intervention']){
+  const s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+  if(mode==='gate'){s.started=true;s.s=s.track.length-.24}
+  for(let i=0;i<1400&&!s.out;i++){
+   const gas=mode==='long'&&i<500?.15:mode==='wait'&&i<600?0:1;
+   if(mode==='intervention'&&i===152)s.v-=.01;
+   if(mode==='service'&&i===100)afterService(s);
+   practiceTick(s,gas,.55,0,false);
+  }
+  const r=lastExit(s.laps);assert.ok(r,mode);
+  const p=limitPlan(r);
+  if(mode==='intervention'){assert.equal(p,null);continue}
+  assert.ok(p,mode);
+  const a=p.reference.steps;
+  assert.ok(a.length<=481);
+  if(mode==='long'){assert.ok(a.length>420&&a[0].speed>0)}
+  if(mode==='service')assert.ok(a[0].speed===0&&a[0].s>0);
+  if(mode==='wait')assert.equal(a.length,245);
+  if(mode==='gate')assert.ok(a[0].s>a.at(-1).s&&p.length>10);
+  const run=p.compare(93);
+  assert.ok(run.steps.every((step,i)=>!i||step.at>run.steps[i-1].at));
+  assert.equal(run.steps[0].gas,mode==='long'?15:93);
+ }
+});
+
+test('Approach limit cannot raise a recorded stop or recover inputs that were never recorded',()=>{
+ const c=circuit('anaconda');
+ const s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ for(let i=0;i<800&&!s.out;i++)practiceTick(s,.91,.44,0,false);
+ const r=lastExit(s.laps);
+ finishPracticeDeslot(s);
+ afterService(s);
+ s.tyres.advance(2800);s.motorTemp=69;s.contact.lane.film.fill(1);
+ const p=limitPlan(r);
+ assert.equal(p.peak,91);assert.equal(p.compare(93),p.reference);
+ assert.equal(p.compare(91),p.reference);
+ assert.ok(p.compare(80).steps.every(step=>step.gas===80));
+ assert.equal(s.motorTemp,69);assert.equal(s.contact.lane.film[0],1);
+ assert.equal(limitPlan({...r}),null);
+});
+
+test('Approach limit treats an exact 55% key stop as unchanged and hides a 50% peak',()=>{
+ for(const gas of [.50,.55]){
+  const s=new Session(3,tunedProfile('prod24'),circuit('ufa'));
+  s.started=true;s.s=s.track.length*165/200;
+  s.v=s.wheelSpeed=15;s.turn=s.slide=1;
+  practiceTick(s,0,.55,0,false);
+  for(let i=0;i<120&&!s.out;i++)practiceTick(s,gas,.55,0,false);
+  const r=lastExit(s.laps),p=limitPlan(r);
+  assert.ok(r);
+  if(gas===.5)assert.equal(p,null);
+  else{
+   assert.equal(p.peak,55);
+   assert.equal(p.compare(55),p.reference);
+   assert.equal(p.compare(55).changed,false);
+   assert.equal(p.compare(54).changed,true);
+  }
+ }
+});
