@@ -1,3 +1,5 @@
+import {ThrottleHistory} from './stages.js';
+
 // Both centered sticks and throttles that travel from +1 to -1 use the same calibration.
 export function readChannel(pad,channel){
  const n=Number(channel.slice(1));
@@ -185,7 +187,7 @@ export function joystick(disconnected,menus=()=>{},zone=()=>.025){
   // creates a new identity, even when both devices have the same model name.
   const source=!scan&&!trial&&Number.isFinite(value)&&validRange(calibration)?calibration:null;
   menus(!scan&&el('padMenus').checked?active:null,channels.value,now,delta,pico);
-  return {gas,source};
+  return {gas,source,timestamp:active.timestamp};
  };
 }
 
@@ -202,14 +204,44 @@ const released=gas=>gas<.04;
 export class TriggerGate{
  source=null;
  waiting=false;
+ history=new ThrottleHistory();
  reset(){
-  this.source=null;this.waiting=false;
+  if(this.source)this.history.clear();
+  this.source=null;this.waiting=false;this.opening=null;this.poll=null;
+ }
+ // Keep the controller clock separate from the keyboard rise curve. A
+ // Gamepad snapshot gives only the last change. Serial reads can preserve
+ // several samples, including both edges of a tap between two paints.
+ capture(now,source,gas,enabled,command,stamp,serial){
+  const armed=this.source===source&&!this.waiting&&this.poll!=null;
+  this.opening=null;
+  if(!this.accept(source,gas,enabled))return false;
+  const h=this.history,from=armed?this.poll:now;
+  this.poll=now;
+  const fresh=stamp>0&&stamp>=from&&stamp>=now-250&&stamp<=now;
+  // Never extrapolate an old, different command across a stalled frame.
+  // Held triggers still work at green, even on a slow rendering machine.
+  if(!fresh&&now-from>250&&(h.changes.at(-1)?.value??h.current)!==command)h.clear();
+  if(armed&&serial)for(const sample of serial){
+   if(sample.time<from||sample.time<now-250)continue;
+   const t=Math.min(now,sample.time);
+   if(this.opening==null&&sample.raw>.08&&sample.command>0)this.opening=t;
+   h.record(t,sample.command);
+  }
+  // Old, missing and out-of-domain timestamps give no evidence of an
+  // earlier edge. Treat them as observations at the current poll.
+  const t=fresh?stamp:now;
+  if(this.opening==null&&gas>.08&&command>0)this.opening=t;
+  h.record(t,command);
+  // A muted clock (lobby, red lights, pause) may not consume samples.
+  if(h.changes.length>256)h.at(now-250);
+  return true;
  }
  accept(source,gas,enabled){
   if(!enabled||!source||!Number.isFinite(gas)){
    this.reset();return false;
   }
-  if(source!==this.source)this.waiting=true;
+  if(source!==this.source){this.reset();this.waiting=true}
   this.source=source;
   if(released(gas))this.waiting=false;
   return !this.waiting;

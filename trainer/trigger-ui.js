@@ -79,6 +79,8 @@ export function triggerPanel($){
    points=readKnots(null);save();
    probe.value=50;probing=false;
   },
+  // Convert intermediate serial readings without moving the live probe.
+  serial(raw,mode,speed,maximum){return triggerGas(raw,mode,speed,points,null,maximum)},
   sample(raw,mode,speed,pico,source,maximum=100){
    if($('modal').open&&!$('settings').hidden&&!$('controls').hidden)show(raw,mode,speed,pico,source,maximum);
    else probing=false;

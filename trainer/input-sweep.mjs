@@ -1,6 +1,8 @@
 // Run with node input-sweep.mjs. Replay two differently paced drivers
 // on each lane, including overlapping keys, short taps and a slow trigger.
 // --limits also checks per-tick throttle values against two local runs.
+// --controllers mixes a timestamped pad and short VSC pulses into those keys.
+import {TriggerGate} from './joystick.js';
 import {Session,dt} from './simulation.js';
 import {classes} from './classes.js';
 import {venues,circuit} from './track.js';
@@ -9,7 +11,30 @@ import {HeatQueue} from './racing.js';
 import {StagedThrottle} from './stages.js';
 import {validInput} from './heat.js';
 import assert from 'node:assert/strict';
-const limits=process.argv.includes('--limits')?[70,93]:null;
+const physical=process.argv.includes('--controllers');
+const limits=physical||process.argv.includes('--limits')?[70,93]:null;
+function reports(i){
+ const gate=new TriggerGate(),pending=[];
+ let current={raw:0,command:0,time:0};
+ gate.capture(0,'usb',0,true,0);
+ if(physical)for(let j=0;j<20;j++){
+  const t=j*507+12;
+  // Pad changes stay at least 150 ms apart. Several serial reports can
+  // fit inside one frame, each with a separate arrival time.
+  for(const [offset,raw] of (i?[[0,.42],[32,1],[50,0],[210,.77],[404,.33],[422,0]]:[[0,.66],[160,1],[340,0]])){
+   pending.push({time:t+offset,raw,command:Math.min(raw,limits[i]/100)});
+  }
+ }
+ return {
+  events:pending.slice(),
+  read(now){
+   const batch=[];
+   while(pending.length&&pending[0].time<=now)batch.push(current=pending.shift());
+   gate.capture(now,'usb',current.raw,true,current.command,current.time,i?batch:null);
+   return gate.history;
+  }
+ };
+}
 const periods=[1000/75,1000/144,1000/30,150,38,70,20];
 let cases=0,steps=0,packets=0,laps=0,offs=0;
 for(const venue of venues.filter(v=>!v.plan)){
@@ -26,6 +51,7 @@ for(const venue of venues.filter(v=>!v.plan)){
    return k;
   };
   const peers=[make(),make()],inputs=peers.map((_,i)=>controller(i));
+  const devices=[reports(0),reports(1)];
   const commands=peers.map((_,i)=>{
    const items=[];
    for(let j=0;j<20;j++){
@@ -39,7 +65,13 @@ for(const venue of venues.filter(v=>!v.plan)){
   const check=limits&&commands.map((events,i)=>{
    const keys=controller(i);
    for(const [ts,code,down] of events)down?keys.press(code,ts):keys.release(code,ts);
-   return Array.from({length:11/dt},(_,j)=>keys.sample(keys.at((j+.5)*dt*1000),dt));
+   const reports=devices[i].events;
+   let held=0;
+   return Array.from({length:11/dt},(_,j)=>{
+    const at=(j+.5)*dt*1000;
+    while(reports.length&&reports[0].time<=at)held=reports.shift().command;
+    return Math.max(held,keys.sample(keys.at(at),dt));
+   });
   });
   // Deliver every packet in order. Other tests cover draw stalls and
   // late start signals. Here the two render loops run independently.
@@ -51,7 +83,9 @@ for(const venue of venues.filter(v=>!v.plan)){
     const [ts,code,down]=commands[i].shift();
     if(down)k.press(code,ts);else k.release(code,ts);
    }
-   const cmd=k.changes.length||k.level!==k.gas?(n,age,precise)=>k.packet(now-age*1000,n,dt,0,precise):k.gas;
+   const history=devices[i].read(now);
+   const cmd=k.changes.length||k.level!==k.gas||history.changes.length?
+    (n,age,precise)=>k.packet(now-age*1000,n,dt,physical?history:0,precise):Math.max(k.gas,history.current);
    peers[i].submit(lanes[i],t,cmd,.55,0,data=>{
     assert.ok(validInput(data,!!limits));
     if(limits)for(let j=0;j<data[0];j++){

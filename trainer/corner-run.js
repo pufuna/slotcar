@@ -51,7 +51,6 @@ export class CornerRun{
   this.fullTick=trial?.hold?this.waitTicks+Math.round(trial.hold/(1000*dt)):0;
   this.changeAt=null;
   if(this.manual){
-   this.padHistory=new ThrottleHistory();
    this.pointerHistory=new ThrottleHistory();
    this.squeeze=null;
   }
@@ -83,7 +82,7 @@ export class CornerRun{
  }
  // Match normal keyboard timing. Sample at the midpoint of each physics
  // tick, stretching wall time only. Waiting to start never ages the car.
- update(now,source,raw,command,brake,step){
+ update(now,source,raw,command,brake,step,stamp,serial){
   if(this.complete)return;
   if(this.active&&this.gate.source&&this.gate.source!==source){
    this.interrupt();return;
@@ -93,21 +92,19 @@ export class CornerRun{
   if(this.trial?.brake!=null&&(!this.active||!this.changed)){
    this.changed=this.trial.step!==step||Math.abs(this.trial.brake-brake)>.005;
   }
-  const enabled=this.gate.accept(source,raw,true);
-  const trigger=enabled?command:0;
-  if(this.status==='ready'&&enabled&&raw>.08&&trigger>0)this.go(now);
+  this.gate.capture(now,source,raw,true,command,stamp,serial);
+  if(this.status==='ready'&&this.gate.opening!=null)this.go(this.gate.opening);
   if(!this.active)return;
   // Don't apply a newly sampled trigger retroactively to the whole
   // previous frame. Sub-frame changes from keys and mouse keep their
   // own timestamps, even when the exercise is slowed to quarter speed.
-  if(this.manual)this.padHistory.record(now,trigger);
   const period=dt*1000/this.rate;
   const count=Math.floor((now-this.since+1e-7)/period);
   while(this.active&&this.ticks<count){
    const at=this.since+(this.ticks+.5)*period;
-   const target=this.keys.at(at);
+   const target=this.keys.at(at),trigger=this.gate.history.at(at);
    if(this.manual){
-    const request=Math.max(target,this.padHistory.at(at),this.pointerHistory.at(at));
+    const request=Math.max(target,trigger,this.pointerHistory.at(at));
     this.tick(this.ticks<this.waitTicks?0:this.keys.sample(request,dt),brake,step);
     continue;
    }

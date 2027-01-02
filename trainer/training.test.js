@@ -22281,9 +22281,11 @@ test('Corner survey keeps partial trigger control and release immediate with a t
  const run=new CornerRun(start,k,1,{percent:55,ms:200});
  run.update(0,'pad',0,0,.55,2);run.update(10,'pad',1,1,.55,2);
  run.update(60,'pad',1,1,.55,2);assert.ok(Math.abs(run.gas-.25)<1e-9);
- run.update(65,'pad',.2,.12,.55,2);assert.equal(run.gas,.12);
- run.update(70,'pad',0,0,.55,2);assert.equal(run.gas,0);
- run.update(75,'pad',1,1,.55,2);assert.ok(run.gas>0&&run.gas<.05);
+ // A release acts on the first tick whose midpoint reaches the report.
+ run.update(65,'pad',.2,.12,.55,2,61);assert.equal(run.gas,.12);
+ run.update(70,'pad',0,0,.55,2,66);assert.equal(run.gas,0);
+ run.update(75,'pad',1,1,.55,2,71);assert.equal(run.gas,0);
+ run.update(77,'pad',1,1,.55,2,71);assert.ok(Math.abs(run.gas-1/48)<1e-10);
  run.update(80,null,0,0,.55,2);assert.equal(run.status,'interrupted');
  assert.equal(k.maximum,100);assert.equal(k.rise,0);
 });
@@ -23293,7 +23295,7 @@ test('Two-step gas never forces a released, partial or disconnected controller u
  pad.update(0,'pad',0,0,.55,0);
  pad.update(1,'pad',1,1,.55,0);
  pad.update(51,'pad',1,1,.55,0);assert.equal(pad.gas,.3);
- pad.update(81,'pad',.4,.4,.55,0);assert.equal(pad.gas,.4);
+ pad.update(81,'pad',.4,.4,.55,0,73);assert.equal(pad.gas,.4);
  pad.update(100,null,0,0,.55,0);assert.equal(pad.status,'interrupted');
 });
 
@@ -23381,7 +23383,7 @@ test('Delayed opening never queues a released press or starts the ramp before th
  assert.equal(pad.gas,0);assert.equal(pad.ticks,24);assert.equal(pad.waitLeft,0);
  pad.update(117,'pad',.8,.72,.55,0);
  assert.ok(Math.abs(pad.gas-1/24)<1e-10);
- pad.update(125,'pad',0,0,.55,0);
+ pad.update(125,'pad',0,0,.55,0,118);
  assert.equal(pad.gas,0);assert.equal(pad.keys.level,0);
  const old=new CornerRun(start,keys,1);
  old.press('Space',0);old.update(7,null,0,0,.55,0);
@@ -23573,4 +23575,111 @@ test('Live routes finish their fade before disconnecting, cancel stale sleeps an
  const render=audioRoute({startRendering(){}},from,to);
  render(true);render(false);t.mock.timers.tick(500);
  assert.deepEqual(links,['on','off','on','on']);
+});
+
+test('Trigger reports share the key clock on the Production-24 exit at 75 Hz and through a slow frame',()=>{
+ const [seed]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const drive=(fps,device,ms)=>{
+  const run=new CornerRun(seed,keys);
+  if(device){
+   run.update(80,'pad',0,0,.55,0,80);
+   run.update(100,'pad',.8,.8,.55,0,100);
+  }else{
+   run.press('KeyV',100);run.press('Space',100+ms);
+  }
+  for(let i=1;i<=200&&!run.complete;i++){
+   const at=i*1000/fps;
+   const full=at>=ms,gas=full?1:.8;
+   if(device)run.update(100+at,'pad',gas,gas,.55,0,full?100+ms:100);
+   else run.update(100+at,null,0,0,.55,0);
+  }
+  return [run.status,run.seconds,run.speed,run.distance,run.car.spin,run.car.overload];
+ };
+ // One physics tick either side of the threshold changes the outcome.
+ for(const ms of [182,186]){
+  const expected=drive(240,false,ms);
+  assert.equal(expected[0],ms===182?'off':'finished');
+  if(ms===186)assert.equal(expected[1].toFixed(3),'0.249');
+  for(const fps of [6.25,30,60,75,120,144,240])assert.deepEqual(drive(fps,true,ms),expected);
+ }
+});
+
+test('Trigger history rejects stale stamps and clears held gas on disable, invalid samples and rebind',()=>{
+ for(const stamp of [undefined,0,12,NaN,Infinity,320,Date.now()]){
+  const gate=new TriggerGate();
+  assert.ok(gate.capture(100,'a',0,true,0));
+  assert.ok(gate.capture(260,'a',.9,true,.75,stamp));
+  assert.equal(gate.history.at(259.99),0);
+  assert.equal(gate.history.at(260),.75);
+  assert.ok(!gate.capture(280,'a',1,false,1,270));
+  assert.equal(gate.history.at(285),0);
+  assert.ok(!gate.capture(290,'a',1,true,1,289));
+  assert.ok(gate.capture(300,'a',0,true,0,298));
+  assert.ok(gate.capture(320,'a',1,true,.93,318));
+  assert.equal(gate.history.at(317),0);assert.equal(gate.history.at(318),.93);
+  assert.ok(!gate.capture(330,'b',1,true,1,322));
+  assert.equal(gate.history.at(330),0);
+  assert.ok(gate.capture(340,'b',0,true,0));
+  assert.ok(gate.capture(350,'b',1,true,1,345));
+  assert.ok(!gate.capture(355,'b',NaN,true,0));
+  assert.equal(gate.history.at(355),0);
+ }
+});
+
+test('Serial throttle preserves a complete tap, a partial lift and the class stop inside one frame',()=>{
+ const [seed]=cornerStarts(recordedReapplication().r),k=cornerControls();
+ k.setMaximum(93);
+ const pad=new CornerRun(seed,k),keys=new CornerRun(seed,k);
+ const batch=[
+  {time:120,raw:.3,command:.3},{time:152,raw:1,command:.93},
+  {time:164,raw:.55,command:.55},{time:180,raw:0,command:0}
+ ];
+ pad.update(100,'serial',0,0,.55,0);
+ pad.update(210,'serial',0,0,.55,0,180,batch);
+ keys.press('KeyZ',120);keys.press('Space',152);
+ keys.release('Space',164);keys.press('KeyX',164);
+ keys.release('KeyX',180);keys.release('KeyZ',180);
+ keys.update(210,null,0,0,.55,0);
+ assert.equal(pad.since,120);assert.equal(pad.gas,0);
+ assert.equal(pad.ticks,keys.ticks);assert.equal(pad.distance,keys.distance);
+ assert.equal(pad.car.v,keys.car.v);assert.equal(pad.car.wheelSpeed,keys.car.wheelSpeed);
+ const unarmed=new CornerRun(seed,k);
+ unarmed.update(210,'serial',0,0,.55,0,180,batch);
+ assert.equal(unarmed.status,'ready');
+ unarmed.update(256,'serial',0,0,.55,0,180,batch);
+ assert.equal(unarmed.status,'ready');
+});
+
+test('Trigger and key edges split network packets at the same tick, including a release during a key ramp',()=>{
+ const k=cornerControls(),gate=new TriggerGate(),values=[];
+ k.setRise(100,0);k.press('Space',107);k.release('Space',145);
+ gate.capture(100,'pad',0,true,0);
+ gate.capture(125,'pad',1,true,.93,111);
+ gate.capture(132,'pad',.1,true,.1,128);
+ gate.capture(150,'pad',0,true,0,141);
+ while(values.length<12){
+  const [n,gas]=k.packet(100+(values.length+.5)*dt*1000,Math.min(4,12-values.length),dt,gate.history,true);
+  values.push(...(Array.isArray(gas)?gas:Array(n).fill(gas)));
+ }
+ let level=0;
+ for(let i=0;i<12;i++){
+  const t=100+(i+.5)*dt*1000;
+  level=t>=107&&t<145?level+dt*10:0;
+  const trigger=t<111?0:t<128?.93:t<141?.1:0;
+  assert.ok(Math.abs(values[i]-Math.max(trigger,level))<1e-10);
+ }
+});
+
+test('A stalled controller cannot extend an expired squeeze or discard a valid recent release',()=>{
+ const gate=new TriggerGate();
+ gate.capture(0,'pad',0,true,0);
+ gate.capture(40,'pad',1,true,1,25);
+ assert.equal(gate.history.at(37),1);
+ gate.capture(600,'pad',0,true,0,71);
+ assert.equal(gate.history.at(350),0);
+ gate.capture(650,'pad',.8,true,.8,610);
+ assert.equal(gate.history.at(630),.8);
+ gate.capture(910,'pad',0,true,0,793);
+ assert.equal(gate.history.at(792),.8);
+ assert.equal(gate.history.at(793),0);
 });

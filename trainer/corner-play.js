@@ -209,7 +209,7 @@ export function prepareCorner(stage,course,track,report,film,lane,position,retur
 
 // Read the same calibrated trigger as practice, but with a separate
 // release latch and key history. Never unblock the paused live session.
-export function updateCorner(now,binding,raw,command,pico,step,blocked){
+export function updateCorner(now,binding,raw,command,pico,step,blocked,stamp,serial){
  if(!drill)return null;
  const {run,best}=drill,waiting=run.gate.waiting,changed=run.changed;
  if(drill.choosing)return null;
@@ -222,7 +222,7 @@ export function updateCorner(now,binding,raw,command,pico,step,blocked){
   return null;
  }
  if(blocked)pauseCorner();
- else run.update(now,binding,raw,command,drill.brake,step);
+ else run.update(now,binding,raw,command,drill.brake,step,stamp,serial);
  if(changed!==run.changed){forecast(run);drill.dirty=true}
  if(run.active||waiting!==run.gate.waiting||run.status!==drill.last)drill.dirty=true;
  drill.last=run.status;

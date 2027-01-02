@@ -10,6 +10,7 @@ const tolerance=1e-7;
 export class ThrottleHistory{
  current=0;
  changes=[];
+ clear(){this.current=0;this.changes=[]}
  record(time,value){
   const last=this.changes.at(-1);
   if(value===(last?.value??this.current))return;
@@ -60,15 +61,23 @@ export class StagedThrottle extends ThrottleHistory{
  clear(){
   // A new list also ends the foreground input history. The network
   // queue must never bridge a blur, menu visit or controller reset.
-  this.held.clear();this.level=0;this.current=0;this.changes=[];
+  super.clear();this.held.clear();this.level=0;
  }
  record(time){super.record(time,this.gas)}
  // A network sample can represent several physics ticks. Cut it short at
  // the next throttle edge so the peer applies the same pulse duration.
  packet(time,limit,tick,trigger,steps=false){
-  const target=this.at(time),next=this.changes[0];
+  // A calibrated trigger can change inside the same four-tick packet.
+  // Both streams use the midpoint of the first due tick as their clock.
+  const target=this.at(time);
+  let edge=this.changes[0]?.time??Infinity;
+  if(trigger instanceof ThrottleHistory){
+   const history=trigger;
+   trigger=history.at(time);
+   edge=Math.min(edge,history.changes[0]?.time??Infinity);
+  }
   let ticks=1;
-  while(ticks<limit&&(!next||time+ticks*tick*1000+tolerance<next.time))ticks++;
+  while(ticks<limit&&time+ticks*tick*1000+tolerance<edge)ticks++;
   // Four ticks can span most of a short trigger movement. Preserve
   // each value inside the same packet when the whole room supports it.
   if(steps&&ticks>1&&this.rise&&target>this.level&&target>this.start/100){

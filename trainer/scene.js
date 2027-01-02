@@ -1544,6 +1544,7 @@ window.addEventListener('blur',loseFocus);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()});
 $('raceBar').addEventListener('click',releaseControls);
 let port,reader,level=null,stamp=0,low=null,high=null;
+const serialChanges=[];
 function serialStatus(){
  const connected=Boolean(port);
  $('serial').textContent=connected?'Отключить адаптер':'Выбрать COM-порт';
@@ -1570,7 +1571,14 @@ $('serial').onclick=async()=>{
    const lines=(pending+decoder.decode(value,{stream:true})).split('\n');pending=lines.pop().slice(-48);
    for(const line of lines){
     const sample=decode(line);if(!sample)continue;
-    level=sample.level;stamp=performance.now();$('raw').textContent=level;
+    stamp=performance.now();
+    if(high!==null&&sample.level!==level){
+     const {gas}=throttleSource(0,sample.level,low,high,0);
+     serialChanges.push({time:stamp,raw:gas});
+     // Bound the inbox if the window is hidden and no frames run.
+     while(serialChanges[0].time<stamp-250)serialChanges.shift();
+    }
+    level=sample.level;$('raw').textContent=level;
    }
   }
  }catch{failure=true}
@@ -1631,11 +1639,16 @@ function input(now,delta){
   if(!physical)brakes.preview(game.car);
   limitPanel.preview(game,physical?.step??choke,physical);
  }
- const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device,cornerLimit()??staged.maximum);
+ const maximum=cornerLimit()??staged.maximum;
+ const command=triggerView.sample(gas,prefs.triggerCurve,sensitivity,physical,device,maximum);
+ const timestamp=source==='vsc'?stamp:pad.timestamp;
+ const batch=source==='vsc'&&serialChanges.length?serialChanges:null;
+ if(batch)for(const sample of batch)sample.command=triggerView.serial(sample.raw,prefs.triggerCurve,sensitivity,maximum);
  const blocked=desk.active||multiplayer.open||document.hidden||!document.hasFocus();
  const enabled=!blocked&&!inspect&&!$('modal').open&&!$('lapBook').open&&!$('dispatch').open;
- activeCorner=updateCorner(now,binding,gas,command,physical,physical?.step??choke,blocked||!$('lapBook').open);
- const accepted=triggerGate.accept(binding,gas,enabled);
+ activeCorner=updateCorner(now,binding,gas,command,physical,physical?.step??choke,blocked||!$('lapBook').open,timestamp,batch);
+ const accepted=triggerGate.capture(now,binding,gas,enabled,command,timestamp,batch);
+ serialChanges.length=0;
  if(startOnGas(gas,accepted&&prefs.gasResume&&!running))change();
  if(running){
   stroke.owner=accepted&&!blocked&&binding?game:null;
@@ -2058,11 +2071,12 @@ function frame(now){
   const n=multiplayer.active?networkLaps:game.laps.length;
   if(multiplayer.active){
    // Transmit the actual sampled trigger so peers don't need our settings.
-   const command=!blocked&&(staged.changes.length||staged.level!==target)?(limit,age,steps)=>{
-    const sample=staged.packet(now-age*1000,limit,dt,trigger,steps);
+   const history=triggerGate.history;
+   const command=!blocked&&(staged.changes.length||staged.level!==target||history.changes.length)?(limit,age,steps)=>{
+    const sample=staged.packet(now-age*1000,limit,dt,history,steps);
     gas=Array.isArray(sample[1])?sample[1].at(-1):sample[1];return sample;
    }:gas;
-   keyboardOnly=!blocked&&!trigger&&!physical&&!port;
+   keyboardOnly=!blocked&&!trigger&&!history.changes.length&&!physical&&!port;
    acc=multiplayer.step(game,command,stop,step,now);
    networkLaps=game.laps.length;
    multiplayer.display();
@@ -2073,9 +2087,10 @@ function frame(now){
    // Preserve the fractional tick but never charge paused wall time.
    acc+=Math.min(delta,Math.max(0,(now-driveSince)/1000));
    while(acc+1e-12>=dt){
-    const demand=staged.at(now-(acc-dt/2)*1000);
+    const at=now-(acc-dt/2)*1000;
+    const demand=staged.at(at),held=triggerGate.history.at(at);
     const waiting=game.clock+1e-8<game.pitTime;
-    gas=Math.max(trigger,staged.sample(waiting||blocked?0:demand,dt));
+    gas=Math.max(blocked?0:held,staged.sample(waiting||blocked?0:demand,dt));
     if(botRace){
      botRace.step(gas,stop,step);
      // Anchor the hold when its first announcement can actually play.

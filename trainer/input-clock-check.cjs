@@ -72,6 +72,56 @@ app.whenReady().then(async()=>{
  assert.equal(await js("el('badge').textContent"),'2');
  assert.deepEqual([lane.t,lane.speed,lane.gas,lane.lap],[0,'0','0%','1']);
  console.log('Restart and practice lane change discard buffered commands');
+ // A late USB report belongs to its 240 Hz tick, even if the whole
+ // approach and the acceleration appear in a single rendered frame.
+ await js(`window.device={id:'USB',connected:true,index:0,mapping:'standard',axes:[0,0,0,0],
+   buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
+ navigator.getGamepads=()=>[device];
+ window.squeeze=value=>{
+   device.timestamp=performance.now();
+   device.buttons[7].value=value ? .025+.965*value : 0;
+ };
+ window.begin=()=>{
+   for(const k of ['Space','KeyZ','KeyX'])sendKey(k,false);
+   squeeze(0);click('reset');click('run');frameFor(100);
+ };
+ window.put=value=>{
+   for(const k of ['Space','KeyZ','KeyX'])sendKey(k,false);
+   if(value)sendKey(value===.3?'KeyZ':value===.55?'KeyX':'Space');
+ };
+ begin();`);
+ for(const [a,b] of [[0,1],[.3,.55],[.55,0]]){
+  const pair=[];
+  for(const input of ['put','squeeze']){
+   const state=await js(`begin();${input}(${a});frameFor(100);pass(150);${input}(${b});frameFor(10)`);
+   assert.ok(state.running&&state.focus);
+   assert.equal(state.gas,Math.round(100*b)+'%');
+   pair.push(state);
+  }
+  assert.deepEqual(pair[0],pair[1]);
+  console.log('Keyboard and pad',a,b,pair[0].speed,'km/h');
+ }
+ const tap=await js("begin();pass(25);put(1);pass(70);put(0);frameFor(65)");
+ assert.ok(+tap.speed>0&&tap.gas==='0%');
+ await js(`(async()=>{
+  click('pause');click('pad');
+  let stream;
+  const encoder=new TextEncoder(),readable=new ReadableStream({start(c){stream=c}});
+  Object.defineProperty(navigator,'serial',{value:{
+   requestPort:async()=>({open:async()=>{},readable,close:async()=>{}})}});
+  window.report=async level=>{
+   stream.enqueue(encoder.encode('pult/'+level+'/0\\n'));
+   await new Promise(resolve=>setTimeout(resolve,0));
+   if(el('raw').textContent!==String(level))throw Error('Missing VSC level '+level);
+  };
+  click('serial');await report(160);click('idle');await report(20);click('peak');
+  click('graphicsDone');await report(160);begin();
+ })()`);
+ const vsc=await js(`(async()=>{
+   pass(25);await report(20);pass(70);await report(160);return frameFor(65);
+ })()`);
+ assert.deepEqual(vsc,tap);
+ console.log('Serial tap between two frames',vsc.speed,'km/h');
  app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});
-setTimeout(()=>app.exit(2),240000);
+setTimeout(()=>app.exit(2),440000);
