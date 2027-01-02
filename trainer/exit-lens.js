@@ -75,3 +75,23 @@ export function pairLens(camera,track,aspect,scale,view,other){
  camera.lookAt(x,y,z);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }
+
+export const pickupAngle=filmAngles.length;
+export const replayAngles=[...filmAngles,'Флажок'];
+
+// Follow the physical pivot, including the shorter guide arm of some
+// G-7 frames. Keep the nose pointing to the right as the chassis spins.
+// A high oblique sight line shows both terminals and the gap under them.
+export function pickupLens(camera,body,pivot){
+ const {yaw}=body,c=Math.cos(yaw),s=Math.sin(yaw);
+ const reach=.115*Math.max(1,1.36/camera.aspect);
+ const {x,y,z}=pivot;
+ camera.fov=32;
+ camera.up.set(0,1,0);
+ camera.position.set(x-s*reach*.68,y+.003+reach*.78,z+c*reach*.68);
+ camera.near=reach-.052;
+ camera.userData.railCut=reach-.033;
+ camera.setViewOffset(camera.aspect,1,0,.098,camera.aspect,1);
+ camera.lookAt(x,y+.003,z);
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}

@@ -20719,8 +20719,8 @@ test('Exit comparison preserves a one-step throttle release between journal mark
 });
 
 import {trialOverlay} from './exit-overlay.js';
-import {filmFor,releaseFrame,endFrame,filmPose,trialPose} from './exit-film.js';
-import {driveAngle,filmAngles,filmLens,pairLens} from './exit-lens.js';
+import {filmFor,releaseFrame,endFrame,filmPose,trialPose,filmPickup} from './exit-film.js';
+import {driveAngle,filmAngles,filmLens,pairLens,pickupAngle,pickupLens,replayAngles} from './exit-lens.js';
 import {driveReadings} from './drive-meter.js';
 import {unseated} from './motion.js';
 
@@ -22046,12 +22046,12 @@ test('Guide leads keep their length, motor anchors and soldered tips at both sto
  try{
   for(const {id} of classes){
    const car=buildModel(id);
-   assert.equal(checkPickupTravel(car,[0,-25,25,0]).poses,8);
+   assert.equal(checkPickupTravel(car,[0,-45,-25,25,45,0]).poses,12);
   }
   const {setup}=tunedProfile('f132',null,{drive:'bldc',board:'auto'});
   assert.equal(setup.board,'auto');
   const formula=buildModel('f132',undefined,false,null,false,setup);
-  assert.equal(checkPickupTravel(formula,[0,-25,25,0]).poses,8);
+  assert.equal(checkPickupTravel(formula,[0,-45,-25,25,45,0]).poses,12);
  }finally{delete globalThis.document}
 });
 
@@ -22080,4 +22080,63 @@ test('A damaged pickup lifts the whole left braid about its front fold and keeps
    }
   }
  }finally{delete globalThis.document}
+});
+
+test('Pickup close-up reproduces the last seated readings and springs back only after release',()=>{
+ for(const id of ['prod24','es32','es24','g7']){
+  const course=circuit('ufa'),s=new Session(laneIndex(1,course),tunedProfile(id),course);
+  s.s=9;
+  for(let i=0;i<800&&!s.out;i++)practiceTick(s,1,.55,0,false);
+  assert.ok(s.out);
+  finishPracticeDeslot(s);
+  const r=lastExit(s.laps),exit=releaseFrame(r);
+  const original=JSON.stringify(r),clock=s.clock;
+  const read=i=>filmPickup(r,s.track,i,filmPose(r,s.track,i));
+  for(let i=0;i<exit;i++){
+   const at=read(i),mid=read(i+.5);
+   assert.equal(at.reading.lift,r.lift[i]);
+   assert.equal(at.reading.load,r.load[i]);
+   assert.ok(Math.abs(mid.reading.lift-(r.lift[i]+r.lift[i+1])/2)<1e-8);
+   assert.ok(Math.abs(mid.reading.load-(r.load[i]+r.load[i+1])/2)<1e-8);
+   assert.ok(Math.abs(at.reading.degrees)<45);
+  }
+  const last=read(exit);
+  assert.equal(last.reading.lift,r.lift.at(-1));
+  assert.equal(last.reading.load,r.load.at(-1));
+  assert.ok(Math.abs(last.turn-read(exit-.0001).turn)<1e-4);
+  assert.equal(read(exit+.01).reading,null);
+  assert.ok(Math.abs(read(exit+.04/dt).turn-last.turn*.5)<1e-7);
+  assert.equal(Math.abs(read(exit+.09/dt).turn),0);
+  assert.deepEqual(read(exit),last);
+  assert.equal(JSON.stringify(r),original);
+  assert.equal(s.clock,clock);
+ }
+});
+
+test('Pickup camera follows the pivot on both grades and removes its projection shift on return',()=>{
+ const camera=new PerspectiveCamera(35,1,.005,50);
+ assert.equal(replayAngles[pickupAngle],'Флажок');
+ assert.equal(filmAngles.length,4);
+ for(const aspect of [4/3,16/9,21/9]){
+  camera.aspect=aspect;
+  for(const pitch of [-.22,0,.2])for(const yaw of [-3,-.17,0,1.8,3.14]){
+   const body={x:2,y:.4,z:-1,yaw,pitch};
+   const at=new Vector3(2,.41,-1),q=new Euler(0,-yaw,pitch,'YXZ');
+   pickupLens(camera,body,at);
+   const p=at.clone().project(camera);
+   assert.ok(Math.abs(p.x)<1e-6&&p.y>0&&p.y<.4);
+   for(const a of [-.79,.79]){
+    for(const z of [-.007,.007])for(const x of [-.005,.014]){
+     const point=new Vector3(x,.002,z).applyAxisAngle(new Vector3(0,1,0),a).applyEuler(q).add(at);
+     assert.ok(point.clone().sub(camera.position).dot(camera.getWorldDirection(new Vector3()))>camera.userData.railCut);
+     const projected=point.project(camera);
+     assert.ok(Math.abs(projected.x)<.47&&projected.y>-.36&&projected.y<.64&&Math.abs(projected.z)<1);
+    }
+   }
+   filmLens(camera,null,null,0,1,{body},1);
+   assert.equal(camera.userData.railCut,0);
+   assert.equal(camera.view.enabled,false);
+   assert.ok(Math.abs(new Vector3(2,.412,-1).project(camera).y)<1e-8);
+  }
+ }
 });

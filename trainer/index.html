@@ -252,7 +252,7 @@
   <button id="pickupAbove" aria-pressed="false">Клеммы</button>
  </div>
  <label for="pickupTurn">Поворот флажка</label>
- <input id="pickupTurn" title="Геймпад · View — сменить ракурс, ← → — повернуть, A — по центру" type="range" min="-25" max="25" step="1" value="0">
+ <input id="pickupTurn" title="Плюс вправо, минус влево по ходу движения. Геймпад · View — сменить ракурс, ← → — повернуть, A — по центру" type="range" min="-45" max="45" step="1" value="0">
  <output id="pickupAngle" for="pickupTurn">0°</output>
  <button id="pickupReset">По центру</button>
 </div>
@@ -611,6 +611,11 @@
     <span><small>Пробуксовка</small><b></b></span>
     <span>км/ч</span>
    </div>
+   <div id="filmPickup" class="driveMeter" hidden>
+    <span title="Угол флажка относительно шасси. Плюс вправо, минус влево"><small>Поворот</small><b id="filmTurn"></b></span>
+    <span title="Вертикальный подъём от тяги по записи"><small>Подъём от тяги</small><b id="filmLift"></b></span>
+    <span title="Боковая перегрузка в процентах от порога вылета"><small>Боковая нагрузка</small><b id="filmLoad"></b></span>
+   </div>
    <button id="filmSound" aria-label="Звук повтора" aria-pressed="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
      <path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path d="m16 9 6 6m0-6-6 6"/>
@@ -659,7 +664,7 @@
    <div class="filmButtons">
     <button id="filmToggle" class="hot" title="Пуск или пауза · Пробел">Пуск</button>
     <select id="filmRate" aria-label="Скорость повтора"><option value=".01">0,01×</option><option value=".1" selected>0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
-    <button id="filmAngle" title="За моделью, сверху, сбоку, привод · C / View"></button>
+    <button id="filmAngle" title="За моделью, сверху, сбоку, привод, флажок · C / View"></button>
     <button id="filmTune" hidden title="Подбор газа с последнего нажатия до финиша упражнения · D / L3">Подбор газа</button>
     <button id="filmPress" title="К нажатию после сброса · X">К подаче газа</button>
     <button id="filmExit" title="Момент вылета · Y">К вылету</button>

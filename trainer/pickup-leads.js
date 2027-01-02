@@ -46,7 +46,8 @@ function freeLoop(mesh,base,g,unit,formula){
  const {position:xyz,normal:dir}=mesh.geometry.attributes;
  const {radialSegments:r,tubularSegments:m}=g.parameters;
  const stride=r+1,step=g.userData.lead/m;
- const first=Math.max(0,m-Math.ceil((formula?38:28)/step)),start=base+first*stride;
+ const span=formula?45:g.userData.longLoop?36:28;
+ const first=Math.max(0,m-Math.ceil(span/step)),start=base+first*stride;
  const count=(m-first+1)*stride;
  // The last vertex in each ring repeats the first at the UV seam.
  const rings=[],p=new T.Vector3(),axis=new T.Vector3(),q=new T.Quaternion();
@@ -57,11 +58,12 @@ function freeLoop(mesh,base,g,unit,formula){
   centre.divideScalar(r);
   if(rings.length)length+=p.subVectors(centre,rings.at(-1).centre).multiply(unit).length();
   const remaining=(m-j)*step;
-  const w=1-T.MathUtils.smoothstep(remaining,2,formula?18:28);
+  const w=1-T.MathUtils.smoothstep(remaining,1.35,formula?17:g.userData.longLoop?25:28);
   // On Formula the slack is behind the axle. Only the short section
   // ahead of it swivels, leaving the passage by the upright clear.
-  const v=formula?T.MathUtils.smoothstep(remaining,17,37):w;
-  rings.push({centre,posed:centre.clone(),w,bow:4*v*(1-v),forward:new T.Vector3()});
+  const v=g.userData.longLoop?T.MathUtils.smoothstep(remaining,3,36):w;
+  const bow=formula?1-T.MathUtils.smoothstep(Math.abs(centre.x-34),0,7.7):4*v*(1-v);
+  rings.push({centre,posed:centre.clone(),w,bow,forward:new T.Vector3()});
  }
  function tangent(i,field,target){
   const next=rings[Math.min(i+1,rings.length-1)],prev=rings[Math.max(i-1,0)];
@@ -72,23 +74,43 @@ function freeLoop(mesh,base,g,unit,formula){
  const normals=dir.array.slice(3*start,3*(start+count));
  function pose(matrix){
   for(const a of rings)a.posed.copy(a.centre).applyMatrix4(matrix).lerp(a.centre,1-a.w);
+  // A compressed loop follows the lug instead of twisting the entire
+  // bend around the post. Relax the inner and outer arcs at high yaw
+  // while keeping the anchor and solder point fixed.
+  const tip=rings.at(-1),yaw=matrix.elements[8];
+  const inner=T.MathUtils.smoothstep(-Math.sign(tip.centre.z)*yaw,.12,.64);
+  if(inner>0)for(const a of rings){
+   const f=a.centre.x+(tip.posed.x-tip.centre.x)*a.w;
+   a.posed.x+=inner*(f-a.posed.x)*(formula?1:1.55);
+  }
+  const smooth=T.MathUtils.smoothstep(Math.abs(yaw),.15,.66)*.5;
+  if(smooth>0)for(let pass=0;pass<8;pass++){
+   p.copy(rings[0].posed);
+   for(let i=1;i<rings.length-1;i++){
+    const a=rings[i].posed;
+    axis.copy(a);
+    a.lerp(p.lerp(rings[i+1].posed,.5),smooth);
+    p.copy(axis);
+   }
+  }
   // Solve the one free displacement against the original arc length.
   // Limit travel if a detached car is drawn at an extreme angle.
+  const x=formula?0:yaw*.35*(1-inner);
   let offset=0;
   for(let k=0;k<6;k++){
    let total=0,slope=0;
    for(let j=1;j<rings.length;j++){
     const a=rings[j],b=rings[j-1],dz=a.bow-b.bow;
     p.subVectors(a.posed,b.posed);
-    p.z+=offset*dz;p.multiply(unit);
+    p.x+=offset*dz*x;p.z+=offset*dz;p.multiply(unit);
     const d=p.length();
     total+=d;
-    if(d>1e-8)slope+=dz*unit.z*p.z/d;
+    if(d>1e-8)slope+=dz*(x*unit.x*p.x+unit.z*p.z)/d;
    }
    if(Math.abs(length-total)<.0001||Math.abs(slope)<.01)break;
-   offset=T.MathUtils.clamp(offset+(length-total)/slope,-7,7);
+   offset=T.MathUtils.clamp(offset+(length-total)/slope,-11,11);
   }
-  for(const a of rings)a.posed.z+=a.bow*offset;
+  for(const a of rings){a.posed.z+=a.bow*offset;a.posed.x+=a.bow*offset*x}
   for(let i=1;i<rings.length;i++){
    const a=rings[i];
    q.setFromUnitVectors(a.forward,tangent(i,'posed',axis));

@@ -2809,7 +2809,12 @@ body.screening main:after{display:none}
 .filmTop>.driveMeter small{color:var(--muted);letter-spacing:.07em;margin-bottom:1px}
 .driveMeter b{font:600 21px/1.2 Barlow}
 .driveMeter.slipping span:nth-child(3) b{color:var(--red)}
-#lapBook .driveMeter:not([hidden])+#filmSound{margin-left:0}
+#lapBook .driveMeter:not([hidden])~#filmSound{margin-left:0}
+#filmPickup{white-space:nowrap}
+#filmPickup b{display:block;min-width:64px}
+#filmPickup small{font-size:10px}
+@media(max-width:980px){#filmPickup{padding-inline:10px;gap:12px}#filmPickup small{letter-spacing:.03em}}
+#filmPickup .over{color:var(--red)}
 @media(max-width:900px){
  .filmTop>.driveMeter{padding:5px 10px;gap:9px}
  .filmTop>.driveMeter small{font-size:9px}

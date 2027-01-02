@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {Vector3} from 'three';
 import {frontAxle} from './formula-spec.js';
-import {guided} from './motion.js';
+import {guided,bladeTravel} from './motion.js';
 import {lane,circuit,venues} from './track.js';
 import {classes} from './classes.js';
 import {buildModel} from './model.js';
@@ -15,6 +15,8 @@ export function checkPickupTravel(car,angles,tyres=[0,{leftLoss:.6,rightLoss:.1}
  const front=car.getObjectByName('front-axle');
  const rest=new Map(),sample=new Vector3(),centre=new Vector3(),prev=new Vector3();
  const unit=car.scale.clone().multiplyScalar(1000);
+ const segment=new Vector3(),previous=new Vector3(),chord=new Vector3();
+ const minBendMM=1; // keep the centreline radius clear of the 0.86 mm jacket
  let gap=Infinity,error=0,drift=0,poses=0;
  assert.ok(car.guide.getObjectByName('guide-terminals'));
  car.showChassis(true);
@@ -54,7 +56,19 @@ export function checkPickupTravel(car,angles,tyres=[0,{leftLoss:.6,rightLoss:.1}
       if(!rest.has(key))rest.set(key,centre.clone());
       assert.ok(centre.equals(rest.get(key)));
       length=0;
-     }else length+=sample.subVectors(centre,prev).multiply(unit).length();
+     }else{
+      segment.subVectors(centre,prev).multiply(unit);
+      // A sharp fold can invert the inside of a tube without changing
+      // its length. Measure the bend through three successive ring centres.
+      if(length>0&&prev.x>car.guide.position.x-14&&typeof degrees==='number'){
+       const product=segment.length()*previous.length()*chord.addVectors(segment,previous).length();
+       const twiceArea=chord.crossVectors(segment,previous).length();
+       if(product<=2*twiceArea*minBendMM)
+        assert.fail(JSON.stringify({degrees,wear,prev,radius:product/(2*twiceArea)}));
+      }
+      length+=segment.length();
+      previous.copy(segment);
+     }
      prev.copy(centre);
      if(uv.getX(i)!==1)continue;
      const key=wire.id+'length'+i;
@@ -80,14 +94,20 @@ export function checkPickupTravel(car,angles,tyres=[0,{leftLoss:.6,rightLoss:.1}
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
- const angles=[0,...Array.from({length:25},(_,i)=>[i+1,-i-1]).flat()];
+ const angles=[0,...Array.from({length:45},(_,i)=>[i+1,-i-1]).flat()];
  let poses=0,maxLengthDeltaMM=0,minRadialMarginMM=Infinity;
- const preview=process.argv.includes('--track');
+ const slide=process.argv.includes('--slide');
+ const preview=slide||process.argv.includes('--track');
  const paths=preview?venues.flatMap(v=>Array.from({length:8},(_,i)=>lane(i,circuit(v.id)))):[];
  function* slot(profile){
   for(const path of paths)for(let i=0;i<160;i++){
    const s=i*path.length/160;
-   yield guided(path.pose(s),0,profile,0,path,s);
+   const pose=path.pose(s);
+   if(slide){
+    // Use the full rear-slip range on both entries and exits, including
+    // the pitch just before the blade clears the slot.
+    for(const side of [-1,1])yield guided(pose,.97*side,profile,.18*side,path,s,0,i%2?bladeTravel(profile):0);
+   }else yield guided(pose,0,profile,0,path,s);
   }
  }
  for(const profile of classes)for(const drive of preview?['dc']:['dc','bldc']){

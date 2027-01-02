@@ -74,3 +74,20 @@ export function trialPose(report,trial,track,frame){
  v.gap=a+(b-a)*t;
  return v;
 }
+
+// The exit sample still contains the last forces on the blade. Once
+// airborne the simulation tracks the chassis, not an angle in the slot.
+// Ease the unrestrained flag back to centre for display only.
+export function filmPickup(report,track,frame,view){
+ const exit=releaseFrame(report);
+ const cursor=Math.min(Math.max(0,frame),exit),i=Math.floor(cursor),j=Math.min(i+1,exit);
+ const sample=a=>a[i]+(a[j]-a[i])*(cursor-i);
+ const {car,damage}=filmFor(report);
+ const b=view.loose?guidedFrame(report,track,car,damage,exit,0,exit).body:view.body;
+ const yaw=b.heading-b.yaw;
+ const angle=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+ const t=Math.max(0,Math.min(1,(frame-exit)*dt/.08));
+ return {turn:angle*(1-t)*(1-t)*(1+2*t),reading:frame>exit?null:{
+  degrees:angle*180/Math.PI,lift:sample(report.lift),load:sample(report.load)
+ }};
+}

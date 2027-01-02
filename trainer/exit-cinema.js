@@ -1,11 +1,11 @@
 import {drivingCorner,closeCorner,prepareCorner,cornerKey,pauseCorner,drawCorner} from './corner-play.js';
 import {dt} from './simulation.js';
-import {releaseFrame,endFrame,filmFor,filmPose,trialPose} from './exit-film.js';
+import {releaseFrame,endFrame,filmFor,filmPose,trialPose,filmPickup} from './exit-film.js';
 import {exitTrials} from './exit-trial.js';
 import {pairReadings} from './pair-readings.js';
 import {filmRPM,railFrames} from './exit-audio.js';
 import {lastPress} from './exit-trace.js';
-import {driveAngle,filmAngles as labels} from './exit-lens.js';
+import {driveAngle,pickupAngle,replayAngles as labels} from './exit-lens.js';
 import {driveMeter,driveReadings} from './drive-meter.js';
 import {gripTimeline,tractionReadout} from './exit-grip.js';
 
@@ -50,6 +50,11 @@ export function filmKey(e){
  if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
  const act={KeyD:'filmTune',KeyV:'filmPair',KeyT:'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
+ if(e.code==='KeyF'&&!clip.trial){
+  e.preventDefault();
+  if(!e.repeat)selectAngle(pickupAngle);
+  return;
+ }
  if(act){
   e.preventDefault();
   if(!e.repeat&&!$(act).hidden)$(act).click();
@@ -57,6 +62,10 @@ export function filmKey(e){
   e.preventDefault();
   seek(e.code==='Home'?clip.begin:e.code==='End'?clip.stop:Math.round(clip.frame)+(e.code==='ArrowRight'?1:-1)*(e.shiftKey?12:1));
  }
+}
+
+function selectAngle(angle){
+ clip.angle=angle;set('filmAngle',labels[angle]);clip.dirty=true;
 }
 
 // Only the common time interval is comparable. Keep the unmodified
@@ -75,7 +84,7 @@ function configureRange(trial){
  input.setAttribute('aria-label',trial?'Время сравнения от нажатия':'Время повтора');
  set('filmMode',trial?'СРАВНЕНИЕ · СВЕРХУ':'ПОВТОР 3D');
  set('filmAngle',trial?'К записи':labels[angle]);
- $('filmAngle').title=trial?'Обычный повтор с того же момента · C / View':'За моделью, сверху, сбоку, привод · C / View';
+ $('filmAngle').title=trial?'Обычный повтор с того же момента · C / View':'Сменить ракурс · C / View. Флажок крупно · F';
  set('filmExit',trial?'К концу':'К вылету');
  $('filmExit').title=trial?'До первого вылета · Y':'Момент вылета · Y';
  $('filmRail').hidden=!!trial||!clip.hits.length;
@@ -169,7 +178,7 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   input.value=clip.frame;
   const jump=frame=>{
    if(frame==null||frame<0)return;
-   clip.angle=driveAngle;set('filmAngle',labels[driveAngle]);seek(frame);
+   selectAngle(driveAngle);seek(frame);
   };
   $('filmPeak').onclick=()=>jump(peak);
   $('filmLimit').onclick=()=>jump(starts.find(i=>i>clip.frame)??starts[0]);
@@ -192,8 +201,7 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   $('filmRate').onchange=()=>{clip.audio?.pause();clip.previous=null};
   $('filmAngle').onclick=()=>{
    if(clip.trial)return compare();
-   clip.angle=(clip.angle+1)%labels.length;
-   set('filmAngle',labels[clip.angle]);clip.dirty=true;
+   selectAngle((clip.angle+1)%labels.length);
   };
   input.focus({preventScroll:true});
   play(rewind&&end>0);
@@ -226,10 +234,27 @@ export function drawFilm(now,redraw){
   const other=trialPose(report,trial,track,clip.frame);
   pairReadings($('filmCursor'),trial,clip.frame,view,other);
   $('filmDrive').hidden=true;
+  $('filmPickup').hidden=true;
   stage.draw(view,track,1,other);
  }else showRecording(view);
  if(clip.playing&&audible)clip.audio?.sync(clip.frame*dt,rate);
  return true;
+}
+
+function showPickup(view){
+ const visible=clip.angle===pickupAngle;
+ $('filmPickup').hidden=!visible;
+ if(!visible)return '';
+ view.pickup=filmPickup(clip.report,clip.track,clip.frame,view);
+ const {reading}=view.pickup;
+ const degrees=reading?Math.round(reading.degrees*10)/10:0;
+ const turn=reading?signed(degrees).replace('.',',')+'°':'—';
+ const lift=reading?reading.lift.toFixed(2).replace('.',',')+' мм':'—';
+ const load=reading?Math.round(reading.load)+'%':'—';
+ set('filmTurn',turn);set('filmLift',lift);set('filmLoad',load);
+ $('filmLift').classList.toggle('over',!!reading&&reading.lift>=clip.report.depth);
+ $('filmLoad').classList.toggle('over',!!reading&&reading.load>=100);
+ return reading?', поворот флажка '+turn+', подъём от тяги '+lift+', боковая перегрузка '+load:'';
 }
 
 function showRecording(view){
@@ -249,7 +274,8 @@ function showRecording(view){
  set('filmSlip',excess==null?'—':(excess/10).toFixed(1).replace('.',','));
  const text=demand?', пульт '+$('filmGas').textContent+', мотор '+demand.motor+
   ', запрос тяги '+demand.traction+' от предела, пробуксовка '+$('filmSlip').textContent+' км/ч':'';
- $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent+text);
+ const guideText=showPickup(view);
+ $('filmCursor').setAttribute('aria-valuetext',signed(ms)+' мс от вылета, '+$('filmState').textContent+text+guideText);
  // At the exact transition the recorder still has the last seated
  // sample. Only the subsequent skid lacks a longitudinal comparison.
  driveMeter('filmDrive',clip.angle,view.speed,view.wheel,clip.frame>exit);

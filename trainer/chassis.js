@@ -595,7 +595,8 @@ function assembly(car,id,setup){
   // Take up the Formula slack behind the front upright. Both motor
   // types run inside the stub shaft and the projecting bushing.
   const formulaLoop=()=>{
-   point(31,4.25,9.15);point(35,4.65,13.4);point(43,4.41,6.45);
+   if(bl)point(26,3.98,3.72);
+   point(30,4.25,9.93);point(34.1,4.65,14.4);point(42,4.41,6.26);
    point(50,4.75,9.78);point(53.42,4.69,8.5);point(guide,4.63,lug);
   };
   if(bl){
@@ -603,13 +604,13 @@ function assembly(car,id,setup){
    else point(22,4.28,2.48);
    if(f)formulaLoop();
    else{
-    point(guide-23,4.19,2.52);point(guide-15,4.8,11.1);point(guide-10,4.87,13.2);
-    point(guide-4,4.72,11.42);point(guide,4.63,lug);
+    point(guide-23,4.19,2.52);point(guide-15,4.8,12.25);point(guide-10,4.87,15.75);
+    point(guide-4,4.72,12.94);point(guide,4.63,lug);
    }
   }else if(g7){
    point(-23,6,2.1-3*s);point(-13,4.6,1.08);point(12,4.26,1.08);
-   point(guide-24,4.26,1.2);point(guide-15,4.51,11.1);point(guide-10,4.6,13.4);
-   point(guide-4,4.66,11.51);point(guide,4.63,lug);
+   point(guide-24,4.26,1.2);point(guide-15,4.51,12);point(guide-10,4.6,15.6);
+   point(guide-4,4.66,12.8);point(guide,4.63,lug);
   }else if(open){
    point(-29,7.2,-6*s);point(-20,5.86,1.22-4*s);
    point(-15,5.4,1.04-2.62*s);point(3,3.72,1.04);
@@ -640,14 +641,15 @@ function assembly(car,id,setup){
    }
    if(f)formulaLoop();
    else{
-    point(guide-20,4.7,5);point(guide-14,5.42,11.25);
-    point(guide-9,5.7,13.4);point(guide-4,5.49,11.64);
+    point(guide-20,4.7,5);point(guide-14,5.42,12.53);
+    point(guide-9,5.7,16.1);point(guide-4,5.49,13.03);
     point(guide,4.63,lug);
    }
   }
   const path=new T.CatmullRomCurve3(points);
   const cable=new T.TubeGeometry(path,points.length*7,.86,9,false);
   cable.userData.lead=path.getLength();
+  cable.userData.longLoop=open&&!bl;
   add(!open&&s>0?metal(0xb7231c,.08):jacket,cable,0,0,0);
  }
  for(const [material,geos] of batches){

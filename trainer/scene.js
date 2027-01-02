@@ -40,7 +40,7 @@ import {playback} from './playback.js';
 import {filmBuffer,filmPlayer} from './exit-audio.js';
 import {updateCorner,cornerLimit} from './corner-play.js';
 import {attachCinema,drawFilm,pauseFilm} from './exit-cinema.js';
-import {filmLens,pairLens} from './exit-lens.js';
+import {filmLens,pairLens,pickupAngle,pickupLens} from './exit-lens.js';
 import {trialOverlay} from './exit-overlay.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoPad} from './pico.js';
@@ -1623,11 +1623,12 @@ filmCamera.layers.enable(3);
 const pairCamera=new T.OrthographicCamera();
 pairCamera.layers.enable(3);
 let filmModel,filmData,filmOverlay;
+const filmPivot=new T.Vector3();
 function placeInFilm(view,track){
  const {body,loose,distance}=view;
  filmModel.position.set(body.x,body.y+.0001,body.z);
  filmModel.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
- if(loose)filmModel.aimPickup(0);else filmModel.aimPickup(body.heading,body.grade);
+ if(loose)filmModel.aimPickup(-(view.pickup?.turn??0));else filmModel.aimPickup(body.heading,body.grade);
  filmModel.setLaneLight(course.laneLight,filmData.index,track.roadUV(distance),loose);
  if(view.wear)filmModel.setWear(view.wear);
  filmModel.setDamage(view.damage,filmData.mechanics);
@@ -1658,12 +1659,18 @@ attachCinema({
  draw(view,track,angle,other){
   const {index,car:profile}=filmData;
   if(view.surface)rubber.sync(performance.now(),index,view.surface);
+  const pickup=!other&&angle===pickupAngle;
+  if(filmModel.showLeads!==pickup){
+   filmModel.showChassis(pickup);
+   filmModel.inspectPickup(pickup);
+  }
   placeInFilm(view,track);
   const lens=other?pairCamera:filmCamera;
   if(other)pairLens(lens,track,camera.aspect,profile.scale,view,other);
   else{
    lens.aspect=camera.aspect;
-   filmLens(lens,course,track,index,profile.scale,view,angle);
+   if(pickup)pickupLens(lens,view.body,filmModel.guide.getWorldPosition(filmPivot));
+   else filmLens(lens,course,track,index,profile.scale,view,angle);
   }
   const visible=car.visible;
   car.visible=false;
@@ -1697,7 +1704,8 @@ function render(delta,now){
    guided(pose,preview?0:view.slide,race.car,preview?0:view.drift,race.track,distance,preview?0:view.overload,preview?0:view.guideRise);
   mesh.position.set(body.x,body.y+.0001,body.z);
   mesh.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
-  if(preview&&detailView==='brush')mesh.aimPickup($('pickupTurn').valueAsNumber*Math.PI/180);
+  // Use the same signed heading as in the replay. Positive is a right turn.
+  if(preview&&detailView==='brush')mesh.aimPickup(-$('pickupTurn').valueAsNumber*Math.PI/180);
   else if(loose||preview&&stationaryView())mesh.aimPickup(0);
   else mesh.aimPickup(body.heading,body.grade);
   mesh.setLaneLight(preview&&onMat()?null:course.laneLight,race.index,race.track.roadUV(distance),loose);
