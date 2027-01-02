@@ -19,8 +19,7 @@ function turn(points,sides=48){
 
 // Each pitch shares a root with its neighbours. Approximate a 20°
 // involute above the base circle, blending to the fillet below it.
-// The few teeth on a motor shaft need a truncated tip and a solid land
-// around the bore, even on a 2 mm shaft running the fine pitch.
+// This profile also defines the cutter used to shape the motor pinion.
 function profile(count,pitch,root,tip){
  const step=tau/count,base=pitch*Math.cos(Math.PI/9);
  function inv(r){
@@ -93,11 +92,76 @@ function rimSeat(pair,rake,inset,land,limit,overhang){
  return {offset,trim};
 }
 
+// Test one pitch of the spur as a rotating cutter. At radius h on
+// the motor, a station on the spur (angle a, radius r) can reach ±y.
+// Solve h² = y² + (d - x cos(rake))² with x² + y² = r².
+// The two shafts rotate through different angles to get there.
+function sideLimit(h,sections,c,ratio,step){
+ let half=.38*step;
+ for(const {d,r,a} of sections){
+  if(h<d-r*c)continue;
+  const u=d*d+r*r-h*h,v=d*c;
+  const x=u/(v+Math.sqrt(v*v+(1-c*c)*u));
+  const y=Math.sqrt(Math.max(0,r*r-x*x));
+  const delta=Math.atan2(y,d-x*c)-ratio*Math.atan2(y,x);
+  half=Math.min(half,step/2-a*ratio-Math.abs(delta));
+ }
+ // Tangential room for rocking the armature on the hand gauge.
+ return half-.04/h;
+}
+function sidePath(pair,count,spur,rake,offset,inset,trim,land,unit){
+ const c=Math.cos(rake),s=Math.sin(rake),ratio=spur/count,step=tau/count;
+ const m=pair.pitch,p=pair.gear-trim/2;
+ // The same positive half-pitch as the rim, in physical mm. Include
+ // both full flanks and the two long chords of the reduced ring.
+ const path=profile(spur,p,p-1.32*m,p+m).slice(7);
+ const slope=pair.slope+trim/pair.width;
+ const sections=[];
+ let top=pair.pinion+m;
+ for(const z of [-pair.width/2,pair.width/2]){
+  const d=pair.center*c+(offset-inset-z)*s;
+  top=Math.min(top,d-(p-1.32*m-z*slope)*c-.05);
+  for(const [l,u] of [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[1,4],[4,6]]){
+   const [a0,r0]=path[l],[a1,r1]=path[u];
+   for(let j=0;j<=8;j++){
+    const t=j/8,a=a0+(a1-a0)*t,r=r0+(r1-r0)*t-z*slope;
+    sections.push({a,r,d});
+   }
+  }
+ }
+ // Stop short of the valley and truncate a pointed tip. Limit the
+ // two longer chords of the reduced pinion between their ends too.
+ const half=h=>sideLimit(h,sections,c,ratio,step);
+ while(top>land+m*.8&&half(top)<.067*step)top-=m*.04;
+ const flank=[0,.1,.48,.74,.96,1].map(t=>{
+  const h=land+t*(top-land);
+  return [half(h),h];
+ });
+ for(const [l,u] of [[0,2],[2,5]]){
+  const [a,r]=flank[l],[b,v]=flank[u];
+  let relief=0;
+  for(let i=1;i<8;i++){
+   const t=i/8;
+   relief=Math.max(relief,a+(b-a)*t-half(r+(v-r)*t));
+  }
+  flank[l][0]-=relief;flank[u][0]-=relief;
+ }
+ // Width in the tangent direction must decrease too. Decreasing
+ // polar angles alone can still leave a neck halfway up the flank.
+ let width=Infinity;
+ for(const station of flank){
+  const [a,r]=station;
+  width=Math.min(width,r*Math.sin(a));
+  station[0]=Math.asin(width/r);
+  station[1]/=unit;
+ }
+ flank[5][0]-=.012/top;
+ return {top,path:[[-step/2,land/unit],...flank.map(([a,h])=>[-a,h]),[0,top/unit],...flank.reverse()]};
+}
+
 export function runningPair({pair,count,spur,rake,inset,shaft,faceWidth,unit,motorUnit,zUnit,prod}){
  const m=pair.pitch;
  const land=Math.max(shaft*motorUnit+.048,pair.pinion-1.42*m);
- const pinion=ring(count,pair.pinion/motorUnit,land/motorUnit,(pair.pinion+m)/motorUnit,
-  shaft+.006,faceWidth,0,Math.PI+Math.PI/count);
  // At 1:32 the full-size B1300 flange ends at 16.225 in frame
  // coordinates. Allow 0.1 mm axial clearance on standard pairs.
  const face=pair.width/zUnit;
@@ -107,6 +171,9 @@ export function runningPair({pair,count,spur,rake,inset,shaft,faceWidth,unit,mot
  const pitch=pair.gear/unit,slope=(pair.slope+trim/pair.width)*zUnit/unit;
  const tip=(pair.gear+m-trim/2)/unit;
  const root=(pair.gear-1.32*m-trim/2)/unit;
+ const {top,path}=sidePath(pair,count,spur,rake,offset,inset,trim,land,motorUnit);
+ const pinion=ring(count,pair.pinion/motorUnit,land/motorUnit,top/motorUnit,
+  shaft+.006,faceWidth,0,Math.PI+Math.PI/count,path);
  const inner=root-.5*face*slope-.39;
  const rim=ring(spur,pitch-trim/(2*unit),root,tip,inner,face,slope);
  const hubZ=prod?-.25:.16,mid=hubZ+offset/zUnit;

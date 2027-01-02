@@ -6317,11 +6317,11 @@ for(const [frame] of frameList('g7'))test('G-7 fork on '+frame+' rests on its su
  checkForkRange(['g7'],frame);
 });
 
-// Project along the motor shaft. For each crown triangle in the pinion's
-// axial span, compare all three edges to the extruded outline of the
-// brass. A linear gap in Z attains its minimum at an end of the shared
-// Y interval. Projecting the overhangs as well is conservative.
-function crownProbe(gear,pin){
+// Project along the motor shaft. Compare the three edges of every
+// triangle in the motor pinion's span against its extruded outline.
+// A linear gap attains its minimum at an end of the shared Y interval.
+// Including overhangs and ignoring end bevels is conservative.
+function toothProbe(gear,pin,side){
  const geometry=pin.geometry,xyz=geometry.attributes.position;
  const p=geometry.index.array,edges=[];
  geometry.computeBoundingBox();
@@ -6333,28 +6333,32 @@ function crownProbe(gear,pin){
   if(b!==undefined)edges.push({a,b});
  }
  const v=gear.geometry.attributes.position,f=gear.geometry.index.array;
- const mm=new Vector3(1000,1000,1000),steel=new Matrix4(),plastic=new Matrix4();
- const x=new Float64Array(v.count),y=new Float64Array(v.count),a=new Vector3(),b=new Vector3();
+ const motor=pin.parent.parent,mm=motor.userData.mm;
+ const steel=new Matrix4(),plastic=new Matrix4(),a=new Vector3(),b=new Vector3();
+ const depth=new Float64Array(v.count),axial=new Float64Array(v.count),y=new Float64Array(v.count);
  const value=(lo,hi,t)=>lo+(hi-lo)*t;
  return ()=>{
   gear.updateWorldMatrix(true,false);pin.updateWorldMatrix(true,false);
-  steel.copy(pin.matrixWorld).setPosition(0,0,0).scale(mm);
-  plastic.copy(gear.matrixWorld).setPosition(gear.getWorldPosition(a).sub(pin.getWorldPosition(b)).multiplyScalar(1000)).scale(mm);
+  // Work in the stationary motor frame at the pinion centre. This
+  // removes body stretch, rake and reflection but keeps both spins.
+  steel.copy(motor.matrixWorld).invert().multiply(pin.matrixWorld).setPosition(0,0,0);
+  plastic.copy(pin.matrixWorld).invert().multiply(gear.matrixWorld).premultiply(steel);
   let high=0;
   for(const e of edges){
    a.fromBufferAttribute(xyz,e.a).applyMatrix4(steel);
    b.fromBufferAttribute(xyz,e.b).applyMatrix4(steel);
    const [u,w]=a.y<b.y?[a,b]:[b,a];
-   e.lo=u.y;e.hi=w.y;e.z=u.z;e.tip=w.z;e.max=Math.max(u.z,w.z);
+   e.lo=u.y;e.hi=w.y;e.z=side*u.x;e.tip=side*w.x;e.max=Math.max(e.z,e.tip);
    high=Math.max(high,e.max);
   }
   let gap=Infinity;
   for(let i=0;i<v.count;i++){
-   a.fromBufferAttribute(v,i).applyMatrix4(plastic);x[i]=a.x;y[i]=a.y;
+   a.fromBufferAttribute(v,i).applyMatrix4(plastic);
+   depth[i]=side*a.x;axial[i]=a.z;y[i]=a.y;
   }
   const edge=(u,w)=>{
    const lo=y[u],hi=y[w];
-   const z=v.getZ(u)+plastic.elements[14],tip=v.getZ(w)+plastic.elements[14];
+   const z=depth[u],tip=depth[w];
    const min=Math.min(z,tip);
    if(min>high+gap)return;
    for(const e of edges){
@@ -6370,15 +6374,92 @@ function crownProbe(gear,pin){
   for(let i=0;i<f.length;i+=3){
    const u=f[i],w=f[i+1],k=f[i+2];
    if(Math.min(y[u],y[w],y[k])>high+.45||Math.max(y[u],y[w],y[k])< -high-.45)continue;
-   if(Math.max(x[u],x[w],x[k])< -end||Math.min(x[u],x[w],x[k])>end)continue;
+   if(Math.min(depth[u],depth[w],depth[k])>high+gap)continue;
+   if(Math.max(axial[u],axial[w],axial[k])< -end||Math.min(axial[u],axial[w],axial[k])>end)continue;
    for(let j=0;j<3;j++){
     const l=f[i+j],r=f[i+(j+1)%3];
     if(y[l]<=y[r])edge(l,r);else edge(r,l);
    }
   }
-  return gap;
+  return gap*mm;
  };
 }
+
+function checkToothSweep(p,all){
+ const {id,setup}=p,inline=id==='f132';
+ const {shaft,pinion,spur,frame,drive,module,cut}=setup;
+ const car=buildModel(id,'mint',false,'black',false,p.setup);
+ const get=name=>car.getObjectByName(name);
+ const pin=get('pinion'),gear=get('teeth'),radius=get('rear-wheels').userData.radius;
+ if(!inline){
+  // At the full-width section, measure both sides of one tooth in
+  // its own tangent direction, from the root to the tip chamfer.
+  const v=pin.geometry.attributes.position;
+  const tip=3*pinion*pin.geometry.userData.toothRing.pitch+7;
+  const a=Math.atan2(v.getY(tip),v.getX(tip));
+  for(const sign of [-1,1]){
+   let previous=Infinity;
+   for(let j=6;j>0;j--){
+    const i=tip+j*sign,width=sign*(v.getY(i)*Math.cos(a)-v.getX(i)*Math.sin(a));
+    assert.ok(width>.015&&width<previous+1e-6,id+' pinion flank '+j);
+    previous=width;
+   }
+  }
+ }
+ const fit=meshFit(p,newMechanics(),intact());
+ const parts=runningParts(car);
+ for(const level of ['original','low']){
+  for(const part of parts)part.mesh.geometry=part[level];
+  const gap=toothProbe(gear,pin,inline?1:-1);
+  // A half-pitch error must fail the probe. The first travel sample
+  // restores the real installed phase from the wheel distance.
+  car.setWheelTravel(0);
+  pin.parent.rotation.z+=Math.PI/pinion;
+  assert.ok(gap()<-.1,'undetected tip-to-tip interference');
+  let min=Infinity,max=0,rock=Infinity;
+  // Both parts repeat at each driven tooth. The gauge adds eccentricity
+  // once per axle revolution, so track both flanks through the full turn.
+  const samples=all?128:16;
+  for(let k=0;k<samples;k++){
+   car.setWheelTravel(radius*2*Math.PI*k/(samples*spur));
+   const d=gap();
+   min=Math.min(min,d);max=Math.max(max,d);
+  }
+  if(level==='original')for(let angle=0;angle<360;angle+=all?1:45)for(const reverse of [false,true]){
+   const gauge=meshReading(fit,angle,reverse);
+   car.setWheelTravel(radius*gauge.axle,0,gauge);
+   rock=Math.min(rock,gap());
+  }
+  const model=inline?[shaft]:[id,frame,drive,module,cut??0];
+  const row=[...model,pinion,spur,level,min,max,level==='original'?rock:''].join(',');
+  if(all)console.log(row);
+  assert.ok(min>0&&max<(inline?.14:.24)&&rock>0,row);
+ }
+ car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+}
+
+test('Anglewinder teeth run clear at both detail levels and through gauge reversals',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const all=process.env.ANGLE_MESH_SWEEP==='1';
+ try{
+  for(const [id,options] of [
+   ['es32',{}],['es24',{}],['g7',{}],['prod24',{}],['junior24',{}],['prod32',{}],['junior32',{}],
+   ['es32',{frame:'salon',module:.35,pinion:7,spur:34}],
+   ['es24',{module:.3,pinion:6,spur:44}],
+   ['prod24',{module:.35,pinion:9,spur:42,cut:16}],
+   ['prod24',{module:.4,pinion:9,spur:38,cut:16}],
+   ['prod24',{drive:'bldc',unit:'ru9',module:.35,pinion:7,spur:42,cut:15}],
+   ['junior24',{module:.35,pinion:7,spur:43,cut:2}],
+   ['prod32',{module:.35,pinion:8,spur:42,cut:6}],
+   ['junior32',{module:.4,pinion:7,spur:32,cut:16}]
+  ]){
+   const p=tunedProfile(id,null,options);
+   for(const [key,value] of Object.entries(options))assert.equal(p.setup[key],value,id+' '+key);
+   checkToothSweep(p,all);
+  }
+ }finally{delete globalThis.document}
+});
 
 test('F1 crown runs between brass teeth on every ratio, including five teeth on a two-millimetre shaft',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -6390,38 +6471,7 @@ test('F1 crown runs between brass teeth on every ratio, including five teeth on 
    for(const shaft of all?[1.25,1.5,2]:[pinion===5?2:1.5]){
     const p=tunedProfile(id,null,{frame:'horky',shaft,pinion,spur});
     assert.deepEqual([p.setup.shaft,p.setup.pinion,p.setup.spur],[shaft,pinion,spur]);
-    const car=buildModel(id,'mint',false,'black',false,p.setup);
-    const get=name=>car.getObjectByName(name);
-    const pin=get('pinion'),gear=get('teeth'),radius=get('rear-wheels').userData.radius;
-    const fit=meshFit(p,newMechanics(),intact());
-    const parts=runningParts(car);
-    for(const level of ['original','low']){
-     for(const part of parts)part.mesh.geometry=part[level];
-     const gap=crownProbe(gear,pin);
-     // A half-pitch error must fail the probe. The first travel sample
-     // restores the real installed phase from the wheel distance.
-     car.setWheelTravel(0);
-     pin.parent.rotation.z+=Math.PI/pinion;
-     assert.ok(gap()<-.1,'undetected tip-to-tip interference');
-     let min=Infinity,max=0,rock=Infinity;
-     // Both parts repeat at each crown tooth. The gauge adds eccentricity
-     // once per axle revolution, so track both flanks through the full turn.
-     const samples=all?128:16;
-     for(let k=0;k<samples;k++){
-      car.setWheelTravel(radius*2*Math.PI*k/(samples*spur));
-      const d=gap();
-      min=Math.min(min,d);max=Math.max(max,d);
-     }
-     if(level==='original')for(let angle=0;angle<360;angle+=all?1:45)for(const reverse of [false,true]){
-      const gauge=meshReading(fit,angle,reverse);
-      car.setWheelTravel(radius*gauge.axle,0,gauge);
-      rock=Math.min(rock,gap());
-     }
-     const row=[shaft,pinion,spur,level,min,max,level==='original'?rock:''].join(',');
-     if(all)console.log(row);
-     assert.ok(min>0&&max<.14&&rock>0,row);
-    }
-    car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+    checkToothSweep(p,all);
    }
   }
  }finally{delete globalThis.document}
