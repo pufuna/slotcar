@@ -1,3 +1,4 @@
+import {motorEarHeight,motorRoom} from './motor-room.js';
 import {seating} from './mesh-fit.js';
 import {panelAt} from './shell-motion.js';
 import {pilotStation} from './lanes.js';
@@ -26,12 +27,12 @@ export function soundState(id,speed,gas,slide,pose,index,station=2.745,stationX=
  const {p,yaw}=pose;
  const ear=pilotStation({stationX,station,mid},index);
  const dx=p[0]-ear.x,dz=p[2]-ear.eyeZ;
- const distance=Math.hypot(dx,dz,p[1]-1.02);
+ const distance=Math.hypot(dx,dz,p[1]-motorEarHeight);
  const radial=speed*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/distance;
  const base=Math.max(24,pitch*wheelSpeed*343/(343+radial));
  const brushless=setup?.drive==='bldc';
  const poles=brushless?(bldc[id].find(u=>u[0]===setup.unit)??bldc[id][0])[3]:0;
- return {base,shaftHz:pitch*wheelSpeed,tooth,spur:setup?.spur??d.spur,cut:setup?.cut??0,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
+ return {position:p,base,shaftHz:pitch*wheelSpeed,tooth,spur:setup?.spur??d.spur,cut:setup?.cut??0,module:setup?.module??standardModule(id),brushless,texture,events:brushless?poles/2:3,brightness,distance,pan:.84*dx/distance,
   level:motion(speed)*2.35/(distance+1.25),
   hiss:Math.min(1,speed/8)*(.65+.4*Math.abs(slide)),load:.22+.78*gas};
 }
@@ -143,21 +144,9 @@ export function audioGraph(c,connect,random=Math.random){
  const cars=c.createGain();cars.connect(master);
  // Only a spoken green light can soften the corresponding long tone.
  const green=c.createGain();green.connect(master);
- bus.connect(damp).connect(pan).connect(cars);
- // Short irregular stereo reflections in a club room.
- // The two impulse responses are independent. Blend their mono sum
- // back in as width narrows, preserving the reflections at zero width.
- const room=c.createConvolver(),wet=c.createGain(),center=c.createGain();
- center.channelCountMode='explicit';center.channelCount=1;
- wet.gain.value=center.gain.value=0;
- const ir=c.createBuffer(2,Math.floor(c.sampleRate*.36),c.sampleRate);
- for(let i=0;i<2;i++){
-  const a=ir.getChannelData(i);
-  for(let n=Math.floor(c.sampleRate*.011);n<a.length;n++)
-   a[n]=(random()*2-1)*Math.exp(-n/(.067*c.sampleRate));
- }
- room.buffer=ir;damp.connect(room).connect(wet).connect(cars);
- room.connect(center).connect(cars);
+ const room=motorRoom(c,cars,random);
+ const local=c.createGain(),reflect=room.send(local);
+ bus.connect(damp).connect(local).connect(pan).connect(cars);
  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
  master.connect(limiter).connect(c.destination);
  connect?.(c,limiter,cars.gain,green.gain);
@@ -213,7 +202,7 @@ export function audioGraph(c,connect,random=Math.random){
  const scrub=voice('bandpass',2.4),rail=voice('bandpass',1.65);
  let mixEffects;
  let previousGame,contacts=0,hits=0,wasOut=false,joint=null,lastClick=-1;
- function click(t,strength,pitch,target=pan){
+ function click(t,strength,pitch,target=local){
   strength*=((mixEffects??100)/100);if(!strength)return;
   const burst=c.createBufferSource(),amp=c.createGain(),filter=c.createBiquadFilter();
   burst.buffer=noise;filter.type='bandpass';filter.frequency.value=pitch;filter.Q.value=1.5;
@@ -228,7 +217,8 @@ export function audioGraph(c,connect,random=Math.random){
  function rivalChannel(index){
   const bus=c.createGain(),stereo=c.createStereoPanner(),filter=c.createBiquadFilter();
   filter.type='lowpass';filter.Q.value=-3;bus.gain.value=0;
-  bus.connect(filter).connect(stereo);stereo.connect(cars);stereo.connect(room);
+  const local=c.createGain(),reflect=room.send(local);
+  bus.connect(filter).connect(local).connect(stereo).connect(cars);
   const texture=c.createBufferSource();
   texture.buffer=noise;texture.loop=true;texture.start(0,(index*.271+.13)%2);
   continuous.push(texture);
@@ -241,6 +231,7 @@ export function audioGraph(c,connect,random=Math.random){
     bus.gain.setTargetAtTime(0,t,.01);return;
    }
    const a=carSound(car,listener);
+   reflect(a,t);
    const m=level*(mix.motorGain??100)/100,r=level*(mix.roadGain??100)/100;
    const gears=level*(mix.gearGain??mix.motorGain??100)/100;
    drive(a,m,gears,r,t,index*3.7,mix.brushWhine);
@@ -251,7 +242,7 @@ export function audioGraph(c,connect,random=Math.random){
    const hits=car.loose?.hits??0;
    if(previous===car&&(car.impacts>hit||car.offs>off||hits>wall)){
     const hard=car.impacts>hit||hits>wall;
-    click(t,level*(hard?.22:.11)*2.35/(a.distance+1.25),hard?1300:2110,stereo);
+    click(t,level*(hard?.22:.11)*2.35/(a.distance+1.25),hard?1300:2110,local);
    }
    previous=car;hit=car.impacts;off=car.offs;wall=hits;
   };
@@ -274,9 +265,8 @@ export function audioGraph(c,connect,random=Math.random){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
   if(pass&&!workshop)workshop=makeTruer();
   if(workshop)workshop(running?null:pass,motor,road,t);
-  const width=(mix.widthStereo??100)/100,reflections=.29*(mix.reverb??100)/100;
-  wet.gain.setTargetAtTime(reflections*width,t,.022);
-  center.gain.setTargetAtTime(reflections*(1-width),t,.022);
+  const width=(mix.widthStereo??100)/100;
+  room.update(game,mix,width,t);
   mixEffects=mix.impacts;
   master.gain.setTargetAtTime(volume,t,.015);
   signal(heat,running,volume?(mix.startGain??80)/100:0,t);
@@ -289,6 +279,7 @@ export function audioGraph(c,connect,random=Math.random){
    bus.gain.setTargetAtTime(0,t,.009);joint=null;previousGame=null;return;
   }
   const tone=carSound(game,game,gas);
+  reflect(tone,t);
   const {distance,pan:balance,level,hiss,speed:v,slip}=tone;
   const impacts=game.loose?.hits??0;
   if(previousGame===game){

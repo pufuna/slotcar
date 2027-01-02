@@ -27,6 +27,8 @@ app.whenReady().then(async()=>{
  const mix=await js('window.listenTest()');
  console.log('Mix',JSON.stringify(mix));
  assert.deepEqual(mix.events.map(x=>x[1]),['ready','start','ready','start','last','last','last','last','ready','start']);
+ const {solo,all,back,rivals}=mix.comparison;
+ assert.ok(solo<1e-5&&all<1e-5&&back<1e-5&&rivals>.001);
  const {before,during,released,after,attack,green}=mix.sliders;
  assert.ok(before<1e-5&&attack<1e-5&&after<1e-4);
  assert.ok(during>.001&&released>.001&&green>.001);

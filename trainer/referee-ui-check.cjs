@@ -16,6 +16,7 @@ app.whenReady().then(async()=>{
    window.chooseTake=n=>document.querySelector('[data-take="'+n+'"]').click();
    window.pinned=()=>+el('judgeTake').querySelector('[aria-pressed=true]').dataset.take;
    window.isTake=(key,n,i=-1)=>clips.at(i)===key&&offsets.at(i)===clipTime(takes[key][n-1][0]);
+   window.checkMix=()=>[announcer.status?.focus,announcer.status?.tick];
    window.readSession=()=>JSON.stringify([game.clock,game.s,game.laps,game.damage,game.mechanics,game.tyres,game.contact.lane]);
    const beginTone=OscillatorNode.prototype.start;
    OscillatorNode.prototype.start=function(...args){
@@ -156,6 +157,21 @@ app.whenReady().then(async()=>{
   assert.deepEqual(await js('clips'),[]);
   assert.equal(await js("readSession()"),before);
   console.log('Audition, isolated clocks, muted start, and cancel OK');
+  await js("slide('judgeGain',0);el('motorCheck').scrollIntoView();click('listenOwn');0");
+  await until("checkMix()[0]==='own'&&checkMix()[1]>12");
+  assert.ok(await js("el('listenOwn').ariaPressed==='true'&&shown('motorLine')&&!shown('checkLine')"));
+  const switched=await js("var tick=checkMix()[1];click('listenGrid');checkMix()[1]===tick&&checkMix()[0]==='grid'");
+  assert.ok(switched);
+  await js("slide('reverb',0);slide('widthStereo',25);0");
+  await until("checkMix()[1]>tick+10&&el('listenGrid').ariaPressed==='true'");
+  assert.ok(await js("el('motorCheck').scrollWidth<=el('motorCheck').clientWidth+1&&el('judgePlay').ariaPressed==='false'"));
+  await shot('motors');
+  await js("click('listenGrid');slide('reverb',100);slide('widthStereo',100);slide('judgeGain',87);0");
+  await until("!shown('motorLine')&&el('listenGrid').ariaPressed==='false'");
+  assert.equal(await js("readSession()"),before);
+  assert.deepEqual(await js('clips'),[]);
+  await js("el('judgeControls').scrollIntoView();click('listenOwn');0");
+  console.log('Solo and full field switch on one clock without judge or live wear OK');
   assert.ok(await js("!el('judgePlay').disabled"));
   await js("clips.length=0;slide('judgeExample','lane8');click('judgePlay');0");
   await until("clips.includes('lane8')");

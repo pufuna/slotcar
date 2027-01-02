@@ -197,7 +197,7 @@ export function referee(){
    queued=null;
   }
   speechBuffer(context,load,tone).then(load).catch(()=>{
-   if(ticket===generation){failed=true;cancel()}
+   if(ticket===generation){failed=true;if(!audition?.status?.focus)cancel()}
   });
  }
  function play(key,gain,echo,listener,width,{depth,soft}={}){
@@ -206,7 +206,16 @@ export function referee(){
   if(mic?.ready(key,take)){queued=null;mic.level(gain,echo,undefined,listener,width);mic.play(key,undefined,depth,soft,choose)}
   else{queued={key,gain,echo,listener,width,depth,soft,choose,take};now=performance.now()}
  }
+ // Motor checks share the audition clock and cancellation rules but
+ // can start immediately, even when speech samples are unavailable.
+ function motors(focus,build){
+  const run=audition?.status;
+  if(run?.focus&&run.focus!==focus){run.focus=focus;return}
+  cancel();
+  if(!run?.focus)audition=build(context);
+ }
  function demo(key,volume,prefs,build,player,take=0){
+  if(audition?.status?.focus)cancel();
   if(preview||audition){cancel();return}
   // Use the same take for both "ready" and "start" and across A/B
   // comparisons. A pinned take never advances a shuffle or a preview.
@@ -251,6 +260,6 @@ export function referee(){
    if(!preview)mic.balance(prefs);
   }
  }
- return {connect,setTone,frame,cancel,demo,auditionFrame,get testing(){return !!(preview||audition)},
+ return {connect,setTone,frame,cancel,demo,motors,auditionFrame,get testing(){return !!(preview||audition)},
   get checking(){return !!audition},get status(){return audition?.status},get failed(){return failed}};
 }

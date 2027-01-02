@@ -2586,6 +2586,19 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
 #settingsPage #judgeOptions label{gap:6px}
 #settingsPage #judgeOptions select{max-width:none;padding-inline:6px;font-size:13px}
 #settingsPage #judgeControls .note{margin:0 0 12px;font-size:13px;line-height:1.38}
+#motorCheck{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:1;overflow:hidden;padding:12px;margin:12px 0 2px;background:var(--tile);border:var(--line);border-radius:12px}
+#motorCheck>div:first-child{margin-right:auto;min-width:0;font-size:15px}
+#motorSeat{display:block;color:var(--muted);font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+#motorCheck button{flex:none;padding:0 12px;gap:8px;height:36px;font-size:14px;background:var(--paper);color:var(--red);border-radius:8px}
+#motorCheck button:before{content:"";width:10px;height:11px;background:currentColor;clip-path:polygon(5% 0,100% 50%,5% 100%)}
+#motorCheck button:is(:enabled:hover,[aria-pressed=true]){color:white;background:var(--red)}
+#motorCheck button[aria-pressed=true]:before{height:10px;clip-path:none;border-radius:1px}
+#motorCheck button:disabled{opacity:.55}
+@media(max-width:1050px){
+ #motorCheck{gap:5px;padding:8px}
+ #motorCheck button{font-size:13px;padding:0 8px;gap:5px}
+ #motorSeat{font-size:12px}
+}
 #soundCheck{margin-top:8px;background:var(--tile);border:var(--line);border-radius:12px;padding:12px;position:relative;overflow:hidden}
 #judgeModes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:10px}
 #judgeModes button{background:transparent;color:var(--muted);height:32px;font-size:13px;border:0;border-radius:7px;padding:0 6px}
@@ -2603,8 +2616,8 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
 #checkLights i{width:12px;height:12px;border-radius:50%;background:#c9beb3}
 #checkLights i.on{background:var(--red)}
 #checkLights.go i{background:var(--good)}
-#checkLine{height:3px;position:absolute;bottom:0;left:0;right:0}
-#checkLine i{display:block;width:100%;height:100%;background:var(--red);transform-origin:left}
+#motorLine,#checkLine{height:3px;position:absolute;bottom:0;left:0;right:0}
+#motorLine i,#checkLine i{display:block;width:100%;height:100%;background:var(--red);transform-origin:left}
 @media(max-height:650px){
  #settingsPage #sound>label,#settingsPage #judgeControls label{min-height:36px}
  #judgeCompare{margin-top:4px}

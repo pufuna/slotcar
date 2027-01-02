@@ -61,11 +61,12 @@ window.listenTest=async()=>{
   const look={...prefs,...options};
   for(let i=0;i<seconds*60;i++){
    const t=i/60;
-   edit?.(look,i);
+   edit?.(look,i,listen.status);
    if(!listen.frame(.65,look,t)){listen.stop(t);break}
    const run=listen.status;
    if(run.cue)events.push([t,run.cue]);
   }
+  if(listen.status.focus)listen.stop(seconds-.3);
   const b=await c.startRendering();
   for(let k=0;k<2;k++)tail=Math.max(tail,rms(b,k,seconds-.1,.1));
   return b;
@@ -92,6 +93,18 @@ window.listenTest=async()=>{
   }
   return peak;
  }
+ const own=await render('own',null,{});
+ const field=await render('grid',null,{});
+ const switched=await render('own',null,{},(_,i,run)=>{
+  if(i===60)run.focus='grid';
+  if(i===135)run.focus='own';
+ });
+ const comparison={
+  solo:difference(own,switched,0,1),
+  all:difference(field,switched,1.8,2.2),
+  back:difference(own,switched,3,3.55),
+  rivals:difference(own,field,1.8,2.2)
+ };
  const sliders={
   before:difference(mix,live,0,1),during:difference(mix,live,1.08,1.37),
   released:difference(mix,live,1.55,1.73),after:difference(mix,live,3,3.4),
@@ -112,6 +125,6 @@ window.listenTest=async()=>{
  }
  window.pcm=pcm;
  const stereo=(b,t=.65)=>Math.hypot(rms(b,0,t,1),rms(b,1,t,1))/Math.SQRT2;
- return {sliders,loops,stops,events,peak,length:pcm.length,diff,tail,drive:stereo(soft,4),
+ return {comparison,sliders,loops,stops,events,peak,length:pcm.length,diff,tail,drive:stereo(soft,4),
   mix:stereo(mix),motor:stereo(motors),speech:stereo(speech),game:[game.clock,game.s,game.laps.length]};
 };

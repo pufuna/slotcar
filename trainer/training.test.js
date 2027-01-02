@@ -23283,3 +23283,83 @@ test('Judge waits for a pinned opening take and preserves automatic rotation for
   }
  }
 });
+
+import {motorEarHeight,motorImages,motorReturn} from './motor-room.js';
+test('All forty motor listening positions follow the moving car, four room walls and ceiling',()=>{
+ const seats=new Set();
+ for(const {id} of venues.filter(v=>!v.plan)){
+  const c=circuit(id),side=roomSide(c),{sx,sz}=hallScale(c);
+  const car=new Session(0,undefined,c);
+  for(let i=0;i<c.lanes;i++){
+   const ear=pilotStation(c,i),images=motorImages(c,i);
+   assert.equal(images.length,5);
+   const times=new Set();
+   for(let n=0;n<64;n++){
+    car.s=car.track.length*n/64;
+    const a=carSound(car,{index:i,course:c});
+    const [x,y,z]=car.track.pose(car.s).p;
+    const direct=Math.hypot(x-ear.x,y-motorEarHeight,z-ear.eyeZ);
+    assert.ok(Math.abs(a.distance-direct)<1e-10);
+    const points=[
+     [2*wallPlane.left*sx*side-x,y,z],[2*wallPlane.right*sx*side-x,y,z],
+     [x,y,2*wallPlane.front*sz*side-z],[x,y,2*wallPlane.back*sz*side-z],
+     [x,2*2.78-y,z]
+    ];
+    const paths=images.map(image=>motorReturn(image,a));
+    times.add(paths[4].delay);
+    if(!n)seats.add(JSON.stringify(paths));
+    for(const [j,{pan,delay,gain}] of paths.entries()){
+     const [u,v,w]=points[j],path=Math.hypot(u-ear.x,v-motorEarHeight,w-ear.eyeZ);
+     assert.ok(delay>0&&delay<.08&&Math.abs(delay*343+direct-path)<1e-10);
+     assert.ok(Math.abs(pan-.84*(u-ear.x)/path)<1e-10);
+     assert.ok(gain>0&&gain<.21);
+    }
+    assert.ok(Math.hypot(...paths.map(p=>p.gain))<.32);
+   }
+   assert.ok(times.size>60);
+  }
+ }
+ assert.equal(seats.size,40);
+});
+test('A loose model reflects at the impact point and distant images fade out on oversized tracks',()=>{
+ const car=new Session(1,undefined,circuit('orsk'));
+ car.loose={x:-3,y:.1,z:2,vx:3,vz:-1};
+ const a=carSound(car,car);
+ assert.deepEqual(a.position,[-3,.1,2]);
+ const near=motorImages(car.course,1),far=motorImages({...car.course,halfWidth:40},1);
+ for(let i=0;i<2;i++){
+  assert.ok(motorReturn(near[i],a).gain>0);
+  assert.equal(motorReturn(far[i],a).gain,0);
+ }
+ assert.deepEqual(motorReturn(near[4],a),motorReturn(far[4],a));
+});
+
+test('Motor audition follows one private driver through mix changes, then stops at ten seconds',()=>{
+ const game=new Session(7,tunedProfile('prod24'),circuit('umelets'));
+ const judge=referee(),runs=[];
+ let stops=0;
+ const build=()=>{
+  const status=new SoundRun(game,'own');
+  runs.push(status);
+  return {status,stop(){stops++}};
+ };
+ judge.motors('own',build);
+ const first=judge.status;
+ for(let i=0;i<600;i++){
+  if(i===90)judge.motors('grid',build);
+  if(i===220)judge.motors('own',build);
+  assert.equal(first,judge.status);
+  assert.equal(first.focus,i>=90&&i<220?'grid':'own');
+  assert.equal(first.advance(i/60),true);
+  assert.equal(first.cue,null);
+ }
+ assert.equal(first.advance(10),false);
+ assert.ok(first.pilot.rollTravel>0&&first.field.every(({rival})=>rival.rollTravel>0));
+ assert.equal(game.clock,0);
+ assert.equal(game.rollTravel,0);
+ assert.equal(stops,0);
+ judge.motors('own',build);
+ assert.equal(stops,1);
+ assert.equal(runs.length,1);
+ assert.equal(judge.checking,false);
+});

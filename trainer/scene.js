@@ -523,15 +523,33 @@ $('judgePlay').onclick=()=>{
  const key=$('judgeExample').value;
  const grid=listenMode==='voice'?null:(c,samples,example)=>listenToGrid(c,samples,game,listenMode,key,example(listenMode));
  announcer.demo(key,audioLevel(),prefs,grid,game,listenTake);
+ startCheckTimer();
+};
+const motorButtons=[...$('motorCheck').querySelectorAll('button')];
+for(const b of motorButtons)b.onclick=()=>{
+ engine.unlock();
+ const focus=b.dataset.focus;
+ announcer.motors(focus,c=>listenToGrid(c,null,game,focus));
+ startCheckTimer();
+};
+function startCheckTimer(){
  clearTimeout(checkTimer);
  if(announcer.checking)checkTimer=setTimeout(serviceCheck,17);
  judgePanel();
-};
+}
 $('judgeExample').onchange=()=>{announcer.cancel();judgePanel()};
 for(const id of ['volume','judgeGain','judgeMode'])$(id).addEventListener('input',judgePanel);
 function judgePanel(){
  const button=$('judgePlay');
- const solo=listenMode==='voice',run=announcer.status;
+ const solo=listenMode==='voice',check=announcer.status;
+ const focus=check?.focus,run=focus?null:check;
+ for(const b of motorButtons){
+  b.disabled=!volume||muted||running;
+  const pressed=String(focus===b.dataset.focus);
+  if(b.ariaPressed!==pressed)b.ariaPressed=pressed;
+ }
+ $('motorLine').hidden=!focus;
+ if(focus)$('motorLine').firstElementChild.style.transform='scaleX('+check.elapsed/check.duration+')';
  button.disabled=announcer.failed||!volume||muted||(!prefs.judgeGain&&solo)||running;
  const line=$('checkLine');
  line.hidden=!run;
@@ -546,9 +564,11 @@ function judgePanel(){
  const room=game.course.id==='ufa'?'СЮТ':game.course.id==='umelets'?'Умелец':game.course.city;
  text('judgeTakes',solo?room+' · Дорожка '+laneNumber(game.index,game.course):
   game.car.name+' · '+lanesText(game.course.lanes));
- const pressed=String(announcer.testing);
+ text('motorCar',game.car.name);
+ text('motorSeat',room+' · Дорожка '+laneNumber(game.index,game.course));
+ const pressed=String(announcer.testing&&!focus);
  if(button.ariaPressed!==pressed)button.ariaPressed=pressed;
- text('judgePlay',announcer.testing?'Остановить':'Прослушать');
+ text('judgePlay',pressed==='true'?'Остановить':'Прослушать');
  text('judgeHelp',announcer.failed?'Не удалось загрузить голос. Сигналы старта работают отдельно.':
   !volume||muted?'Включите общий звук для прослушивания.':
   running?'Проверить звук можно после остановки заезда.':

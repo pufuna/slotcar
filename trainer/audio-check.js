@@ -1,4 +1,5 @@
 // Offline Web Audio regression for audio-check.cjs. No speakers required.
+import {motorRoom,motorImages,motorReturn} from './motor-room.js';
 import {audioGraph,carSound} from './motor.js';
 import {Session,dt} from './simulation.js';
 import {driver,BotHeat} from './racing.js';
@@ -175,4 +176,35 @@ window.checkSound=async()=>{
   }
  }
  return rows;
+};
+
+
+// Probe just the reflections with the same impulse at each seat. A
+// single graph should also survive a session changing venue or lane.
+window.probeWalls=async rate=>{
+ const c=new OfflineAudioContext(2,rate*6,rate);
+ let seed=5;
+ const room=motorRoom(c,c.destination,()=> (seed=seed*16807%2147483647)/2147483647);
+ const bus=c.createGain(),send=room.send(bus);
+ const pulse=c.createBuffer(1,1,rate);
+ pulse.getChannelData(0)[0]=1;
+ const shots=[];
+ for(const {id} of venues)for(const index of [0,7]){
+  const car=new Session(index,undefined,circuit(id));car.s=0;
+  const t=shots.length*.6,a=carSound(car,car);
+  const paths=motorImages(car.course,index).map(image=>motorReturn(image,a));
+  const first=Math.min(...paths.map(p=>p.delay));
+  const src=c.createBufferSource();
+  room.update(car,{},1,t);send(a,t);
+  src.buffer=pulse;src.connect(bus);src.start(t+.2);
+  shots.push({id,index,first,at:Math.round((t+.2)*rate)});
+ }
+ const buffer=await c.startRendering();
+ const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+ return shots.map(({id,index,first,at})=>{
+  const arrival=left.subarray(at).findIndex((v,i)=>Math.abs(v)+Math.abs(right[i+at])>1e-8);
+  let side=0;
+  for(let i=at;i<at+.09*rate;i++)side=Math.max(side,Math.abs(left[i]-right[i]));
+  return {id,index,first,arrival,side};
+ });
 };

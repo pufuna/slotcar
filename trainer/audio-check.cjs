@@ -9,7 +9,16 @@ app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
  const code=buildSync({entryPoints:[path.join(__dirname,'audio-check.js')],write:false,bundle:true}).outputFiles[0].text;
  await win.loadURL('about:blank');
- const rows=await win.webContents.executeJavaScript(code+'\nwindow.checkSound()');
+ await win.webContents.executeJavaScript(code+';0');
+ for(const rate of [44100,48000,96000]){
+  const probes=await win.webContents.executeJavaScript('window.probeWalls('+rate+')');
+  assert.equal(probes.length,10);
+  for(const p of probes){
+   assert.ok(p.side>.0001&&Math.abs(p.arrival-rate*p.first)<2,JSON.stringify(p));
+  }
+  console.log('Room probes',rate,probes.map(p=>p.arrival));
+ }
+ const rows=await win.webContents.executeJavaScript('window.checkSound()');
  assert.equal(rows.filter(r=>r.key==='grid').length,40);
  console.log(Object.keys(rows[0]).join(','));
  for(const r of rows){
