@@ -22217,7 +22217,7 @@ test('Trial overlay restores the car, lens, render target and background after e
  overlay.dispose();
 });
 
-import {cornerSurvey} from './corner-survey.js';
+import {cornerSurvey,gasMode} from './corner-survey.js';
 test('Corner survey checks the whole sector even when both slower replays are still seated',()=>{
  const {s,r}=recordedReapplication(),[start,approach]=cornerStarts(r);
  const before=JSON.stringify([s.previous,s.laps,s.tyres,s.mechanics,s.contact.lane,r]);
@@ -23781,4 +23781,69 @@ test('The foreground keyboard timer keeps the latest brake setting on the next p
  for(const t of [100,150,200])q.sampleKeys(3,t/1000,t,k,.55,2,send);
  assert.equal(out.length,48);
  for(let j=0;j<48;j++)assert.deepEqual(out[j],j<14?[.55,.55,2]:[.55,.85,5]);
+});
+
+test('Choke comparison finds the first clean full-power exit and leaves the recorded Production-24 untouched',()=>{
+ const {s,r}=recordedReapplication(),[start]=cornerStarts(r),keys=cornerControls();
+ const snapshot=()=>JSON.stringify([s.previous,s.laps,s.tyres,s.mechanics,s.contact.lane,r,keys]);
+ const before=snapshot();
+ const {rows,best}=cornerSurvey(start,keys,.55,0,'recorded',50,'choke');
+ assert.deepEqual(rows.map(row=>row.percent),[30,55,80,100]);
+ const last=rows.at(-1).cells;
+ assert.deepEqual(last.map(c=>c.step),[0,1,2,3,4,5,6]);
+ assert.deepEqual(last.map(c=>c.status),['off','off','off','off','finished','finished','finished']);
+ assert.equal(last[3].remaining.toFixed(2),'0.05');
+ assert.equal(best,last[4]);assert.equal(gasMode(best),'choke');
+ assert.equal(best.seconds.toFixed(3),'0.265');assert.equal(best.speed.toFixed(1),'38.6');
+ assert.equal(snapshot(),before);
+});
+test('Choke cells reproduce all forecasts across speeds with a different switch position on the live controller',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ keys.setRise(200,40);
+ const {rows}=cornerSurvey(start,keys,.55,6,'recorded',50,'choke');
+ for(const {cells} of rows)for(const trial of cells)for(const [code,rate,hz] of [
+  ['Pointer',.25,30],['Space',1,75],[null,.5,144]
+ ]){
+  const run=new CornerRun(start,keys,rate,trial),source=code?null:'pad';
+  run.update(10,source,0,0,.55,6);
+  if(code)run.press(code,100);
+  else run.update(100,source,1,1,.55,6);
+  for(let i=1;i<=2000&&run.active;i++)run.update(100+i*1000/hz,source,+!code,+!code,.55,i%7);
+  assert.equal(run.status,trial.status);
+  assert.equal(run.car.pilotStep,trial.step);assert.equal(run.changed,false);
+  assert.equal(run.opening,trial.opening);
+  if(run.status==='finished'){
+   assert.equal(run.seconds,trial.seconds);assert.equal(run.speed*3.6,trial.speed);
+  }else assert.equal(run.goal-run.distance,trial.remaining);
+ }
+});
+test('A fixed choke keeps the pilot brake and partial trigger live and expires on return to regular controls',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',0,'choke').rows.at(-1).cells[3];
+ const run=new CornerRun(start,keys,1,trial);
+ run.update(10,'pico',0,0,.55,5);
+ run.update(20,'pico',1,.82,.55,5);
+ run.update(60,'pico',1,.82,.55,6);
+ assert.equal(run.gas,.82);assert.equal(run.car.pilotStep,3);assert.equal(run.changed,false);
+ run.update(90,'pico',0,0,.8,1,61);
+ assert.equal(run.gas,0);assert.equal(run.car.pilotBrake,.8);assert.equal(run.changed,true);
+ assert.equal(run.car.pilotStep,3);assert.equal(trial.step,3);
+ const free=new CornerRun(start,keys);
+ free.press('Space',0);free.update(60,null,0,0,.8,1);
+ assert.equal(free.car.pilotStep,1);assert.equal(free.gas,1);
+});
+test('Choke columns use the same brake, start, class stop and tyres as an immediate single step',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ keys.set(0,55);keys.setMaximum(50);
+ const before=JSON.stringify(keys);
+ for(const condition of ['recorded','tyres','cold','clean']){
+  const {rows}=cornerSurvey(start,keys,.65,2,condition,25,'choke');
+  assert.equal(rows.length,1);assert.deepEqual(rows[0].names,['Z','X','V','Пробел']);
+  for(const [j,cell] of rows[0].cells.entries()){
+   const ref=cornerSurvey(start,keys,.65,j,condition,25).rows[0].cells[0];
+   assert.equal(gasMode(ref),'rise');assert.equal(gasMode(cell),'choke');
+   assert.deepEqual(cell,{...ref,fixedChoke:true});
+  }
+ }
+ assert.equal(JSON.stringify(keys),before);
 });

@@ -3,6 +3,7 @@
 // --spin or --es24 runs the red lane on SYuT with a G-7 or ES-24 car.
 // --tail captures the same frame from the chase and drive cameras.
 // --delay checks the pre-throttle wait in a drill and the launch table.
+// --choke compares seven switch positions on the same recorded start.
 // --two-step checks a held trigger, the shift point and return to normal.
 // Add --manual to test the pilot's timing, gamepad and manual retry.
 // --brake checks the zero-throttle forecast and return to the original graph.
@@ -46,8 +47,8 @@ app.whenReady().then(async()=>{
   import {updateCorner} from './corner-play.js';
   if(${panel}){
    attachCinema({open:()=>true,close:()=>{},draw:()=>{},sound:async()=>null});
-   window.drawRun=()=>{
-    updateCorner(performance.now(),null,0,0,null,0,false);
+   window.drawRun=(step=0)=>{
+    updateCorner(performance.now(),null,0,0,null,step,false);
     return drawFilm(performance.now(),true);
    };
    window.squeeze=(ms,gas)=>{
@@ -228,6 +229,44 @@ app.whenReady().then(async()=>{
   console.log('Manual timing, retry, early, exact, late and no squeeze OK');
   return app.exit(0);
  }
+ if(panel&&process.argv.includes('--choke')){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  const saved=await js("localStorage.getItem('control-choke')");
+  await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(5,true);tap(5,true);tap(8);tap(8);tap(8);0");
+  const focus="document.activeElement",pos=focus+'.dataset.step';
+  assert.deepEqual(await js("[el('gasRows').querySelectorAll('button').length,"+pos+","+focus+".dataset.percent]"),[28,'4','100']);
+  assert.equal(await js(focus+".dataset.best"),'true');
+  await check('choke',table);
+  await js("tap(14);0");
+  assert.equal(await js(pos),'3');
+  assert.equal(await js(focus+".dataset.state"),'off');
+  await check('off',table);
+  await js("tap(5);tap(5,true);0");
+  assert.equal(await js(pos),'3');
+  await js("tap(4,true);tap(4);tap(15);tap(0);drawRun();0");
+  assert.ok(await js("!shown('cornerManual')&&read('cornerTarget').includes('Чок 4')&&read('cornerForecast').includes('0,265 с')"));
+  await js("squeeze(10,0);squeeze(80,1);squeeze(1600,1);0");
+  assert.ok(await js("read('cornerTime')==='0,265 с'&&read('cornerForecast').includes('время совпало')"));
+  await check('finished',['cornerDeck','cornerTarget','cornerForecast','cornerState','cornerTime']);
+  await js("tap(3);0");
+  assert.equal(await js(focus+".getAttribute('aria-current')"),'true');
+  assert.equal(await js(pos),'4');
+  await js("tap(8);0");
+  assert.equal(await js("el('gasRows').querySelectorAll('[aria-current]').length"),0);
+  await js("tap(2);drawRun();0");
+  assert.ok(await js("!shown('cornerPreset')"));
+  assert.equal(await js("localStorage.getItem('control-choke')"),saved);
+  // All four inputs at the class stop. Skip the two disabled squeeze
+  // pages and still allow the switch comparison at a nonzero setting.
+  await js("tap(1);localStorage['key-gas-anaconda-3']='[55,55,80]';localStorage['control-maximum-prod24']='50';tap(10);drawRun(5);tap(3);tap(8);0");
+  assert.deepEqual(await js("[el('gasRows').querySelectorAll('button').length,el('gasColumns').cells[6].textContent]"),[7,'Ваш чок 5']);
+  await check('capped',table);
+  await js("tap(8);0");
+  assert.equal(await js("el('gasRows').querySelectorAll('button').length"),3);
+  assert.equal(error,undefined);
+  console.log('Choke grid, gamepad, forecast, retry and original setting OK');
+  return app.exit(0);
+ }
  if(panel&&process.argv.includes('--two-step')){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
   await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(8);0");
@@ -248,6 +287,8 @@ app.whenReady().then(async()=>{
   await js("tap(8);0");
   assert.ok(await js(hold+"==='350'&&!el('gasRows').querySelector('[aria-current]')"));
   await check('late',table);
+  await js("tap(8);0");
+  assert.equal(await js("el('gasRows').querySelectorAll('button').length"),28);
   await js("tap(8);0");
   assert.equal(await js("el('gasRows').querySelectorAll('button').length"),12);
   await check('standard',table);
@@ -333,7 +374,8 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
-  if(process.argv.includes('--delay')||process.argv.includes('--two-step')){
+  const choke=process.argv.includes('--choke');
+  if(choke||process.argv.includes('--delay')||process.argv.includes('--two-step')){
    if(process.argv.includes('--compact'))w.setContentSize(920,560);
    const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
    const hit=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
@@ -343,17 +385,27 @@ app.whenReady().then(async()=>{
    hit('numadd');await until(ms+"==='25'");
    hit('numsub');await until(ms+"==='0'");
    await js("el('gasDelays').children[4].click();0");
-   if(process.argv.includes('--two-step')){
+   if(choke){
+    for(const mode of ['early','late','choke']){
+     hit('D');await until("el('gasModes').querySelector('[aria-pressed=true]').dataset.mode==='"+mode+"'");
+    }
+    const pick=await js("[...el('gasRows').querySelectorAll('button')].findIndex(b=>b.dataset.state==='finished'&&+b.dataset.step>0)");
+    assert.ok(pick>=0);
+    await js("el('gasRows').querySelectorAll('button')["+pick+"].focus();0");
+    hit('Right');await until("document.activeElement.dataset.step==='2'");
+    hit('Left');await until("document.activeElement.dataset.step==='1'");
+   }else if(process.argv.includes('--two-step')){
     hit('D');await until("el('gasModes').querySelector('[aria-pressed=true]').dataset.mode==='early'");
     const pick=await js("[...el('gasRows').querySelectorAll('button')].findIndex(b=>b.dataset.state==='finished'&&!b.textContent.includes('Без дожима'))");
     assert.ok(pick>=0);
     await js("el('gasRows').querySelectorAll('button')["+pick+"].focus();0");
    }
-   await check('delay',table);
+   await check(choke?'choke':'delay',table);
    const plan=await js("document.activeElement.firstChild.textContent");
    hit('Enter');
    await until("shown('cornerOpen')&&shown('cornerPreset')");
    if(process.argv.includes('--two-step'))assert.ok(await js("shown('cornerFull')"));
+   if(choke)assert.ok(await js("read('cornerTarget').includes('Чок 1')&&!shown('cornerFull')"));
    const fields=['cornerTitle','cornerHint','cornerPreset','cornerGas','cornerTime','cornerPower','cornerState','cornerBack'];
    await check('ready',fields);
    if(manual){

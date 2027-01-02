@@ -122,10 +122,14 @@ export class CornerRun{
   }
  }
  different(brake,step){
-  return this.trial?.brake!=null&&(this.trial.step!==step||Math.abs(this.trial.brake-brake)>.005);
+  const t=this.trial;
+  return t?.brake!=null&&((!t.fixedChoke&&t.step!==step)||Math.abs(t.brake-brake)>.005);
  }
  tick(gas,brake,step){
   if(!this.active)return;
+  // The choke comparison pins the switch on this copy only. The trigger,
+  // including the Pico trim and turbo, and the brake remain live.
+  if(this.trial?.fixedChoke)step=this.trial.step;
   // Only a setting that reached the model can invalidate the forecast.
   this.changed=(this.ticks>0&&this.changed)||this.different(brake,step);
   const s=this.car,from=this.distance,v=s.v,wheel=s.wheelSpeed;
