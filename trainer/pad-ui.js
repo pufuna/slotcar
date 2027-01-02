@@ -241,8 +241,9 @@ export function padUI(ui){
       else if(action==='accept'&&$('gasSheet').contains(document.activeElement))document.activeElement.click();
       mark(available($('gasSheet'))?document.activeElement:initial(menu));return;
      }
-     if(lt&&available($('cornerTrace'))&&(action==='left'||action==='right')){
-      stepTrace(action==='left'?-1:1);return;
+     if(lt&&available($('cornerTrace'))){
+      if(action==='camera'){$('cornerReview').click();return}
+      if(action==='left'||action==='right'){stepTrace(action==='left'?-1:1);return}
      }
      const key={camera:'cornerTune',accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry',next:'cornerManual'}[action];
      if(key){if(available($(key)))$(key).click()}

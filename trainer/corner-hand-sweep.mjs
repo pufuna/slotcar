@@ -19,9 +19,11 @@ function check(start,keys,cell,profile,offset){
  const rate=rates[profile%rates.length],fps=frames[profile%frames.length];
  const turn=(delay+hold+offset)*.24;
  const car=start.create(),origin=car.rollTravel,goal=start.distance+1;
- let expected=null,result='timeout',seconds;
+ const first=Math.min(turn,(delay+hold)*.24);
+ let expected=null,result='timeout',seconds,capture;
  for(let tick=0;tick<5/dt;tick++){
   const from=car.rollTravel-origin,v=car.v;
+  if(offset&&tick===first)capture=pressSnapshot(car);
   if(tick===turn)expected={tick,distance:from,deltaMs:offset};
   car.tick(tick<delay*.24?0:tick<turn?percent/100:full/100,brake,step);
   if(car.out){result='off';break}
@@ -61,11 +63,15 @@ function check(start,keys,cell,profile,offset){
   const trace=compareGas(run);
   if(offset===0)assert.equal(trace,null);
   else{
-   const first=Math.min(turn,(delay+hold)*.24);
    const length=Math.min(run.ticks,cell.ticks);
    if(first>=length)assert.equal(trace,null);
    else{
     assert.equal(trace.peak,first);
+    const frame=run.reviewFrame(trace.peak);
+    assert.equal(frame.progress,capture.rollTravel-origin);
+    assert.equal(frame.speed,capture.v);
+    assert.equal(frame.wheel,capture.wheelSpeed);
+    assert.deepEqual(frame.view,run.view(capture));
     assert.equal(trace.actual.length,length);
     for(let i=0;i<length;i++){
      assert.equal(trace.plan[i],i<delay*.24?0:i<(delay+hold)*.24?percent*10:full*10);

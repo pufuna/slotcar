@@ -15,6 +15,7 @@ function path(values,trace){
 }
 export function clearTrace(){
  $('cornerTrace').hidden=true;
+ $('cornerReview').onclick=null;
  const field=$('cornerSample');
  field.oninput=field.onpointerdown=field.onpointermove=null;
 }
@@ -23,7 +24,7 @@ export function stepTrace(delta){
  field.stepUp(delta);
  field.oninput?.();
 }
-export function showTrace(run){
+export function showTrace(run,select){
  const trace=compareGas(run);
  if(!trace)return;
  const {plan,actual,peak,seconds}=trace;
@@ -49,7 +50,7 @@ export function showTrace(run){
   point(e);
  };
  field.onpointermove=e=>{if(field.hasPointerCapture(e.pointerId))point(e)};
- field.oninput=()=>{
+ const read=()=>{
   const i=field.valueAsNumber;
   $('cornerMoment').textContent=ms(i*dt);
   $('cornerPlan').textContent=pct(plan[i]);
@@ -57,6 +58,17 @@ export function showTrace(run){
   $('cornerCursor').style.left=((x(i,trace)+x(i+1,trace))*50)+'%';
   field.setAttribute('aria-valuetext',ms(i*dt)+', задание '+pct(plan[i])+', ваш газ '+pct(actual[i]));
  };
- field.oninput();
+ // Keep the result in view until the pilot asks to inspect the peak or
+ // moves the cursor. Returning to the result keeps the cursor in place.
+ const button=$('cornerReview');
+ function review(on){
+  button.ariaPressed=String(on);
+  button.textContent=on?'К итогу':'К точке';
+  select(on?field.valueAsNumber:null);
+ }
+ read();
+ review(false);
+ field.oninput=()=>{read();review(true)};
+ button.onclick=()=>review(button.ariaPressed!=='true');
  $('cornerTrace').hidden=false;
 }

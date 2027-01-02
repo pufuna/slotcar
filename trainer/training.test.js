@@ -23925,3 +23925,85 @@ test('Gas trace ends at the earlier deslot and records the first largest deviati
  assert.equal(diff.actual.length,off.ticks);assert.ok(diff.plan.length<early.ticks);
  assert.equal(diff.peak,0);assert.equal(diff.seconds,off.seconds);
 });
+
+test('Corner review seeks in both directions across checkpoints without rounding the analog controls',()=>{
+ const [,start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,2,'recorded',100).best;
+ const run=new CornerRun(start,keys,1,trial);
+ const input=i=>[i<24||i%11===5?0:.5238197,.39186+.008*(i%9),i%7];
+ run.go(0);
+ while(run.active)run.tick(...input(run.ticks));
+ const before=JSON.stringify([run.seconds,run.view(),run.changed]);
+ const trace=compareGas(run);
+ assert.ok(trace.actual.length>98);
+ for(const tick of [97,47,48,1,0,96,23,24,49,trace.actual.length-1,97]){
+  const ref=start.create();
+  for(let i=0;i<tick;i++)ref.tick(...input(i));
+  const frame=run.reviewFrame(tick);
+  assert.deepEqual(frame,{tick,progress:ref.rollTravel-run.origin,speed:ref.v,wheel:ref.wheelSpeed,gas:input(tick)[0],view:run.view(ref)});
+  frame.view.surface.film.fill(1);
+  frame.view.damage.brush=1;
+ }
+ assert.equal(JSON.stringify([run.seconds,run.view(),run.changed]),before);
+ assert.deepEqual(compareGas(run),trace);
+});
+test('Corner review uses the effective choke, preserves the final clock and stops at the last shared tick',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',50,'choke').best;
+ const run=new CornerRun(start,keys,1,trial);
+ run.update(10,'pico',0,0,.55,5);
+ run.update(50,'pico',1,.82,.55,5);
+ run.update(230,'pico',1,.82,.55,0);
+ assert.equal(run.reviewFrame(12),null);
+ run.update(700,'pico',1,.82,.55,0);
+ assert.ok(run.ticks>trial.ticks);
+ const ref=start.create();
+ for(let i=0;i<trial.ticks;i++){
+  const frame=run.reviewFrame(i);
+  const gas=i<12?0:.82;
+  assert.equal(frame.gas,gas);
+  assert.deepEqual(frame.view,run.view(ref));
+  ref.tick(gas,.55,trial.step);
+ }
+ for(const i of [-1,1.1,NaN,trial.ticks,run.ticks])assert.equal(run.reviewFrame(i),null);
+ assert.equal(run.seconds.toFixed(3),'0.288');
+ assert.equal(run.changed,false);
+});
+test('Corner review shows the seated car up to the exact command causing release and leaves it out at the result',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const early=cornerSurvey(start,keys,.55,0,'recorded',0,'early').best;
+ const run=new CornerRun(start,keys,1,early,'recorded',true);
+ run.press('Space',0);run.update(900,null,0,0,.55,0);
+ assert.ok(run.view().loose);
+ const last=run.ticks-1;
+ const frame=run.reviewFrame(last),ref=start.create();
+ for(let i=0;i<last;i++)ref.tick(1,.55,0);
+ assert.equal(frame.view.loose,false);
+ assert.deepEqual(frame.view,run.view(ref));
+ ref.tick(frame.gas,.55,0);
+ assert.ok(ref.out);
+ assert.equal(run.reviewFrame(last+1),null);
+ assert.ok(run.view().loose);
+ assert.equal(run.reviewFrame(0).progress,0);
+});
+test('Corner review skips forecasts, free runs and interrupted attempts and bounds a full timeout',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0).best;
+ for(const settings of [null,{...trial,ticks:undefined},trial]){
+  const run=new CornerRun(start,keys,1,settings);
+  run.go(0);run.tick(0,.55,0);run.interrupt();
+  if(!settings?.ticks)assert.equal(run.checkpoints,undefined);
+  assert.equal(run.reviewFrame(0),null);
+ }
+ const long={...start,distance:100};
+ const forecast=cornerSurvey(long,keys,1,0).rows[0].cells[0];
+ const idle=new CornerRun(long,keys,1,forecast);
+ idle.go(0);idle.update(6000,null,0,0,1,0);
+ assert.equal(idle.status,'timeout');
+ assert.equal(idle.ticks,1200);
+ assert.equal(idle.checkpoints.length,25);
+ const last=idle.reviewFrame(1199);
+ assert.equal(last.gas,0);
+ assert.equal(idle.reviewFrame(1200),null);
+ assert.deepEqual(last,idle.reviewFrame(1199));
+});

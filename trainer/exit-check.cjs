@@ -197,7 +197,7 @@ app.whenReady().then(async()=>{
  }
  const manual=process.argv.includes('--manual');
  const timing=['cornerDeck','cornerManual','cornerAim','cornerMeasured','cornerTiming','cornerOffset','cornerPower','cornerState','cornerHint','cornerTarget','cornerForecast'];
- const traceFields=['cornerDeck','cornerTrace','cornerSample','cornerMoment','cornerLargest','cornerPlan','cornerInput','cornerEnd','cornerTarget','cornerForecast'];
+ const traceFields=['cornerDeck','cornerTrace','cornerSample','cornerMoment','cornerLargest','cornerPlan','cornerInput','cornerEnd','cornerTarget','cornerForecast','cornerReview','cornerTimeLabel','cornerLengthLabel','cornerState','cornerHint'];
  if(panel&&process.argv.includes('--trace')){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
   await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(5,true);tap(5,true);tap(8);tap(8);tap(8);tap(0);drawRun();0");
@@ -209,15 +209,28 @@ app.whenReady().then(async()=>{
   assert.deepEqual(await js(sample),['50 мс','100%','82%']);
   assert.deepEqual(await js("[read('cornerTime'),read('cornerEnd')]"),['0,288 с','265 мс']);
   await check('limited',traceFields);
-  await js("tap(14,true);0");
+  const info="[el('cornerState').dataset.state,read('cornerGas'),read('cornerLengthLabel'),read('cornerTimeLabel'),read('cornerReview')]";
+  await js("tap(3,true);drawRun();0");
+  assert.deepEqual(await js(info),['review','82%','Пройдено','Финиш','К итогу']);
+  const peak=await js("[read('cornerLength'),read('cornerSpeed'),read('cornerTime')]");
+  assert.ok(await js("read('cornerState').includes('50 мс')"));
+  await check('at-peak',traceFields);
+  await js("tap(3,true);drawRun();0");
+  assert.deepEqual(await js(info),['finished','82%','Участок','Время','К точке']);
+  await js("tap(14,true);drawRun();0");
   assert.deepEqual(await js(sample),['46 мс','0%','0%']);
-  await js("tap(15,true);tap(3);tap(1);0");
+  assert.deepEqual(await js(info),['review','0%','Пройдено','Финиш','К итогу']);
+  await js("tap(15,true);tap(3);tap(1);drawRun();0");
   assert.deepEqual(await js(sample),['50 мс','100%','82%']);
+  assert.deepEqual(await js("[read('cornerLength'),read('cornerSpeed'),read('cornerTime')]"),peak);
   await js("tap(0);squeeze(0,0);squeeze(40,1);squeeze(1700,1);0");
   assert.ok(await js("!shown('cornerTrace')&&read('cornerTime')==='0,265 с'"));
   await js("tap(0);squeeze(0,0);squeeze(40,1);squeeze(240,1);squeeze(440,0);squeeze(640,1);squeeze(1700,1);0");
   assert.deepEqual(await js(sample),['100 мс','100%','0%']);
   await check('lift',traceFields);
+  await js("tap(3,true);tap(8);tap(8);tap(8);drawRun();0");
+  assert.deepEqual(await js(info),['review','0%','Пройдено','Финиш','К итогу']);
+  await check('at-lift',traceFields);
   await js("tap(3);tap(2);drawRun();0");
   assert.ok(await js("!shown('cornerTrace')&&!shown('cornerPreset')"));
   assert.equal(error,undefined);
@@ -238,7 +251,14 @@ app.whenReady().then(async()=>{
    await js('squeeze('+(40+4*ms)+',1);squeeze(2000,1);0');
    assert.deepEqual(await js("[el('cornerState').dataset.state,read('cornerOffset'),shown('cornerActual')]"),[state,offset,ms<300]);
    assert.equal(await js("shown('cornerTrace')"),ms!==200);
-   if(ms!==200)await check('trace-'+ms,traceFields);
+   if(ms!==200){
+    await check('trace-'+ms,traceFields);
+    await js("tap(3,true);drawRun();0");
+    assert.equal(await js("read('cornerTimeLabel')"),ms===150?'Вылет':'Финиш');
+    await check('review-'+ms,traceFields);
+    await js("tap(3,true);drawRun();0");
+    assert.equal(await js("el('cornerState').dataset.state"),state);
+   }
    await check('manual-'+ms,timing);
   }
   await js("tap(0);drawRun();0");
@@ -451,6 +471,14 @@ app.whenReady().then(async()=>{
     const sample="[read('cornerMoment'),read('cornerPlan'),read('cornerInput')]";
     assert.deepEqual(await js(sample),['100 мс','80%','55%']);
     await check('difference',traceFields);
+    const result="[read('cornerLength'),read('cornerTime'),read('cornerSpeed'),read('cornerBest'),read('cornerGas')]";
+    const finish=await js(result);
+    hit('F');await until("el('cornerState').dataset.state==='review'");
+    assert.ok(await js("read('cornerGas')==='55%'&&read('cornerState').includes('100 мс')"));
+    const startPoint=await js(result);
+    assert.notEqual(startPoint[0],finish[0]);
+    assert.equal(startPoint[1],finish[1]);
+    await check('point',traceFields);
     hit('Left');await until("read('cornerMoment')==='96 мс'");
     assert.deepEqual(await js(sample),['96 мс','0%','0%']);
     hit('Right');await until("read('cornerMoment')==='100 мс'");
@@ -461,8 +489,15 @@ app.whenReady().then(async()=>{
     wc.sendInputEvent({type:'mouseMove',modifiers:['leftButtonDown'],...spot});
     await until("Number(el('cornerSample').value)>30");
     wc.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...spot});
+    await until("read('cornerState').includes(read('cornerMoment'))");
+    assert.notEqual((await js(result))[0],startPoint[0]);
     await check('cursor',traceFields);
     console.log('Gas trace at cursor',await js(sample));
+    const angle=await js("read('cornerAngle')");
+    hit('C');await until("read('cornerAngle')!=="+JSON.stringify(angle));
+    await check('overhead',traceFields);
+    hit('F');await until("el('cornerState').dataset.state==='finished'");
+    assert.deepEqual(await js(result),finish);
     hit('R');await until("!shown('cornerTrace')&&el('cornerState').dataset.state==='ready'");
    }
    if(manual){

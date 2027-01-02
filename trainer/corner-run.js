@@ -3,6 +3,9 @@ import {guided,unseated} from './motion.js';
 import {StagedThrottle,ThrottleHistory} from './stages.js';
 import {TriggerGate} from './joystick.js';
 import {LaneBrake} from './lane-brake.js';
+import {pressSnapshot} from './exit-trial.js';
+
+const checkpointTicks=48; // at most 0.2 s of physics to seek through
 
 // The selected log entry can belong to a different lane than the parked
 // car. Never select that lane on the live keyboard or brake controller.
@@ -44,7 +47,12 @@ export class CornerRun{
   this.trial=trial;this.changed=false;
   // Only a pilot following a completed forecast needs a trace. Limit it
   // to the common part of the two runs, including the last shared tick.
-  if(trial?.ticks)this.commands=new Uint16Array(trial.ticks);
+  if(trial?.ticks){
+   this.commands=new Float64Array(trial.ticks);
+   this.brakes=new Float64Array(trial.ticks);
+   this.steps=new Uint8Array(trial.ticks);
+   this.checkpoints=[];
+  }
   // Delay only the first opening in this disposable exercise. The clock,
   // braking, wear and the trigger continue to advance at 240 Hz.
   this.waitTicks=Math.round((trial?.delay??0)/(1000*dt));
@@ -128,7 +136,7 @@ export class CornerRun{
   const t=this.trial;
   return t?.brake!=null&&((!t.fixedChoke&&t.step!==step)||Math.abs(t.brake-brake)>.005);
  }
- tick(gas,brake,step){
+ tick(gas,brake=.55,step=0){
   if(!this.active)return;
   // The choke comparison pins the switch on this copy only. The trigger,
   // including the Pico trim and turbo, and the brake remain live.
@@ -145,7 +153,13 @@ export class CornerRun{
    }
   }else if(this.fullTick&&this.ticks===this.fullTick)this.changeAt=from;
   this.gas=gas;
-  if(this.commands&&this.ticks<this.commands.length)this.commands[this.ticks]=gasUnits(gas);
+  // Capture the seated car BEFORE the command, even when it causes
+  // a deslot. Keep analog precision until we draw the chart.
+  const i=this.ticks;
+  if(this.commands&&i<this.commands.length){
+   if(i%checkpointTicks===0)this.checkpoints.push(pressSnapshot(s));
+   this.commands[i]=gas;this.brakes[i]=brake;this.steps[i]=step;
+  }
   s.tick(gas,brake,step);
   this.ticks++;
   if(s.out){this.status='off';return}
@@ -159,8 +173,15 @@ export class CornerRun{
   }else if(this.seconds>=sectorSeconds)this.status='timeout';
   else if(this.ticks===this.waitTicks)this.opening=this.distance;
  }
- view(){
-  const s=this.car;
+ reviewFrame(tick){
+  if(!this.complete||this.status==='interrupted'||!this.commands||
+   !Number.isInteger(tick)||tick<0||tick>=this.ticks||tick>=this.commands.length)return null;
+  const block=Math.floor(tick/checkpointTicks);
+  const s=pressSnapshot(this.checkpoints[block]);
+  for(let i=block*checkpointTicks;i<tick;i++)s.tick(this.commands[i],this.brakes[i],this.steps[i]);
+  return {tick,progress:s.rollTravel-this.origin,speed:s.v,wheel:s.wheelSpeed,gas:this.commands[tick],view:this.view(s)};
+ }
+ view(s=this.car){
   const body=s.loose?unseated(s.loose,s.car):guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload,s.guideRise);
   return {body,exercise:true,wear:s.tyres,surface:s.contact.lane,distance:s.s,loose:!!s.loose,damage:s.damage,drive:s.driveTravel,roll:s.rollTravel};
  }
@@ -174,7 +195,7 @@ const gasUnits=gas=>Math.round(gas*1000+1e-8);
 export function compareGas(run){
  if(!run.commands||!run.complete||run.status==='interrupted')return null;
  const {trial,waitTicks,fullTick}=run;
- const actual=run.commands.subarray(0,run.ticks);
+ const actual=Uint16Array.from(run.commands.subarray(0,run.ticks),gasUnits);
  const plan=new Uint16Array(actual.length);
  let peak=0,gap=0;
  for(let i=waitTicks;i<actual.length;i++){
