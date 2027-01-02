@@ -4,10 +4,11 @@ import {bellFit} from './bell-fit.js';
 import {wingRail} from './wing-spec.js';
 import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
-import {foldedMount,forkAngle} from './folded-mount.js';
+import {formulaClock} from './formula-spec.js';
+import {formulaMount,foldedMount,forkAngle} from './folded-mount.js';
 import {juniorRail} from './fr4.js';
 import {clubRail} from './production.js';
-import {hawkClass,foldedForkClass} from './frame-family.js';
+import {hawkClass} from './frame-family.js';
 import {bldc,bellSpec} from './equipment.js';
 const tau=2*Math.PI;
 function wire(points,r){
@@ -234,22 +235,10 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   housing.push(cap.translate(0,0,mount-1.99));
  }else{
   // Leave the shaft and front bearing free through the fork.
-  const centres=4.05*mm;
-  const folded=foldedForkClass(id);
-  if(folded)foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink,
+  const parts={shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink};
+  if(f)formulaMount(parts);
+  else foldedMount({...parts,
    rail:id==='g7'?wingRail(setup.frame):hawkClass(id)?clubRail(setup.frame):id==='junior24'?juniorRail(setup.frame):undefined});
-  else{
-   const sole=-7.43,foot=sole+.62;
-   const tab=box(12,.62,5.6).translate(0,sole+.31,mount+1.9);
-   mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),-5.35-foot,.87).translate(0,(foot-5.35)/2,mount),
-    ...[-1,1].map(side=>box(1.92,6.6,.87).translate(side*centres,-2.05,mount)),
-    tab]);
-   for(const sign of [-1,1]){
-    const head=collar(.94*mm,.45*mm,.61*mm).translate(sign*centres,0,mount+.435+.305*mm);
-    const screw=rod(.68*mm,1.74*mm).translate(sign*centres,0,mount+.435-.87*mm);
-    mesh(shaft,'stator-screw',ink,[head,screw]);
-   }
-  }
   // The flat DoSlot and the taller 1105 use the same bolt pattern.
   // Leave two real holes open and retain the other two in the fork.
   const face=new T.Shape();
@@ -266,7 +255,7 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   }
   const centre=new T.Path();centre.absarc(0,0,2.72,0,tau);face.holes.push(centre);
   const flange=new T.ExtrudeGeometry(face,{depth:.91,bevelThickness:.05,bevelSize:.038,bevelSegments:2,curveSegments:7});
-  if(folded)flange.rotateZ(forkAngle);
+  flange.rotateZ(f?formulaClock:forkAngle);
   housing.push(flange.scale(mm,mm,mm).translate(0,0,mount-.435-1*mm));
  }
  mesh(shaft,'stator-hub',finish,housing);
@@ -285,14 +274,21 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  part(shaft,'lead-boot',boot.translate(0,sleeveY-.63*mm,rootZ),ink).userData.phases=phases;
  const phase=j=>new T.Vector3(.84*mm*j,sleeveY+.68*mm,rootZ).applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
  const phaseColor=j=>phases[j+1]?metal(phases[j+1],.09,.43):ink;
+ // Clear the whole rotating bell before dropping toward the PCB.
+ // Lead length and exit height follow the fitted can on the inline F1.
+ const route=(start,j)=>{
+  if(!f)return [start,start.clone().add(new T.Vector3(2,1.65,0))];
+  const high=seat.position.y+r+.93;
+  return [start,new T.Vector3(start.x+1.07,high,start.z),
+   new T.Vector3(seat.position.x-rear+1.05,high,j*1.67)];
+ };
  if(setup.board&&setup.board!=='club'){
   const pcb=eCom({id,setup,frame,part,combine,metal});
   for(let j=-1;j<=1;j++){
    const start=phase(j);
    const end=pcb.phase(j);
-   const exit=start.clone().add(new T.Vector3(2,1.65,0));
    const arc=new T.Vector3((start.x+end.x)/2,Math.max(start.y,end.y)+2,j*4.52);
-   add(phaseColor(j),wire([start,exit,arc,end.clone().add(new T.Vector3(-2,1.1,0)),end],.39*mm),0,0,0);
+   add(phaseColor(j),wire([...route(start,j),arc,end.clone().add(new T.Vector3(-2,1.1,0)),end],.39*mm),0,0,0);
    add(steel,new T.SphereGeometry(.83,10,8),end.x,end.y,end.z);
   }
   return pcb.power;
@@ -314,7 +310,7 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   traces.push(box(10,.064,.21).translate(.2,.37,1.24*j));
   const start=phase(j);
   const end=new T.Vector3(x-6.48,h+1.03,j*3.36);
-  const points=[start,start.clone().add(new T.Vector3(2,1.65,0)),new T.Vector3(-11,7.36,j*2.35),end];
+  const points=[...route(start,j),new T.Vector3(-11,7.36,j*2.35),end];
   add(phaseColor(j),wire(points,.39*mm),0,0,0);
   add(steel,new T.SphereGeometry(.97,9,7),end.x,end.y-.37,end.z);
  }

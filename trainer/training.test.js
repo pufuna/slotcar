@@ -4508,7 +4508,7 @@ test('SC54 reproduces aerodynamic trim, not client forces. Paint colour is neutr
  }
 });
 
-import {frontAxle,formulaParts,panEdge} from './formula-spec.js';
+import {frontAxle,formulaParts,panEdge,formulaFace} from './formula-spec.js';
 import {OrthographicCamera} from 'three';
 import {setPlanLens,frameLabel} from './inspection.js';
 test('The F1 plan view preserves a millimetre between the flag and the grid at every zoom',()=>{
@@ -6314,6 +6314,122 @@ for(const [frame] of frameList('junior24'))test('Laminate fork on '+frame+' rest
 
 for(const [frame] of frameList('g7'))test('G-7 fork on '+frame+' rests on its supports without touching the drive',()=>{
  checkForkRange(['g7'],frame);
+});
+
+test('Dubick F1 upright bolts to every outrunner on a fixed bridge clear of the rotating crown and pinion',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const all=process.env.FORMULA_MOUNT_SWEEP==='1';
+ try{
+  const id='f132',frame='dubick',opts=gearChoices(id,{frame});
+  for(const [unit] of bldc[id])for(const pinion of all?opts.pinion[1]:[6])for(const spur of all?opts.spur[1]:[27]){
+   const {setup,wheels,kit}=tunedProfile(id,null,{frame,unit,pinion,spur});
+   assert.deepEqual([setup.frame,setup.unit,setup.pinion,setup.spur],[frame,unit,pinion,spur]);
+   const car=buildModel(id,'mint',false,'black',false,setup);
+   car.showChassis(true);car.updateMatrixWorld(true);
+   const get=k=>car.getObjectByName(k);
+   const plate=get('outrunner-bracket'),shaft=get('motor-assembly'),hub=get('stator-hub');
+   const hardware=get('chassis').children.filter(o=>o.userData.frameCount);
+   const screws=get('stator-screw'),{lands,holes,back}=plate.userData;
+   const box=o=>new Box3().setFromObject(o,true);
+   const gap=(a,b)=>1000*(box(a).min.x-box(b).max.x);
+   const tooth=get('pinion'),gear=get('teeth');
+   const pin=gap(hub,tooth),crown=gap(plate,gear);
+   const axle=1000*box(get('motor-spindle')).min.x+44-wheels.axle/2;
+   assert.ok(pin>.2&&crown>.9&&axle>3,JSON.stringify({unit,pin,crown,axle}));
+   assert.ok(Math.abs((shaft.parent.position.x-back)-formulaFace)<.001);
+   assert.ok(Math.abs(box(tooth).getCenter(new Vector3()).x*1000+38.12)<.001);
+   assert.ok(Math.abs(box(get('motor-spindle')).min.x-box(tooth).min.x)<.0001);
+   const hit=(x,y,target)=>{
+    const start=shaft.localToWorld(new Vector3(x,y,back+2));
+    const axis=shaft.localToWorld(new Vector3(x,y,back)).sub(start).normalize();
+    return new Raycaster(start,axis,0,.0036).intersectObject(target,false).length>0;
+   };
+   assert.equal(holes.length,4);
+   for(const [i,[x,y]] of holes.entries()){
+    assert.ok(Math.abs(Math.hypot(x,y)-4.05)<.001&&Math.abs(Math.abs(x)-Math.abs(y))<.001);
+    assert.equal(hit(x,y,screws),i<2);
+    assert.ok(!hit(x,y,hub)&&!hit(x,y,plate));
+    for(let k=0;k<8;k++){
+     const a=k*Math.PI/4,bore=r=>hit(x+r*Math.cos(a),y+r*Math.sin(a),plate);
+     assert.ok(!bore(.68)&&bore(1.02));
+    }
+   }
+   for(let j=0;j<64;j++){
+    const t=j*Math.PI/32;
+    assert.ok(!hit(2.74*Math.cos(t),2.74*Math.sin(t),plate));
+   }
+   assert.equal(lands.length,2);
+   const height=(x,z)=>new Raycaster(new Vector3(x,0,z).multiplyScalar(.001),new Vector3(0,1,0),0,.002)
+    .intersectObjects(hardware,false).length;
+   withBareFrame(car,()=>{
+    assert.ok(plate.visible&&!hub.visible&&!screws.visible&&!get('stator-hex').visible);
+    // The full footprint lies on the 0.82 mm stamping, including its bevel.
+    assert.ok(Math.abs(box(plate).min.y*1000-1.815)<.001);
+    for(const [x,z] of lands)for(let k=0;k<16;k++){
+     const a=k*Math.PI/8;
+     assert.ok(height(x+1.23*Math.cos(a),z+1.23*Math.sin(a)));
+    }
+    assert.ok(height(-36,0)&&!height(-43,0));
+    // Check the cut along the full width of the moving bell where it
+    // drops below the top of the stamping.
+    const z=Math.sqrt(Math.max(0,(kit.bell.spec.bell/2)**2-(8.30-1.815)**2));
+    const bell=box(get('rotor-bell'));
+    for(const x of [bell.min.x,shaft.parent.position.x*.001,bell.max.x]){
+     for(const side of [-1,0,1])assert.ok(!height(x*1000,side*(z+.05)),'motor window '+unit);
+    }
+   },'mount');
+   assert.ok(hub.visible&&screws.visible&&get('stator-hex').visible);
+   if(all)console.log([id,unit,pinion,spur,...[pin,crown,axle].map(v=>v.toFixed(4))].join(','));
+   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+  }
+ }finally{delete globalThis.document}
+});
+
+import {bellFit} from './bell-fit.js';
+test('Dubick F1 phase leads clear the full bell envelope on both race meshes and all controllers',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const all=process.env.FORMULA_MOUNT_SWEEP==='1';
+ try{
+  const id='f132',frame='dubick';
+  for(const [unit] of bldc[id]){
+   const boards=catalogue(id,{frame,drive:'bldc',unit}).board[1];
+   for(const board of all?boards:[unit==='p12'?'auto':'club']){
+    const p=tunedProfile(id,null,{frame,unit,board});
+    assert.equal(p.setup.board,board);
+    const car=buildModel(id,'mint',false,'black',false,p.setup);
+    const centre=car.getObjectByName('motor-assembly').parent.position;
+    const spec=p.kit.bell.spec,fit=bellFit(spec);
+    const lo=centre.x-fit.lip-.16,hi=centre.x-fit.rear+.18;
+    const hardware=car.getObjectByName('chassis').children.filter(o=>o.name==='hardware');
+    const parts=runningParts(car);
+    function clearance(low){
+     let gap=Infinity;
+     for(const m of hardware){
+      const g=low&&parts.find(p=>p.mesh===m)?.low||m.geometry;
+      const pos=g.attributes.position,idx=g.index.array;
+      // Clip all three edges to the axial span including both rolled
+      // rims. Minimum height of the cut polygon bounds the entire face.
+      for(let i=0;i<idx.length;i+=3){
+       if(pos.getY(idx[i])<centre.y)continue;
+       for(let j=0;j<3;j++){
+        const a=idx[i+j],b=idx[i+(j+1)%3];
+        const x=pos.getX(a),u=pos.getX(b),y=pos.getY(a);
+        if(x>=lo&&x<=hi)gap=Math.min(gap,y);
+        for(const z of [lo,hi])if((x-z)*(u-z)<0)gap=Math.min(gap,y+(pos.getY(b)-y)*(z-x)/(u-x));
+       }
+      }
+     }
+     return gap-centre.y-spec.bell/2;
+    }
+    const gaps=[clearance(false),clearance(true)];
+    assert.ok(gaps.every(n=>n>.08&&Number.isFinite(n)),[unit,board,...gaps].join(' '));
+    if(all)console.log(['lead',unit,board,...gaps.map(v=>v.toFixed(5))].join(','));
+    car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+   }
+  }
+ }finally{delete globalThis.document}
 });
 
 import {leadDensity} from './ballast.js';
@@ -11499,14 +11615,6 @@ test('The stationary races clear the BLDC windings, rotating cap and shaft steps
     assert.ok(Math.abs(hub[1]-trim[0]-spec.length)<.002,label);
     const spacer=range(get('shaft-spacer'));
     assert.ok(spacer[0]>hub[1]-.001&&spacer[1]<get('motor-spindle').userData.shoulder*mm,label);
-    if(id==='f132'){
-     const screws=shaft.children.filter(m=>m.name==='stator-screw');
-     assert.equal(screws.length,2);
-     for(const m of screws){
-      m.geometry.computeBoundingBox();
-      assert.ok(Math.abs(Math.abs(m.geometry.boundingBox.getCenter(new Vector3()).x)*mm-4.05)<.001,label);
-     }
-    }
    }
    car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
   }
@@ -12188,7 +12296,7 @@ test('The compact deck matches every original groove and its distance UV, includ
  }
 });
 
-import {TubeGeometry,LineCurve3} from 'three';
+import {TubeGeometry,LineCurve3,CylinderGeometry,TorusGeometry} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {registerTurns,runningParts} from './shell-detail.js';
 
@@ -12216,6 +12324,40 @@ test('Middle view follows every tooth around the seam of both straight and taper
    else assert.deepEqual(out.slice(6*size*6+48*15*3),full.slice(6*n*pitch*6+48*15*6));
   }
  }
+});
+
+test('Middle view joins paired sectors of capped shafts, open tubes and crown rings with the original normals',()=>{
+ const post=new CylinderGeometry(.91,1.05,9,24),tube=new CylinderGeometry(1,1,7,32,1,true);
+ const rim=new TorusGeometry(6.14,.39,8,64),box=new BoxGeometry(1,1,1);
+ for(const g of [post,tube,rim]){
+  const parts=[box,g,box],full=registerTurns(mergeGeometries(parts),parts);
+  const [{low}]=runningParts(new Mesh(full));
+  assert.equal(low.index.count,2*box.index.count+g.index.count/2);
+  assert.equal(low.attributes.normal,full.attributes.normal);
+  const end=low.index.count-box.index.count,idx=low.index.array;
+  assert.deepEqual(idx.slice(0,box.index.count),full.index.array.slice(0,box.index.count));
+  assert.deepEqual(idx.slice(end),full.index.array.slice(-box.index.count));
+  const point=i=>new Vector3().fromBufferAttribute(low.attributes.position,idx[i]);
+  for(let i=box.index.count;i<end;i+=3){
+   const face=Triangle.getNormal(point(i),point(i+1),point(i+2),new Vector3());
+   for(let j=0;j<3;j++){
+    const normal=new Vector3().fromBufferAttribute(low.attributes.normal,idx[i+j]);
+    assert.ok(face.dot(normal)>.89,g.type+' cap or side flipped at '+i);
+   }
+  }
+  if(g===post){
+   // Each rim on a cap coincides exactly with the corresponding
+   // row around the side wall. Neither end can float over a gap.
+   const wall=box.index.count,cap=wall+72;
+   for(let j=0;j<12;j++){
+    assert.ok(point(wall+6*j).equals(point(cap+3*j)));
+    assert.ok(point(wall+6*j+1).equals(point(cap+36+3*j+1)));
+   }
+  }
+ }
+ for(const g of [new CylinderGeometry(1,1,8,23),new CylinderGeometry(2,0,9,32),
+  new CylinderGeometry(1,1,2,24,2),new TorusGeometry(6,.3,8,48,Math.PI),
+  new TorusGeometry(1,1,8,48)])assert.equal(runningParts(new Mesh(g)).length,0);
 });
 
 test('Middle view joins both rims of each stamped opening and preserves adjacent parts and winding',()=>{

@@ -1,6 +1,6 @@
 import {solder} from './joint-finish.js';
 import * as T from 'three';
-import {stayFoot,frontAxle,formulaParts,axleStand} from './formula-spec.js';
+import {stayFoot,frontAxle,formulaParts,axleStand,formulaFace} from './formula-spec.js';
 
 // Inline F1. X points to the flag. Keep the centre open beneath the gear,
 // with the axle carried by two folded tabs independent of the side pans.
@@ -41,6 +41,16 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
  }
  // Tabs bent upwards to receive the rear bearings. The hole is cut
  // through the stock, so it remains visible from the back and below.
+ if(dubick){
+  // F12026 underside. One continuous bridge between the motor
+  // window and the crown slot. The two front corners are chamfered.
+  const edge=[[-16.35,6.14],[-29,6.43],[-32,8.6],[-36,9.3],
+   [-36,sideEnd],[rear.x-4,sideEnd],[rear.x-4,4.14],[rear.x+6,4.14]];
+  const window=[[formulaFace,4.34],[-25.56,4.34],[-23.94,2.77]];
+  const slot=[[-46.6,12.88],[-39.34,12.88],[-39.34,13.65],[-46.6,13.65]];
+  const flip=path=>path.map(([x,z])=>[x,-z]).reverse();
+  sheet(steel,[...edge,...flip(edge)],[[...window,...flip(window)],slot,flip(slot)]);
+ }
  const cheek=stamping([[-4,.96],[10,.96],[8,3.54],[4,rear.y-1],[3,rear.y+2.35],
   [1,rear.y+3.46],[-1.85,rear.y+3.28],[-4,rear.y+1]],[arc(0,rear.y,2.46,48)],.88,.045).rotateX(-Math.PI/2);
  for(const s of [-1,1]){
@@ -87,16 +97,11 @@ export function formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,tita
   }
   // The Dubick has a closed rear plate with a slot for the crown.
   // Leave the large rectangular opening and the V on the Mack.
-  if(dubick){
-   side(steel,[[rear.x-4,4.14],[rear.x+6,4.14],[rear.x+6,.14],[-31,.14],[-31,5],
-    [-25,5],[-25,.14],[-16.35,.14],[-16.35,6.14],[-29,6.43],[-32,8.6],
-    [-36,9.3],[-36,sideEnd],[rear.x-4,sideEnd]],
-    [[[-46.6,12.88],[-39.34,12.88],[-39.34,13.65],[-46.6,13.65]]]);
-  }else if(mack){
+  if(mack){
    side(steel,[[rear.x-4,13],[rear.x+6,.2],[rear.x+9,.2],[rear.x+9,9.6],
     [-34,9.6],[-34,sideEnd],[rear.x-4,sideEnd]],
     [[[-44.9,12.96],[-37,3.48],[-37,12.96]]]);
-  }else{
+  }else if(!dubick){
    side(steel,[[rear.x-4,12.2],[-39.4,8.27],[-37,8.27],[-37,11.3],
     [-21,9.77],[-19.42,11.27],[-34.34,14.4],[-40,sideEnd],[rear.x-4,sideEnd]]);
    side(titanium,[[-33.79,.16],[-31.4,.16],[-31.4,9.6],[-33.79,9.6]]);

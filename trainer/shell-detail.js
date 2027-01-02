@@ -85,6 +85,16 @@ function sheetWall(g){
 function reducible(g){
  if(g.userData.toothRing)return true;
  if(g.type==='ExtrudeGeometry')return sheetWall(g);
+ if(g.type==='TorusGeometry'){
+  const p=g.parameters;
+  // Only full rings, not the deformed loops used for copper windings.
+  return p.radius>2*p.tube&&p.arc===2*Math.PI&&p.tubularSegments>=32&&p.tubularSegments%2===0;
+ }
+ if(g.type==='CylinderGeometry'){
+  const p=g.parameters;
+  return p.radiusTop>0&&p.radiusBottom>0&&p.heightSegments===1&&p.thetaLength===2*Math.PI&&
+   p.radialSegments>=20&&p.radialSegments%2===0&&g.index?.count===p.radialSegments*(p.openEnded?6:12);
+ }
  if(g.type==='TubeGeometry')return g.userData.lead||g.userData.phaseLead;
  return g.type==='LatheGeometry'&&g.parameters.segments>=24&&g.parameters.segments%2===0;
 }
@@ -100,6 +110,12 @@ export function registerTurns(geometry,parts){
   }else if(part.type==='ExtrudeGeometry'&&sheetWall(part)){
    const wall=part.groups[1];
    ranges.push({index:index+wall.start,wall:wall.count,saved:wall.count/3*2});
+  }else if(part.type==='CylinderGeometry'&&reducible(part)){
+   const length=part.index.count;
+   ranges.push({index,length,sides:part.parameters.radialSegments,saved:length/2});
+  }else if(part.type==='TorusGeometry'&&reducible(part)){
+   const {radialSegments:rows,tubularSegments:cols}=part.parameters;
+   ranges.push({index,base,rows,cols,ring:true,saved:3*rows*cols});
   }else if(part.type!=='ExtrudeGeometry'&&reducible(part)){
    const p=part.parameters,wire=part.type==='TubeGeometry';
    const rows=wire?p.tubularSegments:p.segments;
@@ -120,10 +136,36 @@ function alternate(original,ranges){
  const saved=ranges.reduce((n,r)=>n+r.saved,0);
  const index=new source.constructor(source.length-saved);
  let from=0,to=0;
- for(const {index:start,base,rows,cols,stride,wall,length,pitch,keep} of ranges){
+ for(const {index:start,base,rows,cols,stride,wall,length,pitch,keep,sides,ring} of ranges){
   // Preserve every unrelated part in the batch.
   index.set(source.subarray(from,start),to);
   to+=start-from;
+  if(sides){
+   // Pair adjacent side quads. Each cap has a separate centre for
+   // every triangle and opposite winding on the bottom face.
+   const cap=start+6*sides;
+   from=start+length;
+   for(let i=start;i<cap;i+=12){
+    index[to++]=source[i];index[to++]=source[i+1];index[to++]=source[i+8];
+    index[to++]=source[i+1];index[to++]=source[i+10];index[to++]=source[i+8];
+   }
+   for(let i=cap;i<from;i+=6){
+    const lower=i>=cap+3*sides;
+    index[to++]=source[lower?i+3:i];index[to++]=source[lower?i+1:i+4];index[to++]=source[i+2];
+   }
+   continue;
+  }
+  if(ring){
+   // Torus rows run around the wire, columns around its main axis.
+   // Preserve the entire small cross-section and its normals.
+   for(let i=0;i<rows;i++)for(let j=0;j<cols;j+=2){
+    const b=base+i*(cols+1)+j,a=b+cols+1;
+    index[to++]=a;index[to++]=b;index[to++]=a+2;
+    index[to++]=b;index[to++]=b+2;index[to++]=a+2;
+   }
+   from=start+6*rows*cols;
+   continue;
+  }
   if(keep){
    // Each strip on the rim has one indexed quad per angular step.
    // Read the two outer edges of each run, including the closing seam.

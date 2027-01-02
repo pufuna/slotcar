@@ -6,7 +6,7 @@ import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,axleStops,axleTravel} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
-import {aeolosConversion,brushlessInClubOnly,hawkClass,foldedForkClass} from './frame-family.js';
+import {aeolosConversion,brushlessInClubOnly,hawkClass} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {bellViews,bellReadings} from './bell-view.js';
 import {brushLabel,contactKeys} from './contacts.js';
@@ -525,8 +525,8 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
     kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
   }
-  const folded=foldedForkClass(id);
-  const hasFork=kit.brushless&&(folded||id==='prod24');
+  const folded=id!=='prod24';
+  const hasFork=kit.brushless;
   if(!hasFork&&partView==='mount')partView='ride';
   $('mountView').hidden=active!==0||!hasFork||openBell;
   $('mountView').textContent=partView==='mount'?'← Вернуть мотор и колёса':folded?'Рассмотреть стойку':'Рассмотреть стойку BSR';
@@ -656,7 +656,9 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('checkCar').textContent=kit.frame+' · '+kit.name;
    checkSheet($('checkRows'),kit);
   }
-  if(task()==='mount')$('kitDescription').textContent=id==='g7'?
+  if(task()==='mount')$('kitDescription').textContent=id==='f132'?
+   'У стойки Dubick четыре проушины. Два винта по диагонали крепят мотор. Между лапками видна перемычка перед коронной шестернёй.':
+   id==='g7'?
    (s.frame==='m531r'?'Лапки припаяны к стальному хвостовику опоры задней оси. ':
     'Две полые заклёпки удерживают лапки на алюминиевой раме. Поверните шасси, чтобы увидеть потай снизу. ')+
    'Два винта по диагонали крепят мотор к стойке.':

@@ -15,7 +15,7 @@ import {rearSpindle} from './axle-view.js';
 import {fitBearings} from './bearing-view.js';
 import {brushKit} from './contacts.js';
 import {brushMotion,fitBrushes} from './brush-view.js';
-import {formulaParts,panEdge} from './formula-spec.js';
+import {formulaParts,panEdge,formulaSeat} from './formula-spec.js';
 import {fitEuroField} from './euro-casing.js';
 import {euroField,formulaField,euroHousing} from './euro-field.js';
 import {hawkBell} from './hawk.js';
@@ -211,7 +211,7 @@ function assembly(car,id,setup){
   }
   for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
    .translate(5.88,0,-.95).rotateZ(tau*i/spur));
-  part(gear,'teeth',mergeGeometries(teeth),drive);
+  part(gear,'teeth',combine(teeth),drive);
   part(gear,'collar',sleeve(2.54,axleRadius+.016,3.3,.12),steel);
   part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,-1.02),ink);
  }
@@ -235,11 +235,14 @@ function assembly(car,id,setup){
  const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'||salon?productionMotor(setup?.can,setup):null;
  const tilt=-shaftAngle(id,setup,pair);
  // Fit between the two rear uprights in the narrower ES-32 chassis.
- const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?-25-rear.x-5.88:salon?18.7:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
+ // The inline motor moves relative to its fixed flange. Keep the
+ // pinion at the crown pitch circle, independent of motor depth.
+ const inlineX=f&&setup?.drive==='bldc'?formulaSeat(bellSpec(setup.unit).depth):-25;
+ const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?inlineX-rear.x-5.88:salon?18.7:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
  // The narrower Salon pinion runs 0.30 mm inboard of the spur
  // mid-plane. Keep the two pitch circles tangent at the new station.
  const inset=salon?.30:0;
- seat.position.set(f?-25:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
+ seat.position.set(f?inlineX:rear.x+(centre-pinionZ*Math.sin(tilt))*seat.scale.x,
   rear.y,f?0:bearing.position.z-(inset+pinionZ*Math.cos(tilt))*seat.scale.z);
  const seatX=seat.position.x,unitX=1000*car.scale.x;
  car.setMotorSeat=mm=>{seat.position.x=seatX+mm/unitX};
@@ -544,7 +547,7 @@ function assembly(car,id,setup){
   const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
   const blank=crownTooth(pitchRadius,.286,.33,faceWidth,root);
   for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
-  part(pinion,'pinion',mergeGeometries(cogs),brass);
+  part(pinion,'pinion',combine(cogs),brass);
  }else{
   const cut=runningPair({pair,count,spur,rake:-tilt,inset,shaft:shaftR,faceWidth,
    unit:gearMM,motorUnit:scaleMM,zUnit:1000*car.scale.z,prod});

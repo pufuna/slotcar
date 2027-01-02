@@ -247,7 +247,8 @@ export function pitScene(canvas,world,onLens=()=>{}){
    camera.fov=seated?55:36;
    const arch=task==='archLeft'?-1:task==='archRight'?1:0;
    const model=(bar||arch)&&seats.values().next().value.main;
-   const fork=mount&&model.getObjectByName('outrunner-bracket')?.userData.lands;
+   const bracket=mount&&model.getObjectByName('outrunner-bracket')?.userData;
+   const fork=bracket?.lands;
    const board=bar&&(task==='escTop'||task==='escBack')&&model.getObjectByName('esc');
    const pin=inspectPin(model,task);
    const front=frontViews.includes(task);
@@ -281,7 +282,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    const weightX=weigh&&model.getObjectByName('ballast')?.position.x;
    const center=task==='solder'?0:arch?axlePos.x*model.scale.x*.001:pin?(pin.p?.x??0)*model.scale.x*.001:front?frontAxle.x*.001:bridge?rearAxle.x*model.scale.x*.001:display?.detailX!=null?display.detailX*.001:board?board.position.x*model.scale.x*.001:weigh?(weightX||0)*model.scale.x*.001:fork?(fork[0][0]+fork[1][0])*.0005*model.scale.x:mount?-.044:support?-.051*model.scale.x:bar?(task==='frontBar'?.041:task==='rearBar'?-.023:-.019):rear?(task==='motor'?-.029:-.048):0;
    const frontZ=task==='frontMount'?0:task==='frontSplit'?31:28;
-   target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:datum?(model.position.z-datum.z)*.001:drawer ? .042 : fork?(model.position.z-10*model.scale.z)*.001:mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
+   target.set(x+center,height,arch?(model.position.z+arch*40*model.scale.z)*.001:pin?(model.position.z+(pin.z??0))*.001:front?(model.position.z+frontZ)*.001:datum?(model.position.z-datum.z)*.001:drawer ? .042 : fork?(model.position.z-(bracket.inline?0:10)*model.scale.z)*.001:mount?.109:task==='gear'?.139:detail ? .121 : 0).applyQuaternion(row.quaternion).add(row.position);
   }
   if(task!=='roll'){
    camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,yaw+row.rotation.y).add(target);
@@ -576,7 +577,9 @@ export function pitScene(canvas,world,onLens=()=>{}){
       // Aeolos frames to keep the soldered return in front of the fork.
       const car=seats.values().next().value.main;
       const outer=car.getObjectByName('mount-solder')?.userData.edge==='outer';
-      if(car.getObjectByName('outrunner-bracket')?.userData.lands){yaw=3.12;angle=.62}
+      const bracket=car.getObjectByName('outrunner-bracket')?.userData;
+      if(bracket?.inline){yaw=-1.24;angle=.48}
+      else if(bracket?.lands){yaw=3.12;angle=.62}
       else{yaw=outer?3.43:.58;angle=outer?.94:.43}
      }
      else if(task==='escTop'||task==='escBack'){yaw=0;angle=1.19}

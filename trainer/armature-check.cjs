@@ -1,4 +1,4 @@
-// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--mount [--club|--laminate|--wing]|--brushes|--bearings|--bushes|--junior [--play]] after npm run build.
+// Run electron armature-check.cjs [--shots DIRECTORY] [--small] [--mount [--club|--laminate|--wing|--formula]|--brushes|--bearings|--bushes|--junior [--play]] after npm run build.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
@@ -6,6 +6,7 @@ const fs=require('node:fs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 app.whenReady().then(async()=>{
  const mount=process.argv.includes('--mount');
+ const formula=mount&&process.argv.includes('--formula');
  const wing=mount&&process.argv.includes('--wing');
  const club=mount&&process.argv.includes('--club');
  const laminate=mount&&process.argv.includes('--laminate');
@@ -45,12 +46,12 @@ app.whenReady().then(async()=>{
   console.log(name);
  }
  await win.loadFile(file);
- const id=wing?'g7':laminate?'junior24':club?(small?'junior32':'prod32'):plain?'prod24':junior?'junior24':supports||mount?(small?'es32':'es24'):(small?'prod24':'es32');
+ const id=formula?'f132':wing?'g7':laminate?'junior24':club?(small?'junior32':'prod32'):plain?'prod24':junior?'junior24':supports||mount?(small?'es32':'es24'):(small?'prod24':'es32');
  const quality=small?'low':'high';
  await js(`Object.assign(localStorage,{course:'orsk',graphicsQuality:'${quality}',model:'${id}',
   'setup-es32':JSON.stringify({frame:'horky',rotor:'z25'}),'setup-prod24':JSON.stringify({arm12:'ps',carbon:'k476',spring:'c255',shunts:'silver'})});0`);
  if(mount){
-  const setup=wing?{frame:small?'wide':'m531r',drive:'bldc',unit:small?'d6h':'p20'}:
+  const setup=formula?{frame:'dubick',drive:'bldc',unit:small?'d6':'f32'}:wing?{frame:small?'wide':'m531r',drive:'bldc',unit:small?'d6h':'p20'}:
    laminate?{frame:small?'kolhoza':'one',drive:'bldc',unit:small?'p9':'ru9'}:
    club?{frame:small?'parma':'c1',drive:'bldc',unit:small?'p9':'adapter'}:
    {frame:small?'genesis':'dubick',drive:'bldc',unit:small?'zh12':'d6'};
@@ -70,7 +71,8 @@ app.whenReady().then(async()=>{
   await until("shown('mountView')");
   await js("el('mountView').scrollIntoView({block:'nearest'});click('mountView');0");
   await until("el('fitName').textContent.startsWith('Стойка')");
-  assert.match(await js("el('fitName').textContent"),wing?(small?/Wide Rail Xtra/:/M531R/):laminate?(small?/KOLHOZA/:/Стеклотекстолит/):club?(small?/Parma International/:/Cheetah 11/):small?/Mack Genesis/:/Dubick/);
+  assert.match(await js("el('fitName').textContent"),formula?/Dubick F1/:wing?(small?/Wide Rail Xtra/:/M531R/):laminate?(small?/KOLHOZA/:/Стеклотекстолит/):club?(small?/Parma International/:/Cheetah 11/):small?/Mack Genesis/:/Dubick/);
+  if(formula)assert.match(await js("el('kitDescription').textContent"),/четыре проушины/);
   if(wing)assert.match(await js("el('kitDescription').textContent"),small?/заклёпки/:/хвостовику/);
   if(laminate)assert.match(await js("el('kitDescription').textContent"),small?/заклёпки/:/фольге/);
   await shot('fork');

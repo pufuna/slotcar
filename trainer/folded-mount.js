@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {solder} from './joint-finish.js';
+import {formulaClock} from './formula-spec.js';
 import {socketHead} from './production-mount.js';
 
 // Approximate the two-ear brushless conversion in the BSCRA ES-32
@@ -8,8 +9,8 @@ import {socketHead} from './production-mount.js';
 export const forkAngle=-.52;
 const tau=Math.PI*2;
 const gauge=.56,bend=.94,half=3.25;
-const extrude=(shape,depth)=>new T.ExtrudeGeometry(shape,{depth:depth-.06,
- bevelThickness:.03,bevelSize:.026,bevelSegments:1,curveSegments:8});
+const extrude=(shape,depth,curveSegments=8)=>new T.ExtrudeGeometry(shape,{depth:depth-.06,
+ bevelThickness:.03,bevelSize:.026,bevelSegments:1,curveSegments});
 
 function upright(y,back,holes){
  const shape=new T.Shape();
@@ -29,15 +30,15 @@ function upright(y,back,holes){
  return extrude(shape,gauge).translate(0,0,back+.03);
 }
 
-function elbow(y,z){
+function elbow(y,z,span=half){
  // Quarter round seen from the side. The inside and outside radii
  // share a centre so the stock has constant thickness through the bend.
  const arc=new T.Shape();
  arc.absarc(0,0,bend,Math.PI,Math.PI*1.5);
  arc.absarc(0,0,bend-gauge,Math.PI*1.5,Math.PI,true);
  arc.closePath();
- return new T.ExtrudeGeometry(arc,{depth:2*half,curveSegments:7,bevelEnabled:false})
-  .rotateY(-Math.PI/2).translate(half,y,z);
+ return new T.ExtrudeGeometry(arc,{depth:2*span,curveSegments:7,bevelEnabled:false})
+  .rotateY(-Math.PI/2).translate(span,y,z);
 }
 
 function foot(z,y,tips,r,rivet){
@@ -120,6 +121,10 @@ export function foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium
  }
  const metal=part(shaft,'outrunner-bracket',combine(stock).scale(mm,mm,mm),steel);
  metal.userData={lands,holes,back};
+ fasteners({shaft,part,combine,rod,titanium,ink},holes,back,mm);
+}
+
+function fasteners({shaft,part,combine,rod,titanium,ink},holes,back,mm){
  const screws=[],recess=[];
  for(const [x,h] of holes){
   screws.push(rod(.68,1.50).translate(x,h,back+gauge-.75),
@@ -128,4 +133,44 @@ export function foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium
  }
  part(shaft,'stator-screw',combine(screws).scale(mm,mm,mm),titanium);
  part(shaft,'stator-hex',combine(recess).scale(mm,mm,mm),ink);
+}
+
+// F12026 has a closed eye, four round ears and two short returns.
+// Coordinates in the inline motor frame are already in mm. The cut
+// between the feet and the pinched sides follow the bare Dubick part.
+export function formulaMount(parts){
+ const {shaft,seat,mount,part,combine,steel}=parts;
+ const back=mount-.475,y=1.815-seat.position.y,h=y+bend;
+ const a=4.05*Math.cos(formulaClock),r=1.32,w=1.06;
+ const plate=new T.Shape();
+ plate.moveTo(-a-w,h);
+ plate.lineTo(-a-r,-a);
+ plate.bezierCurveTo(-3.13,-1.45,-3.13,1.45,-a-r,a);
+ plate.absarc(-a,a,r,Math.PI,Math.PI/2,true);
+ plate.bezierCurveTo(-1.45,3.13,1.45,3.13,a,a+r);
+ plate.absarc(a,a,r,Math.PI/2,0,true);
+ plate.bezierCurveTo(3.13,1.45,3.13,-1.45,a+r,-a);
+ plate.lineTo(a+w,h);plate.lineTo(a-w,h);
+ plate.bezierCurveTo(a-w,-2.83,-a+w,-2.83,-a+w,h);
+ plate.closePath();
+ const holes=[[-a,a],[a,-a],[-a,-a],[a,a]];
+ for(const [x,b,d] of [[0,0,2.86],...holes]){
+  const hole=new T.Path();
+  hole.absarc(x,b,d??.76,0,tau);
+  plate.holes.push(hole);
+ }
+ const stock=[extrude(plate,gauge,16).translate(0,0,back+.03)],lands=[];
+ for(const sign of [-1,1]){
+  const x=sign*a,z=back+bend,t=z+1.15;
+  const toe=new T.Shape();
+  toe.moveTo(-w,z);toe.lineTo(-.91,t);toe.absarc(0,t,.91,Math.PI,0,true);
+  toe.lineTo(w,z);toe.closePath();
+  stock.push(elbow(h,z,w).translate(x,0,0),
+   extrude(toe,gauge).rotateX(Math.PI/2).translate(x,y+gauge-.03,0),
+   tin(true,sign).scale(.75,1,.75).translate(x,y,t+.12));
+  lands.push([seat.position.x-t-.12,x]);
+ }
+ const metal=part(shaft,'outrunner-bracket',combine(stock),steel);
+ metal.userData={lands,holes,back,inline:true};
+ fasteners(parts,holes.slice(0,2),back,1);
 }

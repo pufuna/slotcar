@@ -8,6 +8,11 @@ export const frontViews=['frontMount','frontRim','frontSplit'];
 // Include the stock and the bevel under the upright, in the level jig.
 export const stayFoot=frame=>frame==='dubick'?{x:47.7,z:16.82}:{x:frame==='mack'?46.9:46.12,z:15.62};
 export const formulaRearX=-44;
+// Dubick F12026. The back edge of the motor opening locates the
+// upright. The flange is fixed even when the rotor stack is shorter.
+export const formulaFace=-33.03;
+export const formulaSeat=depth=>formulaFace+depth/2+2.525;
+export const formulaClock=-Math.PI/4;
 export function frontFoot(cut){
  const {x,back,tip,foot,bevel}=frontAxle;
  const sine=cut/(x-formulaRearX);
