@@ -16603,7 +16603,7 @@ test('Solder iron sits on the two real feet, clears the disconnected leads and r
 });
 
 import {RaceCalls} from './race-calls.js';
-import {phrases,takes,clipTime,voiceSequence} from './referee.js';
+import {phrases,takes,clipTime,voiceSequence,referee} from './referee.js';
 
 test('Three local takes per judge call rotate independently, even across a restart and an early decode',()=>{
  const next=voiceSequence();
@@ -21963,4 +21963,77 @@ test('Corner preview swaps only the selected strip of rubber and restores the li
  map.sync(1004);
  assert.deepEqual(map.bytes,image);
  map.texture.dispose();
+});
+
+test('Judge on track uses each take once per group with no repeated pair across restarts',()=>{
+ let seed=5;
+ const choose=voiceSequence(()=> (seed=seed*16807%2147483647)/2147483647);
+ const history=new Map();
+ for(let n=0;n<36;n++)for(const [key,clips] of Object.entries(takes)){
+  const group=history.get(key)??[];
+  const cold=n===0&&key==='ready';
+  const take=choose(key,cold);
+  if(cold)assert.equal(take,clips[0]);
+  assert.notEqual(group.at(-1),take);
+  group.push(take);
+  if(group.length%3===0)assert.deepEqual(new Set(group.slice(-3)),new Set(clips));
+  history.set(key,group);
+ }
+ const lines=history.get('start');
+ assert.ok(lines.some((take,i)=>i>=3&&take!==lines[i-3]));
+});
+test('Judge tone switches discard stale decoding and keep the live sequence separate from all three previews',async()=>{
+ const decodes=[],played=[];
+ const node=()=>({
+  connect(next){return next},disconnect(){},stop(){},
+  gain:{setTargetAtTime(){},setValueAtTime(){},cancelScheduledValues(){},linearRampToValueAtTime(){}},
+  Q:{},delayTime:{},frequency:{},
+  start(t,offset){played.push([this.buffer,offset])}
+ });
+ const context={sampleRate:24000,currentTime:0,createGain:node,createDelay:node,
+  createBiquadFilter:node,createBufferSource:node,
+  decodeAudioData:()=>new Promise((resolve,reject)=>decodes.push({resolve,reject}))
+ };
+ const wait=()=>new Promise(resolve=>setImmediate(resolve));
+ const judge=referee(),options={judgeGain:72,judgeMode:'race',reverb:0};
+ judge.connect(context,node());
+ judge.setTone('original');
+ judge.setTone('low');
+ judge.demo('under',1,options);
+ assert.equal(decodes.length,3);
+ decodes[2].resolve('opening');await wait();
+ decodes[0].resolve('obsolete');decodes[1].reject(new Error('stale'));await wait();
+ assert.equal(decodes.length,4);assert.equal(judge.failed,false);assert.equal(played.length,0);
+ decodes[3].resolve('low');await wait();
+ assert.deepEqual(played,[['low',clipTime(takes.under[0][0])]]);
+ judge.cancel();
+ const p={laps:[],clock:0},heat={countdown:3},race=[];
+ const demo=mode=>{
+  let take;
+  judge.demo('ready',1,options,(c,b,example)=>{
+   assert.equal(b.rest,'low');
+   take=example(mode)('ready');
+   return {frame:()=>false};
+  });
+  judge.auditionFrame(1,options);
+  return take;
+ };
+ for(let i=0;i<6;i++){
+  const h={...heat};
+  judge.frame(h,p,true,1,options,false);
+  race.push(played.at(-1)[1]);judge.cancel();
+  judge.demo('ready',1,options);
+  assert.equal(played.at(-1)[1],clipTime(takes.ready[i%3][0]));
+  judge.cancel();
+  for(const mode of ['start','field'])assert.equal(demo(mode),takes.ready[i%3]);
+ }
+ assert.equal(new Set(race.slice(0,3)).size,3);
+ assert.equal(new Set(race.slice(3)).size,3);
+ assert.notEqual(race[2],race[3]);
+ judge.setTone('original');
+ judge.demo('under',1,options);
+ decodes[4].resolve('first');await wait();
+ decodes[5].resolve('original');await wait();
+ assert.deepEqual(played.at(-1),['original',clipTime(takes.under[0][0])]);
+ judge.cancel();
 });

@@ -1,0 +1,94 @@
+"""Make the lower voice from the two 24 kHz mono PCM masters, before Opus.
+
+Run in trainer with python tools/bake_judge.py <directory-with-open.wav-and-opus.wav>.
+Requires numpy, scipy, praat-parselmouth and ffmpeg with libopus. Never stretch
+the calls: the announcer reserves short, fixed windows before the green light.
+"""
+
+from pathlib import Path
+import base64
+import json
+import subprocess
+import sys
+
+import numpy as np
+import parselmouth as pm
+from parselmouth.praat import call
+from scipy.io import wavfile
+
+HZ = 24000
+
+
+def f0(x):
+    pitch = pm.Sound(x, HZ).to_pitch_ac(pitch_floor=60, pitch_ceiling=315)
+    f = pitch.selected_array['frequency']
+    return f[f > 0]
+
+
+def lower(x):
+    pad = round(.08 * HZ)
+    sound = pm.Sound(np.pad(x, pad), HZ)
+    edit = call(sound, 'To Manipulation', .008, 65, 315)
+    tier = call(edit, 'Extract pitch tier')
+    count = call(tier, 'Get number of points')
+    hz = np.array([call(tier, 'Get value at index', i + 1) for i in range(count)])
+    # Keep the naturally low takes distinct. Scale each complete intonation
+    # curve together, including the rise and fall within stressed vowels.
+    scale = np.interp(np.median(hz), [108, 132, 155], [.956, .91, .891])
+    call(tier, 'Multiply frequencies', 0, sound.duration, scale)
+    call([tier, edit], 'Replace pitch tier')
+    y = call(edit, 'Get resynthesis (overlap-add)').values[0, pad:-pad].copy()
+    # Praat can move noise between adjacent unvoiced intervals. Retain the
+    # original attacks, fricatives and pauses outside the voiced regions.
+    times = np.array([call(tier, 'Get time from index', i + 1) for i in range(count)])
+    centres = np.rint(times * HZ).astype(int) - pad
+    edges = np.zeros(len(x) + 1)
+    np.add.at(edges, np.clip(centres - 300, 0, len(x)), 1)
+    np.add.at(edges, np.clip(centres + 300, 0, len(x)), -1)
+    voiced = (np.cumsum(edges[:-1]) > 0).astype(float)
+    window = np.hanning(337)
+    weight = np.convolve(voiced, window / window.sum(), mode='same')
+    y = x + (y - x) * weight
+    y *= np.linalg.norm(x) / np.linalg.norm(y)
+    return y
+
+
+def encode(pcm, path):
+    wavfile.write(path, HZ, np.rint(pcm * 32768).astype('<i2'))
+    ogg = path.with_suffix('.ogg')
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(path),
+                    '-c:a', 'libopus', '-b:a', '56k', '-application', 'audio',
+                    '-vbr', 'on', '-map_metadata', '-1', str(ogg)], check=True)
+    return base64.b64encode(ogg.read_bytes()).decode('ascii')
+
+
+def main(folder):
+    bank = json.loads(Path('referee-ru.json').read_text())
+    out, before, after = {}, [], []
+    for name in ['open', 'opus']:
+        sr, master = wavfile.read(folder / (name + '.wav'))
+        assert sr == HZ and master.ndim == 1 and master.dtype == np.int16
+        data = master.astype(float) / 32768
+        for key, (start, duration, _) in bank['cues'].items():
+            for n, (at, length) in enumerate([(start, duration), *bank['takes'][key]]):
+                if (at < bank['split']) != (name == 'open'):
+                    continue
+                i = round((at if name == 'open' else at - bank['split']) * HZ)
+                region = slice(i, i + round(length * HZ))
+                x = data[region]
+                y = lower(x)
+                a, b = f0(x), f0(y)
+                before.extend(a)
+                after.extend(b)
+                peak = np.max(np.abs(y))
+                print(key, n, len(x), round(np.median(a), 1), round(np.median(b), 1),
+                      round(peak, 3), round(len(b) / len(a), 3))
+                assert len(y) == len(x) == round(length * HZ) and peak < .99, key
+                data[region] = y
+        out[name] = encode(data, folder / ('low-' + name + '.wav'))
+    print('Pitch percentiles', np.percentile(before, [10, 50, 90]), np.percentile(after, [10, 50, 90]))
+    Path('referee-low.json').write_text(json.dumps(out, indent=1) + '\n')
+
+
+if __name__ == '__main__':
+    main(Path(sys.argv[1]))

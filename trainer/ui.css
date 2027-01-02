@@ -2571,6 +2571,9 @@ body:not(.gamepad) #truerHint span+span,.gamepad #truerHint span:first-child{dis
 
 #judgeControls{border-bottom:var(--line);padding-bottom:14px}
 #settingsPage #judgeControls label{border-bottom:0}
+#judgeOptions{display:flex;align-items:center;justify-content:space-between;gap:0 12px;flex-wrap:wrap}
+#settingsPage #judgeOptions label{gap:6px}
+#settingsPage #judgeOptions select{max-width:none;padding-inline:6px;font-size:13px}
 #settingsPage #judgeControls .note{margin:0 0 12px;font-size:13px;line-height:1.38}
 #soundCheck{margin-top:8px;background:var(--tile);border:var(--line);border-radius:12px;padding:12px;position:relative;overflow:hidden}
 #judgeModes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-bottom:10px}

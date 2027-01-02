@@ -1289,7 +1289,10 @@
 <label>Сигналы старта<input type="range" id="startGain"><output></output></label>
 <div id="judgeControls">
  <label>Голос судьи<input type="range" id="judgeGain"><output></output></label>
- <label>Объявления<select id="judgeMode"><option value="basic">Основные команды</option><option value="race">Ход заезда</option><option value="marshal">С вызовом маршалов</option></select></label>
+ <div id="judgeOptions">
+  <label>Тембр<select id="judgeTone" aria-label="Тембр судьи"><option value="low">Низкий</option><option value="original">Исходный</option></select></label>
+  <label>Объявления<select id="judgeMode"><option value="basic">Основные команды</option><option value="race">Ход заезда</option><option value="marshal">С вызовом маршалов</option></select></label>
+ </div>
  <p class="note" id="judgeHelp"></p>
  <label>Приглушать модели<input type="range" min="0" max="60" step="5" id="judgeDuck"><output></output></label>
  <label><input id="softStart" type="checkbox">Смягчить сигнал под голос судьи</label>

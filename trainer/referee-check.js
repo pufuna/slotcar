@@ -15,10 +15,30 @@ function levels(samples){
  }
  return {peak,rms:Math.sqrt(sum/samples.length)};
 }
-window.probeVoice=async rate=>{
+// Same take, level, room and timing. Two channels are unnecessary for
+// the mono voice. Leave the start and motors for the separate grid test.
+window.compareTones=async()=>{
+ const rate=48000,tones=['original','low'];
+ const c=new OfflineAudioContext(1,rate*16,rate);
+ const lines=[['ready',.08],['start',1],['under',1.9],['marshals',3.8],['last',4.98],['finish',6.58]];
+ for(const [i,tone] of tones.entries()){
+  const samples=await speechBuffer(c,null,tone);
+  const mic=microphone(c,c.destination,samples);
+  mic.level(.72,1,0);
+  for(const [key,t] of lines)mic.play(key,i*8+t);
+ }
+ const y=(await c.startRendering()).getChannelData(0);
+ window.pcm=Int16Array.from(y,v=>v*32767);
+ return lines.map(([key,t])=>{
+  const part=n=>y.subarray(Math.round((n+t)*rate),Math.round((n+t+takes[key][0][1])*rate));
+  const a=part(0),b=part(8);
+  return {key,original:levels(a),low:levels(b),difference:levels(a.map((x,i)=>x-b[i])).rms};
+ });
+};
+window.probeVoice=async (rate,tone)=>{
  const c=new OfflineAudioContext(1,rate*10,rate);
  let opening;
- const before=performance.now(),buffer=await speechBuffer(c,()=>opening=Math.round(performance.now()-before));
+ const before=performance.now(),buffer=await speechBuffer(c,()=>opening=Math.round(performance.now()-before),tone);
  const decoded=Math.round(performance.now()-before);
  const rows=Object.entries(takes).flatMap(([key,clips])=>clips.map(([start,length])=>{
   const offset=clipTime(start),b=offset===start?buffer.first:buffer.rest;

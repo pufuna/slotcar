@@ -42,13 +42,13 @@ export class SoundRun{
  }
 }
 
-export function listenToGrid(c,samples,game,mode,key){
+export function listenToGrid(c,samples,game,mode,key,choose){
  const run=new SoundRun(game,mode,key);
  // Repeat the same room reflections and brush noise for an A/B test.
  // The demo must not advance any random choices in a paused race.
  let desk,seed=5;
  const noise=()=> (seed=seed*16807%2147483647)/2147483647;
- const update=audioGraph(c,(ctx,out,cars,green)=>desk=microphone(ctx,out,samples,cars,green),noise);
+ const update=audioGraph(c,(ctx,out,cars,green)=>desk=microphone(ctx,out,samples,cars,green,choose),noise);
  return {
   get status(){return run},
   frame(volume,prefs,t=c.currentTime){

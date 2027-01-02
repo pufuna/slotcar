@@ -450,6 +450,10 @@ const settingsPage=settings({
  redraw:()=>{snap=true},
  zoom(value){if(value){zoom=value;localStorage.zoom=value}return zoom}
 });
+announcer.setTone(prefs.judgeTone);
+$('judgeTone').addEventListener('input',()=>{
+ announcer.setTone(prefs.judgeTone);judgePanel();
+});
 const audioLevel=()=>muted||prefs.muteBackground&&(!document.hasFocus()||document.hidden)?0:volume/100;
 for(const [title,keys] of [
  ['Заезд',['ready','start','last','ten','finish','session','change']],
@@ -486,7 +490,7 @@ for(const b of $('judgeModes').children)b.onclick=()=>{
 $('judgePlay').onclick=()=>{
  engine.unlock();
  const key=$('judgeExample').value;
- const grid=listenMode==='voice'?null:(c,samples)=>listenToGrid(c,samples,game,listenMode,key);
+ const grid=listenMode==='voice'?null:(c,samples,example)=>listenToGrid(c,samples,game,listenMode,key,example(listenMode));
  announcer.demo(key,audioLevel(),prefs,grid);
  clearTimeout(checkTimer);
  if(announcer.checking)checkTimer=setTimeout(serviceCheck,17);

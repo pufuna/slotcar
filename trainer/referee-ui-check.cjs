@@ -76,6 +76,8 @@ app.whenReady().then(async()=>{
   console.log(bounds);for(const [,width] of bounds)assert.ok(width<=1);
   assert.equal(await js("el('judgeGain').value"),'72');
   assert.equal(await js("el('judgeDuck').value"),'30');
+  assert.equal(await js("el('judgeTone').value"),'low');
+  assert.ok(await js("el('judgeOptions').scrollWidth<=el('judgeOptions').clientWidth+1"));
   assert.equal(await js("new Set([...el('judgeExample').options].map(o=>o.value)).size"),37);
   assert.equal(await js("el('judgeExample').querySelector('[value=marshals]').text"),'Маршалы!');
   assert.equal(await js("el('judgeMode').value"),'race');
@@ -90,7 +92,11 @@ app.whenReady().then(async()=>{
    await until("el('judgePlay').ariaPressed==='false'");
   }
   assert.ok(await js("new Set(offsets).size===3&&offsets[0]===offsets[3]"));
-  await js("slide('judgeExample','marshals');click('judgePlay');0");
+  await js("slide('judgeTone','original');click('judgePlay');0");
+  await until("clips.length===5&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("localStorage['prefs-judgeTone']==='original'&&offsets[4]===offsets[0]"));
+  await shot('original');
+  await js("slide('judgeTone','low');slide('judgeTone','original');slide('judgeTone','low');slide('judgeExample','marshals');click('judgePlay');0");
   await until("clips.includes('marshals')");
   await until("el('judgePlay').ariaPressed==='false'");
   await shot('marshals');
@@ -114,6 +120,13 @@ app.whenReady().then(async()=>{
   assert.deepEqual(await js('clips'),['under']);
   assert.deepEqual(await js('tones'),[660,660,660,1320]);
   await shot('field');
+  await js("click('judgePlay');0");
+  await until("clips.length===2&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("offsets.at(-2)===offsets[0]&&offsets.at(-1)===offsets[1]"));
+  await js("listen('voice');click('judgePlay');0");
+  await until("clips.length===3&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("offsets.at(-1)===offsets[0]"));
+  console.log('Both tones, rapid switching and separate audition takes OK');
   await js("clips.length=0;listen('start');slide('judgeGain',0);click('judgePlay');0");
   await until("tones.length>=5");
   await js("click('judgePlay');listen('voice');slide('judgeGain',87);0");
@@ -125,7 +138,8 @@ app.whenReady().then(async()=>{
   await until("clips.includes('lane8')");
   await js("slide('judgeGain',0);0");
   await until("el('judgePlay').disabled");
-  await js("click('judgePlay');click('defaults');0");
+  await js("click('judgePlay');slide('judgeTone','original');click('defaults');0");
+  assert.ok(await js("el('judgeTone').value==='low'&&localStorage['prefs-judgeTone']==='low'"));
   await until("el('judgeGain').value==='72'&&el('judgeDuck').value==='30'&&!el('judgePlay').disabled&&el('judgeMode').value==='race'");
   assert.deepEqual(await js('clips'),['lane8']);
   assert.ok(await js("el('softStart').checked"));

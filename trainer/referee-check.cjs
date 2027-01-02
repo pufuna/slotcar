@@ -10,8 +10,8 @@ app.whenReady().then(async()=>{
  await w.loadURL('about:blank');
  const js=code=>w.webContents.executeJavaScript(code);
  await js(code+';0');
- for(const rate of [44100,48000,96000]){
-  const m=await js('window.probeVoice('+rate+')');
+ for(const tone of ['original','low'])for(const rate of [44100,48000,96000]){
+  const m=await js('window.probeVoice('+rate+','+JSON.stringify(tone)+')');
   assert.equal(m.rows.length,111);
   assert.ok(m.bytes<14*1024*1024);
   for(const row of m.rows){
@@ -20,8 +20,25 @@ app.whenReady().then(async()=>{
   assert.ok(m.peak<1&&m.stop.rms>.05&&m.ready.rms>.05);
   assert.ok(Math.abs(m.ready.rms/m.half.rms-2)<.01);
   for(const k of ['tail','mute','pause'])assert.ok(m[k].peak<.0001,k+' '+m[k].peak);
-  console.log(rate,m.rows.length,m.peak,m.ready.rms,'opening / all ms',m.opening,m.decoded,'PCM bytes',m.bytes);
+  console.log(tone,rate,m.rows.length,m.peak,m.ready.rms,'opening / all ms',m.opening,m.decoded,'PCM bytes',m.bytes);
  }
+ const i=process.argv.indexOf('--out');
+ async function save(name,length){
+  if(i<0)return;
+  const blocks=[];
+  for(let n=0;n<length;n+=48000){
+   const a=await js('Array.from(window.pcm.subarray('+n+','+(n+48000)+'))');
+   blocks.push(Buffer.from(Int16Array.from(a).buffer));
+  }
+  fs.writeFileSync(path.join(process.argv[i+1],name+'.pcm'),Buffer.concat(blocks));
+ }
+ const comparison=await js('window.compareTones()');
+ for(const {key,original,low,difference} of comparison){
+  assert.ok(difference>.03&&original.peak<1&&low.peak<1,key);
+  assert.ok(Math.abs(20*Math.log10(low.rms/original.rms))<1,key);
+ }
+ console.log('Both tones, six pairs within 1 dB OK');
+ await save('tones',16*48000);
  const field=await js('window.probeField()');
  console.log('Car, bench and start ratios',JSON.stringify(field));
  for(const [i,n] of [1,.70,.40,1].entries()){
@@ -42,14 +59,6 @@ app.whenReady().then(async()=>{
  }
  assert.deepEqual(mix.events.map(e=>e.call),['ready','start',
   ...(incidents?['marshal1','marshals','pile']:['under']),'ready','start','last','finish']);
- const i=process.argv.indexOf('--out');
- if(i>0){
-  const blocks=[];
-  for(let n=0;n<mix.length;n+=48000){
-   const a=await js('Array.from(window.pcm.subarray('+n+','+(n+48000)+'))');
-   blocks.push(Buffer.from(Int16Array.from(a).buffer));
-  }
-  fs.writeFileSync(path.join(process.argv[i+1],'race.pcm'),Buffer.concat(blocks));
- }
+ await save('race',mix.length);
  app.exit(0);
 }).catch(err=>{console.error(err);app.exit(1)});
