@@ -24098,3 +24098,98 @@ test('Corner slip identifies inherited overspeed without attributing it to the n
  assert.equal(off.status,'off');
  assert.equal(cornerTimeline(off),null);
 });
+
+import {cornerHelp,helpTimeline} from './corner-help.js';
+test('Corner coach smooths the recorded reapplication and independently reaches the metre beyond the exit',async()=>{
+ const {s,r}=recordedReapplication(),[start]=cornerStarts(r);
+ const keys=cornerControls(),run=new CornerRun(start,keys);
+ run.press('Space',0);run.update(900,null,0,0,.55,0);
+ run.release('Space',900);
+ assert.equal(run.status,'off');
+ assert.deepEqual(run.departure,{clear:false,lateral:true});
+ const state=()=>JSON.stringify([run.view(),run.seconds,run.commands,run.steps,keys,s.tyres,s.mechanics,s.laps,exitCSV(r,3)]);
+ const before=state();
+ const help=await cornerHelp(run);
+ assert.deepEqual(help.option,{kind:'rise',ms:200,at:0});
+ assert.equal(help.change,0);
+ const ref=start.create(),example=help.example;
+ assert.equal(example.status,'finished');
+ assert.equal(example.seconds.toFixed(3),'0.285');
+ assert.ok(example.distance>=start.distance+1);
+ assert.ok(example.ticks>run.ticks);
+ for(let i=0;i<example.ticks;i++){
+  const g=Math.min(1,(i+1)/48);
+  assert.ok(Math.abs(g-example.commands[i])<1e-10);
+  ref.tick(g,.55,0);
+  assert.equal(ref.out,0);
+ }
+ assert.ok(Math.abs(example.car.rollTravel-ref.rollTravel)<1e-10);
+ const trace=helpTimeline(run,help);
+ assert.equal(trace.seconds,example.seconds);
+ assert.equal(trace.actualSeconds,run.seconds);
+ assert.equal(trace.actual.length,run.ticks);
+ assert.equal(trace.plan.length,example.ticks);
+ assert.equal(trace.actual[0],1000);assert.equal(trace.plan[0],21);
+ assert.equal(trace.plan[47],1000);
+ assert.equal(state(),before);
+ assert.equal(await cornerHelp(example),null);
+});
+test('Corner coach seeks the lift on the last powered stretch and cannot promote an estimate to a record',async()=>{
+ const {start,keys}=spinDrill('prod24','anaconda');
+ const run=new CornerRun(start,keys,.25);
+ run.press('Space',0);run.update(4000,null,0,0,.55,0);
+ assert.equal(run.status,'off');
+ assert.equal(await cornerHelp(run,()=>false),null);
+ const {change,example,option}=await cornerHelp(run);
+ assert.equal(option.kind,'lift');
+ assert.equal(change,46);
+ const point=example.reviewFrame(change);
+ assert.equal(point.progress.toFixed(2),'2.71');
+ assert.equal(point.gas,0);
+ assert.equal(run.reviewFrame(change).gas,1);
+ assert.deepEqual(point.view,run.reviewFrame(change).view);
+ assert.equal(example.seconds.toFixed(3),'0.399');
+ assert.equal(run.seconds.toFixed(3),'0.271');
+ assert.equal(example.status,'finished');
+ assert.ok(example.commands.subarray(change,example.ticks).every(g=>g===0));
+ assert.ok(run.view().loose);
+ assert.ok(!example.view().loose);
+});
+test('Corner coach retains brake and choke after release and honours the attempt condition',async()=>{
+ const {start,keys}=spinDrill();
+ for(const condition of ['recorded','clean','cold','tyres']){
+  const run=new CornerRun(start,keys,1,null,condition);
+  run.go(0);
+  while(run.active)run.tick(1,.48+.01*(run.ticks%6),run.ticks%31===3?2:0);
+  assert.equal(run.status,'off');
+  const {example}=await cornerHelp(run);
+  assert.equal(example.condition,condition);
+  assert.equal(example.status,'finished');
+  for(let i=0;i<example.ticks;i++){
+   const j=Math.min(i,run.ticks-1);
+   assert.equal(example.brakes[i],run.brakes[j]);
+   assert.equal(example.steps[i],run.steps[j]);
+  }
+  assert.notEqual(example.car.tyres,run.car.tyres);
+  assert.notEqual(example.car.contact.lane.film,run.car.contact.lane.film);
+ }
+});
+test('Corner coach refuses unproven finishes and preserves guide release flags after a hardware or key release',async()=>{
+ const c=circuit('ufa'),k=cornerControls();
+ const s=new Session(7,tunedProfile('g7'),c);
+ s.s=28.03;s.v=s.wheelSpeed=2.2;s.started=true;s.tyres.advance(1800);
+ s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/s.car.grip;
+ const gas=new StagedThrottle({});gas.select('ufa',1);gas.setRise(75,55);
+ for(let i=0;i<30&&!s.out;i++)practiceTick(s,gas.sample(1,dt),.55,0,false);
+ const report=lastExit(s.laps),[seed]=cornerStarts(report);
+ const run=new CornerRun({...seed,distance:500},k);
+ assert.equal(await cornerHelp(run),null);
+ run.go(0);
+ for(let i=seed.at;i<report.gas.length;i++)run.tick(report.gas[i]/100,.55,0);
+ run.release('Pointer',200);
+ assert.deepEqual(run.departure,{clear:true,lateral:false});
+ assert.equal(await cornerHelp(run),null);
+ const aborted=new CornerRun(seed,k);
+ aborted.go(0);aborted.tick(.35,.55,0);aborted.interrupt();
+ assert.equal(await cornerHelp(aborted),null);
+});

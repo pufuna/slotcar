@@ -593,6 +593,7 @@
   </section>
   <div id="cornerDeck" class="filmDeck">
    <div class="cornerTitleRow"><strong id="cornerState" role="status"></strong><span id="cornerHint"></span><button type="button" id="cornerTune" title="Проверить ступени газа на всём участке · T / Y">Подбор газа</button></div>
+   <div id="cornerAdvice" role="status" hidden><strong id="cornerAction"></strong><span id="cornerDetail"></span></div>
    <div id="cornerPreset" hidden>
     <strong id="cornerTarget"></strong><span id="cornerForecast"></span>
     <button id="cornerManual" type="button" aria-pressed="false" hidden title="Автоматический или ручной дожим · M / RB">Дожать самому</button>
@@ -603,7 +604,7 @@
    <div id="cornerTrace" hidden>
     <div class="traceReadings">
      <strong id="cornerMoment"></strong>
-     <span>Задание <b id="cornerPlan"></b></span>
+     <span><em id="cornerPlanName">Задание</em> <b id="cornerPlan"></b></span>
      <span>Ваш газ <b id="cornerInput"></b></span>
      <span title="На сколько скорость поверхности задних шин выше скорости модели вдоль паза" hidden>Пробуксовка <b id="cornerSlip"></b></span>
     </div>
@@ -631,14 +632,15 @@
    <div class="cornerMeters">
     <div><small id="cornerLengthLabel">Участок</small><b id="cornerLength"></b></div>
     <div><small id="cornerTimeLabel">Время</small><b id="cornerTime"></b></div>
-    <div><small>Лучшее</small><b id="cornerBest"></b></div>
+    <div><small id="cornerBestLabel">Лучшее</small><b id="cornerBest"></b></div>
     <div><small>Скорость</small><b id="cornerSpeed"></b></div>
     <div><small>Газ</small><b id="cornerGas"></b></div>
    </div>
-   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета">
+   <div class="cornerStrip" title="Красная отметка показывает место вылета. В расчёте ромб показывает место изменения газа.">
     <i id="cornerProgress"></i>
     <b id="cornerOpen" hidden title="Расчётное место подачи газа"></b>
     <b id="cornerMark"></b><b id="cornerFull" hidden title="Расчётное место дожима курка"></b>
+    <b id="cornerChange" hidden title="Место изменения газа в расчёте"></b>
     <b id="cornerActual" hidden title="Первый дожим пилота"></b>
    </div>
    <div class="filmButtons">
@@ -646,11 +648,13 @@
     <select id="cornerRate" aria-label="Скорость тренировки"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>
     <button id="cornerAngle" title="За моделью, сверху, сбоку, привод · C / View">За моделью</button>
     <button id="cornerRetry" title="Вернуть модель на исходную позицию · R / A">Заново</button>
+    <button id="cornerHelp" type="button" hidden title="Сравнить с расчётом успешного проезда · H / LB">Как пройти</button>
     <button id="cornerCoast" title="Начать без газа · G / X">Без газа</button>
     <button id="cornerPower" class="hot" title="Удерживайте левую кнопку мыши или пробел">Газ</button>
    </div>
    <div class="cornerKeys"><span>Пробел · газ</span><span>Z X V · ступени</span><span>R · заново</span><span>G · без газа</span><span>T · подбор газа</span></div>
    <div class="cornerPad">Курок · газ　 A · заново　 X · без газа　 Y · подбор газа　 View · камера　 ↑↓ · темп　 ←→ · старт</div>
+   <div class="cornerExampleKeys">Фиолетовый ромб — где изменить газ. В следующей попытке вы управляете моделью сами.</div>
   </div>
  </section>
  <section id="exitCinema" aria-label="Повтор вылета" hidden>

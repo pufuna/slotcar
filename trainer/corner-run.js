@@ -7,6 +7,9 @@ import {pressSnapshot} from './exit-trial.js';
 import {wheelspin} from './exit-trace.js';
 
 const checkpointTicks=48; // at most 0.2 s of physics to seek through
+function recordRelease(s,clear,lateral){
+ if(clear||lateral)this.departure={clear,lateral};
+}
 
 // The selected log entry can belong to a different lane than the parked
 // car. Never select that lane on the live keyboard or brake controller.
@@ -57,6 +60,7 @@ export class CornerRun{
    this.speeds=new Float64Array(size);
    this.wheels=new Float64Array(size);
    this.checkpoints=[];
+   this.observe=recordRelease.bind(this);
   }
   // Delay only the first opening in this disposable exercise. The clock,
   // braking, wear and the trigger continue to advance at 240 Hz.
@@ -166,7 +170,7 @@ export class CornerRun{
    this.commands[i]=gas;this.brakes[i]=brake;this.steps[i]=step;
    this.speeds[i]=v*3.6;this.wheels[i]=wheel;
   }
-  s.tick(gas,brake,step);
+  s.tick(gas,brake,step,this.observe);
   this.ticks++;
   if(s.out){this.status='off';return}
   if(this.distance>=this.goal){
@@ -179,12 +183,17 @@ export class CornerRun{
   }else if(this.seconds>=sectorSeconds)this.status='timeout';
   else if(this.ticks===this.waitTicks)this.opening=this.distance;
  }
- reviewFrame(tick){
+ stateAt(tick){
   if(!this.complete||this.status==='interrupted'||!this.commands||
    !Number.isInteger(tick)||tick<0||tick>=this.ticks||tick>=this.commands.length)return null;
   const block=Math.floor(tick/checkpointTicks);
   const s=pressSnapshot(this.checkpoints[block]);
   for(let i=block*checkpointTicks;i<tick;i++)s.tick(this.commands[i],this.brakes[i],this.steps[i]);
+  return s;
+ }
+ reviewFrame(tick){
+  const s=this.stateAt(tick);
+  if(!s)return null;
   return {tick,progress:s.rollTravel-this.origin,speed:s.v,wheel:s.wheelSpeed,gas:this.commands[tick],view:this.view(s)};
  }
  view(s=this.car){
@@ -197,7 +206,7 @@ export class CornerRun{
 // shaping. A forecast is a schedule, not the driver's physical travel.
 // Round exact half units consistently whether the ramp arrived through
 // repeated 240 Hz additions or was evaluated at a particular tick.
-const gasUnits=gas=>Math.round(gas*1000+1e-8);
+export const gasUnits=gas=>Math.round(gas*1000+1e-8);
 function gasTrace(run,spin){
  const {trial,waitTicks,fullTick}=run;
  const shared=Math.min(run.ticks,trial?.ticks??0);

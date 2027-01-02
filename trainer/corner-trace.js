@@ -1,6 +1,7 @@
 import {dt} from './simulation.js';
 import {cornerTimeline} from './corner-run.js';
 import {driveReadings} from './drive-meter.js';
+import {helpTimeline} from './corner-help.js';
 
 const $=id=>document.getElementById(id);
 const ms=seconds=>Math.round(seconds*1000)+' мс';
@@ -40,20 +41,21 @@ export function stepTrace(delta){
  field.stepUp(delta);
  field.oninput?.();
 }
-export function showTrace(run,select){
- const trace=cornerTimeline(run);
+export function showTrace(run,select,help=null,resume=null){
+ const trace=help?helpTimeline(run,help):cornerTimeline(run);
  if(!trace)return;
  const {plan,actual,peak,seconds,spin}=trace;
- $('cornerActualGas').setAttribute('d',path(actual,trace));
+ $('cornerActualGas').setAttribute('d',path(actual,trace,trace.actualSeconds));
  $('cornerPlannedGas').setAttribute('d',path(plan,trace,trace.planSeconds));
  $('cornerTrace').classList.toggle('hasSlip',!!spin);
+ $('cornerPlanName').textContent=help?'Расчёт':'Задание';
  $('cornerPlan').parentElement.hidden=!plan.length;
  $('cornerSlip').parentElement.hidden=!spin;
  $('cornerSlipPath').setAttribute('d',spin?slipRibbon(trace):'');
  $('cornerEnd').textContent=ms(seconds);
  const field=$('cornerSample');
- field.max=actual.length-1;
- field.value=peak<0?spin.start:peak;
+ field.max=Math.max(actual.length,plan.length)-1;
+ field.value=resume?.cursor??(peak<0?spin.start:peak);
  function mark(id,tick,label){
   const b=$(id);
   b.hidden=tick==null||tick<0;
@@ -61,7 +63,8 @@ export function showTrace(run,select){
   b.textContent=label;
   b.onclick=()=>{field.value=tick;field.oninput()};
  }
- mark('cornerLargest',peak,(spin?'Газ · ':'Пик расхождения · ')+ms(peak*dt));
+ $('cornerLargest').title=help?'Первое изменение газа в расчёте':'Первое максимальное расхождение с заданием';
+ mark('cornerLargest',peak,(help?'Изменение · ':spin?'Газ · ':'Пик расхождения · ')+ms(peak*dt));
  mark('cornerSlipStart',spin?.start,spin?.start?'Букс с '+ms(spin.start*dt):'С начала');
  mark('cornerSlipPeak',spin?.peak,spin&&'Пик · '+ms(spin.peak*dt));
  // A native range rounds to the nearest stop. These are intervals
@@ -83,9 +86,10 @@ export function showTrace(run,select){
   const i=field.valueAsNumber;
   $('cornerMoment').textContent=ms(i*dt);
   $('cornerPlan').textContent=i<plan.length?pct(plan[i]):'—';
-  $('cornerInput').textContent=pct(actual[i]);
+  $('cornerInput').textContent=i<actual.length?pct(actual[i]):'—';
   $('cornerCursor').style.left=((x(i,trace)+x(i+1,trace))*50)+'%';
-  let description=ms(i*dt)+(i<plan.length?', задание '+pct(plan[i]):'')+', ваш газ '+pct(actual[i]);
+  let description=ms(i*dt)+(i<plan.length?(help?', расчёт ':', задание ')+pct(plan[i]):'')+
+   (i<actual.length?', ваш газ '+pct(actual[i]):', ваша попытка завершена');
   if(spin){
    const excess=driveReadings(run.speeds[i],run.wheels[i],false)[2];
    const speed=(excess?'+':'')+(excess/10).toFixed(1).replace('.',',')+' км/ч';
@@ -99,11 +103,11 @@ export function showTrace(run,select){
  const button=$('cornerReview');
  function review(on){
   button.ariaPressed=String(on);
-  button.textContent=on?'К итогу':'К точке';
+  button.textContent=on?(help?'К финишу':'К итогу'):'К точке';
   select(on?field.valueAsNumber:null);
  }
  read();
- review(false);
+ review(!!help||!!resume?.reviewing);
  field.oninput=()=>{read();review(true)};
  button.onclick=()=>review(button.ariaPressed!=='true');
  $('cornerTrace').hidden=false;

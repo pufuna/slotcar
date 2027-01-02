@@ -6,6 +6,7 @@
 // --choke compares seven switch positions on the same recorded start.
 // --trace compares the selected gas profile with the actual command.
 // --slip with --panel or --spin checks the wheelspin strip in the drill.
+// --coach compares a failed attempt with a verified finish on its own copy.
 // --two-step checks a held trigger, the shift point and return to normal.
 // Add --manual to test the pilot's timing, gamepad and manual retry.
 // --brake checks the zero-throttle forecast and return to the original graph.
@@ -202,6 +203,45 @@ app.whenReady().then(async()=>{
  const slip=process.argv.includes('--slip');
  const slipFields=['cornerDeck','cornerTrace','cornerSlip','cornerSlipStart','cornerSlipPeak','cornerMoment','cornerReview','cornerState','cornerHint','cornerInput','cornerEnd','cornerSample'];
  const spinData="[read('cornerMoment'),read('cornerSlip'),read('cornerInput')]";
+ const coach=process.argv.includes('--coach');
+ const helpFields=['cornerDeck','cornerState','cornerHint','cornerAdvice','cornerAction','cornerDetail','cornerChange','cornerSample','cornerTrace','cornerHelp','cornerPlan','cornerInput','cornerReview','cornerTimeLabel','cornerBestLabel','cornerLength','cornerTime','cornerGas','cornerBest'];
+ const resultFields="[read('cornerTime'),read('cornerBest'),read('cornerLength'),read('cornerHint'),read('cornerGas'),read('cornerState')]";
+ const exampleFields="[read('cornerTime'),read('cornerBest'),read('cornerMoment'),read('cornerInput'),read('cornerPlan'),read('cornerGas')]";
+ if(panel&&coach){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  await js("openCase();click('bookExit');tap(10);drawRun();squeeze(0,0);squeeze(40,1);squeeze(2400,1);0");
+  assert.ok(await js("shown('cornerHelp')&&!shown('cornerTrace')&&read('cornerHint').includes('Боковая перегрузка')"));
+  const before=await js(resultFields);
+  await js("tap(4);0");
+  await until("drawRun()&&el('cornerState').dataset.state==='example'");
+  console.log('Smooth example',await js(exampleFields));
+  assert.deepEqual(await js(exampleFields),['0,285 с',before[0],'0 мс','100%','2,1%','2,1%']);
+  await check('smooth',helpFields);
+  await js("tap(15,true);drawRun();0");
+  assert.equal(await js("read('cornerMoment')"),'4 мс');
+  await js("tap(3,true);drawRun();0");
+  assert.equal(await js("read('cornerState')"),'Расчёт · финиш');
+  await js("tap(4);drawRun();0");
+  assert.deepEqual(await js(resultFields),before);
+  assert.ok(await js("!shown('cornerTrace')&&!shown('cornerChange')"));
+  await js("tap(4);drawRun();tap(0);drawRun();0");
+  assert.ok(await js("!shown('cornerHelp')&&!shown('cornerAdvice')&&read('cornerBest')==='—'&&shown('cornerChange')&&read('cornerHint').includes('200 мс')"));
+  await js("squeeze(0,0);squeeze(40,1);squeeze(2200,1);0");
+  assert.deepEqual(await js(resultFields),before);
+  await js("tap(1);el('lapBook').close();0");await sleep(100);
+  await js("spinCase();click('bookExit');tap(10);drawRun();squeeze(0,0);squeeze(40,1);squeeze(2000,1);tap(11);drawRun();0");
+  const mark=await js(spinData);
+  await js("tap(4);0");
+  await until("drawRun()&&el('cornerState').dataset.state==='example'");
+  assert.ok(await js("!shown('cornerSlip')&&read('cornerAction').includes('отпустите')"));
+  await check('coast',helpFields);
+  await js("tap(4);drawRun();0");
+  assert.deepEqual(await js(spinData),mark);
+  assert.ok(await js("shown('cornerSlip')&&el('cornerState').dataset.state==='review'"));
+  if(error)throw error;
+  console.log('Coaching, smooth ramp, release, restored cursor and retry OK');
+  return app.exit(0);
+ }
  if(panel&&slip){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
   await js("spinCase();click('bookExit');tap(10);drawRun();squeeze(0,0);squeeze(40,1);squeeze(1500,1);0");
@@ -467,6 +507,46 @@ app.whenReady().then(async()=>{
   await js("click('bookExit');0");
   const choke=process.argv.includes('--choke');
   const trace=process.argv.includes('--trace');
+  if(coach){
+   if(process.argv.includes('--compact'))w.setContentSize(920,560);
+   const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
+   const hit=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
+   hit('D');await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
+   wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+   await until("el('cornerState').dataset.state==='off'&&shown('cornerHelp')");
+   wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+   const before=await js(resultFields);
+   console.log('Deslot',before);
+   await check('failed',['cornerDeck','cornerState','cornerHint','cornerHelp']);
+   hit('H');await until("el('cornerState').dataset.state==='example'");
+   const example=await js(exampleFields);
+   console.log('Solution',example,await js("read('cornerAction')"));
+   assert.equal(example[1],before[0]);
+   assert.ok(await js("shown('cornerChange')&&read('cornerAction').includes('отпустите')"));
+   await check('change',helpFields);
+   hit('C');await until("read('cornerAngle')==='Сверху'");
+   hit('Left');await until("read('cornerGas')==='100%'");
+   hit('Right');await until("read('cornerGas')==='0%'");
+   await check('above',helpFields);
+   await js("el('cornerSample').value=el('cornerSample').max;el('cornerSample').oninput();0");
+   await until("read('cornerInput')==='—'&&read('cornerState').includes(read('cornerMoment'))");
+   await check('near',helpFields);
+   hit('F');await until("read('cornerState')==='Расчёт · финиш'");
+   assert.equal(await js("read('cornerTime')"),example[0]);
+   await check('finish',helpFields);
+   hit('H');await until("el('cornerState').dataset.state==='off'");
+   assert.deepEqual(await js(resultFields),before);
+   hit('H');await until("el('cornerState').dataset.state==='example'");
+   hit('R');await until("el('cornerState').dataset.state==='ready'");
+   assert.ok(await js("!shown('cornerTrace')&&!shown('cornerAdvice')&&read('cornerBest')==='—'&&shown('cornerChange')"));
+   await check('retry',['cornerChange','cornerHint','cornerState','cornerPower','cornerDeck']);
+   hit('R');await until("!shown('cornerChange')");
+   await js("tap(1);0");await until("shown('exitPosition')");
+   assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
+   if(error)throw error;
+   console.log('Coaching in 3D, change, finish, record and return OK');
+   return app.exit(0);
+  }
   if(slip){
    if(process.argv.includes('--compact'))w.setContentSize(920,560);
    const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");

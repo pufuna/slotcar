@@ -6,6 +6,8 @@ import {filmAngles as labels} from './exit-lens.js';
 import {driveMeter} from './drive-meter.js';
 import {dt} from './simulation.js';
 import {clearTrace,showTrace,stepTrace} from './corner-trace.js';
+import {cornerHelp} from './corner-help.js';
+import {exitReason} from './exit-trace.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v};
@@ -32,7 +34,7 @@ export function closeCorner(back){
  const panel=$('cornerRun');
  panel.onpointerdown=panel.onlostpointercapture=panel.onpointerup=panel.onpointercancel=null;
  panel.removeEventListener(motionEvent,pointerGas);
- for(const id of ['cornerBack','cornerRetry','cornerCoast','cornerAngle','cornerRate','cornerStart','cornerTune','cornerManual']){
+ for(const id of ['cornerBack','cornerRetry','cornerCoast','cornerAngle','cornerRate','cornerStart','cornerTune','cornerManual','cornerHelp']){
   $(id).onclick=$(id).onchange=null;
  }
  panel.hidden=true;
@@ -78,6 +80,9 @@ export function cornerKey(e){
   else if(e.code==='Space'||stageCodes.includes(e.code))e.preventDefault();
   return;
  }
+ if(e.code==='KeyH'&&!$('cornerHelp').hidden){
+  e.preventDefault();if(!e.repeat)$('cornerHelp').click();return;
+ }
  if(!$('cornerTrace').hidden){
   if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)$('cornerReview').click();return}
   if((e.code==='KeyB'||e.code==='KeyP')&&!$('cornerSlipPeak').hidden){
@@ -114,9 +119,76 @@ function chooseGas(){
   reset();
  });
 }
+function selectTick(tick){
+ drill.seek=tick;drill.dirty=true;
+}
+function helpView(on){
+ const {run,solution}=drill;
+ if(on)drill.saved=$('cornerTrace').hidden?null:{
+  cursor:$('cornerSample').valueAsNumber,reviewing:drill.seek!=null
+ };
+ clearTrace();
+ drill.review=drill.seek=null;
+ drill.example=on?solution.example:null;
+ drill.dirty=true;
+ drill.working=false;
+ $('cornerDeck').classList.toggle('example',on);
+ $('cornerHelp').ariaPressed=String(on);
+ set('cornerHelp',on?'Моя попытка':'Как пройти');
+ set('cornerRetry',on?'Заново с меткой':'Заново');
+ $('cornerChange').hidden=$('cornerAdvice').hidden=!on;
+ $('cornerMark').style.left=100*(on?run.distance:run.start.distance)/run.goal+'%';
+ if(on){
+  const {example,change,option}=solution;
+  const distance=example.reviewFrame(change).progress;
+  const place=distance<.005?'На старте':'На отметке '+fixed(distance)+' м';
+  const action=option.kind==='rise'?'темп набора 0–100% за '+option.ms+' мс':
+   option.kind==='cap'?'предел газа '+option.percent+'%':'отпустите газ до финиша';
+  set('cornerAction',place+' · '+action);
+  set('cornerDetail','Ваш вылет на '+fixed(run.distance)+' м');
+  $('cornerChange').style.left=100*distance/run.goal+'%';
+  drill.suggestion={distance,action};
+ }
+ showTrace(run,selectTick,on?solution:null,on?null:drill.saved);
+}
+async function requestHelp(){
+ const {run}=drill;
+ if(drill.choosing||run.status!=='off'||drill.working)return;
+ if(drill.solution){helpView(!drill.example);return}
+ drill.working=true;
+ const button=$('cornerHelp');
+ button.disabled=true;
+ set('cornerHelp','Расчёт…');
+ const active=()=>drill?.run===run;
+ const solution=await cornerHelp(run,active);
+ // A retry or a change of exercise discards the old calculation.
+ if(!active())return;
+ drill.working=false;
+ button.disabled=false;
+ set('cornerHelp','Как пройти');
+ if(!solution){
+  set('cornerAction','Финиш не найден');
+  set('cornerDetail','Попробуйте начать торможение раньше или изменить настройки в «Подборе газа».');
+  $('cornerAdvice').hidden=false;
+  button.hidden=true;
+  return;
+ }
+ drill.solution=solution;
+ if(!drill.choosing)helpView(true);
+}
 function reset(){
  clearTrace();
  drill.reviewed=false;
+ drill.cue=drill.suggestion=null;
+ set('cornerRetry','Заново');
+ drill.example=drill.solution=drill.saved=null;
+ drill.working=false;
+ $('cornerDeck').classList.remove('example');
+ $('cornerHelp').disabled=false;
+ $('cornerHelp').ariaPressed='false';
+ set('cornerHelp','Как пройти');
+ $('cornerAdvice').hidden=$('cornerChange').hidden=$('cornerHelp').hidden=true;
+ $('cornerCoast').hidden=false;
  drill.seek=drill.review=null;
  const start=drill.starts[$('cornerStart').selectedIndex];
  if(drill.run?.start!==start)drill.trial=null;
@@ -188,17 +260,29 @@ export function prepareCorner(stage,course,track,report,film,lane,position,retur
   start.hidden=starts.length===1;
   $('cornerTune').onclick=chooseGas;
   $('cornerManual').onclick=()=>{
-   if(drill.choosing||drill.run.active||drill.trial?.changeAt==null)return;
+   if(drill.choosing||drill.example||drill.run.active||drill.trial?.changeAt==null)return;
    drill.manual=!drill.manual;
    reset();
   };
   $('cornerBack').onclick=()=>closeCorner(true);
+  $('cornerHelp').onclick=requestHelp;
   $('cornerCoast').onclick=()=>drill.run.go(performance.now());
   $('cornerAngle').onclick=()=>{
    drill.angle=(drill.angle+1)%labels.length;
    set('cornerAngle',labels[drill.angle]);drill.dirty=true;
   };
-  start.onchange=$('cornerRate').onchange=$('cornerRetry').onclick=reset;
+  start.onchange=$('cornerRate').onchange=reset;
+  $('cornerRetry').onclick=()=>{
+   // Carry only the position and text into one retry. Do not copy the
+   // generated commands, brake, choke or finish into the pilot's run.
+   const cue=drill.example&&drill.suggestion;
+   reset();
+   if(cue){
+    drill.cue=cue;
+    $('cornerChange').hidden=false;
+    $('cornerChange').style.left=100*cue.distance/drill.run.goal+'%';
+   }
+  };
   panel.onpointerdown=e=>{
    if(drill.choosing||drill.pending||e.button||drill.pointer!=null||drill.run.complete)return;
    if(!e.target.closest('#cornerPower')&&(e.target!==panel||drill.manual))return;
@@ -263,7 +347,10 @@ export function drawCorner(redraw){
  if(!$('lapBook').open){closeCorner(false);return false}
  if(!drill.dirty&&!redraw)return true;
  drill.dirty=false;
- const {stage,track,angle,run,best}=drill;
+ const {stage,track,angle,example,best}=drill;
+ // Only drawing borrows the calculated run. The controller, retries
+ // and best times always belong to the pilot's real attempt.
+ const run=example??drill.run;
  // Resolve at most one seek per rendered frame, even when a mouse
  // delivers hundreds of pointer events each second.
  if(drill.seek==null)drill.review=null;
@@ -277,34 +364,43 @@ export function drawCorner(redraw){
   ready:run.gate.waiting?'Отпустите курок':'Дайте газ или начните без газа',
   running:run.waitLeft?'До газа '+Math.ceil(run.waitLeft)+' мс':distance,finished:'Участок пройден',off:'Вылет',timeout:'Время вышло',interrupted:'Попытка прервана'
  };
- set('cornerState',frame?'Разбор · '+Math.round(frame.tick*dt*1000)+' мс':caption[status]);
+ const at=frame&&Math.round(frame.tick*dt*1000)+' мс';
+ set('cornerState',example?'Расчёт · '+(frame?at:'финиш'):frame?'Разбор · '+at:caption[status]);
  if(run.manual)timing(run);
- set('cornerHint',frame?distance:run.manual&&status==='ready'?
+ set('cornerHint',example?'До финиша '+fixed(Math.max(0,goal-progress))+' м':frame?distance:run.manual&&status==='ready'?
   (document.body.classList.contains('gamepad')?'У ромба дожмите курок до упора.':'Дожмите у ромба. Мышью ведите слева направо.'):
   status==='ready'&&run.trial?.hold?
   (run.trial.changeAt==null?'По расчёту попытка закончится до дожима':'Удерживайте газ. Ромб — дожим на '+fixed(run.trial.changeAt)+' м.'):
   status==='ready'&&run.waitLeft?
   (run.trial.opening>0?'Удерживайте курок. Синяя отметка — подача газа.':'Удерживайте курок до конца паузы.'):
-  status==='ready'?'Цель — проехать метр за местом вылета':status==='off'?distance:
+  status==='ready'?'Цель — проехать метр за местом вылета':status==='off'?exitReason(run.departure)+' · '+distance:
   status==='running'&&run.trial?.hold&&!run.squeeze&&run.ticks<run.fullTick?'До дожима '+Math.ceil((run.fullTick-run.ticks)*1000*dt)+' мс':
   status==='running'?'Красная отметка — место вылета':status==='finished'?'Метр за местом вылета пройден':'Начните заново');
- $('cornerState').dataset.state=frame?'review':status;
+ if(drill.cue&&!done){
+  const left=drill.cue.distance-progress;
+  set('cornerHint',(left>.005?'Через '+fixed(left)+' м':'Сейчас')+' · '+drill.cue.action);
+ }
+ $('cornerState').dataset.state=example?'example':frame?'review':status;
  set('cornerLengthLabel',frame?'Пройдено':'Участок');
  set('cornerLength',fixed(frame?progress:goal)+' м');
- set('cornerTimeLabel',frame?(status==='off'?'Вылет':status==='timeout'?'Лимит':'Финиш'):'Время');
+ set('cornerTimeLabel',example?'Расчёт финиша':frame?(status==='off'?'Вылет':status==='timeout'?'Лимит':'Финиш'):'Время');
  set('cornerTime',fixed(run.seconds,3)+' с');
- set('cornerBest',record==null?'—':fixed(record,3)+' с');
+ set('cornerBestLabel',example?'Ваш вылет':'Лучшее');
+ set('cornerBest',example?fixed(drill.run.seconds,3)+' с':record==null?'—':fixed(record,3)+' с');
  set('cornerSpeed',fixed(speed*3.6,1)+' км/ч');
- set('cornerGas',frame?$('cornerInput').textContent:Math.round(run.gas*100)+'%');
+ set('cornerGas',frame?$(example?'cornerPlan':'cornerInput').textContent:Math.round(run.gas*100)+'%');
  $('cornerProgress').style.width=Math.min(100,progress/goal*100)+'%';
  $('cornerCoast').disabled=status!=='ready';
  $('cornerRate').disabled=$('cornerStart').disabled=run.active;
  $('cornerTune').disabled=run.active;
  $('cornerManual').disabled=run.active;
- if(done)forecast(run);
+ if(done&&!example)forecast(run);
  if(done&&!drill.reviewed){
   drill.reviewed=true;
-  showTrace(run,tick=>{drill.seek=tick;drill.dirty=true});
+  $('cornerChange').hidden=true;
+  $('cornerCoast').hidden=status==='off';
+  $('cornerHelp').hidden=status!=='off';
+  showTrace(run,selectTick);
  }
  $('cornerPower').disabled=done;
  $('cornerPower').classList.toggle('pressed',!!run.gas&&!done);
