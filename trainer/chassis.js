@@ -91,11 +91,17 @@ export function fitMounts(car,id,setup){
  assembly(car,id,setup);
  const offsets=body.map(m=>m.position.z);
  const flex=closedArch(id)&&archView(id,body,car);
- const finish=bindFinish(car);
+ const cover={value:0};
+ const finish=bindFinish(car,cover);
  const applyCarbon=brushMotion(car.getObjectByName('motor-assembly'));
  const heights=body.map(m=>m.position.y),unit=1000*drives[id].scale;
  let float=0,raised=0;
+ function shade(){
+  const strength=id==='f132'?0:id==='g7'?.46:1;
+  cover.value=car.showLeads?0:strength*(1-T.MathUtils.smoothstep(raised+float,0,24));
+ }
  function lift(){
+  shade();
   for(let i=0;i<body.length;i++){
    // Pin heads stay on the tubes as the cut shell moves around them.
    body[i].position.y=heights[i]+(raised+(body[i]===mesh?0:float))/unit;
@@ -114,6 +120,7 @@ export function fitMounts(car,id,setup){
  car.liftCover=mm=>{raised=mm;lift()};
  car.showChassis=visible=>{
   car.showLeads=visible;
+  shade();
   car.syncLeads();
   car.getObjectByName('frame-contact').visible=visible;
   car.getObjectByName('shadow').visible=!visible;

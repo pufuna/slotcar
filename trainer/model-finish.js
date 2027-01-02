@@ -5,7 +5,10 @@ import {specular,roomUniforms,modelExposure} from './light.js';
 
 // Left and right in the pilot's frame. Only the stamped stock is
 // reflected with the anglewinder. Shell coordinates already match the car.
-export function bindFinish(car){
+export function bindFinish(car,cover){
+ // Reference the root, never the rotating spindle, motor or wheel.
+ // Three updates this matrix in world metres and in the bench's mm.
+ const shellWorld={value:car.matrixWorld};
  const state={value:new T.Vector4(0,0,0,0)};
  const copper=car.getObjectByName('commutator')?.material;
  if(copper)copper.collectorWear={value:0};
@@ -14,6 +17,7 @@ export function bindFinish(car){
   const m=o.material;
   if(!m?.finishState)return;
   m.finishState=state;
+  if(m.enclosure)m.enclosure={shellWorld,shellCover:cover};
   if(m.frameHand)m.frameHand.value=hand;
  });
  return (damage,m)=>{
@@ -33,6 +37,7 @@ export function bindFinish(car){
 function surface(material,key,fragment,sheetVertices=0){
  material.laneLight={value:new T.Color(1,1,1)};
  if(key!=='cutLexan')material.finishState={value:new T.Vector4(0,0,0,0)};
+ if(key==='hardware')material.enclosure={shellWorld:{value:new T.Matrix4()},shellCover:{value:0}};
  if(sheetVertices)material.frameHand={value:1};
  material.customProgramCacheKey=()=>key;
  material.onBeforeCompile=shader=>{
@@ -40,10 +45,11 @@ function surface(material,key,fragment,sheetVertices=0){
   Object.assign(shader.uniforms,{modelExposure,laneLight:material.laneLight,clubImage,clubReady,sheetVertices:{value:sheetVertices}});
   const hardware=key==='hardware';
   if(material.finishState)shader.uniforms.finishState=material.finishState;
+  if(hardware)Object.assign(shader.uniforms,material.enclosure);
   if(hardware)shader.uniforms.collectorWear=material.collectorWear??{value:0};
   if(hardware)shader.uniforms.frameHand=material.frameHand??{value:1};
   const varyings='varying vec3 panelPos; varying vec3 P; varying vec3 along; varying float brushed;\n'+
-   (hardware?'varying vec2 joint;\n':'');
+   (hardware?'uniform mat4 shellWorld; uniform float shellCover; varying float recess; varying vec2 joint;\n':'');
   shader.vertexShader='uniform float sheetVertices;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    panelPos=position;
@@ -51,6 +57,13 @@ function surface(material,key,fragment,sheetVertices=0){
    along=normalize(modelMatrix[0].xyz);
    brushed=float(gl_VertexID)<sheetVertices?1.:0.;
    ${hardware?`
+    // Distance from the tail, in mould coordinates. Project onto each
+    // column independently for the nonuniform ES-32 and reflected frames.
+    vec3 dp=P-shellWorld[3].xyz;
+    vec3 ex=shellWorld[0].xyz,ez=shellWorld[2].xyz;
+    float depth=dot(dp,ex)/dot(ex,ex);
+    float across=abs(dot(dp,ez)/dot(ez,ez));
+    recess=shellCover*smoothstep(-84.,-20.,depth)*(1.-smoothstep(27.,40.,across));
     if(uv.x<${raceTag}.0+.5 && uv.x>${cageTag}.0-.5){
      float tag=floor(uv.x+.5);
      vec2 radial=vec2(8.*(uv.x-tag),uv.y);
@@ -249,7 +262,19 @@ export function metal(color,metalness=.38,roughness=.32,sheetVertices=0){
    }else if(joint.x>2.5&&joint.x<3.5){
     float path=(1.-smoothstep(.90,1.02,abs(panelPos.z)))*smoothstep(2.31,2.38,length(panelPos.xy));
     outgoingLight*=joint.y*(1.-.66*collectorWear*path);
-   }else outgoingLight*=1.-.34*pan;`,sheetVertices);
+   }else outgoingLight*=1.-.34*pan;
+   // Light enters through the cut under the rear spoiler. Block the
+   // ceiling reflection deep in the chassis, retaining a soft strip
+   // from the opening on turned and rolled metal. Ease off when the
+   // close-up depth map is already shading the same parts.
+   vec3 reflected=reflect(-V,N);
+   float aft=-dot(reflected,normalize(shellWorld[0].xyz));
+   float rise=dot(reflected,normalize(shellWorld[1].xyz));
+   float window=smoothstep(.56,.94,aft)*(1.-smoothstep(.09,.38,abs(rise-.12)));
+   float polished=smoothstep(.12,.54,metalness);
+   float fill=.64-.52*contactStrength;
+   outgoingLight*=1.-recess*fill*(1.-.46*window);
+   outgoingLight+=recess*polished*window*vec3(.31,.32,.34);`,sheetVertices);
 }
 
 export function lacquer(options,backing=false){
@@ -265,8 +290,16 @@ export function lacquer(options,backing=false){
     // Pigment is sprayed inside the mould. Diffuse overspray and a soft
     // opening-side reflection replace the uniform dark back face.
     float opening=smoothstep(57.,85.,-panelPos.x);
-    vec3 primer=mix(vec3(.048,.043,.039),diffuseColor.rgb,.092);
-    outgoingLight=primer*(.44+.64*opening)+vec3(.015,.018,.021)*rim;
+    // Only the broad colour of the paint shows through the backing.
+    // Use a common physical scale at both texture sizes so that tiny
+    // lettering, printed wheels and race stickers cannot read in reverse.
+    vec3 tint=diffuseColor.rgb;
+    #ifdef USE_MAP
+     float lod=max(0.,log2(float(textureSize(map,0).x))-3.6);
+     tint=textureLod(map,vMapUv,lod).rgb;
+    #endif
+    vec3 primer=mix(vec3(.048,.043,.039),tint,.064);
+    outgoingLight=primer*(.24+.84*opening)+vec3(.009,.011,.014)*rim;
     if(detailLevel>1.5){
      vec2 uv=panelPos.xz+vec2(.46,.79)*panelPos.y;
      outgoingLight*=.86+.28*texture2D(grainMap,uv*.009).b;

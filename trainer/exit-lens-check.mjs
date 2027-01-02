@@ -7,13 +7,16 @@ import assert from 'node:assert/strict';
 import {lane,circuit,edge,venues} from './track.js';
 import {deckThickness} from './lanes.js';
 import {tunedProfile} from './setup.js';
+import {wheelKit} from './wheel-kit.js';
+import {drives} from './drive.js';
+import {formulaRearX} from './formula-spec.js';
 import {classes} from './classes.js';
 import {Session} from './simulation.js';
 import {guided,unseated} from './motion.js';
-import {driveAngle,filmAngles,filmLens,pairLens} from './exit-lens.js';
-import {Box3,Ray,Vector3 as V,PerspectiveCamera,OrthographicCamera} from 'three';
+import {driveAngle,filmAngles,filmLens,pairLens,tailLens} from './exit-lens.js';
+import {Box3,Euler,Ray,Vector3 as V,PerspectiveCamera,OrthographicCamera} from 'three';
 const cam=new PerspectiveCamera(35,16/9,.005,50);
-const aim=new V(),temp=new V(),ray=new Ray();
+const aim=new V(),temp=new V(),ray=new Ray(),normal=new V();
 for(const {id} of venues){
  const c=circuit(id),w=c.halfDeck,r=c.rail;
  const spans=[];
@@ -41,11 +44,18 @@ for(const {id} of venues){
  }
  const root=tree(spans);
  function hit(node,far,lens=cam){
+  // Off-axis rays cross the camera's clipping plane later than
+  // centre rays. The running surface is never clipped by throughRail.
+  const cut=lens.userData.railCut;
+  const near=cut?cut/lens.getWorldDirection(normal).dot(ray.direction)-lens.near:0;
+  return intersect(node,far,near);
+ }
+ function intersect(node,far,clip){
   if(!ray.intersectsBox(node.b))return;
-  if(!node.parts)return hit(node.l,far,lens)||hit(node.r,far,lens);
+  if(!node.parts)return intersect(node.l,far,clip)||intersect(node.r,far,clip);
   for(const p of node.parts){
    const [a,b,c,d]=p.points;
-   const near=p.fascia?(lens.userData.railCut??lens.near)-lens.near:0;
+   const near=p.fascia?clip:0;
    if(ray.intersectTriangle(a,b,c,false,temp)){
     const depth=temp.distanceTo(ray.origin);
     if(depth>=near&&depth<far)return p;
@@ -107,14 +117,39 @@ for(const {id} of venues){
  assert.deepEqual(bad,filmAngles.map(()=>0),id+" replay camera looks through track geometry");
  // Follow each actual deslot all the way to rest. A body can spin
  // broadside and stop in front of the lens after a wall strike.
+ let tailRays=0;
+ const rotation=new Euler();
+ const compact=process.argv.includes('--compact');
+ if(compact)cam.aspect=4/3;
+ const tailCheck=(body,car,axle)=>{
+  tailLens(cam,{body,compact},car);
+  rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
+  for(const z of [-axle.edge,0,axle.edge]){
+   aim.set(axle.x,axle.y,z).applyEuler(rotation);
+   aim.x+=body.x;aim.y+=body.y+.0001;aim.z+=body.z;
+   ray.origin.copy(cam.position);
+   ray.direction.subVectors(aim,cam.position).normalize();ray.recast(cam.near);
+   const block=hit(root,ray.origin.distanceTo(aim)-.002);
+   assert.ok(!block,[id,car.id,body.x,body.z,z,block?.j,block?.k,block?.sign].join(' '));
+   tailRays++;
+  }
+ };
  let slides=0,frames=0;
  for(const {id:model} of classes)for(let i=0;i<c.lanes;i++){
   const s=new Session(i,tunedProfile(model),c),scale=s.car.scale;
+  const kit=wheelKit(model,s.car.setup);
+  const unit=model==='es32'?.00081:drives[model].scale;
+  const axle={x:(model==='f132'?formulaRearX:-51)*unit,y:kit.radius*.001,edge:(kit.edge-kit.rim.width)*.001};
+  for(let j=0;j<600;j++){
+   const distance=s.track.length*j/600;
+   tailCheck(guided(s.track.pose(distance),.5,s.car,.04,s.track,distance),s.car,axle);
+  }
   for(let n=0;!s.out&&n<2880;n++)s.tick(1);
   assert.ok(s.loose);
   slides++;
   do{
    const body=unseated(s.loose,s.car);
+   tailCheck(body,s.car,axle);
    filmLens(cam,c,s.track,i,scale,{body,distance:s.s,exercise},driveAngle);
    aim.set(body.x,body.y+.012*scale,body.z);
    ray.origin.copy(cam.position);
@@ -125,5 +160,6 @@ for(const {id} of venues){
    s.tick(0);
   }while(s.loose&&!s.loose.rest);
  }
- console.log(id,slides,'slides',frames,'rear frames');
+ cam.aspect=16/9;
+ console.log(id,slides,'slides',frames,'rear frames',tailRays,'three-quarter rays');
 }

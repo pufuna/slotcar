@@ -151,7 +151,7 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
  const number=document.createElement('canvas');number.width=192;number.height=128;
  sideNumber(number,id,scheme);
  const decal=new T.CanvasTexture(number);decal.colorSpace=T.SRGBColorSpace;
- const sticker=new T.MeshBasicMaterial({map:decal});
+ const sticker=lacquer({map:decal,side:T.FrontSide,metalness:.065,roughness:.27});
  for(const s of [-1,1]){
   const panel=new T.Mesh(new T.PlaneGeometry(15,10),sticker);if(formula)panel.position.set(-55.5,localWing(id,setup?.wing)-7,17*s);
   else if(id==='g7')panel.position.set(-72,localWing(id,setup?.wing)-10,41.28*s);
@@ -173,11 +173,18 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
   for(const y of [16,90])ctx.fillRect(186,y,27,22);
  }else{
   // Closed side skirts, diffuse occlusion under the rear opening.
-  ctx.fillRect(66,14,164,100);
-  ctx.fillRect(22,12,53,4);ctx.fillRect(22,112,53,4);
-  const fade=ctx.createLinearGradient(14,0,75,0);
-  fade.addColorStop(0,'#0000');fade.addColorStop(1,'#000b');
-  ctx.fillStyle=fade;ctx.fillRect(15,15,51,98);
+  // A continuous penumbra under the axle. Do not double the mask
+  // where the solid floor meets the open tail.
+  const floor=ctx.createLinearGradient(20,0,69,0);
+  floor.addColorStop(0,'#0000');floor.addColorStop(.58,'#0006');floor.addColorStop(1,'#000b');
+  ctx.fillStyle=floor;ctx.fillRect(20,14,210,100);
+  // Taper the two narrow skirt shadows inside the cut edge. The old
+  // opaque rectangles projected several mm behind the ES-24 tabs.
+  const end=128+(short?trimmedX(-85):-85)*256/209;
+  const skirt=ctx.createLinearGradient(end-1,0,end+19,0);
+  skirt.addColorStop(0,'#0000');skirt.addColorStop(.36,'#0006');skirt.addColorStop(1,'#0008');
+  ctx.fillStyle=skirt;ctx.shadowBlur=5;ctx.shadowOffsetX=ctx.shadowOffsetY=0;
+  for(const y of [13,112])ctx.fillRect(end-1,y,74-end,3);
  }
  // A short soft lobe beneath the open tail keeps the axle grounded
  // even on the start stripe, where the deck is bright white.

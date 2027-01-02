@@ -7,7 +7,7 @@ import {exitTrials} from './exit-trial.js';
 import {pairReadings} from './pair-readings.js';
 import {filmRPM,railFrames} from './exit-audio.js';
 import {lastPress} from './exit-trace.js';
-import {driveAngle,pickupAngle,replayAngles as labels} from './exit-lens.js';
+import {driveAngle,pickupAngle,tailAngle,replayAngles as labels} from './exit-lens.js';
 import {driveMeter,driveReadings} from './drive-meter.js';
 import {gripTimeline,tractionReadout} from './exit-grip.js';
 
@@ -52,9 +52,9 @@ export function filmKey(e){
  if(drivingCorner())return cornerKey(e);
  if(!clip||e.altKey||e.ctrlKey||e.metaKey)return;
  const act={KeyG:'filmBrake',KeyD:'filmTune',KeyV:'filmPair',KeyT:clip.braking?'brakeJump':'filmLimit',KeyP:'filmPeak',Space:'filmToggle',KeyC:'filmAngle',KeyX:'filmPress',KeyY:'filmExit',KeyH:'filmRail',KeyM:'filmSound'}[e.code];
- if(e.code==='KeyF'&&!clip.trial){
+ if((e.code==='KeyF'||e.code==='KeyB')&&!clip.trial){
   e.preventDefault();
-  if(!e.repeat)selectAngle(pickupAngle);
+  if(!e.repeat)selectAngle(e.code==='KeyB'?tailAngle:pickupAngle);
   return;
  }
  if(act){
@@ -86,7 +86,7 @@ function configureRange(trial){
  input.setAttribute('aria-label',trial?'Время сравнения от нажатия':'Время повтора');
  set('filmMode',trial?'СРАВНЕНИЕ · СВЕРХУ':'ПОВТОР 3D');
  set('filmAngle',trial?'К записи':labels[angle]);
- $('filmAngle').title=trial?'Обычный повтор с того же момента · C / View':'Сменить ракурс · C / View. Флажок крупно · F';
+ $('filmAngle').title=trial?'Обычный повтор с того же момента · C / View':'Сменить ракурс · C / View. Флажок крупно · F. Сзади ¾ · B';
  set('filmExit',trial?'К концу':'К вылету');
  $('filmExit').title=trial?'До первого вылета · Y':'Момент вылета · Y';
  $('filmRail').hidden=!!trial||!clip.hits.length;

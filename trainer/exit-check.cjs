@@ -1,6 +1,7 @@
 // Run electron exit-check.cjs after building. The --panel option isolates
 // the real journal and physics from the 3D room for quick layout checks.
 // --spin or --es24 runs the red lane on SYuT with a G-7 or ES-24 car.
+// --tail captures the same frame from the chase and drive cameras.
 // --brake checks the zero-throttle forecast and return to the original graph.
 // --pickup checks the guide replay. --sequence --shots DIR saves a
 // separate frame at every 240 Hz tick around the actual release.
@@ -231,6 +232,37 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
+  if(process.argv.includes('--tail')){
+   if(process.argv.includes('--compact'))w.setContentSize(920,560);
+   await js("click('exitMovie');click('filmExit');0");
+   await until("shown('filmCursor')");
+   await js("el('filmCursor').value-=12;el('filmCursor').dispatchEvent(new Event('input'));0");
+   const fields=['filmAngle','filmCursor','filmTime','filmTitle','filmBack'];
+   await check('chase',fields);
+   await js("click('filmAngle');click('filmAngle');click('filmAngle');0");
+   await until("read('filmAngle')==='Привод'&&shown('filmDrive')");
+   await check('rear',['filmDrive',...fields]);
+   const time=await js("read('filmTime')");
+   for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'B'});
+   await until("read('filmAngle')==='Сзади ¾'&&!shown('filmDrive')&&!shown('filmPickup')");
+   assert.equal(await js("read('filmTime')"),time);
+   await check('tail',fields);
+   if(process.argv.includes('--compact')){
+    await js("click('filmBrake');0");
+    await until("shown('brakeJump')||shown('brakeNone')");
+    await check('tail-brake',[...fields,'filmBrake']);
+    await js("click('filmBrake');0");
+   }
+   // The forecast may have sought to a different moment. Only the
+   // switch of camera itself should leave the current frame intact.
+   const before=await js("el('filmCursor').value");
+   await js("tap(8);0");
+   await until("read('filmAngle')==='За моделью'");
+   assert.equal(await js("el('filmCursor').value"),before);
+   assert.equal(error,undefined);
+   console.log('Rear view OK',quality,fixture,await js("read('filmTime')"));
+   return app.exit(0);
+  }
   if(process.argv.includes('--brake')){
    await testBrake();
    return app.exit(0);
@@ -285,6 +317,9 @@ app.whenReady().then(async()=>{
    await js("tap(4);tap(4);0");
    await until("read('filmTime')==='−50 мс'");
    assert.deepEqual(await js(readouts),before);
+   await js("tap(8);0");
+   await until("!shown('filmPickup')&&read('filmAngle')==='Сзади ¾'");
+   await check('tail',['filmAngle','filmTime','filmCursor']);
    await js("tap(8);0");
    await until("!shown('filmPickup')&&read('filmAngle')==='За моделью'");
    await check('covered',['filmAngle','filmTime','filmCursor']);
@@ -364,6 +399,8 @@ app.whenReady().then(async()=>{
    await until("shown('filmDrive')&&read('filmAngle')==='Привод'&&read('filmTime')==='−142 мс'");
    await js("tap(3);tap(8);0");
    await until("read('filmTime')==='0 мс'&&read('filmAngle')==='Флажок'&&shown('filmPickup')");
+   await js("tap(8);0");
+   await until("read('filmAngle')==='Сзади ¾'&&!shown('filmPickup')");
    await js("tap(8);0");
    await until("read('filmAngle')==='За моделью'&&!shown('filmPickup')");
    for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode:'P'});

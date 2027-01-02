@@ -22228,3 +22228,73 @@ test('Full release panel raises the view temporarily and returns to a centred re
   assert.ok(Math.abs(p.clone().project(camera).y-offset)<1e-6);
  }
 });
+
+test('The shell shades only its own transmission and releases light as the cover lifts',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const covers=new Set();
+  for(const {id} of classes){
+   const profile=tunedProfile(id),car=buildModel(id,undefined,false,profile.tyres,false,profile.setup);
+   const get=name=>car.getObjectByName(name);
+   const {shellCover,shellWorld}=get('hardware').material.enclosure;
+   assert.ok(!covers.has(shellCover));
+   covers.add(shellCover);
+   assert.equal(shellWorld.value,car.matrixWorld);
+   const initial=shellCover.value;
+   assert.equal(initial>0,id!=='f132');
+   car.rotation.y=1.2;car.setWheelTravel(.83);
+   car.updateMatrixWorld(true);
+   for(const name of ['hardware','teeth','pinion']){
+    const material=get(name).material;
+    const shader={...ShaderLib.standard,uniforms:{}};
+    material.onBeforeCompile(shader);
+    assert.equal(shader.uniforms.shellWorld,shellWorld);
+    assert.equal(shader.uniforms.shellCover,shellCover);
+   }
+   car.liftCover(12);
+   assert.ok(Math.abs(shellCover.value-initial*.5)<1e-8);
+   car.showChassis(true);car.liftCover(0);
+   assert.equal(shellCover.value,0);
+   car.showChassis(false);
+   assert.equal(shellCover.value,initial);
+   car.liftCover(30);
+   assert.equal(shellCover.value,0);
+   releaseDisplay(car);
+  }
+ }finally{delete globalThis.document}
+});
+
+import {tailAngle,tailLens} from './exit-lens.js';
+import {wheelKit} from './wheel-kit.js';
+import {formulaRearX} from './formula-spec.js';
+
+test('Three-quarter replay keeps the rear axle, tyre contact and tread clear of the overlay on grades',()=>{
+ assert.equal(replayAngles[tailAngle],'Сзади ¾');
+ const camera=new PerspectiveCamera(35,1,.005,50);
+ for(const {id} of classes){
+  const profile=tunedProfile(id),kit=wheelKit(id,profile.setup);
+  const x=(id==='f132'?formulaRearX:-51)*(id==='es32'?.00081:drives[id].scale);
+  for(const aspect of [4/3,920/560,16/9,21/9]){
+   camera.aspect=aspect;
+   for(const pitch of [-.21,0,.24])for(const yaw of [-3,.75,2]){
+    const body={x:-3.1,y:.81,z:1.75,yaw,pitch};
+    const rotation=new Euler(0,-yaw,pitch,'YXZ');
+    for(const braking of [false,true])for(const compact of [false,true]){
+     tailLens(camera,{body,braking,compact},profile);
+     const low=compact?(braking?-.14:-.22):braking?-.27:-.40;
+     assert.ok(camera.userData.railCut>.1);
+     for(const z of [-kit.edge,0,kit.edge])for(const y of [0,kit.radius,2*kit.radius]){
+      const v=new Vector3(x,y*.001,z*.001).applyEuler(rotation);
+      v.add(new Vector3(body.x,body.y,body.z)).project(camera);
+      assert.ok(v.y>low&&v.y<.68&&Math.abs(v.x)<.96&&Math.abs(v.z)<1,
+       [id,aspect,braking,compact,pitch,v.toArray()].join(' '));
+     }
+    }
+   }
+  }
+  filmLens(camera,null,null,0,profile.scale,{body:{x:1,y:.9,z:1}},1);
+  assert.equal(camera.userData.railCut,0);
+  assert.equal(camera.view.enabled,false);
+ }
+});

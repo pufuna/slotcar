@@ -81,7 +81,33 @@ export function pairLens(camera,track,aspect,scale,view,other){
 }
 
 export const pickupAngle=filmAngles.length;
-export const replayAngles=[...filmAngles,'Флажок'];
+export const tailAngle=pickupAngle+1;
+export const replayAngles=[...filmAngles,'Флажок','Сзади ¾'];
+
+// Three-quarter rear view. Keep the spur on the far side of the opening
+// so that the nearer tyre does not cover its teeth. Follow the actual
+// chassis through a spin, with a level horizon to judge body roll.
+export function tailLens(camera,{body,braking,compact},profile){
+ const {x,y,z,yaw,pitch}=body,wing=profile.id==='g7';
+ const scale=profile.scale,size=Math.max(.78,scale)*Math.max(1,1.48/camera.aspect);
+ const reach=.265*size,side=.49;
+ const elevation=.135-pitch*Math.cos(side);
+ const d=reach*Math.cos(elevation);
+ const h=y+(wing?.022:.014)*scale;
+ camera.fov=(wing?38:29)+(compact?4:0)+(braking?3:0);
+ camera.position.set(x-d*Math.cos(yaw-side),h+reach*Math.sin(elevation),z-d*Math.sin(yaw-side));
+ camera.up.set(0,1,0);
+ camera.near=.005;
+ // After a side impact the wall can touch the near tyre. Discard its
+ // foreground all the way to the axle, never the driving surface.
+ camera.userData.railCut=reach-.037*scale;
+ // The rear corner projects further to the left than the nose does
+ // to the right. Centre the silhouette, leaving space for the timeline.
+ const framing=braking?(compact?.20:.141):compact?.166:.091;
+ camera.setViewOffset(camera.aspect,1,-.101,framing,camera.aspect,1);
+ camera.lookAt(x,h,z);
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}
 
 // Follow the physical pivot, including the shorter guide arm of some
 // G-7 frames. Keep the nose pointing to the right as the chassis spins.

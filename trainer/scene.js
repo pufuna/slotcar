@@ -40,7 +40,7 @@ import {playback} from './playback.js';
 import {filmBuffer,filmPlayer} from './exit-audio.js';
 import {updateCorner,cornerLimit} from './corner-play.js';
 import {attachCinema,drawFilm,pauseFilm} from './exit-cinema.js';
-import {filmLens,pairLens,pickupAngle,pickupLens} from './exit-lens.js';
+import {filmLens,pairLens,pickupAngle,pickupLens,tailAngle,tailLens} from './exit-lens.js';
 import {trialOverlay} from './exit-overlay.js';
 import {prefs,settings,displayProfile,frameGate} from './settings.js';
 import {picoPad} from './pico.js';
@@ -1670,6 +1670,7 @@ attachCinema({
   else{
    lens.aspect=camera.aspect;
    if(pickup)pickupLens(lens,view.body,filmModel.guide.getWorldPosition(filmPivot));
+   else if(angle===tailAngle)tailLens(lens,view,profile);
    else filmLens(lens,course,track,index,profile.scale,view,angle);
   }
   const visible=car.visible;
