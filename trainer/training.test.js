@@ -11925,7 +11925,13 @@ test('Distant race cars keep their real shells, axle wear and moving wheels on e
     const visible=()=>{
      const nodes=[];car.traverseVisible(o=>{if(o.isMesh)nodes.push(o)});return nodes;
     };
+    const front=item('front-wheels')?.getObjectByName('tyres'),tread=front?.geometry;
     const full=visible(),state=raceDetail(car,cam,800,2),far=visible();
+    if(front){
+     assert.ok(far.includes(front));
+     assert.equal(front.geometry.index.count*2,tread.index.count);
+     assert.equal(front.geometry.attributes.position,tread.attributes.position);
+    }
     assert.ok(state&&far.length<full.length*.55,id+' '+frame);
     assert.ok(far.includes(item('number-plate'))&&far.includes(item('shadow')));
     for(const node of full)if(node.name.endsWith('lexan'))assert.ok(far.includes(node));
@@ -11957,6 +11963,7 @@ test('Distant race cars keep their real shells, axle wear and moving wheels on e
     assert.ok(wheel.geometry.index.count/3<=824);
     const pos=wheel.geometry.attributes.position,fresh=pos.array.slice();
     state.restore();assert.deepEqual(visible(),full);
+    if(front)assert.equal(front.geometry,tread);
     car.setWear({leftLoss:.24,rightLoss:0});
     assert.equal(raceDetail(car,cam,800,2),state);
     let change=0;
@@ -12061,7 +12068,7 @@ test('Mid-range cars retain actual wheels, axle, guide, gears and motor case for
     const visible=()=>{
      const nodes=[];car.traverseVisible(o=>{if(o.isMesh)nodes.push(o)});return nodes;
     };
-    const full=visible();
+    const full=visible(),original=new Map(full.map(o=>[o,o.geometry]));
     cam.position.z=170*car.scale.x*cam.projectionMatrix.elements[5]*675/165;
     cam.updateMatrixWorld();
     const state=raceDetail(car,cam,1350,3),mid=visible();
@@ -12070,9 +12077,82 @@ test('Mid-range cars retain actual wheels, axle, guide, gears and motor case for
     for(const part of ['teeth','pinion','tyres','rims','hardware','guide-blade','motor-spindle',drive==='bldc'?'rotor-bell':'poles']){
      assert.ok(mid.some(o=>o.name===part),id+' '+frame+' '+part);
     }
-    assert.ok(!mid.some(o=>['winding','stator-windings'].includes(o.name)));
+    assert.ok(!mid.some(o=>['winding','stator-windings','stator-screw','stator-hex'].includes(o.name)));
+    let saved=0;
+    for(const mesh of mid){
+     const g=mesh.geometry,base=original.get(mesh);
+     if(['tyres','hubs','rims'].includes(mesh.name))assert.equal(g.index.count*2,base.index.count);
+     if(g===base)continue;
+     assert.ok(g.index.count<base.index.count);
+     for(const [key,attr] of Object.entries(base.attributes))assert.equal(g.attributes[key],attr);
+     assert.ok(g.index.array.every(i=>i<g.attributes.position.count));
+     saved+=(base.index.count-g.index.count)/3;
+    }
+    assert.ok(saved>=7424,id+' '+frame+' triangles saved '+saved);
     state.restore();assert.deepEqual(visible(),full);
+    for(const [mesh,g] of original)assert.equal(mesh.geometry,g);
    }
+  }
+ }finally{delete globalThis.document}
+});
+
+test('Middle view preserves paint, windows, wheel wear and every profile ring across zoom changes',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const cam=new PerspectiveCamera(35,1,.025,50);
+ try{
+  for(const id of ['prod24','es32','f132']){
+   const p=tunedProfile(id,null,id==='prod24'?{frame:'c95'}:{frame:'dubick'});
+   const car=buildModel(id,undefined,false,p.tyres,false,p.setup);
+   const get=k=>car.getObjectByName(k);
+   const originals=new Map(),views=new Set();
+   car.traverse(o=>{if(o.isMesh)originals.set(o,o.geometry)});
+   const rear=get('rear-wheels'),tyre=rear.getObjectByName('tyres');
+   const original=tyre.geometry,fresh=original.attributes.position.array.slice();
+   let disposed=0;
+   function view(px,q){
+    cam.position.z=170*car.scale.x*cam.projectionMatrix.elements[5]*400/px;
+    cam.updateMatrixWorld();
+    return raceDetail(car,cam,800,q);
+   }
+   for(let q=0;q<4;q++){
+    const state=view(188,q);
+    assert.equal(state.level,1);
+    for(const [mesh,g] of originals){
+     if(mesh.name.endsWith('-lexan')||mesh.name.endsWith('-glass'))assert.equal(mesh.geometry,g);
+     if(mesh.geometry!==g&&!views.has(mesh.geometry)){
+      views.add(mesh.geometry);
+      mesh.geometry.addEventListener('dispose',()=>disposed++);
+     }
+    }
+    for(const name of ['tyres','rims','hubs']){
+     const mesh=rear.getObjectByName(name),g=mesh.geometry;
+     // Both 64-sector lathe sections retain every second station,
+     // with adjacent faces wound in the same direction as the source.
+     const width=g.attributes.position.count/130;
+     assert.ok(Number.isInteger(width));
+     for(const base of [0,width*65]){
+      const offset=base===0?0:g.index.count/2;
+      for(let j=0;j<width-1;j++){
+       const a=base+j,b=a+2*width,i=offset+6*j;
+       assert.deepEqual([...g.index.array.subarray(i,i+6)],[a,b,a+1,b+1,a+1,b]);
+      }
+     }
+    }
+    car.setWheelTravel(.023);
+    car.setWear({leftLoss:.24,rightLoss:0});
+    assert.equal(tyre.geometry.attributes.position,original.attributes.position);
+    assert.notDeepEqual(tyre.geometry.attributes.position.array,fresh);
+    state.restore();
+    for(const [mesh,g] of originals)assert.equal(mesh.geometry,g);
+    car.setWear(0);assert.deepEqual(original.attributes.position.array,fresh);
+    assert.equal(view(450,q),undefined);
+   }
+   const visible=views.size;
+   assert.ok(visible>=3);
+   view(188,3).restore();
+   releaseContext(car);
+   assert.equal(disposed,visible);
   }
  }finally{delete globalThis.document}
 });

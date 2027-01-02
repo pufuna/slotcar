@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {bellSpec} from './equipment.js';
-import {shellParts} from './shell-detail.js';
+import {runningParts,shellParts} from './shell-detail.js';
 import {bellFit} from './bell-fit.js';
 import {rimProfile} from './rim-profile.js';
 
@@ -106,7 +106,7 @@ const internal=new Set([
  'cover-shoulder','drive-shoulder','cover-socket','drive-socket',
  'inner-race','balls','cage','commutator','laminations','segments','winding',
  'brush-screws','brush-carbon','brush-slot','brush-post','brush-spring','brush-cup',
- 'bell-magnets','motor-bearing','stator-windings','stator-screw','traces','solder-pads'
+ 'bell-magnets','motor-bearing','stator-windings','stator-screw','stator-hex','traces','solder-pads'
 ]);
 const cache=new WeakMap();
 function prepare(car,units=1000){
@@ -118,7 +118,11 @@ function prepare(car,units=1000){
  const edge=car.getObjectByName('shell-liner');
  if(edge){small.push(edge);full.push(edge)}
  frame.traverse(o=>{if(o.isMesh&&internal.has(o.name))small.push(o)});
- let drive,rolling;
+ // The Formula's exposed front wheels remain on their own rotating axle
+ // even in the far view. The substitute pair only covers the rear.
+ const front=car.getObjectByName('front-axle');
+ const distant=front?shell.concat(runningParts(front)):shell;
+ let drive,rolling,middle,swapped;
  const state={level:0,show(open=false){
   const far=state.level===2;
   if(far){
@@ -134,8 +138,14 @@ function prepare(car,units=1000){
     }
    }
    rolling.sync();drive.visible=rolling.pair.visible=true;
-   for(const {mesh,low} of shell)mesh.geometry=low;
+   swapped=distant;
+  }else if(!open){
+   // A bare frame in the drawer and the active bench retain the full
+   // inspection mesh. At race distance share the actual animated vertices.
+   middle??=shell.filter(part=>!part.panel).concat(runningParts(car));
+   swapped=middle;
   }
+  if(swapped)for(const {mesh,low} of swapped)mesh.geometry=low;
   for(const node of far?full:small){
    if(!node.visible||open&&(node.name==='winding'||node.name==='stator-windings'||node.name==='commutator'))continue;
    hidden.push(node);node.visible=false;
@@ -143,7 +153,10 @@ function prepare(car,units=1000){
  },restore(){
   if(state.level===2){
    drive.visible=rolling.pair.visible=false;
-   for(const {mesh,original} of shell)mesh.geometry=original;
+  }
+  if(swapped){
+   for(const {mesh,original} of swapped)mesh.geometry=original;
+   swapped=null;
   }
   for(const node of hidden)node.visible=true;
   hidden.length=0;

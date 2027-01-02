@@ -8,6 +8,7 @@ import {outerShoulder,shoulderBand} from './tyre-section.js';
 import {grainFinish,unwrapFoam} from './materials.js';
 import {detailLevel} from './light.js';
 import * as T from 'three';
+import {registerTurns} from './shell-detail.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const tau=2*Math.PI;
@@ -106,7 +107,7 @@ function rearWheels(car,x,stock,width,edge,kit){
   marks.push(new T.TorusGeometry(r-1.6*band,.19*band,6,9,.29).scale(1,1,.085).translate(0,0,face-sign*.01*band));
  }
  function mesh(parts,options,name){
-  const geometry=mergeGeometries(parts);
+  const geometry=registerTurns(mergeGeometries(parts),parts);
   const part=new T.Mesh(geometry,new T.MeshStandardMaterial(options));
   if(name!=='witness-marks'){
    const material=kit.rim.material;

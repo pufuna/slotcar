@@ -146,7 +146,9 @@ export function buildModel(id,choice,macro=false,tyres,rival=false,setup,lane,en
    geo.computeVertexNormals();
   }
   const mesh=new T.Mesh(geo,material);mesh.name=material.name;car.add(mesh);
-  if(!macro&&!rival&&geo.index?.count>1800)prepareShell(mesh,list);
+  // Rival body panels already use the coarse loft. Their helmet visors
+  // still have full inspection geometry and can share the distance pass.
+  if(!macro&&geo.index?.count>1800&&(!rival||!list.some(g=>g.userData.loft)))prepareShell(mesh,list);
  }
  const number=document.createElement('canvas');number.width=192;number.height=128;
  sideNumber(number,id,scheme);

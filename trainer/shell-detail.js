@@ -1,8 +1,15 @@
-import {BufferGeometry} from 'three';
+import {BufferAttribute,BufferGeometry} from 'three';
 
 // Index a subset of the original vertices. A distant car still uses the
 // painted shell's UVs, its normal field and the current deformed arches.
 const distant=new WeakMap();
+function indexView(original,indices){
+ const low=new BufferGeometry();
+ for(const [name,attr] of Object.entries(original.attributes))low.setAttribute(name,attr);
+ low.setIndex(indices);
+ original.addEventListener('dispose',()=>low.dispose());
+ return low;
+}
 function samples(last,stride,keep=()=>false){
  const out=[0];
  for(let i=1;i<last;i++)if(i%stride===0||keep(i))out.push(i);
@@ -49,15 +56,70 @@ export function prepareShell(mesh,parts){
   base+=part.attributes.position.count;
  }
  if(indices.length>=original.index.count)return;
- const low=new BufferGeometry();
- for(const [name,attr] of Object.entries(original.attributes))low.setAttribute(name,attr);
- low.setIndex(indices);
- // The original owns the alternate index, including on context loss.
- original.addEventListener('dispose',()=>low.dispose());
- distant.set(mesh,{mesh,original,low});
+ // Keep the full painted body and its matching glass at middle distance.
+ distant.set(mesh,{mesh,original,low:indexView(original,indices),panel:parts.some(p=>p.userData.loft)});
 }
 export function shellParts(car){
  const parts=[];
  car.traverse(o=>{const part=distant.get(o);if(part)parts.push(part)});
+ return parts;
+}
+
+// Preserve the turned cross-section, both end rings and the UV seam.
+// The shorter index skips angular stations only. In particular the
+// tread, the hub and the conical rim still meet at the same angles.
+// Keep just the ranges until a model actually enters the middle view.
+const turns=new WeakMap();
+function reducible(g){
+ return g.type==='LatheGeometry'&&g.parameters.segments>=32&&g.parameters.segments%2===0;
+}
+export function registerTurns(geometry,parts){
+ if(!parts.some(reducible))return geometry;
+ let index=0,base=0;
+ const ranges=[];
+ for(const part of parts){
+  if(reducible(part)){
+   const {segments,points}=part.parameters;
+   ranges.push({index,base,segments,width:points.length});
+  }
+  index+=part.index.count;
+  base+=part.attributes.position.count;
+ }
+ turns.set(geometry,{ranges});
+ return geometry;
+}
+
+function alternate(original,ranges){
+ const source=original.index.array;
+ const saved=ranges.reduce((n,r)=>n+3*r.segments*(r.width-1),0);
+ const index=new source.constructor(source.length-saved);
+ let from=0,to=0;
+ for(const {index:start,base,width,segments} of ranges){
+  // Preserve every unrelated cut, solder joint and lead in the batch.
+  index.set(source.subarray(from,start),to);
+  to+=start-from;
+  for(let i=0;i<segments;i+=2){
+   for(let j=0;j<width-1;j++){
+    const a=base+i*width+j,b=a+2*width;
+    index[to++]=a;index[to++]=b;index[to++]=a+1;
+    index[to++]=b+1;index[to++]=a+1;index[to++]=b;
+   }
+  }
+  from=start+6*segments*(width-1);
+ }
+ index.set(source.subarray(from),to);
+ return indexView(original,new BufferAttribute(index,1));
+}
+export function runningParts(car){
+ const parts=[];
+ car.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  const original=mesh.geometry;
+  if(reducible(original)&&!turns.has(original))registerTurns(original,[original]);
+  const plan=turns.get(original);
+  if(!plan)return;
+  const low=plan.low??=alternate(original,plan.ranges);
+  parts.push({mesh,original,low});
+ });
  return parts;
 }

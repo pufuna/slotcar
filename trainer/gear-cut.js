@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {registerTurns} from './shell-detail.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {gearTag} from './joint-finish.js';
@@ -124,7 +125,7 @@ export function runningPair({pair,count,spur,rake,inset,shaft,faceWidth,unit,mot
   finish(strip,()=>1.08);
   for(let i=0;i<6;i++)parts.push(strip.clone().rotateZ(i*tau/6+Math.PI/6));
  }
- const teeth=mergeGeometries(parts);
+ const teeth=registerTurns(mergeGeometries(parts),parts);
  return {teeth,offset:-offset/zUnit,pinion};
 }
 

@@ -35,6 +35,7 @@ import {buildFrame,stamping} from './frame.js';
 import {drives,sideGear} from './drive.js';
 import {gearDimensions} from './gearing.js';
 import * as T from 'three';
+import {registerTurns} from './shell-detail.js';
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Approximate hardware in model millimetres. Axles are parallel to Z.
@@ -45,7 +46,7 @@ const rod=(r,length)=>new T.CylinderGeometry(r,r,length,24).rotateX(Math.PI/2);
 // smooth tubes and turned surfaces indexed when batching with those parts.
 function combine(geos){
  for(const g of geos)if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
- return mergeGeometries(geos);
+ return registerTurns(mergeGeometries(geos),geos);
 }
 // Inline Formula pinion for the face-cut crown.
 function crownTooth(radius,halfWidth,depth,face,root){

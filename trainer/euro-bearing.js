@@ -3,6 +3,7 @@ import {metal} from './model-finish.js';
 import {supportFinish,flipSupport,raceTag,shieldTag,ballTag,cageTag} from './joint-finish.js';
 import {ribbonCage} from './bearing-cage.js';
 import * as T from 'three';
+import {registerTurns} from './shell-detail.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Local dimensions in mm. The seating face is z = 0, +Z towards the
@@ -97,7 +98,7 @@ export function fitRearBearings({frame,car,rear,spec,add,steel,titanium,id}){
   }
  }
  function moving(parts,material){
-  const mesh=new BearingRotor(mergeGeometries(parts),material);
+  const mesh=new BearingRotor(registerTurns(mergeGeometries(parts),parts),material);
   mesh.name='hardware';mesh.userData.frameCount=mesh.geometry.index.count;
   mesh.position.set(rear.x,rear.y,0);
   mesh.scale.set(1/scale.x,1/scale.y,1/scale.z);
