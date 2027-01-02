@@ -25,8 +25,19 @@ public static class SetupTest {
 }
 '@
 function Open-DirectoryLock([string] $Name) {
-    $handle = [SetupTest]::CreateFile((Join-Path $base $Name),128,3,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
+    $path = Join-Path $base $Name
+    # FILE_READ_ATTRIBUTES alone does not participate in sharing checks.
+    # Request FILE_LIST_DIRECTORY, then prove a DELETE open is refused.
+    $handle = [SetupTest]::CreateFile($path,1,3,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
     if ($handle.IsInvalid) { throw "Could not lock $Name" }
+    $probe = [SetupTest]::CreateFile($path,0x10000,7,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
+    $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    $denied = $probe.IsInvalid
+    $probe.Dispose()
+    if (-not $denied -or $code -ne 32) {
+        $handle.Dispose()
+        throw "Expected a sharing violation for $Name, received $code"
+    }
     return $handle
 }
 function Start-Attempt {
