@@ -1,21 +1,37 @@
 import {dt} from './simulation.js';
-import {compareGas} from './corner-run.js';
+import {cornerTimeline} from './corner-run.js';
+import {driveReadings} from './drive-meter.js';
 
 const $=id=>document.getElementById(id);
 const ms=seconds=>Math.round(seconds*1000)+' мс';
 const pct=value=>String(value/10).replace('.',',')+'%';
 const x=(i,trace)=>Math.min(1,i*dt/trace.seconds);
-function path(values,trace){
+function path(values,trace,end=trace.seconds){
+ if(!values.length)return '';
  // Preserve a one-tick release even when both neighbouring samples match.
  const y=v=>(1000-v)/10;
  let s='M0 '+y(values[0]);
  for(let i=1;i<values.length;i++)if(values[i]!==values[i-1])
   s+='H'+(x(i,trace)*1000).toFixed(2)+'V'+y(values[i]);
- return s+'H1000';
+ return s+'H'+(1000*end/trace.seconds).toFixed(3);
+}
+// One filled strip per episode on the same time axis as the two gas
+// curves. Keep even a single short sample visible at the end of a run.
+export function slipRibbon(trace){
+ const {values,peak}=trace.spin;
+ const pos=i=>(x(i,trace)*1000).toFixed(3);
+ let d='';
+ for(let i=0;i<values.length;i++){
+  if(values[i]<.1)continue;
+  if(!i||values[i-1]<.1)d+='M'+pos(i)+' 100';
+  d+='V'+(80-75*values[i]/values[peak]).toFixed(2)+'H'+pos(i+1);
+  if(i===values.length-1||values[i+1]<.1)d+='V100Z';
+ }
+ return d;
 }
 export function clearTrace(){
  $('cornerTrace').hidden=true;
- $('cornerReview').onclick=null;
+ for(const id of ['cornerReview','cornerLargest','cornerSlipStart','cornerSlipPeak'])$(id).onclick=null;
  const field=$('cornerSample');
  field.oninput=field.onpointerdown=field.onpointermove=null;
 }
@@ -25,16 +41,29 @@ export function stepTrace(delta){
  field.oninput?.();
 }
 export function showTrace(run,select){
- const trace=compareGas(run);
+ const trace=cornerTimeline(run);
  if(!trace)return;
- const {plan,actual,peak,seconds}=trace;
+ const {plan,actual,peak,seconds,spin}=trace;
  $('cornerActualGas').setAttribute('d',path(actual,trace));
- $('cornerPlannedGas').setAttribute('d',path(plan,trace));
- $('cornerLargest').textContent='Пик расхождения · '+ms(peak*dt);
+ $('cornerPlannedGas').setAttribute('d',path(plan,trace,trace.planSeconds));
+ $('cornerTrace').classList.toggle('hasSlip',!!spin);
+ $('cornerPlan').parentElement.hidden=!plan.length;
+ $('cornerSlip').parentElement.hidden=!spin;
+ $('cornerSlipPath').setAttribute('d',spin?slipRibbon(trace):'');
  $('cornerEnd').textContent=ms(seconds);
  const field=$('cornerSample');
  field.max=actual.length-1;
- field.value=peak;
+ field.value=peak<0?spin.start:peak;
+ function mark(id,tick,label){
+  const b=$(id);
+  b.hidden=tick==null||tick<0;
+  if(b.hidden)return;
+  b.textContent=label;
+  b.onclick=()=>{field.value=tick;field.oninput()};
+ }
+ mark('cornerLargest',peak,(spin?'Газ · ':'Пик расхождения · ')+ms(peak*dt));
+ mark('cornerSlipStart',spin?.start,spin?.start?'Букс с '+ms(spin.start*dt):'С начала');
+ mark('cornerSlipPeak',spin?.peak,spin&&'Пик · '+ms(spin.peak*dt));
  // A native range rounds to the nearest stop. These are intervals
  // instead, with a possibly shorter last tick at the finish line.
  const point=e=>{
@@ -53,10 +82,17 @@ export function showTrace(run,select){
  const read=()=>{
   const i=field.valueAsNumber;
   $('cornerMoment').textContent=ms(i*dt);
-  $('cornerPlan').textContent=pct(plan[i]);
+  $('cornerPlan').textContent=i<plan.length?pct(plan[i]):'—';
   $('cornerInput').textContent=pct(actual[i]);
   $('cornerCursor').style.left=((x(i,trace)+x(i+1,trace))*50)+'%';
-  field.setAttribute('aria-valuetext',ms(i*dt)+', задание '+pct(plan[i])+', ваш газ '+pct(actual[i]));
+  let description=ms(i*dt)+(i<plan.length?', задание '+pct(plan[i]):'')+', ваш газ '+pct(actual[i]);
+  if(spin){
+   const excess=driveReadings(run.speeds[i],run.wheels[i],false)[2];
+   const speed=(excess?'+':'')+(excess/10).toFixed(1).replace('.',',')+' км/ч';
+   $('cornerSlip').textContent=speed;
+   description+=', пробуксовка '+speed;
+  }
+  field.setAttribute('aria-valuetext',description);
  };
  // Keep the result in view until the pilot asks to inspect the peak or
  // moves the cursor. Returning to the result keeps the cursor in place.

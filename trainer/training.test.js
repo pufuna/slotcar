@@ -21848,7 +21848,7 @@ test('Exit trial never draws, times or exports an on-slot trace after an earlier
 });
 
 import {cornerStarts} from './exit-trial.js';
-import {compareGas,CornerRun,cornerSettings} from './corner-run.js';
+import {compareGas,cornerTimeline,CornerRun,cornerSettings} from './corner-run.js';
 function cornerControls(){
  const k=new StagedThrottle({});
  k.select('anaconda',3);k.selectClass('prod24');return k;
@@ -23905,7 +23905,7 @@ test('Gas trace stays quiet for matching ramps, class stops, delayed two-step ru
  assert.equal(compareGas(run),null);
  const free=new CornerRun(start,keys);
  free.go(0);free.update(5000,null,0,0,.55,2);
- assert.equal(free.commands,undefined);assert.equal(compareGas(free),null);
+ assert.equal(compareGas(free),null);
 });
 test('Gas trace ends at the earlier deslot and records the first largest deviation during a ramp',()=>{
  const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
@@ -23947,7 +23947,7 @@ test('Corner review seeks in both directions across checkpoints without rounding
  assert.equal(JSON.stringify([run.seconds,run.view(),run.changed]),before);
  assert.deepEqual(compareGas(run),trace);
 });
-test('Corner review uses the effective choke, preserves the final clock and stops at the last shared tick',()=>{
+test('Corner review uses the effective choke and preserves the final clock past the last shared tick',()=>{
  const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
  const trial=cornerSurvey(start,keys,.55,0,'recorded',50,'choke').best;
  const run=new CornerRun(start,keys,1,trial);
@@ -23965,7 +23965,9 @@ test('Corner review uses the effective choke, preserves the final clock and stop
   assert.deepEqual(frame.view,run.view(ref));
   ref.tick(gas,.55,trial.step);
  }
- for(const i of [-1,1.1,NaN,trial.ticks,run.ticks])assert.equal(run.reviewFrame(i),null);
+ assert.deepEqual(run.reviewFrame(trial.ticks).view,run.view(ref));
+ assert.equal(cornerTimeline(run).actual.length,trial.ticks);
+ for(const i of [-1,1.1,NaN,run.ticks])assert.equal(run.reviewFrame(i),null);
  assert.equal(run.seconds.toFixed(3),'0.288');
  assert.equal(run.changed,false);
 });
@@ -23986,13 +23988,14 @@ test('Corner review shows the seated car up to the exact command causing release
  assert.ok(run.view().loose);
  assert.equal(run.reviewFrame(0).progress,0);
 });
-test('Corner review skips forecasts, free runs and interrupted attempts and bounds a full timeout',()=>{
+test('Corner review skips forecasts and interrupted attempts and bounds a full timeout',()=>{
  const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
  const trial=cornerSurvey(start,keys,.55,0).best;
  for(const settings of [null,{...trial,ticks:undefined},trial]){
   const run=new CornerRun(start,keys,1,settings);
   run.go(0);run.tick(0,.55,0);run.interrupt();
-  if(!settings?.ticks)assert.equal(run.checkpoints,undefined);
+  if(settings&&!settings.ticks)assert.equal(run.checkpoints,undefined);
+  assert.equal(cornerTimeline(run),null);
   assert.equal(run.reviewFrame(0),null);
  }
  const long={...start,distance:100};
@@ -24006,4 +24009,92 @@ test('Corner review skips forecasts, free runs and interrupted attempts and boun
  assert.equal(last.gas,0);
  assert.equal(idle.reviewFrame(1200),null);
  assert.deepEqual(last,idle.reviewFrame(1199));
+});
+
+import {slipRibbon} from './corner-trace.js';
+function spinDrill(id='g7',venue='ufa'){
+ const c=circuit(venue),n=venue==='ufa'?1:3;
+ const s=new Session(laneIndex(n,c),tunedProfile(id),c);
+ for(let i=0;i<5;i++)practiceTick(s,0,.55,0,false);
+ for(let i=0;i<750&&!s.out;i++)practiceTick(s,1,.55,0,false);
+ const [start]=cornerStarts(lastExit(s.laps)),keys=new StagedThrottle({});
+ keys.select(venue,n);keys.selectClass(id);
+ return {start,keys};
+}
+test('Corner slip maps free-run speed to the seated car before each command, also after lifting',()=>{
+ const {start,keys}=spinDrill();
+ const run=new CornerRun(start,keys);
+ run.press('Space',0);run.update(80,null,0,0,.55,0);
+ assert.equal(cornerTimeline(run),null);
+ run.release('Space',80);run.update(6000,null,0,0,.55,0);
+ const t=cornerTimeline(run);
+ assert.equal(t.plan.length,0);
+ assert.equal(t.peak,-1);
+ assert.equal(t.spin.start,1);assert.equal(t.spin.peak,16);
+ assert.equal(t.spin.values[0],0);
+ assert.equal(t.actual[0],1000);
+ assert.equal(t.actual[20],0);
+ assert.ok(t.spin.values[20]>1);
+ for(const i of [0,1,16,20,run.ticks-1]){
+  const frame=run.reviewFrame(i);
+  assert.equal(t.spin.values[i],wheelExcess(frame.speed*3.6,frame.wheel));
+  assert.equal(frame.view.loose,false);
+ }
+ const top=run.reviewFrame(t.spin.peak);
+ assert.deepEqual(driveReadings(top.speed*3.6,top.wheel),[138,203,65]);
+ assert.equal(compareGas(run),null);
+});
+test('Corner slip can occur at the prescribed gas and continues past an earlier forecast release',()=>{
+ const {start,keys}=spinDrill();
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',100).rows.at(-1).cells[0];
+ assert.equal(trial.status,'off');
+ const run=new CornerRun(start,keys,1,trial);
+ run.press('Space',0);run.update(6000,null,0,0,.55,0);
+ const same=cornerTimeline(run);
+ assert.equal(compareGas(run),null);
+ assert.deepEqual(same.plan,same.actual);
+ assert.equal(same.peak,-1);
+ assert.equal(same.spin.start,25);assert.equal(same.spin.peak,40);
+ assert.equal(same.actual[24],1000);assert.equal(same.spin.values[24],0);
+ const lift=new CornerRun(start,keys,1,trial);
+ lift.press('KeyX',0);lift.update(6000,null,0,0,.55,0);
+ const t=cornerTimeline(lift);
+ assert.equal(t.peak,24);assert.equal(t.spin.start,25);assert.equal(t.spin.peak,28);
+ assert.equal(t.planSeconds,trial.ticks*dt);
+ assert.ok(t.seconds>t.planSeconds);
+ assert.equal(t.plan.length,trial.ticks);
+ assert.equal(t.actual.length,lift.ticks);
+ assert.equal(t.spin.values.length,lift.ticks);
+ assert.equal(lift.reviewFrame(t.actual.length-1).gas,.55);
+ assert.equal(lift.reviewFrame(t.actual.length),null);
+ assert.equal(t.plan.at(-1),1000);
+ assert.equal(compareGas(lift).actual.length,trial.ticks);
+});
+test('Corner slip preserves two ES-24 episodes, a clipping edge, and an isolated last sample',()=>{
+ const {start,keys}=spinDrill('es24'),run=new CornerRun(start,keys);
+ run.press('Space',0);run.update(6000,null,0,0,.55,0);
+ const t=cornerTimeline(run);
+ assert.equal(t.spin.start,1);assert.equal(t.spin.peak,5);
+ assert.equal(slipRibbon(t).split('M').length,3);
+ assert.equal(run.status,'off');
+ const sample=(values,seconds=values.length*dt)=>slipRibbon({seconds,spin:{values,peak:values.indexOf(Math.max(...values))}});
+ assert.equal(sample([.099,.02,0]),'');
+ assert.match(sample([.1]),/^M0\.000 100V5\.00H1000\.000V100Z$/);
+ const last=sample([.05,.1,.4,.06,.2],4.01*dt);
+ assert.equal(last.split('M').length,3);
+ assert.match(last,/H1000\.000V100Z$/);
+ assert.doesNotMatch(last,/NaN|Infinity/);
+});
+test('Corner slip identifies inherited overspeed without attributing it to the new press or a lateral release',()=>{
+ const carried=spinDrill('g7','anaconda');
+ const coast=new CornerRun(carried.start,carried.keys);
+ coast.go(0);coast.update(6000,null,0,0,.55,0);
+ const t=cornerTimeline(coast);
+ assert.equal(t.spin.start,0);assert.equal(t.spin.peak,0);
+ assert.equal(t.actual[0],0);assert.ok(t.spin.values[0]>.1);
+ const clean=spinDrill('prod24','anaconda');
+ const off=new CornerRun(clean.start,clean.keys);
+ off.press('Space',0);off.update(6000,null,0,0,.55,0);
+ assert.equal(off.status,'off');
+ assert.equal(cornerTimeline(off),null);
 });

@@ -605,6 +605,7 @@
      <strong id="cornerMoment"></strong>
      <span>Задание <b id="cornerPlan"></b></span>
      <span>Ваш газ <b id="cornerInput"></b></span>
+     <span title="На сколько скорость поверхности задних шин выше скорости модели вдоль паза" hidden>Пробуксовка <b id="cornerSlip"></b></span>
     </div>
     <div class="cornerChart">
      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
@@ -612,11 +613,16 @@
       <path id="cornerActualGas" fill="none" stroke="#007260" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
       <path id="cornerPlannedGas" fill="none" stroke="#6945a2" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
      </svg>
+     <svg class="slipRibbon" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      <path id="cornerSlipPath" fill="#e68135" stroke="#b7500b" stroke-width="1" vector-effect="non-scaling-stroke"/>
+     </svg>
      <i id="cornerCursor"></i>
      <input id="cornerSample" type="range" min="0" step="1" aria-label="Газ по времени упражнения">
     </div>
     <div class="traceReadings traceScale">
-     <strong id="cornerLargest"></strong>
+     <button type="button" id="cornerLargest" title="Первое максимальное расхождение с заданием"></button>
+     <button type="button" id="cornerSlipStart" title="Начало самой сильной пробуксовки · B / LT + X" hidden></button>
+     <button type="button" id="cornerSlipPeak" title="Максимальная пробуксовка · P / R3" hidden></button>
      <span>0 мс</span><span id="cornerEnd"></span>
      <span class="traceNav">← →</span>
     </div>

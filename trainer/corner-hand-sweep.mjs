@@ -9,10 +9,10 @@ import {classes} from './classes.js';
 import {tunedProfile} from './setup.js';
 import {StagedThrottle} from './stages.js';
 import {cornerSurvey} from './corner-survey.js';
-import {compareGas,CornerRun} from './corner-run.js';
+import {compareGas,cornerTimeline,CornerRun} from './corner-run.js';
 import {pressSnapshot} from './exit-trial.js';
 
-const counts={sectors:0,runs:0,early:0,onTime:0,late:0,noPress:0,unavailable:0};
+const counts={sectors:0,runs:0,early:0,onTime:0,late:0,noPress:0,unavailable:0,slipping:0};
 const rates=[.25,.5,1],frames=[30,60,75,120,144,240];
 function check(start,keys,cell,profile,offset){
  const {brake,step,percent,hold,delay,full}=cell;
@@ -20,9 +20,11 @@ function check(start,keys,cell,profile,offset){
  const turn=(delay+hold+offset)*.24;
  const car=start.create(),origin=car.rollTravel,goal=start.distance+1;
  const first=Math.min(turn,(delay+hold)*.24);
+ const excess=[];
  let expected=null,result='timeout',seconds,capture;
  for(let tick=0;tick<5/dt;tick++){
   const from=car.rollTravel-origin,v=car.v;
+  excess.push(Math.max(0,car.wheelSpeed*3.6-v*3.6));
   if(offset&&tick===first)capture=pressSnapshot(car);
   if(tick===turn)expected={tick,distance:from,deltaMs:offset};
   car.tick(tick<delay*.24?0:tick<turn?percent/100:full/100,brake,step);
@@ -61,6 +63,21 @@ function check(start,keys,cell,profile,offset){
   }
   assert.equal(run.status,result);
   const trace=compareGas(run);
+  const timeline=cornerTimeline(run);
+  const top=Math.max(...excess);
+  if(top<.1)assert.deepEqual(timeline,trace);
+  else{
+   const peak=excess.indexOf(top);
+   const onset=excess.slice(0,peak).findLastIndex(v=>v<.1)+1;
+   assert.deepEqual(timeline.spin,{values:excess,start:onset,peak});
+   assert.equal(timeline.actual.length,run.ticks);
+   assert.equal(timeline.plan.length,Math.min(run.ticks,cell.ticks));
+   assert.equal(timeline.seconds,run.seconds);
+   assert.equal(timeline.peak,trace?.peak??-1);
+   const frame=run.reviewFrame(peak);
+   assert.equal(frame.wheel*3.6-frame.speed*3.6,top);
+   counts.slipping++;
+  }
   if(offset===0)assert.equal(trace,null);
   else{
    const length=Math.min(run.ticks,cell.ticks);
@@ -120,3 +137,4 @@ for(const {id} of venues){
 assert.equal(counts.sectors,320);
 assert.equal(counts.runs+9*counts.unavailable,counts.sectors*27);
 assert.ok(counts.early&&counts.onTime&&counts.late);
+assert.ok(counts.slipping>0&&counts.slipping<counts.runs);

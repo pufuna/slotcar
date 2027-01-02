@@ -80,6 +80,9 @@ export function cornerKey(e){
  }
  if(!$('cornerTrace').hidden){
   if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)$('cornerReview').click();return}
+  if((e.code==='KeyB'||e.code==='KeyP')&&!$('cornerSlipPeak').hidden){
+   e.preventDefault();if(!e.repeat)$(e.code==='KeyB'?'cornerSlipStart':'cornerSlipPeak').click();return;
+  }
   if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&e.target.tagName!=='SELECT'){
    e.preventDefault();stepTrace(e.code==='ArrowRight'?1:-1);return;
   }

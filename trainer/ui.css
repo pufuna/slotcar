@@ -3066,7 +3066,7 @@ body.screening main:after{display:none}
 .gamepad #cornerManual:before{content:'RB'}
 #cornerDeck.manual #cornerPreset{background:#f0e9fa;color:#51357a}
 #cornerState[data-state=review]{color:#684198}
-#cornerTrace{display:grid;grid-template-columns:154px minmax(0,1fr) 90px;grid-template-rows:48px 15px;gap:4px 20px;margin:0 0 10px;padding:8px 14px 6px 12px;border-radius:8px;background:#efeae4;font:650 12px Manrope;font-variant-numeric:tabular-nums}
+#cornerTrace{display:grid;grid-template-columns:154px minmax(0,1fr) 90px;grid-template-rows:48px 23px;gap:4px 20px;margin:0 0 10px;padding:8px 14px 6px 12px;border-radius:8px;background:#efeae4;font:650 12px Manrope;font-variant-numeric:tabular-nums}
 #lapBook #cornerReview{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;height:100%;border-radius:7px;background:#fffaf6;color:#51357a;font:750 13px Manrope}
 #lapBook #cornerReview[aria-pressed=true]{background:#684198;color:white}
 #lapBook #cornerReview:hover{box-shadow:inset 0 0 0 2px #a388bf}
@@ -3081,19 +3081,40 @@ body.screening main:after{display:none}
 #cornerTrace #cornerInput{color:#006455}
 #cornerTrace .traceScale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);gap:13px;align-items:center}
 #cornerTrace .traceScale span:first-of-type{order:-1}
-#cornerLargest{font-size:11px;color:#703922;margin-left:auto}
+#lapBook #cornerTrace .traceScale button{flex:none;padding:0 6px;border:0;border-radius:4px;height:100%;font:750 11px Manrope;line-height:1;white-space:nowrap;color:#82380b;background:#ffddbb}
+#lapBook #cornerTrace .traceScale #cornerLargest{background:transparent;color:#703922;margin-left:auto}
+#lapBook #cornerTrace .traceScale button:hover{box-shadow:inset 0 0 0 1px currentColor}
+#cornerTrace.hasSlip{grid-template-columns:174px minmax(0,1fr) 90px;grid-template-rows:60px 23px}
+#cornerTrace.hasSlip .traceScale{gap:5px}
+#lapBook #cornerTrace.hasSlip .traceScale #cornerLargest{background:#eee3fc;color:#573591}
+#cornerTrace.hasSlip .traceScale span:first-of-type{margin-right:auto;white-space:nowrap}
+#cornerTrace.hasSlip .traceScale span{white-space:nowrap}
+#cornerTrace.hasSlip #cornerCursor{box-shadow:0 0 0 1px #fffa}
+#cornerTrace.hasSlip .traceReadings:first-child{gap:0}
+#cornerTrace.hasSlip .traceReadings:first-child span:last-child:before{border-color:#d15e12}
+#cornerTrace #cornerSlip{font-size:14px;color:#963c0b}
+#cornerSlipStart:before,#cornerSlipPeak:before{font:800 9px Manrope;border:1px solid #9c4a2590;border-radius:3px;padding:0 3px;margin-right:4px}
+#cornerSlipStart:before{content:'B'}
+#cornerSlipPeak:before{content:'P'}
+.gamepad #cornerSlipStart:before{content:'LT + X'}
+.gamepad #cornerSlipPeak:before{content:'R3'}
 #cornerTrace .traceNav{order:1;margin-right:auto;font-size:12px}
 #cornerEnd{order:2}
 .gamepad #cornerTrace .traceNav:before{content:'LT + '}
 .cornerChart{position:relative;background:#fffaf6;border-radius:4px}
 .cornerChart svg{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);overflow:visible}
+.cornerChart .slipRibbon{display:none}
+.hasSlip .cornerChart svg:first-child{height:calc(100% - 28px)}
+.hasSlip .cornerChart .slipRibbon{display:block;inset:auto 0 1px;height:16px;background:#fbefe0;border-radius:0 0 3px 3px}
 #cornerCursor{position:absolute;height:auto;top:0;bottom:0;width:2px;transform:translateX(-1px);background:#b23e18}
 #cornerCursor:before{content:'';position:absolute;top:-2px;left:-3px;border:solid transparent;border-width:5px 4px 0;border-top-color:#b23e18}
 #cornerSample{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;appearance:none;background:none;border:0;cursor:ew-resize}
 #cornerSample::-webkit-slider-thumb{appearance:none;background:transparent;width:1px;height:100%}
 #cornerSample:focus-visible{outline:2px solid #b33a28;outline-offset:2px}
 @media(max-height:650px),(max-width:980px){
- #cornerTrace{grid-template-rows:39px 13px;padding-block:6px;margin-bottom:6px;column-gap:13px}
+ #cornerTrace{grid-template-rows:39px 21px;padding-block:6px;margin-bottom:6px;column-gap:13px}
+ #cornerTrace.hasSlip{grid-template-rows:52px 21px}
+ #cornerTrace.hasSlip .traceReadings:first-child{line-height:1.04}
  #cornerTrace .traceReadings:first-child{gap:0}
 }
 #cornerAngle{margin-right:auto}

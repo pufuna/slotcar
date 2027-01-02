@@ -5,6 +5,7 @@
 // --delay checks the pre-throttle wait in a drill and the launch table.
 // --choke compares seven switch positions on the same recorded start.
 // --trace compares the selected gas profile with the actual command.
+// --slip with --panel or --spin checks the wheelspin strip in the drill.
 // --two-step checks a held trigger, the shift point and return to normal.
 // Add --manual to test the pilot's timing, gamepad and manual retry.
 // --brake checks the zero-throttle forecast and return to the original graph.
@@ -198,6 +199,43 @@ app.whenReady().then(async()=>{
  const manual=process.argv.includes('--manual');
  const timing=['cornerDeck','cornerManual','cornerAim','cornerMeasured','cornerTiming','cornerOffset','cornerPower','cornerState','cornerHint','cornerTarget','cornerForecast'];
  const traceFields=['cornerDeck','cornerTrace','cornerSample','cornerMoment','cornerLargest','cornerPlan','cornerInput','cornerEnd','cornerTarget','cornerForecast','cornerReview','cornerTimeLabel','cornerLengthLabel','cornerState','cornerHint'];
+ const slip=process.argv.includes('--slip');
+ const slipFields=['cornerDeck','cornerTrace','cornerSlip','cornerSlipStart','cornerSlipPeak','cornerMoment','cornerReview','cornerState','cornerHint','cornerInput','cornerEnd','cornerSample'];
+ const spinData="[read('cornerMoment'),read('cornerSlip'),read('cornerInput')]";
+ if(panel&&slip){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  await js("spinCase();click('bookExit');tap(10);drawRun();squeeze(0,0);squeeze(40,1);squeeze(1500,1);0");
+  assert.ok(await js("shown('cornerSlip')&&!shown('cornerPlan')&&!shown('cornerLargest')"));
+  await check('free',slipFields);
+  await js("tap(11);drawRun();0");
+  console.log('Free peak',await js(spinData));
+  assert.deepEqual(await js(spinData),['67 мс','+6,5 км/ч','100%']);
+  await js("tap(8);tap(8);tap(8);drawRun();0");
+  await check('drive',[...slipFields,'cornerDrive']);
+  await js("tap(2,true);drawRun();0");
+  assert.equal(await js("read('cornerMoment')"),'4 мс');
+  await js("tap(14,true);drawRun();0");
+  assert.equal(await js("read('cornerSlip')"),'0,0 км/ч');
+  await js("tap(3);el('gasDelays').children[4].click();el('gasRows').querySelector('[data-percent=\"100\"][data-ms=\"0\"]').click();drawRun();0");
+  assert.ok(await js("!shown('cornerTrace')&&shown('cornerPreset')"));
+  await js("squeeze(0,0);squeeze(40,.55);squeeze(1600,.55);0");
+  assert.ok(await js("shown('cornerPlan')&&shown('cornerLargest')&&read('cornerMoment')==='100 мс'"));
+  await js("tap(11);drawRun();0");
+  await check('partial',[...slipFields,'cornerPlan','cornerLargest']);
+  await js("click('cornerLargest');drawRun();0");
+  assert.equal(await js("read('cornerMoment')"),'100 мс');
+  await js("el('cornerSample').value=el('cornerSample').max;el('cornerSample').oninput();drawRun();0");
+  assert.equal(await js("read('cornerPlan')"),'—');
+  await check('beyond',slipFields);
+  await js("tap(0);squeeze(0,0);squeeze(40,1);squeeze(1600,1);0");
+  assert.ok(await js("shown('cornerSlip')&&shown('cornerPlan')&&!shown('cornerLargest')"));
+  await check('match',slipFields);
+  await js("tap(0);squeeze(0,0);squeeze(40,.1);squeeze(22000,.1);0");
+  assert.ok(await js("!shown('cornerSlip')&&!shown('cornerSlipPeak')&&shown('cornerLargest')"));
+  assert.equal(error,undefined);
+  console.log('Wheelspin drill, gamepad, full and partial plans, free run and clean retry OK');
+  return app.exit(0);
+ }
  if(panel&&process.argv.includes('--trace')){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
   await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(5,true);tap(5,true);tap(8);tap(8);tap(8);tap(0);drawRun();0");
@@ -429,6 +467,44 @@ app.whenReady().then(async()=>{
   await js("click('bookExit');0");
   const choke=process.argv.includes('--choke');
   const trace=process.argv.includes('--trace');
+  if(slip){
+   if(process.argv.includes('--compact'))w.setContentSize(920,560);
+   const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
+   const hit=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
+   hit('D');await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
+   hit('T');await until("shown('gasSheet')");
+   await js("el('gasDelays').children[4].click();el('gasRows').querySelector('[data-percent=\"100\"][data-ms=\"0\"]').click();0");
+   // The car is stopped during the launch delay. There is no separate
+   // distance marker until the driver coasts in from a moving approach.
+   await until("shown('cornerPreset')&&read('cornerTarget').includes('100 мс')");
+   wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+   await until("shown('cornerSlipPeak')");
+   wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+   assert.ok(await js("!shown('cornerLargest')&&shown('cornerPlan')"));
+   hit('P');await until("el('cornerState').dataset.state==='review'");
+   const peak=await js(spinData);
+   console.log('Maximum slip',peak);
+   assert.ok(peak[1].startsWith('+'));
+   await check('peak',slipFields);
+   hit('B');await until("read('cornerMoment')==='104 мс'&&read('cornerState').includes('104 мс')");
+   await check('onset',slipFields);
+   hit('Left');await until("read('cornerState').includes('100 мс')");
+   assert.deepEqual(await js(spinData),['100 мс','0,0 км/ч','100%']);
+   hit('P');await until("read('cornerSlip')==="+JSON.stringify(peak[1]));
+   for(let i=0;i<3;i++){
+    const before=await js("read('cornerAngle')");
+    hit('C');await until("read('cornerAngle')!=="+JSON.stringify(before));
+   }
+   await check('drive',[...slipFields,'cornerDrive']);
+   assert.equal(await js("el('cornerDrive').querySelectorAll('b')[2].textContent"),peak[1].split(' ')[0]);
+   hit('F');await until("el('cornerState').dataset.state==='off'");
+   hit('R');await until("!shown('cornerTrace')&&el('cornerState').dataset.state==='ready'");
+   await js("tap(1);0");await until("shown('exitPosition')");
+   assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
+   if(error)throw error;
+   console.log('Wheelspin onset, peak, drive camera and paused clock OK');
+   return app.exit(0);
+  }
   if(trace||choke||process.argv.includes('--delay')||process.argv.includes('--two-step')){
    if(process.argv.includes('--compact'))w.setContentSize(920,560);
    const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");

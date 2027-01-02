@@ -4,6 +4,7 @@ import {StagedThrottle,ThrottleHistory} from './stages.js';
 import {TriggerGate} from './joystick.js';
 import {LaneBrake} from './lane-brake.js';
 import {pressSnapshot} from './exit-trial.js';
+import {wheelspin} from './exit-trace.js';
 
 const checkpointTicks=48; // at most 0.2 s of physics to seek through
 
@@ -45,12 +46,16 @@ export class CornerRun{
   // The chosen cell only shapes this exercise. Keep the hardware
   // curve, class stop and stored keyboard settings intact.
   this.trial=trial;this.changed=false;
-  // Only a pilot following a completed forecast needs a trace. Limit it
-  // to the common part of the two runs, including the last shared tick.
-  if(trial?.ticks){
-   this.commands=new Float64Array(trial.ticks);
-   this.brakes=new Float64Array(trial.ticks);
-   this.steps=new Uint8Array(trial.ticks);
+  // Record the pilot's whole attempt, including a free run or a slip
+  // after the forecast finished. Don't allocate recordings for the
+  // calculations that populate the table (those have no tick count yet).
+  if(!trial||trial.ticks){
+   const size=Math.round(sectorSeconds/dt);
+   this.commands=new Float64Array(size);
+   this.brakes=new Float64Array(size);
+   this.steps=new Uint8Array(size);
+   this.speeds=new Float64Array(size);
+   this.wheels=new Float64Array(size);
    this.checkpoints=[];
   }
   // Delay only the first opening in this disposable exercise. The clock,
@@ -159,6 +164,7 @@ export class CornerRun{
   if(this.commands&&i<this.commands.length){
    if(i%checkpointTicks===0)this.checkpoints.push(pressSnapshot(s));
    this.commands[i]=gas;this.brakes[i]=brake;this.steps[i]=step;
+   this.speeds[i]=v*3.6;this.wheels[i]=wheel;
   }
   s.tick(gas,brake,step);
   this.ticks++;
@@ -192,21 +198,32 @@ export class CornerRun{
 // Round exact half units consistently whether the ramp arrived through
 // repeated 240 Hz additions or was evaluated at a particular tick.
 const gasUnits=gas=>Math.round(gas*1000+1e-8);
-export function compareGas(run){
- if(!run.commands||!run.complete||run.status==='interrupted')return null;
+function gasTrace(run,spin){
  const {trial,waitTicks,fullTick}=run;
- const actual=Uint16Array.from(run.commands.subarray(0,run.ticks),gasUnits);
- const plan=new Uint16Array(actual.length);
- let peak=0,gap=0;
- for(let i=waitTicks;i<actual.length;i++){
+ const shared=Math.min(run.ticks,trial?.ticks??0);
+ const actual=Uint16Array.from(run.commands.subarray(0,spin?run.ticks:shared),gasUnits);
+ const plan=new Uint16Array(shared);
+ let peak=-1,gap=0;
+ for(let i=waitTicks;i<shared;i++){
   const limit=fullTick&&i>=fullTick?trial.full:trial.percent;
   const ramp=trial.ms?(i-waitTicks+1)*dt*1000/trial.ms:1;
   plan[i]=gasUnits(Math.min(ramp,limit/100));
   const diff=Math.abs(plan[i]-actual[i]);
   if(diff>gap){peak=i;gap=diff}
  }
- if(!gap)return null;
+ if(!gap&&!spin)return null;
  // The last tick can end partway through a time step at the finish line.
- const seconds=Math.min(run.seconds,trial.seconds??trial.ticks*dt);
- return {actual,plan,peak,seconds};
+ const planSeconds=Math.min(run.seconds,trial?.seconds??shared*dt);
+ return {actual,plan,peak,planSeconds,seconds:spin?run.seconds:planSeconds,spin};
+}
+export function compareGas(run){
+ if(!run.trial?.ticks||!run.complete||run.status==='interrupted')return null;
+ return gasTrace(run,null);
+}
+export function cornerTimeline(run){
+ if(!run.commands||!run.complete||run.status==='interrupted')return null;
+ // Match the journal: measured excess speed before applying this tick's
+ // throttle, including residual wheelspin while coasting or braking.
+ const spin=wheelspin({speed:run.speeds.subarray(0,run.ticks),wheel:run.wheels});
+ return gasTrace(run,spin.peak>=0?spin:null);
 }
