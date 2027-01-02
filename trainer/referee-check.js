@@ -44,7 +44,20 @@ window.probeVoice=async (rate,tone)=>{
   const offset=clipTime(start),b=offset===start?buffer.first:buffer.rest;
   const hz=b.sampleRate;
   const sample=b.getChannelData(0).subarray(Math.round(offset*hz),Math.round((offset+length)*hz));
-  return {key,...levels(sample),length:sample.length/hz};
+  const row={key,...levels(sample),length:sample.length/hz};
+  if(tone==='low'&&key.startsWith('lane')){
+   // Look for a distinct, short pause after "Смена" on the decoded
+   // recording, not just zeros in the PCM master. Keep the ordinal.
+   let quiet=0,longest=0;
+   const step=Math.round(.005*hz);
+   for(let i=Math.round(.25*hz);i+step<=.55*hz;i+=step){
+    quiet=levels(sample.subarray(i,i+step)).rms<.001?quiet+step:0;
+    longest=Math.max(longest,quiet);
+   }
+   row.gap=longest/hz;
+   row.number=levels(sample.subarray(Math.round(.56*hz),Math.round(.92*hz))).rms;
+  }
+  return row;
  }));
  const mic=microphone(c,c.destination,buffer);
  const listener={course:circuit('ufa'),index:5};

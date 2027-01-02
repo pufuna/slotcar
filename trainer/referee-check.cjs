@@ -17,6 +17,11 @@ app.whenReady().then(async()=>{
   for(const row of m.rows){
    assert.ok(row.rms>.11&&row.rms<.24&&row.peak<1&&row.length>.38,JSON.stringify(row));
   }
+  if(tone==='low'){
+   const changes=m.rows.filter(r=>r.key.startsWith('lane'));
+   assert.equal(changes.length,24);
+   for(const r of changes)assert.ok(r.gap>=.055&&r.gap<=.105&&r.number>.14,JSON.stringify(r));
+  }
   assert.ok(m.peak<1&&m.stop.rms>.05&&m.ready.rms>.05);
   assert.ok(Math.abs(m.ready.rms/m.half.rms-2)<.01);
   for(const k of ['tail','mute','pause'])assert.ok(m[k].peak<.0001,k+' '+m[k].peak);

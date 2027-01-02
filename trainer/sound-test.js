@@ -45,7 +45,7 @@ window.listenTest=async()=>{
  const game=new Session(3,tunedProfile('es24'),circuit('orsk'));
  const events=[];
  let loops=0,stops=0,tail=0;
- async function render(mode,key,options){
+ async function render(mode,key,options,edit){
   const seconds=mode==='start'?6:4,c=new OfflineAudioContext(2,rate*seconds,rate);
   for(const factory of ['createBufferSource','createOscillator']){
    const make=c[factory].bind(c);
@@ -61,6 +61,7 @@ window.listenTest=async()=>{
   const look={...prefs,...options};
   for(let i=0;i<seconds*60;i++){
    const t=i/60;
+   edit?.(look,i);
    if(!listen.frame(.65,look,t)){listen.stop(t);break}
    const run=listen.status;
    if(run.cue)events.push([t,run.cue]);
@@ -74,6 +75,28 @@ window.listenTest=async()=>{
  const mix=await render('field','last',{});
  const motors=await render('field','last',{judgeGain:0,judgeDuck:0});
  const speech=await render('field','last',{motorGain:0,gearGain:0,impacts:0,roadGain:0});
+ // Edit the sliders after the cue, not on the frame that starts it.
+ // Both references share their noise and have the same decoded take.
+ const live=await render('field','last',{},(look,i)=>{
+  if(i===60)look.judgeDuck=60;
+  if(i===84)look.judgeDuck=0;
+ });
+ const liveGreen=await render('start','',{softStart:false},(look,i)=>{
+  if(i===192)look.softStart=true;
+ });
+ function difference(reference,edited,start,end){
+  let peak=0;
+  for(let k=0;k<2;k++){
+   const a=reference.getChannelData(k),b=edited.getChannelData(k);
+   for(let j=Math.round(start*rate);j<Math.round(end*rate);j++)peak=Math.max(peak,Math.abs(a[j]-b[j]));
+  }
+  return peak;
+ }
+ const sliders={
+  before:difference(mix,live,0,1),during:difference(mix,live,1.08,1.37),
+  released:difference(mix,live,1.55,1.73),after:difference(mix,live,3,3.4),
+  attack:difference(full,liveGreen,0,3.2),green:difference(full,liveGreen,3.24,3.35)
+ };
  const pcm=new Int16Array(rate*16*2);
  let peak=0,diff=0,offset=0;
  for(const b of [full,soft,mix]){
@@ -89,6 +112,6 @@ window.listenTest=async()=>{
  }
  window.pcm=pcm;
  const stereo=(b,t=.65)=>Math.hypot(rms(b,0,t,1),rms(b,1,t,1))/Math.SQRT2;
- return {loops,stops,events,peak,length:pcm.length,diff,tail,drive:stereo(soft,4),
+ return {sliders,loops,stops,events,peak,length:pcm.length,diff,tail,drive:stereo(soft,4),
   mix:stereo(mix),motor:stereo(motors),speech:stereo(speech),game:[game.clock,game.s,game.laps.length]};
 };

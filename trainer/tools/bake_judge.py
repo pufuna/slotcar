@@ -58,22 +58,112 @@ def delivery(key, take, duration, times):
         return PchipInterpolator([0, .26, .52, .73, .9, 1],
                                  [(-.4, .35, -.45, 1.55, .85, 0), (.1, -.6, -.4, .9, .45, 0),
                                   (-.7, .45, -.25, 1.2, .2, 0)][take])(times / duration)
-    return None
+    if key in LANE_STRESS:
+        # "Смена. Первая дорожка." Reset at the pause and land on the
+        # ordinal, whose stressed vowel moves by up to a quarter second.
+        accent = LANE_STRESS[key][take]
+        steps = [(-.6, -.2, -1.3, .45, -.8, .2, -.55, 0),
+                 (.15, .55, -.95, -.45, -1.55, .4, -.35, 0),
+                 (-1.35, -.55, -.35, .9, -.35, -.6, -1., 0)][take]
+        return PchipInterpolator([0, .13, .26, accent, .59, .73, .86, 1], steps)(times / duration)
+    if key in ('practiceEnd', 'trialEnd', 'runEnd', 'qualEnd'):
+        # Separate the subject from the verdict. The accent comes earlier
+        # in "окончена" than in "завершена" and the last vowel is creaky.
+        head, end = {'practiceEnd': (.27, .61), 'trialEnd': (.40, .68),
+                     'runEnd': (.18, .77), 'qualEnd': (.35, .80)}[key]
+        steps = [(-1., -.75, -1.35, .85, -.6, 0),
+                 (-.45, .2, -1.55, .15, -1., 0),
+                 (-.8, -1.2, -.55, 1.15, -.3, 0)][take]
+        return PchipInterpolator([0, head, end - .13, end, .92, 1], steps)(times / duration)
+    # The short calls have no "Смена" pause. Carry the main stress
+    # through the word without lifting the weak last syllable.
+    accent = {'practice': .45, 'trial': .63, 'quali': .5, 'change': .58, 'session': .49}.get(key)
+    if accent is None:
+        return None
+    steps = [(-1.3, -.9, -1.6, .35, -1.05, 0),
+             (-.45, .25, -1., .85, -.85, 0),
+             (-.8, -1.55, -.55, -.35, -1.45, 0)][take]
+    return PchipInterpolator([0, .12, accent - .16, accent, .82, 1], steps)(times / duration)
 
 
-def emphasis(key, y):
+# Per-take locations on the uncompressed masters (fractions of the line).
+LANE_STRESS = {
+    'lane1': (.35, .39, .37), 'lane2': (.48, .48, .50),
+    'lane3': (.40, .40, .39), 'lane4': (.42, .43, .43),
+    'lane5': (.33, .34, .34), 'lane6': (.48, .48, .48),
+    'lane7': (.49, .49, .46), 'lane8': (.46, .46, .46)
+}
+
+
+def emphasis(key, take, y):
     # Reduce masking of the last word by the motors. Preserve the
     # contrast between syllables and normalise each complete line below.
     shapes = {
+        'practice': [(0, -1.5), (.25, -.9), (.45, 1), (.67, .6), (1, 0)],
+        'trial': [(0, -2.2), (.14, -2.2), (.37, .1), (.63, 2.8), (.82, 1), (1, 0)],
+        'quali': [(0, -.85), (.21, -.6), (.48, .4), (.71, 1.25), (1, 0)],
+        'session': [(0, -.6), (.14, -1), (.48, 1.3), (.72, .6), (1, 0)],
+        'change': [(0, .4), (.22, .3), (.4, -1.5), (.58, 1.5), (.73, .3), (1, 0)],
+        'practiceEnd': [(0, -.9), (.28, 0), (.46, -2), (.61, 2), (.8, 1.3), (1, 0)],
+        'trialEnd': [(0, -2), (.12, -2), (.39, 1), (.54, -1), (.68, 2.2), (.87, 1), (1, 0)],
+        'runEnd': [(0, -2), (.07, -2), (.18, 1), (.38, -.4), (.65, 1.75), (.8, 2), (1, 0)],
+        'qualEnd': [(0, -1), (.14, -1), (.35, -1.8), (.58, .6), (.8, 2.7), (1, .2)],
         'last': [(0, -2), (.09, -2), (.28, 1), (.53, 0), (.72, 3), (1, 1)],
         'ten': [(0, 0), (.16, -.9), (.45, 0), (.71, 2.4), (1, .6)],
         'marshal1': [(0, -.6), (.2, -.6), (.51, 2.2), (.75, 1), (1, 0)],
         'marshal4': [(0, -1), (.09, -1), (.22, 1.7), (.63, .8), (1, 0)],
         'marshal7': [(0, 0), (.17, -1.4), (.35, 2.1), (.61, .8), (1, 0)]
     }
+    if key in LANE_STRESS:
+        accent = LANE_STRESS[key][take]
+        shapes[key] = [(0, -.7), (.22, -.7), (accent, 2), (.55, 1), (.63, -1.8),
+                       (.73, .25), (.88, .2), (1, 0)]
     if key in shapes:
         db = PchipInterpolator(*zip(*shapes[key]))(np.linspace(0, 1, len(y)))
         y *= 10 ** (db / 20)
+
+
+# End of "Смена" on each take in milliseconds, before the next
+# consonant. In "восьмая" the voiced transition has no silence.
+BOUNDARY = {
+    'lane1': (383, 420, 374), 'lane2': (434, 444, 410),
+    'lane3': (423, 463, 412), 'lane4': (395, 400, 423),
+    'lane5': (375, 414, 383), 'lane6': (395, 408, 424),
+    'lane7': (431, 448, 394), 'lane8': (407, 405, 380)
+}
+
+
+def lane_pause(y, key, take):
+    # Shorten just the first word with waveform-matched overlaps.
+    # Move the remaining words as a unit without resampling them.
+    end = round(BOUNDARY[key][take] * HZ / 1000)
+    head = y[:end].copy()
+    size = round(.023 * HZ)
+    fade = .5 - .5 * np.cos(np.linspace(0, np.pi, size))
+    for pos in (.848, .465):
+        i = round(pos * end) - size
+        a = head[i:i+size]
+        candidates = np.lib.stride_tricks.sliding_window_view(head[i:], size)
+        lo, hi = round(.012 * HZ), round(.022 * HZ)
+        b = candidates[lo:hi]
+        match = (b @ a) / (np.dot(a, a) + np.einsum('ij,ij->i', b, b) + 1e-12)
+        cut = lo + int(np.argmax(match))
+        head = np.concatenate((head[:i], a + (head[i+cut:i+cut+size] - a) * fade, head[i+cut+size:]))
+    f = round(.009 * HZ)
+    ramp = .5 - .5 * np.cos(np.linspace(0, np.pi, f))
+    head[-f:] *= ramp[::-1]
+    y[:len(head)] = head
+    y[len(head):end] = 0
+    # Move up to 50 ms of trailing silence into the pause. Leave
+    # at least 29 ms after the last peak above -40 dBFS to allow
+    # for the 14 ms fade applied at playback.
+    quiet = len(y) - 1 - np.flatnonzero(np.abs(y) > .01)[-1]
+    extra = max(0, min(round(.05 * HZ), quiet - round(.029 * HZ)))
+    if extra:
+        y[end+extra:] = y[end:-extra].copy()
+        y[end:end+extra] = 0
+    y[end+extra:end+extra+f] *= ramp
+    y[-f:] *= ramp[::-1]
 
 
 def lower(x, key, take):
@@ -107,7 +197,9 @@ def lower(x, key, take):
     window = np.hanning(337)
     weight = np.convolve(voiced, window / window.sum(), mode='same')
     y = x + (y - x) * weight
-    emphasis(key, y)
+    emphasis(key, take, y)
+    if key in LANE_STRESS:
+        lane_pause(y, key, take)
     y *= np.linalg.norm(x) / np.linalg.norm(y)
     return y
 

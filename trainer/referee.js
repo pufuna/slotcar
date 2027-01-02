@@ -88,13 +88,27 @@ export function microphone(c,destination,buffer,cars,green,next=voiceSequence())
  }
  // Retain full attack. Reduce only the part of the 1320 Hz tone
  // coincident with the vowel, and only if a clip actually starts.
- function soften(t,amount){
+ function soften(t,amount,at=t){
   if(!green)return;
   green.cancelScheduledValues(t);
-  green.setTargetAtTime(1,t,.006);
+  if(!amount||t<at+.105)green.setTargetAtTime(1,t,.006);
   if(amount){
-   green.setTargetAtTime(1-.76*amount,t+.105,.035);
-   green.setTargetAtTime(1,t+.36,.012);
+   green.setTargetAtTime(1-.76*amount,Math.max(t,at+.105),.035);
+   green.setTargetAtTime(1,at+.36,.012);
+  }
+ }
+ // The controls can move while a line is playing. Reschedule only
+ // the changed fader. Keep both releases on the original audio clock.
+ function balance(prefs,t=c.currentTime){
+  if(!clip||t>=clip.end)return;
+  const {depth,soft}=speechMix(prefs);
+  if(clip.depth!==depth){
+   envelope(t,depth,clip.end);
+   clip.depth=depth;
+  }
+  if(clip.key==='start'&&t<clip.at+.36&&clip.soft!==soft){
+   soften(t,soft,clip.at);
+   clip.soft=soft;
   }
  }
  function stop(t=c.currentTime){
@@ -120,7 +134,7 @@ export function microphone(c,destination,buffer,cars,green,next=voiceSequence())
   amp.gain.linearRampToValueAtTime(0,t+length);
   if(key!=='start')soft=0;
   if(soft)soften(t,soft);
-  clip={source,amp,depth,soft};
+  clip={source,amp,depth,soft,key,at:t,end:t+length};
   source.onended=()=>{
    source.disconnect();amp.disconnect();
    if(clip?.source===source)clip=null;
@@ -134,7 +148,7 @@ export function microphone(c,destination,buffer,cars,green,next=voiceSequence())
   mono.gain.setTargetAtTime(wet*(1-width),t,.012);
  }
  const ready=(key,take=0)=>!!buffer.rest||!!buffer.first&&take<=1&&phrases[key][0]<bank.split;
- return {play,stop,level,ready,get active(){return !!clip}};
+ return {play,stop,level,balance,ready,get active(){return !!clip}};
 }
 
 export function speechMix(prefs){
@@ -232,7 +246,10 @@ export function referee(){
   if(cue){
    preview=null;
    play(cue,gain,echo,player,width,speechMix(prefs));
-  }else if(mic?.active)mic.level(gain,echo,undefined,player,width);
+  }else if(mic?.active){
+   mic.level(gain,echo,undefined,player,width);
+   if(!preview)mic.balance(prefs);
+  }
  }
  return {connect,setTone,frame,cancel,demo,auditionFrame,get testing(){return !!(preview||audition)},
   get checking(){return !!audition},get status(){return audition?.status},get failed(){return failed}};

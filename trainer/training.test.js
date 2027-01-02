@@ -22404,6 +22404,44 @@ test('The green light ducks only under an audible judge. The user can restore th
  }
 });
 
+test('Live judge mix follows the sliders without restarting speech, the green attack or the release clock',()=>{
+ const param=()=>({
+  events:[],cancelScheduledValues(t){this.events.push(['cancel',t])},
+  setTargetAtTime(v,t){this.events.push([v,t])},setValueAtTime(){},linearRampToValueAtTime(){}
+ });
+ let starts=0;
+ const node=()=>({connect(to){return to},gain:param(),frequency:{},Q:{},start(){starts++},stop(){}});
+ const c={currentTime:0,createGain:node,createBiquadFilter:node,createBufferSource:node};
+ const cars=param(),green=param(),mic=microphone(c,node(),{first:{},rest:{}},cars,green);
+ const live=(t,judgeDuck,softStart=true,judgeGain=72)=>mic.balance({judgeDuck,softStart,judgeGain},t);
+ mic.play('start',1);
+ live(1.05,60);
+ assert.deepEqual(green.events,[['cancel',1.05],[1,1.05],[.24,1+.105],[1,1+.36]]);
+ const finish=1+takes.start[0][1];
+ assert.deepEqual(cars.events,[['cancel',1.05],[.4,1.05],[1,finish]]);
+ live(1.12,60);
+ assert.equal(green.events.length,4);assert.equal(cars.events.length,3);
+ live(1.19,60,true,36);
+ assert.deepEqual(cars.events.slice(-2),[[.7,1.19],[1,finish]]);
+ assert.deepEqual(green.events.slice(-2),[[.62,1.19],[1,1+.36]]);
+ live(1.24,0,false);
+ assert.deepEqual(green.events.at(-1),[1,1.24]);
+ assert.deepEqual(cars.events.at(-1),[1,1.24]);
+ live(1.4,30);
+ assert.equal(green.events.length,9);
+ assert.deepEqual(cars.events.at(-1),[1,finish]);
+ const before=cars.events.length;
+ live(finish+.001,60);
+ assert.equal(cars.events.length,before);
+ mic.play('lane2',2);
+ live(2.4,60);
+ assert.equal(green.events.length,9);
+ assert.deepEqual(cars.events.at(-1),[1,2+takes.lane2[0][1]]);
+ mic.stop(2.5);
+ assert.deepEqual(cars.events.at(-1),[1,2.5]);
+ assert.equal(starts,2);
+});
+
 test('Sound check uses the selected listener and disposable cars on every course including 4 to 8 slot layouts',()=>{
  const courses=venues.filter(v=>!v.plan).map(v=>circuit(v.id));
  for(let n=4;n<=8;n++)courses.push(buildCircuit(design(template(0,n))));

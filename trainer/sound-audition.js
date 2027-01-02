@@ -58,8 +58,10 @@ export function listenToGrid(c,samples,game,mode,key,choose){
    if(run.cue&&level){
     const {depth,soft}=speechMix(prefs);
     desk.play(run.cue,t,depth,soft);
+   }else if(desk.active){
+    if(level)desk.balance(prefs,t);
+    else desk.stop(t);
    }
-   if(!level&&desk.active)desk.stop(t);
    update(run.pilot,true,run.pilot.throttle,volume,t,prefs,run.field,run.heat);
    return true;
   },
