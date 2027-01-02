@@ -21,11 +21,21 @@ function approachingCall(heat,player){
   const i=Math.ceil(player.s*intervals/trace.length);
   return last.time-trace.time[i]<=lineWindow;
  }
- // Without a clean lap, use the distance under full power on a straight.
- // Ignore drag and bends to leave a margin. No race state is advanced.
- const {power,emf}=player.car.topEnd??player.car,ratio=player.tyres.ratio;
- const free=power/(emf*ratio),rate=emf*ratio**2;
- return distance<=free*lineWindow+(free-player.v)*Math.expm1(-rate*lineWindow)/rate;
+ // No clean lap yet. Estimate a full-power approach over the actual
+ // bends. No braking distance or drag, so a clear line gets priority.
+ const {car,track,tyres}=player,{power,emf}=car.topEnd??car;
+ const steps=Math.ceil(distance/.2),ds=distance/steps;
+ let v=player.v,seconds=0;
+ for(let i=0;i<steps;i++){
+  const k=Math.abs(track.pose(player.s+ds*(i+.5)).k);
+  const a=Math.max(0,(power-emf*tyres.ratio*v)*tyres.ratio);
+  const limit=k>car.aero?car.grip/(k-car.aero):Infinity;
+  const next=Math.sqrt(Math.min(v*v+2*a*ds,limit));
+  seconds+=2*ds/(v+next);
+  if(seconds>lineWindow)return false;
+  v=next;
+ }
+ return true;
 }
 
 function marshalCall(heat,player){

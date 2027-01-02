@@ -21876,3 +21876,17 @@ test('A previous clean local lap reserves the line call even on a slow approach 
  p.s=trace.length/3;
  assert.equal(signal(),'marshal'+(1+colors.indexOf(laneColor(b.index,p.course))));
 });
+
+test('Before the first lap a slow ES-32 on SUT still gets a marshal through the remaining bends',()=>{
+ const course=circuit('ufa'),model=tunedProfile('es32');
+ const p=new Session(3,model,course),b=new Session(0,model,course);
+ Object.assign(p,{clock:7.95,v:2.875,started:true,s:p.track.length-15});
+ const h={countdown:0,cars:[b,p],laps:2};
+ const calls=new RaceCalls(),next=()=>calls.next(h,p,true,'marshal');
+ b.out=1.2;
+ assert.equal(next(),'marshal8');
+ p.clock+=5;p.s=p.track.length-2;
+ assert.equal(next(),undefined);
+ p.laps.push({time:p.clock});
+ assert.equal(next(),'last');
+});
