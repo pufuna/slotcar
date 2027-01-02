@@ -13,6 +13,9 @@ app.whenReady().then(async()=>{
   const extra=`
    import {takes,clipTime} from './referee.js';
    window.clips=[];window.offsets=[];window.tones=[];
+   window.chooseTake=n=>document.querySelector('[data-take="'+n+'"]').click();
+   window.pinned=()=>+el('judgeTake').querySelector('[aria-pressed=true]').dataset.take;
+   window.isTake=(key,n,i=-1)=>clips.at(i)===key&&offsets.at(i)===clipTime(takes[key][n-1][0]);
    window.readSession=()=>JSON.stringify([game.clock,game.s,game.laps,game.damage,game.mechanics,game.tyres,game.contact.lane]);
    const beginTone=OscillatorNode.prototype.start;
    OscillatorNode.prototype.start=function(...args){
@@ -127,6 +130,26 @@ app.whenReady().then(async()=>{
   await until("clips.length===3&&el('judgePlay').ariaPressed==='false'");
   assert.ok(await js("offsets.at(-1)===offsets[0]"));
   console.log('Both tones, rapid switching and separate audition takes OK');
+  assert.equal(await js("pinned()"),0);
+  await js("clips.length=0;chooseTake(3);slide('judgeExample','start');slide('judgeTone','original');click('judgePlay');0");
+  await until("clips.length===1&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("pinned()===3&&isTake('start',3)"));
+  await js("slide('judgeTone','low');click('judgePlay');0");
+  await until("clips.length===2&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("isTake('start',3)"));
+  await shot('fixed');
+  await js("listen('start');click('judgePlay');0");
+  await until("clips.length===4&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("isTake('ready',3,-2)&&isTake('start',3)"));
+  await js("listen('field');chooseTake(2);slide('judgeExample','last');click('judgePlay');0");
+  await until("clips.length===5&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("pinned()===2&&isTake('last',2)"));
+  await shot('lap');
+  await js("listen('voice');chooseTake(0);click('judgePlay');0");
+  await until("clips.length===6&&el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("pinned()===0&&isTake('last',1)"));
+  await js("chooseTake(1);0");
+  console.log('Pinned take in both voices and all modes OK');
   await js("clips.length=0;listen('start');slide('judgeGain',0);click('judgePlay');0");
   await until("tones.length>=5");
   await js("click('judgePlay');listen('voice');slide('judgeGain',87);0");
@@ -142,7 +165,7 @@ app.whenReady().then(async()=>{
   assert.ok(await js("el('judgeTone').value==='low'&&localStorage['prefs-judgeTone']==='low'"));
   await until("el('judgeGain').value==='72'&&el('judgeDuck').value==='30'&&!el('judgePlay').disabled&&el('judgeMode').value==='race'");
   assert.deepEqual(await js('clips'),['lane8']);
-  assert.ok(await js("el('softStart').checked"));
+  assert.ok(await js("el('softStart').checked&&pinned()===0"));
   await js("click('close');0");
   await until("shown('practice')&&!el('modal').open");
   if(small){

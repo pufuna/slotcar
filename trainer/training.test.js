@@ -22435,3 +22435,50 @@ test('Delayed opening reports no gas point for a finish or release reached entir
   }
  }
 });
+
+test('Judge waits for a pinned opening take and preserves automatic rotation for every line and preview',async()=>{
+ const decodes=[],played=[];
+ const node=()=>({
+  connect(next){return next},disconnect(){},stop(){},
+  Q:{},frequency:{},
+  gain:{setTargetAtTime(){},setValueAtTime(){},cancelScheduledValues(){},linearRampToValueAtTime(){}},
+  start(t,offset,length){played.push([this.buffer,offset,length])}
+ });
+ const context={sampleRate:24000,currentTime:0,createGain:node,
+  createBiquadFilter:node,createBufferSource:node,
+  decodeAudioData:()=>new Promise(resolve=>decodes.push(resolve))
+ };
+ const judge=referee(),options={judgeGain:72,reverb:0};
+ judge.connect(context,node());
+ const single=(key,n)=>judge.demo(key,1,options,null,null,n);
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ single('ready',3);decodes.shift()('opening');await tick();
+ assert.equal(judge.testing,true);
+ assert.deepEqual(played,[]);
+ judge.cancel();
+ single('start',1);
+ const expected=([t,d])=>[clipTime(t)===t?'opening':'bank',clipTime(t),d];
+ assert.deepEqual(played.pop(),expected(takes.start[0]));
+ judge.cancel();
+ single('start',2);
+ assert.equal(played.length,0);
+ decodes.shift()('bank');await tick();
+ assert.deepEqual(played.pop(),expected(takes.start[1]));
+ judge.cancel();
+ for(const [key,clips] of Object.entries(takes)){
+  for(const [take,index] of [[0,0],[3,2],[2,1],[1,0],[3,2],[0,1]]){
+   single(key,take);
+   assert.deepEqual(played.pop(),expected(clips[index]));
+   judge.cancel();
+   for(const mode of ['start','field']){
+    judge.demo(key,1,options,(_context,_samples,example)=>{
+     const choose=example(mode);
+     assert.equal(choose(key),clips[index]);
+     return {frame:()=>false};
+    },null,take);
+    judge.auditionFrame(1,options);
+    assert.equal(judge.testing,false);
+   }
+  }
+ }
+});

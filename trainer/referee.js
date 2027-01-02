@@ -133,7 +133,7 @@ export function microphone(c,destination,buffer,cars,green,next=voiceSequence())
   wide.gain.setTargetAtTime(wet*width,t,.012);
   mono.gain.setTargetAtTime(wet*(1-width),t,.012);
  }
- const ready=key=>!!buffer.rest||!!buffer.first&&phrases[key][0]<bank.split;
+ const ready=(key,take=0)=>!!buffer.rest||!!buffer.first&&take<=1&&phrases[key][0]<bank.split;
  return {play,stop,level,ready,get active(){return !!clip}};
 }
 
@@ -172,7 +172,7 @@ export function referee(){
   function load(buffer){
    if(ticket!==generation)return false;
    Object.assign(samples,buffer);
-   if(!queued||!mic.ready(queued.key))return;
+   if(!queued||!mic.ready(queued.key,queued.take))return;
    // Only the opening announcement may tolerate a slow cold start.
    // Green, restarts and incident calls must never be replayed late.
    const beforeStart=calls.left>=2&&phrases[queued.key][0]<phrases.start[0];
@@ -188,27 +188,31 @@ export function referee(){
  }
  function play(key,gain,echo,listener,width,{depth,soft}={}){
   if(!gain||failed)return;
-  const choose=preview?example('voice'):undefined;
-  if(mic?.ready(key)){queued=null;mic.level(gain,echo,undefined,listener,width);mic.play(key,undefined,depth,soft,choose)}
-  else{queued={key,gain,echo,listener,width,depth,soft,choose};now=performance.now()}
+  const {choose,take}=preview??{};
+  if(mic?.ready(key,take)){queued=null;mic.level(gain,echo,undefined,listener,width);mic.play(key,undefined,depth,soft,choose)}
+  else{queued={key,gain,echo,listener,width,depth,soft,choose,take};now=performance.now()}
  }
- function demo(key,volume,prefs,build,player){
+ function demo(key,volume,prefs,build,player,take=0){
   if(preview||audition){cancel();return}
+  // Use the same take for both "ready" and "start" and across A/B
+  // comparisons. A pinned take never advances a shuffle or a preview.
+  const pick=take?()=>cue=>takes[cue][take-1]:example;
   if(build&&volume&&!failed){
    cancel();
-   audition={build};
+   audition={build,pick};
    return;
   }
   const gain=volume*prefs.judgeGain/100;
   if(!gain||failed)return;
-  preview=key;play(key,gain,prefs.reverb/100,player,(prefs.widthStereo??100)/100);
+  preview={choose:pick('voice'),take};
+  play(key,gain,prefs.reverb/100,player,(prefs.widthStereo??100)/100);
  }
  // A preview can continue on the audio clock between slow video frames.
  // This path must never consult RaceCalls or consume a real announcement.
  function auditionFrame(volume,prefs){
   if(!audition)return;
   if(!volume)return cancel();
-  if(audition.build&&samples.rest)audition=audition.build(context,samples,example);
+  if(audition.build&&samples.rest)audition=audition.build(context,samples,audition.pick);
   if(audition.frame&&!audition.frame(volume,prefs))cancel();
  }
  function frame(heat,player,running,volume,prefs,testing){

@@ -1339,7 +1339,16 @@
    <div id="checkStart" hidden><span id="checkLights" aria-hidden="true"><i></i><i></i><i></i></span><b id="checkCount">Отсчёт и старт</b></div>
    <button id="judgePlay" aria-pressed="false">Прослушать</button>
   </div>
-  <p class="note" id="judgeTakes">Нажмите снова, чтобы услышать другой дубль.</p>
+  <div id="judgeCompare">
+   <div id="judgeTake" role="group" aria-label="Дубль для прослушивания">
+    <span>Дубль</span>
+    <button data-take="0" aria-pressed="true" title="По очереди при каждом прослушивании">Авто</button>
+    <button data-take="1" aria-pressed="false" aria-label="Первый дубль">1</button>
+    <button data-take="2" aria-pressed="false" aria-label="Второй дубль">2</button>
+    <button data-take="3" aria-pressed="false" aria-label="Третий дубль">3</button>
+   </div>
+   <span id="judgeTakes"></span>
+  </div>
   <div id="checkLine" hidden><i></i></div>
  </div>
 </div>

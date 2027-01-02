@@ -15,6 +15,7 @@ import numpy as np
 import parselmouth as pm
 from parselmouth.praat import call
 from scipy.io import wavfile
+from scipy.interpolate import PchipInterpolator
 
 HZ = 24000
 
@@ -25,22 +26,79 @@ def f0(x):
     return f[f > 0]
 
 
-def lower(x):
+# Landmarks within the three Russian takes. Shape the stress in the
+# original pitch tier, before the one overlap-add pass. The times of
+# the consonants, the green signal and the end of the clip stay fixed.
+def delivery(key, take, duration, times):
+    # Each contour is relative to the low voice, in semitones. A short
+    # projected call carries its energy up front. Avoid an identical
+    # downward slide at the end of every take.
+    if key in ('start', 'finish', 'stop'):
+        position = (times - times[0]) / (times[-1] - times[0])
+        steps = {
+            'start': [(1.0, 1.9, .8, -.9, -1.1), (1.8, 1.3, .1, -1.4, -1.6), (.1, 1.2, 1.5, .2, -.8)],
+            'finish': [(1., 1.55, .4, -.7, -1.), (-.2, .8, .2, -1., -.8), (.9, .6, -.4, -.6, .2)],
+            'stop': [(.7, 1., .3, -.9, -.6), (1., .4, -.5, -1.1, -.4), (-.4, .3, .7, .1, -.5)]
+        }[key][take]
+        return PchipInterpolator([0, .23, .48, .8, 1], steps)(position)
+    if key in ('over', 'under', 'pile', 'sensors', 'pilots'):
+        # "Стоп" has its own vowel at the start of these two-part calls.
+        return PchipInterpolator([0, .15, .235, .38, .52, duration],
+                                 [(0, .4, .9, -.7, 0, 0), (0, 1., .3, -.9, 0, 0),
+                                  (0, -.2, .65, .1, 0, 0)][take])(times)
+    if key == 'ready' or key.startswith('marshal'):
+        # Centre the lift on the stressed vowel (кра́сная vs фиоле́товая).
+        stress = {'ready': .37, 'marshal1': .17, 'marshal2': .27, 'marshal3': .34,
+                  'marshal4': .20, 'marshal5': .24, 'marshal6': .21,
+                  'marshal7': .35, 'marshal8': .24, 'marshals': .20}[key]
+        steps = [(.15, .8, -.5, .45, .6), (-.55, -.25, .6, 1.3, 1.),
+                 (.75, 1.05, .25, -.2, .2)][take]
+        return PchipInterpolator([0, stress, stress + .21, .74, 1], steps)(times / duration)
+    if key in ('last', 'ten'):
+        return PchipInterpolator([0, .26, .52, .73, .9, 1],
+                                 [(-.4, .35, -.45, 1.55, .85, 0), (.1, -.6, -.4, .9, .45, 0),
+                                  (-.7, .45, -.25, 1.2, .2, 0)][take])(times / duration)
+    return None
+
+
+def emphasis(key, y):
+    # Reduce masking of the last word by the motors. Preserve the
+    # contrast between syllables and normalise each complete line below.
+    shapes = {
+        'last': [(0, -2), (.09, -2), (.28, 1), (.53, 0), (.72, 3), (1, 1)],
+        'ten': [(0, 0), (.16, -.9), (.45, 0), (.71, 2.4), (1, .6)],
+        'marshal1': [(0, -.6), (.2, -.6), (.51, 2.2), (.75, 1), (1, 0)],
+        'marshal4': [(0, -1), (.09, -1), (.22, 1.7), (.63, .8), (1, 0)],
+        'marshal7': [(0, 0), (.17, -1.4), (.35, 2.1), (.61, .8), (1, 0)]
+    }
+    if key in shapes:
+        db = PchipInterpolator(*zip(*shapes[key]))(np.linspace(0, 1, len(y)))
+        y *= 10 ** (db / 20)
+
+
+def lower(x, key, take):
     pad = round(.08 * HZ)
     sound = pm.Sound(np.pad(x, pad), HZ)
     edit = call(sound, 'To Manipulation', .008, 65, 315)
     tier = call(edit, 'Extract pitch tier')
     count = call(tier, 'Get number of points')
     hz = np.array([call(tier, 'Get value at index', i + 1) for i in range(count)])
-    # Keep the naturally low takes distinct. Scale each complete intonation
-    # curve together, including the rise and fall within stressed vowels.
+    times = np.array([call(tier, 'Get time from index', i + 1) for i in range(count)])
     scale = np.interp(np.median(hz), [108, 132, 155], [.956, .91, .891])
-    call(tier, 'Multiply frequencies', 0, sound.duration, scale)
+    steps = delivery(key, take, len(x) / HZ, times - pad / HZ)
+    if steps is None:
+        call(tier, 'Multiply frequencies', 0, sound.duration, scale)
+    else:
+        # Leave creaky low endings and isolated octave errors alone.
+        weight = np.interp(hz * scale, [63, 80, 148, 181], [0, 1, 1, 0])
+        contour = hz * scale * 2 ** (steps * weight / 12)
+        call(tier, 'Remove points between', 0, sound.duration)
+        for t, f in zip(times, contour):
+            call(tier, 'Add point', t, f)
     call([tier, edit], 'Replace pitch tier')
     y = call(edit, 'Get resynthesis (overlap-add)').values[0, pad:-pad].copy()
     # Praat can move noise between adjacent unvoiced intervals. Retain the
     # original attacks, fricatives and pauses outside the voiced regions.
-    times = np.array([call(tier, 'Get time from index', i + 1) for i in range(count)])
     centres = np.rint(times * HZ).astype(int) - pad
     edges = np.zeros(len(x) + 1)
     np.add.at(edges, np.clip(centres - 300, 0, len(x)), 1)
@@ -49,6 +107,7 @@ def lower(x):
     window = np.hanning(337)
     weight = np.convolve(voiced, window / window.sum(), mode='same')
     y = x + (y - x) * weight
+    emphasis(key, y)
     y *= np.linalg.norm(x) / np.linalg.norm(y)
     return y
 
@@ -76,7 +135,7 @@ def main(folder):
                 i = round((at if name == 'open' else at - bank['split']) * HZ)
                 region = slice(i, i + round(length * HZ))
                 x = data[region]
-                y = lower(x)
+                y = lower(x, key, n)
                 a, b = f0(x), f0(y)
                 before.extend(a)
                 after.extend(b)
