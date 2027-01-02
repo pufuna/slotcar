@@ -1603,6 +1603,7 @@ function placeInFilm(view,track){
  filmModel.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
  if(loose)filmModel.aimPickup(0);else filmModel.aimPickup(body.heading,body.grade);
  filmModel.setLaneLight(course.laneLight,filmData.index,track.roadUV(distance),loose);
+ if(view.wear)filmModel.setWear(view.wear);
  filmModel.setDamage(view.damage,filmData.mechanics);
  filmModel.setWheelTravel(view.drive,view.roll);
 }
@@ -1630,6 +1631,7 @@ attachCinema({
  },
  draw(view,track,angle,other){
   const {index,car:profile}=filmData;
+  if(view.surface)rubber.sync(performance.now(),index,view.surface);
   placeInFilm(view,track);
   const lens=other?pairCamera:filmCamera;
   if(other)pairLens(lens,track,camera.aspect,profile.scale,view,other);
@@ -1653,6 +1655,7 @@ attachCinema({
   if(activeCorner){engine(activeCorner.car,false,0,0);activeCorner=null}
   contact.release();
   filmOverlay?.dispose();filmOverlay=null;
+  rubber.sync();
   scene.remove(filmModel);disposeModel(filmModel);
   filmModel=filmData=null;
   snap=true;

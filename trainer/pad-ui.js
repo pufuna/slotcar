@@ -1,4 +1,4 @@
-import {moveCell} from './corner-sheet.js';
+import {moveCell,moveCondition} from './corner-sheet.js';
 import {adjacentPot,changePigment} from './pigments.js';
 
 // Web Gamepad standard mapping. Copy values because Chromium can reuse pad objects.
@@ -233,6 +233,7 @@ export function padUI(ui){
      if(available($('gasSheet'))){
       if(['left','right','up','down'].includes(action))moveCell(action);
       else if(action==='back'||action==='camera')$('gasBack').click();
+      else if(action==='prev'||action==='next')moveCondition(action==='next'?1:-1);
       else if(action==='inspect')$('gasNormal').click();
       else if(action==='accept'&&$('gasSheet').contains(document.activeElement))document.activeElement.click();
       mark(available($('gasSheet'))?document.activeElement:initial(menu));return;

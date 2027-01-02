@@ -21890,3 +21890,77 @@ test('Before the first lap a slow ES-32 on SUT still gets a marshal through the 
  p.laps.push({time:p.clock});
  assert.equal(next(),'last');
 });
+
+test('Corner conditions separate tyres, temperature and lane history without changing the saved press',()=>{
+ const c=circuit('anaconda'),s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ s.tyres.advance(3000,3000,.23);s.motorTemp=56;
+ s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+ for(let i=0;i<600&&!s.out;i++){
+  const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+  practiceTick(s,gas,.55,0,false);
+ }
+ const r=lastExit(s.laps),starts=cornerStarts(r);
+ assert.deepEqual(starts.map(s=>s.id),['press','approach']);
+ const k=cornerControls(),records=new Set();
+ k.setRise(75,55);
+ const saved=()=>JSON.stringify([s.motorTemp,s.tyres,s.mechanics,s.contact.lane,s.laps,k]);
+ const before=saved();
+ for(const start of starts){
+  const seed=start.create();
+  assert.ok(seed.tyres.clearance<.1&&seed.motorTemp>50&&seed.contact.lane.coverage()>.59);
+  for(const id of ['recorded','tyres','cold','clean']){
+   const {rows}=cornerSurvey(start,k,.55,0,id);
+   const trial=rows.find(row=>row.percent===80).cells[0];
+   const run=new CornerRun(start,k,.5,trial),a=run.car;
+   assert.equal(run.condition,id);
+   records.add(run.scoreKey);
+   assert.equal(a.s,seed.s);assert.equal(a.v,seed.v);
+   assert.equal(run.view().wear,a.tyres);
+   assert.equal(run.view().surface,a.contact.lane);
+   assert.equal(a.motorTemp,id==='cold'?22:seed.motorTemp);
+   if(id==='tyres'){
+    assert.equal(a.tyres.clearance,seed.tyres.initial);
+    assert.ok(a.tyres.diameter>seed.tyres.diameter);
+    assert.equal(a.tyres.split,0);
+   }else assert.deepEqual(a.tyres,seed.tyres);
+   if(id==='clean'){
+    assert.equal(a.contact.lane.coverage(),0);
+    assert.ok(a.contact.lane.warmth.every(x=>x===0));
+   }else assert.deepEqual(a.contact.lane,seed.contact.lane);
+   run.press('Space',0);
+   for(let i=1;i<=750&&run.active;i++)run.update(i*1000/75,null,0,0,.55,0);
+   assert.equal(run.status,trial.status);
+   if(run.status==='finished')assert.equal(run.seconds,trial.seconds);
+   else assert.equal(run.goal-run.distance,trial.remaining);
+   if(start.id==='press'&&['recorded','tyres'].includes(id)){
+    assert.equal(run.seconds.toFixed(3),id==='tyres'?'0.326':'0.336');
+   }
+   const manual=new CornerRun(start,k,1,null,id);
+   assert.equal(manual.scoreKey,run.scoreKey);
+   assert.equal(manual.keys.rise,75);assert.equal(manual.keys.start,55);
+   assert.equal(manual.car.motorTemp,id==='cold'?22:seed.motorTemp);
+  }
+  assert.deepEqual(start.create().tyres,seed.tyres);
+  assert.deepEqual(start.create().contact.lane,seed.contact.lane);
+ }
+ assert.equal(records.size,8);assert.equal(saved(),before);
+});
+test('Corner preview swaps only the selected strip of rubber and restores the live texture at equal revisions',()=>{
+ const map=new RubberMap();map.select('anaconda');
+ for(const i of [1,5]){map.lanes[i].film.fill(.75);map.lanes[i].revision++}
+ map.sync(1000);
+ const image=map.bytes.slice(),clean=new RubberLane(),other=new RubberLane();
+ clean.clear();other.film.fill(.5);other.revision++;
+ const at=i=>map.bytes[i*columns];
+ assert.equal(at(5),191);
+ map.sync(1001,5,clean);
+ assert.equal(at(5),0);assert.equal(at(1),191);
+ assert.equal(map.lanes[5].coverage(),.75);
+ map.sync(1002,5,other);
+ assert.equal(at(5),128);
+ map.sync(1003,1,clean);
+ assert.equal(at(1),0);assert.equal(at(5),191);
+ map.sync(1004);
+ assert.deepEqual(map.bytes,image);
+ map.texture.dispose();
+});

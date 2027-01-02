@@ -55,9 +55,13 @@ app.whenReady().then(async()=>{
   window.shown=id=>!!el(id).getClientRects().length;
   window.click=id=>el(id).click();
   window.read=id=>el(id).textContent;
-  window.openCase=(lift=false,complete=false)=>{
+  window.openCase=(lift=false,complete=false,conditioned=false)=>{
    const course=circuit(lift?'ufa':'anaconda'),index=laneIndex(lift?1:3,course);
    const p=tunedProfile(lift?'g7':'prod24'),s=new Session(index,p,course);
+   if(conditioned){
+    s.tyres.advance(3000,3000,.23);s.motorTemp=56;
+    s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+   }
    if(lift){
     s.tyres.advance(1800);s.s=28.03;s.v=s.wheelSpeed=2.2;
     s.started=true;s.slide=s.turn=s.v*s.v*s.track.pose(s.s).k/p.grip;
@@ -123,8 +127,23 @@ app.whenReady().then(async()=>{
   console.log(name,bounds);
   for(const [id,x,y,inside] of bounds)assert.ok(x<=1&&y<=1&&inside,id+' overflows');
  }
- const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasTable','gasRows','gasNormal','gasDetail'];
+ const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasVariants','gasRule','gasTable','gasRows','gasNormal','gasDetail'];
  const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack','exitSpin','exitTread'];
+ if(panel&&process.argv.includes('--conditions')){
+  await js("openCase(false,false,true);click('bookExit');tap(10);drawRun();tap(3);0");
+  for(const id of ['recorded','tyres','cold','clean']){
+   if(id!=='recorded')await js('tap(5);0');
+   assert.equal(await js("el('gasVariants').querySelector('[aria-pressed=true]').dataset.condition"),id);
+   await check('comparison-'+id,table);
+  }
+  await js("tap(2);drawRun();0");
+  assert.ok(await js("read('cornerTarget')==='Без наката'&&read('cornerForecast')==='Мои настройки газа'"));
+  await js("tap(3);tap(5);tap(5);tap(0);drawRun();0");
+  assert.ok(await js("read('cornerTarget').startsWith('Новые шины')"));
+  assert.equal(error,undefined);
+  console.log('Four isolated conditions and original controls OK');
+  return app.exit(0);
+ }
  if(!panel){
   await until("shown('practice')&&!el('modal').open&&!!document.querySelector('[data-tool=body]')?.style.top");
   await js("click('practice');0");
@@ -268,6 +287,10 @@ app.whenReady().then(async()=>{
   await check('finished',corner);
   hit('T');await until("shown('gasSheet')");
   await check('plan',table);
+  hit('E');await until("el('gasVariants').querySelector('[aria-pressed=true]').dataset.condition==='tyres'");
+  assert.equal(await js("el('gasRows').querySelectorAll('.gasDiff').length"),12);
+  hit('Q');await until("el('gasVariants').querySelector('[aria-pressed=true]').dataset.condition==='recorded'");
+  hit('Q');await until("el('gasVariants').querySelector('[aria-pressed=true]').dataset.condition==='clean'");
   assert.ok(await js("!shown('cornerPower')&&el('gasRows').querySelectorAll('button').length===12"));
   hit('Escape');await until("shown('cornerPower')&&read('cornerTime')==='0,448 с'");
   await js("tap(3);0");
@@ -284,6 +307,15 @@ app.whenReady().then(async()=>{
   assert.ok(await js("read('cornerForecast').includes('время совпало')"));
   await check('confirmed',[...corner,'cornerPreset','cornerTune','cornerTarget','cornerForecast']);
   console.log('Production-24 predicted and finished',forecast);
+  await js("tap(3);tap(5);tap(0);0");
+  await until("read('cornerTarget').includes('Новые шины')&&el('cornerState').dataset.state==='ready'");
+  assert.ok(await js("read('cornerTarget').includes('55%')&&read('cornerBest')==='—'"));
+  wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+  await until("el('cornerState').dataset.state==='finished'||el('cornerState').dataset.state==='off'");
+  wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+  assert.ok(await js("read('cornerForecast').includes('время совпало')"));
+  await check('tyres-finish',[...corner,'cornerPreset','cornerTune','cornerTarget','cornerForecast']);
+  console.log('Fresh pair predicted and finished',await js("read('cornerTime')"));
   await js("tap(1);0");
   await until("shown('exitPosition')&&read('exitTime')==='0'");
   assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
@@ -522,6 +554,10 @@ app.whenReady().then(async()=>{
   await js("tap(3);drawRun();0");
   assert.deepEqual(await js("[document.activeElement.dataset.percent,document.activeElement.dataset.ms,document.activeElement.firstChild.textContent]"),['80','0','0,252 с']);
   await check('press-plan',table);
+  await js("tap(5);0");
+  assert.deepEqual(await js("[el('gasVariants').querySelector('[aria-pressed=true]').dataset.condition,document.activeElement.dataset.percent,document.activeElement.dataset.ms]"),['tyres','80','0']);
+  await check('new-small',table);
+  await js("tap(4);0");
   await js("tap(13);tap(15);0");
   assert.match(await js("read('gasDetail')"),/Вылет за 23 см/);
   await js("tap(15);tap(0);drawRun();0");

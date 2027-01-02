@@ -1,4 +1,4 @@
-import {dt,travelTime} from './simulation.js';
+import {cooled,dt,travelTime} from './simulation.js';
 import {guided,unseated} from './motion.js';
 import {StagedThrottle} from './stages.js';
 import {TriggerGate} from './joystick.js';
@@ -13,12 +13,25 @@ export function cornerSettings(storage,course,lane,id){
 }
 
 export const sectorSeconds=5;
+export const conditions=['recorded','tyres','cold','clean'];
+
+// The captured approach stays the same. Change one thing at the beginning
+// of the exercise, on a private copy. Subsequent heat and wear are live.
+export function cornerCar(start,condition){
+ const s=start.create();
+ if(condition==='tyres')s.replaceTyres();
+ if(condition==='cold')s.motorTemp=cooled();
+ if(condition==='clean')s.contact.lane.clear();
+ return s;
+}
 
 // A stand-alone sector. Measure distance travelled on the groove, not
 // wheel rotation or lap position. The finish may be past the timing line.
 export class CornerRun{
- constructor(start,controls,rate=1,trial=null){
-  this.start=start;this.car=start.create();this.origin=this.car.rollTravel;
+ constructor(start,controls,rate=1,trial=null,condition='recorded'){
+  this.condition=trial?.condition??condition;
+  this.scoreKey=start.id+'/'+this.condition;
+  this.start=start;this.car=cornerCar(start,this.condition);this.origin=this.car.rollTravel;
   this.goal=start.distance+1;this.rate=rate;
   this.status='ready';this.ticks=0;this.gas=0;
   this.gate=new TriggerGate();
@@ -91,6 +104,6 @@ export class CornerRun{
  view(){
   const s=this.car;
   const body=s.loose?unseated(s.loose,s.car):guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload,s.guideRise);
-  return {body,exercise:true,distance:s.s,loose:!!s.loose,damage:s.damage,drive:s.driveTravel,roll:s.rollTravel};
+  return {body,exercise:true,wear:s.tyres,surface:s.contact.lane,distance:s.s,loose:!!s.loose,damage:s.damage,drive:s.driveTravel,roll:s.rollTravel};
  }
 }

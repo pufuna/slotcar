@@ -1,5 +1,6 @@
 // Run node corner-survey-sweep.mjs in trainer. Drive the same target
 // commands directly in Session, independent of CornerRun and the keyboard.
+// Add --conditions for new tyres, a cold motor and a clean lane.
 import assert from 'node:assert/strict';
 import {Session,dt,travelTime} from './simulation.js';
 import {venues,circuit,laneNumber} from './track.js';
@@ -11,6 +12,7 @@ import {lastExit} from './exit-trace.js';
 import {cornerStarts} from './exit-trial.js';
 import {cornerSurvey} from './corner-survey.js';
 
+const variants=process.argv.includes('--conditions')?['recorded','tyres','cold','clean']:['recorded'];
 const count={sectors:0,cells:0,finished:0,off:0,timeout:0};
 for(const {id:venue} of venues){
  const c=circuit(venue);
@@ -29,10 +31,24 @@ for(const {id:venue} of venues){
   assert.ok(start,label);
   const brake=(36+i*8)/100,step=i%7;
   const before=JSON.stringify([keys,r,s.laps,s.contact.lane,s.tyres,s.mechanics]);
-  const {rows,best}=cornerSurvey(start,keys,brake,step);
+  for(const condition of variants)check(start,keys,brake,step,condition,label);
+  assert.equal(JSON.stringify([keys,r,s.laps,s.contact.lane,s.tyres,s.mechanics]),before);
+  count.sectors++;
+ }
+ console.log(venue,JSON.stringify(count));
+}
+assert.equal(count.sectors,640);
+assert.equal(count.cells,7680*variants.length);
+
+function check(start,keys,brake,step,condition,label){
+  const {rows,best}=cornerSurvey(start,keys,brake,step,condition);
   let min=Infinity;
   for(const row of rows)for(const a of row.cells){
    const ref=start.create(),goal=ref.rollTravel+start.distance+1;
+   assert.equal(a.condition,condition);
+   if(condition==='tyres')ref.replaceTyres();
+   if(condition==='cold')ref.motorTemp=22;
+   if(condition==='clean')ref.contact.lane.clear();
    let result='timeout';
    for(let j=1;j<=5/dt;j++){
     const from=ref.rollTravel,v=ref.v;
@@ -59,10 +75,4 @@ for(const {id:venue} of venues){
   }
   if(min===Infinity)assert.equal(best,null);
   else assert.ok(Math.abs(best.seconds-min)<1e-8,label);
-  assert.equal(JSON.stringify([keys,r,s.laps,s.contact.lane,s.tyres,s.mechanics]),before);
-  count.sectors++;
- }
- console.log(venue,JSON.stringify(count));
 }
-assert.equal(count.sectors,640);
-assert.equal(count.cells,7680);

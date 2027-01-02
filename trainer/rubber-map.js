@@ -18,10 +18,17 @@ export class RubberMap{
   this.revisions=Array(8).fill(-1);
   this.sync();
  }
- sync(now=0){
-  if(now&&now-this.lastUpload<100)return;
+ // An exercise can use a historical or freshly cleaned lane. Invalidate
+ // both sides of each swap even when the revision numbers happen to match.
+ sync(now=0,index=-1,preview=null){
+  if(this.preview!==preview||this.index!==index){
+   if(this.index>=0)this.revisions[this.index]=-1;
+   if(index>=0)this.revisions[index]=-1;
+   this.preview=preview;this.index=index;
+  }else if(now&&now-this.lastUpload<100)return;
   let changed=false;
-  this.lanes.forEach((lane,i)=>{
+  this.lanes.forEach((road,i)=>{
+   const lane=i===index?preview:road;
    if(lane.revision===this.revisions[i])return;
    lane.writeImage(this.bytes,i);
    this.revisions[i]=lane.revision;changed=true;

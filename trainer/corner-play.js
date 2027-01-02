@@ -1,5 +1,5 @@
 import {CornerRun,cornerSettings} from './corner-run.js';
-import {showSheet,hideSheet,forecast,moveCell} from './corner-sheet.js';
+import {showSheet,hideSheet,forecast,moveCell,moveCondition} from './corner-sheet.js';
 import {cornerStarts} from './exit-trial.js';
 import {stageCodes} from './stages.js';
 import {filmAngles as labels} from './exit-lens.js';
@@ -46,6 +46,9 @@ export function cornerKey(e){
  if(drill.choosing){
   const arrow={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];
   if(arrow){e.preventDefault();moveCell(arrow)}
+  else if(e.code==='KeyQ'||e.code==='KeyE'){
+   e.preventDefault();if(!e.repeat)moveCondition(e.code==='KeyE'?1:-1);
+  }
   else if(e.code==='KeyT'){e.preventDefault();if(!e.repeat)$('gasBack').click()}
   else if(e.code==='Space'||stageCodes.includes(e.code))e.preventDefault();
   return;
@@ -68,19 +71,20 @@ function chooseGas(){
  if(!drill||drill.choosing||drill.run.active)return;
  const {run,controls,brake,step}=drill;
  drill.choosing=true;
- showSheet(run,controls.keys,brake??controls.brake.fraction(),step??run.car.pilotStep,drill.pending,cell=>{
+ showSheet(run,controls.keys,brake??controls.brake.fraction(),step??run.car.pilotStep,drill.pending,(cell,condition)=>{
   hideSheet();
   resumeDrill();
   if(cell===undefined)return; // back to the same attempt, including its result
   drill.trial=cell;
+  drill.condition=condition;
   reset();
  });
 }
 function reset(){
  const start=drill.starts[$('cornerStart').selectedIndex];
  if(drill.run?.start!==start)drill.trial=null;
- const run=drill.run=new CornerRun(start,drill.controls.keys,+$('cornerRate').value,drill.trial);
- $('cornerPreset').hidden=!run.trial;
+ const run=drill.run=new CornerRun(start,drill.controls.keys,+$('cornerRate').value,drill.trial,drill.condition);
+ $('cornerPreset').hidden=!run.trial&&run.condition==='recorded';
  forecast(run);
  drill.dirty=true;drill.pointer=null;
  set('cornerLength',fixed(run.goal)+' м');
@@ -152,7 +156,7 @@ export function updateCorner(now,binding,raw,command,pico,step,blocked){
  if(changed!==run.changed){forecast(run);drill.dirty=true}
  if(run.active||waiting!==run.gate.waiting||run.status!==drill.last)drill.dirty=true;
  drill.last=run.status;
- if(run.status==='finished'&&run.seconds<(best.get(run.start)??Infinity))best.set(run.start,run.seconds);
+ if(run.status==='finished'&&run.seconds<(best.get(run.scoreKey)??Infinity))best.set(run.scoreKey,run.seconds);
  return run.active?run:null;
 }
 export function drawCorner(redraw){
@@ -163,7 +167,7 @@ export function drawCorner(redraw){
  const {stage,track,angle,run,best}=drill;
  const {car:s,goal,status}=run,done=run.complete,passed=run.distance-run.start.distance;
  const speed=s.loose?Math.hypot(s.loose.vx,s.loose.vz):run.speed??s.v;
- const record=best.get(run.start);
+ const record=best.get(run.scoreKey);
  const distance=Math.abs(passed)<.005?'В том же месте':passed<0?'До места вылета '+fixed(-passed)+' м':'За местом вылета '+fixed(passed)+' м';
  const caption={
   ready:run.gate.waiting?'Отпустите курок':'Дайте газ или начните без газа',

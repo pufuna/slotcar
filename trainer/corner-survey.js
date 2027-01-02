@@ -3,7 +3,7 @@ import {stageCodes} from './stages.js';
 
 // A prospective exercise has an explicit input all the way to its own
 // finish. Never append simulated ticks to the original deslot or replay.
-export function cornerSurvey(start,keys,brake,step){
+export function cornerSurvey(start,keys,brake,step,condition='recorded'){
  const levels=new Map();
  for(const [index,value] of [...keys.values,keys.maximum].entries()){
   const percent=Math.min(value,keys.maximum);
@@ -15,11 +15,11 @@ export function cornerSurvey(start,keys,brake,step){
  let best=null;
  for(const [percent,names] of levels){
   const cells=[0,100,200].map(ms=>{
-   const run=new CornerRun(start,keys,1,{percent,ms});
+   const run=new CornerRun(start,keys,1,{percent,ms,condition});
    run.press('Space',0);
    run.update(sectorSeconds*1000,null,0,0,brake,step);
    const {status,seconds,goal,distance}=run;
-   const cell={percent,ms,status,brake,step};
+   const cell={percent,ms,status,brake,step,condition};
    if(status==='finished'){
     cell.seconds=seconds;
     cell.speed=run.speed*3.6;
