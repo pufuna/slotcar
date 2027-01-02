@@ -4,12 +4,14 @@
 // --speed=3.5 changes the entry speed in m/s, --ticks=30 extends to 125 ms.
 // --travel compares immediate, 0 to 100% in 100 ms and 55 to 100% in 75 ms.
 // --limit=93 applies the same end stop to the straight and all exits.
+// --approach compares Production-24 on lane 3 of Anaconda with
+// braking and reopening at fixed marks, including the preceding straight.
 // --all includes every class in the supplied build, --worn uses 30-minute tyres.
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {venues,circuit,lane,laneNumber} from './track.js';
+import {venues,circuit,lane,laneNumber,laneIndex} from './track.js';
 import {StagedThrottle} from './stages.js';
 const source=process.argv.slice(2).find(a=>!a.startsWith('--'))??'.';
 const moduleAt=name=>import(pathToFileURL(resolve(source,name+'.js')));
@@ -25,6 +27,29 @@ assert.ok(Number.isInteger(ticks)&&ticks>0&&ticks<=240&&speed>0&&speed<50);
 const limit=Number(process.argv.find(arg=>arg.startsWith('--limit='))?.slice(8)??100);
 assert.ok(Number.isInteger(limit)&&limit>=50&&limit<=100);
 if(limit!==100)console.log('Maximum throttle',limit+'%');
+if(process.argv.includes('--approach')){
+ const c=circuit('anaconda'),index=laneIndex(3,c);
+ const original=stock('prod24','black');
+ // Keep the entire drive model and adjust only the high-trigger
+ // coefficient in the control run to isolate the 0.5.21 motor setting.
+ const profiles=[original];
+ if(original.topEnd?.power>45)profiles.push({...original,topEnd:{...original.topEnd,power:45}});
+ for(const car of profiles)for(const resume of [10.2,10.5,10.8]){
+  const s=new Session(index,car,course);
+  s.track=lane(index,c);
+  if(s.contact)s.contact.track=s.track;
+  let lift,press;
+  for(let n=0;n<800&&!s.out&&s.s<12.65;n++){
+   if(s.s>8.8)lift??=s.v*3.6;
+   if(s.s>resume)press??=s.v*3.6;
+   const target=s.s>resume?1:s.s>8.8?0:n<30?.55:1;
+   s.tick(Math.min(limit/100,target),.55,0);
+  }
+  assert.ok(s.out||s.s>=12.65);
+  console.log('prod24',car.topEnd?.power,limit,resume,lift?.toFixed(2),press?.toFixed(2),
+   s.out?'off':'clear',s.s.toFixed(2));
+ }
+}else{
 const cases=[];
 for(const {id} of venues){
  const c=circuit(id);
@@ -89,4 +114,5 @@ for(const id of all?classes.map(car=>car.id):['es24','prod24','es32','prod32']){
   if(process.argv.includes('--detail'))console.log(id,test.id,test.lane,test.at,Math.round(1000/Math.abs(k)),...counts);
  }
  console.log(id,cases.length,totals);
+}
 }

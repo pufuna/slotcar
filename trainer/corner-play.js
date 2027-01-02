@@ -1,5 +1,5 @@
 import {CornerRun,cornerSettings} from './corner-run.js';
-import {showSheet,hideSheet,forecast,moveCell,moveCondition} from './corner-sheet.js';
+import {showSheet,hideSheet,forecast,moveCell,moveCondition,moveDelay} from './corner-sheet.js';
 import {cornerStarts} from './exit-trial.js';
 import {stageCodes} from './stages.js';
 import {filmAngles as labels} from './exit-lens.js';
@@ -46,6 +46,12 @@ export function cornerKey(e){
  if(drill.choosing){
   const arrow={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];
   if(arrow){e.preventDefault();moveCell(arrow)}
+  else if(e.key==='Enter'&&e.target.tagName==='BUTTON'&&$('gasSheet').contains(e.target)){
+   e.preventDefault();if(!e.repeat)e.target.click();
+  }
+  else if(['Minus','Equal','NumpadAdd','NumpadSubtract'].includes(e.code)){
+   e.preventDefault();if(!e.repeat)moveDelay(e.code==='Equal'||e.code==='NumpadAdd'?1:-1);
+  }
   else if(e.code==='KeyQ'||e.code==='KeyE'){
    e.preventDefault();if(!e.repeat)moveCondition(e.code==='KeyE'?1:-1);
   }
@@ -89,6 +95,9 @@ function reset(){
  drill.dirty=true;drill.pointer=null;
  set('cornerLength',fixed(run.goal)+' м');
  $('cornerMark').style.left=100*start.distance/run.goal+'%';
+ const open=$('cornerOpen');
+ open.hidden=!(run.trial?.opening>0);
+ if(!open.hidden)open.style.left=100*run.trial.opening/run.goal+'%';
  $('cornerRate').disabled=$('cornerStart').disabled=$('cornerCoast').disabled=false;
  $('cornerRun').focus({preventScroll:true});
 }
@@ -171,10 +180,12 @@ export function drawCorner(redraw){
  const distance=Math.abs(passed)<.005?'В том же месте':passed<0?'До места вылета '+fixed(-passed)+' м':'За местом вылета '+fixed(passed)+' м';
  const caption={
   ready:run.gate.waiting?'Отпустите курок':'Дайте газ или начните без газа',
-  running:distance,finished:'Участок пройден',off:'Вылет',timeout:'Время вышло',interrupted:'Попытка прервана'
+  running:run.waitLeft?'До газа '+Math.ceil(run.waitLeft)+' мс':distance,finished:'Участок пройден',off:'Вылет',timeout:'Время вышло',interrupted:'Попытка прервана'
  };
  set('cornerState',caption[status]);
- set('cornerHint',status==='ready'?'Цель — проехать метр за местом вылета':status==='off'?distance:
+ set('cornerHint',status==='ready'&&run.waitLeft?
+  (run.trial.opening>0?'Удерживайте курок. Синяя отметка — подача газа.':'Удерживайте курок до конца паузы.'):
+  status==='ready'?'Цель — проехать метр за местом вылета':status==='off'?distance:
   status==='running'?'Красная отметка — место вылета':status==='finished'?'Метр за местом вылета пройден':'Начните заново');
  $('cornerState').dataset.state=status;
  set('cornerTime',fixed(run.seconds,3)+' с');

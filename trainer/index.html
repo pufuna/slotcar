@@ -571,6 +571,11 @@
    </div>
    <div id="gasConditions"></div>
    <div id="gasVariants" role="group" aria-label="Условия в начале упражнения"></div>
+   <div class="gasDelayRow" title="В начале упражнения газ остаётся на нуле на выбранное время. Удерживайте курок, чтобы затем дать газ.">
+    <strong>Пауза до газа, мс</strong>
+    <div id="gasDelays" role="group" aria-label="Пауза до подачи газа в миллисекундах"></div>
+    <span class="gasKeys">− / +</span><span class="gasPad">LT + LB / RB</span>
+   </div>
    <p id="gasRule">В столбцах — время от 0 до 100% газа. Выберите ячейку и удерживайте газ до финиша.</p>
    <table id="gasTable">
     <thead><tr><th scope="col">Предел газа</th><th scope="col">Сразу</th><th scope="col">100 мс</th><th scope="col">200 мс</th></tr></thead>
@@ -590,7 +595,7 @@
     <div><small>Скорость</small><b id="cornerSpeed"></b></div>
     <div><small>Газ</small><b id="cornerGas"></b></div>
    </div>
-   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета"><i id="cornerProgress"></i><b id="cornerMark"></b></div>
+   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета"><i id="cornerProgress"></i><b id="cornerOpen" hidden title="Расчётное место подачи газа"></b><b id="cornerMark"></b></div>
    <div class="filmButtons">
     <select id="cornerStart" aria-label="Точка старта"></select>
     <select id="cornerRate" aria-label="Скорость тренировки"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>

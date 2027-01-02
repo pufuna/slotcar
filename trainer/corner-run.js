@@ -41,8 +41,13 @@ export class CornerRun{
   // The chosen cell only shapes this exercise. Keep the hardware
   // curve, class stop and stored keyboard settings intact.
   this.trial=trial;this.changed=false;
+  // Delay only the first opening in this disposable exercise. The clock,
+  // braking, wear and the trigger continue to advance at 240 Hz.
+  this.waitTicks=Math.round((trial?.delay??0)/(1000*dt));
+  this.opening=this.waitTicks?null:0;
   if(trial)Object.assign(this.keys,{maximum:Math.min(maximum,trial.percent),rise:trial.ms,start:0});
  }
+ get waitLeft(){return Math.max(0,this.waitTicks-this.ticks)*dt*1000}
  get distance(){return this.car.rollTravel-this.origin}
  get active(){return this.status==='running'}
  get complete(){return !this.active&&this.status!=='ready'}
@@ -81,7 +86,10 @@ export class CornerRun{
   const count=Math.floor((now-this.since+1e-7)/period);
   while(this.active&&this.ticks<count){
    const target=this.keys.at(this.since+(this.ticks+.5)*period);
-   const gas=this.trial?this.keys.sample(Math.max(target,trigger),dt):Math.max(trigger,this.keys.sample(target,dt));
+   // Consume releases even during the delay. Never play back a short
+   // tap after the driver has already released the trigger.
+   const gas=this.ticks<this.waitTicks?0:
+    this.trial?this.keys.sample(Math.max(target,trigger),dt):Math.max(trigger,this.keys.sample(target,dt));
    this.tick(gas,brake,step);
   }
  }
@@ -100,6 +108,7 @@ export class CornerRun{
    this.speed=Math.sqrt(v*v+(s.v*s.v-v*v)*part);
    this.status='finished';
   }else if(this.seconds>=sectorSeconds)this.status='timeout';
+  else if(this.ticks===this.waitTicks)this.opening=this.distance;
  }
  view(){
   const s=this.car;

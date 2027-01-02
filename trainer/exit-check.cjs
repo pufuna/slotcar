@@ -2,6 +2,7 @@
 // the real journal and physics from the 3D room for quick layout checks.
 // --spin or --es24 runs the red lane on SYuT with a G-7 or ES-24 car.
 // --tail captures the same frame from the chase and drive cameras.
+// --delay checks the pre-throttle wait in a drill and the launch table.
 // --brake checks the zero-throttle forecast and return to the original graph.
 // --pickup checks the guide replay. --sequence --shots DIR saves a
 // separate frame at every 240 Hz tick around the actual release.
@@ -138,7 +139,7 @@ app.whenReady().then(async()=>{
   console.log(name,bounds);
   for(const [id,x,y,inside] of bounds)assert.ok(x<=1&&y<=1&&inside,id+' overflows');
  }
- const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasVariants','gasRule','gasTable','gasRows','gasNormal','gasDetail'];
+ const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasVariants','gasDelays','gasRule','gasTable','gasRows','gasNormal','gasDetail'];
  const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack','exitSpin','exitTread'];
  const brakeFields=['filmBrake','brakeJump','brakeCause','brakeAt','brakeOutcome','filmCursor','filmExit','filmBack'];
  async function testBrake(){
@@ -180,6 +181,31 @@ app.whenReady().then(async()=>{
   assert.deepEqual(await js("[read('lapClock'),read('lap'),read('badge')]"),stamp);
   assert.equal(error,undefined);
   console.log('Full release, late tick, pad jump and return OK');
+ }
+ if(panel&&process.argv.includes('--delay')){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(13);0");
+  assert.ok(await js("shown('gasSheet')&&document.activeElement.dataset.percent==='100'"));
+  assert.equal(await js("document.activeElement.dataset.state"),'off');
+  await check('base',table);
+  await js("tap(5,true);tap(5,true);tap(5,true);tap(5,true);0");
+  assert.deepEqual(await js("[document.activeElement.firstChild.textContent,read('gasDetail').includes('77 см'),el('gasDelays').querySelector('[aria-pressed=true]').dataset.delay]"),['0,290 с',true,'100']);
+  await check('wait',table);
+  await js("tap(5);0");
+  await check('tyres',table);
+  await js("tap(4);tap(4,true);0");
+  assert.equal(await js("document.activeElement.dataset.state"),'off');
+  await js("el('gasDelays').children[4].click();tap(0);drawRun();0");
+  assert.ok(await js("read('cornerTarget').includes('100 мс')&&shown('cornerOpen')"));
+  await check('delay-ready',['cornerPreset','cornerHint','cornerTitle','cornerTime','cornerBack']);
+  await js("tap(3);0");
+  assert.equal(await js("document.activeElement.getAttribute('aria-current')"),'true');
+  await js("tap(5,true);0");
+  assert.ok(await js("!el('gasRows').querySelector('[aria-current]')"));
+  await js("tap(2);drawRun();0");
+  assert.ok(await js("!shown('cornerPreset')&&!shown('cornerOpen')"));
+  console.log('Delayed press, pad steps, marker and reset OK');
+  return app.exit(0);
  }
  if(panel&&process.argv.includes('--brake')){
   await js("openCase();click('bookExit');0");
@@ -232,6 +258,34 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
+  if(process.argv.includes('--delay')){
+   if(process.argv.includes('--compact'))w.setContentSize(920,560);
+   const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
+   const hit=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
+   hit('D');await until("shown('cornerPower')&&el('cornerState').dataset.state==='ready'");
+   hit('T');await until("shown('gasSheet')");
+   const ms="el('gasDelays').querySelector('[aria-pressed=true]').dataset.delay";
+   hit('numadd');await until(ms+"==='25'");
+   hit('numsub');await until(ms+"==='0'");
+   await js("el('gasDelays').children[4].click();0");
+   await check('delay',table);
+   const plan=await js("document.activeElement.firstChild.textContent");
+   hit('Enter');
+   await until("shown('cornerOpen')&&shown('cornerPreset')");
+   const fields=['cornerTitle','cornerHint','cornerPreset','cornerGas','cornerTime','cornerPower','cornerState','cornerBack'];
+   await check('ready',fields);
+   wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
+   await until("['finished','off'].includes(el('cornerState').dataset.state)");
+   wc.sendInputEvent({type:'keyUp',keyCode:'Space'});
+   assert.equal(await js("read('cornerTime')"),plan);
+   assert.ok(await js("read('cornerForecast').includes('время совпало')"));
+   await check('finished',fields);
+   await js("tap(1);0");await until("shown('exitPosition')");
+   assert.deepEqual(await js("[read('lapClock'),read('badge'),read('lap')]"),stamp);
+   if(error)throw error;
+   console.log('Delayed drill matches actual run',plan);
+   return app.exit(0);
+  }
   if(process.argv.includes('--tail')){
    if(process.argv.includes('--compact'))w.setContentSize(920,560);
    await js("click('exitMovie');click('filmExit');0");

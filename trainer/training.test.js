@@ -22368,3 +22368,70 @@ test('Referee uses one stereo response per seat and changes the return mix witho
  assert.deepEqual(rooms.map(x=>x.removed),[true,true,undefined]);
  assert.equal(dry.value,direct);
 });
+
+test('Delayed opening on the Anaconda exit separates waiting time, ramp time and the full sector clock',()=>{
+ const {s,r}=recordedReapplication(),[start]=cornerStarts(r),keys=cornerControls();
+ const before=JSON.stringify([s.previous,s.tyres,s.mechanics,s.contact.lane,s.laps,keys,r]);
+ const top=delay=>cornerSurvey(start,keys,.55,0,'recorded',delay).rows.at(-1).cells;
+ const now=top(0),early=top(75),later=top(100);
+ assert.equal(now[0].status,'off');assert.equal(early[0].status,'off');
+ assert.equal(later[0].status,'finished');
+ assert.equal(later[0].seconds.toFixed(3),'0.290');
+ assert.equal(Math.round(later[0].opening*100),77);
+ assert.equal(later[1].seconds.toFixed(3),'0.325');
+ for(const cell of later){
+  assert.equal(cell.opening,later[0].opening);
+  for(const [code,rate,hz] of [['Pointer',.25,30],['Space',.5,75],[null,1,144]]){
+   const run=new CornerRun(start,keys,rate,cell);
+   const binding=code?null:'pad';
+   if(code)run.press(code,100);
+   else{run.update(0,binding,0,0,.55,0);run.update(100,binding,1,1,.55,0)}
+   for(let i=1;i<1000&&run.active;i++){
+    run.update(100+i*1000/hz,binding,+!code,+!code,.55,0);
+    if(run.ticks<=24)assert.equal(run.gas,0);
+   }
+   assert.equal(run.opening,cell.opening);assert.equal(run.status,'finished');
+   assert.equal(run.seconds,cell.seconds);assert.equal(run.speed*3.6,cell.speed);
+  }
+ }
+ assert.equal(JSON.stringify([s.previous,s.tyres,s.mechanics,s.contact.lane,s.laps,keys,r]),before);
+});
+
+test('Delayed opening never queues a released press or starts the ramp before the brake interval ends',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const cell={percent:80,ms:100,delay:100};
+ const run=new CornerRun(start,keys,1,cell);
+ run.press('Space',0);run.release('Space',41);
+ run.update(125,null,0,0,.55,0);
+ assert.equal(run.gas,0);assert.equal(run.car.triggerInput,0);assert.equal(run.keys.level,0);
+ run.press('Space',125);
+ run.update(130,null,0,0,.55,0);
+ assert.ok(Math.abs(run.gas-1/24)<1e-10);
+ const pad=new CornerRun(start,keys,1,cell);
+ pad.update(0,'pad',0,0,.55,0);pad.update(12,'pad',1,1,.55,0);
+ pad.update(112,'pad',1,1,.55,0);
+ assert.equal(pad.gas,0);assert.equal(pad.ticks,24);assert.equal(pad.waitLeft,0);
+ pad.update(117,'pad',.8,.72,.55,0);
+ assert.ok(Math.abs(pad.gas-1/24)<1e-10);
+ pad.update(125,'pad',0,0,.55,0);
+ assert.equal(pad.gas,0);assert.equal(pad.keys.level,0);
+ const old=new CornerRun(start,keys,1);
+ old.press('Space',0);old.update(7,null,0,0,.55,0);
+ assert.equal(old.gas,1);
+});
+
+test('Delayed opening reports no gas point for a finish or release reached entirely on the brake',()=>{
+ const [start]=cornerStarts(recordedReapplication().r);
+ for(const status of ['finished','off']){
+  const seed={...start,distance:0,create(){
+   const s=start.create();
+   if(status==='off'){s.guideRise=bladeTravel(s.car)*.99;s.guideVelocity=1}
+   return s;
+  }};
+  const {rows}=cornerSurvey(seed,cornerControls(),.05,0,'recorded',200);
+  for(const {cells} of rows)for(const c of cells){
+   assert.equal(c.status,status);
+   assert.equal(c.opening,null);
+  }
+ }
+});

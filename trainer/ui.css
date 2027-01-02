@@ -3030,6 +3030,8 @@ body.screening main:after{display:none}
 .cornerStrip{position:relative;margin:12px 0 16px;height:7px;background:#ddd5cb;border-radius:5px}
 #cornerProgress{display:block;height:100%;border-radius:5px;background:var(--good)}
 #cornerMark{position:absolute;top:-5px;height:17px;width:3px;border-radius:2px;background:var(--red);outline:1px solid white;transform:translateX(-50%)}
+#cornerOpen{position:absolute;top:-3px;height:13px;width:3px;background:#1f6299;outline:1px solid white;transform:translateX(-50%)}
+#cornerOpen:after{content:'';position:absolute;top:-3px;left:-3px;border:solid transparent;border-width:5px 4.5px 0;border-top-color:#1f6299}
 #cornerAngle{margin-right:auto}
 #cornerDeck .filmButtons>*{padding-inline:12px}
 #lapBook #cornerPower{min-width:85px;user-select:none;touch-action:none}
@@ -3080,6 +3082,13 @@ body.screening main:after{display:none}
 #lapBook #gasVariants button[aria-pressed=true]{background:#302b27;color:white}
 #gasVariants button[aria-pressed=true] small{color:#f4e7d9}
 #lapBook #gasVariants button:hover{box-shadow:inset 0 0 0 1px #615248}
+.gasDelayRow{display:flex;align-items:center;gap:12px;margin:12px 0 0;font:650 13px Manrope}
+.gasDelayRow span{font-size:11px;color:var(--muted);white-space:nowrap}
+.gamepad .gasDelayRow .gasKeys{display:none}
+#gasDelays{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;flex:1;background:#eee8e0;border-radius:9px;padding:3px}
+#lapBook #gasDelays button{background:transparent;color:var(--primary);padding:0;height:29px;font:650 16px Barlow;border-radius:6px;min-width:0}
+#lapBook #gasDelays button:hover{background:#ffffffb0}
+#lapBook #gasDelays button[aria-pressed=true]{color:white;background:#225e90}
 #gasSheet p{margin:9px 0;color:var(--muted);font:600 13px/1.5 Manrope}
 .gasKeys{margin-left:auto}
 #gasDetail span{display:block;color:#54483f;font-weight:600}
@@ -3106,8 +3115,12 @@ body.screening main:after{display:none}
 .gasPad,.gamepad .gasFoot span:not(.gasPad){display:none}
 .gamepad .gasPad{display:block}
 @media (max-height:700px),(max-width:980px){
- #gasSheet{padding:10px 16px}
+ #gasSheet{padding:10px 16px;max-height:97vh}
+ .gasHead>div{display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
+ #gasSheet .gasLegend{margin:4px 0 6px}
  #gasVariants{margin-top:7px}
+ .gasDelayRow{font-size:12px;gap:8px;margin-top:6px}
+ #lapBook #gasDelays button{font-size:14px;height:23px}
  #lapBook #gasVariants button{height:42px;font-size:13px;gap:0}
  #gasVariants small{font-size:11px}
  #gasSheet #gasDetail{font-size:12px;min-height:46px;padding:5px 10px}
