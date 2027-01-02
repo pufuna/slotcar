@@ -66,7 +66,7 @@ function foot(z,y,tips,r,rivet){
 }
 
 // Hollow clinch fastener, in mm above the frame. The lower lip
-// expands into the bevel in the bare laminate, with no washer below.
+// expands into the bevel in the chassis, with no washer below.
 function eyelet(thickness){
  const h=-thickness;
  const section=[[.33,h+.04],[.40,h],[.90,h],[.86,h+.018],[.58,h+.075],
@@ -109,7 +109,10 @@ export function foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium
  const tips=lands.map(([x,z])=>local(x,z));
  const y=tips[0].y,back=(mount-.435)/mm-.04;
  const holes=[-4.05,4.05].map(d=>[d*Math.cos(forkAngle),d*Math.sin(forkAngle)]);
- const stock=[upright(y+bend,back,holes),elbow(y+bend,back+bend),foot(back+bend,y,tips,toe,rivet)];
+ // Stop the tabs just short of the outer edge of the thin M531R
+ // pillar. The bead flows over each tab onto the exposed steel.
+ const ends=rail.inset?lands.map(([x,z])=>local(x,z-rail.inset)):tips;
+ const stock=[upright(y+bend,back,holes),elbow(y+bend,back+bend),foot(back+bend,y,ends,toe,rivet)];
  for(const [i,tip] of tips.entries()){
   if(rivet)stock.push(eyelet(rivet).translate(tip.x,y,tip.z));
   else stock.push(tin(rail.compact,i===0?-1:1).scale(wetX/(seat.scale.x*mm),1,wetZ/(seat.scale.z*mm)).rotateY(-a)

@@ -1,4 +1,4 @@
-import {wingFrame,wingPivot,railAt,wingAxle} from './wing-spec.js';
+import {wingFrame,wingPivot,railAt,wingAxle,tailHeight} from './wing-spec.js';
 
 // The G7 chassis is a single aluminium blank with two long windows.
 // Coordinates from Koford's Wide Rail Xtra, M736F and M531R photographs.
@@ -73,7 +73,7 @@ function omoBlank(){
 function omoPost(top,bearing,side){
  const post=[[-3.72,top],[-3.72,top-.24],[-3.15,top-.81],
   [-3.15,top-1.42],[2.5,top-1.42],[2.5,top],[side>0?13.5:11.5,top],
-  [side>0?13.5:11.5,top+.73],[6.88,top+.73],[6.2,top+1.25],[5.98,top+2.32],
+  [side>0?13.5:11.5,top+tailHeight],[6.88,top+tailHeight],[6.2,top+1.25],[5.98,top+2.32],
   [4.23,top+2.32],[3.58,top+3.45]];
  for(let i=0;i<=22;i++){
   const a=2*Math.PI*i/36;

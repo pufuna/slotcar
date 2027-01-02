@@ -8,9 +8,19 @@ const narrow={thickness:25.4*.080,lead:25.4*3.850,rail:2.86,front:32.4,rear:31.3
 // parallel pair of side rails, with pin tubes out at the corners.
 const omo={thickness:25.4*.063,lead:25.4*4.110,rail:3.1,front:35.58,rear:34.9,pins:[-25.9,56.15]};
 export const wingFrame=key=>key==='m531r'?omo:key==='narrow'?narrow:wide;
-// Top of the blank plus the solder line. The motor stays on its pitch
-// circle, so the two types of motor support shorten on thicker frames.
+// Height of the brushed motor tabs, including the solder line.
 export const wingSeat=key=>.8+wingFrame(key).thickness+.03;
+// Estimated brushless conversion. The M531R has long steel tails on
+// the pillow blocks. On the other two blanks use the uninterrupted
+// aluminium in front of the post slot, without soldering to bare alloy.
+export const tailHeight=.73,postBevel=.04;
+export function wingRail(key){
+ const {thickness}=wingFrame(key),top=.8+thickness;
+ if(key==='m531r')return {top:top+tailHeight+postBevel,lands:[[-42.65,14.04],[-39.27,14.04]],
+  compact:true,toe:.69,inset:.505,wetX:.74,wetZ:.24};
+ return {top,lands:[[-44.9,14],[-40.6,14]],toe:1.04,rivet:thickness};
+}
+
 // Trim the solder tab parallel to the inner face of the axle post,
 // independently of motor angle. ±13.25 mm is in the chassis frame.
 export function wingFoot(seat,angle,width,start){

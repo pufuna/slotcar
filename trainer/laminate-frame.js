@@ -1,3 +1,4 @@
+import {drillEyelets} from './eyelet.js';
 import {solder} from './joint-finish.js';
 import * as T from 'three';
 import {laminate,boardPlans,circle,juniorRail,juniorPost,juniorSpindle,juniorEdge} from './fr4.js';
@@ -21,21 +22,6 @@ function milledGlass(material){
  };
 }
 
-// Widen the lower chamfer just at the two new holes. The flared
-// ends of the eyelets must stay flush with the underside at 0.8 mm.
-function recess(g,pins){
- const p=g.attributes.position;
- for(let i=0;i<p.count;i++){
-  if(p.getY(i)>-.074)continue;
-  for(const [x,z] of pins){
-   const dx=p.getX(i)-x,dz=p.getZ(i)-z;
-   if(Math.abs(Math.hypot(dx,dz)-.68)<.001)p.setXYZ(i,x+dx*.96/.68,p.getY(i),z+dz*.96/.68);
-  }
- }
- g.computeVertexNormals();
- return g;
-}
-
 export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y,brushless}){
  const {gauge,foil,bridges,parts}=laminate(key);
  const riveted=key==='kolhoza';
@@ -54,8 +40,7 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   // motor aperture, bearing seats and nominal blank mass unchanged.
   const outline=p.name==='centre'?p.outline.map(([x,z])=>[x,x<=-40?Math.min(z,juniorEdge-.075):z]):p.outline;
   const pins=brushless&&!foil&&p.name==='centre'?juniorRail(key).lands:null;
-  if(pins)for(const [x,z] of pins)holes.push(circle(x,z,.68));
-  sheet(stock,outline,holes,p.base+.075,gauge-.15-skin,pins?g=>recess(g,pins):null,skin);
+  sheet(stock,outline,holes,p.base+.075,gauge-.15-skin,pins?drillEyelets(holes,pins):null,skin);
   if(foil)add(copper,stamping(outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
  }
  function rivet(x,z,h,metal=brass){

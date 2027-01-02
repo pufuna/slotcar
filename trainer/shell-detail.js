@@ -72,7 +72,19 @@ export function shellParts(car){
 // alternate sides of each section, retaining the seam and the two ends.
 // Keep just the ranges until a model actually enters the middle view.
 const turns=new WeakMap();
+// A single-step stamped sheet has two flat caps and three strips
+// per edge (bevel, wall, bevel). Only use this layout for intact,
+// indexed Three.js extrusions with small, symmetric edge radii.
+function sheetWall(g){
+ const p=g.parameters.options,wall=g.groups[1];
+ return p.bevelSegments===1&&p.bevelEnabled!==false&&!p.extrudePath&&!p.bevelOffset&&
+  (p.steps??1)===1&&p.bevelSize>0&&p.bevelSize<=.08&&p.bevelThickness>0&&p.bevelThickness<=.08&&
+  g.groups.length===2&&wall.materialIndex===1&&wall.count>0&&wall.count%18===0&&
+  g.index?.count===g.attributes.position.count&&wall.start+wall.count===g.index.count;
+}
 function reducible(g){
+ if(g.userData.toothRing)return true;
+ if(g.type==='ExtrudeGeometry')return sheetWall(g);
  if(g.type==='TubeGeometry')return g.userData.lead||g.userData.phaseLead;
  return g.type==='LatheGeometry'&&g.parameters.segments>=24&&g.parameters.segments%2===0;
 }
@@ -81,7 +93,14 @@ export function registerTurns(geometry,parts){
  let index=0,base=0;
  const ranges=[];
  for(const part of parts){
-  if(reducible(part)){
+  if(part.userData.toothRing){
+   const {pitch,keep}=part.userData.toothRing;
+   const length=part.index.count;
+   ranges.push({index,length,pitch,keep,saved:length/pitch*(pitch-keep.length)});
+  }else if(part.type==='ExtrudeGeometry'&&sheetWall(part)){
+   const wall=part.groups[1];
+   ranges.push({index:index+wall.start,wall:wall.count,saved:wall.count/3*2});
+  }else if(part.type!=='ExtrudeGeometry'&&reducible(part)){
    const p=part.parameters,wire=part.type==='TubeGeometry';
    const rows=wire?p.tubularSegments:p.segments;
    const cols=wire?p.radialSegments:p.points.length-1;
@@ -101,10 +120,32 @@ function alternate(original,ranges){
  const saved=ranges.reduce((n,r)=>n+r.saved,0);
  const index=new source.constructor(source.length-saved);
  let from=0,to=0;
- for(const {index:start,base,rows,cols,stride} of ranges){
+ for(const {index:start,base,rows,cols,stride,wall,length,pitch,keep} of ranges){
   // Preserve every unrelated part in the batch.
   index.set(source.subarray(from,start),to);
   to+=start-from;
+  if(keep){
+   // Each strip on the rim has one indexed quad per angular step.
+   // Read the two outer edges of each run, including the closing seam.
+   from=start+length;
+   for(let i=start;i<from;i+=6*pitch)for(let k=0;k<keep.length;k++){
+    const a=i+6*keep[k],b=i+6*((keep[k+1]??pitch)-1);
+    index[to++]=source[a];index[to++]=source[b+1];index[to++]=source[b+2];
+    index[to++]=source[a];index[to++]=source[b+2];index[to++]=source[a+5];
+   }
+   continue;
+  }
+  if(wall){
+   // Keep the entire front and back faces. Connect their original rim
+   // vertices directly, including every hole and the countersinks.
+   // Each strip stores (a,b,d), (b,c,d) in the extrusion's winding.
+   from=start+wall;
+   for(let i=start;i<from;i+=18){
+    index[to++]=source[i];index[to++]=source[i+1];index[to++]=source[i+14];
+    index[to++]=source[i+1];index[to++]=source[i+16];index[to++]=source[i+14];
+   }
+   continue;
+  }
   for(let i=0;i<rows;i+=2){
    const advance=Math.min(2,rows-i)*(cols+1);
    for(let j=0;j<cols;j+=stride){

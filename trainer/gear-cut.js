@@ -68,6 +68,9 @@ function ring(count,pitch,root,tip,bore,width,slope=0,phase=0){
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  g.setIndex(index);g.computeVertexNormals();
+ // Pitch stations in profile() order for the middle-distance view.
+ // Keep both roots, both pitch points and the complete three-point tip.
+ g.userData.toothRing={pitch:path.length,keep:[0,1,3,6,7,8,11,13]};
  return g;
 }
 

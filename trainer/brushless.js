@@ -1,8 +1,7 @@
 import * as T from 'three';
 import {steelFinish,caseTag} from './joint-finish.js';
 import {bellFit} from './bell-fit.js';
-import {stamping} from './frame.js';
-import {wingSeat,wingFoot} from './wing-spec.js';
+import {wingRail} from './wing-spec.js';
 import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
 import {foldedMount,forkAngle} from './folded-mount.js';
@@ -238,12 +237,10 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
   const centres=4.05*mm;
   const folded=foldedForkClass(id);
   if(folded)foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink,
-   rail:hawkClass(id)?clubRail(setup.frame):id==='junior24'?juniorRail(setup.frame):undefined});
+   rail:id==='g7'?wingRail(setup.frame):hawkClass(id)?clubRail(setup.frame):id==='junior24'?juniorRail(setup.frame):undefined});
   else{
-   const sole=id==='g7'?wingSeat(setup.frame)-seat.position.y:-7.43;
-   const foot=sole+.62;
-   const tab=id==='g7'?stamping(wingFoot(seat,shaft.rotation.y,12,mount-.9),[],.62,0).translate(0,sole,0):
-    box(12,.62,5.6).translate(0,sole+.31,mount+1.9);
+   const sole=-7.43,foot=sole+.62;
+   const tab=box(12,.62,5.6).translate(0,sole+.31,mount+1.9);
    mesh(shaft,'outrunner-bracket',steel,[box(2*(centres+.96),-5.35-foot,.87).translate(0,(foot-5.35)/2,mount),
     ...[-1,1].map(side=>box(1.92,6.6,.87).translate(side*centres,-2.05,mount)),
     tab]);

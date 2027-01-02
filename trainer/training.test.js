@@ -6116,11 +6116,14 @@ test('The 9T windings fit their tooth sectors and close-up of the BSR fork resto
  }finally{delete globalThis.document}
 });
 
+import {hawkClass} from './frame-family.js';
 function checkFoldedBracket(profile,all,club=false){
   const {id,setup}=profile;
   const board=id==='junior24'?laminate(setup.frame):null;
-  const rivet=board&&!board.foil;
-  const deck=board?.8+board.gauge:club?.8/.75+.74+.15:1.825;
+  const wing=id==='g7',tail=wing&&setup.frame==='m531r';
+  const rivet=wing?!tail:board&&!board.foil;
+  const deck=wing?.8+wingFrame(setup.frame).thickness+(tail?.77:0):
+   board?.8+board.gauge:club?.8/.75+.74+.15:1.825;
   const car=buildModel(id,'mint',false,'black',false,setup);
   car.showChassis(true);
   const get=name=>car.getObjectByName(name);
@@ -6136,7 +6139,7 @@ function checkFoldedBracket(profile,all,club=false){
    car.updateMatrixWorld(true);
    const plates=frame.children.filter(o=>o.userData.frameCount);
    const probe=(x,z,meshes)=>{
-    const origin=frame.localToWorld(new Vector3(x,board?4.1:3.4,z));
+    const origin=frame.localToWorld(new Vector3(x,deck+1.12,z));
     const direction=frame.localToWorld(new Vector3(x,0,z)).sub(origin).normalize();
     return new Raycaster(origin,direction).intersectObjects(meshes,false).map(hit=>frame.worldToLocal(hit.point).y);
    };
@@ -6147,18 +6150,18 @@ function checkFoldedBracket(profile,all,club=false){
    }
    for(const [x,z] of lands){
     if(rivet){
-     assert.equal(probe(x,z,plates).length,0,'board not drilled through');
+     assert.equal(probe(x,z,plates).length,0,'stock not drilled through');
      assert.equal(probe(x,z,[bracket]).length,0,'eyelet lumen');
      for(let i=0;i<12;i++){
       const a=i*Math.PI/6,dx=Math.cos(a),dz=Math.sin(a);
-      assert.equal(probe(x+dx*.56,z+dz*.56,plates).length,0,'shank clips laminate');
+      assert.equal(probe(x+dx*.56,z+dz*.56,plates).length,0,'shank clips stock');
       const [top]=probe(x+dx*1.04,z+dz*1.04,plates);
       assert.ok(Math.abs(top-deck)<.002,'no support under eyelet');
       assert.ok(probe(x+dx*.78,z+dz*.78,[bracket])[0]>deck+.70,'head missing');
      }
      continue;
     }
-    for(const dx of [-.8,0,.8])for(const dz of [-.48,0,.48]){
+    for(const dx of [-.8,0,.8])for(const dz of tail?[-.36,0,.36]:[-.48,0,.48]){
      const [top]=probe(x+dx,z+dz,plates);
      assert.ok(Math.abs(top-deck)<.002,'outside frame rail '+[x,z,top]);
     }
@@ -6184,7 +6187,7 @@ function checkFoldedBracket(profile,all,club=false){
     .applyMatrix4(inverse.clone().multiply(part.matrixWorld)).min.z;
    const motorInverse=shaft.matrixWorld.clone().invert(),cog=get('pinion');
    const pinion=minZ(cog,motorInverse)/mm;
-   // Long laminate toes run under the pinion. Bound a full rotation
+   // Long mounting tabs can run under the pinion. Bound a full rotation
    // of the teeth and require each whole triangle to clear that sweep
    // either axially or below the lowest possible tooth.
    function underPinion(){
@@ -6197,7 +6200,7 @@ function checkFoldedBracket(profile,all,club=false){
     }
     return -radius/mm;
    }
-   const low=board?underPinion():null;
+   const low=board||wing?underPinion():null;
    // At the inboard stop the gear moves closest to the fixed bracket.
    const teeth=minZ(get('teeth'),inverse)-(board?get('rear-spindle').userData.stops.drive:0);
    const v=new Vector3();
@@ -6205,7 +6208,7 @@ function checkFoldedBracket(profile,all,club=false){
    for(const mesh of [bracket,fasteners]){
     const matrix=inverse.clone().multiply(mesh.matrixWorld);
     const {position,uv}=mesh.geometry.attributes;
-    if(board){
+    if(board||wing){
      const idx=mesh.geometry.index.array;
      for(let i=0;i<idx.length;i+=3){
       const [a,b,c]=[idx[i],idx[i+1],idx[i+2]];
@@ -6218,13 +6221,17 @@ function checkFoldedBracket(profile,all,club=false){
      v.fromBufferAttribute(position,i);
      if(uv.getX(i)===solderTag)tin++;
      radial=Math.min(radial,Math.hypot(v.x,v.y)/mm-2.72);
-     if(!board)clear=Math.min(clear,pinion-v.z/mm);
+     if(!board&&!wing)clear=Math.min(clear,pinion-v.z/mm);
      v.applyMatrix4(matrix);
      // Inspect the entire perimeter in addition to the centres. A
      // raised cheek or a toe bonded over the window cannot pass.
-     if((club||board)&&uv.getX(i)===solderTag&&Math.abs(v.y-deck)<.001){
+     if((club||board||wing)&&uv.getX(i)===solderTag&&Math.abs(v.y-deck)<.001){
       const [top]=probe(v.x,v.z,plates);
       assert.ok(Math.abs(top-deck)<.002,'solder outside flat stock '+[v.x,v.z,top]);
+     }
+     if(wing){
+      assert.ok(v.z<(tail?14.45:15.515),'projects outside support '+v.z);
+      if(v.y<deck-.001)assert.ok(lands.some(([x,z])=>Math.hypot(v.x-x,v.z-z)<.91),'through stock');
      }
      bottom=Math.min(bottom,v.y);
      gear=Math.min(gear,(teeth-v.z)*dims.z);
@@ -6245,13 +6252,14 @@ function checkFoldedBracket(profile,all,club=false){
 function checkForkRange(ids,selectedFrame){
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
- const board=ids[0]==='junior24',club=!!selectedFrame&&!board;
- const all=process.env[board?'BOARD_MOUNT_SWEEP':club?'CLUB_MOUNT_SWEEP':'EURO_MOUNT_SWEEP']==='1';
+ const board=ids[0]==='junior24',wing=ids[0]==='g7',club=hawkClass(ids[0]);
+ const all=process.env[wing?'WING_MOUNT_SWEEP':board?'BOARD_MOUNT_SWEEP':club?'CLUB_MOUNT_SWEEP':'EURO_MOUNT_SWEEP']==='1';
  try{
   for(const id of ids)for(const [frame] of frameList(id)){
    if(selectedFrame?frame!==selectedFrame:frameDrive(id,frame)!=='bldc')continue;
    if(!all){
-    const sample=board?{unit:frame==='one'?'ru9':frame==='split'?'d12':'p9',module:.35,cut:16,pinion:10,spur:42}:
+    const sample=wing?{unit:frame==='wide'?'d6h':'p20',module:.35,pinion:10,spur:40}:
+     board?{unit:frame==='one'?'ru9':frame==='split'?'d12':'p9',module:.35,cut:16,pinion:10,spur:42}:
      club?(id==='prod32'?{unit:'adapter'}:{unit:'p9',module:.35,cut:16,pinion:10,spur:42}):
      {unit:id==='es24'?'d6':frame==='genesis'?'p20':'zh12'};
     checkFoldedBracket(tunedProfile(id,null,{frame,drive:'bldc',...sample}),false,club);
@@ -6302,6 +6310,10 @@ for(const frame of ['c1','c5','parma'])test('Club 1/32 fork on '+frame+' seats o
 
 for(const [frame] of frameList('junior24'))test('Laminate fork on '+frame+' rests on the board and clears the inboard gear stop',()=>{
  checkForkRange(['junior24'],frame);
+});
+
+for(const [frame] of frameList('g7'))test('G-7 fork on '+frame+' rests on its supports without touching the drive',()=>{
+ checkForkRange(['g7'],frame);
 });
 
 import {leadDensity} from './ballast.js';
@@ -7558,7 +7570,10 @@ test('G-7 physical chassis lead, collision limits and interceptor profile match 
      o.geometry.computeBoundingBox();
      return o.position.y+o.geometry.boundingBox.min.y;
     }));
-    assert.ok(Math.abs(sole+shaft.parent.position.y-(.8+thickness*25.4+.03))<1e-5,frame+' '+drive+' '+sole);
+    // Clinched ends stop flush at .8. On the steel post the fork
+    // starts at the top of the .73 tail with a .04 edge bevel.
+    const bottom=drive==='dc'?.8+thickness*25.4+.03:frame==='m531r'?.8+thickness*25.4+.77:.8;
+    assert.ok(Math.abs(sole+shaft.parent.position.y-bottom)<1e-5,frame+' '+drive+' '+sole);
     if(drive==='bldc'){
      if(unit)assert.equal(p.setup.unit,unit);
      const points=mounts[0].geometry.attributes.position;
@@ -7568,7 +7583,7 @@ test('G-7 physical chassis lead, collision limits and interceptor profile match 
       v.fromBufferAttribute(points,i).applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
       reach=Math.max(reach,v.z);
      }
-     assert.ok(Math.abs(reach-13.25)<1e-4);
+     assert.ok(reach>14&&reach<(frame==='m531r'?14.45:15.515));
     }
     const poles=m.getObjectsByProperty('name','field-segments');
     assert.deepEqual(poles.map(o=>o.userData.count),segments?[segments/2,segments/2]:[]);
@@ -12176,6 +12191,60 @@ test('The compact deck matches every original groove and its distance UV, includ
 import {TubeGeometry,LineCurve3} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {registerTurns,runningParts} from './shell-detail.js';
+
+import {runningPair} from './gear-cut.js';
+test('Middle view follows every tooth around the seam of both straight and tapered pairs',()=>{
+ for(const [module,count,spur,cut] of [[.3,8,44,0],[.35,7,33,0],[.35,10,42,16],[.4,8,36,15]]){
+  const pair=gearDimensions('prod24',{module,pinion:count,spur,cut});
+  const gears=runningPair({pair,count,spur,rake:.33,inset:0,shaft:1,faceWidth:1.55,unit:1,motorUnit:1,zUnit:1,prod:true});
+  for(const [part,n] of [[gears.teeth,spur],[gears.pinion,count]]){
+   const [{low}]=runningParts(new Mesh(part));
+   assert.equal(low.attributes.uv,part.attributes.uv);
+   const out=low.index.array,full=part.index.array;
+   const pitch=14,steps=[0,1,3,6,7,8,11,13],size=steps.length*n;
+   for(let band=0;band<6;band++)for(let j=0;j<size;j++){
+    const i=6*(band*size+j),k=6*(band*size+(j+1)%size);
+    const start=6*(band*n*pitch+Math.floor(j/steps.length)*pitch+steps[j%steps.length]);
+    assert.equal(out[i],full[start]);
+    assert.equal(out[i+5],full[start+5]);
+    assert.equal(out[i+1],out[k]);
+    assert.equal(out[i+2],out[k+5]);
+    assert.equal(out[i+3],out[i]);
+    assert.equal(out[i+4],out[i+2]);
+   }
+   if(part===gears.pinion)assert.equal(out.length,6*size*6);
+   else assert.deepEqual(out.slice(6*size*6+48*15*3),full.slice(6*n*pitch*6+48*15*6));
+  }
+ }
+});
+
+test('Middle view joins both rims of each stamped opening and preserves adjacent parts and winding',()=>{
+ const square=r=>[[-r,-r],[r,-r],[r,r],[-r,r]];
+ const plate=bevel=>{
+  const g=stamping(square(8),[square(2)],1.42,bevel);
+  return g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
+ };
+ const hard=plate(0),part=plate(.075),anchor=new BoxGeometry(1,1,1);
+ const parts=[anchor,part,hard,anchor];
+ const original=registerTurns(mergeGeometries(parts),parts);
+ const [{low}]=runningParts(new Mesh(original));
+ const out=low.index.array,src=original.index.array;
+ const [,wall]=part.groups,start=anchor.index.count+wall.start;
+ const end=start+wall.count/3;
+ assert.equal(out.length,src.length-wall.count/3*2);
+ assert.deepEqual(out.slice(0,start),src.slice(0,start));
+ assert.deepEqual(out.slice(end),src.slice(start+wall.count));
+ const pos=low.attributes.position,v=i=>new Vector3().fromBufferAttribute(pos,out[i]);
+ for(let i=start;i<end;i+=3){
+  const a=v(i),b=v(i+1),c=v(i+2);
+  const normal=Triangle.getNormal(a,b,c,new Vector3());
+  const nearHole=Math.abs(a.x)<4;
+  assert.ok(Math.abs(normal.y)<1e-6&&normal.dot(a)*(nearHole?-1:1)>1.99,'wall facing wrong way');
+  assert.ok(Math.abs(Math.max(a.y,b.y,c.y)-1.495)<.00001);
+  assert.ok(Math.abs(Math.min(a.y,b.y,c.y)+.075)<.00001);
+ }
+ assert.equal(runningParts(new Mesh(hard)).length,0);
+});
 
 test('Middle view keeps the two ends of odd cable grids and the adjacent hardware intact',()=>{
  const path=new LineCurve3(new Vector3(0,0,0),new Vector3(0,0,20));

@@ -1,17 +1,20 @@
 import {solder} from './joint-finish.js';
 import * as T from 'three';
-import {wingFrame,wingPivot,railAt,frontDisc} from './wing-spec.js';
+import {drillEyelets} from './eyelet.js';
+import {wingFrame,wingPivot,railAt,frontDisc,wingRail,postBevel} from './wing-spec.js';
 
 import {wingCut,wingFittings} from './wing-plate.js';
 export {wingCut};
 const ring=(x,y,r,n=36)=>Array.from({length:n},(_,i)=>
  [x+r*Math.cos(i*2*Math.PI/n),y+r*Math.sin(i*2*Math.PI/n)]);
 
-export function wingChassis(key,{sheet,stamping,add,box,rod,metal,steel,brass,titanium,ink,rear,xs,edge,y}){
+export function wingChassis(key,{sheet,stamping,add,box,rod,metal,steel,brass,titanium,ink,rear,xs,edge,y,brushless}){
  const f=wingFrame(key),p=wingPivot(key),top=.8+f.thickness;
  const narrow=key==='narrow',cut=wingCut(key);
  const alu=metal(narrow?0xa9adb1:0x9ea0a3,.51,.36);
- sheet(alu,cut.shape,cut.holes,.875,f.thickness-.15);
+ const mount=brushless&&wingRail(key);
+ const holes=mount?.rivet?drillEyelets(cut.holes,mount.lands):null;
+ sheet(alu,cut.shape,cut.holes,.875,f.thickness-.15,holes);
  const bearing=rear.y,ax=rear.x;
  const omo=key==='m531r';
  const fittings=wingFittings(key,bearing);
@@ -19,7 +22,7 @@ export function wingChassis(key,{sheet,stamping,add,box,rod,metal,steel,brass,ti
  for(const side of [-1,1]){
   const z=side*14;
   const post=fittings.posts[side>0?1:0];
-  const lug=stamping(post.shape,[post.bore],post.gauge,.04).rotateX(-Math.PI/2);
+  const lug=stamping(post.shape,[post.bore],post.gauge,postBevel).rotateX(-Math.PI/2);
   add(omo?steel:alu,lug,ax,0,z+post.gauge/2);
   if(!omo)box(alu,ax,top-.69,z,6,1.42,1.08);
   // Annular carrier on the stock pillow block. Keep the plate and its

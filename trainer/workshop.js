@@ -656,7 +656,11 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('checkCar').textContent=kit.frame+' · '+kit.name;
    checkSheet($('checkRows'),kit);
   }
-  if(task()==='mount')$('kitDescription').textContent=id==='junior24'?
+  if(task()==='mount')$('kitDescription').textContent=id==='g7'?
+   (s.frame==='m531r'?'Лапки припаяны к стальному хвостовику опоры задней оси. ':
+    'Две полые заклёпки удерживают лапки на алюминиевой раме. Поверните шасси, чтобы увидеть потай снизу. ')+
+   'Два винта по диагонали крепят мотор к стойке.':
+   id==='junior24'?
    (kit.laminate.foil?'Лапки припаяны к медной фольге у края окна. ':'Две полые заклёпки проходят сквозь лапки и стеклотекстолит. Снизу они утоплены заподлицо. ')+
    'Мотор удерживают два винта по диагонали. Поверните раму, чтобы рассмотреть крепление.':
    hawkClass(id)?
