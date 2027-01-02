@@ -1,4 +1,4 @@
-import {runningPair,gearHub} from './gear-cut.js';
+import {runningPair,gearHub,crownPair,crownPlane,crownRadius} from './gear-cut.js';
 import {fitSolderJoints} from './motor-fillet.js';
 import {armatureCopper} from './armature-copper.js';
 import {x12Cheek} from './motor-steel.js';
@@ -47,20 +47,6 @@ const rod=(r,length)=>new T.CylinderGeometry(r,r,length,24).rotateX(Math.PI/2);
 function combine(geos){
  for(const g of geos)if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
  return registerTurns(mergeGeometries(geos),geos);
-}
-// Inline Formula pinion for the face-cut crown.
-function crownTooth(radius,halfWidth,depth,face,root){
- const shape=new T.Shape();
- shape.moveTo(root,-halfWidth);
- shape.lineTo(radius+depth*.55,-halfWidth*.58);
- shape.lineTo(radius+depth,0);
- shape.lineTo(radius+depth*.55,halfWidth*.58);
- shape.lineTo(root,halfWidth);
- shape.closePath();
- const g=new T.ExtrudeGeometry(shape,{depth:face-.054,bevelThickness:.027,bevelSize:.026,bevelSegments:2});
- g.translate(0,0,-face/2+.027);
- g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
- return g;
 }
 // Turn the web, bushing and pinion around Z with an open centre.
 function sleeve(outer,bore,width,edge=.04){
@@ -141,7 +127,7 @@ function assembly(car,id,setup){
  if(!f)frame.scale.z=-1;
  const pair=gearDimensions(id,setup);
  const steel=metal(0xa2a5aa,.61,.38),brass=metal(0xd3a258,.56,.27),ink=metal(0x23252b,.18),
-  copper=metal(0xdd7545,.63,.24),titanium=metal(0x71757a,.54,.42),drive=metal(pair?.colour??0xd22362,.055,.4);
+  copper=metal(0xdd7545,.63,.24),titanium=metal(0x71757a,.54,.42),drive=metal(pair?.colour??0xa81b21,.055,.4);
  const batches=new Map();
  function add(m,g,x,y,z){
   if(!batches.has(m))batches.set(m,[]);
@@ -195,7 +181,7 @@ function assembly(car,id,setup){
  // Cancel shell stretch in the fixed bearing frame. The gear itself
  // must rotate in a circular XY plane at every tooth angle.
  const bearing=new T.Group();bearing.name='gear-bearing';frame.add(bearing);
- bearing.position.set(rear.x,rear.y,f?2.45:sideGear.plane);
+ bearing.position.set(rear.x,rear.y,f?crownPlane:sideGear.plane);
  bearing.scale.x=car.scale.y/car.scale.x;
  const gear=new T.Group();gear.name='driven-gear';bearing.add(gear);
  // Scale the pitch circles and shift the complete motor with the mesh.
@@ -203,18 +189,6 @@ function assembly(car,id,setup){
  const gearMM=1000*car.scale.y;
  const pitch=pair?pair.gear/gearMM:6.25;
  const face=pair?pair.width/gearMM:1.75;
- if(f){
-  const teeth=[sleeve(6.55,2.77,.57),sleeve(3.2,2.48,1.42)];
-  for(const side of [-1,1]){
-   teeth.push(new T.TorusGeometry(6.14,.39,8,64).translate(0,0,.23*side));
-   teeth.push(new T.TorusGeometry(3.18,.13,8,48).translate(0,0,.4*side));
-  }
-  for(let i=0;i<spur;i++)teeth.push(new T.BoxGeometry(1.32,18.3/spur,1.24)
-   .translate(5.88,0,-.95).rotateZ(tau*i/spur));
-  part(gear,'teeth',combine(teeth),drive);
-  part(gear,'collar',sleeve(2.54,axleRadius+.016,3.3,.12),steel);
-  part(gear,'grub',new T.CylinderGeometry(.76,.76,.55,6).translate(0,2.4,-1.02),ink);
- }
  if(rearSet.spindle?.flats){
   const face=axleRadius-rearSet.spindle.depth;
   part(gear,'set-screw',new T.CylinderGeometry(.44,.4,2.13-face,16)
@@ -229,7 +203,7 @@ function assembly(car,id,setup){
  const scaleMM=salon?1:gearMM,stretch=car.scale.y/car.scale.x;
  seat.scale.set(stretch,1,car.scale.y/car.scale.z).multiplyScalar(scaleMM/gearMM);
  shaft.userData.mm=scaleMM;
- const pitchRadius=f?5.88/ratio:pair.pinion/scaleMM;
+ const pitchRadius=f?crownRadius/ratio:pair.pinion/scaleMM;
  const centre=(salon?pitch*gearMM:pitch)+pitchRadius;
  // The wider Group 12/16 can needs more rake to clear the rear axle.
  const can=setup?.drive==='bldc'?null:id==='junior24'?group16(setup?.can):id==='prod24'||salon?productionMotor(setup?.can,setup):null;
@@ -238,7 +212,7 @@ function assembly(car,id,setup){
  // The inline motor moves relative to its fixed flange. Keep the
  // pinion at the crown pitch circle, independent of motor depth.
  const inlineX=f&&setup?.drive==='bldc'?formulaSeat(bellSpec(setup.unit).depth):-25;
- const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?inlineX-rear.x-5.88:salon?18.7:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
+ const pinionZ=id==='prod24'&&setup?.drive==='bldc'?bsrPinionZ(bearing.position.z,tilt):f?inlineX-rear.x-crownRadius:salon?18.7:id==='es32'?15.4:can?18.7:open||g7?16.5:17.5;
  // The narrower Salon pinion runs 0.30 mm inboard of the spur
  // mid-plane. Keep the two pitch circles tangent at the new station.
  const inset=salon?.30:0;
@@ -542,22 +516,15 @@ function assembly(car,id,setup){
  }
  }
  const pinion=new T.Group();pinion.name='drive-pinion';pinion.position.z=pinionZ+armature.position.z;shaft.add(pinion);
- if(f){
-  const root=Math.max(shaftR+.06,pitchRadius-.33);
-  const cogs=[sleeve(root+.085,shaftR+.01,faceWidth-.03)];
-  const blank=crownTooth(pitchRadius,.286,.33,faceWidth,root);
-  for(let i=0;i<count;i++)cogs.push(blank.clone().rotateZ(tau*i/count));
-  part(pinion,'pinion',combine(cogs),brass);
- }else{
-  const cut=runningPair({pair,count,spur,rake:-tilt,inset,shaft:shaftR,faceWidth,
+ const cut=f?crownPair({count,spur,shaft:shaftR,faceWidth}):
+  runningPair({pair,count,spur,rake:-tilt,inset,shaft:shaftR,faceWidth,
    unit:gearMM,motorUnit:scaleMM,zUnit:1000*car.scale.z,prod});
-  part(gear,'teeth',cut.teeth,drive).position.z=cut.offset;
-  const hub=gearHub(axleRadius+.016,prod?sideGear.offset-sideGear.width/2:-1.65,
-   prod?sideGear.offset+sideGear.width/2:1.65,prod);
-  part(gear,'collar',hub.collar,steel);
-  part(gear,'grub',hub.grub,ink);
-  part(pinion,'pinion',cut.pinion,prod?brass:steel);
- }
+ part(gear,'teeth',cut.teeth,drive).position.z=cut.offset;
+ const hub=gearHub(axleRadius+.016,prod?sideGear.offset-sideGear.width/2:-1.65,
+  prod?sideGear.offset+sideGear.width/2:1.65,prod);
+ part(gear,'collar',hub.collar,steel);
+ part(gear,'grub',hub.grub,ink);
+ part(pinion,'pinion',cut.pinion,prod||f?brass:steel);
  // Guide plate, paired braids and silicone lead wires.
  const guide=pivotMM(id,setup?.frame)+5;
  pickups(car,guide,metal,open);

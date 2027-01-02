@@ -38,8 +38,8 @@ function profile(count,pitch,root,tip){
 
 // One indexed perimeter. Follow the same cone down to the valleys.
 // Separate the flat end normals from the polished edges and flanks.
-function ring(count,pitch,root,tip,bore,width,slope=0,phase=0){
- const path=profile(count,pitch,root,tip),points=[];
+function ring(count,pitch,root,tip,bore,width,slope=0,phase=0,path=profile(count,pitch,root,tip)){
+ const points=[];
  for(let i=0;i<count;i++)for(const [a,r] of path){
   const angle=a+i*tau/count+phase;
   points.push([Math.cos(angle),Math.sin(angle),r]);
@@ -141,10 +141,131 @@ export function gearHub(bore,start,end,prod){
   [2.4,a-.04],[2.58,a-.04],[2.62,a],[3.08,a],[3.14,a+.045],[3.14,b-.045],
   [3.08,b],[2.62,b],[2.58,b+.04],[2.4,b+.04],[2.31,b+.11],[2.31,end-.08],
   [2.22,end],[bore+.055,end],[bore,end-.055],[bore,start+.055],[bore+.055,start]],64);
+ // At race distance the 6.28 mm flange needs only sixteen sectors.
+ collar.userData.turnStep=4;
  finish(collar,(r,z)=>r<bore+.025?.42:r>3.1?.65:Math.abs(z-mid)<.51?.91:1.04);
  const head=turn([[.56,2.13],[.59,2.18],[.59,2.34],[.54,2.4],[.38,2.4],[.36,2.38]],32);
  const socket=turn([[.44,2.38],[.36,2.4],[.31,2.37],[.31,2.32],[.001,2.32]],6);
  finish(socket,(r,z)=>z<2.35?.04:.41);
  const grub=mergeGeometries([head,socket]).rotateX(-Math.PI/2).translate(0,0,prod?1.13:-1.02);
  return {collar,grub};
+}
+
+// The inline Formula has perpendicular, intersecting axes. The pinion
+// turns one half-pitch out of phase with the teeth on the face wheel.
+// All dimensions are in the unscaled F1 bearing frame, in mm.
+export const crownRadius=5.88,crownPlane=2.45;
+
+// Find the nearest edge of the rotating cutter at height z above the
+// shaft. A flank point (angle a, radius h) can meet this plane at ±y.
+// The two rotations to reach y are different away from the pitch radius.
+// Keep the more restrictive of the two, including between flank stations.
+function faceLimit(r,z,flank,ratio,step){
+ let half=step/2;
+ for(let i=1;i<flank.length;i++){
+  const [a0,h0]=flank[i-1],[a1,h1]=flank[i];
+  if(h1<z)continue;
+  for(let j=0;j<=6;j++){
+   const h=h1-(h1-Math.max(z,h0))*j/6;
+   const a=a0+(a1-a0)*(h-h0)/(h1-h0);
+   const y=Math.sqrt(Math.max(0,h*h-z*z));
+   const delta=Math.atan2(y,z)/ratio-Math.asin(y/r);
+   half=Math.min(half,step/2-a/ratio-Math.abs(delta));
+  }
+ }
+ // Leave room for rocking the armature on the gauge. At the inside
+ // edge the angular error of a straight chord is largest.
+ return half-(.05+.021*Math.max(0,crownRadius-r))/r;
+}
+
+function faceRim(spur,ratio,flank,root,tip){
+ const pos=[],uv=[],indices=[],step=tau/spur;
+ const top=root+.06,depth=tip-top,bed=tip+.085;
+ const levels=[top,top+.026,top+.3*depth,top+.63*depth,tip-.045,tip+.032,bed];
+ // Compute only one pitch at each radius, then repeat around the axle.
+ function section(r){
+  const half=levels.map(z=>faceLimit(r,Math.min(z,tip-.008),flank,ratio,step));
+  // A small radius on the crest, a wider one between the teeth. Avoid
+  // undercuts in the plastic even on the shortest five-tooth setups.
+  // The diagonal of the last sloped quad spans both a change in
+  // pitch and the fillet at the root. Relieve the inner corner.
+  half[4]-=.032*Math.max(0,crownRadius-r)/r;
+  half[6]=half[5]+.058/r;
+  for(let i=5;i>=0;i--)half[i]=Math.min(half[i],half[i+1]-.009/r);
+  half[0]-=.021/r;
+  const side=half.map((angle,i)=>[angle,levels[i]]);
+  return [[-step/2,bed],...side.slice().reverse().map(([a,h])=>[-a,h]),[0,top],...side];
+ }
+ const inner=section(5.1),outer=section(6.47),pitch=inner.length,n=spur*pitch;
+ function row(r,path,join,side=false){
+  const start=pos.length/3;
+  for(let i=0;i<spur;i++)for(const [a,z] of path){
+   const angle=a+i*step,k=pos.length/3,next=start+(k-start+1)%n;
+   pos.push(r*Math.cos(angle),r*Math.sin(angle),(side?bed+.18:z)-crownPlane);
+   uv.push(gearTag,side?.74:.62+.5*(bed-z)/(bed-top));
+   if(join)indices.push(k-n,next-n,next,k-n,next,k);
+  }
+ }
+ row(5.1,inner,false,true);
+ row(5.1,inner,true);
+ row(5.1,inner,false);
+ row(crownRadius,section(crownRadius),true);
+ row(6.47,outer,true);
+ row(6.47,outer,false);
+ row(6.47,outer,true,true);
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(indices);g.computeVertexNormals();
+ g.userData.toothRing={pitch,keep:[0,1,3,4,5,7,9,11,12,13,15]};
+ return g;
+}
+
+// Low moulded tooth count, readable from the motor side. Limit the
+// relief to the annulus between the metal flange and the inner fillet.
+function crownMark(spur){
+ const outline={
+  2:[[0,8],[1.5,10],[4.5,10],[6,8.5],[6,6.1],[1.3,1],[6,1],[6,0],[0,0],[0,1.4],[5,6.5],[5,8],[4,9],[2,9],[.9,7.6]],
+  5:[[.4,10],[6,10],[6,9],[1.4,9],[1.4,6],[4.5,6],[6,4.5],[6,1.5],[4.5,0],[1.5,0],[0,1.5],[.8,2.1],[2,1],[4,1],[5,2],[5,4],[4,5],[.4,5]],
+  6:[[0,8],[2,10],[4.5,10],[6,8.5],[5.2,7.9],[4,9],[2.5,9],[1,7.5],[1,5],[2,5.7],[4.5,5.7],[6,4.2],[6,1.5],[4.5,0],[1.5,0],[0,1.5]],
+  7:[[0,10],[6,10],[6,9],[2,0],[.9,0],[4.9,9],[0,9]],
+  8:[[0,8.5],[1.5,10],[4.5,10],[6,8.5],[6,6.3],[4.8,5],[6,3.8],[6,1.5],[4.5,0],[1.5,0],[0,1.5],[0,3.8],[1.2,5],[0,6.3]]
+ };
+ function digit(n,offset){
+  const path=xy=>xy.map(([x,y])=>new T.Vector2((x-3)*.1,(y-5)*.1));
+  const shape=new T.Shape(path(outline[n===9?6:n]));
+  if(n===6||n===8||n===9){
+   const h=n===8?4.5:4.7;
+   const hole=path([[1,2],[2,1],[4,1],[5,2],[5,h-1],[4,h],[2,h],[1,h-1]]);
+   shape.holes.push(new T.Path(hole));
+   if(n===8)shape.holes.push(new T.Path(hole.map(v=>v.clone().multiplyScalar(-1))));
+  }
+  const g=new T.ExtrudeGeometry(shape,{depth:.036,bevelThickness:.014,bevelSize:.012,bevelSegments:1});
+  if(n===9)g.rotateZ(Math.PI);
+  g.rotateY(Math.PI).translate(offset,0,-.309);
+  g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
+  return finish(g,(_,z)=>z<-.34?1.13:.77);
+ }
+ const digits=[digit(2,.41),digit(spur%10,-.41)];
+ return [...digits.map(g=>g.clone().translate(0,4.04,0)),...digits.map(g=>g.translate(0,-4.04,0))];
+}
+
+export function crownPair({count,spur,shaft,faceWidth}){
+ const ratio=spur/count,pitch=crownRadius/ratio,m=2*crownRadius/spur;
+ // Preserve a wall around a 2 mm Falcon shaft even with just five teeth.
+ const root=Math.max(shaft+.064,pitch-.94*m),tip=pitch+.78*m;
+ const flank=[[.37,0],[.312,.067],[.228,.45],[.18,.69],[.098,.962],[.082,1]]
+  .map(([a,h])=>[a*tau/count,root+(tip-root)*h]);
+ const path=[[-Math.PI/count,root],...flank.map(([a,h])=>[-a,h]),[0,tip],...flank.slice().reverse()];
+ const pinion=ring(count,pitch,root,tip,shaft+.006,faceWidth,0,Math.PI/count,path);
+ const rim=faceRim(spur,ratio,flank,root,tip);
+ const z=tip+.13-crownPlane;
+ const web=turn([[2.77,.56],[2.77,-.227],[3.12,-.227],[3.21,-.312],[4.92,-.312],
+  [5.055,z],[6.49,z],[6.55,z+.055],[6.55,.47],[6.49,.53],[5.16,.53],[5.03,.45],[3.28,.45],
+  [3.19,.56],[2.77,.56]],48);
+ finish(web,r=>r<3.25?.74:r>5?.67:.98);
+ const marks=crownMark(spur);
+ for(const mark of marks)mark.userData.macroOnly=true;
+ const parts=[rim,web,...marks];
+ return {teeth:registerTurns(mergeGeometries(parts),parts),pinion,offset:0};
 }

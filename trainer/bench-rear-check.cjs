@@ -1,10 +1,11 @@
-// Run electron bench-rear-check.cjs [--shots DIRECTORY] [--small] [--wheels] after npm run build.
+// Run electron bench-rear-check.cjs [--shots DIRECTORY] [--small] [--wheels] [--formula] after npm run build.
 const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 app.whenReady().then(async()=>{
+ const formula=process.argv.includes('--formula');
  const small=process.argv.includes('--small'),at=process.argv.indexOf('--shots');
  const win=new BrowserWindow({width:small?950:1440,height:small?580:870,useContentSize:true,frame:false,
   webPreferences:{partition:'roll-check',sandbox:true,contextIsolation:true,backgroundThrottling:false}});
@@ -43,7 +44,7 @@ app.whenReady().then(async()=>{
  const data=[...presets[small?1:0]];
  if(small)data[3]=3;
  await win.loadFile(file);
- await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'"+(small?'low':'ultra')+"',model:'"+(small?'prod24':'es32')+"','pit-desk-v1':"+
+ await js("Object.assign(localStorage,{course:'orsk',graphicsQuality:'"+(small?'low':'ultra')+"',model:'"+(formula?'f132':small?'prod24':'es32')+"','pit-desk-v1':"+
   JSON.stringify(JSON.stringify(data))+"});0");
  await win.loadFile(file);
  win.focus();page.focus();
@@ -83,13 +84,18 @@ app.whenReady().then(async()=>{
   assert.equal(await js("localStorage.getItem('pit-desk-v1')"),saved);
   app.exit(0);return;
  }
- key('S');await until("visible('ironPanel')&&!visible('rollWheels')");
- for(const label of ['Left','Right']){
-  await js("click('iron"+label+"');0");
-  await until("el('iron"+label+"').ariaPressed==='true'");
-  await shot('iron-'+label.toLowerCase());
+ if(!formula){
+  key('S');await until("visible('ironPanel')&&!visible('rollWheels')");
+  for(const label of ['Left','Right']){
+   await js("click('iron"+label+"');0");
+   await until("el('iron"+label+"').ariaPressed==='true'");
+   await shot('iron-'+label.toLowerCase());
+  }
+  await js("click('rollRear');0");
+ }else{
+  assert.ok(!await js("visible('rollIron')"));
+  await js("click('rollHome');0");
  }
- await js("click('rollRear');0");
  await until("visible('rollWheels')&&visible('rollBar')&&!visible('ironPanel')");
  assert.deepEqual(await js('stats()'),initial);
  key('End');await until("el('rollAngle').value==='360'");
@@ -103,8 +109,8 @@ app.whenReady().then(async()=>{
  assert.equal((await js('stats()'))[3],'180°');
  console.log('Half turn',await js('stats()'));
  await shot('gear');
- const teeth=small?9:7;
- assert.equal(await js("el('rollSpec').textContent"),small?'М0,40 · 64P · 9/35':'М0,35 · 72P · 7/38');
+ const teeth=formula?6:small?9:7;
+ assert.equal(await js("el('rollSpec').textContent"),formula?'Коронная · 6/27':small?'М0,40 · 64P · 9/35':'М0,35 · 72P · 7/38');
  assert.ok(await js("el('rollPair').getBoundingClientRect().right<=innerWidth"));
  key('X');await until("el('rollIsolate').ariaPressed==='true'");
  assert.equal(await js("el('rollAngle').value"),'180');

@@ -60,6 +60,13 @@ export function withRunningPair(model,draw){
  finally{for(const child of hidden)child.visible=true}
 }
 
+// Look into the toothed face of the inline crown from the motor side.
+// On the chassis, sight down past the motor. Once isolated, orbit freely.
+export function gearViewPose(id,isolated){
+ if(isolated)return id==='f132'?{yaw:-2.13,angle:.39,zoom:.78}:{yaw:-1.32,angle:.39,zoom:1};
+ return {yaw:id==='f132'?-1.26:1.26,angle:1.13,zoom:1};
+}
+
 // Find the fitted gear, including the reflected anglewinder and the
 // inline crown, in the bench's millimetres. Follow the wear pivot too.
 const centre=new Vector3(),pinion=new Vector3();

@@ -1,5 +1,5 @@
 import {instruments,instrumentCamera,storedMicrometer} from './bench-instruments.js';
-import {placeRoll,rollCamera,withRunningPair} from './bench-roll.js';
+import {placeRoll,rollCamera,withRunningPair,gearViewPose} from './bench-roll.js';
 import {BenchZoom} from './bench-zoom.js';
 import {benchDetail} from './race-detail.js';
 import {restFrame} from './setup-block.js';
@@ -363,6 +363,13 @@ export function pitScene(canvas,world,onLens=()=>{}){
    tool.turn(truer?m.feed+mm/Math.max(.1,m.stroke):m.diameter?m.value+mm*1000:mm,false);
   }};
  }
+ function yawLimit(){
+  if(task==='roll')return pairOnly?Infinity:1.48;
+  if(bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||
+     task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||
+     task?.startsWith('rotor')||task?.startsWith('brush'))return Infinity;
+  return detail?1.12:wide?.66:.45;
+ }
  canvas.onpointerdown=e=>{
   if(e.button)return;
   canvas.setPointerCapture(e.pointerId);
@@ -393,7 +400,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
    drag.x=e.clientX;drag.y=e.clientY;
    invalidate();return;
   }
-  const limit=task==='roll'?1.48:bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail ? 1.12 : wide ? .66 : .45;
+  const limit=yawLimit();
   yaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)/220,-limit,limit);
   angle=T.MathUtils.clamp(drag.angle+(e.clientY-drag.y)/227,axleCheck?0:task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);invalidate();
  };
@@ -524,7 +531,7 @@ export function pitScene(canvas,world,onLens=()=>{}){
     scale=0;
     if(!x&&!y)return;
    }
-   points.clear();const edge=task==='roll'?1.48:bar||task?.startsWith('arch')||task?.startsWith('repair')||bellViews.includes(task)||task==='bushes'||task==='bearingParts'||task?.startsWith('spindle')||task?.startsWith('axial')||task?.startsWith('rotor')||task?.startsWith('brush')?Infinity:detail?1.12:wide ? .66 : .45;
+   points.clear();const edge=yawLimit();
    yaw=T.MathUtils.clamp(yaw+x*step*2,-edge,edge);
    angle=T.MathUtils.clamp(angle+y*step*2,axleCheck?0:task==='roll'?.015:drawer ? .86 : task==='bellBuilt'?.04:task?.startsWith('rotor')?.18:.17,task==='rotorEnd'||task==='rotorField'||task==='bellGap'?Math.PI/2-.0001:1.54);
    zoom=T.MathUtils.clamp(zoom-scale*step,.53,1.48);invalidate();
@@ -547,10 +554,10 @@ export function pitScene(canvas,world,onLens=()=>{}){
    if(reset){
     zoom=1;
     if(task==='roll'){
-     angle=wheelSide?.31:gearView?1.13:entries[0].coastView?.49:.072;
-     yaw=wheelSide?wheelSide*.98:gearView?1.26:entries[0].coastView?-.16:.115;
-     if(pairOnly){
-      angle=.39;yaw=entries[0].profile.id==='f132'?1.09:-1.32;
+     angle=wheelSide?.31:entries[0].coastView?.49:.072;
+     yaw=wheelSide?wheelSide*.98:entries[0].coastView?-.16:.115;
+     if(gearView){
+      ({yaw,angle,zoom}=gearViewPose(entries[0].profile.id,pairOnly));
      }else if(focusSeat.tool){
       const measure=entries[0].reading.measurement;
       if(measure.station==='iron'){angle=.61;yaw=.35}

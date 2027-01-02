@@ -103,7 +103,11 @@ export function registerTurns(geometry,parts){
  let index=0,base=0;
  const ranges=[];
  for(const part of parts){
-  if(part.userData.toothRing){
+  if(part.userData.macroOnly){
+   // Moulded numerals are part of the near batch. Omit their complete
+   // relief without cutting a hole in the web beneath them.
+   ranges.push({index,omit:part.index.count,saved:part.index.count});
+  }else if(part.userData.toothRing){
    const {pitch,keep}=part.userData.toothRing;
    const length=part.index.count;
    ranges.push({index,length,pitch,keep,saved:length/pitch*(pitch-keep.length)});
@@ -120,9 +124,9 @@ export function registerTurns(geometry,parts){
    const p=part.parameters,wire=part.type==='TubeGeometry';
    const rows=wire?p.tubularSegments:p.segments;
    const cols=wire?p.radialSegments:p.points.length-1;
-   const stride=wire?2:1;
-   const saved=6*(rows*cols-Math.ceil(rows/2)*Math.ceil(cols/stride));
-   ranges.push({index,base,rows,cols,stride,saved});
+   const stride=wire?2:1,turnStep=part.userData.turnStep??2;
+   const saved=6*(rows*cols-Math.ceil(rows/turnStep)*Math.ceil(cols/stride));
+   ranges.push({index,base,rows,cols,stride,turnStep,saved});
   }
   index+=part.index.count;
   base+=part.attributes.position.count;
@@ -136,10 +140,11 @@ function alternate(original,ranges){
  const saved=ranges.reduce((n,r)=>n+r.saved,0);
  const index=new source.constructor(source.length-saved);
  let from=0,to=0;
- for(const {index:start,base,rows,cols,stride,wall,length,pitch,keep,sides,ring} of ranges){
+ for(const {index:start,base,rows,cols,stride,turnStep,omit,wall,length,pitch,keep,sides,ring} of ranges){
   // Preserve every unrelated part in the batch.
   index.set(source.subarray(from,start),to);
   to+=start-from;
+  if(omit){from=start+omit;continue}
   if(sides){
    // Pair adjacent side quads. Each cap has a separate centre for
    // every triangle and opposite winding on the bottom face.
@@ -188,8 +193,8 @@ function alternate(original,ranges){
    }
    continue;
   }
-  for(let i=0;i<rows;i+=2){
-   const advance=Math.min(2,rows-i)*(cols+1);
+  for(let i=0;i<rows;i+=turnStep){
+   const advance=Math.min(turnStep,rows-i)*(cols+1);
    for(let j=0;j<cols;j+=stride){
     const a=base+i*(cols+1)+j,b=a+advance,step=Math.min(stride,cols-j);
     index[to++]=a;index[to++]=b;index[to++]=a+step;

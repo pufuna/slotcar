@@ -103,7 +103,7 @@ function rollingPair(car,wheel,units){
 // remain visible through the tail. Only parts inside the motor or tiny
 // fasteners drop out. This also covers a supersampled Ultra race view.
 const internal=new Set([
- 'cover-shoulder','drive-shoulder','cover-socket','drive-socket',
+ 'grub','set-screw','cover-shoulder','drive-shoulder','cover-socket','drive-socket',
  'inner-race','balls','cage','commutator','laminations','segments','winding',
  'brush-screws','brush-carbon','brush-slot','brush-post','brush-spring','brush-cup',
  'bell-magnets','motor-bearing','stator-windings','stator-screw','stator-hex','traces','solder-pads'
@@ -147,7 +147,7 @@ function prepare(car,units=1000){
   }
   if(swapped)for(const {mesh,low} of swapped)mesh.geometry=low;
   for(const node of far?full:small){
-   if(!node.visible||open&&(node.name==='winding'||node.name==='stator-windings'||node.name==='commutator'))continue;
+   if(!node.visible||open&&(node.name==='grub'||node.name==='set-screw'||node.name==='winding'||node.name==='stator-windings'||node.name==='commutator'))continue;
    hidden.push(node);node.visible=false;
   }
  },restore(){

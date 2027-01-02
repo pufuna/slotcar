@@ -6317,6 +6317,116 @@ for(const [frame] of frameList('g7'))test('G-7 fork on '+frame+' rests on its su
  checkForkRange(['g7'],frame);
 });
 
+// Project along the motor shaft. For each crown triangle in the pinion's
+// axial span, compare all three edges to the extruded outline of the
+// brass. A linear gap in Z attains its minimum at an end of the shared
+// Y interval. Projecting the overhangs as well is conservative.
+function crownProbe(gear,pin){
+ const geometry=pin.geometry,xyz=geometry.attributes.position;
+ const p=geometry.index.array,edges=[];
+ geometry.computeBoundingBox();
+ const end=geometry.boundingBox.max.z;
+ for(let i=0;i<p.length;i+=3){
+  const tri=[p[i],p[i+1],p[i+2]];
+  if(!tri.some(j=>xyz.getZ(j)<0)||!tri.some(j=>xyz.getZ(j)>0))continue;
+  const [a,b]=tri.filter(j=>xyz.getZ(j)>0);
+  if(b!==undefined)edges.push({a,b});
+ }
+ const v=gear.geometry.attributes.position,f=gear.geometry.index.array;
+ const mm=new Vector3(1000,1000,1000),steel=new Matrix4(),plastic=new Matrix4();
+ const x=new Float64Array(v.count),y=new Float64Array(v.count),a=new Vector3(),b=new Vector3();
+ const value=(lo,hi,t)=>lo+(hi-lo)*t;
+ return ()=>{
+  gear.updateWorldMatrix(true,false);pin.updateWorldMatrix(true,false);
+  steel.copy(pin.matrixWorld).setPosition(0,0,0).scale(mm);
+  plastic.copy(gear.matrixWorld).setPosition(gear.getWorldPosition(a).sub(pin.getWorldPosition(b)).multiplyScalar(1000)).scale(mm);
+  let high=0;
+  for(const e of edges){
+   a.fromBufferAttribute(xyz,e.a).applyMatrix4(steel);
+   b.fromBufferAttribute(xyz,e.b).applyMatrix4(steel);
+   const [u,w]=a.y<b.y?[a,b]:[b,a];
+   e.lo=u.y;e.hi=w.y;e.z=u.z;e.tip=w.z;e.max=Math.max(u.z,w.z);
+   high=Math.max(high,e.max);
+  }
+  let gap=Infinity;
+  for(let i=0;i<v.count;i++){
+   a.fromBufferAttribute(v,i).applyMatrix4(plastic);x[i]=a.x;y[i]=a.y;
+  }
+  const edge=(u,w)=>{
+   const lo=y[u],hi=y[w];
+   const z=v.getZ(u)+plastic.elements[14],tip=v.getZ(w)+plastic.elements[14];
+   const min=Math.min(z,tip);
+   if(min>high+gap)return;
+   for(const e of edges){
+    if(e.max+gap<min||e.lo>hi||e.hi<lo)continue;
+    const start=Math.max(e.lo,lo),stop=Math.min(e.hi,hi);
+    for(const t of [start,stop]){
+     const front=lo===hi?min:value(z,tip,(t-lo)/(hi-lo));
+     const back=e.lo===e.hi?e.max:value(e.z,e.tip,(t-e.lo)/(e.hi-e.lo));
+     gap=Math.min(gap,front-back);
+    }
+   }
+  };
+  for(let i=0;i<f.length;i+=3){
+   const u=f[i],w=f[i+1],k=f[i+2];
+   if(Math.min(y[u],y[w],y[k])>high+.45||Math.max(y[u],y[w],y[k])< -high-.45)continue;
+   if(Math.max(x[u],x[w],x[k])< -end||Math.min(x[u],x[w],x[k])>end)continue;
+   for(let j=0;j<3;j++){
+    const l=f[i+j],r=f[i+(j+1)%3];
+    if(y[l]<=y[r])edge(l,r);else edge(r,l);
+   }
+  }
+  return gap;
+ };
+}
+
+test('F1 crown runs between brass teeth on every ratio, including five teeth on a two-millimetre shaft',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ const all=process.env.FORMULA_MESH_SWEEP==='1',id='f132';
+ try{
+  const opts=gearChoices(id,{});
+  for(const pinion of opts.pinion[1])for(const spur of opts.spur[1]){
+   for(const shaft of all?[1.25,1.5,2]:[pinion===5?2:1.5]){
+    const p=tunedProfile(id,null,{frame:'horky',shaft,pinion,spur});
+    assert.deepEqual([p.setup.shaft,p.setup.pinion,p.setup.spur],[shaft,pinion,spur]);
+    const car=buildModel(id,'mint',false,'black',false,p.setup);
+    const get=name=>car.getObjectByName(name);
+    const pin=get('pinion'),gear=get('teeth'),radius=get('rear-wheels').userData.radius;
+    const fit=meshFit(p,newMechanics(),intact());
+    const parts=runningParts(car);
+    for(const level of ['original','low']){
+     for(const part of parts)part.mesh.geometry=part[level];
+     const gap=crownProbe(gear,pin);
+     // A half-pitch error must fail the probe. The first travel sample
+     // restores the real installed phase from the wheel distance.
+     car.setWheelTravel(0);
+     pin.parent.rotation.z+=Math.PI/pinion;
+     assert.ok(gap()<-.1,'undetected tip-to-tip interference');
+     let min=Infinity,max=0,rock=Infinity;
+     // Both parts repeat at each crown tooth. The gauge adds eccentricity
+     // once per axle revolution, so track both flanks through the full turn.
+     const samples=all?128:16;
+     for(let k=0;k<samples;k++){
+      car.setWheelTravel(radius*2*Math.PI*k/(samples*spur));
+      const d=gap();
+      min=Math.min(min,d);max=Math.max(max,d);
+     }
+     if(level==='original')for(let angle=0;angle<360;angle+=all?1:45)for(const reverse of [false,true]){
+      const gauge=meshReading(fit,angle,reverse);
+      car.setWheelTravel(radius*gauge.axle,0,gauge);
+      rock=Math.min(rock,gap());
+     }
+     const row=[shaft,pinion,spur,level,min,max,level==='original'?rock:''].join(',');
+     if(all)console.log(row);
+     assert.ok(min>0&&max<.14&&rock>0,row);
+    }
+    car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+   }
+  }
+ }finally{delete globalThis.document}
+});
+
 test('F1 open rear pressing stays outside the full rotation of the crown and bell in each view',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
@@ -12495,7 +12605,7 @@ test('Mid-range cars retain actual wheels, axle, guide, gears and motor case for
     for(const part of ['teeth','pinion','tyres','rims','hardware','guide-blade','motor-spindle',drive==='bldc'?'rotor-bell':'poles']){
      assert.ok(mid.some(o=>o.name===part),id+' '+frame+' '+part);
     }
-    assert.ok(!mid.some(o=>['winding','stator-windings','stator-screw','stator-hex'].includes(o.name)));
+    assert.ok(!mid.some(o=>['grub','set-screw','winding','stator-windings','stator-screw','stator-hex'].includes(o.name)));
     let saved=0;
     for(const mesh of mid){
      const g=mesh.geometry,base=original.get(mesh);
@@ -15743,7 +15853,7 @@ test('Only a magnified bench uses cursor depth and a failed pass cannot leave a 
  optics.dispose();
 });
 
-import {rollReading,placeRoll,rollCamera,wheelReading,withRunningPair,toothStep} from './bench-roll.js';
+import {rollReading,placeRoll,rollCamera,wheelReading,withRunningPair,toothStep,gearViewPose} from './bench-roll.js';
 
 test('Bench roll turns the fitted gear pair without tyre wear and keeps every guide in the slot',()=>{
  const ctx=new Proxy({},{get:()=>()=>ctx});
@@ -15846,7 +15956,7 @@ test('Running pair clears the bore throughout a turn and preserves the installed
 });
 
 test('Tooth steps keep the exact pitch through a complete motor revolution in either direction',()=>{
- for(let n=6;n<=10;n++){
+ for(let n=5;n<=10;n++){
   let angle=0;
   for(let i=1;i<=n;i++){
    angle=toothStep(angle,n,1);
@@ -15876,7 +15986,12 @@ test('Isolated live pair keeps its phase on every bench, including Formula, and 
    const snapshot=()=>{const result=[];model.traverse(o=>result.push(o.visible));return result};
    const before=snapshot();
    assert.throws(()=>withRunningPair(model,()=>{
-    rollCamera(camera,model,row,1,id==='f132'?1.09:-1.32,.39,true,0,true);
+    const {zoom,yaw,angle}=gearViewPose(id,true);
+    rollCamera(camera,model,row,zoom,yaw,angle,true,0,true);
+    if(id==='f132'){
+     const side=model.worldToLocal(camera.position.clone());
+     assert.ok(side.z<0&&side.x>model.getObjectByName('rear-axle').position.x);
+    }
     camera.updateProjectionMatrix();
     const names=[];
     model.traverseVisible(o=>{if(o.isMesh)names.push(o.name)});
