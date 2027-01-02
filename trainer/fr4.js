@@ -47,6 +47,14 @@ export const laminates={
 };
 export const laminate=frame=>laminates[frame]??laminates.one;
 
+// Estimated conversion on the narrow, fixed strip beside the gear.
+// Only the two-piece frame has a copper face that can be soldered.
+export function juniorRail(frame){
+ const {gauge,foil}=laminate(frame);
+ return {lands:[[-45.7,14.73],[-42.85,14.73]],top:.8+gauge,
+  compact:true,toe:foil?.8:1.04,wetX:.78,wetZ:.78,rivet:foil?0:gauge};
+}
+
 // The only large through cut in the centre carries the D-can. Side
 // plates and rails are solid. The thin copper skin follows the board.
 const reflect=path=>path.map(([x,z])=>[x,-z]);

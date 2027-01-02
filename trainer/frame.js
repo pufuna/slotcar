@@ -42,7 +42,7 @@ export function buildFrame(id,{setup,add,box,metal,steel,brass,titanium,ink,rod,
   ctx.fill('evenodd');
  }
  if(id==='g7')return wingChassis(design,{sheet,stamping,add,box,rod,metal,steel,brass,titanium,ink,rear,xs,edge,y});
- if(id==='junior24')return laminateFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y});
+ if(id==='junior24')return laminateFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y,brushless:setup?.drive==='bldc'});
  if(formula)return formulaFrame(design,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,spring,xs,edge,y,rear});
  if(production)return productionFrame(id,design??(hawkClass(id)?'c1':'c26'),
   {sheet,stamping,add,box,rod,steel,brass,titanium,spring,rear,xs,edge,y,brace:setup?.brace,brushless:setup?.drive==='bldc',torsion:setup?.torsion,frontBar:setup?.frontBar,rearBar:setup?.rearBar});

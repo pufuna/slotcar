@@ -2,6 +2,8 @@
 // Body, tyre options, transmission rules and scoring remain class-specific.
 export const hawkClass=id=>id==='prod32'||id==='junior32';
 export const brushlessInClubOnly=id=>hawkClass(id)||id==='junior24';
+// A bent two-ear bracket with a pair of feet is visible with the motor removed.
+export const foldedForkClass=id=>hawkClass(id)||id==='junior24'||id==='es24'||id==='es32';
 // Slot Racing Shop lists the solder-in BSR fork for the 4" JK Aeolos.
 // The C26T differs by its side pan. Both use the same centre stamping.
 export const aeolosConversion=(id,frame)=>id==='prod24'&&(frame==='c26'||frame==='c26t');

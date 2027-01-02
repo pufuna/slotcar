@@ -1,6 +1,6 @@
 import {solder} from './joint-finish.js';
 import * as T from 'three';
-import {laminate,boardPlans,circle,juniorPost,juniorSpindle,juniorEdge} from './fr4.js';
+import {laminate,boardPlans,circle,juniorRail,juniorPost,juniorSpindle,juniorEdge} from './fr4.js';
 export {boardPlans} from './fr4.js';
 
 // Small weave only under magnification. Fade it out beyond pixel
@@ -21,7 +21,22 @@ function milledGlass(material){
  };
 }
 
-export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y}){
+// Widen the lower chamfer just at the two new holes. The flared
+// ends of the eyelets must stay flush with the underside at 0.8 mm.
+function recess(g,pins){
+ const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){
+  if(p.getY(i)>-.074)continue;
+  for(const [x,z] of pins){
+   const dx=p.getX(i)-x,dz=p.getZ(i)-z;
+   if(Math.abs(Math.hypot(dx,dz)-.68)<.001)p.setXYZ(i,x+dx*.96/.68,p.getY(i),z+dz*.96/.68);
+  }
+ }
+ g.computeVertexNormals();
+ return g;
+}
+
+export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titanium,ink,rear,xs,edge,y,brushless}){
  const {gauge,foil,bridges,parts}=laminate(key);
  const riveted=key==='kolhoza';
  const stock=new T.MeshStandardMaterial({color:riveted?0xc6b468:foil?0xb5b76d:0x9ca570,roughness:.55,metalness:.04});
@@ -38,7 +53,9 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   // Allow for the .075 mm bevel of the stock. Leave the opposite edge,
   // motor aperture, bearing seats and nominal blank mass unchanged.
   const outline=p.name==='centre'?p.outline.map(([x,z])=>[x,x<=-40?Math.min(z,juniorEdge-.075):z]):p.outline;
-  sheet(stock,outline,holes,p.base+.075,gauge-.15-skin,null,skin);
+  const pins=brushless&&!foil&&p.name==='centre'?juniorRail(key).lands:null;
+  if(pins)for(const [x,z] of pins)holes.push(circle(x,z,.68));
+  sheet(stock,outline,holes,p.base+.075,gauge-.15-skin,pins?g=>recess(g,pins):null,skin);
   if(foil)add(copper,stamping(outline,holes,skin-.01,.005),0,p.base+gauge-skin+.005,0);
  }
  function rivet(x,z,h,metal=brass){
@@ -52,10 +69,19 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   add(metal,new T.CylinderGeometry(1.30,1.30,h-1.01,20),x,(h+1.01)/2,z);
   add(ink,new T.CylinderGeometry(.61,.61,.09,18),x,.965,z);
  }
- function screw(x,z,h){
+ function screw(x,z,h,post=false){
   if(riveted)return rivet(x,z,h,steel);
   add(steel,new T.CylinderGeometry(1.46,1.58,.51,20),x,h+.245,z);
   add(ink,new T.CylinderGeometry(.82,.82,.075,6),x,h+.52,z);
+  if(post){
+   // A cut slot in the head avoids drawing a line and two overlapping
+   // faces in the same plane as the bottom of the board.
+   const slot=[[-1.11,-.18],[1.11,-.18],[1.11,.18],[-1.11,.18]];
+   const cap=stamping(circle(0,0,1.40),[slot],.15,.023);
+   add(steel,cap,x,.823,z);
+   box(ink,x,.969,z,2.25,.04,.39);
+   return;
+  }
   add(steel,new T.CylinderGeometry(1.18,1.79,.15,18),x,.875,z);
   box(ink,x,.81,z,2,.02,.28);
  }
@@ -94,9 +120,9 @@ export function laminateFrame(key,{sheet,stamping,add,box,rod,steel,brass,titani
   // Foot screws and clinched rivets pass through the board and the
   // bracket. Their recessed heads share the board's underside datum.
   if(!riveted){
-   add(steel,new T.CylinderGeometry(1.26,1.26,bend-.88,24),rear.x-2.6,(bend+.88)/2,s*10.4);
+   add(steel,new T.CylinderGeometry(1.26,1.26,bend-.99,24),rear.x-2.6,(bend+.99)/2,s*10.4);
   }
-  screw(rear.x-2.6,s*10.4,bend);
+  screw(rear.x-2.6,s*10.4,bend,true);
   if(linked||riveted){
    const fillet=new T.SphereGeometry(1,22,10).scale(2.43,.42,.59);
    add(steel,solder(fillet),rear.x-1.15,bend+.05,s*(seat-thick-.22));

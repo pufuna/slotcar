@@ -6,7 +6,7 @@ import {frontViews,frontAxle} from './formula-spec.js';
 import {playViews,axleStops,axleTravel} from './fr4.js';
 import {checkSheet} from './check-sheet.js';
 import {wingFrame} from './wing-spec.js';
-import {aeolosConversion,brushlessInClubOnly,hawkClass} from './frame-family.js';
+import {aeolosConversion,brushlessInClubOnly,hawkClass,foldedForkClass} from './frame-family.js';
 import {axialKeys,hotPlay,axialLabel} from './axial.js';
 import {bellViews,bellReadings} from './bell-view.js';
 import {brushLabel,contactKeys} from './contacts.js';
@@ -525,7 +525,7 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
     kit.poles===6?'Для 6 магнитов доступны N, мягкая NS, резкая NA и плавная Y.':
     kit.kv<=11000?'Для 12 магнитов до 11 000 Kv можно выбрать более плавную Y.':'Для 12 магнитов свыше 11 000 Kv доступна W.';
   }
-  const folded=hawkClass(id)||id==='es24'||id==='es32';
+  const folded=foldedForkClass(id);
   const hasFork=kit.brushless&&(folded||id==='prod24');
   if(!hasFork&&partView==='mount')partView='ride';
   $('mountView').hidden=active!==0||!hasFork||openBell;
@@ -656,7 +656,10 @@ export function openWorkshop(game,close,pits,initial='motor',temporary=false,loc
    $('checkCar').textContent=kit.frame+' · '+kit.name;
    checkSheet($('checkRows'),kit);
   }
-  if(task()==='mount')$('kitDescription').textContent=hawkClass(id)?
+  if(task()==='mount')$('kitDescription').textContent=id==='junior24'?
+   (kit.laminate.foil?'Лапки припаяны к медной фольге у края окна. ':'Две полые заклёпки проходят сквозь лапки и стеклотекстолит. Снизу они утоплены заподлицо. ')+
+   'Мотор удерживают два винта по диагонали. Поверните раму, чтобы рассмотреть крепление.':
+   hawkClass(id)?
    (s.frame==='parma'?'В клубной сборке стойка заменяет штатную стенку на латунной раме. ':'Обе лапки припаяны к узкой стальной полосе у шестерни. ')+
    'Мотор удерживают два винта по диагонали. Поверните шасси, чтобы увидеть, как лапки опираются на раму.':
    folded?

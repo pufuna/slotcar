@@ -6,8 +6,9 @@ import {wingSeat,wingFoot} from './wing-spec.js';
 import {eCom} from './esc-view.js';
 import {bracketFace,productionMount} from './production-mount.js';
 import {foldedMount,forkAngle} from './folded-mount.js';
+import {juniorRail} from './fr4.js';
 import {clubRail} from './production.js';
-import {hawkClass} from './frame-family.js';
+import {hawkClass,foldedForkClass} from './frame-family.js';
 import {bldc,bellSpec} from './equipment.js';
 const tau=2*Math.PI;
 function wire(points,r){
@@ -235,9 +236,9 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
  }else{
   // Leave the shaft and front bearing free through the fork.
   const centres=4.05*mm;
-  const club=hawkClass(id),folded=club||id==='es24'||id==='es32';
+  const folded=foldedForkClass(id);
   if(folded)foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink,
-   rail:club?clubRail(setup.frame):undefined});
+   rail:hawkClass(id)?clubRail(setup.frame):id==='junior24'?juniorRail(setup.frame):undefined});
   else{
    const sole=id==='g7'?wingSeat(setup.frame)-seat.position.y:-7.43;
    const foot=sole+.62;

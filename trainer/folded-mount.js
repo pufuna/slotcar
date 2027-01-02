@@ -40,7 +40,7 @@ function elbow(y,z){
   .rotateY(-Math.PI/2).translate(half,y,z);
 }
 
-function foot(z,y,tips,r){
+function foot(z,y,tips,r,rivet){
  // The two toes return over the open motor window, with a round-ended
  // notch between them. The forming line is square to the motor, but
  // the ends lie on the chassis rail, independently of gear choice.
@@ -50,6 +50,11 @@ function foot(z,y,tips,r){
   const tip=tips[side<0?0:1];
   const from=side<0?-half:1.04,to=side<0?-1.04:half;
   const x=tip.x,t=tip.z;
+  if(rivet){
+   const bore=new T.Path();
+   bore.absarc(x,t,.64,0,tau);
+   plate.holes.push(bore);
+  }
   const join=z+.42;
   plate.bezierCurveTo(from,join+(t-join)*.4,x-r,t-(t-join)*.36,x-r,t);
   plate.absarc(x,t,r,Math.PI,0,true);
@@ -58,6 +63,16 @@ function foot(z,y,tips,r){
  }
  plate.closePath();
  return extrude(plate,gauge).rotateX(Math.PI/2).translate(0,y+gauge-.03,0);
+}
+
+// Hollow clinch fastener, in mm above the frame. The lower lip
+// expands into the bevel in the bare laminate, with no washer below.
+function eyelet(thickness){
+ const h=-thickness;
+ const section=[[.33,h+.04],[.40,h],[.90,h],[.86,h+.018],[.58,h+.075],
+  [.58,gauge],[.94,gauge],[.99,gauge+.065],[.96,gauge+.16],[.85,gauge+.245],
+  [.69,gauge+.285],[.49,gauge+.27],[.33,gauge+.16],[.33,h+.04]];
+ return new T.LatheGeometry(section.map(p=>new T.Vector2(...p)),24);
 }
 
 function tin(compact,side){
@@ -85,7 +100,7 @@ function tin(compact,side){
 
 const euroRail={top:1.825,lands:[[-41.25,14.53],[-35.75,14.53]]};
 export function foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium,ink,rail=euroRail}){
- const {top,lands,toe=.79,wetX=1,wetZ=.80}=rail;
+ const {top,lands,toe=.79,wetX=1,wetZ=.80,rivet}=rail;
  // Model the sheet in physical mm. The ES-32 frame is non-uniformly
  // scaled, so transform rail coordinates back to the motor's axes.
  const a=shaft.rotation.y;
@@ -94,9 +109,10 @@ export function foldedMount({shaft,seat,mount,mm,part,combine,rod,steel,titanium
  const tips=lands.map(([x,z])=>local(x,z));
  const y=tips[0].y,back=(mount-.435)/mm-.04;
  const holes=[-4.05,4.05].map(d=>[d*Math.cos(forkAngle),d*Math.sin(forkAngle)]);
- const stock=[upright(y+bend,back,holes),elbow(y+bend,back+bend),foot(back+bend,y,tips,toe)];
+ const stock=[upright(y+bend,back,holes),elbow(y+bend,back+bend),foot(back+bend,y,tips,toe,rivet)];
  for(const [i,tip] of tips.entries()){
-  stock.push(tin(rail.compact,i===0?-1:1).scale(wetX/(seat.scale.x*mm),1,wetZ/(seat.scale.z*mm)).rotateY(-a)
+  if(rivet)stock.push(eyelet(rivet).translate(tip.x,y,tip.z));
+  else stock.push(tin(rail.compact,i===0?-1:1).scale(wetX/(seat.scale.x*mm),1,wetZ/(seat.scale.z*mm)).rotateY(-a)
    .translate(tip.x,y,tip.z));
  }
  const metal=part(shaft,'outrunner-bracket',combine(stock).scale(mm,mm,mm),steel);

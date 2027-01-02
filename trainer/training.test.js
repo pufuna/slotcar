@@ -6117,8 +6117,10 @@ test('The 9T windings fit their tooth sectors and close-up of the BSR fork resto
 });
 
 function checkFoldedBracket(profile,all,club=false){
-  const deck=club?.8/.75+.74+.15:1.825;
   const {id,setup}=profile;
+  const board=id==='junior24'?laminate(setup.frame):null;
+  const rivet=board&&!board.foil;
+  const deck=board?.8+board.gauge:club?.8/.75+.74+.15:1.825;
   const car=buildModel(id,'mint',false,'black',false,setup);
   car.showChassis(true);
   const get=name=>car.getObjectByName(name);
@@ -6134,7 +6136,7 @@ function checkFoldedBracket(profile,all,club=false){
    car.updateMatrixWorld(true);
    const plates=frame.children.filter(o=>o.userData.frameCount);
    const probe=(x,z,meshes)=>{
-    const origin=frame.localToWorld(new Vector3(x,3.4,z));
+    const origin=frame.localToWorld(new Vector3(x,board?4.1:3.4,z));
     const direction=frame.localToWorld(new Vector3(x,0,z)).sub(origin).normalize();
     return new Raycaster(origin,direction).intersectObjects(meshes,false).map(hit=>frame.worldToLocal(hit.point).y);
    };
@@ -6144,6 +6146,18 @@ function checkFoldedBracket(profile,all,club=false){
     assert.ok(Math.abs(frame.worldToLocal(hits[0].point).y-deck)<.002,'stock motor wall left behind');
    }
    for(const [x,z] of lands){
+    if(rivet){
+     assert.equal(probe(x,z,plates).length,0,'board not drilled through');
+     assert.equal(probe(x,z,[bracket]).length,0,'eyelet lumen');
+     for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,dx=Math.cos(a),dz=Math.sin(a);
+      assert.equal(probe(x+dx*.56,z+dz*.56,plates).length,0,'shank clips laminate');
+      const [top]=probe(x+dx*1.04,z+dz*1.04,plates);
+      assert.ok(Math.abs(top-deck)<.002,'no support under eyelet');
+      assert.ok(probe(x+dx*.78,z+dz*.78,[bracket])[0]>deck+.70,'head missing');
+     }
+     continue;
+    }
     for(const dx of [-.8,0,.8])for(const dz of [-.48,0,.48]){
      const [top]=probe(x+dx,z+dz,plates);
      assert.ok(Math.abs(top-deck)<.002,'outside frame rail '+[x,z,top]);
@@ -6168,22 +6182,47 @@ function checkFoldedBracket(profile,all,club=false){
    const inverse=frame.matrixWorld.clone().invert();
    const minZ=(part,inverse)=>new Box3().setFromBufferAttribute(part.geometry.attributes.position)
     .applyMatrix4(inverse.clone().multiply(part.matrixWorld)).min.z;
-   const pinion=minZ(get('pinion'),shaft.matrixWorld.clone().invert())/mm;
-   const teeth=minZ(get('teeth'),inverse);
+   const motorInverse=shaft.matrixWorld.clone().invert(),cog=get('pinion');
+   const pinion=minZ(cog,motorInverse)/mm;
+   // Long laminate toes run under the pinion. Bound a full rotation
+   // of the teeth and require each whole triangle to clear that sweep
+   // either axially or below the lowest possible tooth.
+   function underPinion(){
+    const pin=cog.geometry.attributes.position,point=new Vector3();
+    const fit=motorInverse.clone().multiply(cog.matrixWorld);
+    let radius=0;
+    for(let i=0;i<pin.count;i++){
+     point.fromBufferAttribute(pin,i).applyMatrix4(fit);
+     radius=Math.max(radius,Math.hypot(point.x,point.y));
+    }
+    return -radius/mm;
+   }
+   const low=board?underPinion():null;
+   // At the inboard stop the gear moves closest to the fixed bracket.
+   const teeth=minZ(get('teeth'),inverse)-(board?get('rear-spindle').userData.stops.drive:0);
    const v=new Vector3();
    let radial=Infinity,axle=Infinity,clear=Infinity,gear=Infinity,bottom=Infinity,tin=0;
    for(const mesh of [bracket,fasteners]){
     const matrix=inverse.clone().multiply(mesh.matrixWorld);
     const {position,uv}=mesh.geometry.attributes;
+    if(board){
+     const idx=mesh.geometry.index.array;
+     for(let i=0;i<idx.length;i+=3){
+      const [a,b,c]=[idx[i],idx[i+1],idx[i+2]];
+      const dz=pinion-Math.max(position.getZ(a),position.getZ(b),position.getZ(c))/mm;
+      const dy=low-Math.max(position.getY(a),position.getY(b),position.getY(c))/mm;
+      clear=Math.min(clear,Math.max(dz,dy));
+     }
+    }
     for(let i=0;i<position.count;i++){
      v.fromBufferAttribute(position,i);
      if(uv.getX(i)===solderTag)tin++;
      radial=Math.min(radial,Math.hypot(v.x,v.y)/mm-2.72);
-     clear=Math.min(clear,pinion-v.z/mm);
+     if(!board)clear=Math.min(clear,pinion-v.z/mm);
      v.applyMatrix4(matrix);
      // Inspect the entire perimeter in addition to the centres. A
      // raised cheek or a toe bonded over the window cannot pass.
-     if(club&&uv.getX(i)===solderTag&&Math.abs(v.y-deck)<.001){
+     if((club||board)&&uv.getX(i)===solderTag&&Math.abs(v.y-deck)<.001){
       const [top]=probe(v.x,v.z,plates);
       assert.ok(Math.abs(top-deck)<.002,'solder outside flat stock '+[v.x,v.z,top]);
      }
@@ -6194,23 +6233,26 @@ function checkFoldedBracket(profile,all,club=false){
     }
    }
    const gaps=[radial,axle,clear,gear];
-   assert.ok(tin>0&&Math.abs(bottom-deck)<.001);
+   assert.equal(tin>0,!rivet);
+   assert.ok(Math.abs(bottom-(rivet?.8:deck))<.001,'bracket underside '+bottom);
    assert.ok(gaps.every(x=>Number.isFinite(x)&&x>.02),JSON.stringify({id,setup,gaps}));
-   if(all)console.log([id,setup.frame,setup.unit,setup.module,...(club?[setup.cut??0]:[]),setup.pinion,setup.spur,...gaps.map(x=>x.toFixed(5))].join(','));
+   if(all)console.log([id,setup.frame,setup.unit,setup.module,...(club||board?[setup.cut??0]:[]),setup.pinion,setup.spur,...gaps.map(x=>x.toFixed(5))].join(','));
   },'mount');
   assert.ok(hub.visible&&fasteners.visible&&get('stator-hex').visible);
   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
 }
 
-function checkForkRange(ids,clubFrame){
+function checkForkRange(ids,selectedFrame){
  const ctx=new Proxy({},{get:()=>()=>ctx});
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
- const club=!!clubFrame,all=process.env[club?'CLUB_MOUNT_SWEEP':'EURO_MOUNT_SWEEP']==='1';
+ const board=ids[0]==='junior24',club=!!selectedFrame&&!board;
+ const all=process.env[board?'BOARD_MOUNT_SWEEP':club?'CLUB_MOUNT_SWEEP':'EURO_MOUNT_SWEEP']==='1';
  try{
   for(const id of ids)for(const [frame] of frameList(id)){
-   if(club?frame!==clubFrame:frameDrive(id,frame)!=='bldc')continue;
+   if(selectedFrame?frame!==selectedFrame:frameDrive(id,frame)!=='bldc')continue;
    if(!all){
-    const sample=club?(id==='prod32'?{unit:'adapter'}:{unit:'p9',module:.35,cut:16,pinion:10,spur:42}):
+    const sample=board?{unit:frame==='one'?'ru9':frame==='split'?'d12':'p9',module:.35,cut:16,pinion:10,spur:42}:
+     club?(id==='prod32'?{unit:'adapter'}:{unit:'p9',module:.35,cut:16,pinion:10,spur:42}):
      {unit:id==='es24'?'d6':frame==='genesis'?'p20':'zh12'};
     checkFoldedBracket(tunedProfile(id,null,{frame,drive:'bldc',...sample}),false,club);
     continue;
@@ -6256,6 +6298,10 @@ test('Brushless Eurosport fork seats on both frame lands and clears the shaft, r
 });
 for(const frame of ['c1','c5','parma'])test('Club 1/32 fork on '+frame+' seats on both lands and clears the gears',()=>{
  checkForkRange(['prod32','junior32'],frame);
+});
+
+for(const [frame] of frameList('junior24'))test('Laminate fork on '+frame+' rests on the board and clears the inboard gear stop',()=>{
+ checkForkRange(['junior24'],frame);
 });
 
 import {leadDensity} from './ballast.js';
@@ -7734,7 +7780,37 @@ test('U14 final pace changes corner entry by trigger alone and leaves straight-l
  }
 });
 
-import {boardMass} from './fr4.js';
+import {boardMass,laminate,juniorRail} from './fr4.js';
+test('Laminate motor holes are absent on the D-can and the rear screw slots have depth',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const [frame] of frameList('junior24')){
+   const {setup}=tunedProfile('junior24',null,{frame,drive:'dc'});
+   const car=buildModel('junior24','mint',false,'black',false,setup);
+   car.showChassis(true);
+   assert.ok(!car.getObjectByName('outrunner-bracket'));
+   withBareFrame(car,()=>{
+    car.updateMatrixWorld(true);
+    const chassis=car.getObjectByName('chassis');
+    const plates=chassis.children.filter(o=>o.userData.frameCount);
+    function underside(x,z){
+     const origin=chassis.localToWorld(new Vector3(x,0,z));
+     const dir=chassis.localToWorld(new Vector3(x,1,z)).sub(origin).normalize();
+     const [hit]=new Raycaster(origin,dir).intersectObjects(plates,false);
+     return chassis.worldToLocal(hit.point).y;
+    }
+    for(const [x,z] of juniorRail(frame).lands)assert.ok(Math.abs(underside(x,z)-.8)<.001);
+    if(frame!=='kolhoza')for(const z of [-10.4,10.4]){
+     assert.ok(Math.abs(underside(-53.6,z+.6)-.8)<.001);
+     assert.ok(Math.abs(underside(-53.6,z)-.949)<.001);
+    }
+   });
+   car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+  }
+ }finally{delete globalThis.document}
+});
+
 test('KOLHOZA keeps all drilled holes on the stock, matching straps and recessed heads above the 0.8 mm floor',()=>{
  const plans=boardPlans('kolhoza');
  const inside=(poly,[x,z])=>poly.reduce((inside,[a,b],i)=>{
