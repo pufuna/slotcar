@@ -9,7 +9,7 @@ import {classes} from './classes.js';
 import {tunedProfile} from './setup.js';
 import {StagedThrottle} from './stages.js';
 import {cornerSurvey} from './corner-survey.js';
-import {CornerRun} from './corner-run.js';
+import {compareGas,CornerRun} from './corner-run.js';
 import {pressSnapshot} from './exit-trial.js';
 
 const counts={sectors:0,runs:0,early:0,onTime:0,late:0,noPress:0,unavailable:0};
@@ -58,6 +58,21 @@ function check(start,keys,cell,profile,offset){
    else run.update(now,null,0,0,brake,step);
   }
   assert.equal(run.status,result);
+  const trace=compareGas(run);
+  if(offset===0)assert.equal(trace,null);
+  else{
+   const first=Math.min(turn,(delay+hold)*.24);
+   const length=Math.min(run.ticks,cell.ticks);
+   if(first>=length)assert.equal(trace,null);
+   else{
+    assert.equal(trace.peak,first);
+    assert.equal(trace.actual.length,length);
+    for(let i=0;i<length;i++){
+     assert.equal(trace.plan[i],i<delay*.24?0:i<(delay+hold)*.24?percent*10:full*10);
+     assert.equal(trace.actual[i],i<delay*.24?0:i<turn?percent*10:full*10);
+    }
+   }
+  }
   assert.deepEqual(run.squeeze,expected);
   assert.equal(run.distance,car.rollTravel-origin);
   assert.equal(run.car.v,car.v);

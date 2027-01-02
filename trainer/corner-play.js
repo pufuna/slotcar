@@ -5,6 +5,7 @@ import {stageCodes} from './stages.js';
 import {filmAngles as labels} from './exit-lens.js';
 import {driveMeter} from './drive-meter.js';
 import {dt} from './simulation.js';
+import {clearTrace,showTrace,stepTrace} from './corner-trace.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v};
@@ -25,6 +26,7 @@ export function closeCorner(back){
  }
  const {stage,returnTo,from,layout}=drill;
  layout.disconnect();
+ clearTrace();
  drill=null;
  window.removeEventListener('keyup',release);
  const panel=$('cornerRun');
@@ -76,6 +78,9 @@ export function cornerKey(e){
   else if(e.code==='Space'||stageCodes.includes(e.code))e.preventDefault();
   return;
  }
+ if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&e.target.tagName!=='SELECT'&&!$('cornerTrace').hidden){
+  e.preventDefault();stepTrace(e.code==='ArrowRight'?1:-1);return;
+ }
  const action={KeyT:'cornerTune',KeyC:'cornerAngle',KeyR:'cornerRetry',KeyG:'cornerCoast',KeyM:'cornerManual'}[e.code];
  if(action){
   e.preventDefault();if(!e.repeat)$(action).click();
@@ -104,6 +109,8 @@ function chooseGas(){
  });
 }
 function reset(){
+ clearTrace();
+ drill.reviewed=false;
  const start=drill.starts[$('cornerStart').selectedIndex];
  if(drill.run?.start!==start)drill.trial=null;
  const run=drill.run=new CornerRun(start,drill.controls.keys,+$('cornerRate').value,drill.trial,drill.condition,drill.manual);
@@ -281,6 +288,7 @@ export function drawCorner(redraw){
  $('cornerTune').disabled=run.active;
  $('cornerManual').disabled=run.active;
  if(done)forecast(run);
+ if(done&&!drill.reviewed){drill.reviewed=true;showTrace(run)}
  $('cornerPower').disabled=done;
  $('cornerPower').classList.toggle('pressed',!!run.gas&&!done);
  driveMeter('cornerDrive',angle,speed*3.6,run.wheel??s.wheelSpeed,!!s.loose);

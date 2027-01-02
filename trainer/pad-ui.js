@@ -1,4 +1,5 @@
 import {moveCell,moveCondition,moveDelay,nextGasMode} from './corner-sheet.js';
+import {stepTrace} from './corner-trace.js';
 import {adjacentPot,changePigment} from './pigments.js';
 
 // Web Gamepad standard mapping. Copy values because Chromium can reuse pad objects.
@@ -239,6 +240,9 @@ export function padUI(ui){
       else if(action==='inspect')$('gasNormal').click();
       else if(action==='accept'&&$('gasSheet').contains(document.activeElement))document.activeElement.click();
       mark(available($('gasSheet'))?document.activeElement:initial(menu));return;
+     }
+     if(lt&&available($('cornerTrace'))&&(action==='left'||action==='right')){
+      stepTrace(action==='left'?-1:1);return;
      }
      const key={camera:'cornerTune',accept:'cornerRetry',back:'cornerBack',inspect:'cornerCoast',view:'cornerAngle',start:'cornerRetry',next:'cornerManual'}[action];
      if(key){if(available($(key)))$(key).click()}

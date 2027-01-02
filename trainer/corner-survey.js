@@ -33,7 +33,7 @@ export function cornerSurvey(start,keys,brake,step,condition='recorded',delay=0,
    run.press('Space',0);
    run.update(sectorSeconds*1000,null,0,0,brake,step);
    const {status,seconds,goal,distance}=run;
-   const cell={...trial,status,opening:run.opening};
+   const cell={...trial,status,opening:run.opening,ticks:run.ticks};
    if(twoStep)cell.changeAt=run.changeAt;
    if(status==='finished'){
     cell.seconds=seconds;

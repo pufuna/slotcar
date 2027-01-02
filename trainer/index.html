@@ -600,6 +600,27 @@
    <div id="cornerTiming" role="status" hidden>
     <span id="cornerAim"></span><span id="cornerMeasured"></span><strong id="cornerOffset"></strong>
    </div>
+   <div id="cornerTrace" hidden>
+    <div class="traceReadings">
+     <strong id="cornerMoment"></strong>
+     <span>Задание <b id="cornerPlan"></b></span>
+     <span>Ваш газ <b id="cornerInput"></b></span>
+    </div>
+    <div class="cornerChart">
+     <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 50H1000" stroke="#ded5ce" vector-effect="non-scaling-stroke"/>
+      <path id="cornerActualGas" fill="none" stroke="#007260" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      <path id="cornerPlannedGas" fill="none" stroke="#6945a2" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
+     </svg>
+     <i id="cornerCursor"></i>
+     <input id="cornerSample" type="range" min="0" step="1" aria-label="Газ по времени упражнения">
+    </div>
+    <div class="traceReadings traceScale">
+     <strong id="cornerLargest"></strong>
+     <span>0 мс</span><span id="cornerEnd"></span>
+     <span class="traceNav">← →</span>
+    </div>
+   </div>
    <div class="cornerMeters">
     <div><small>Участок</small><b id="cornerLength"></b></div>
     <div><small>Время</small><b id="cornerTime"></b></div>

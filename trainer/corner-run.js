@@ -42,6 +42,9 @@ export class CornerRun{
   // The chosen cell only shapes this exercise. Keep the hardware
   // curve, class stop and stored keyboard settings intact.
   this.trial=trial;this.changed=false;
+  // Only a pilot following a completed forecast needs a trace. Limit it
+  // to the common part of the two runs, including the last shared tick.
+  if(trial?.ticks)this.commands=new Uint16Array(trial.ticks);
   // Delay only the first opening in this disposable exercise. The clock,
   // braking, wear and the trigger continue to advance at 240 Hz.
   this.waitTicks=Math.round((trial?.delay??0)/(1000*dt));
@@ -142,6 +145,7 @@ export class CornerRun{
    }
   }else if(this.fullTick&&this.ticks===this.fullTick)this.changeAt=from;
   this.gas=gas;
+  if(this.commands&&this.ticks<this.commands.length)this.commands[this.ticks]=gasUnits(gas);
   s.tick(gas,brake,step);
   this.ticks++;
   if(s.out){this.status='off';return}
@@ -160,4 +164,28 @@ export class CornerRun{
   const body=s.loose?unseated(s.loose,s.car):guided(s.track.pose(s.s),s.slide,s.car,s.drift,s.track,s.s,s.overload,s.guideRise);
   return {body,exercise:true,wear:s.tyres,surface:s.contact.lane,distance:s.s,loose:!!s.loose,damage:s.damage,drive:s.driveTravel,roll:s.rollTravel};
  }
+}
+
+// Tenths of a percentage point, after the class limit, ramp and trigger
+// shaping. A forecast is a schedule, not the driver's physical travel.
+// Round exact half units consistently whether the ramp arrived through
+// repeated 240 Hz additions or was evaluated at a particular tick.
+const gasUnits=gas=>Math.round(gas*1000+1e-8);
+export function compareGas(run){
+ if(!run.commands||!run.complete||run.status==='interrupted')return null;
+ const {trial,waitTicks,fullTick}=run;
+ const actual=run.commands.subarray(0,run.ticks);
+ const plan=new Uint16Array(actual.length);
+ let peak=0,gap=0;
+ for(let i=waitTicks;i<actual.length;i++){
+  const limit=fullTick&&i>=fullTick?trial.full:trial.percent;
+  const ramp=trial.ms?(i-waitTicks+1)*dt*1000/trial.ms:1;
+  plan[i]=gasUnits(Math.min(ramp,limit/100));
+  const diff=Math.abs(plan[i]-actual[i]);
+  if(diff>gap){peak=i;gap=diff}
+ }
+ if(!gap)return null;
+ // The last tick can end partway through a time step at the finish line.
+ const seconds=Math.min(run.seconds,trial.seconds??trial.ticks*dt);
+ return {actual,plan,peak,seconds};
 }

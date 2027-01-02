@@ -21848,7 +21848,7 @@ test('Exit trial never draws, times or exports an on-slot trace after an earlier
 });
 
 import {cornerStarts} from './exit-trial.js';
-import {CornerRun,cornerSettings} from './corner-run.js';
+import {compareGas,CornerRun,cornerSettings} from './corner-run.js';
 function cornerControls(){
  const k=new StagedThrottle({});
  k.select('anaconda',3);k.selectClass('prod24');return k;
@@ -23846,4 +23846,82 @@ test('Choke columns use the same brake, start, class stop and tyres as an immedi
   }
  }
  assert.equal(JSON.stringify(keys),before);
+});
+
+test('Gas trace compares the command after Pico shaping with the scheduled switch, not raw travel',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',50,'choke').best;
+ const drive=(rate,fps,command)=>{
+  const run=new CornerRun(start,keys,rate,trial);
+  run.update(10,'pico',0,0,.55,0);
+  run.update(50,'pico',1,command,.55,0);
+  assert.equal(compareGas(run),null);
+  for(let f=1;run.active;f++)run.update(50+1000*f/fps,'pico',1,command,.55,0);
+  return run;
+ };
+ for(const [rate,fps] of [[.25,30],[.5,75],[1,144]]){
+  const run=drive(rate,fps,.82),t=compareGas(run);
+  assert.equal(run.status,'finished');assert.equal(run.seconds.toFixed(3),'0.288');
+  assert.equal(t.seconds,trial.seconds);assert.equal(t.peak,12);
+  assert.equal(t.plan.length,64);assert.equal(t.actual.length,64);
+  assert.ok(t.actual.length<run.ticks);
+  for(let i=0;i<t.actual.length;i++){
+   assert.equal(t.plan[i],i<12?0:1000);
+   assert.equal(t.actual[i],i<12?0:820);
+  }
+  assert.equal(compareGas(drive(rate,fps,1)),null);
+ }
+});
+test('Gas trace keeps a single released tick inside a long frame even when the last command matches',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0,'recorded',50,'choke').best;
+ const run=new CornerRun(start,keys,1,trial);
+ run.press('Space',10);
+ run.release('Space',110);
+ run.press('Space',110+dt*1000);
+ run.update(180,null,0,0,.55,0);
+ assert.equal(compareGas(run),null);
+ run.update(410,null,0,0,.55,0);
+ const t=compareGas(run);
+ assert.equal(t.peak,24);assert.equal(run.gas,1);
+ assert.deepEqual([...t.actual.slice(23,26)],[1000,0,1000]);
+ assert.deepEqual([...t.plan.slice(23,26)],[1000,1000,1000]);
+ assert.equal(t.actual.filter((v,i)=>v!==t.plan[i]).length,1);
+});
+test('Gas trace stays quiet for matching ramps, class stops, delayed two-step runs and interrupted attempts',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ keys.setMaximum(93);keys.setRise(125,40);
+ for(const mode of ['rise','early','late','choke']){
+  const {rows}=cornerSurvey(start,keys,.55,2,'recorded',25,mode);
+  for(const {cells} of rows)for(const trial of cells){
+   const run=new CornerRun(start,keys,1,trial);
+   run.press('Space',0);run.update(5000,null,0,0,.55,2);
+   assert.equal(run.ticks,trial.ticks);assert.equal(compareGas(run),null);
+  }
+ }
+ const trial=cornerSurvey(start,keys,.55,2,'recorded',0,'rise').rows.at(-1).cells[0];
+ const run=new CornerRun(start,keys,1,trial);
+ run.press('KeyZ',0);run.update(120,null,0,0,.55,2);run.interrupt();
+ assert.equal(compareGas(run),null);
+ const free=new CornerRun(start,keys);
+ free.go(0);free.update(5000,null,0,0,.55,2);
+ assert.equal(free.commands,undefined);assert.equal(compareGas(free),null);
+});
+test('Gas trace ends at the earlier deslot and records the first largest deviation during a ramp',()=>{
+ const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const trial=cornerSurvey(start,keys,.55,0).rows.at(-1).cells[1];
+ const run=new CornerRun(start,keys,1,trial);
+ run.press('KeyZ',0);run.update(700,null,0,0,.55,0);
+ const t=compareGas(run);
+ assert.equal(trial.status,'off');assert.equal(run.status,'finished');
+ assert.equal(t.actual.length,trial.ticks);assert.equal(t.seconds,trial.ticks*dt);
+ assert.equal(t.peak,23);assert.equal(t.plan[0],42);assert.equal(t.actual[0],42);
+ assert.equal(t.actual[23],300);assert.equal(t.plan[23],1000);
+ const early=cornerSurvey(start,keys,.55,0,'recorded',0,'early').best;
+ const off=new CornerRun(start,keys,1,early,'recorded',true);
+ off.press('Space',0);off.update(900,null,0,0,.55,0);
+ assert.equal(off.status,'off');
+ const diff=compareGas(off);
+ assert.equal(diff.actual.length,off.ticks);assert.ok(diff.plan.length<early.ticks);
+ assert.equal(diff.peak,0);assert.equal(diff.seconds,off.seconds);
 });

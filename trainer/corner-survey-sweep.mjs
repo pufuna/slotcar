@@ -11,6 +11,7 @@ import {practiceTick} from './practice.js';
 import {lastExit} from './exit-trace.js';
 import {cornerStarts} from './exit-trial.js';
 import {cornerSurvey} from './corner-survey.js';
+import {CornerRun,compareGas} from './corner-run.js';
 
 const variants=process.argv.includes('--conditions')?['recorded','tyres','cold','clean']:['recorded'];
 const count={sectors:0,cells:0,finished:0,off:0,timeout:0};
@@ -44,6 +45,13 @@ function check(start,keys,brake,step,condition,label){
   const {rows,best}=cornerSurvey(start,keys,brake,step,condition);
   let min=Infinity;
   for(const row of rows)for(const a of row.cells){
+   // Driving the plan exactly must not report a throttle mismatch,
+   // including half-decimal samples partway through a slow ramp.
+   const run=new CornerRun(start,keys,1,a);
+   run.press('Space',0);
+   run.update(5000,null,0,0,brake,step);
+   assert.equal(run.status,a.status,label);
+   assert.equal(compareGas(run),null,label);
    const ref=start.create(),goal=ref.rollTravel+start.distance+1;
    assert.equal(a.condition,condition);
    if(condition==='tyres')ref.replaceTyres();
