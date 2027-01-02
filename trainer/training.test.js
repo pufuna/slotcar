@@ -22399,7 +22399,35 @@ test('SC54 falls back to the original rear arch calculation for every seat with 
 });
 
 import {SoundRun} from './sound-audition.js';
-import {speechMix} from './referee.js';
+import {speechBuffer,speechMix} from './referee.js';
+
+test('Baritone judge is the default, with three independent recordings and a shared partial-load boundary',async()=>{
+ assert.equal(prefs.judgeTone,'baritone');
+ const decodeAudioData=async bytes=>Buffer.from(bytes);
+ const context={sampleRate:24000,decodeAudioData};
+ const voices=[];
+ for(const tone of ['original','low','baritone']){
+  let calls=0;
+  const clips=await speechBuffer(context,opening=>{
+   calls++;
+   assert.ok(opening.first.length>10000);
+   assert.equal(opening.rest,undefined);
+  },tone);
+  assert.equal(calls,1);
+  for(const name of ['first','rest']){
+   const sound=clips[name];
+   assert.equal(sound.subarray(0,4).toString(),'OggS');
+   assert.ok(sound.includes('OpusHead'));
+   for(const other of voices)assert.equal(sound.equals(other[name]),false);
+  }
+  voices.push(clips);
+ }
+ const opening=await speechBuffer(context,()=>false);
+ assert.ok(opening.first.equals(voices[2].first));
+ assert.equal(opening.rest,undefined);
+ const current=await speechBuffer(context);
+ assert.ok(current.first.equals(voices[2].first)&&current.rest.equals(voices[2].rest));
+});
 test('The green light ducks only under an audible judge. The user can restore the full tone independently',()=>{
  for(const judgeGain of [0,10,36,72,100]){
   const scale=Math.min(1,judgeGain/72);

@@ -58,12 +58,14 @@ async function run(){
    assert.equal(await gain.inputValue(),'10');
    assert.equal(await page.locator('#judgeDuck').inputValue(),'30');
    const tone=page.locator('#judgeTone');
-   assert.equal(await tone.inputValue(),'low');
+   assert.equal(await tone.inputValue(),'baritone');
    await tone.selectOption('original');
    assert.equal(await page.evaluate(()=>localStorage['prefs-judgeTone']),'original');
    await tone.selectOption('low');
    assert.equal(await page.evaluate(()=>localStorage['prefs-judgeTone']),'low');
-   console.log('Both judge tones verified');
+   await tone.selectOption('baritone');
+   assert.equal(await page.evaluate(()=>localStorage['prefs-judgeTone']),'baritone');
+   console.log('All three judge tones verified');
    assert.equal(await page.locator('#judgeExample option').count(),37);
    assert.equal(await page.locator('#judgeExample option[value=marshals]').textContent(),'Маршалы!');
    console.log('Preserved voice preference, new default and all 37 commands verified');

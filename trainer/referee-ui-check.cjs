@@ -80,7 +80,7 @@ app.whenReady().then(async()=>{
   console.log(bounds);for(const [,width] of bounds)assert.ok(width<=1);
   assert.equal(await js("el('judgeGain').value"),'72');
   assert.equal(await js("el('judgeDuck').value"),'30');
-  assert.equal(await js("el('judgeTone').value"),'low');
+  assert.equal(await js("el('judgeTone').value"),'baritone');
   assert.ok(await js("el('judgeOptions').scrollWidth<=el('judgeOptions').clientWidth+1"));
   assert.equal(await js("new Set([...el('judgeExample').options].map(o=>o.value)).size"),37);
   assert.equal(await js("el('judgeExample').querySelector('[value=marshals]').text"),'Маршалы!');
@@ -100,7 +100,7 @@ app.whenReady().then(async()=>{
   await until("clips.length===5&&el('judgePlay').ariaPressed==='false'");
   assert.ok(await js("localStorage['prefs-judgeTone']==='original'&&offsets[4]===offsets[0]"));
   await shot('original');
-  await js("slide('judgeTone','low');slide('judgeTone','original');slide('judgeTone','low');slide('judgeExample','marshals');click('judgePlay');0");
+  await js("slide('judgeTone','low');slide('judgeTone','original');slide('judgeTone','baritone');slide('judgeExample','marshals');click('judgePlay');0");
   await until("clips.includes('marshals')");
   await until("el('judgePlay').ariaPressed==='false'");
   await shot('marshals');
@@ -130,7 +130,8 @@ app.whenReady().then(async()=>{
   await js("listen('voice');click('judgePlay');0");
   await until("clips.length===3&&el('judgePlay').ariaPressed==='false'");
   assert.ok(await js("offsets.at(-1)===offsets[0]"));
-  console.log('Both tones, rapid switching and separate audition takes OK');
+  assert.equal(await js("localStorage['prefs-judgeTone']"),'baritone');
+  console.log('Rapid switching and separate audition takes OK');
   assert.equal(await js("pinned()"),0);
   await js("clips.length=0;chooseTake(3);slide('judgeExample','start');slide('judgeTone','original');click('judgePlay');0");
   await until("clips.length===1&&el('judgePlay').ariaPressed==='false'");
@@ -139,7 +140,7 @@ app.whenReady().then(async()=>{
   await until("clips.length===2&&el('judgePlay').ariaPressed==='false'");
   assert.ok(await js("isTake('start',3)"));
   await shot('fixed');
-  await js("listen('start');click('judgePlay');0");
+  await js("slide('judgeTone','baritone');listen('start');click('judgePlay');0");
   await until("clips.length===4&&el('judgePlay').ariaPressed==='false'");
   assert.ok(await js("isTake('ready',3,-2)&&isTake('start',3)"));
   await js("listen('field');chooseTake(2);slide('judgeExample','last');click('judgePlay');0");
@@ -178,7 +179,7 @@ app.whenReady().then(async()=>{
   await js("slide('judgeGain',0);0");
   await until("el('judgePlay').disabled");
   await js("click('judgePlay');slide('judgeTone','original');click('defaults');0");
-  assert.ok(await js("el('judgeTone').value==='low'&&localStorage['prefs-judgeTone']==='low'"));
+  assert.ok(await js("el('judgeTone').value==='baritone'&&localStorage['prefs-judgeTone']==='baritone'"));
   await until("el('judgeGain').value==='72'&&el('judgeDuck').value==='30'&&!el('judgePlay').disabled&&el('judgeMode').value==='race'");
   assert.deepEqual(await js('clips'),['lane8']);
   assert.ok(await js("el('softStart').checked&&pinned()===0"));

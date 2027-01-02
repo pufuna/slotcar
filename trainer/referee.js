@@ -1,5 +1,6 @@
 import bank from './referee-ru.json' with {type:'json'};
 import low from './referee-low.json' with {type:'json'};
+import baritone from './referee-baritone.json' with {type:'json'};
 import {RaceCalls} from './race-calls.js';
 import {judgeImpulse} from './judge-room.js';
 
@@ -37,8 +38,10 @@ const variation=()=>crypto.getRandomValues(new Uint16Array(1))[0]/65536;
 export function clipTime(offset){
  return offset<bank.split?offset:offset-bank.split;
 }
-export async function speechBuffer(context,opened,tone='low'){
- const audioBank=tone==='original'?bank:low;
+export async function speechBuffer(context,opened,tone='baritone'){
+ // All three recordings share the same cue sheet and start signal.
+ // Decode only the selected voice, including on a cold start.
+ const audioBank=tone==='original'?bank:tone==='low'?low:baritone;
  // The mono master is 24 kHz. Resample only the playing clip at
  // output, not the entire two-minute library on a 96 kHz device.
  const decoder=context.sampleRate>24000?new OfflineAudioContext(1,1,24000):context;
@@ -161,7 +164,7 @@ export function referee(){
  const calls=new RaceCalls();
  const samples={};
  let mic,failed=false,preview,queued,now=0,audition,context;
- let tone='low',generation=0,examples={};
+ let tone='baritone',generation=0,examples={};
  const example=mode=>examples[mode]??=voiceSequence();
  function cancel(){
   audition?.stop?.();audition=null;

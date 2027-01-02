@@ -18,8 +18,8 @@ function levels(samples){
 // Render a single channel to compare the voices in the same room.
 // Leave the start and motors for the separate grid test.
 window.compareTones=async()=>{
- const rate=48000,tones=['original','low'];
- const c=new OfflineAudioContext(1,rate*16,rate);
+ const rate=48000,tones=['original','low','baritone'];
+ const c=new OfflineAudioContext(1,rate*8*tones.length,rate);
  const lines=[['ready',.08],['start',1],['under',1.9],['marshals',3.8],['last',4.98],['finish',6.58]];
  for(const [i,tone] of tones.entries()){
   const samples=await speechBuffer(c,null,tone);
@@ -31,8 +31,10 @@ window.compareTones=async()=>{
  window.pcm=Int16Array.from(y,v=>v*32767);
  return lines.map(([key,t])=>{
   const part=n=>y.subarray(Math.round((n+t)*rate),Math.round((n+t+takes[key][0][1])*rate));
-  const a=part(0),b=part(8);
-  return {key,original:levels(a),low:levels(b),difference:levels(a.map((x,i)=>x-b[i])).rms};
+  const a=part(0),b=part(8),d=part(16);
+  const delta=(m,n)=>levels(m.map((x,i)=>x-n[i])).rms;
+  return {key,original:levels(a),low:levels(b),baritone:levels(d),
+   difference:Math.min(delta(a,b),delta(a,d),delta(b,d))};
  });
 };
 window.probeVoice=async (rate,tone)=>{
@@ -45,7 +47,7 @@ window.probeVoice=async (rate,tone)=>{
   const hz=b.sampleRate;
   const sample=b.getChannelData(0).subarray(Math.round(offset*hz),Math.round((offset+length)*hz));
   const row={key,...levels(sample),length:sample.length/hz};
-  if(tone==='low'&&key.startsWith('lane')){
+  if(tone!=='original'&&key.startsWith('lane')){
    // Look for a distinct, short pause after "Смена" on the decoded
    // recording, not just zeros in the PCM master. Keep the ordinal.
    let quiet=0,longest=0;
@@ -55,7 +57,10 @@ window.probeVoice=async (rate,tone)=>{
     longest=Math.max(longest,quiet);
    }
    row.gap=longest/hz;
-   row.number=levels(sample.subarray(Math.round(.56*hz),Math.round(.92*hz))).rms;
+   // The stressed vowel of «седьмая» lands after 0.92 s in
+   // the baritone recording. Include the whole ordinal.
+   const end=tone==='baritone'?1.05:.92;
+   row.number=levels(sample.subarray(Math.round(.56*hz),Math.round(end*hz))).rms;
   }
   return row;
  }));

@@ -10,17 +10,20 @@ app.whenReady().then(async()=>{
  await w.loadURL('about:blank');
  const js=code=>w.webContents.executeJavaScript(code);
  await js(code+';0');
- for(const tone of ['original','low'])for(const rate of [44100,48000,96000]){
+ for(const tone of ['original','low','baritone'])for(const rate of [44100,48000,96000]){
   const m=await js('window.probeVoice('+rate+','+JSON.stringify(tone)+')');
   assert.equal(m.rows.length,111);
   assert.ok(m.bytes<14*1024*1024);
   for(const row of m.rows){
    assert.ok(row.rms>.11&&row.rms<.24&&row.peak<1&&row.length>.38,JSON.stringify(row));
   }
-  if(tone==='low'){
+  if(tone!=='original'){
    const changes=m.rows.filter(r=>r.key.startsWith('lane'));
    assert.equal(changes.length,24);
-   for(const r of changes)assert.ok(r.gap>=.055&&r.gap<=.105&&r.number>.14,JSON.stringify(r));
+   for(const r of changes){
+    if(tone==='low')assert.ok(r.gap>=.055&&r.gap<=.105&&r.number>.14,JSON.stringify(r));
+    else assert.ok(r.gap>=.065&&r.gap<=.16&&r.number>.14,JSON.stringify(r));
+   }
   }
   assert.ok(m.peak<1&&m.stop.rms>.05&&m.ready.rms>.05);
   assert.ok(Math.abs(m.ready.rms/m.half.rms-2)<.01);
@@ -53,12 +56,15 @@ app.whenReady().then(async()=>{
   if(rate===48000)await save('halls',rate*4*6);
  }
  const comparison=await js('window.compareTones()');
- for(const {key,original,low,difference} of comparison){
+ for(const {key,original,low,baritone,difference} of comparison){
   assert.ok(difference>.03&&original.peak<1&&low.peak<1,key);
   assert.ok(Math.abs(20*Math.log10(low.rms/original.rms))<1,key);
+  const db=20*Math.log10(baritone.rms/low.rms);
+  console.log(key,'baritone vs low dB',db.toFixed(2));
+  assert.ok(baritone.peak<1&&Math.abs(db)<1.2,key);
  }
- console.log('Both tones, six pairs within 1 dB OK');
- await save('tones',16*48000);
+ console.log('Three tones, six calls at matched levels OK');
+ await save('tones',24*48000);
  const field=await js('window.probeField()');
  console.log('Car, bench and start ratios',JSON.stringify(field));
  for(const [i,n] of [1,.70,.40,1].entries()){
