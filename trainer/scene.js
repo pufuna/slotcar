@@ -60,6 +60,7 @@ import {RaceView,raceViews as views,raceKey,lensFor,onTrack} from './race-view.j
 import {racePanels} from './race-panel-ui.js';
 import {raceOverlay} from './race-overlay.js';
 import {motor} from './motor.js';
+import {listenToGrid} from './sound-audition.js';
 import {referee,phrases} from './referee.js';
 import {pilotTeam,stationCamera,showDrivers} from './pilot-scene.js';
 import {marshalTeam,showOfficials} from './marshal-scene.js';
@@ -460,20 +461,47 @@ for(const [title,keys] of [
  $('judgeExample').append(group);
 }
 $('judgeExample').value='under';
+let listenMode='voice';
+for(const b of $('judgeModes').children)b.onclick=()=>{
+ if(listenMode===b.dataset.listen)return;
+ announcer.cancel();
+ listenMode=b.dataset.listen;
+ for(const other of $('judgeModes').children)other.setAttribute('aria-pressed',String(other===b));
+ $('judgeExample').hidden=listenMode==='start';
+ $('checkStart').hidden=listenMode!=='start';
+ judgePanel();
+};
 $('judgePlay').onclick=()=>{
  engine.unlock();
- announcer.demo($('judgeExample').value,audioLevel(),prefs);
+ const key=$('judgeExample').value;
+ const grid=listenMode==='voice'?null:(c,samples)=>listenToGrid(c,samples,game,listenMode,key);
+ announcer.demo(key,audioLevel(),prefs,grid);
  judgePanel();
 };
 $('judgeExample').onchange=()=>{announcer.cancel();judgePanel()};
+for(const id of ['volume','judgeGain','judgeMode'])$(id).addEventListener('input',judgePanel);
 function judgePanel(){
  const button=$('judgePlay');
- button.disabled=announcer.failed||!volume||muted||!prefs.judgeGain;
+ const solo=listenMode==='voice',run=announcer.status;
+ button.disabled=announcer.failed||!volume||muted||(!prefs.judgeGain&&solo)||running;
+ const line=$('checkLine');
+ line.hidden=!run;
+ if(run)line.firstElementChild.style.transform='scaleX('+run.elapsed/run.duration+')';
+ if(listenMode==='start'){
+  const left=run?.heat.countdown;
+  text('checkCount',left==null?'Отсчёт и старт':left||'Старт!');
+  const lamps=$('checkLights');
+  lamps.classList.toggle('go',left===0);
+  for(const [i,lamp] of [...lamps.children].entries())lamp.classList.toggle('on',i<left);
+ }
+ text('judgeTakes',solo?'Нажмите снова, чтобы услышать другой дубль.':
+  game.car.name+' · '+lanesText(game.course.lanes)+' · '+(listenMode==='start'?'Сигналы, голос и разгон':'Объявление на фоне моторов'));
  const pressed=String(announcer.testing);
  if(button.ariaPressed!==pressed)button.ariaPressed=pressed;
  text('judgePlay',announcer.testing?'Остановить':'Прослушать');
  text('judgeHelp',announcer.failed?'Не удалось загрузить голос. Сигналы старта работают отдельно.':
   !volume||muted?'Включите общий звук для прослушивания.':
+  running?'Проверить звук можно после остановки заезда.':
   !prefs.judgeGain?'Голос выключен. Сигналы старта регулируются отдельно.':
   prefs.judgeMode==='basic'?'Старт, остановка, возобновление, смена дорожек и финиш.':
   prefs.judgeMode==='race'?'К основным командам добавлены последний круг и предупреждение за 10 секунд до конца.':

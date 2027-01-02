@@ -1,4 +1,4 @@
-// Run electron referee-check.cjs [--out DIR]. No audio device needed.
+// Run electron referee-check.cjs [--out DIR] [--field]. No audio device needed.
 const {app,BrowserWindow}=require('electron');
 const {buildSync}=require('esbuild');
 const assert=require('node:assert/strict');
@@ -29,7 +29,10 @@ app.whenReady().then(async()=>{
   assert.ok(Math.abs(field.bench[i]-1)<.002);
  }
  assert.ok(Math.abs(field.signal[1]-1)<.00001);
- const mix=await js('window.mixVoice()');
+ const fieldRun=process.argv.includes('--field');
+ const mix=await js('window.mixVoice('+fieldRun+')');
+ assert.equal(mix.cars,fieldRun?8:1);
+ assert.ok(mix.events.every(e=>e.rms>.01));
  console.log(mix);
  assert.equal(mix.laps,2);assert.ok(mix.peak<1);
  assert.deepEqual(mix.events.map(e=>e.call),['ready','start','under','ready','start','last','finish']);

@@ -12,10 +12,17 @@ app.whenReady().then(async()=>{
   const small=process.argv.includes('--small'),at=process.argv.indexOf('--shots');
   const extra=`
    import {takes,clipTime} from './referee.js';
-   window.clips=[];window.offsets=[];
+   window.clips=[];window.offsets=[];window.tones=[];
+   window.readSession=()=>JSON.stringify([game.clock,game.s,game.laps,game.damage,game.mechanics,game.tyres,game.contact.lane]);
+   const beginTone=OscillatorNode.prototype.start;
+   OscillatorNode.prototype.start=function(...args){
+    if([660,1320].includes(this.frequency.value))window.tones.push(this.frequency.value);
+    return beginTone.apply(this,args);
+   };
    const beginClip=AudioBufferSourceNode.prototype.start;
    AudioBufferSourceNode.prototype.start=function(...args){
-    const key=Object.keys(takes).find(k=>takes[k].some(v=>clipTime(v[0])===args[1]));
+    // Joint clicks also start 0.1 s into a buffer. Check the duration too.
+    const key=Object.keys(takes).find(k=>takes[k].some(v=>clipTime(v[0])===args[1]&&args[2]===v[1]));
     if(key){window.clips.push(key);window.offsets.push(args[1])}
     return beginClip.apply(this,args);
    };
@@ -83,6 +90,31 @@ app.whenReady().then(async()=>{
   }
   assert.ok(await js("new Set(offsets).size===3&&offsets[0]===offsets[3]"));
   console.log('Three takes and repeat OK');
+  const before=await js("readSession()");
+  await js(`window.listen=m=>document.querySelector('[data-listen='+m+']').click();
+   clips.length=0;listen('start');0`);
+  assert.equal(await js("el('softStart').checked&&shown('checkStart')&&!shown('judgeExample')"),true);
+  assert.equal(await js("el('soundCheck').getBoundingClientRect().bottom<=el('settingsPage').getBoundingClientRect().bottom"),true);
+  await shot('start');
+  await js("click('judgePlay');0");
+  await until("clips.includes('start')");
+  await until("el('judgePlay').ariaPressed==='false'");
+  assert.deepEqual(await js('clips'),['ready','start']);
+  assert.deepEqual(await js('tones'),[660,660,660,1320]);
+  await js("click('softStart');listen('field');clips.length=0;click('judgePlay');0");
+  await until("clips.includes('under')");
+  await until("el('judgePlay').ariaPressed==='false'");
+  assert.ok(await js("localStorage['prefs-softStart']==='false'&&shown('judgeExample')&&!shown('checkStart')"));
+  assert.deepEqual(await js('clips'),['under']);
+  assert.deepEqual(await js('tones'),[660,660,660,1320]);
+  await shot('field');
+  await js("clips.length=0;listen('start');slide('judgeGain',0);click('judgePlay');0");
+  await until("tones.length>=5");
+  await js("click('judgePlay');listen('voice');slide('judgeGain',87);0");
+  assert.deepEqual(await js('clips'),[]);
+  assert.equal(await js("readSession()"),before);
+  console.log('Audition, isolated clocks, muted start, and cancel OK');
+  assert.ok(await js("!el('judgePlay').disabled"));
   await js("clips.length=0;slide('judgeExample','lane8');click('judgePlay');0");
   await until("clips.includes('lane8')");
   await js("slide('judgeGain',0);0");
@@ -90,6 +122,7 @@ app.whenReady().then(async()=>{
   await js("click('judgePlay');click('defaults');0");
   await until("el('judgeGain').value==='72'&&el('judgeDuck').value==='30'&&!el('judgePlay').disabled&&el('judgeMode').value==='race'");
   assert.deepEqual(await js('clips'),['lane8']);
+  assert.ok(await js("el('softStart').checked"));
   await js("click('close');0");
   await until("shown('practice')&&!el('modal').open");
   if(small){

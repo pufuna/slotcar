@@ -1290,10 +1290,21 @@
  <label>Голос судьи<input type="range" id="judgeGain"><output></output></label>
  <label>Объявления<select id="judgeMode"><option value="basic">Основные команды</option><option value="race">Ход заезда</option><option value="marshal">С вызовом маршалов</option></select></label>
  <p class="note" id="judgeHelp"></p>
- <div id="judgeAudition"><select id="judgeExample" aria-label="Пример объявления">
- </select><button id="judgePlay" aria-pressed="false">Прослушать</button></div>
- <p class="note" id="judgeTakes">Нажмите снова, чтобы услышать другой дубль.</p>
  <label>Приглушать модели<input type="range" min="0" max="60" step="5" id="judgeDuck"><output></output></label>
+ <label><input id="softStart" type="checkbox">Смягчить сигнал под голос судьи</label>
+ <div id="soundCheck">
+  <div id="judgeModes" role="group" aria-label="Проверка звука">
+   <button data-listen="voice" aria-pressed="true">Только голос</button>
+   <button data-listen="start" aria-pressed="false">Старт</button>
+   <button data-listen="field" aria-pressed="false">На трассе</button>
+  </div>
+  <div id="judgeAudition"><select id="judgeExample" aria-label="Пример объявления"></select>
+   <div id="checkStart" hidden><span id="checkLights" aria-hidden="true"><i></i><i></i><i></i></span><b id="checkCount">Отсчёт и старт</b></div>
+   <button id="judgePlay" aria-pressed="false">Прослушать</button>
+  </div>
+  <p class="note" id="judgeTakes">Нажмите снова, чтобы услышать другой дубль.</p>
+  <div id="checkLine" hidden><i></i></div>
+ </div>
 </div>
 <label>Двигатель<input type="range" id="motorGain"><output></output></label>
 <label>Трибка и шестерня<input type="range" id="gearGain"><output></output></label>

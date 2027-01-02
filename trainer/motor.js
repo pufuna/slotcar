@@ -106,7 +106,7 @@ export function spectrum(a,rate=44100,whine=65){
 }
 // Read the actual starting clock once per frame. A pause freezes the
 // count. A slow frame or a late network join must never replay old tones.
-export function startSignals(c,master){
+export function startSignals(c,master,greenBus=master){
  let previous,last=null,voice,cut=false;
  return (heat,running,level,t)=>{
   const left=heat?.countdown??null;
@@ -128,19 +128,21 @@ export function startSignals(c,master){
   amp.gain.linearRampToValueAtTime(peak,t+.006);
   amp.gain.setValueAtTime(peak,end-.03);
   amp.gain.linearRampToValueAtTime(0,end);
-  tone.connect(amp).connect(master);
+  tone.connect(amp).connect(green?greenBus:master);
   voice=amp;
   tone.onended=()=>{amp.disconnect();if(voice===amp)voice=null};
   tone.start(t);tone.stop(end);
  };
 }
-export function audioGraph(c,connect){
+export function audioGraph(c,connect,random=Math.random){
  const bus=c.createGain(),pan=c.createStereoPanner(),master=c.createGain();
  bus.gain.value=master.gain.value=0;
  const damp=c.createBiquadFilter();damp.type='lowpass';damp.Q.value=-3;
  // Only the cars and their reflections share this fader. The starting
  // clock and workshop must remain independent of race announcements.
  const cars=c.createGain();cars.connect(master);
+ // Only a spoken green light can soften the corresponding long tone.
+ const green=c.createGain();green.connect(master);
  bus.connect(damp).connect(pan).connect(cars);
  // Short irregular stereo reflections in a club room.
  // The two impulse responses are independent. Blend their mono sum
@@ -152,21 +154,22 @@ export function audioGraph(c,connect){
  for(let i=0;i<2;i++){
   const a=ir.getChannelData(i);
   for(let n=Math.floor(c.sampleRate*.011);n<a.length;n++)
-   a[n]=(Math.random()*2-1)*Math.exp(-n/(.067*c.sampleRate));
+   a[n]=(random()*2-1)*Math.exp(-n/(.067*c.sampleRate));
  }
  room.buffer=ir;damp.connect(room).connect(wet).connect(cars);
  room.connect(center).connect(cars);
  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=5;
  master.connect(limiter).connect(c.destination);
- connect?.(c,limiter,cars.gain);
+ connect?.(c,limiter,cars.gain,green.gain);
  const noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=noise.getChannelData(0);
- for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+ for(let i=0;i<a.length;i++)a[i]=random()*2-1;
  const brush=c.createBufferSource();brush.buffer=noise;brush.loop=true;brush.start();
+ const continuous=[brush];
  function voice(kind,q,target=bus,source=brush){
   const node=kind==='bandpass'?c.createBiquadFilter():c.createOscillator(),amp=c.createGain();
   amp.gain.value=0;node.type=kind;
   if(node.Q){node.Q.value=q;source.connect(node)}
-  else node.start();
+  else{node.start();continuous.push(node)}
   node.connect(amp).connect(target);
   return (f,g,t)=>{
    node.frequency.setTargetAtTime(Math.min(f,11000,c.sampleRate*.45),t,.014);
@@ -220,7 +223,7 @@ export function audioGraph(c,connect){
  }
  // Each competitor gets a motor, a noisy gear mesh and tyre contact at
  // its own stereo position. The room and limiter are shared by all cars.
- const signal=startSignals(c,master);
+ const signal=startSignals(c,master,green);
  const field=[];
  function rivalChannel(index){
   const bus=c.createGain(),stereo=c.createStereoPanner(),filter=c.createBiquadFilter();
@@ -228,6 +231,7 @@ export function audioGraph(c,connect){
   bus.connect(filter).connect(stereo);stereo.connect(cars);stereo.connect(room);
   const texture=c.createBufferSource();
   texture.buffer=noise;texture.loop=true;texture.start(0,(index*.271+.13)%2);
+  continuous.push(texture);
   const drive=driveVoices(bus,texture,true);
   const tyre=voice('bandpass',1.45,bus,texture);
   let previous,hit=0,off=0,wall=0;
@@ -266,7 +270,7 @@ export function audioGraph(c,connect){
    rasp(1900+1650*rpm,.25*speed*roadGain*Math.sqrt(n/2),t);
   };
  }
- return function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat,pass){
+ function update(game,running,gas,volume,t=c.currentTime,mix={},opponents=[],heat,pass){
   const motor=(mix.motorGain??100)/100,road=(mix.roadGain??100)/100;
   if(pass&&!workshop)workshop=makeTruer();
   if(workshop)workshop(running?null:pass,motor,road,t);
@@ -307,7 +311,17 @@ export function audioGraph(c,connect){
   damp.frequency.setTargetAtTime(11600/(1+distance*.21),t,.02);
   bus.gain.setTargetAtTime(level,t,.014);
   pan.pan.setTargetAtTime(balance*width,t,.022);
+ }
+ // The settings audition owns a short-lived mixer in the same context.
+ // Fade first, then stop every loop, including all rival oscillators.
+ update.dispose=(t=c.currentTime)=>{
+  master.gain.cancelScheduledValues(t);
+  master.gain.setTargetAtTime(0,t,.006);
+  signal(null,false,0,t);
+  for(const node of continuous)node.stop(t+.06);
+  continuous.length=0;
  };
+ return update;
 }
 export function motor(connect){
  let context,update,active=false;

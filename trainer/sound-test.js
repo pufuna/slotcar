@@ -1,0 +1,94 @@
+import {listenToGrid} from './sound-audition.js';
+import {microphone,speechBuffer,speechMix} from './referee.js';
+import {startSignals} from './motor.js';
+import {prefs} from './settings.js';
+import {Session} from './simulation.js';
+import {tunedProfile} from './setup.js';
+import {circuit} from './track.js';
+
+function rms(b,i,t,length){
+ const hz=b.sampleRate;
+ const a=b.getChannelData(i).subarray(Math.round(t*hz),Math.round((t+length)*hz));
+ let sum=0;
+ for(const x of a)sum+=x*x;
+ return Math.sqrt(sum/a.length);
+}
+// Meter speech and the green tone independently, before the shared limiter.
+// Match all three restarts and include a silent judge and an interruption.
+window.signalTest=async rate=>{
+ const c=new OfflineAudioContext(2,rate*12,rate),out=c.createChannelMerger(2);
+ const a=c.createGain(),b=c.createGain(),green=c.createGain();
+ green.connect(b);
+ a.connect(out,0,0);b.connect(out,0,1);out.connect(c.destination);
+ const mic=microphone(c,a,await speechBuffer(c),null,green.gain);
+ mic.level(.72,1,0);const note=startSignals(c,b,green);
+ for(let i=0;i<6;i++){
+  const h={countdown:1};
+  note(h,true,.8,i*2);h.countdown=0;note(h,true,.8,1+i*2);
+  if(i===4)continue;
+  const {soft}=speechMix({...prefs,softStart:i!==0});
+  mic.play('start',1+i*2,0,soft);
+  if(i===5)mic.stop(1+i*2+.09);
+ }
+ const audio=await c.startRendering();
+ return Array.from({length:6},(_,i)=>{
+  const t=2*i+1;
+  return {count:rms(audio,1,t-1,.12),attack:rms(audio,1,t,.105),body:rms(audio,1,t+.2,.13),
+   voice:rms(audio,0,t,.36),tone:rms(audio,1,t,.36),end:rms(audio,1,t+.361,.45)};
+ });
+};
+
+// Give both trials identical compressor history and sample offsets.
+window.listenTest=async()=>{
+ const rate=48000;
+ const samples=await speechBuffer(new OfflineAudioContext(1,1,rate));
+ const game=new Session(3,tunedProfile('es24'),circuit('orsk'));
+ const events=[];
+ let loops=0,stops=0,tail=0;
+ async function render(mode,key,options){
+  const seconds=mode==='start'?6:4,c=new OfflineAudioContext(2,rate*seconds,rate);
+  for(const factory of ['createBufferSource','createOscillator']){
+   const make=c[factory].bind(c);
+   c[factory]=()=>{
+    const node=make(),start=node.start.bind(node),stop=node.stop.bind(node);
+    const continuous=()=>node.loop||node instanceof OscillatorNode;
+    node.start=(...args)=>{if(continuous())loops++;start(...args)};
+    node.stop=(...args)=>{if(continuous())stops++;stop(...args)};
+    return node;
+   };
+  }
+  const listen=listenToGrid(c,samples,game,mode,key);
+  const look={...prefs,...options};
+  for(let i=0;i<seconds*60;i++){
+   const t=i/60;
+   if(!listen.frame(.65,look,t)){listen.stop(t);break}
+   const run=listen.status;
+   if(run.cue)events.push([t,run.cue]);
+  }
+  const b=await c.startRendering();
+  for(let k=0;k<2;k++)tail=Math.max(tail,rms(b,k,seconds-.1,.1));
+  return b;
+ }
+ const full=await render('start','',{softStart:false});
+ const soft=await render('start','',{softStart:true});
+ const mix=await render('field','last',{});
+ const motors=await render('field','last',{judgeGain:0,judgeDuck:0});
+ const speech=await render('field','last',{motorGain:0,gearGain:0,impacts:0,roadGain:0});
+ const pcm=new Int16Array(rate*16*2);
+ let peak=0,diff=0,offset=0;
+ for(const b of [full,soft,mix]){
+  for(let k=0;k<2;k++){
+   const y=b.getChannelData(k),x=full.getChannelData(k);
+   for(let i=0;i<y.length;i++){
+    peak=Math.max(peak,Math.abs(y[i]));
+    pcm[2*(offset+i)+k]=y[i]*32767;
+    if(b===soft&&i<3.105*rate)diff=Math.max(diff,Math.abs(y[i]-x[i]));
+   }
+  }
+  offset+=b.length;
+ }
+ window.pcm=pcm;
+ const stereo=(b,t=.65)=>Math.hypot(rms(b,0,t,1),rms(b,1,t,1))/Math.SQRT2;
+ return {loops,stops,events,peak,length:pcm.length,diff,tail,drive:stereo(soft,4),
+  mix:stereo(mix),motor:stereo(motors),speech:stereo(speech),game:[game.clock,game.s,game.laps.length]};
+};

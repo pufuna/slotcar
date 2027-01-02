@@ -21627,3 +21627,63 @@ test('SC54 falls back to the original rear arch calculation for every seat with 
  oldHost.receive(0,{t:'start',seq:1,delay:3010,arch:1},20);
  assert.ok(oldHost.archDrag&&!oldHost.roundShoulder);
 });
+
+import {SoundRun} from './sound-audition.js';
+import {speechMix} from './referee.js';
+test('The green light ducks only under an audible judge. The user can restore the full tone independently',()=>{
+ for(const judgeGain of [0,10,36,72,100]){
+  const scale=Math.min(1,judgeGain/72);
+  for(const softStart of [false,true])for(const judgeDuck of [0,30,60]){
+   const mix=speechMix({judgeGain,softStart,judgeDuck});
+   assert.equal(mix.soft,softStart?scale:0);
+   assert.equal(mix.depth,judgeDuck/100*scale);
+  }
+ }
+});
+
+test('Sound check uses the selected listener and disposable cars on every course including 4 to 8 slot layouts',()=>{
+ const courses=venues.filter(v=>!v.plan).map(v=>circuit(v.id));
+ for(let n=4;n<=8;n++)courses.push(buildCircuit(design(template(0,n))));
+ for(const [j,course] of courses.entries()){
+  const source=new Session(j%2?course.lanes-1:0,tunedProfile(j%2?'prod32':'es24'),course);
+  source.tyres.advance(810);source.damage.axle=.24;
+  for(let n=0;n<40;n++)source.tick(.3,.55);
+  const snapshot=()=>JSON.stringify([source.s,source.clock,source.laps,source.damage,source.tyres,source.mechanics,source.car]);
+  const before=snapshot();
+  const run=new SoundRun(source,'field','finish');
+  assert.equal(run.pilot.index,source.index);
+  assert.equal(run.field.length,course.lanes-1);
+  assert.equal(new Set([run.pilot,...run.field.map(x=>x.rival)].map(s=>s.index)).size,course.lanes);
+  for(const s of run.cars){
+   assert.equal(s.car,source.car);
+   for(const k of ['tyres','mechanics','damage','track','contact'])assert.notEqual(s[k],source[k]);
+  }
+  const cues=[];
+  for(let i=0;i<240&&run.advance(i/60);i++){
+   assert.equal(run.heat.countdown,0);
+   if(run.cue)cues.push([i,run.cue]);
+  }
+  assert.deepEqual(cues,[[39,'finish']]);
+  assert.ok(run.cars.every(s=>Number.isFinite(s.v)&&s.rollTravel>0));
+  assert.equal(snapshot(),before);
+ }
+});
+
+test('The start audition uses a private three-second signal and bounded steps even after a stalled device',()=>{
+ const game=new Session();
+ for(const fps of [30,75,144]){
+  const run=new SoundRun(game,'start','lane1'),heard=[];
+  for(let i=0;i<=6*fps&&run.advance(17+i/fps);i++){
+   if(run.cue)heard.push([i/fps,run.cue]);
+   if(i%fps===0)assert.equal(run.heat.countdown,Math.max(3-i/fps,0));
+   if(i<=fps*3)assert.equal(run.tick,0);
+  }
+  assert.deepEqual(heard,[[0,'ready'],[3,'start']]);
+  assert.ok(run.tick>560&&run.tick<=600);
+ }
+ const run=new SoundRun(game,'start','lane1');
+ run.advance(4);run.advance(80);
+ assert.equal(run.elapsed,.25);
+ assert.equal(run.heat.countdown,3);
+ assert.equal(game.clock,0);
+});
