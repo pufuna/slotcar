@@ -1686,7 +1686,7 @@ function placeInFilm(view,track){
  filmModel.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
  if(loose)filmModel.aimPickup(-(view.pickup?.turn??0));else filmModel.aimPickup(body.heading,body.grade);
  filmModel.setLaneLight(course.laneLight,filmData.index,track.roadUV(distance),loose);
- if(view.wear)filmModel.setWear(view.wear);
+ filmModel.setWear(view.wear??filmData.wear);
  filmModel.setDamage(view.damage,filmData.mechanics);
  filmModel.setWheelTravel(view.drive,view.roll);
 }

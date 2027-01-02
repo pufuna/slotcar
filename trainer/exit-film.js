@@ -69,6 +69,7 @@ export function trialPose(report,trial,track,frame){
  if(frame<trial.press||frame>last)return null;
  const {car,damage}=filmFor(report),i=Math.floor(frame),t=frame-i;
  const v=guidedFrame(trial,track,car,damage,i,t,last);
+ if(trial.wear)v.wear=trial.wear[i];
  if(frame===trial.off){v.body=trial.releasedBody;v.loose=true}
  const a=trial.gap[i],b=trial.gap[Math.min(i+1,last)];
  v.gap=a+(b-a)*t;

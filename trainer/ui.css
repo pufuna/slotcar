@@ -2881,6 +2881,8 @@ body.screening main:after{display:none}
 #pairClock{min-width:145px;font:800 14px Manrope}
 #pairGap{color:var(--good);font:800 14px Manrope}
 #pairHeading>div{display:flex;gap:4px;margin-left:auto}
+#pairCondition{margin-left:auto;font:800 14px Manrope}
+#pairCondition:not([hidden])+div{display:none}
 #lapBook #pairHeading button{height:30px;font:750 13px Manrope;min-width:68px;padding:0 10px}
 #lapBook #pairHeading button[aria-pressed=true]{background:var(--good);color:white}
 .pairRows{display:grid;grid-template-columns:1.04fr .83fr 1.15fr 1.08fr .83fr;align-items:baseline;row-gap:2px;margin:6px 0}
@@ -3014,7 +3016,7 @@ body.screening main:after{display:none}
 /* A calculated throttle ramp is aligned in time with the actual run. */
 #exitTrial{margin:0 22px 9px;padding:8px 12px;display:flex;align-items:baseline;gap:12px;background:#e4f1e9;color:#12594b;border-radius:8px;font-size:13px;font-weight:650}
 #exitTrial.released{background:var(--tile);color:var(--primary)}
-#exitTrial strong{font-weight:850}
+#exitTrial strong{font-weight:850;white-space:nowrap}
 #exitCalcLoad,#exitCalcLift{margin-right:12px;color:var(--muted);font-weight:600;white-space:nowrap}
 #exitCalcLoad:before,#exitCalcLift:before{content:'';display:inline-block;width:15px;margin-right:5px;border-top:2px dashed #716559;vertical-align:middle}
 @media(max-height:700px),(max-width:950px){

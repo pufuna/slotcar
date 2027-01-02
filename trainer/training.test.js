@@ -24221,3 +24221,82 @@ test('Corner coach refuses unproven finishes and preserves guide release flags a
  aborted.go(0);aborted.tick(.35,.55,0);aborted.interrupt();
  assert.equal(await cornerHelp(aborted),null);
 });
+
+import {cornerCar} from './corner-run.js';
+import {exitConditions,pressSnapshot,trialId} from './exit-trial.js';
+
+test('Changing sponges on a rolling exercise preserves wheelspin and the axle phase in every 1:24 car',()=>{
+ const c=circuit('anaconda');
+ for(const id of ['prod24','es24','junior24','g7']){
+  const s=new Session(laneIndex(3,c),tunedProfile(id),c);
+  for(let i=0;i<24;i++)s.tick(1,.55,0);
+  assert.ok(s.wheelSpeed>s.v+.05&&s.wheelTravel>0&&s.tyres.clearance<s.tyres.initial,id);
+  const a=cornerCar({create:()=>pressSnapshot(s)},'tyres');
+  assert.equal(a.tyres.clearance,a.tyres.initial);
+  assert.notEqual(a.tyres.clearance,s.tyres.clearance);
+  for(const key of ['wheelTravel','wheelSpeed','driveTravel','rollTravel','spin','v','s','motorTemp'])
+   assert.equal(a[key],s[key],id+' '+key);
+ }
+});
+
+test('Exit conditions replay the actual lift and reapplication, with no samples outside the shared interval',()=>{
+ const c=circuit('anaconda'),s=new Session(laneIndex(3,c),tunedProfile('prod24'),c);
+ s.tyres.advance(3000,3000,.23);s.motorTemp=56;
+ s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+ for(let i=0;i<600&&!s.out;i++){
+  const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+  practiceTick(s,gas,.55,0,false);
+ }
+ const r=lastExit(s.laps),state=()=>JSON.stringify([s.previous,s.v,s.s,s.loose,s.laps,s.mechanics,s.tyres,s.damage,
+  s.clock,s.contact.lane,s.contact.weights,s.motorTemp,s.driveTravel,s.offs,s.out,filmFor(r),exitCSV(r,3),exitTrials(r)]);
+ const before=state(),variants=exitConditions(r);
+ assert.deepEqual(variants.map(trialId),['condition-tyres','condition-cold','condition-clean']);
+ assert.deepEqual(variants.map(t=>t.initial),['0,08 → 0,80 мм','55,9 → 22,0 °C','60,2 → 0,0%']);
+ const at=cornerStarts(r).at(-1).at;
+ assert.ok(at>0&&at<lastPress(r)&&r.gas[lastPress(r)-1]===0);
+ for(const t of variants){
+  assert.equal(t.press,at);
+  assert.ok(t.off>lastPress(r)&&t.off<releaseFrame(r));
+  const rows=exitCSV(r,3,t).split('\r\n').map(line=>line.split(';'));
+  assert.equal(rows.length,r.speed.length+1);
+  assert.match(rows[0][12],/Условие/);
+  assert.equal(rows[at+1][12],'"'+t.title+' · '+t.initial+'"');
+  assert.match(rows[t.off+1][18],/Вылет/);
+  for(let i=0;i<r.speed.length;i++){
+   const row=rows[i+1],pose=trialPose(r,t,s.track,i);
+   assert.equal(row.length,27);
+   if(i<at||i>t.off){
+    assert.equal(pose,null);
+    assert.equal(t.speed[i],null);
+    for(const n of [12,13,14,15,16,17,18,21,22,25,26])assert.equal(row[n],'""');
+    continue;
+   }
+   assert.equal(row[5],row[14]);
+   assert.equal(pose.gas,r.gas[i]);assert.equal(pose.speed,t.speed[i]);
+   assert.equal(pose.loose,i===t.off);
+   if(t.condition==='tyres')assert.ok(pose.wear.leftLoss<filmFor(r).wear.leftLoss*.01);
+   else assert.equal(pose.wear,undefined);
+  }
+ }
+ assert.equal(exitConditions(r),variants);
+ assert.equal(state(),before);
+});
+
+test('Exit conditions accept a held trigger, suppress unverifiable histories and stop at the recorded end',()=>{
+ const c=circuit('anaconda'),s=new Session(laneIndex(3,c),tunedProfile('g7'),c);
+ s.tyres.advance(3000,3000,.23);s.motorTemp=56;
+ s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+ for(let i=0;i<800&&!s.out;i++)practiceTick(s,1,.55,0,false);
+ const r=lastExit(s.laps);
+ assert.equal(lastPress(r),-1);assert.deepEqual(exitTrials(r),[]);
+ finishPracticeDeslot(s);
+ s.tyres.replace();s.motorTemp=22;s.contact.lane.clear();
+ const [t]=exitConditions(r);
+ assert.equal(t.off,null);assert.equal(t.gap.at(-1).toFixed(1),'13.9');
+ assert.ok(trialPose(r,t,s.track,releaseFrame(r)));
+ assert.equal(trialPose(r,t,s.track,releaseFrame(r)+.1),null);
+ const broken=recordedReapplication().r;
+ broken.power[broken.power.length-1]+=.15;
+ assert.deepEqual(exitConditions(broken),[]);
+ assert.deepEqual(exitConditions({...r}),[]);
+});

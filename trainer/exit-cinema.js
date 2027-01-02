@@ -3,7 +3,7 @@ import {dt} from './simulation.js';
 import {releaseFrame,endFrame,filmFor,filmPose,trialPose,filmPickup} from './exit-film.js';
 import {canTestBrake} from './exit-braking.js';
 import {beginBraking,brakeReading} from './brake-readout.js';
-import {exitTrials} from './exit-trial.js';
+import {exitTrials,exitConditions,trialId} from './exit-trial.js';
 import {pairReadings} from './pair-readings.js';
 import {filmRPM,railFrames} from './exit-audio.js';
 import {lastPress} from './exit-trace.js';
@@ -79,11 +79,14 @@ function configureRange(trial){
  clip.stop=trial?(trial.off??exit):end;
  $('exitCinema').classList.toggle('paired',!!trial);
  $('pairInfo').hidden=!trial;
- $('filmTune').hidden=!trial||$('exitDrive').hidden;
+ $('filmTune').hidden=!trial?.ms||$('exitDrive').hidden;
+ $('pairCondition').hidden=!trial?.condition;
+ if(trial?.condition)set('pairCondition',trial.title+' · '+trial.initial);
+ $('filmPress').hidden=clip.press<clip.begin||clip.press>clip.stop;
  for(const ms of [100,200])$('pair'+ms).setAttribute('aria-pressed',String(trial?.ms===ms));
  const input=$('filmCursor');
  input.min=clip.begin;input.max=clip.stop;
- input.setAttribute('aria-label',trial?'Время сравнения от нажатия':'Время повтора');
+ input.setAttribute('aria-label',trial?.condition?'Время от начала расчёта':trial?'Время сравнения от нажатия':'Время повтора');
  set('filmMode',trial?'СРАВНЕНИЕ · СВЕРХУ':'ПОВТОР 3D');
  set('filmAngle',trial?'К записи':labels[angle]);
  $('filmAngle').title=trial?'Обычный повтор с того же момента · C / View':'Сменить ракурс · C / View. Флажок крупно · F. Сзади ¾ · B';
@@ -159,13 +162,16 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   const {peak,start}=spin;
   const focus=(from===peak||from===start)&&(from!==exit||spin.selected);
   const rewind=from===exit&&!focus,angle=focus?driveAngle:0;
-  clip={track,report,exit,end,returnTo,hits:railFrames(report),frame:rewind?0:from,dirty:true,angle};
+  clip={track,report,exit,end,press,returnTo,hits:railFrames(report),frame:rewind?0:from,dirty:true,angle};
   $('lapBook').classList.add('screening');document.body.classList.add('screening');
   $('exitCinema').hidden=false;
   set('filmTitle',film.car.name+'  /  Дорожка '+lane);
   const input=$('filmCursor');
-  const variants=exitTrials(report);
-  const preferred=variants.find(t=>$('exitCompare').value==='rise-'+t.ms);
+  const condition=exitConditions(report).find(t=>$('exitCompare').value===trialId(t));
+  const variants=condition?[condition]:exitTrials(report);
+  const preferred=variants.find(t=>$('exitCompare').value===trialId(t));
+  set('filmPair',condition?'Сравнить':'Сравнить газ');
+  $('filmPair').title=(condition?condition.title:'Сравнить с плавной подачей газа с той же точки')+' · V / LT + A';
   const choices=preferred?[preferred,...variants.filter(t=>t!==preferred)]:variants;
   $('filmTune').onclick=()=>{
    const ms=clip.trial?.ms;
@@ -219,7 +225,6 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
   }
   $('filmRail').onclick=()=>seek(clip.hits.find(i=>i>clip.frame)??clip.hits[0]);
   prepareSound(course);
-  $('filmPress').hidden=press<0;
   $('filmPress').onclick=()=>seek(press);
   $('filmExit').onclick=()=>seek(clip.trial?clip.stop:exit);
   $('filmToggle').onclick=()=>{
@@ -233,7 +238,11 @@ export function prepareFilm(course,track,report,lane,position,returnTo,spin){
    selectAngle((clip.angle+1)%labels.length);
   };
   input.focus({preventScroll:true});
-  play(rewind&&end>0);
+  if(condition){
+   clip.frame=Math.max(condition.press,from);
+   compare(condition);
+  }
+  else play(rewind&&end>0);
  };
 }
 

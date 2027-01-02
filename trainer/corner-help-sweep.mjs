@@ -50,7 +50,7 @@ for(const {id:venue} of venues){
    counts[option.kind]++;
    const car=start.create();
    if(condition==='cold')car.motorTemp=22;
-   if(condition==='tyres')car.replaceTyres();
+   if(condition==='tyres')car.tyres.replace();
    if(condition==='clean')car.contact.lane.clear();
    const origin=car.rollTravel;
    for(let n=0;n<example.ticks;n++){

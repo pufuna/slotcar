@@ -1,4 +1,6 @@
-import {cooled,dt,travelTime} from './simulation.js';
+import {applyCondition} from './corner-condition.js';
+export {conditions} from './corner-condition.js';
+import {dt,travelTime} from './simulation.js';
 import {guided,unseated} from './motion.js';
 import {StagedThrottle,ThrottleHistory} from './stages.js';
 import {TriggerGate} from './joystick.js';
@@ -20,16 +22,11 @@ export function cornerSettings(storage,course,lane,id){
 }
 
 export const sectorSeconds=5;
-export const conditions=['recorded','tyres','cold','clean'];
 
 // The captured approach stays the same. Change one thing at the beginning
 // of the exercise, on a private copy. Subsequent heat and wear are live.
 export function cornerCar(start,condition){
- const s=start.create();
- if(condition==='tyres')s.replaceTyres();
- if(condition==='cold')s.motorTemp=cooled();
- if(condition==='clean')s.contact.lane.clear();
- return s;
+ return applyCondition(start.create(),condition);
 }
 
 // A stand-alone sector. Measure distance travelled on the groove, not

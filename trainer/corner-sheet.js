@@ -1,6 +1,5 @@
 import {cornerSurvey,openingDelays,gasTimes,gasMode,chokeSteps,isSqueeze} from './corner-survey.js';
-import {conditions} from './corner-run.js';
-import {cooled} from './simulation.js';
+import {conditions,titles,conditionLabels} from './corner-condition.js';
 
 const $=id=>document.getElementById(id);
 const fixed=(n,k=2)=>n.toFixed(k).replace('.',',');
@@ -9,18 +8,6 @@ const time=cell=>fixed(cell.seconds,3)+' с';
 const pauseLabel=cell=>cell.delay?'Пауза '+cell.delay+' мс · ':'';
 const gasLabel=cell=>cell.percent+'%'+(cell.fixedChoke?' · Чок '+cell.step:cell.hold?' на '+cell.hold+' мс → '+cell.full+'%':' · '+(cell.ms?cell.ms+' мс':'сразу'));
 
-const titles={recorded:'Как в заезде',tyres:'Новые шины',cold:'Остывший мотор',clean:'Без наката'};
-
-function conditionLabels(s){
- const range=(a,b,k,unit)=>fixed(a,k)===fixed(b,k)?fixed(b,k)+unit:fixed(a,k)+' → '+fixed(b,k)+unit;
- const tyres=s.tyres;
- return {
-  recorded:'Без изменений',
-  tyres:range(tyres.clearance,tyres.initial,2,' мм'),
-  cold:range(s.motorTemp,cooled(),0,' °C'),
-  clean:range(100*s.contact.lane.coverage(),0,1,'%')
- };
-}
 function delta(cell,base){
  if(cell.status!==base.status){
   if(cell.status==='finished')return base.status==='off'?'Вместо вылета':'Вместо лимита';

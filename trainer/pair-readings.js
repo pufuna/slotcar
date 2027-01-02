@@ -17,10 +17,10 @@ function row(id,view){
 }
 export function pairReadings(cursor,trial,frame,view,other){
  row('actual',view);row('trial',other);
- const cm=other.gap,clock=Math.round((frame-trial.press)*dt*1000)+' мс от нажатия';
+ const cm=other.gap,clock=Math.round((frame-trial.press)*dt*1000)+(trial.condition?' мс от начала':' мс от нажатия');
  const gap=Math.abs(cm)<.05?'В одной точке':'Расчёт на '+decimal(Math.abs(cm))+' см '+(cm>0?'впереди':'позади');
  put('pairClock',clock);put('pairGap',gap);
- cursor.setAttribute('aria-valuetext',clock+', '+gap+', газ за '+trial.ms+' мс. Запись '+
+ cursor.setAttribute('aria-valuetext',clock+', '+gap+(trial.condition?', '+trial.title:', газ за '+trial.ms+' мс')+'. Запись '+
   $('actualSpeed').textContent+', '+$('actualState').textContent+'. Расчёт '+
   $('trialSpeed').textContent+', '+$('trialState').textContent);
 }

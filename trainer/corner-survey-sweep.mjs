@@ -54,7 +54,7 @@ function check(start,keys,brake,step,condition,label){
    assert.equal(compareGas(run),null,label);
    const ref=start.create(),goal=ref.rollTravel+start.distance+1;
    assert.equal(a.condition,condition);
-   if(condition==='tyres')ref.replaceTyres();
+   if(condition==='tyres')ref.tyres.replace();
    if(condition==='cold')ref.motorTemp=22;
    if(condition==='clean')ref.contact.lane.clear();
    let result='timeout';

@@ -1,5 +1,5 @@
 import {dt} from './simulation.js';
-import {pressSnapshot,attachStarts} from './exit-trial.js';
+import {pressSnapshot,attachStarts,isExitTrial} from './exit-trial.js';
 import {startFilm} from './exit-film.js';
 import {bladeTravel} from './motion.js';
 import {lapSetup} from './lap-setup.js';
@@ -122,18 +122,19 @@ export function wheelspin(trace){
 }
 
 export function exitCSV(r,lane,ref){
+ const trial=isExitTrial(ref);
  const rows=[['Дорожка','Круг','До вылета, мс','От старта, м','Скорость, км/ч','Газ, %',
   'Подъём от тяги, мм','Ход флажка, мм','Накопленная боковая перегрузка, % порога','Тормоз, %','Чок','Причина']];
  const num=(v,n=3)=>v.toFixed(n).replace('.',',');
- if(ref?.ms)rows[0].push('Расчёт полного хода, мс','Расчёт скорости, км/ч','Расчёт газа, %',
+ if(trial)rows[0].push(ref.condition?'Условие на входе в расчёт':'Расчёт полного хода, мс','Расчёт скорости, км/ч','Расчёт газа, %',
   'Расчёт подъёма, мм','Расчёт перегрузки, % порога','Опережение записи, см','Состояние в расчёте');
  else if(ref)rows[0].push('Чистый круг','Скорость сравнения, км/ч','Газ сравнения, %','Разница скорости, км/ч','Разница газа, п. п.');
  // Preserve the column positions in all three earlier CSV layouts.
  rows[0].push('Задние шины, км/ч','Пробуксовка, км/ч');
- if(ref)rows[0].push(...(ref.ms?['Расчёт шин, км/ч','Расчёт пробуксовки, км/ч']:
+ if(ref)rows[0].push(...(trial?['Расчёт шин, км/ч','Расчёт пробуксовки, км/ч']:
   ['Шины сравнения, км/ч','Пробуксовка сравнения, км/ч']));
  rows[0].push('Команда мотора, %','Запрос тяги, % от предела зацепа');
- if(ref?.ms)rows[0].push('Расчёт команды мотора, %','Расчёт запроса тяги, % от предела зацепа');
+ if(trial)rows[0].push('Расчёт команды мотора, %','Расчёт запроса тяги, % от предела зацепа');
  function demand(row,trace,i){
   if(trace.power[i]==null)row.push('','');
   else row.push(num(100*trace.power[i]),num(100*trace.request[i]));
@@ -147,9 +148,9 @@ export function exitCSV(r,lane,ref){
   const row=[lane,r.lap[i]||'',num(beforeExit(r,i)),num(r.distance[i]),num(r.speed[i]),
    num(r.gas[i],2),num(r.lift[i]),num(r.depth),num(r.load[i],2),num(r.brake[i],2),r.choke[i],
    i===r.speed.length-1?exitReason(r):''];
-  if(ref?.ms){
+  if(trial){
    if(ref.speed[i]==null)row.push('','','','','','','');
-   else row.push(ref.ms,num(ref.speed[i]),num(ref.gas[i],2),num(ref.lift[i]),num(ref.load[i],2),
+   else row.push(ref.condition?ref.title+' · '+ref.initial:ref.ms,num(ref.speed[i]),num(ref.gas[i],2),num(ref.lift[i]),num(ref.load[i],2),
     num(ref.gap[i],2),i===ref.off?'Вылет · '+exitReason(ref):'В пазу');
   }else if(ref){
    if(ref.speed[i]==null)row.push('','','','','');
@@ -158,7 +159,7 @@ export function exitCSV(r,lane,ref){
   tyres(row,r,i);
   if(ref)tyres(row,ref,i);
   demand(row,r,i);
-  if(ref?.ms)demand(row,ref,i);
+  if(trial)demand(row,ref,i);
   rows.push(row);
  }
  return csvRows(rows);

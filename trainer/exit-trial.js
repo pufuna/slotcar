@@ -1,5 +1,6 @@
 import {Session,dt} from './simulation.js';
 import {unseated} from './motion.js';
+import {conditions,titles,applyCondition,conditionLabels} from './corner-condition.js';
 import {StagedThrottle} from './stages.js';
 
 // Only solo practice calls this, before applying the next input. Share fixed
@@ -51,12 +52,20 @@ export function cornerStarts(r){
 // The observer runs at the same instant as recordExit, before advancing
 // distance or clearing the force sample. Compare by time, even across a
 // lap line. Never continue through an earlier release or invent later gas.
-function run(r,state,press,ms){
- const s=pressSnapshot(state),keys=new StagedThrottle({});
- keys.rise=ms;
+function run(r,state,press,ms,condition){
+ const s=applyCondition(pressSnapshot(state),condition);
+ const keys=ms?new StagedThrottle({}):null;
+ if(keys)keys.rise=ms;
+ const control=!ms&&!condition;
  const n=r.gas.length,blank=()=>Array(n).fill(null);
  const out={ms,press,off:null,speed:blank(),wheel:blank(),gas:blank(),power:blank(),request:blank(),
   lift:blank(),load:blank(),gap:blank(),distance:blank(),slide:blank(),drift:blank(),drive:blank(),rolling:blank()};
+ if(condition){
+  out.condition=condition;
+  out.title=titles[condition];
+  out.initial=conditionLabels(state)[condition];
+  if(condition==='tyres')out.wear=blank();
+ }
  let i=press,changed=false;
  function observe(t,clear,lateral,request){
   // Sample the position before the step advances the guide, just as
@@ -69,14 +78,15 @@ function run(r,state,press,ms){
   out.gas[i]=t.triggerInput*100;
   out.lift[i]=clear?r.depth:t.guideRise*1000;
   out.load[i]=t.overload*100/(t.car.releaseLimit??.006);
+  if(out.wear)out.wear[i]={leftLoss:t.tyres.leftLoss,rightLoss:t.tyres.rightLoss,exposure:t.tyres.exposure};
   out.gap[i]=(t.rollTravel-r.rolling[i])*100;
   if(clear||lateral){out.off=i;out.clear=clear;out.lateral=lateral}
  }
  for(;i<n&&out.off===null;i++){
-  const target=r.gas[i]/100,gas=keys.sample(target,dt);
+  const target=r.gas[i]/100,gas=keys?keys.sample(target,dt):target;
   if(gas<target)changed=true;
   s.tick(gas,r.brake[i]/100,r.choke[i],observe);
-  if(!ms){
+  if(control){
    // Replay the unmodified input as a control. If any intervening
    // intervention is missing from this recording, suppress the estimate.
    const close=(a,b)=>a!=null&&Math.abs(a-b)<1e-8;
@@ -85,9 +95,9 @@ function run(r,state,press,ms){
     !close(s.previous.s,r.distance[i])||!close(out.load[i],r.load[i])||!close(out.lift[i],r.lift[i]))return null;
   }
  }
- if(ms&&s.loose)out.releasedBody=unseated(s.loose,s.car);
- if(!ms)return out.off===n-1&&out.clear===r.clear&&out.lateral===r.lateral;
- return changed?out:null;
+ if(!control&&s.loose)out.releasedBody=unseated(s.loose,s.car);
+ if(control)return out.off===n-1&&out.clear===r.clear&&out.lateral===r.lateral;
+ return condition||changed?out:null;
 }
 
 // Compute on first inspection, outside the drive loop. All copies are
@@ -98,3 +108,17 @@ export function exitTrials(r){
  const {state,at}=item.press;
  return item.results??=[100,200].map(ms=>run(r,state,at,ms)).filter(Boolean);
 }
+
+// Replay the longest verified input history. A continuously held trigger
+// may have no recent press. Don't extrapolate the gas beyond the recording.
+export function exitConditions(r){
+ const item=trials.get(r);
+ if(!item)return [];
+ if(item.conditions)return item.conditions;
+ const source=cornerStarts(r).at(-1);
+ if(!source)return [];
+ return item.conditions=conditions.slice(1).map(id=>run(r,item[source.id].state,source.at,0,id));
+}
+
+export const isExitTrial=ref=>!!(ref?.ms||ref?.condition);
+export const trialId=t=>t.condition?'condition-'+t.condition:'rise-'+t.ms;

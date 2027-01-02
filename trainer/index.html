@@ -505,8 +505,8 @@
  <section id="exitPanel" aria-label="Последний вылет" hidden>
   <div class="traceBar">
    <strong id="exitLane"></strong><span id="exitLap"></span>
-   <label id="exitPair" hidden title="Пунктир показывает чистый круг в тех же точках трассы или расчёт с плавным газом в те же моменты времени.">
-    <select id="exitCompare" aria-label="Сравнение с чистым кругом или расчётом подачи газа"></select>
+   <label id="exitPair" hidden title="Пунктир показывает чистый круг в тех же точках трассы или расчёт в те же моменты времени. В разделе «Тот же газ, тормоз и чок» меняется одно условие на входе.">
+    <select id="exitCompare" aria-label="Сравнение с чистым кругом, плавным газом или другими условиями"></select>
    </label>
    <strong id="exitReason"></strong>
   </div>
@@ -541,7 +541,7 @@
    <div><span>Боковая перегрузка</span><strong><span id="exitCalcLoad" hidden></span><span id="exitLoad"></span></strong><div><i id="exitLoadBar"></i></div></div>
    <div><span>Подъём от тяги</span><strong><span id="exitCalcLift" hidden></span><span id="exitRise"></span></strong><div><i id="exitRiseBar"></i></div></div>
   </div>
-  <div id="exitTrial" role="status" hidden><strong>Расчёт</strong><span id="exitVerdict"></span><button type="button" id="exitTrialJump" hidden>К отметке</button></div>
+  <div id="exitTrial" role="status" hidden><strong id="exitTrialName">Расчёт</strong><span id="exitVerdict"></span><button type="button" id="exitTrialJump" hidden>К отметке</button></div>
   <p id="exitNote"></p>
   <div class="bookBottom">
    <button id="exitPrev" title="На 50 мс назад · LB">−50 мс</button>
@@ -681,6 +681,7 @@
    <div id="pairInfo" hidden>
     <div id="pairHeading">
      <strong id="pairClock"></strong><span id="pairGap"></span>
+     <strong id="pairCondition" hidden></strong>
      <div role="group" aria-label="Время набора газа">
       <button id="pair100" title="Плавный газ за 100 мс">100 мс</button>
       <button id="pair200" title="Плавный газ за 200 мс">200 мс</button>

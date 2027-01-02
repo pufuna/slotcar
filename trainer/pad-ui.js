@@ -281,7 +281,7 @@ export function padUI(ui){
       $('spinPeak').click();mark($('exitPosition'));return;
      }
      if(action==='chassis'&&available($('exitDrive'))){activate($('exitDrive'));return}
-     if(action==='accept'&&available($('exitMovie'))&&(focus===$('exitPosition')||focus===$('exitMovie'))){
+     if(action==='accept'&&available($('exitMovie'))&&(focus===$('exitPosition')||focus===$('exitMovie')||focus===$('exitCompare'))){
       activate($('exitMovie'));return;
      }
      if(action==='inspect'&&available($('exitPress'))){

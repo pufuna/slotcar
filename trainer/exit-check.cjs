@@ -6,6 +6,7 @@
 // --choke compares seven switch positions on the same recorded start.
 // --trace compares the selected gas profile with the actual command.
 // --slip with --panel or --spin checks the wheelspin strip in the drill.
+// --climate tests recorded controls on changed tyres, motor and lane.
 // --coach compares a failed attempt with a verified finish on its own copy.
 // --two-step checks a held trigger, the shift point and return to normal.
 // Add --manual to test the pilot's timing, gamepad and manual retry.
@@ -33,7 +34,27 @@ app.whenReady().then(async()=>{
  const euro=process.argv.includes('--es24'),spin=euro||process.argv.includes('--spin');
  const fixture=spin?{course:'ufa',model:euro?'es24':'g7',lane:'7'}:{course:'anaconda',model:'prod24',lane:'5'};
  await js(`Object.assign(localStorage,${JSON.stringify(fixture)},{graphicsQuality:'${quality}',view:'pilot'});0`);
- if(!panel)await w.loadFile(file);
+ const prepared=process.argv.includes('--prepared')&&process.argv.includes('--climate')&&!panel;
+ if(prepared){
+  // Compile a test-only entry point with the real renderer and a recorded
+  // lift. Do not expose a debug hook or alter the driver's save in the game.
+  const source=fs.readFileSync(join(__dirname,'scene.js'),'utf8')+`
+   window.wornExit=()=>{
+    if(running)change();
+    const s=new Session(laneIndex(3,course),tunedProfile('prod24'),course);
+    s.tyres.advance(3000,3000,.23);s.motorTemp=56;
+    s.contact.lane.film.fill(.6);s.contact.lane.warmth.fill(.3);
+    for(let i=0;i<600&&!s.out;i++){
+     const gas=s.s>10.2?1:s.s>8.8?0:i<30?.55:1;
+     practiceTick(s,gas,.55,0,false);
+    }
+    openJournal(practiceJournal(s,'Вы'));
+   };
+  `;
+  const bundle=buildSync({stdin:{contents:source,resolveDir:__dirname},minify:true,bundle:true,write:false}).outputFiles[0].text;
+  await js(bundle+';0');
+ }else if(!panel)await w.loadFile(file);
+
  w.focus();wc.focus();
  async function until(expression){
   const limit=Date.now()+(quality==='high'?350000:150000);
@@ -207,6 +228,50 @@ app.whenReady().then(async()=>{
  const helpFields=['cornerDeck','cornerState','cornerHint','cornerAdvice','cornerAction','cornerDetail','cornerChange','cornerSample','cornerTrace','cornerHelp','cornerPlan','cornerInput','cornerReview','cornerTimeLabel','cornerBestLabel','cornerLength','cornerTime','cornerGas','cornerBest'];
  const resultFields="[read('cornerTime'),read('cornerBest'),read('cornerLength'),read('cornerHint'),read('cornerGas'),read('cornerState')]";
  const exampleFields="[read('cornerTime'),read('cornerBest'),read('cornerMoment'),read('cornerInput'),read('cornerPlan'),read('cornerGas')]";
+ const climate=process.argv.includes('--climate');
+ async function compareConditions(){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  const draw=async()=>panel?js('drawRun();0'):js('new Promise(r=>requestAnimationFrame(()=>r(true)))');
+  const stamp=await js("[read('lapClock'),read('lap'),read('badge'),read('clearance')]");
+  const ids=['tyres','cold','clean'];
+  await js("el('exitPosition').focus();tap(8);0");
+  assert.equal(await js("document.activeElement.id"),'exitCompare');
+  for(const id of ids){
+   const value='condition-'+id;
+   for(let i=0;i<5&&await js("el('exitCompare').value")!==value;i++)await js("tap(15);0");
+   assert.equal(await js("el('exitCompare').value"),value);
+   assert.ok(await js("read('exitVerdict').includes('Те же команды')&&shown('exitTrialJump')"));
+   await js("click('exitTrialJump');0");
+   assert.ok(await js("read('exitGas')===read('exitRefGas')&&shown('exitCalcLoad')"));
+   const index=await js("+el('exitPosition').value");
+   const title=await js("el('exitCompare').selectedOptions[0].textContent+' · '+read('exitTrialName')");
+   console.log(id,title,index,await js("read('exitVerdict')"));
+   await check('graph-'+id,[...view,'exitTrial','exitTrialName','exitCompare','exitVerdict','exitMovie','exitTrialJump']);
+   await js("tap(0);0");await draw();
+   await until("shown('pairCondition')&&!!read('pairClock')");
+   assert.equal(await js("read('pairCondition')"),title);
+   assert.equal(await js("+el('filmCursor').value"),index);
+   assert.ok(await js("!shown('filmTune')&&!shown('pair100')&&!shown('pair200')&&read('actualGas')===read('trialGas')&&el('filmToggle').getAttribute('aria-pressed')==='false'"));
+   await js("tap(3);0");await draw();
+   await check('pair-'+id,['pairCondition','pairInfo','pairHeading','pairClock','pairGap','actualGas','trialSpeed','filmCursor','filmBack']);
+   assert.ok(await js("+el('filmCursor').value===+el('filmCursor').max&&read('pairClock').includes('от начала')"));
+   await js("tap(8);0");await draw();
+   assert.ok(await js("!shown('pairInfo')"));
+   await js("tap(0,true);0");await draw();
+   assert.ok(await js("shown('pairInfo')&&read('actualGas')===read('trialGas')"));
+   await js("tap(1);0");await until("shown('exitPosition')");
+   assert.equal(await js("el('exitCompare').value"),value);
+   assert.deepEqual(await js("[read('lapClock'),read('lap'),read('badge'),read('clearance')]"),stamp);
+   await js("el('exitPosition').focus();tap(8);0");
+  }
+  assert.equal(error,undefined);
+  console.log('Three condition comparisons, shared clock, pad and return OK');
+  app.exit(0);
+ }
+ if(panel&&climate){
+  await js("openCase(false,false,true);click('bookExit');0");
+  return compareConditions();
+ }
  if(panel&&coach){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
   await js("openCase();click('bookExit');tap(10);drawRun();squeeze(0,0);squeeze(40,1);squeeze(2400,1);0");
@@ -493,6 +558,10 @@ app.whenReady().then(async()=>{
   await until("shown('practice')&&!el('modal').open&&!!document.querySelector('[data-tool=body]')?.style.top");
   await js("click('practice');0");
   await until("document.body.classList.contains('driving')");
+  if(prepared){
+   await js("wornExit();click('bookExit');0");
+   return compareConditions();
+  }
   wc.sendInputEvent({type:'keyDown',keyCode:'Space'});
   await until("read('pct')==='100%'||read('message').startsWith('Круг · ')");
   console.log('Under power',await js("[read('roadSpeed'),read('lapClock'),read('badge'),read('pct')]"));
@@ -505,6 +574,7 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
+  if(climate)return compareConditions();
   const choke=process.argv.includes('--choke');
   const trace=process.argv.includes('--trace');
   if(coach){
@@ -1123,7 +1193,7 @@ app.whenReady().then(async()=>{
  await js("openCase(true);click('bookExit');0");
  assert.equal(await js("read('exitReason')"),'Подъём флажка от тяги');
  assert.equal(await js("read('exitRise')"),'4,90 / 4,90 мм');
- assert.ok(await js("!shown('exitPress')&&!shown('exitCompare')&&!shown('exitTrial')"));
+ assert.ok(await js("!shown('exitPress')&&shown('exitCompare')&&!shown('exitTrial')&&el('exitCompare').value===''"));
  await check('lift',view);
  if(panel){
   await js("click('exitMovie');drawRun();0");
@@ -1164,7 +1234,7 @@ app.whenReady().then(async()=>{
  await js("click('traceBack');click('bookClose');0");await sleep(250);
  await js("openCase(false,3);click('bookExit');0");
  console.log('Options',await js("[el('exitCompare').options.length,read('exitCompare'),read('exitRefSpeed'),read('exitRefGas')]"));
- assert.ok(await js("shown('exitCompare')&&shown('exitRefSpeed')&&el('exitCompare').options.length===5&&!shown('exitTrial')"));
+ assert.ok(await js("shown('exitCompare')&&shown('exitRefSpeed')&&el('exitCompare').options.length===8&&!shown('exitTrial')"));
  const paired=[...view,'exitRefSpeed','exitRefGas','exitCompare','exitDelta','exitPress'];
  await check('compact',paired);
  await js("tap(4);tap(8);tap(15);0");

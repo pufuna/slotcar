@@ -3,7 +3,7 @@ import {lane,laneIndex} from './track.js';
 import {stripeColor} from './lanes.js';
 import {journalTime} from './lap-journal.js';
 import {intervals,referenceLap,traceCSV,releaseCSV} from './practice-trace.js';
-import {exitTrials} from './exit-trial.js';
+import {exitTrials,exitConditions,trialId,isExitTrial} from './exit-trial.js';
 import {driveReadings} from './drive-meter.js';
 import {exitReason,exitCSV,beforeExit,exitReferences,alignExit,lastPress,wheelspin} from './exit-trace.js';
 import {saveCSV} from './results.js';
@@ -107,7 +107,11 @@ function plot(trace,ref,chart=$('tracePlot'),press=-1,spin){
   return node;
  }
  const place=(node,x,y)=>node.setAttribute('transform','translate('+x+' '+y+')');
- if(ref?.ms&&ref.off!=null&&ref.off<last){
+ if(ref?.condition&&ref.press>0){
+  const px=x(ref.press);
+  svg(chart,'line',{class:'conditionBegin',x1:px,x2:px,y1:0,y2:height,stroke:'#08735f','stroke-dasharray':'3 3'});
+ }
+ if(isExitTrial(ref)&&ref.off!=null&&ref.off<last){
   const px=x(ref.off);
   svg(chart,'line',{class:'trialEnd',x1:px,x2:px,y1:0,y2:height,stroke:'#95591a','stroke-width':1.4,'stroke-dasharray':'5 3'});
   for(const y of [115-110*ref.speed[ref.off]/peak,195-.58*ref.gas[ref.off],286-spinScale*ghostSpin.values[ref.off]]){
@@ -337,23 +341,34 @@ export function openExit(course,entry,button){
  const move=plan(road,null,null,$('exitMap'),r.distance);
  const candidates=exitReferences(entry),compare=$('exitCompare'),press=lastPress(r);
  let ref,follow;
- const trials=exitTrials(r),spin=wheelspin(r);
+ const trials=exitTrials(r),conditions=exitConditions(r),spin=wheelspin(r);
+ const estimates=[...trials,...conditions];
  const option=lap=>new Option('Чистый круг '+lap.index+' · '+journalTime(lap.time)+' с',lap.index);
- const simulations=trials.map(t=>new Option('Расчёт · плавно за '+t.ms+' мс','rise-'+t.ms));
+ const simulations=trials.map(t=>new Option('Расчёт · плавно за '+t.ms+' мс',trialId(t)));
  compare.replaceChildren(...candidates.map(option),...simulations,new Option('Без сравнения',''));
+ if(conditions.length){
+  const group=document.createElement('optgroup');
+  group.label='Тот же газ, тормоз и чок';
+  for(const t of conditions)group.append(new Option(t.title,trialId(t)));
+  compare.append(group);
+ }
  $('exitPair').hidden=compare.options.length===1;
  function select(i){
   const lap=candidates[compare.selectedIndex];
-  const trial=trials.find(t=>compare.value==='rise-'+t.ms);
+  const trial=estimates.find(t=>compare.value===trialId(t));
   ref=lap?alignExit(r,lap):trial;
   $('exitTrial').hidden=!trial;
-  $('exitTrialJump').hidden=trial?.off==null||trial.off===last;
+  const different=trial?.condition,early=trial?.off!=null&&trial.off<last;
+  $('exitTrialJump').hidden=!different&&!early;
+  set('exitTrialJump',early?'К вылету в расчёте':'К началу');
+  set('exitMovie',different?'Сравнить в 3D':'Повтор 3D');
+  set('exitTrialName',different?trial.initial:'Расчёт');
   if(trial){
    const {off,gap}=trial,cm=gap[last];
    const offset=Math.abs(cm)<.05?'в той же точке':'на '+decimal(Math.abs(cm))+' см '+(cm>0?'впереди':'позади');
    const verdict=off===null?'К моменту вылета модель ещё в пазу, '+offset+'.':
     (off===last?'Вылет в тот же момент':'Вылет на '+ms(off)+' мс раньше')+' · '+exitReason(trial).toLowerCase()+'.';
-   set('exitVerdict',verdict);
+   set('exitVerdict',different?'Те же команды · '+verdict:verdict);
    $('exitTrial').classList.toggle('released',off!==null);
   }
   $('exitPanel').classList.toggle('comparing',!!ref);
@@ -411,9 +426,9 @@ export function openExit(course,entry,button){
    const pair=paired&&driveReadings(ref.speed[i],ref.wheel[i]);
    set('exitRefTread',paired?decimal(pair[1]/10):'—');
    set('exitRefSpin',paired?decimal(pair[2]/10):'—');
-   set('exitRefMark',ref.ms?(paired?'В тот же момент':i<ref.press?'До нажатия':'После вылета'):(paired?'В той же точке':'До старта'));
+   set('exitRefMark',isExitTrial(ref)?(paired?'В тот же момент':i<ref.press?(ref.condition?'До расчёта':'До нажатия'):'После вылета'):(paired?'В той же точке':'До старта'));
   }
-  const estimated=paired&&!!ref.ms;
+  const estimated=paired&&isExitTrial(ref);
   $('exitCalcLoad').hidden=$('exitCalcLift').hidden=!estimated;
   if(estimated){
    set('exitCalcLoad',decimal(ref.load[i])+'%');
@@ -429,7 +444,7 @@ export function openExit(course,entry,button){
   $('exitNext').disabled=$('exitEnd').disabled=i===last;
   position.setAttribute('aria-valuetext',ms(i)+' мс до вылета, '+mark+', '+decimal(speed)+' км/ч, газ '+decimal(gas)+'%'+
    ', задние шины '+decimal(wheel/10)+' км/ч, пробуксовка '+decimal(extra/10)+' км/ч'+
-   (paired?(ref.ms?', расчёт с плавным газом за '+ref.ms+' мс, ':', чистый круг '+ref.index+', ')+decimal(ref.speed[i])+' км/ч, газ '+decimal(ref.gas[i])+'%':''));
+   (paired?(ref.condition?', расчёт · '+ref.title+', ':ref.ms?', расчёт с плавным газом за '+ref.ms+' мс, ':', чистый круг '+ref.index+', ')+decimal(ref.speed[i])+' км/ч, газ '+decimal(ref.gas[i])+'%':''));
   move(distance*intervals/road.length);follow(i,speed,gas);
  }
  function jump(i){show(i);position.focus({preventScroll:true})}
@@ -441,7 +456,9 @@ export function openExit(course,entry,button){
  $('exitPress').hidden=press<0;
  $('exitPress').onclick=()=>jump(press);
  $('exitEnd').onclick=()=>jump(last);
- $('exitTrialJump').onclick=()=>{if(ref?.off!=null)jump(ref.off)};
+ $('exitTrialJump').onclick=()=>{
+  if(isExitTrial(ref))jump(ref.off!=null&&ref.off<last?ref.off:ref.press);
+ };
  $('exitCSV').onclick=()=>saveCSV(exitCSV(r,number,ref),'Slotcar-exit-'+course.id+'-'+number+'-'+r.lap[last]+'.csv');
  position.oninput=()=>show(+position.value);
  position.onpointermove=e=>{
