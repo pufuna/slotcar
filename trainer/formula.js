@@ -18,21 +18,20 @@ export function makeFormula(opts){
  // Loft elliptical sections along the axis. End stations close the nose and tail.
  function hull(stations,z,mat){
   const curves=curvesFor(stations);
-  const surface=stations===noseRows&&pressing('f132',scheme.shape);
+  const centre=stations===noseRows;
+  const surface=centre&&pressing('f132',scheme.shape);
   const points=[],indices=[],uv=[];
   const rows=opts.rival?26:macro?168:72,sides=opts.rival?14:macro?72:36;
   for(let i=0;i<=rows;i++){
    const [x,y,w,h]=curves.map(c=>c.getPoint(i/rows).y);
    for(let j=0;j<=sides;j++){
-    // The F1 side pods are an open-bottom pressing. The lower half
-    // of a closed ellipse would pass through the pans and ballast.
-    const a=(z?1:2)*Math.PI*(j/sides-.5),b=i*(sides+1)+j;
+    // The engine cover and both side pods are open pressings.
+    // The centre wraps fully around only ahead of the cockpit.
+    const a=(centre?2:1)*Math.PI*(j/sides-.5),b=i*(sides+1)+j;
     const delta=surface&&Math.cos(a)>0?surface((i/rows-.55)/.34,Math.sin(a)/.94):0;
     points.push(x,y+Math.cos(a)*h+delta,z+Math.sin(a)*w);
     uv.push((x+50)/128,1-j/sides);
-    // Leave the underside open over the centre section of the pan
-    // for the electronics, just like the adjacent side pods.
-    const bottom=stations===noseRows&&x>-14&&x<25&&Math.cos(a-Math.PI/sides)<0;
+    const bottom=centre&&x<25&&Math.cos(a-Math.PI/sides)<0;
     if(i&&j&&!bottom)indices.push(b-sides-2,b-sides-1,b,b-sides-2,b,b-1);
    }
   }
@@ -47,10 +46,15 @@ export function makeFormula(opts){
  paintNose(transfer,scheme,macro?16:8);
  const decal=new T.CanvasTexture(transfer);decal.colorSpace=T.SRGBColorSpace;decal.anisotropy=8;
  const nose=lacquer({map:decal});nose.name='f132-lexan';
- slab(black,-6,1.3,0,65,1,51);
- slab(black,14,1.3,0,99,1,27);
+ // Leave the bottom of the rotating can exposed through the motor
+ // window in the pan. This tray belongs to the removable body.
+ slab(black,3.25,1.3,0,46.5,1,51);
+ for(const side of [-1,1])slab(black,-29.25,1.3,side*15.25,18.5,1,20.5);
+ slab(black,45,1.3,0,37,1,27);
  hull(noseRows,0,nose);
- hull([[-54,12,0,0],[-38,14,7,4],[-22,16,8,6],[-12,19,6,8],[-8,19,4,6],[-7,18,0,0]],0,paint);
+ // The rear cut ends above the full swept diameter of the crown.
+ // There is no solid tail cone inside the axle or a skin across the motor.
+ hull([[-48.6,15.2,5.25,.84],[-38,14.95,7.35,3.8],[-22,16,8.35,6],[-12,19,6,8],[-8,19,4,6],[-7,18,0,0]],0,paint);
  oval(black,-8,22,0,1.9,3.8,4);
  oval(black,3,15,0,15,4,9.3);
  driver(opts,{x:2,y:2.6,z:0,scale:.876});

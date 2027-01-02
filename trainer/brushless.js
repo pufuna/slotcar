@@ -134,7 +134,10 @@ export function outrunner({id,setup,rearX,shaft,armature,pinionZ,faceWidth,seat,
    }
   }
   const shim=shoulder-z-.025*mm;
-  if(shim>.08*mm)stack.push(collar(1.48*mm,bore+.008*mm,shim,.012*mm).translate(0,0,z+shim/2));
+  // A short inline shaft takes just one 3 mm OD shim. Only the
+  // finishing washer on a longer spacer stack has a recessed rim.
+  const outer=stack.length?1.48:1.5;
+  if(shim>.08*mm)stack.push(collar(outer*mm,bore+.008*mm,shim,.012*mm).translate(0,0,z+shim/2));
   if(stack.length)mesh(shaft,'shaft-spacer',steel,stack).userData.widths=widths;
  }
  // The printing is part of the bell surface, so it rotates with the pinion.

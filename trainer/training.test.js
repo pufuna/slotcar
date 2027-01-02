@@ -3604,6 +3604,7 @@ test('BLDC dimensions in millimetres survive the model scale, including Russian 
    ['prod24','ru9',14,2,11,5],['prod24','p9',13.8,2,11,5],['prod32','p9',13.8,2,11,5],
    ['es32','p20',13.8,1.5,11,6],['es24','d6',14,2,11,5],['es32','d12',14,2,11,5],
    ['es32','zh12',13.8,2,11,5],['es24','zh6',13.8,2,11,5],['es24','d6h',14,2,11,5],
+   ['f132','d6',14,2,11,5],['f132','d12',14,2,11,5],
    ['f132','p12',10,1.5,8,5],['f132','f32',13.2,2,10.5,3],['f132','f11',13.2,2,10.5,3]]){
    const profile=tunedProfile(id,null,{drive:'bldc',unit});
    assert.equal(profile.setup.unit,unit);
@@ -6314,6 +6315,56 @@ for(const [frame] of frameList('junior24'))test('Laminate fork on '+frame+' rest
 
 for(const [frame] of frameList('g7'))test('G-7 fork on '+frame+' rests on its supports without touching the drive',()=>{
  checkForkRange(['g7'],frame);
+});
+
+test('F1 open rear pressing stays outside the full rotation of the crown and bell in each view',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const all=process.env.FORMULA_COVER_SWEEP==='1';
+  const id='f132';
+  for(const [frame] of frameList(id)){
+   const motors=frame==='dubick'?(all?bldc[id].map(row=>row[0]):['d6']):[undefined];
+   for(const unit of motors)for(const mode of all?['race','rival','bench']:['race']){
+    const p=tunedProfile(id,null,{frame,unit}),car=buildModel(id,'mint',mode==='bench','black',mode==='rival',p.setup);
+    car.updateMatrixWorld(true);
+    const get=k=>car.getObjectByName(k);
+    const shell=get('f132-lexan').parent.children.filter(m=>m.isMesh&&m.material&&!['sill-pins','shadow','frame-contact'].includes(m.name));
+    const find=(axis,part,u,v,radius)=>{
+     const limits=new Box3().setFromObject(part,true);
+     const lo=limits.min[axis]*1000,hi=limits.max[axis]*1000;
+     const o=new Vector3(u,v,0),q=new Vector3(),t=new Triangle(),tri=[t.a,t.b,t.c];
+     let dist=Infinity;
+     for(const m of shell){
+      const g=m.geometry,idx=g.index.array,pos=g.attributes.position;
+      for(let i=0;i<idx.length;i+=3){
+       for(let j=0;j<3;j++)tri[j].fromBufferAttribute(pos,idx[i+j]).applyMatrix4(m.matrixWorld).multiplyScalar(1000);
+       if(tri.every(w=>w[axis]<lo)||tri.every(w=>w[axis]>hi))continue;
+       // Project whole faces onto the radial plane, including their
+       // overhangs beyond the ends, for a conservative lower bound.
+       for(const w of tri)w.set(axis==='z'?w.x:w.z,w.y,0);
+       t.closestPointToPoint(o,q);
+       if(Number.isFinite(q.x))dist=Math.min(dist,o.distanceTo(q));
+       // Edge-on faces can collapse to a line in the projection.
+       for(let j=0;j<3;j++){
+        const a=tri[j],b=tri[(j+1)%3],dx=b.x-a.x,dy=b.y-a.y;
+        const s=Math.max(0,Math.min(1,((u-a.x)*dx+(v-a.y)*dy)/(dx*dx+dy*dy||1)));
+        dist=Math.min(dist,Math.hypot(u-a.x-dx*s,v-a.y-dy*s));
+       }
+      }
+     }
+     return dist-radius;
+    };
+    const gear=find('z',get('teeth'),-44,8.3,6.55);
+    const bell=unit?find('x',get('rotor-bell'),0,8.3,p.kit.bell.spec.bell/2):null;
+    const label=[frame,unit,mode,gear,bell].join(',');
+    if(all)console.log(label);
+    assert.ok(gear>.15&&Number.isFinite(gear),label);
+    if(unit)assert.ok(bell>.1&&Number.isFinite(bell),label);
+    car.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+   }
+  }
+ }finally{delete globalThis.document}
 });
 
 test('Dubick F1 upright bolts to every outrunner on a fixed bridge clear of the rotating crown and pinion',()=>{
