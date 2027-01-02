@@ -236,11 +236,33 @@ const motorOnly=detailButton('motorOnly','Мотор','Осмотреть яко
 const fieldOnly=detailButton('fieldOnly','Магниты','Разложить магнитную систему и якорь на столе');
 const frameOnly=detailButton('frameOnly','Рама','Рассмотреть раму без колёс, мотора и токосъёмника');
 const underside=detailButton('underside','Снизу','Перевернуть шасси и осмотреть раму целиком');
-const brush=detailButton('brush','Щётки','Осмотреть токосъёмник снизу');
+const brush=detailButton('brush','Щётки','Повернуть токосъёмник, осмотреть щётки и клеммы');
+let terminals=false;
+function pickupSide(top){
+ terminals=top;
+ $('pickupBelow').setAttribute('aria-pressed',String(!top));
+ $('pickupAbove').setAttribute('aria-pressed',String(top));
+ angle=top?1.63:1.08;pitch=top?1.09:1.19;inspectZoom=1;
+ snap=true;
+}
+$('pickupBelow').onclick=()=>pickupSide(false);
+$('pickupAbove').onclick=()=>pickupSide(true);
+$('pickupTurn').oninput=()=>{
+ const degrees=$('pickupTurn').valueAsNumber;
+ text('pickupAngle',(degrees>0?'+':'')+degrees+'°');
+ snap=true;
+};
+$('pickupReset').onclick=()=>{
+ $('pickupTurn').value='0';$('pickupTurn').oninput();
+};
 const slot=detailButton('slot','Паз','Посмотреть направляющую в пазу');
 const gears=detailButton('gears','Привод','Рассмотреть зацепление шестерён при проезде');
 function showDetail(id){
  detailView=id;
+ $('pickupCheck').hidden=id!=='brush';
+ if(id==='brush'){
+  pickupSide(false);$('pickupReset').click();
+ }
  updateFrameLabel();
  pairOnly.setAttribute('aria-pressed',id==='pairOnly');
  motorOnly.setAttribute('aria-pressed',id==='motorOnly');
@@ -1675,7 +1697,8 @@ function render(delta,now){
    guided(pose,preview?0:view.slide,race.car,preview?0:view.drift,race.track,distance,preview?0:view.overload,preview?0:view.guideRise);
   mesh.position.set(body.x,body.y+.0001,body.z);
   mesh.rotation.set(body.roll??0,-body.yaw,body.pitch,'YXZ');
-  if(loose||preview&&stationaryView())mesh.aimPickup(0);
+  if(preview&&detailView==='brush')mesh.aimPickup($('pickupTurn').valueAsNumber*Math.PI/180);
+  else if(loose||preview&&stationaryView())mesh.aimPickup(0);
   else mesh.aimPickup(body.heading,body.grade);
   mesh.setLaneLight(preview&&onMat()?null:course.laneLight,race.index,race.track.roadUV(distance),loose);
   mesh.setWear(race.tyres);
@@ -1724,12 +1747,14 @@ function render(delta,now){
   const az=body.heading+.24*Math.sin(angle);
   camera.position.set(Math.cos(az),.08+.08*pitch,Math.sin(az)).multiplyScalar(.049/inspectZoom).add(aim);
  }else if(pickupView){
-  // Turn over the unpowered chassis and focus on the underside of the guide.
+  // Keep the pivot in shot as the braids and terminals swing together.
   car.position.y+=.024;
-  car.rotateX(Math.PI);
-  aim.copy(car.localToWorld(new T.Vector3(car.guide.position.x+4.4,.15,0)));
+  if(!terminals)car.rotateX(Math.PI);
+  aim.copy(car.localToWorld(new T.Vector3(car.guide.position.x+(terminals?-2:4.4),terminals?3.9:.15,0)));
   const azimuth=angle+yaw,tilt=Math.max(.31,pitch);
-  const lens=.061*Math.max(1,1.56/camera.aspect)/inspectZoom;
+  // Leave room between the two button rows for the outside of the loop.
+  const span=(model.id==='es24'||model.id==='f132')?.116:.096;
+  const lens=(terminals?span:.067)*Math.max(1,1.56/camera.aspect)/inspectZoom;
   camera.fov=27;
   camera.position.set(Math.cos(azimuth)*Math.cos(tilt),Math.sin(tilt),Math.sin(azimuth)*Math.cos(tilt)).multiplyScalar(lens).add(aim);
  }else if(inspect){

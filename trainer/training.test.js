@@ -22037,3 +22037,47 @@ test('Judge tone switches discard stale decoding and keep the live sequence sepa
  assert.deepEqual(played.at(-1),['original',clipTime(takes.under[0][0])]);
  judge.cancel();
 });
+
+import {checkPickupTravel} from './pickup-sweep.mjs';
+
+test('Guide leads keep their length, motor anchors and soldered tips at both stops with uneven tyre wear',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of classes){
+   const car=buildModel(id);
+   assert.equal(checkPickupTravel(car,[0,-25,25,0]).poses,8);
+  }
+  const {setup}=tunedProfile('f132',null,{drive:'bldc',board:'auto'});
+  assert.equal(setup.board,'auto');
+  const formula=buildModel('f132',undefined,false,null,false,setup);
+  assert.equal(checkPickupTravel(formula,[0,-25,25,0]).poses,8);
+ }finally{delete globalThis.document}
+});
+
+test('A damaged pickup lifts the whole left braid about its front fold and keeps the right rail in contact',()=>{
+ const ctx=new Proxy({},{get:()=>()=>ctx});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const id of ['es24','es32','f132']){
+   const car=buildModel(id);
+   car.showChassis(true);car.aimPickup(-.3);
+   const get=n=>car.getObjectByName(n);
+   const left=get('brush-left'),right=get('brush-right');
+   for(const brush of [1,0,.4,1,0]){
+    car.setDamage({...intact(),brush});
+    car.inspectPickup(true);
+    car.updateMatrixWorld(true);
+    const woven=get('woven-pickups'),other=get('woven-pickups-right');
+    assert.ok(left.matrixWorld.equals(woven.matrixWorld));
+    assert.ok(right.matrixWorld.equals(other.matrixWorld));
+    const fold=new Vector3(12.9,0,0),tail=new Vector3(-4.5,0,0);
+    assert.ok(fold.clone().applyMatrix4(woven.matrix).distanceTo(fold)<1e-8);
+    assert.ok(Math.abs(tail.clone().applyMatrix4(woven.matrix).y-.6*brush)<.001);
+    assert.ok(tail.clone().applyMatrix4(other.matrix).equals(tail));
+    car.inspectPickup(false);
+    assert.ok(!woven.visible&&!other.visible);
+   }
+  }
+ }finally{delete globalThis.document}
+});

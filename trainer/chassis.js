@@ -2,7 +2,7 @@ import {runningPair,gearHub} from './gear-cut.js';
 import {fitSolderJoints} from './motor-fillet.js';
 import {armatureCopper} from './armature-copper.js';
 import {x12Cheek} from './motor-steel.js';
-import {solder,brushTrack,varnishTag,caseTag,steelFinish} from './joint-finish.js';
+import {brushTrack,varnishTag,caseTag,steelFinish} from './joint-finish.js';
 import {closedArch,shellShift,shellUnit} from './shell-fit.js';
 import {archView} from './arch-view.js';
 import {bodyPin,euroMounts} from './euro-mounts.js';
@@ -30,6 +30,7 @@ import {wingMounts,wingSeat,wingFoot} from './wing-spec.js';
 import {pivotMM} from './drive.js';
 import {bindFinish,metal} from './model-finish.js';
 import {pickups} from './pickup.js';
+import {contactCentre,leadMotion} from './pickup-leads.js';
 import {buildFrame,stamping} from './frame.js';
 import {drives,sideGear} from './drive.js';
 import {gearDimensions} from './gearing.js';
@@ -89,7 +90,6 @@ export function fitMounts(car,id,setup){
  const body=car.children.filter(m=>!['rear-axle','front-axle','shadow'].includes(m.name));
  assembly(car,id,setup);
  const offsets=body.map(m=>m.position.z);
- const brush=car.getObjectByName('brush-left'),height=brush.position.y;
  const flex=closedArch(id)&&archView(id,body,car);
  const finish=bindFinish(car);
  const applyCarbon=brushMotion(car.getObjectByName('motor-assembly'));
@@ -109,10 +109,12 @@ export function fitMounts(car,id,setup){
   const offset=shellShift(id,d)/shellUnit(id);
   for(let i=0;i<body.length;i++)body[i].position.z=offsets[i]+offset;
   if(flex)flex(d);
-  brush.position.y=height+d.brush*.6;
+  car.bendPickup(d.brush??0);
  };
  car.liftCover=mm=>{raised=mm;lift()};
  car.showChassis=visible=>{
+  car.showLeads=visible;
+  car.syncLeads();
   car.getObjectByName('frame-contact').visible=visible;
   car.getObjectByName('shadow').visible=!visible;
   for(const m of body)m.visible=!visible;
@@ -548,6 +550,8 @@ function assembly(car,id,setup){
  // Guide plate, paired braids and silicone lead wires.
  const guide=pivotMM(id,setup?.frame)+5;
  pickups(car,guide,metal,open);
+ const fitLead=leadMotion(car,frame,car.guide,f);
+ const lug=contactCentre/(1000*car.scale.z);
  const jacket=open?metal(0xffc913,.042,.28):ink;
  if(open){
   const blue=metal(0x1346bd,.59,.22);
@@ -582,27 +586,36 @@ function assembly(car,id,setup){
  }
  bolt(guide-5,5.5,0);
  for(const s of [-1,1]){
-  box(copper,guide+1,3.48,s*5,12,.54,3.6);
-  for(let j=0;j<9;j++)box(brass,guide-4+j,3.82,s*5,.35,.19,3.6);
   // Insulated leads loop over the side pans, with slack for chassis flex.
   const end=bl?powerPad(s):(brushPad?brushPad(s):new T.Vector3(s*(sealed?4:5.25),sealed?1.7:4,terminalZ-.9))
     .applyEuler(shaft.rotation).multiply(seat.scale).add(seat.position);
   add(steel,new T.SphereGeometry(bl&&setup.board&&setup.board!=='club'?.91:1.31,12,8),end.x,end.y,end.z);
   const points=[end];
   const point=(x,h,z)=>points.push(new T.Vector3(x,h,z*s));
+  // Take up the Formula slack behind the front upright. Both motor
+  // types run inside the stub shaft and the projecting bushing.
+  const formulaLoop=()=>{
+   point(31,4.25,9.15);point(35,4.65,13.4);point(43,4.41,6.45);
+   point(50,4.75,9.78);point(53.42,4.69,8.5);point(guide,4.63,lug);
+  };
   if(bl){
    if(setup.board&&setup.board!=='club')point(end.x+2.55,end.y+1.21,Math.abs(end.z)*.81);
    else point(22,4.28,2.48);
-   point(guide-23,4.19,2.52);point(guide-11,4.87,10);point(guide-3,4.72,9.2);point(guide,4.8,5);
+   if(f)formulaLoop();
+   else{
+    point(guide-23,4.19,2.52);point(guide-15,4.8,11.1);point(guide-10,4.87,13.2);
+    point(guide-4,4.72,11.42);point(guide,4.63,lug);
+   }
   }else if(g7){
    point(-23,6,2.1-3*s);point(-13,4.6,1.08);point(12,4.26,1.08);
-   point(guide-24,4.26,1.2);point(guide-10,4.6,9.5);point(guide,4.8,5);
+   point(guide-24,4.26,1.2);point(guide-15,4.51,11.1);point(guide-10,4.6,13.4);
+   point(guide-4,4.66,11.51);point(guide,4.63,lug);
   }else if(open){
    point(-29,7.2,-6*s);point(-20,5.86,1.22-4*s);
    point(-15,5.4,1.04-2.62*s);point(3,3.72,1.04);
    point(27,3.72,1.06);point(43,3.72,1.11);
    point(48,4.1,3.71);point(51,4.54,12.5);point(57,4.55,17.5);
-   point(64,4.28,12.68);point(69,4.71,5);
+   point(64,4.28,12.68);point(guide,4.63,lug);
   }else{
    if(salon){
     // Both terminals face the same pan. Bring both leads inboard of
@@ -625,14 +638,17 @@ function assembly(car,id,setup){
     }
     point(27,3,2.4);
    }
-   point(guide-20,4.7,5);point(guide-9,f?5.1:5.7,10);
-   point(guide,4.8,5);
+   if(f)formulaLoop();
+   else{
+    point(guide-20,4.7,5);point(guide-14,5.42,11.25);
+    point(guide-9,5.7,13.4);point(guide-4,5.49,11.64);
+    point(guide,4.63,lug);
+   }
   }
-  const cable=new T.TubeGeometry(new T.CatmullRomCurve3(points),points.length*7,.86,9,false);
-  cable.userData.lead=true;
+  const path=new T.CatmullRomCurve3(points);
+  const cable=new T.TubeGeometry(path,points.length*7,.86,9,false);
+  cable.userData.lead=path.getLength();
   add(!open&&s>0?metal(0xb7231c,.08):jacket,cable,0,0,0);
-  box(brass,guide,4.31,s*5,4.4,1.47,3.12);
-  add(steel,solder(new T.SphereGeometry(1.22,10,7)),guide,4.59,s*5);
  }
  for(const [material,geos] of batches){
   const finish=blanks.has(material)?metal(material.color,material.metalness,material.roughness,blanks.get(material)):material;
@@ -652,6 +668,7 @@ function assembly(car,id,setup){
   }
   // Insulated leads are last in the black, red or yellow batches.
   if(geos.at(-1).userData.lead){
+   fitLead(mesh,geos);
    mesh.userData.beforeLeads=geos.reduce((n,g)=>n+(g.userData.lead?0:g.index.count),0);
   }
   mesh.userData.frameCount=ranges.get(material)??0;

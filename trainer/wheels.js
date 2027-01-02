@@ -202,6 +202,7 @@ export function fitWear(car){
   if(front)pivot.position.y=(frontAxle.edge-.32)*Math.abs(Math.sin(roll));
   const pitch=Math.asin(((cut+(left+right)/2000)/unit+pivot.position.y)/base);
   pivot.rotation.set(roll,0,pitch,'ZXY');
+  car.syncLeads?.();
   const dl=left/(1000*unit),dr=right/(1000*unit);
   for(const {pos,fresh,shrink} of parts){
    for(let i=0;i<pos.count;i++){

@@ -246,6 +246,16 @@
 <button id="botBar" hidden title="Результаты и пауза · Esc"></button>
 <button id="raceBar" hidden title="Комната · Esc"></button>
 <div id="map"><canvas width="410" height="202" id="plan"></canvas></div>
+<div id="pickupCheck" role="group" aria-label="Осмотр токосъёмника" hidden>
+ <div id="pickupViews">
+  <button id="pickupBelow" aria-pressed="true">Щётки</button>
+  <button id="pickupAbove" aria-pressed="false">Клеммы</button>
+ </div>
+ <label for="pickupTurn">Поворот флажка</label>
+ <input id="pickupTurn" title="Геймпад · View — сменить ракурс, ← → — повернуть, A — по центру" type="range" min="-25" max="25" step="1" value="0">
+ <output id="pickupAngle" for="pickupTurn">0°</output>
+ <button id="pickupReset">По центру</button>
+</div>
 <div id="garage" role="group" aria-label="Осмотр модели" hidden></div><div id="finish" hidden>
 <span>Кузов <b id="paintName" aria-live="polite"></b></span>
 <div id="paints" role="group" aria-label="Расцветка кузова"></div>

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {contactCentre,pickupLugs} from './pickup-leads.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Dimensions in millimetres. Each rail is between 2 and 7 mm from the slot.
@@ -23,9 +25,10 @@ export function pickups(car,guide,metal,open){
  const keel=new T.Mesh(new T.ExtrudeGeometry(blade,{depth:1.04,bevelSegments:3,bevelThickness:.14,bevelSize:.14}).translate(0,0,-.52),housing);
  keel.name='guide-blade';
  joint.add(keel);
- const pad=new T.BoxGeometry(15.7,2.38,13.8).translate(4.85,1.94,0);
+ const pad=new RoundedBoxGeometry(15.7,2.38,13.8,1,.48).translate(4.85,1.94,0);
  add('guide-body',pad,housing);
- function weaveGeometry(){
+ joint.add(pickupLugs(metal));
+ function weaveGeometry(side){
   const detail=[];
   function wire(points,r,color){
    const geo=new T.TubeGeometry(new T.CatmullRomCurve3(points),Math.max(6,points.length*2),r,5);
@@ -35,8 +38,8 @@ export function pickups(car,guide,metal,open){
    geo.setAttribute('color',new T.BufferAttribute(a,3));
    detail.push(geo);
   }
-  for(const side of [-1,1]){
-   const z=4.55*side;
+  {
+   const z=contactCentre*side;
    const vec=(x,y,d)=>new T.Vector3(x,y,z+d);
    // Interlocked diagonals. The sign of the relief alternates at each
    // crossing. Two fine copper filaments make up each bundle.
@@ -63,15 +66,29 @@ export function pickups(car,guide,metal,open){
   }
   return mergeGeometries(detail);
  }
+ const brushes=[];
  for(const side of [-1,1]){
-  const z=4.55*side;
+  const z=contactCentre*side;
   const core=new T.BoxGeometry(lead-back,.48,4.14).translate((lead+back)/2,.42,z);
   const bend=new T.CylinderGeometry(.74,.74,4.1,14).rotateX(Math.PI/2).translate(lead,.82,z);
   const clip=new T.BoxGeometry(.8,2.63,3.98).translate(lead+.08,2.15,z);
   const terminal=new T.BoxGeometry(8,.48,3.98).translate(lead-3.68,3.26,z);
-  add(side<0?'brush-left':'brush-right',mergeGeometries([core,bend,clip,terminal]),bronze);
+  brushes.push(add(side<0?'brush-left':'brush-right',mergeGeometries([core,bend,clip,terminal]),bronze));
  }
  let weave;
+ // The wrapped end remains trapped under the clip. A bent braid lifts
+ // its trailing edge, taking the copper strands with it.
+ car.bendPickup=damage=>{
+  const brush=brushes[0];
+  const tilt=-Math.atan2(.6*damage,lead-back);
+  if(brush.rotation.z===tilt)return;
+  brush.rotation.z=tilt;
+  brush.position.set(lead*(1-Math.cos(tilt)),-lead*Math.sin(tilt),0);
+  if(weave){
+   weave[0].position.copy(brush.position);
+   weave[0].rotation.copy(brush.rotation);
+  }
+ };
  const filaments=metal(0xffffff,.52,.33);
  filaments.vertexColors=true;
  car.guide=joint;
@@ -91,12 +108,19 @@ export function pickups(car,guide,metal,open){
   joint.matrixAutoUpdate=false;
   joint.matrix.copy(undo).multiply(rotation).multiply(scale).setPosition(joint.position);
   joint.matrixWorldNeedsUpdate=true;
+  car.syncLeads();
  };
  car.inspectPickup=on=>{
-  if(on){
-   weave??=add('woven-pickups',weaveGeometry(),filaments);
+  if(on&&!weave){
+   weave=brushes.map((brush,i)=>{
+    const wire=add(i?'woven-pickups-right':'woven-pickups',weaveGeometry(i?1:-1),filaments);
+    // Keep the measured envelope of each rigid strip separate from loose strands.
+    wire.position.copy(brush.position);
+    wire.rotation.copy(brush.rotation);
+    return wire;
+   });
   }
-  if(weave)weave.visible=on;
+  if(weave)for(const wire of weave)wire.visible=on;
   car.getObjectByName('frame-contact').visible=!on&&car.getObjectByName('shadow').visible===false;
  };
 }

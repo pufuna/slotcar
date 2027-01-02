@@ -426,7 +426,16 @@ export function padUI(ui){
    }
    if(action==='back'){mark($('run'));return}
    if(inspecting){
-    if(action==='view'){if(available($('previewPlay')))$('previewPlay').click();return}
+    if(action==='view'){
+     if(available($('pickupTurn'))){
+      $($('pickupAbove').ariaPressed==='true'?'pickupBelow':'pickupAbove').click();
+      mark($('pickupTurn'));
+     }else if(available($('previewPlay')))$('previewPlay').click();
+     return;
+    }
+    if(action==='accept'&&focus===$('pickupTurn')&&available(focus)){
+     $('pickupReset').click();return;
+    }
     if(action==='chassis'||action==='rear'){activate($(action==='rear'?'rearView':'chassis'));return}
     if(action==='prev'||action==='next'){
      $('tuneFromView').click();ui.desk.tool('case');mark(initial(document));return;

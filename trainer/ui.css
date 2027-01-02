@@ -148,6 +148,17 @@ footer{height:84px}
 #controls .note{font-size:12px;margin-top:-13px}
 @media(max-width:1180px){.divider,#pad span{display:none}#location{max-width:23vw}#location b{font-size:12px}#location small{display:none}#run{width:135px}}
 @media(max-width:1000px){header{gap:9px}#location{max-width:19vw}#brand{font-size:17px}nav button{padding:0 8px}#dash{gap:12px}}
+#pickupCheck{position:absolute;z-index:1;bottom:2.6vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 11px;background:#fffaf4f5;border:var(--line);border-radius:13px;box-shadow:0 6px 24px #0003;white-space:nowrap;font-size:13px}
+#pickupCheck label{margin:0;color:var(--muted);font-weight:700}
+#pickupCheck button{font-size:13px;height:34px;padding:0 12px;border-radius:8px}
+#pickupViews{display:flex;gap:2px;background:var(--tile);border-radius:9px;padding:2px}
+#pickupViews button{background:transparent;border-color:transparent;color:var(--muted)}
+#pickupViews button[aria-pressed=true]{color:var(--red);background:var(--paper);box-shadow:0 1px 5px #47372b20}
+#pickupTurn{width:clamp(125px,14vw,221px);margin:0;accent-color:var(--red);cursor:pointer}
+#pickupAngle{min-width:42px;font:650 19px Barlow;text-align:center;font-variant-numeric:tabular-nums}
+#pickupReset{background:var(--tile);color:var(--primary)}
+#pickupReset:hover,#pickupViews button:hover{color:var(--red)}
+main:has(#pickupCheck:not([hidden])) :is(#rotate,#padRotate){display:none!important}
 #finish,#paints{display:flex;align-items:center}
 #finish{position:absolute;z-index:1;bottom:2.6vh;left:50%;transform:translateX(-50%);padding:9px 16px;gap:15px;background:#fffaf4f5;border:var(--line);border-radius:13px;box-shadow:0 6px 24px #0003}
 #finish span{color:var(--muted);font-size:12px;width:116px}
