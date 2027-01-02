@@ -3,6 +3,7 @@
 // --spin or --es24 runs the red lane on SYuT with a G-7 or ES-24 car.
 // --tail captures the same frame from the chase and drive cameras.
 // --delay checks the pre-throttle wait in a drill and the launch table.
+// --two-step checks a held trigger, the shift point and return to normal.
 // --brake checks the zero-throttle forecast and return to the original graph.
 // --pickup checks the guide replay. --sequence --shots DIR saves a
 // separate frame at every 240 Hz tick around the actual release.
@@ -139,7 +140,7 @@ app.whenReady().then(async()=>{
   console.log(name,bounds);
   for(const [id,x,y,inside] of bounds)assert.ok(x<=1&&y<=1&&inside,id+' overflows');
  }
- const table=['gasSheet','gasModel','gasBack','gasTitle','gasConditions','gasVariants','gasDelays','gasRule','gasTable','gasRows','gasNormal','gasDetail'];
+ const table=['gasSheet','gasModel','gasBack','gasTitle','gasModes','gasConditions','gasVariants','gasDelays','gasRule','gasTable','gasRows','gasNormal','gasDetail'];
  const view=['lapBook','exitPanel','exitPlot','exitMap','exitBack','exitSpin','exitTread'];
  const brakeFields=['filmBrake','brakeJump','brakeCause','brakeAt','brakeOutcome','filmCursor','filmExit','filmBack'];
  async function testBrake(){
@@ -181,6 +182,35 @@ app.whenReady().then(async()=>{
   assert.deepEqual(await js("[read('lapClock'),read('lap'),read('badge')]"),stamp);
   assert.equal(error,undefined);
   console.log('Full release, late tick, pad jump and return OK');
+ }
+ if(panel&&process.argv.includes('--two-step')){
+  if(process.argv.includes('--compact'))w.setContentSize(920,560);
+  await js("openCase();click('bookExit');tap(10);drawRun();tap(3);tap(8);0");
+  const active="document.activeElement",hold=active+'.dataset.hold';
+  assert.deepEqual(await js("[el('gasRows').querySelectorAll('button').length,"+active+".dataset.percent,"+hold+"]"),[18,'80','200']);
+  await check('early',table);
+  await js("tap(12);tap(14);0");
+  assert.deepEqual(await js("["+active+".dataset.percent,"+hold+",read('gasDetail').includes('1,32 м')]"),['55','150',true]);
+  await check('first',table);
+  await js("tap(5,true);tap(5);0");
+  assert.equal(await js(hold),'150');
+  await check('shift',table);
+  await js("tap(4,true);tap(4);tap(0);drawRun();0");
+  assert.ok(await js("shown('cornerFull')&&!shown('cornerOpen')&&read('cornerForecast').includes('0,266 с')"));
+  await check('ready',['cornerTitle','cornerTime','cornerTarget','cornerForecast','cornerFull','cornerHint']);
+  await js("tap(3);0");
+  assert.equal(await js(active+".getAttribute('aria-current')"),'true');
+  await js("tap(8);0");
+  assert.ok(await js(hold+"==='350'&&!el('gasRows').querySelector('[aria-current]')"));
+  await check('late',table);
+  await js("tap(8);0");
+  assert.equal(await js("el('gasRows').querySelectorAll('button').length"),12);
+  await check('standard',table);
+  await js("tap(2);drawRun();0");
+  assert.ok(await js("!shown('cornerFull')&&!shown('cornerOpen')&&!shown('cornerPreset')"));
+  assert.equal(error,undefined);
+  console.log('Two-step gas, pad, delay, conditions, shift point and reset OK');
+  return app.exit(0);
  }
  if(panel&&process.argv.includes('--delay')){
   if(process.argv.includes('--compact'))w.setContentSize(920,560);
@@ -258,7 +288,7 @@ app.whenReady().then(async()=>{
   await until("el('lapBook').open");
   assert.ok(await js("shown('bookExit')"));
   await js("click('bookExit');0");
-  if(process.argv.includes('--delay')){
+  if(process.argv.includes('--delay')||process.argv.includes('--two-step')){
    if(process.argv.includes('--compact'))w.setContentSize(920,560);
    const stamp=await js("[read('lapClock'),read('badge'),read('lap')]");
    const hit=keyCode=>{for(const type of ['keyDown','keyUp'])wc.sendInputEvent({type,keyCode})};
@@ -268,10 +298,17 @@ app.whenReady().then(async()=>{
    hit('numadd');await until(ms+"==='25'");
    hit('numsub');await until(ms+"==='0'");
    await js("el('gasDelays').children[4].click();0");
+   if(process.argv.includes('--two-step')){
+    hit('D');await until("el('gasModes').querySelector('[aria-pressed=true]').dataset.mode==='early'");
+    const pick=await js("[...el('gasRows').querySelectorAll('button')].findIndex(b=>b.dataset.state==='finished'&&!b.textContent.includes('Без дожима'))");
+    assert.ok(pick>=0);
+    await js("el('gasRows').querySelectorAll('button')["+pick+"].focus();0");
+   }
    await check('delay',table);
    const plan=await js("document.activeElement.firstChild.textContent");
    hit('Enter');
    await until("shown('cornerOpen')&&shown('cornerPreset')");
+   if(process.argv.includes('--two-step'))assert.ok(await js("shown('cornerFull')"));
    const fields=['cornerTitle','cornerHint','cornerPreset','cornerGas','cornerTime','cornerPower','cornerState','cornerBack'];
    await check('ready',fields);
    wc.sendInputEvent({type:'keyDown',keyCode:'Space'});

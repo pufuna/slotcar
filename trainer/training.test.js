@@ -23198,6 +23198,81 @@ test('Delayed opening on the Anaconda exit separates waiting time, ramp time and
  assert.equal(JSON.stringify([s.previous,s.tyres,s.mechanics,s.contact.lane,s.laps,keys,r]),before);
 });
 
+test('Two-step throttle can recover the same Production-24 exit and only scores an actual second step',()=>{
+ const {s,r}=recordedReapplication(),[press,approach]=cornerStarts(r),keys=cornerControls();
+ const snapshot=()=>JSON.stringify([s.previous,s.laps,s.tyres,s.mechanics,s.contact.lane,s.motorTemp,keys,r]);
+ const before=snapshot();
+ const early=cornerSurvey(press,keys,.55,0,'recorded',0,'early');
+ assert.deepEqual(early.rows.map(row=>row.percent),[30,55,80]);
+ const row=early.rows[2];
+ assert.deepEqual(row.cells.map(a=>a.hold),[50,100,150,200,250,300]);
+ assert.deepEqual(row.cells.map(a=>a.status),['off','off','off','finished','finished','finished']);
+ assert.equal(early.best,row.cells[3]);
+ assert.equal(early.best.seconds.toFixed(3),'0.250');
+ assert.equal(early.best.speed.toFixed(1),'38.5');
+ assert.equal(early.best.changeAt.toFixed(2),'1.92');
+ assert.equal(row.cells.at(-1).changeAt,null);
+ assert.equal(row.cells.at(-1).seconds,cornerSurvey(press,keys,.55,0).best.seconds);
+ const late=cornerSurvey(press,keys,.55,0,'recorded',0,'late');
+ assert.equal(late.best,null);
+ assert.ok(late.rows.every(row=>row.cells.every(c=>c.status==='finished'&&c.changeAt===null)));
+ const longer=cornerSurvey(approach,keys,.55,0,'recorded',0,'late');
+ assert.ok(longer.best?.hold>300&&longer.best.changeAt>0);
+ assert.equal(snapshot(),before);
+});
+
+test('Two-step gas follows the selected lane keys and class limit across delays, conditions and frame rates',()=>{
+ const [press]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ keys.setMaximum(65);keys.set(0,55);keys.setRise(200,40);
+ const before=JSON.stringify(keys);
+ for(const condition of ['recorded','tyres','cold','clean']){
+  const {rows}=cornerSurvey(press,keys,.55,2,condition,25,'early');
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].names,['Z','X']);
+  const trial=rows[0].cells[1];
+  assert.equal(trial.full,65);assert.ok(trial.changeAt>trial.opening&&trial.opening>0);
+  for(const [code,rate,hz] of [['Pointer',.25,30],['Space',1,75],[null,.5,144]]){
+   const run=new CornerRun(press,keys,rate,trial);
+   const binding=code?null:'pad';
+   if(code)run.press(code,100);
+   else{
+    run.update(0,binding,0,0,.55,2);
+    run.update(100,binding,1,1,.55,2);
+   }
+   assert.equal(run.waitTicks,6);assert.equal(run.fullTick,30);
+   for(let i=1;i<2000&&run.active;i++){
+    run.update(100+i*1000/hz,binding,+!code,+!code,.55,2);
+    assert.equal(run.gas,run.ticks<=6?0:run.ticks<=30?.55:.65);
+   }
+   assert.equal(run.status,'finished');assert.equal(run.seconds,trial.seconds);
+   assert.equal(run.changeAt,trial.changeAt);assert.equal(run.speed*3.6,trial.speed);
+  }
+ }
+ assert.equal(JSON.stringify(keys),before);
+ keys.setMaximum(50);
+ assert.deepEqual(cornerSurvey(press,keys,.55,0,'recorded',0,'early'),{rows:[],best:null});
+});
+
+test('Two-step gas never forces a released, partial or disconnected controller up to the second level',()=>{
+ const [press]=cornerStarts(recordedReapplication().r),keys=cornerControls();
+ const cell=cornerSurvey(press,keys,.55,0,'recorded',25,'early').rows[0].cells[0];
+ const run=new CornerRun(press,keys,.5,cell);
+ run.press('KeyX',0);run.press('Space',0);
+ run.release('Space',90);run.release('KeyX',170);
+ run.update(150,null,0,0,.55,0);assert.equal(run.gas,.3);
+ run.update(160,null,0,0,.55,0);assert.equal(run.gas,.55);
+ run.update(180,null,0,0,.55,0);assert.equal(run.gas,0);
+ const early=new CornerRun(press,keys,1,cell);
+ early.press('Pointer',0);early.release('Pointer',62);
+ early.update(85,null,0,0,.55,0);assert.equal(early.gas,0);
+ const pad=new CornerRun(press,keys,1,cell);
+ pad.update(0,'pad',0,0,.55,0);
+ pad.update(1,'pad',1,1,.55,0);
+ pad.update(51,'pad',1,1,.55,0);assert.equal(pad.gas,.3);
+ pad.update(81,'pad',.4,.4,.55,0);assert.equal(pad.gas,.4);
+ pad.update(100,null,0,0,.55,0);assert.equal(pad.status,'interrupted');
+});
+
 test('Delayed opening never queues a released press or starts the ramp before the brake interval ends',()=>{
  const [start]=cornerStarts(recordedReapplication().r),keys=cornerControls();
  const cell={percent:80,ms:100,delay:100};

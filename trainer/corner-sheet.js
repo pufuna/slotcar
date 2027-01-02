@@ -1,4 +1,4 @@
-import {cornerSurvey,openingDelays} from './corner-survey.js';
+import {cornerSurvey,openingDelays,gasTimes,gasMode} from './corner-survey.js';
 import {conditions} from './corner-run.js';
 import {cooled} from './simulation.js';
 
@@ -7,7 +7,7 @@ const fixed=(n,k=2)=>n.toFixed(k).replace('.',',');
 const left=m=>m<.01?Math.max(1,Math.round(m*1000))+' мм':m<.995?Math.round(m*100)+' см':fixed(m)+' м';
 const time=cell=>fixed(cell.seconds,3)+' с';
 const pauseLabel=cell=>cell.delay?'Пауза '+cell.delay+' мс · ':'';
-const gasLabel=cell=>cell.percent+'% · '+(cell.ms?cell.ms+' мс':'сразу');
+const gasLabel=cell=>cell.percent+'%'+(cell.hold?' на '+cell.hold+' мс → '+cell.full+'%':' · '+(cell.ms?cell.ms+' мс':'сразу'));
 
 const titles={recorded:'Как в заезде',tyres:'Новые шины',cold:'Остывший мотор',clean:'Без наката'};
 
@@ -40,10 +40,32 @@ function hint(cell){
  if(cell.delay&&cell.opening==null)return cell.status==='finished'?
   'Финиш без газа за '+time(cell)+'.':'Вылет до подачи газа за '+left(cell.remaining)+' до финиша.';
  const before=cell.delay?'Пауза '+cell.delay+' мс'+(cell.opening>0?' ('+left(cell.opening)+')':'')+'. ':'';
- const drive=before+cell.percent+'% '+rise+'.';
+ if(cell.hold&&cell.changeAt==null)return cell.status==='finished'?
+  'Модель финиширует до дожима за '+time(cell)+' на скорости '+fixed(cell.speed,1)+' км/ч.':
+  'Модель вылетает до дожима за '+left(cell.remaining)+' до финиша.';
+ const drive=cell.hold?'Дожим до '+cell.full+'% на отметке '+left(cell.changeAt)+'.':
+  before+cell.percent+'% '+rise+'.';
  if(cell.status==='finished')return drive+' Финиш за '+time(cell)+' на скорости '+fixed(cell.speed,1)+' км/ч.';
  if(cell.status==='off')return drive+' Вылет за '+left(cell.remaining)+' до финиша.';
  return drive+' За 5 с до финиша не хватило '+left(cell.remaining)+'.';
+}
+function comparison(initial,cell,different){
+ const origin=cell.hold?'Если держать '+cell.percent+'%':different?'Как в заезде':'Без паузы';
+ const value=initial.status==='finished'?time(initial)+' · '+fixed(initial.speed,1)+' км/ч':
+  initial.status==='off'?'вылет за '+left(initial.remaining)+' до финиша':'дольше 5 с';
+ const extra=cell.changeAt!=null?' · С дожимом '+delta(cell,initial).toLowerCase():'';
+ return origin+' · '+value+extra;
+}
+
+function rule(twoStep,rows,maximum,different,delay){
+ if(twoStep){
+  if(!rows.some(row=>row.cells.some(cell=>cell.changeAt!=null)))
+   return 'Все попытки заканчиваются до дожима. Выберите более короткую ступень или начните с подхода.';
+  return 'В строках — начальный газ. В столбцах — сколько его держать перед переходом на '+maximum+'%.';
+ }
+ if(different)return 'Сравнение с «Как в заезде» при той же паузе. В столбцах — время набора газа.';
+ if(delay)return 'Сравнение с подачей без паузы. В столбцах — время набора газа от 0 до 100%.';
+ return 'В столбцах — время набора от 0 до 100%. Выберите ячейку и удерживайте газ до финиша.';
 }
 export function forecast(run){
  const cell=run.trial;
@@ -53,7 +75,7 @@ export function forecast(run){
   $('cornerForecast').textContent='Мои настройки газа';
   return;
  }
- $('cornerTarget').textContent=(run.condition==='recorded'?'':label+' · ')+pauseLabel(cell)+'Предел '+gasLabel(cell);
+ $('cornerTarget').textContent=(run.condition==='recorded'?'':label+' · ')+pauseLabel(cell)+(cell.hold?'':'Предел ')+gasLabel(cell);
  let result=cell.status==='finished'?'Расчёт '+time(cell):
   cell.status==='off'?'Расчёт · вылет за '+left(cell.remaining)+' до финиша':'Расчёт · дольше 5 с';
  if(run.changed)result='Тормоз или чок изменились. Откройте подбор заново.';
@@ -64,14 +86,18 @@ export function forecast(run){
  $('cornerForecast').textContent=result;
 }
 
-// Use the same focus for mouse, keyboard and pad. Tabbing to the two
-// actions is independent of arrow navigation inside the matrix.
+// Both table layouts use row-major order for the keyboard and pad.
 export function moveCell(direction){
  const cells=[...$('gasRows').querySelectorAll('button')];
  const i=cells.indexOf(document.activeElement);
- const row=Math.floor(i/3),col=i%3;
- const jump={left:col>0?-1:0,right:col<2?1:0,up:row>0?-3:0,down:row+1<cells.length/3?3:0};
+ const width=$('gasColumns').cells.length-1,col=i%width;
+ const jump={left:col>0?-1:0,right:col+1<width?1:0,up:i>=width?-width:0,down:i+width<cells.length?width:0};
  cells[i<0?0:i+jump[direction]]?.focus();
+}
+export function nextGasMode(){
+ const tabs=[...$('gasModes').children];
+ const selected=tabs.findIndex(tab=>tab.ariaPressed==='true');
+ tabs[(selected+1)%tabs.length].click();
 }
 export function moveDelay(direction){
  const items=[...$('gasDelays').children];
@@ -88,10 +114,10 @@ export function showSheet(run,keys,brake,step,preferredMs,accept){
  const {start,goal}=run,seed=start.create();
  const sheet=$('gasSheet'),body=$('gasRows'),tabs=$('gasVariants');
  const labels=conditionLabels(seed),cache=new Map(),pauses=$('gasDelays');
- let delay=run.trial?.delay??0;
- function survey(id,wait=delay){
-  const key=id+'/'+wait;
-  if(!cache.has(key))cache.set(key,cornerSurvey(start,keys,brake,step,id,wait));
+ let delay=run.trial?.delay??0,mode=gasMode(run.trial);
+ function survey(id,wait=delay,style=mode){
+  const key=id+'/'+wait+'/'+style;
+  if(!cache.has(key))cache.set(key,cornerSurvey(start,keys,brake,step,id,wait,style));
   return cache.get(key);
  }
  $('gasModel').textContent=$('cornerTitle').textContent;
@@ -103,18 +129,24 @@ export function showSheet(run,keys,brake,step,preferredMs,accept){
  function choose(condition){
   const {rows,best}=survey(condition);
   selected=condition;
+  const twoStep=mode!=='rise';
   const different=condition!=='recorded',compare=different||delay>0;
-  // Vary one thing at a time: same delay on other tyres, same state
-  // with no waiting on the recorded tab.
-  const base=survey('recorded',different?delay:0);
+  // Compare a second squeeze against holding the same lower setting
+  // all the way, without changing tyres, brake or initial waiting time.
+  const base=twoStep?survey(condition,delay,'rise'):survey('recorded',different?delay:0);
+  sheet.classList.toggle('twoStep',twoStep);
+  for(const tab of $('gasModes').children)tab.ariaPressed=String(tab.dataset.mode===mode);
   for(const tab of pauses.children)tab.ariaPressed=String(+tab.dataset.delay===delay);
   for(const tab of tabs.children)tab.ariaPressed=String(tab.dataset.condition===condition);
-  $('gasRule').textContent=different?'Сравнение с «Как в заезде» при той же паузе. В столбцах — время набора газа.':
-   delay?'Сравнение с подачей без паузы. В столбцах — время набора газа от 0 до 100%.':
-   'В столбцах — время набора от 0 до 100%. Выберите ячейку и удерживайте газ до финиша.';
+  $('gasRule').textContent=rule(twoStep,rows,keys.maximum,different,delay);
+  const headings=[twoStep?'Сначала':'Предел газа',...gasTimes[mode].map(n=>n?n+' мс':'Сразу')];
+  $('gasColumns').replaceChildren(...headings.map(name=>{
+   const th=document.createElement('th');th.scope='col';th.textContent=name;return th;
+  }));
   body.replaceChildren();
   let current,quickest,preferred,restore,timeout=false;
-  for(const [i,{percent,names,cells}] of rows.entries()){
+  for(const {percent,names,cells} of rows){
+   const baseRow=base.rows.find(row=>row.percent===percent);
    const row=body.insertRow(),title=document.createElement('th');
    title.scope='row';title.textContent=percent+'%';
    const label=document.createElement('span');
@@ -124,24 +156,25 @@ export function showSheet(run,keys,brake,step,preferredMs,accept){
     b.type='button';
     b.dataset.state=cell.status;
     b.dataset.ms=cell.ms;b.dataset.percent=percent;
+    if(twoStep)b.dataset.hold=cell.hold;
     if(cell.status==='timeout')timeout=true;
     b.textContent=cell.status==='finished'?time(cell):cell.status==='off'?left(cell.remaining):'> 5 с';
     if(best===cell){b.dataset.best='true';quickest=b}
-    const initial=base.rows[i].cells[j];
-    if(compare||best===cell){
+    const initial=baseRow.cells[twoStep?0:j];
+    if(twoStep||compare||best===cell){
      const mark=document.createElement('small');
-     if(compare)mark.className='gasDiff';
-     mark.textContent=compare?delta(cell,initial):'Лучшее время';
+     if(twoStep||compare)mark.className='gasDiff';
+     mark.textContent=twoStep?(cell.changeAt==null?'Без дожима':cell.status==='finished'?fixed(cell.speed,1)+' км/ч':
+      cell.status==='off'?'Вылет':'Лимит'):compare?delta(cell,initial):'Лучшее время';
      b.append(mark);
     }
-    if(choice?.percent===percent&&choice.ms===cell.ms)restore=b;
-    if(preferredMs===cell.ms&&percent===keys.maximum)preferred=b;
-    if(run.trial?.percent===percent&&run.trial.ms===cell.ms&&(run.trial.delay??0)===delay&&run.condition===condition){
+    if(choice?.percent===percent&&choice.ms===cell.ms&&choice.hold===cell.hold)restore=b;
+    if(!twoStep&&preferredMs===cell.ms&&percent===keys.maximum)preferred=b;
+    if(run.trial?.percent===percent&&run.trial.ms===cell.ms&&run.trial.hold===cell.hold&&(run.trial.delay??0)===delay&&run.condition===condition){
      current=b;b.setAttribute('aria-current','true');
     }
     const detail=hint(cell);
-    const baseline=compare?(different?'Как в заезде · ':'Без паузы · ')+(initial.status==='finished'?time(initial)+' · '+fixed(initial.speed,1)+' км/ч':
-     initial.status==='off'?'вылет за '+left(initial.remaining)+' до финиша':'дольше 5 с'):'';
+    const baseline=twoStep||compare?comparison(initial,cell,different):'';
     b.setAttribute('aria-label',titles[condition]+'. '+pauseLabel(cell)+gasLabel(cell)+'. '+detail+' '+baseline);
     b.onfocus=()=>{
      choice=cell;
@@ -157,6 +190,13 @@ export function showSheet(run,keys,brake,step,preferredMs,accept){
   }
   $('gasTimeout').hidden=!timeout;
   (restore??preferred??current??quickest??body.querySelector('button')).focus();
+ }
+ const lower=keys.values.some(value=>value<keys.maximum);
+ for(const button of $('gasModes').children){
+  button.disabled=button.dataset.mode!=='rise'&&!lower;
+  button.title=button.disabled?'Для дожима настройте хотя бы одну ступень Z, X или V ниже предела газа.':
+   'Сменить подачу газа · D / View';
+  button.onclick=()=>{mode=button.dataset.mode;choose(selected)};
  }
  tabs.replaceChildren();
  for(const id of conditions){
@@ -183,6 +223,7 @@ export function showSheet(run,keys,brake,step,preferredMs,accept){
 }
 export function hideSheet(){
  $('gasSheet').hidden=true;
+ for(const button of $('gasModes').children)button.onclick=null;
  $('gasNormal').onclick=$('gasBack').onclick=null;
  $('gasRows').replaceChildren();$('gasVariants').replaceChildren();$('gasDelays').replaceChildren();
  $('cornerRun').classList.remove('choosing');

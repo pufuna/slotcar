@@ -567,6 +567,11 @@
   <section id="gasSheet" class="filmDeck" aria-labelledby="gasTitle" hidden>
    <div class="gasHead">
     <div><small id="gasModel"></small><h2 id="gasTitle">Подбор газа</h2></div>
+    <div id="gasModes" role="group" aria-label="Способ подачи газа">
+     <button type="button" data-mode="rise">Набор</button>
+     <button type="button" data-mode="early">Ранний дожим</button>
+     <button type="button" data-mode="late">Поздний дожим</button>
+    </div>
     <button id="gasBack" type="button">Назад <kbd>Esc</kbd></button>
    </div>
    <div id="gasConditions"></div>
@@ -578,12 +583,12 @@
    </div>
    <p id="gasRule">В столбцах — время от 0 до 100% газа. Выберите ячейку и удерживайте газ до финиша.</p>
    <table id="gasTable">
-    <thead><tr><th scope="col">Предел газа</th><th scope="col">Сразу</th><th scope="col">100 мс</th><th scope="col">200 мс</th></tr></thead>
+    <thead><tr id="gasColumns"></tr></thead>
     <tbody id="gasRows"></tbody>
    </table>
    <div class="gasLegend"><span>Время до финиша</span><span>При вылете до финиша осталось</span><span id="gasTimeout" hidden>Лимит 5 с</span></div>
    <div id="gasDetail" role="status"></div>
-   <div class="gasFoot"><button id="gasNormal" type="button">Мои настройки</button><span>Только для упражнения</span><span class="gasKeys">Q / E · условия</span><span class="gasPad">LB / RB · условия　A · выбрать　X · мои настройки　B · назад</span></div>
+   <div class="gasFoot"><button id="gasNormal" type="button">Мои настройки</button><span>Только для упражнения</span><span class="gasKeys">D · подача　Q / E · условия</span><span class="gasPad">View · подача　LB / RB · условия　A · выбрать　X · свои　B · назад</span></div>
   </section>
   <div id="cornerDeck" class="filmDeck">
    <div class="cornerTitleRow"><strong id="cornerState" role="status"></strong><span id="cornerHint"></span><button type="button" id="cornerTune" title="Проверить ступени газа на всём участке · T / Y">Подбор газа</button></div>
@@ -595,7 +600,7 @@
     <div><small>Скорость</small><b id="cornerSpeed"></b></div>
     <div><small>Газ</small><b id="cornerGas"></b></div>
    </div>
-   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета"><i id="cornerProgress"></i><b id="cornerOpen" hidden title="Расчётное место подачи газа"></b><b id="cornerMark"></b></div>
+   <div class="cornerStrip" title="Красная отметка показывает место исходного вылета"><i id="cornerProgress"></i><b id="cornerOpen" hidden title="Расчётное место подачи газа"></b><b id="cornerMark"></b><b id="cornerFull" hidden title="Расчётное место дожима курка"></b></div>
    <div class="filmButtons">
     <select id="cornerStart" aria-label="Точка старта"></select>
     <select id="cornerRate" aria-label="Скорость тренировки"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option></select>

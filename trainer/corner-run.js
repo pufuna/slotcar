@@ -45,7 +45,11 @@ export class CornerRun{
   // braking, wear and the trigger continue to advance at 240 Hz.
   this.waitTicks=Math.round((trial?.delay??0)/(1000*dt));
   this.opening=this.waitTicks?null:0;
-  if(trial)Object.assign(this.keys,{maximum:Math.min(maximum,trial.percent),rise:trial.ms,start:0});
+  // Keep the requested level in the input queue. A held Space and a
+  // held X may have the same first stage but different second stages.
+  this.fullTick=trial?.hold?this.waitTicks+Math.round(trial.hold/(1000*dt)):0;
+  this.changeAt=null;
+  if(trial)Object.assign(this.keys,{maximum:Math.min(maximum,trial.full??trial.percent),rise:trial.ms,start:0});
  }
  get waitLeft(){return Math.max(0,this.waitTicks-this.ticks)*dt*1000}
  get distance(){return this.car.rollTravel-this.origin}
@@ -88,14 +92,18 @@ export class CornerRun{
    const target=this.keys.at(this.since+(this.ticks+.5)*period);
    // Consume releases even during the delay. Never play back a short
    // tap after the driver has already released the trigger.
-   const gas=this.ticks<this.waitTicks?0:
-    this.trial?this.keys.sample(Math.max(target,trigger),dt):Math.max(trigger,this.keys.sample(target,dt));
+   // The second step only raises the ceiling. Never inject throttle
+   // if the pilot has already lifted or is still holding a lower key.
+   const ceiling=this.ticks<this.fullTick?this.trial.percent/100:1;
+   const gas=this.ticks<this.waitTicks?0:this.trial?
+    this.keys.sample(Math.min(ceiling,Math.max(target,trigger)),dt):Math.max(trigger,this.keys.sample(target,dt));
    this.tick(gas,brake,step);
   }
  }
  tick(gas,brake,step){
   if(!this.active)return;
   const s=this.car,from=this.distance,v=s.v,wheel=s.wheelSpeed;
+  if(this.fullTick&&this.ticks===this.fullTick)this.changeAt=from;
   this.gas=gas;
   s.tick(gas,brake,step);
   this.ticks++;

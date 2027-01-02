@@ -1,9 +1,10 @@
 import {CornerRun,cornerSettings} from './corner-run.js';
-import {showSheet,hideSheet,forecast,moveCell,moveCondition,moveDelay} from './corner-sheet.js';
+import {showSheet,hideSheet,forecast,moveCell,moveCondition,moveDelay,nextGasMode} from './corner-sheet.js';
 import {cornerStarts} from './exit-trial.js';
 import {stageCodes} from './stages.js';
 import {filmAngles as labels} from './exit-lens.js';
 import {driveMeter} from './drive-meter.js';
+import {dt} from './simulation.js';
 
 const $=id=>document.getElementById(id);
 const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v};
@@ -55,6 +56,7 @@ export function cornerKey(e){
   else if(e.code==='KeyQ'||e.code==='KeyE'){
    e.preventDefault();if(!e.repeat)moveCondition(e.code==='KeyE'?1:-1);
   }
+  else if(e.code==='KeyD'){e.preventDefault();if(!e.repeat)nextGasMode()}
   else if(e.code==='KeyT'){e.preventDefault();if(!e.repeat)$('gasBack').click()}
   else if(e.code==='Space'||stageCodes.includes(e.code))e.preventDefault();
   return;
@@ -98,6 +100,9 @@ function reset(){
  const open=$('cornerOpen');
  open.hidden=!(run.trial?.opening>0);
  if(!open.hidden)open.style.left=100*run.trial.opening/run.goal+'%';
+ const full=$('cornerFull');
+ full.hidden=run.trial?.changeAt==null;
+ if(!full.hidden)full.style.left=100*run.trial.changeAt/run.goal+'%';
  $('cornerRate').disabled=$('cornerStart').disabled=$('cornerCoast').disabled=false;
  $('cornerRun').focus({preventScroll:true});
 }
@@ -183,9 +188,12 @@ export function drawCorner(redraw){
   running:run.waitLeft?'До газа '+Math.ceil(run.waitLeft)+' мс':distance,finished:'Участок пройден',off:'Вылет',timeout:'Время вышло',interrupted:'Попытка прервана'
  };
  set('cornerState',caption[status]);
- set('cornerHint',status==='ready'&&run.waitLeft?
+ set('cornerHint',status==='ready'&&run.trial?.hold?
+  (run.trial.changeAt==null?'По расчёту попытка закончится до дожима':'Удерживайте газ. Ромб — дожим на '+fixed(run.trial.changeAt)+' м.'):
+  status==='ready'&&run.waitLeft?
   (run.trial.opening>0?'Удерживайте курок. Синяя отметка — подача газа.':'Удерживайте курок до конца паузы.'):
   status==='ready'?'Цель — проехать метр за местом вылета':status==='off'?distance:
+  status==='running'&&run.trial?.hold&&run.ticks<run.fullTick?'До дожима '+Math.ceil((run.fullTick-run.ticks)*1000*dt)+' мс':
   status==='running'?'Красная отметка — место вылета':status==='finished'?'Метр за местом вылета пройден':'Начните заново');
  $('cornerState').dataset.state=status;
  set('cornerTime',fixed(run.seconds,3)+' с');

@@ -1,4 +1,4 @@
-// node corner-delay-sweep.mjs
+// node corner-delay-sweep.mjs [--two-step]
 // Check every cell with independent 240 Hz commands in Session. In
 // particular never advance the gas ramp during the initial brake.
 import assert from 'node:assert/strict';
@@ -10,21 +10,26 @@ import {tunedProfile} from './setup.js';
 import {pressSnapshot} from './exit-trial.js';
 import {cornerSurvey,openingDelays} from './corner-survey.js';
 
-const totals={finished:0,off:0,timeout:0,early:0};
+const twoStep=process.argv.includes('--two-step');
+const totals={finished:0,off:0,timeout:0,early:0,second:0};
 let tested=0;
-function check(s,cell,goal){
+function check(s,cell,goal,maximum){
  const hold=cell.delay*240/1000;
  assert.ok(Number.isInteger(hold));
- let status='timeout',point=null,t;
+ const change=twoStep?hold+cell.hold*240/1000:Infinity;
+ if(twoStep)assert.ok(Number.isInteger(change)&&change>hold&&cell.full===maximum);
+ let status='timeout',point=null,second=null,t,speed;
  for(let n=0;n<5/dt;n++){
   const from=s.rollTravel,v=s.v;
   if(n===hold)point=from;
+  if(n===change)second=from;
   const level=n<hold?0:cell.ms?Math.min(1,(n-hold+1)*dt*1000/cell.ms):1;
-  s.tick(Math.min(level,cell.percent/100),.55,0);
+  s.tick(n>=change?maximum/100:Math.min(level,cell.percent/100),.55,0);
   if(s.out){status='off';break}
   if(s.rollTravel>=goal){
    const f=(goal-from)/(s.rollTravel-from);
    t=n*dt+travelTime(v,s.v,f);
+   speed=Math.sqrt(v*v+(s.v*s.v-v*v)*f)*3.6;
    status='finished';break;
   }
  }
@@ -32,7 +37,11 @@ function check(s,cell,goal){
  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' vs '+b);
  if(point===null){totals.early++;assert.equal(cell.opening,null)}
  else close(cell.opening,point);
- if(status==='finished')close(cell.seconds,t);
+ if(twoStep){
+  if(second===null)assert.equal(cell.changeAt,null);
+  else{totals.second++;assert.notEqual(cell.changeAt,null);close(cell.changeAt,second)}
+ }
+ if(status==='finished'){close(cell.seconds,t);close(cell.speed,speed)}
  else close(cell.remaining,goal-s.rollTravel);
  totals[status]++;tested++;
 }
@@ -50,18 +59,19 @@ for(const {id} of venues){
   assert.ok(peak>0);
   for(const car of classes){
    keys.selectClass(car.id);
+   if(twoStep&&i%2)keys.setMaximum(93);
    const s=new Session(i,tunedProfile(car.id),c);
    s.started=true;s.s=bend;s.v=s.wheelSpeed=4.5;
    s.slide=s.turn=s.v*s.v*path.pose(bend).k/s.car.grip;
    const start={distance:.6,create:()=>pressSnapshot(s)};
-   for(const delay of openingDelays){
-    const {rows}=cornerSurvey(start,keys,.55,0,'recorded',delay);
-    for(const {cells} of rows)for(const cell of cells)check(start.create(),cell,1.6);
+   for(const delay of openingDelays)for(const mode of twoStep?['early','late']:['rise']){
+    const {rows}=cornerSurvey(start,keys,.55,0,'recorded',delay,mode);
+    for(const {cells} of rows)for(const cell of cells)check(start.create(),cell,1.6,keys.maximum);
    }
    assert.equal(s.rollTravel,0);
   }
  }
  console.log(id,tested);
 }
-assert.equal(tested,34560);
+assert.equal(tested,twoStep?103680:34560);
 console.log('Verified',tested,totals);

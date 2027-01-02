@@ -3053,6 +3053,7 @@ body.screening main:after{display:none}
 #cornerMark{position:absolute;top:-5px;height:17px;width:3px;border-radius:2px;background:var(--red);outline:1px solid white;transform:translateX(-50%)}
 #cornerOpen{position:absolute;top:-3px;height:13px;width:3px;background:#1f6299;outline:1px solid white;transform:translateX(-50%)}
 #cornerOpen:after{content:'';position:absolute;top:-3px;left:-3px;border:solid transparent;border-width:5px 4.5px 0;border-top-color:#1f6299}
+#cornerFull{position:absolute;top:-1px;width:9px;height:9px;background:#643e9f;border-radius:1px;outline:1.5px solid white;transform:translateX(-50%) rotate(45deg)}
 #cornerAngle{margin-right:auto}
 #cornerDeck .filmButtons>*{padding-inline:12px}
 #lapBook #cornerPower{min-width:85px;user-select:none;touch-action:none}
@@ -3094,6 +3095,11 @@ body.screening main:after{display:none}
 .gasHead{justify-content:space-between}
 #gasModel{color:var(--good);font:800 12px Manrope;letter-spacing:.04em}
 #gasTitle{font:800 25px Manrope;margin:2px 0 0}
+#gasModes{display:flex;padding:3px;background:#eee8e0;border-radius:9px;gap:2px}
+#lapBook #gasModes button{background:transparent;color:var(--primary);font:750 13px Manrope;height:31px;border-radius:7px;padding:0 10px}
+#lapBook #gasModes button:hover{background:#ffffffb0}
+#lapBook #gasModes button[aria-pressed=true]{color:white;background:#ad3525}
+#lapBook #gasModes button:disabled{opacity:.52}
 #lapBook #gasBack{background:var(--wash);color:var(--primary);font:700 13px Manrope;border-radius:8px;height:35px;padding:0 12px}
 #gasBack kbd{font:700 11px Manrope;margin-left:6px;border:var(--line);border-radius:4px;padding:0 5px}
 #gasConditions{padding:9px 0 12px;border-bottom:var(--line);font-size:13px;font-weight:750;white-space:pre-wrap}
@@ -3118,6 +3124,9 @@ body.screening main:after{display:none}
 #gasTable :is(th,td){padding:0;border:0;text-align:center}
 #gasTable thead th{padding:0 0 2px;font:750 13px Manrope}
 #gasTable th:first-child{text-align:left;width:20%}
+#gasSheet.twoStep th:first-child{width:13%}
+#gasSheet.twoStep #gasTable button{font-size:19px}
+#gasSheet.twoStep #gasTable button small{font-size:11px}
 #gasTable tbody th{font:650 21px Barlow}
 #gasTable th span{display:block;color:var(--muted);font:750 11px Manrope}
 #lapBook #gasTable button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;position:relative;width:100%;padding:0;height:54px;font:650 21px/1.1 Barlow;border-radius:9px;background:#e2f1e9;color:#08604f;outline-offset:1px}
@@ -3137,7 +3146,9 @@ body.screening main:after{display:none}
 .gamepad .gasPad{display:block}
 @media (max-height:700px),(max-width:980px){
  #gasSheet{padding:10px 16px;max-height:97vh}
- .gasHead>div{display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
+ .gasHead>div:first-child{display:flex;flex-direction:column;align-items:flex-start}
+ #gasSheet.twoStep #gasTable button{font-size:17px}
+ #lapBook #gasModes button{height:28px;padding-inline:8px;font-size:12px}
  #gasSheet .gasLegend{margin:4px 0 6px}
  #gasVariants{margin-top:7px}
  .gasDelayRow{font-size:12px;gap:8px;margin-top:6px}
